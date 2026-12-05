@@ -28,7 +28,7 @@ function required(): boolean {
 /** A query of the app's client that `error` refuses, its rejection awaited. */
 async function refusedQuery(error: ApiError): Promise<void> {
   const client = createAppQueryClient()
-  await expect(client.fetchQuery({ queryKey: ['projects'], queryFn: () => Promise.reject(error) })).rejects.toBe(error)
+  await expect(client.query({ queryKey: ['projects'], queryFn: () => Promise.reject(error) })).rejects.toBe(error)
 }
 
 beforeEach(() => {

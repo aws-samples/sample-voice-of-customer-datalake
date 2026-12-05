@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-digest: 30cc4db22f815ecdebad8b0e4f513784bfc60952e9e8583816f3427f910998da
+digest: 26656ff2e1dfda035d43b1068c3bf63eeca55f37a9847f796bd10cbf93981150
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: e2eee5b76591d860f3320340f8b4aec681da5d77
 checks:
   tests_item: true
   real_path: true
@@ -68,24 +68,24 @@ _ test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins
     assert world('POST', f'/projects/{P_A}/personas/pe1/promote', claims, ws=WS_A)[0] == 403
 E   assert 201 == 403
 FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-============================== 1 failed in 0.99s ===============================
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
@@ -97,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace
   it) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree e2eee5b7 at 1af767042 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-digest: 73a6dbcba252e757674e372faf7c01c8b703a4f8737567c090e70710dc498f33
+digest: 4acbf016dfd128100ba5540165bbf199a3bdb04f85acfe838c1cfad5d8d562f4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The projects' switch is never on, whatever the deployment's value.
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -60,7 +60,7 @@
+@@ -62,7 +62,7 @@
  
  def resolve_switch(env: Mapping[str, str]) -> bool:
      """Whether ``env`` turns the projects seam on: ``PROJECTS_RESOLVE`` exactly ``true``; anything else is off."""
@@ -50,32 +50,39 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-_______ test_the_switch_is_on_only_for_the_deployments_exact_value[true] _______
-<scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py:461: in test_the_switch_is_on_only_for_the_deployments_exact_value
-    assert project_request_scope.resolve_switch(env) is on
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_project_routes_workspace.py:555: in test_the_switch_is_on_only_for_the_deployments_exact_value
 E   AssertionError: assert False is True
-E    +  where False = <function resolve_switch at 0xfa58974522a0>({'PROJECTS_RESOLVE': 'true'})
-E    +    where <function resolve_switch at 0xfa58974522a0> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
-FAILED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-============================== 1 failed in 0.56s ===============================
+E    +  where False = <function resolve_switch at 0xec6f409377f0>({'PROJECTS_RESOLVE': 'true'})
+E    +    where <function resolve_switch at 0xec6f409377f0> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
+FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `project_request_scope.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-============================== 1 passed in 0.52s ===============================
-```
-
-```
-============================== 1 passed in 0.55s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.56s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

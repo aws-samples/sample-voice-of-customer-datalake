@@ -45,10 +45,10 @@ const CHOICE = 'Choose a workspace or create one'
 const REFUSED = new ApiError(409, 'Projects are kept in workspaces on this deployment: open a workspace first.',
   'workspace_required')
 
-/** A page behind the gate that lists the projects, as Projects does; how often it rendered. */
-const page = { renders: 0 }
+/** A page behind the gate that lists the projects, as Projects does; `rendered` counts its renders. */
+const rendered = vi.fn()
 function ProjectsPage() {
-  page.renders += 1
+  rendered()
   const projects = useQuery({ queryKey: ['projects'], queryFn: () => fetchApi('/projects') })
   return <p>{projects.isError ? 'Projects page, refused' : 'Projects page'}</p>
 }
@@ -67,8 +67,16 @@ function serveNone(required: boolean, routes: Record<string, RouteHandler> = {})
 /** A platform admin in no workspace, where one is required; the console's list answers `platform` (unrouted: fails). */
 function servePlatformAdmin(platform?: readonly object[], routes: Record<string, RouteHandler> = {}) {
   Object.assign(groups, { admin: true, platform: true })
-  const listed = platform === undefined ? {} : { 'GET /platform/workspaces': () => ({ workspaces: platform, next_cursor: null }) }
+  const listed: Record<string, RouteHandler> = platform === undefined ? {} : { 'GET /platform/workspaces': () => ({ workspaces: platform, next_cursor: null }) }
   serveNone(true, { ...listed, ...routes })
+}
+
+/** The gate's first run: Create a workspace "Field Team" (`field`), then the full page load into it. */
+async function createFieldTeamFromTheFirstRun(assign: ReturnType<typeof stubLocationAssign>): Promise<void> {
+  renderGate()
+  await screen.findByRole('heading', { name: FIRST_RUN })
+  await submitCreateWorkspace('Field Team', 'field')
+  await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/workspace/field/'))
 }
 
 function askedForProjects(): boolean {
@@ -79,7 +87,7 @@ beforeEach(() => {
   // The store outlives a case (a module of this file): each starts with no workspace required, as a page load does.
   setWorkspacesRequired(false)
   resetFetchApi()
-  page.renders = 0
+  rendered.mockClear()
   // A create or an Enter records its workspace for the gate in the tab (enterWorkspace.ts), and a refused workspace
   // is remembered there (refusedWorkspaces.ts): none carried over.
   window.sessionStorage.clear()
@@ -92,17 +100,14 @@ describe('the first run where GET /me/workspaces says a workspace is required', 
     renderGate()
     expect(await screen.findByRole('heading', { name: FIRST_RUN })).toBeInTheDocument()
     expect(screen.getByRole('form', { name: 'Create a workspace' })).toBeInTheDocument()
-    expect([page.renders, askedForProjects()]).toStrictEqual([0, false])
+    expect([rendered.mock.calls.length, askedForProjects()]).toStrictEqual([0, false])
   })
 
   it('creates the first workspace through POST /platform/workspaces and enters it with a full page load', async () => {
     const assign = stubLocationAssign('/projects')
     const created = vi.fn<RouteHandler>(() => ({ workspace: FIRST }))
     servePlatformAdmin([], { 'POST /platform/workspaces': created })
-    renderGate()
-    await screen.findByRole('heading', { name: FIRST_RUN })
-    await submitCreateWorkspace('Field Team', 'field')
-    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/workspace/field/'))
+    await createFieldTeamFromTheFirstRun(assign)
     expect(created).toHaveBeenCalledExactlyOnceWith({ name: 'Field Team', slug: 'field' })
   })
 
@@ -139,10 +144,7 @@ describe('the first run where GET /me/workspaces says a workspace is required', 
       'GET /platform/workspaces': () => ({ workspaces: lists.shift() ?? [], next_cursor: null }),
       'POST /platform/workspaces': () => ({ workspace: FIRST }),
     })
-    renderGate()
-    await screen.findByRole('heading', { name: FIRST_RUN })
-    await submitCreateWorkspace('Field Team', 'field')
-    await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith('/workspace/field/'))
+    await createFieldTeamFromTheFirstRun(assign)
     expect([lists.length, screen.queryByRole('heading', { name: CHOICE })]).toStrictEqual([0, null])
     expect(screen.getByRole('heading', { name: FIRST_RUN })).toBeInTheDocument()
   })
@@ -152,7 +154,7 @@ describe('the first run where GET /me/workspaces says a workspace is required', 
     renderGate()
     expect(await screen.findByRole('heading', { name: NO_WORKSPACE })).toBeInTheDocument()
     expect(screen.getByText('Ask your administrator to invite you. Once they have, your workspace opens here.')).toBeInTheDocument()
-    expect([screen.queryByRole('form'), page.renders, askedForProjects()]).toStrictEqual([null, 0, false])
+    expect([screen.queryByRole('form'), rendered.mock.calls.length, askedForProjects()]).toStrictEqual([null, 0, false])
   })
 
   it('says a workspace refused in this tab is not available, never that the caller belongs to none', async () => {
@@ -160,7 +162,7 @@ describe('the first run where GET /me/workspaces says a workspace is required', 
     routeFetchApi({ 'GET /me/workspaces': () => ({ workspaces: [ACME], workspaces_required: true }) })
     renderGate()
     expect(await screen.findByText('This workspace is not available.')).toBeInTheDocument()
-    expect([screen.queryByRole('heading', { name: NO_WORKSPACE }), page.renders]).toStrictEqual([null, 0])
+    expect([screen.queryByRole('heading', { name: NO_WORKSPACE }), rendered.mock.calls.length]).toStrictEqual([null, 0])
   })
 
   it('opens the app as before workspaces for a caller with none where the list does not say so', async () => {

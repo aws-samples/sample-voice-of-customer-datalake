@@ -8,8 +8,8 @@
  * deployment's source profiles row (`SETTINGS#sources` / `config`) with `default_pii: redact`, `updated_by:
  * deployment`, this release and `default_pii_set` naming the deployment, never over a row already there. An upgrade
  * adds the resource too, but its stack is `UPDATE_IN_PROGRESS`: nothing is written. The stack's status does the work;
- * a table older than the stack is also left alone, a second guard no supported deploy reaches (a failed first create
- * deletes its table; a create over a retained table of the same name fails). Update and Delete do nothing (a
+ * a table older than the stack is also left alone (a create that adopts a retained table of the same name, `cdk
+ * deploy --import-existing-resources`, runs `CREATE_IN_PROGRESS` over it). Update and Delete do nothing (a
  * deleted stack keeps its data and its setting); a failed read fails the deploy (a new deployment that is not private
  * by default is worse than a failed first deploy).
  *

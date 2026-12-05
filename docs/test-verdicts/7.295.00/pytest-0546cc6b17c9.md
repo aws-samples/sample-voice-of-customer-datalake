@@ -1,12 +1,12 @@
 ---
 item: 7.295.00
 test: voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_transcript_job_saves_the_persona_interview_in_the_workspace
-digest: 3995fdf8216b1447d05b131916d764afb35172436ef48553cac8443bbc97eabe
+digest: 2358ee606c407b50de3fb3afa0fb9417fe2700bb0acaad8365d2d4b6eb795294
 verdict: ACCEPT
-evaluator: voc-eval/222
+evaluator: voc-eval/228
 author: voc-mp-h/author
-sha: 5ab4a9878
-tree: 1b1d6f80e7f58a0fa0869cabc8b8083abe34a2af
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_transcript_job_saves_the_persona_interview_in_the_workspace
-========================= 1 failed, 1 warning in 1.07s =========================
+========================= 1 failed, 1 warning in 0.99s =========================
 ```
 
 ## Green
@@ -75,13 +75,13 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_voice_routes_workspace.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/222 on voc-lead's carry of voc-mp-h's 3h-S3c slices as 7.295.00 (tree 1b1d6f80, at 5ab4a9878), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/222 on voc-lead's carry of voc-mp-h's 3h-S3c slices as 7.295.00 (tree 1b1d6f80, at 5ab4a9878), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

@@ -60,6 +60,7 @@ from shared.retention_defaults import (
     STATE_STRIPPED,
     STATE_WRITTEN,
     WINDOW_FIELDS,
+    holding_windows,
     read_row,
     stored_windows,
 )
@@ -119,13 +120,6 @@ def profile_windows(item: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]
             windows[str(profile['id'])] = {'id': str(profile['id']),
                                            **{field: profile.get(field) for field in WINDOW_FIELDS}}
     return windows
-
-
-def _holding_windows(item: Mapping[str, Any] | None) -> list[str]:
-    """The ids of the stored profiles that still hold a window field with a value."""
-    sources = (item or {}).get('sources')
-    return [str(entry.get('id')) for entry in sources if isinstance(entry, Mapping)
-            and any(entry.get(field) not in (None, '') for field in WINDOW_FIELDS)] if isinstance(sources, list) else []
 
 
 def not_live(functions: list[dict[str, Any]]) -> str | None:
@@ -231,7 +225,7 @@ def _start(table: Any, functions: Functions) -> tuple[dict[str, Any] | None, dic
         except (ValueError, KeyError):
             return row, item, {}, [], _outcome(REFUSED, reason=ROW_MALFORMED)
         if row.get('state') == STATE_STRIPPED:
-            holding = _holding_windows(item)
+            holding = holding_windows(item)
             if holding:
                 return row, item, {}, [], _outcome(REFUSED, reason=WINDOWS_IN_PROFILES, sources=holding)
             return row, item, {}, [], _outcome(ALREADY_MOVED, next_steps='the windows are the platform\'s already: '

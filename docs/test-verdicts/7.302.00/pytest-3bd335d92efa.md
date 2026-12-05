@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
-digest: f237b44c044ed683f8f0089486488830caca71321b6a16844fc24381f384da80
+digest: 618664fb22c7630da73f78b2cd8d6866e9a4dd73064769e82b96064d1cb1c8b5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -39,52 +39,63 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's routes resolve the request's workspace with the projects' switch off (switched on alone, ahead of the flip). In the scratch tree:
+The library's routes resolve the request's workspace with the projects' switch off (switched on alone, ahead of the flip).
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -544,3 +544,8 @@
+@@ -544,7 +544,12 @@
+     key = (method, template)
+     # A write resolves the membership from the table, never the warm cache; so does the picker (it answers addresses).
      fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
 -    scope = project_request_scope.project_scope(raw_event, fresh=fresh)
--    if scope.workspace is not None and key not in THREADED_ROUTES:
 +    saved = project_request_scope.RESOLVE
 +    project_request_scope.RESOLVE = saved or key in COMPANY_PERSONA_ROUTES
 +    try:
 +        scope = project_request_scope.project_scope(raw_event, fresh=fresh)
 +    finally:
 +        project_request_scope.RESOLVE = saved
-+    if scope.workspace is not None and key not in THREADED_ROUTES:
+     if scope.workspace is None and project_request_scope.RESOLVE:
+         raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                             code=project_request_scope.WORKSPACE_REQUIRED_CODE)
 ```
 
 ## Red
 
 ```
-_ test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header _
-<scratch>/voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py:62: in test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
-    assert status in (200, 202), body
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py F   [100%]
+voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py:62: in test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
 E   AssertionError: {'success': False, 'error': 'Workspace not found'}
 E   assert 404 in (200, 202)
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
-============================== 1 failed in 1.54s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header
-============================== 1 passed in 1.19s ===============================
-```
-
-```
-============================== 1 passed in 1.37s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================== 1 passed in 1.37s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py .   [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_jobs_workspa
 - **not_tautology**: the expected names, statuses, keys and calls are the test's literals (each library's persona names its scope) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. Its earlier break's lines moved (S12a-2a's check now sits between them), so it is on the same rule at the code's new place. The Break, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: d9beed474536810ae6c1006639943ffb1df4427d73499fb5fe8b773f57ae5cab
+digest: 28d83346b8054879733a971ea0ecb6922be9644d61798cb99701ddd063156cd1
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-c/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -50,31 +50,38 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 ## Red
 
 ```
-___________________ test_the_literal_nones_match_the_ratchet ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:791: in test_the_literal_nones_match_the_ratchet
-    assert not differ, f'literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {differ}'
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:794: in test_the_literal_nones_match_the_ratchet
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/api/radar_handler.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/api/radar_handler.py': {'allowed': 0, 'found': 1}}
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 failed in 7.70s ===============================
+FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
+========================= 1 failed, 1 warning in 7.54s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `radar_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 passed in 7.59s ===============================
-```
-
-```
-============================== 1 passed in 7.69s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 7.61s =========================
 ```
 
 ```
-============================== 1 passed in 8.03s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 7.54s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 8.36s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.

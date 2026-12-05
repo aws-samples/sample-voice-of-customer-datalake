@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-d/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A page cap reached is counted as no rows (an empty count), not refused.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -285,8 +285,8 @@
+@@ -436,8 +436,8 @@
      reached (never a partial count)."""
      try:
          return families.count(rows(max_pages)), ''
@@ -52,30 +52,37 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-__ test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part __
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:700: in test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-    assert counts is None
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1278: in test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
 E   assert {} is None
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-============================== 1 failed in 0.41s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-============================== 1 passed in 0.38s ===============================
-```
-
-```
-============================== 1 passed in 0.38s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.

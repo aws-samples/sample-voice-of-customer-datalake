@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-d/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The declared blockers pass (as if built).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -317,7 +317,7 @@
+@@ -468,7 +468,7 @@
  
  
  def declared_checks() -> list[Check]:
@@ -50,34 +50,40 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-__ test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named __
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:109: in test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-    assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
-E   AssertionError: assert ['s3_prefixes...s_retry', ...] == ['family_form...members', ...]
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:411: in test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
+E   AssertionError: assert ('ready', 0) == ('refused', 1)
 E     
-E     At index 0 diff: 's3_prefixes' != 'family_forms'
-E     Right contains 4 more items, first extra item: 'quiescence_jobs_and_runs'
+E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-============================== 1 failed in 0.61s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.

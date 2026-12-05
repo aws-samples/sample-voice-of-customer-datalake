@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-d/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -30,54 +30,60 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An existing report file keeps its mode (only a new one is made 0600).
+The report is written readable by others (0644, not 0600).
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -548,7 +548,6 @@
-     """The report, readable by its operator alone (0600: an operator's record, not for the machine's other users)."""
-     target.parent.mkdir(parents=True, exist_ok=True)
-     target.touch(mode=0o600, exist_ok=True)
--    target.chmod(0o600)
-     target.write_text(json.dumps(report, indent=2) + '\n', 'utf-8')
+@@ -830,7 +830,7 @@
+     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+     if folder.resolve() == reports_dir.resolve():
+         folder.chmod(0o700)
+-    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
++    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+     with os.fdopen(handle, 'w', encoding='utf-8') as out:
+         out.write(json.dumps(report, indent=2) + '\n')
      return target
- 
 ```
 
 ## Red
 
 ```
-____________________ test_the_report_is_its_operators_alone ____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:850: in test_the_report_is_its_operators_alone
-    assert script._write({'status': 'refused'}, existing).stat().st_mode & 0o777 == 0o600
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1426: in test_the_report_is_its_operators_alone
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11044886, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796423692, st_mtime=1796423692, st_ctime=1796423692).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=11044886, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796423692, st_mtime=1796423692, st_ctime=1796423692) = stat()
-E    +      where stat = PosixPath('<tmp>').stat
-E    +        where PosixPath('<tmp>') = <function _write at 0xfffdf1ea21f0>({'status': 'refused'}, PosixPath('<tmp>'))
-E    +          where <function _write at 0xfffdf1ea21f0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>._write
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 failed in 0.41s ===============================
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=12136945, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796437809, st_mtime=1796437809, st_ctime=1796437809).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=12136945, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796437809, st_mtime=1796437809, st_ctime=1796437809) = stat()
+E    +      where stat = PosixPath('<tmp_path>/reports/m1.json').stat
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================== 1 passed in 0.36s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================== 1 passed in 0.37s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. Its earlier break's code moved, so the break is on the same rule at its new place. The Break, Red and Green above are this run's.

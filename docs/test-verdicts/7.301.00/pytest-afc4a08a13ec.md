@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
-digest: 06af5e4a3ba0254c786c1145416d53f60402e92c64fc4e2178c4299240226c5a
+digest: 3ba0507fc4aed19d4c065786f1a8d0f5456d8ca381e96a10fe0d9e931b49de1a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-j/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
 checks:
   tests_item: true
   real_path: true
@@ -44,46 +44,59 @@ added to show the passing line. Interpreter: CPython 3.15.2. The author's tree w
 
 ## Break
 
-A vote opened in a workspace writes its session record on the deployment's board. In the scratch tree:
+A vote opened in a workspace writes its session record on the deployment's board (its key built with no workspace).
 
 ```diff
+diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -966,3 +966,3 @@
+@@ -964,8 +964,9 @@
+ 
+     expires = now + timedelta(minutes=minutes)
      session_id = SESSION_ID_PREFIX + secrets.token_hex(SESSION_ID_BYTES)
--    item = {
++    key_scope = None
+     item = {
 -        **session_key(session_id, workspace=workspace),
-+    item = {
-+        **session_key(session_id, workspace=None),
++        **session_key(session_id, workspace=key_scope),
+         'session_id': session_id,
+         'row_id': row_id,
+         'row_title': row_title,
 ```
 
 ## Red
 
 ```
-_____ test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed ______
-<scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:125: in test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
-    assert session is not None
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:125: in test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
 E   assert None is not None
-FAILED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
-============================== 1 failed in 0.80s ===============================
+FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `ballots_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_vote_opened_in_a_workspace_is_that_workspaces_own_and_routed
-============================== 1 passed in 0.77s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +108,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::
 - **stable_3x**: three green runs, each alone. No sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

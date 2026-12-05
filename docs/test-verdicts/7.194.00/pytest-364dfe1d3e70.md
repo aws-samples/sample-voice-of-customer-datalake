@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_list_holds_their_workspaces_jobs_only
-digest: d738f8dd2bd3389f8c994d23f88881db6d8b2187c28f57b2ae6035c7291a64b4
+digest: e9533ea2a96c88f930fcdd29cfb95c5f1402611c6d16037ababf1c715ffca4b2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,48 +36,60 @@ conflicts merged in `projects_handler.py` and `product_proposals.py`. The comman
 
 ## Break
 
-The job list reads the deployment's partition whatever the request's scope, in the scratch tree:
+The job list reads the deployment's partition whatever the request's scope.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1589,3 +1589,3 @@
+@@ -1730,7 +1730,7 @@
+         'created_at': i.get('created_at'), 'updated_at': i.get('updated_at'),
+         'completed_at': i.get('completed_at'), 'error': i.get('error'), 'error_code': i.get('error_code'),
          'result': i.get('result'), 'initiated_by': i.get('initiated_by'),
 -    } for i in _project_job_rows(project_id, workspace=_request_scope().workspace)]
 +    } for i in _project_job_rows(project_id, workspace=None)]
      return {'success': True, 'jobs': jobs}
+ 
+ 
 ```
 
 ## Red
 
 ```
-___________ test_a_members_job_list_holds_their_workspaces_jobs_only ___________
-<scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py:124: in test_a_members_job_list_holds_their_workspaces_jobs_only
-    assert (status, [(job['job_id'], job['current_step']) for job in answer['jobs']]) == (
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py F                    [100%]
+voc-datalake/lambda/api/test/test_jobs_workspace.py:124: in test_a_members_job_list_holds_their_workspaces_jobs_only
 E   AssertionError: assert (200, []) == (200, [('job_...brook step')])
 E     
 E     At index 1 diff: [] != [('job_1', 'alderbrook step')]
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_list_holds_their_workspaces_jobs_only
-============================== 1 failed in 0.74s ===============================
+FAILED voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_list_holds_their_workspaces_jobs_only
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_list_holds_their_workspaces_jobs_only
-============================== 1 passed in 0.69s ===============================
-```
-
-```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.70s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_mem
 - **not_tautology**: the expected id and step are the fixture's literals.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

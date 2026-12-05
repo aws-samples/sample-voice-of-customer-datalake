@@ -253,7 +253,9 @@ def test_the_chat_context_signs_the_workspaces_own_avatar_for_the_assistant(worl
         world.name_avatar(PK_A, 'pe1', other)
         [card] = world('POST', f'/projects/{P_A}/chat-context', ED, ws=WS_A, body={})[1]['personas']
         assert card['avatar_url'] is None
-    [card] = world('POST', f'/projects/{P_DEP}/chat-context', DAN, body={})[1]['personas']
+    # (the deployment's own, with the switch off: with it on a request naming no workspace is refused, 7.308.00)
+    with patch.object(project_request_scope, 'RESOLVE', False):
+        [card] = world('POST', f'/projects/{P_DEP}/chat-context', DAN, body={})[1]['personas']
     assert card['avatar_url'] == deployments
 
 

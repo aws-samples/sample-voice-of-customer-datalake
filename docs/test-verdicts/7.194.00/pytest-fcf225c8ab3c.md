@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/api/test/test_jobs_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs[extract]
-digest: d738f8dd2bd3389f8c994d23f88881db6d8b2187c28f57b2ae6035c7291a64b4
+digest: e9533ea2a96c88f930fcdd29cfb95c5f1402611c6d16037ababf1c715ffca4b2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,53 +36,60 @@ conflicts merged in `projects_handler.py` and `product_proposals.py`. The comman
 
 ## Break
 
-The extract taken out of the threaded job routes (so refused in a workspace by name, as before this release), in the
-scratch tree:
+The extract taken out of the threaded job routes (so refused in a workspace by name, as before this release).
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -335,3 +335,3 @@
+@@ -340,7 +340,7 @@
+ #: its document-generator job there, its event naming the workspace (``_job_event``). Every other job's start stays
+ #: refused here by name, and its worker refuses the work too (shared/jobs.py ``job_handler``).
  JOB_ROUTES: Final = frozenset({
 -    ('GET', f'{_P}/jobs'), ('GET', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/product-extract'),
 +    ('GET', f'{_P}/jobs'), ('GET', f'{_P}/jobs/<job_id>'),
  })
+ 
+ #: The three feedback assists (3h-S8, part 2): the PR/FAQ autofill, the document brief and the research questions
 ```
-
-Also tried, and green, not a gap in this test: `_started_job`'s precheck moved before `_require_project_exists`. For
-B's admin in B, the route's gate already answers the 404 from B's (empty) view of A's project, before
-`_started_job` runs, so that existence check is not on this path.
 
 ## Red
 
 ```
-_ test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs[extract] _
-<scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py:115: in test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs
-    assert (refused[0], refused) == (404, nowhere)
-E   AssertionError: assert (500, (500, {... occurred.'})) == (404, (500, {... occurred.'}))
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py F                    [100%]
+voc-datalake/lambda/api/test/test_jobs_workspace.py:115: in test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs
+E   AssertionError: assert (409, (409, {...kspace_yet'})) == (404, (409, {...kspace_yet'}))
 E     
-E     At index 0 diff: 500 != 404
+E     At index 0 diff: 409 != 404
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs[extract]
-============================== 1 failed in 0.80s ===============================
+FAILED voc-datalake/lambda/api/test/test_jobs_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs[extract]
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_its_jobs[extract]
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_anoth
 - **not_tautology**: the 404 is a literal, and the comparison answer is the route's own for an unknown id.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

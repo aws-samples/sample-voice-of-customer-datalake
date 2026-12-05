@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars[project]
-digest: fae7bff3384875e65ce12b4dc1704b5bb252f7cf2b9a1ffd0b1dbbde2126c863
+digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,48 +41,61 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The avatar's assist work regenerates in the deployment's scope whatever its job's. In the scratch tree:
+The avatar's assist work regenerates in the deployment's scope whatever its job's. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5827,2 +5827,2 @@
+@@ -5830,7 +5830,7 @@
+ 
+ def _avatar_assist_work(config: dict, workspace: WorkspaceScope | None) -> dict:
      """A persona's avatar regenerate, in its job's own workspace (3h-S6; None the deployment's)."""
 -    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'], workspace=workspace)
 +    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'], workspace=None)
+ 
+ 
+ # ---- Persona review of a PR/FAQ / PRD (shared/document_review.py, docs/document-review.md) ----
 ```
 
 ## Red
 
 ```
-_ test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars[project] _
-<scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:205: in test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars
-    assert assist_jobs.run(_event(world), projects_handler.ASSIST_WORK) == {'status': assist_jobs.COMPLETED}
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:205: in test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars
 E   AssertionError: assert {'status': 'failed'} == {'status': 'completed'}
 E     
 E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars[project]
-============================== 1 failed in 0.94s ===============================
+FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars[project]
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_started_regenerate_completes_in_the_worker_under_the_workspaces_own_avatars[project]
-============================== 1 passed in 0.93s ===============================
-```
-
-```
-============================== 1 passed in 0.91s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================== 1 passed in 1.15s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::t
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

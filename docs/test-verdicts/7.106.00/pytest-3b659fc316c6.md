@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
-digest: 7ff37f9738f1ab66c4052db3493bad53f2044ed906db06d0e3fdc6df06d6aa10
+digest: 55e32a14ebe7803fa92cddcbb0c77b0456f18d109a00f1e9141470960158ea40
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-lead-3h/s3b
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,10 @@ empty, caches aside). `-c`, `--rootdir` and the node id point into that tree (`<
 
 ## Break
 
-The refusal answers another code, in the scratch tree:
+The refusal answers another code.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/product_context.py b/voc-datalake/lambda/api/product_context.py
 --- a/voc-datalake/lambda/api/product_context.py
 +++ b/voc-datalake/lambda/api/product_context.py
 @@ -602,7 +602,7 @@
@@ -51,40 +52,43 @@ The refusal answers another code, in the scratch tree:
      # `_declared_size` answers None or a size of at least 1 byte, so the lower
 ```
 
-Not the recorded break: switching the refusal off entirely (`if False and …`) is also red, but as a `KeyError:
-'error'` at line 320 (the upload's 200 answer has no `error`), raised before the comparison. A note for the test's
-author: `answer.get('error')` there would make that break red at the assertion too.
-
 ## Red
 
 ```
-_ test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing _
-<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:320: in test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
-    assert (status, answer['error'], answer.get('code')) == (400, _extractor_image_message(), 'image_in_workspace')
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_product_routes_workspace.py:320: in test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
 E   assert (400, "Images...pported_type') == (400, "Images...in_workspace')
 E     
 E     At index 2 diff: 'unsupported_type' != 'image_in_workspace'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
-============================== 1 failed in 0.78s ===============================
+FAILED voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `product_context.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing
-============================== 1 passed in 0.71s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::
   `_extractor_image_message()`, and checked separately against the route's constant.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

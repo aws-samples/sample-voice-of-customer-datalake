@@ -66,8 +66,13 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     'dimensions': frozenset({'lambda/shared/dimension_config.py'}),
     # Since 7.122.00 also the deployment's first-deploy seed of its default PII policy (an inline custom resource that
     # cannot import shared/, and the CDK that grants its PutItem on that key alone): the deployment's row only.
+    # Since 3h-S12a also a born deployment's seed of the platform's empty retention row, which reads this row to
+    # refuse when a profile holds a window (inline, so it cannot import shared/; and the CDK that grants its
+    # GetItem on that key alone): the deployment's row only.
     'sources': frozenset({'lambda/shared/source_profiles.py', 'lambda/custom_resources/source_policy_default.py',
-                          'lib/stacks/source-policy-default-seed.ts'}),
+                          'lib/stacks/source-policy-default-seed.ts',
+                          'lambda/custom_resources/retention_defaults_born.py',
+                          'lib/stacks/retention-defaults-seed.ts'}),
     # Moved under its workspace (shared/workspace_settings.py); the settings API keeps the deployment's row for a
     # request that names no workspace (shared/request_workspace.py: the deployment as before), until every
     # deployment runs inside one.

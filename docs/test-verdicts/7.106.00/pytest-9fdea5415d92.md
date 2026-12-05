@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-digest: 7ff37f9738f1ab66c4052db3493bad53f2044ed906db06d0e3fdc6df06d6aa10
+digest: 55e32a14ebe7803fa92cddcbb0c77b0456f18d109a00f1e9141470960158ea40
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-lead-3h/s3b
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,10 @@ empty, caches aside). `-c`, `--rootdir` and the node id point into that tree (`<
 
 ## Break
 
-The twin's claim drops the workspace its event names, in the scratch tree:
+The twin's claim drops the workspace its event names.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/product_source_worker.py b/voc-datalake/lambda/shared/product_source_worker.py
 --- a/voc-datalake/lambda/shared/product_source_worker.py
 +++ b/voc-datalake/lambda/shared/product_source_worker.py
 @@ -191,7 +191,7 @@
@@ -54,34 +55,41 @@ The twin's claim drops the workspace its event names, in the scratch tree:
 ## Red
 
 ```
-____________ test_the_twin_reads_only_the_workspace_its_event_names ____________
-<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:469: in test_the_twin_reads_only_the_workspace_its_event_names
-    assert product_source_worker.run({**event, 'workspace_id': WS_A}) == {'status': 'done'}
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_product_routes_workspace.py:469: in test_the_twin_reads_only_the_workspace_its_event_names
 E   AssertionError: assert {'status': 'skipped'} == {'status': 'done'}
 E     
 E     Differing items:
 E     {'status': 'skipped'} != {'status': 'done'}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-============================== 1 failed in 0.74s ===============================
+FAILED voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `product_source_worker.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-============================== 1 passed in 0.72s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::
 - **not_tautology**: the expected outcomes are the test's literals.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

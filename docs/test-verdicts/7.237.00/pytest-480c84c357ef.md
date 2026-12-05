@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py::test_a_members_start_is_their_workspaces_job_and_its_work_names_the_workspace[generate]
-digest: 772d793a9999f699e42e28b1982208d000e6e5bc996083e132f0f96aee0ceb11
+digest: 662b96eb505086378eca49d4a90892607d82a25d5cf5dcc7a19a00b67e6db20b
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A project job's worker event names no workspace (its fields alone).
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -791,7 +791,7 @@
+@@ -857,7 +857,7 @@
      The seam with assistant plans: a plan's project-job wait reads the job row where this event puts it, so the wait
      follows the same seam (agents/plan_waits.py ``SEAM_KINDS``, agents/conductor/plan_decide.py);
      agents/test/test_plan_workspace_waits.py pins that the two move together."""
@@ -53,7 +53,7 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py F [100%]
 voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py:168: in test_a_members_start_is_their_workspaces_job_and_its_work_names_the_workspace
-E   AssertionError: assert (None, 'proj_...f3cffb3c4da9') == ('ws_01JC3Q8Z...f3cffb3c4da9')
+E   AssertionError: assert (None, 'proj_...dc42eaf049f0') == ('ws_01JC3Q8Z...dc42eaf049f0')
 E     
 E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_persona_research_routes_workspace.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

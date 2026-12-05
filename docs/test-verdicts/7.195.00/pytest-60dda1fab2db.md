@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-digest: 8dae729639424cb3cbccd8c32829fbe6c3b4d887fbddaf6ef2993cd1ed5b157f
+digest: 97cc680d1dfdc4a4d75a09e974a9e07dbfce48f6dcc83991843f1c759d85741f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,13 +41,15 @@ the node id point into that tree (`<scratch>`). Interpreter: CPython 3.15.2.
 
 ## Break
 
-`_started_assist` starts the job as the deployment's, as before this release (its row in the deployment's partition and
-its event naming no workspace), in the scratch tree:
+`_started_assist` starts the job as the deployment's, as before this release (its row in the deployment's partition and its event naming no workspace).
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -782,5 +782,5 @@
+@@ -873,9 +873,9 @@
+     scope = _request_scope()
+     _require_project_exists(project_id, scope.workspace)
      started = assist_jobs.start(
 -        project_pk(project_id, workspace=scope.workspace), job_type, config,
 +        project_pk(project_id, workspace=None), job_type, config,
@@ -55,41 +57,47 @@ its event naming no workspace), in the scratch tree:
 -        initiated_by=_request_caller().subject, project_id=project_id, workspace=scope.context,
 +        initiated_by=_request_caller().subject, project_id=project_id, workspace=None,
      )
+     return assist_jobs.accepted(started)
+ 
 ```
-
-Also seen, not the recorded break: with only the row's key unscoped (the event still naming A), the job store refuses
-the deployment's key for A's context and the route answers 500. That is red at the test's `status == 202`.
 
 ## Red
 
 ```
-______ test_a_members_assist_starts_its_job_in_their_workspace[questions] ______
-<scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:152: in test_a_members_assist_starts_its_job_in_their_workspace
-    assert (row['pk'], row['sk']) == (f'WS#{WS_A}#PROJECT#{P_A}', f'JOB#{answer["job_id"]}')
-E   AssertionError: assert ('PROJECT#pro...2b1780cf42b5') == ('WS#ws_01JC3...2b1780cf42b5')
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py F                 [100%]
+voc-datalake/lambda/api/test/test_assists_workspace.py:152: in test_a_members_assist_starts_its_job_in_their_workspace
+E   AssertionError: assert ('PROJECT#pro...a94ddcce4286') == ('WS#ws_01JC3...a94ddcce4286')
 E     
 E     At index 0 diff: 'PROJECT#proj_20261128090000_aaaa0000' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#proj_20261128090000_aaaa0000'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-============================== 1 failed in 0.81s ===============================
+FAILED voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -103,3 +111,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

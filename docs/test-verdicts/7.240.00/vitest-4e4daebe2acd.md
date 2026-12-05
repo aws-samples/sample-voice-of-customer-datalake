@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lib/stacks/api-stack-engagement.test.ts::voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
-digest: 7cddde291e8768b3ec21bb34f3ab79b7a2b1a2f9713e07ba77018d3a0e29524c
+digest: b07d3ba1c27990bd6509f368959258d59f78544a48a80f4ba10234690b12b84c
 verdict: ACCEPT
-evaluator: voc-eval/161
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bc32924cd
-tree: 226e963e0158d6e9a0e44c4aad44ec4f19647f0c
+sha: 1af767042
+tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-Before the flip, a workspace other than default refuses the deployment's writes: the new-automation header and the assistant's create_agent say why and send nothing; the engagement API may read the workspaces table only for the workspace a write names.
+Before the flip, a workspace other than default says it still shows and writes the deployment's data (`GET /me/workspaces/current` `deployment_shared`), the pages that do show a note naming the workspace, and the writes that would land in the deployment's shared rows (a project's create, a Promote, a new list, adding or linking people) are refused there first with a 400 that says why (`shared_until_switched_on`).
 
 ## Command
 
@@ -26,7 +26,7 @@ Before the flip, a workspace other than default refuses the deployment's writes:
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-engagement.test.ts -t '^voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names \(the refusal before the flip\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at bc32924cd, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's tree (the `tree` above); re-recorded at 1af767042 on the five's landing tree (2b36955e): its file or a fixture it reads changed. The author's tree was not edited.
 
 ## Break
 
@@ -75,13 +75,13 @@ The failure is the test's own expectation, shown above.
 After `api-participants-lambda.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
+ ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
+ ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```

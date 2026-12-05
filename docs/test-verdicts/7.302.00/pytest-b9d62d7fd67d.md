@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatars_are_signed_in_the_requests_scope
-digest: f62eeb128bf5b57dc3ec1b43e9d3cd0ce88ef277f8184a8f86f02dde6ecfd716
+digest: fb31db72c042e5529322aaf0276f6911605f3d938a1a64a0fefac5f0be676ea3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -39,47 +39,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's avatars are signed in the deployment's scope whatever the request's. In the scratch tree:
+The library's avatars are signed in the deployment's scope whatever the request's. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5982,2 +5982,2 @@
+@@ -5985,7 +5985,7 @@
+                                                                    workspace=_request_scope().workspace),
+     require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
                                                                     workspace=_request_scope().workspace),
 -    sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=_request_scope().workspace),
 +    sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=None),
+ ))
+ app.include_router(company_personas_routes.app)
+ app.include_router(persona_copy_routes.app)
 ```
 
 ## Red
 
 ```
-__________ test_the_librarys_avatars_are_signed_in_the_requests_scope __________
-<scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py:253: in test_the_librarys_avatars_are_signed_in_the_requests_scope
-    assert signed == [WS_A, None]
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+voc-datalake/lambda/api/test/test_company_personas_workspace.py:256: in test_the_librarys_avatars_are_signed_in_the_requests_scope
 E   AssertionError: assert [None, None] == ['ws_01JC3Q8Z...B6C7D8', None]
 E     
 E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatars_are_signed_in_the_requests_scope
-============================== 1 failed in 1.11s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatars_are_signed_in_the_requests_scope
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatars_are_signed_in_the_requests_scope
-============================== 1 passed in 1.24s ===============================
-```
-
-```
-============================== 1 passed in 1.34s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 1.35s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py
 - **not_tautology**: the expected names, statuses, keys and calls are the test's literals (each library's persona names its scope) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

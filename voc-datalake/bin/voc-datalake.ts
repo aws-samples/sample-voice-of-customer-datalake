@@ -189,12 +189,16 @@ if (shouldDeployAiEnablement(deployWebSearch, useCaseToSubmit, deployWaf)) {
 // Stack 1: VocCoreStack
 // Merges: Storage + Auth + FrontendInfra
 // ============================================
+// The projects' switch (lib/utils/workspaces-native.ts), read once and handed to VocCoreStack: a stack created with
+// it writes the platform's empty retention row (retention-defaults-seed.ts). app-aspects.ts gives every Lambda the
+// same switch as PROJECTS_RESOLVE.
 const coreStack = new VocCoreStack(app, stackId('VocCoreStack'), {
   env,
   deploymentPrefix,
   // Only the opt-in WAF reads from VocWebSearchStack; SSM-backed only when the app region is not us-east-1.
   crossRegionReferences: deployWaf && env.region !== 'us-east-1',
   frontendWebAclArn: webSearchStack?.frontendWebAclArn,
+  workspacesNative: workspacesNative.on,
   description: 'VoC Data Lake - Core Infrastructure (Storage, Auth, Frontend Hosting) (uksb-0q2jyqfvlm)(tag:VocCoreStack)',
 });
 tagStack(coreStack, 'Core');

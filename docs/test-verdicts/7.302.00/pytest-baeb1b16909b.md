@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
-digest: f62eeb128bf5b57dc3ec1b43e9d3cd0ce88ef277f8184a8f86f02dde6ecfd716
+digest: fb31db72c042e5529322aaf0276f6911605f3d938a1a64a0fefac5f0be676ea3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -39,52 +39,63 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's persona lookup and edit are bound to the deployment's library whatever the request's scope. In the scratch tree:
+The library's persona lookup and edit are bound to the deployment's library whatever the request's scope. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5975,3 +5975,3 @@
+@@ -5979,12 +5979,12 @@
+     start_generation=_start_persona_generation, start_import=_start_persona_import,
      start_avatar=_start_avatar_assist, job_list=_job_list, job_status=_job_status,
--    update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body,
+     update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body,
 -                                                                       workspace=_request_scope().workspace),
-+    update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body,
 +                                                                       workspace=None),
-@@ -5980,3 +5980,3 @@
+     delete_persona=_delete_persona_as_caller,
+     add_note=lambda project_id, persona_id, body: add_persona_note(project_id, persona_id, body,
                                                                     workspace=_request_scope().workspace),
--    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
+     require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
 -                                                                   workspace=_request_scope().workspace),
-+    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
 +                                                                   workspace=None),
+     sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=_request_scope().workspace),
+ ))
+ app.include_router(company_personas_routes.app)
 ```
 
 ## Red
 
 ```
-_______ test_another_librarys_persona_is_not_found_in_the_workspace[cd] ________
-<scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py:211: in test_another_librarys_persona_is_not_found_in_the_workspace
-    assert status == 404
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+voc-datalake/lambda/api/test/test_company_personas_workspace.py:213: in test_another_librarys_persona_is_not_found_in_the_workspace
 E   assert 200 == 404
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
-============================== 1 failed in 0.86s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
-============================== 1 passed in 1.09s ===============================
-```
-
-```
-============================== 1 passed in 0.96s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py
 - **not_tautology**: the expected names, statuses, keys and calls are the test's literals (each library's persona names its scope) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

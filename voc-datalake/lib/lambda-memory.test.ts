@@ -42,7 +42,7 @@ import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } fr
 import { byCodeUnit } from './utils/compare';
 
 /** Functions a non-default context flag adds (so they are classified but never pinned). */
-const OPTIONAL_FUNCTIONS = new Set(['voc-fixture-provider']);
+const OPTIONAL_FUNCTIONS = new Set(['voc-fixture-provider', 'voc-retention-defaults-seed']);
 
 const ResourcesSchema = z.object({
   Resources: z.record(z.string(), z.object({

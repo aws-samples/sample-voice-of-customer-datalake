@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_member_reads_their_workspaces_library_only[editor]
-digest: f62eeb128bf5b57dc3ec1b43e9d3cd0ce88ef277f8184a8f86f02dde6ecfd716
+digest: fb31db72c042e5529322aaf0276f6911605f3d938a1a64a0fefac5f0be676ea3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -39,47 +39,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's list reads the deployment's library whatever the request's scope. In the scratch tree:
+The library's list reads the deployment's library whatever the request's scope. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalake/lambda/shared/company_personas_routes.py
 --- a/voc-datalake/lambda/shared/company_personas_routes.py
 +++ b/voc-datalake/lambda/shared/company_personas_routes.py
-@@ -151,2 +151,2 @@
+@@ -149,7 +149,7 @@
+ def list_company_personas():
+     """``{personas, can_edit}``, newest first: every signed-in user reads the library."""
      admin = _shows_admin(request_caller())
 -    personas = ops().sign_avatars(company_persona_items(projects_table(), workspace=request_scope().workspace))
 +    personas = ops().sign_avatars(company_persona_items(projects_table(), workspace=None))
+     return {'personas': [public_persona(persona, admin=admin) for persona in personas], 'can_edit': admin}
+ 
+ 
 ```
 
 ## Red
 
 ```
-__________ test_a_member_reads_their_workspaces_library_only[editor] ___________
-<scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py:171: in test_a_member_reads_their_workspaces_library_only
-    assert (status, _names(answer), answer['can_edit']) == (200, ['alder persona'], admin)
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+voc-datalake/lambda/api/test/test_company_personas_workspace.py:171: in test_a_member_reads_their_workspaces_library_only
 E   AssertionError: assert (200, ['deplo...sona'], False) == (200, ['alder...sona'], False)
 E     
 E     At index 1 diff: ['deployment persona'] != ['alder persona']
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_member_reads_their_workspaces_library_only[editor]
-============================== 1 failed in 0.84s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_member_reads_their_workspaces_library_only[editor]
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `company_personas_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_member_reads_their_workspaces_library_only[editor]
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py
 - **not_tautology**: the expected names, statuses, keys and calls are the test's literals (each library's persona names its scope) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

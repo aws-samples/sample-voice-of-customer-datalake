@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-switch-on]
-digest: 0807e2d352720e3ed20bfd446f9492448b1f3e43c4d60c4b351c8b68683ac1f0
+digest: 8aa8b295b26af6d32fde14f6d8b48fd143e68b6cebb3553d2ff10213757db567
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/api/workspaces_handler.py b/voc-datalake/lambda/api/workspaces_handler.py
 --- a/voc-datalake/lambda/api/workspaces_handler.py
 +++ b/voc-datalake/lambda/api/workspaces_handler.py
-@@ -322,7 +322,7 @@
+@@ -326,7 +326,7 @@
      """Whether a workspace still shows and writes the deployment's projects: every one but default while the projects'
      switch is off (shared/project_request_scope.py ``RESOLVE``, 3h-S12a-1), none once it is on. The web app's project
      create and visibility read it (frontend/src/workspace/sharedUntilSwitched.ts ``useProjectsShared``)."""
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-switch-on]
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `workspaces_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

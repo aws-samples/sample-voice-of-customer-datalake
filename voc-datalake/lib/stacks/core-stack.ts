@@ -30,6 +30,7 @@ import { allowEventBridgeToScheduleDlq } from './ingestion-schedule-dlq';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { resetReviewRegistriesMarker } from './review-registries-marker';
+import { seedRetentionDefaults } from './retention-defaults-seed';
 import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
@@ -45,6 +46,9 @@ const COMPANY_LOGO_EXTENSIONS = ['png', 'jpg', 'webp'] as const;
 export interface VocCoreStackProps extends VocStackProps {
   /** The SPA distribution's CLOUDFRONT web ACL (VocWebSearchStack): only with `-c enableWaf=true` / performanceTier. */
   frontendWebAclArn?: string;
+  /** The projects' switch as bin/ decided it (`-c workspacesNative`, lib/utils/workspaces-native.ts): with it on,
+   *  the stack's creation writes the platform's empty retention row (retention-defaults-seed.ts). */
+  workspacesNative?: boolean;
 }
 
 interface EncryptedTableOptions {
@@ -595,6 +599,12 @@ export class VocCoreStack extends VocStack {
     // A new deployment redacts personal data by default (7.122.00, source-policy-default-seed.ts): its creation seeds
     // the deployment's default PII policy; an upgrade writes nothing (the stack is not being created).
     seedSourcePolicyDefault(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+    // A deployment born on workspaces starts with the platform's retention defaults present and empty (3h-S12a,
+    // retention-defaults-seed.ts): written at its creation, never inferred; nothing is built without the switch,
+    // and an existing deployment moves its windows with move_windows.py.
+    if (props.workspacesNative === true) {
+      seedRetentionDefaults(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
+    }
 
     // Suppress CDK custom resource Lambda runtime warnings
     // The AwsCustomResource construct creates a singleton Lambda with a deterministic UUID

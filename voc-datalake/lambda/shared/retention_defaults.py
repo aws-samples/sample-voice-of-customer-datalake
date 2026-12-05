@@ -5,7 +5,8 @@ docs/multi-workspace.md, "The retention windows' platform home" (projects 3h-M0c
 
     {windows: [{id, retention_days, retention_legal_basis}],   # one per source that has a window
      state: 'written' | 'stripped',                            # the upgrade step's progress (below)
-     written_at, written_by, stripped_at?, updated_at, updated_by}
+     written_at, written_by, stripped_at?, updated_at, updated_by,
+     born?, born_release?}                                     # a born deployment's row only (below)
 
 It is the platform's setting, not the deployment's data or any workspace's: every scope's items take their window
 from it, the deployment's and every workspace's alike (a workspace's profile holds no window,
@@ -16,7 +17,10 @@ migration never moves it or cleans it up.
 every reader refuses by name (``RetentionDefaultsMissing``, a 503 the ingestion paths retry; the retention run fails
 with ``RetentionWindowsNotMoved``, jobs/retention/handler.py, under its ``RetentionRunFailed`` alarm), logs it and
 prints the ``RetentionDefaultsMissing`` metric. A row with no window is a
-platform with no window.
+platform with no window. A deployment born on workspaces gets one at its first deploy, written ``stripped``
+with no window, ``born: true`` and ``born_release`` (the release that wrote it, which a later save keeps; never
+the row's last release), by lambda/custom_resources/retention_defaults_born.py (3h-S12a), never inferred from an
+absent row.
 
 **The upgrade's order.** Before 7.133.00 the windows lived in the deployment's source profiles (``SETTINGS#sources``).
 The step writes this row from them (``state`` ``written``), waits the longest function timeout plus the profiles'
@@ -43,7 +47,7 @@ from shared.legal_basis import required_legal_basis
 from shared.logging import logger, metrics
 
 #: The names production code imports (the tests and scripts/retention/move_windows.py also read the row's key, its
-#: states, the wait and ``stored_windows``).
+#: states, the wait, ``stored_windows`` and ``holding_windows``).
 __all__ = [
     'STATE_STRIPPED',
     'WINDOW_FIELDS',
@@ -190,6 +194,16 @@ def stored_windows(row: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     if row.get('state') not in _STATES:
         raise ValueError('The retention defaults row names no known state')
     return _windows(row.get('windows'), strict=False)
+
+
+def holding_windows(item: Mapping[str, Any] | None) -> list[str]:
+    """The ids of the stored profiles (``item``, the deployment's ``SETTINGS#sources`` row) that still hold a window
+    field with a value: the upgrade step's check after the strip (scripts/retention/move_windows.py), and the rule
+    by which a born deployment's seed refuses (lambda/custom_resources/retention_defaults_born.py, an inline copy a
+    test holds to this one)."""
+    sources = (item or {}).get('sources')
+    return [str(entry.get('id')) for entry in sources if isinstance(entry, Mapping)
+            and any(entry.get(field) not in (None, '') for field in WINDOW_FIELDS)] if isinstance(sources, list) else []
 
 
 def read_windows(row: Mapping[str, Any] | None) -> tuple[dict[str, dict[str, Any]] | None, str]:

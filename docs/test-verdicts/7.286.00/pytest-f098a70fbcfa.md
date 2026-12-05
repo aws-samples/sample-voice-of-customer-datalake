@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-d/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The handler is imported without the API folder on the path (an operator's shell 
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -174,8 +174,6 @@
+@@ -219,8 +219,6 @@
  def handler_not_yet() -> Mapping[Any, Any]:
      """api/projects_handler.py's ``NOT_YET``, as the checkout builds it (it is built from calls, so it is imported,
      never parsed); raises SetupError when the module or the map cannot be read (never a pass)."""
@@ -50,37 +50,42 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-____ test_the_handler_imports_in_an_operators_shell_with_no_environment_set ____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:286: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-    assert done.returncode == 0, done.stderr[-500:]
-E   AssertionError: t; print(len(migrate_default.handler_not_yet()))
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:593: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+E   AssertionError: lt; print(len(migrate_default.handler_not_yet()))
 E                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
-E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 180, in handler_not_yet
+E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 225, in handler_not_yet
 E         raise SetupError(f'api/projects_handler.py could not be imported: {type(error).__name__}') from error
 E     migrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError
 E     
 E   assert 1 == 0
-E    +  where 1 = CompletedProcess(args=['<python>', '-I', ...me__}\') from error\nmigrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError\n').returncode
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-============================== 1 failed in 0.62s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-============================== 1 passed in 0.80s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 0.91s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.

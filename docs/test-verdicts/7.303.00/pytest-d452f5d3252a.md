@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404[copy]
-digest: 30cc4db22f815ecdebad8b0e4f513784bfc60952e9e8583816f3427f910998da
+digest: 26656ff2e1dfda035d43b1068c3bf63eeca55f37a9847f796bd10cbf93981150
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -40,56 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The project gate's META read, missing in the request's scope, finds the project's META in any scope. In the scratch tree:
+The project gate's META read, missing in the request's scope, finds the project's META in any scope. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
 --- a/voc-datalake/lambda/shared/project_gate.py
 +++ b/voc-datalake/lambda/shared/project_gate.py
-@@ -71,7 +71,7 @@
-     if is_company_container(project_id):
-         return None
--    return read_gate_item(
--        table, log_message='Project access read failed',
--        error_message='Could not verify project access. Please retry.',
--        **project_access.meta_gate_read(project_id, PROJECT_DELETION_ATTRIBUTE, workspace=workspace),
+@@ -74,7 +74,7 @@
+         table, log_message='Project access read failed',
+         error_message='Could not verify project access. Please retry.',
+         **project_access.meta_gate_read(project_id, PROJECT_DELETION_ATTRIBUTE, workspace=workspace),
 -    )
-+    return read_gate_item(
-+        table, log_message='Project access read failed',
-+        error_message='Could not verify project access. Please retry.',
-+        **project_access.meta_gate_read(project_id, PROJECT_DELETION_ATTRIBUTE, workspace=workspace),
 +    ) or next((i for i in table.scan()['Items'] if i.get('sk') == 'META' and i.get('project_id') == project_id), None)
+ 
+ 
+ def _require_live_for_admin(read_meta: Callable[[], dict | None], missing_message: str, *,
 ```
 
 ## Red
 
 ```
-_______ test_another_workspaces_member_gets_a_missing_projects_404[copy] _______
-<scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:130: in test_another_workspaces_member_gets_a_missing_projects_404
-    assert (refused[0], refused) == (404, unknown)
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:130: in test_another_workspaces_member_gets_a_missing_projects_404
 E   AssertionError: assert (500, (500, {... occurred.'})) == (404, (404, {... not found'}))
 E     
 E     At index 0 diff: 500 != 404
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404[copy]
-============================== 1 failed in 1.06s ===============================
+FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404[copy]
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `project_gate.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404[copy]
-============================== 1 passed in 1.00s ===============================
-```
-
-```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +104,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace
   it) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

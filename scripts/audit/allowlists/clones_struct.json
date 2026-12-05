@@ -125,6 +125,14 @@
       ],
       "name": "parse_args",
       "reason": "each operator script's own command line: a parser and its add_argument calls, each script's flags and help differing (a dry run unless --apply; the stack, prefix, table, report, page cap, wait); a shared parser would couple scripts with nothing else in common"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/custom_resources/retention_defaults_born.py",
+        "voc-datalake/lambda/shared/retention_defaults.py"
+      ],
+      "name": "holding_windows",
+      "reason": "the inline seed's copy of the shared rule (it cannot import shared/); test_retention_defaults_born.py holds the two equal"
     }
   ]
 }

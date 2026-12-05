@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_status_is_their_workspaces_row
-digest: d738f8dd2bd3389f8c994d23f88881db6d8b2187c28f57b2ae6035c7291a64b4
+digest: e9533ea2a96c88f930fcdd29cfb95c5f1402611c6d16037ababf1c715ffca4b2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,49 +36,60 @@ conflicts merged in `projects_handler.py` and `product_proposals.py`. The comman
 
 ## Break
 
-`_job_status` reads the deployment's job row whatever the request's scope, in the scratch tree:
+`_job_status` reads the deployment's job row whatever the request's scope.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1539,4 +1539,4 @@
+@@ -1680,7 +1680,7 @@
+ 
+ def _job_status(project_id: str, job_id: str) -> dict:
      """A job's status in the request's scope (3h-S8)."""
 -    item = _project_job_row(project_id, job_id, workspace=_request_scope().workspace)
 +    item = _project_job_row(project_id, job_id, workspace=None)
      if not item:
          raise NotFoundError('Job not found')
+     return {
 ```
 
 ## Red
 
 ```
-______________ test_a_members_job_status_is_their_workspaces_row _______________
-<scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py:130: in test_a_members_job_status_is_their_workspaces_row
-    assert (status, answer.get('current_step')) == (200, 'alderbrook step')
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py F                    [100%]
+voc-datalake/lambda/api/test/test_jobs_workspace.py:130: in test_a_members_job_status_is_their_workspaces_row
 E   AssertionError: assert (404, None) == (200, 'alderbrook step')
 E     
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_status_is_their_workspaces_row
-============================== 1 failed in 0.76s ===============================
+FAILED voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_status_is_their_workspaces_row
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_job_status_is_their_workspaces_row
-============================== 1 passed in 0.72s ===============================
-```
-
-```
-============================== 1 passed in 0.73s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_mem
 - **not_tautology**: the expected status and step are literals.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

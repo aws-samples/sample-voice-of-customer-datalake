@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_reply_lands_on_their_workspaces_pin_only
-digest: a4394a3b73ab353eba9e2f6aee7535d1a5ab7fab0b7e124fb2598921ce3f4fc7
+digest: aa23fa98f669e78bef1cc651a0f0e46b8ade0dc27a4466d13ba44562e5045afe
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-g/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -50,33 +50,40 @@ diff --git a/voc-datalake/lambda/shared/prototype_pins.py b/voc-datalake/lambda/
 ## Red
 
 ```
-___________ test_a_members_reply_lands_on_their_workspaces_pin_only ____________
-<scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:214: in test_a_members_reply_lands_on_their_workspaces_pin_only
-    assert [reply['text'] for reply in world.pin('A')['replies']] == ['Thanks, we will look']
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:214: in test_a_members_reply_lands_on_their_workspaces_pin_only
 E   AssertionError: assert [] == ['Thanks, we will look']
 E     
 E     Right contains one more item: 'Thanks, we will look'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_reply_lands_on_their_workspaces_pin_only
-============================== 1 failed in 0.84s ===============================
+FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_reply_lands_on_their_workspaces_pin_only
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `prototype_pins.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_reply_lands_on_their_workspaces_pin_only
-============================== 1 passed in 0.78s ===============================
-```
-
-```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::
 - **Judged** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 7074298d, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

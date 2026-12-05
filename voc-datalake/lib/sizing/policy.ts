@@ -95,6 +95,8 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-review-registries-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
+  // A born deployment's platform retention row (3h-S12a, retention-defaults-seed.ts): only with the projects' switch.
+  'voc-retention-defaults-seed': 'deploy-time custom resource, runs once per deploy (only with -c workspacesNative)',
 };
 
 /** The class of a function by stem (anything unlisted is `standard`). */

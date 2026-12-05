@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
-digest: fae7bff3384875e65ce12b4dc1704b5bb252f7cf2b9a1ffd0b1dbbde2126c863
+digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,44 +41,57 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The regenerate's answer signs its new image as the deployment's reader would. In the scratch tree:
+The regenerate's answer signs its new image as the deployment's reader would. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3918,2 +3918,2 @@
+@@ -3916,7 +3916,7 @@
+     # not loadable, and the SPA shows the new image straight from this answer.
+     return {
          'success': True,
 -        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url'], workspace=workspace),
 +        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url'], workspace=None),
+         'avatar_prompt': avatar_result['avatar_prompt']
+     }
+ 
 ```
 
 ## Red
 
 ```
-___ test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path ___
-<scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:219: in test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
-    assert answer['avatar_url'] == f'{CDN}/{key}?Signature=s'
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:219: in test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
 E   AssertionError: assert None == 'https://cdn.example/ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/pe1/0cf457e24a479f02fd4d3454.jpeg?Signature=s'
-FAILED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
-============================== 1 failed in 0.91s ===============================
+FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_the_regenerate_answers_the_workspaces_avatar_signed_on_its_own_path
-============================== 1 passed in 1.03s ===============================
-```
-
-```
-============================== 1 passed in 0.85s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::t
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

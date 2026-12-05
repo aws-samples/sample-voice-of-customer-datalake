@@ -475,7 +475,9 @@ def test_the_month_in_a_workspace_is_the_deployments_for_the_deployments_admins_
     assert _usage(world, ED, WS_A)[0] == 403
     status, month = _usage(world, DAN, WS_A)
     assert (status, month['sessions']) == (200, 1)
-    assert _usage(world, DAN, None) == (status, month)
+    # (the deployment's request, with the switch off: with it on a request naming no workspace is refused, 7.308.00)
+    with patch.object(project_request_scope, 'RESOLVE', False):
+        assert _usage(world, DAN, None) == (status, month)
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

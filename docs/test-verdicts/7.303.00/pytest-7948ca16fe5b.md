@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-digest: 30cc4db22f815ecdebad8b0e4f513784bfc60952e9e8583816f3427f910998da
+digest: 26656ff2e1dfda035d43b1068c3bf63eeca55f37a9847f796bd10cbf93981150
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -40,12 +40,15 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A source project missing in the request's scope is looked up in the deployment's, and its membership check is skipped. In the scratch tree:
+A source project missing in the request's scope is looked up in the deployment's, and its membership check is skipped. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/persona_copy_routes.py b/voc-datalake/lambda/shared/persona_copy_routes.py
 --- a/voc-datalake/lambda/shared/persona_copy_routes.py
 +++ b/voc-datalake/lambda/shared/persona_copy_routes.py
-@@ -202,4 +202,5 @@
+@@ -200,9 +200,10 @@
+     """The source project's name; 404 unless the caller owns it or is a member (no existence leak)."""
+     if is_company_container(source_id):
          raise NotFoundError(PROJECT_NOT_FOUND)
 -    meta = _live_meta(source_id, workspace=_workspace())
 -    if not _is_owner_or_member(meta, _caller()):
@@ -54,38 +57,48 @@ A source project missing in the request's scope is looked up in the deployment's
 +        meta = _live_meta(source_id, workspace=_workspace())
 +    except NotFoundError:
 +        meta = _live_meta(source_id, workspace=None)
+     return str(meta.get('name') or '')
+ 
+ 
 ```
 
 ## Red
 
 ```
-_ test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333] _
-<scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:196: in test_a_project_of_another_scope_is_no_copy_source
-    assert (status, answer.get('error')) == (404, 'Project not found')
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:196: in test_a_project_of_another_scope_is_no_copy_source
 E   AssertionError: assert (404, 'Persona not found') == (404, 'Project not found')
 E     
 E     At index 1 diff: 'Persona not found' != 'Project not found'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-============================== 1 failed in 1.09s ===============================
+FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `persona_copy_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-============================== 1 passed in 0.87s ===============================
-```
-
-```
-============================== 1 passed in 1.48s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace
   it) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

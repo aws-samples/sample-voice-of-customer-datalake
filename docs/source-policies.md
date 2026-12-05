@@ -58,7 +58,8 @@ profiled, `feedback_form` and `manual_import` included (`shared/source_profiles.
 - **A new deployment's seed.** VocCoreStack's `Custom::SourcePolicyDefaultSeed`
   (`lambda/custom_resources/source_policy_default.py`) writes `default_pii: redact` on the deployment's first deploy
   only: while that stack is `CREATE_IN_PROGRESS`, never over a row already there (a table older than the stack is
-  left alone too, a second guard no supported deploy reaches). An upgrade writes nothing
+  left alone too: a create that adopts a retained table, `cdk deploy --import-existing-resources`). An upgrade
+  writes nothing
   ([deployment.md](deployment.md#source-policies-and-the-retention-worker)). Its row's `default_pii_set` says
   `{by: {kind: deployment}, at, release}`.
 - **New profiles.** The app's Add starts a profile at the scope's saved default, else `redact`, and so does a

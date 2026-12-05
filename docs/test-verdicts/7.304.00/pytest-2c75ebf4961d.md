@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
-digest: fae7bff3384875e65ce12b4dc1704b5bb252f7cf2b9a1ffd0b1dbbde2126c863
+digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,49 +41,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The sweep takes the earlier image's key as it comes, from any scope. In the scratch tree:
+The sweep takes the earlier image's key as it comes, from any scope. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3947,2 +3947,2 @@
+@@ -3945,7 +3945,7 @@
+         return
+     delete_superseded_avatars(
          get_s3_client(), bucket, persona_id, keep=keep, project_id=project_id,
 -        previous_key=avatar_key_from_uri(previous_url, bucket, workspace=workspace), workspace=workspace,
 +        previous_key=previous_url.removeprefix(f's3://{bucket}/') if isinstance(previous_url, str) else None, workspace=workspace,
+     )
+ 
+ 
 ```
 
 ## Red
 
 ```
-______ test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images ______
-<scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:236: in test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
-    assert world.keys() == {url.removeprefix(f's3://{BUCKET}/') for url in (newest, theirs, deployments)}
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:236: in test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
 E   AssertionError: assert {'ws/ws_01JC3...ef0511f.jpeg'} == {'avatars/pe1...3894f65.jpeg'}
 E     
 E     Extra items in the right set:
-E     'avatars/pe1/18ac3e7343f016890c510e93.jpeg'
 E     'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9/avatars/pe1/3e23e8160039594a33894f65.jpeg'
+E     'avatars/pe1/18ac3e7343f016890c510e93.jpeg'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
-============================== 1 failed in 0.96s ===============================
+FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
+========================= 1 failed, 1 warning in 1.01s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_regenerate_sweeps_only_the_workspaces_own_superseded_images
-============================== 1 passed in 0.96s ===============================
-```
-
-```
-============================== 1 passed in 1.18s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================== 1 passed in 1.10s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::t
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

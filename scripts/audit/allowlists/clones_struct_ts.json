@@ -3,10 +3,11 @@
   "entries": [
     {
       "files": [
+        "voc-datalake/lib/stacks/retention-defaults-seed.ts",
         "voc-datalake/lib/stacks/review-registries-marker.ts",
         "voc-datalake/lib/stacks/source-policy-default-seed.ts"
       ],
-      "reason": "the review registries marker's seed and the default PII policy's seed (7.122.00): the handler, provider, nag acknowledgement and resource are one helper (core-auth.ts createInlineSeed); what is left is each one's call to it, with its own names, properties and grants (one index Query in voc-projects vs its stack's DescribeStacks and the table's DescribeTable in voc-aggregates)"
+      "reason": "the review registries marker's seed, the default PII policy's seed (7.122.00) and the retention defaults' seed (7.310.00): the handler, provider, nag acknowledgement and resource are one helper (core-auth.ts createInlineSeed); what is left is each one's call to it, with its own names, properties and grants (one index Query in voc-projects vs its stack's DescribeStacks and the table's DescribeTable in voc-aggregates)"
     },
     {
       "files": [

@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_a_prd_through_the_state_machine_names_the_workspace_in_its_input
-digest: 47dae20acab5a9d77fa53032ed0609b053d5a47eb67672f8ac1eb6a6f5147f89
+digest: 020f6358980c6092dbce0cfcc9554525676a9ffb00aebfa427e02566bb66fa1c
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The state machine's input names no workspace (the job event's scope not added).
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1400,7 +1400,7 @@
+@@ -1476,7 +1476,7 @@
          boto3.client('stepfunctions').start_execution(
              stateMachineArn=state_machine_arn,
              name=job_id,
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py:175: in test_a_prd_through_the_state_machine_names_the_workspace_in_its_input
-E   AssertionError: assert ('job_6a38758..., None, 'prd') == ('job_6a38758...6C7D8', 'prd')
+E   AssertionError: assert ('job_4ad16a2..., None, 'prd') == ('job_4ad16a2...6C7D8', 'prd')
 E     
 E     At index 1 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_a_prd_through_the_state_machine_names_the_workspace_in_its_input
-========================= 1 failed, 1 warning in 1.02s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
 - **Judged** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

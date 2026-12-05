@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_freshness_counts_their_workspaces_reviews_only
-digest: 4151c9b1af645fe1555813dacf3d6746fe66e15d04c50ba91a58ef0589b288fb
+digest: 166b6cb4f794987b93b7551241c244cdf215cc8300bd3fe231e628cd25dd6d74
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -51,33 +51,40 @@ diff --git a/voc-datalake/lambda/shared/persona_grounding.py b/voc-datalake/lamb
 ## Red
 
 ```
-________ test_a_members_freshness_counts_their_workspaces_reviews_only _________
-<scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py:226: in test_a_members_freshness_counts_their_workspaces_reviews_only
-    assert (status, answer['count']) == (200, 1)
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py F       [100%]
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py:226: in test_a_members_freshness_counts_their_workspaces_reviews_only
 E   assert (200, 2) == (200, 1)
 E     
 E     At index 1 diff: 2 != 1
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_freshness_counts_their_workspaces_reviews_only
-============================== 1 failed in 1.34s ===============================
+FAILED voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_freshness_counts_their_workspaces_reviews_only
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `persona_grounding.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_freshness_counts_their_workspaces_reviews_only
-============================== 1 passed in 1.38s ===============================
-```
-
-```
-============================== 1 passed in 1.28s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.p
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

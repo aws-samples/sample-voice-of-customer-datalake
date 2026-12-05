@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
-digest: 6acf3d3a98018f348da4143b48dd68cda5eef7fd6e5c078b26a6d31fa96fe9a5
+digest: cf282da5b2dd69e3e4f3bb5f9f71d395e1cf9cb0b95d68fcbcac4802ab434bd3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A proposal's save looks its pass up in the deployment's job partition whatever t
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1602,7 +1602,7 @@
+@@ -1607,7 +1607,7 @@
      workspace = _request_scope().workspace
      _require_autonomous_edit_allowed(project_id, document_id, workspace)
      proposal = None if revise_job_id is None else document_revision.ProposalSave(
@@ -50,33 +50,40 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-__________ test_a_proposals_save_reads_the_pass_in_its_own_workspace ___________
-<scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py:300: in test_a_proposals_save_reads_the_pass_in_its_own_workspace
-    assert (status, answer.get('error')) == (400, document_revision.REVISION_NOT_FOUND)
+collected 1 item
+voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
+voc-datalake/lambda/api/test/test_document_assists_workspace.py:300: in test_a_proposals_save_reads_the_pass_in_its_own_workspace
 E   AssertionError: assert (400, 'That r...our own edit') == (400, 'That r...this project')
 E     
 E     At index 1 diff: 'That revision was started by someone else: save it as your own edit' != 'That revision was not found in this project'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
-============================== 1 failed in 1.02s ===============================
+FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
-============================== 1 passed in 0.82s ===============================
-```
-
-```
-============================== 1 passed in 0.81s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================== 1 passed in 0.81s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

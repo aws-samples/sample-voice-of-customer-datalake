@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-digest: 8dae729639424cb3cbccd8c32829fbe6c3b4d887fbddaf6ef2993cd1ed5b157f
+digest: 97cc680d1dfdc4a4d75a09e974a9e07dbfce48f6dcc83991843f1c759d85741f
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,48 +41,60 @@ the node id point into that tree (`<scratch>`). Interpreter: CPython 3.15.2.
 
 ## Break
 
-The PR/FAQ autofill samples the deployment's feedback whatever its workspace, in the scratch tree:
+The PR/FAQ autofill samples the deployment's feedback whatever its workspace.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2904,3 +2904,3 @@
+@@ -3007,7 +3007,7 @@
+     # The wizard's selected feedback when it sends one, else the project's saved filters.
+     filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
+ 
 -    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=workspace)
 +    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=None)
      labels = load_prompt_labels(workspace=workspace)
      feedback_context = format_feedback_for_llm(feedback_items, labels)
+ 
 ```
 
 ## Red
 
 ```
-_ test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill] _
-<scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:163: in test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only
-    assert ('alderbrook customers wait too long' in prompt, 'alderbrook source text' in prompt) == (True, True)
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py F                 [100%]
+voc-datalake/lambda/api/test/test_assists_workspace.py:163: in test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only
 E   assert (False, True) == (True, True)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-============================== 1 failed in 0.85s ===============================
+FAILED voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-============================== 1 passed in 0.82s ===============================
-```
-
-```
-============================== 1 passed in 0.82s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_assists_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.90s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_
 - **stable_3x**: three green runs. The fixture's day is today's, read once, with no sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

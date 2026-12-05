@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_researchs_methodology_reads_the_workspaces_project
-digest: 39a7a2ffeca4a59b8c13389abd23398b557a79ab192d6717d8363a5b83645639
+digest: 8481b4eb7e85d86e8286a3adfb8515bbf90680bbf4b988dfa8875550767599d5
 verdict: ACCEPT
-evaluator: voc-eval/160
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: c234f26e2
-tree: 401c4335d309520ae78e953acc9a73908da9a932
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects_handler: `assessment = methodology.assess('research', _methodology_item
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1214,7 +1214,7 @@
+@@ -1277,7 +1277,7 @@
      _refuse_board_requests_in_a_workspace(research_config, workspace=workspace)
      # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
      # Research reads personas only when some are selected: say so when it runs without.
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: {'step': 'personas', 'reason': 'missing'} != {'step': 'personas', 'reason': 'not_selected'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_research_route_rules_workspace.py::test_researchs_methodology_reads_the_workspaces_project
-========================= 1 failed, 1 warning in 1.12s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_research_route_rules_workspace.py .    [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/160 on voc-lead's carry of voc-mp-e's 18dc6d8cb as 7.249.00 (tree 401c4335, at c234f26e2), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

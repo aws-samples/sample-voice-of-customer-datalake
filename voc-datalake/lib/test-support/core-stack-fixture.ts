@@ -5,12 +5,17 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
-import { VocCoreStack } from '../stacks/core-stack';
+import { VocCoreStack, type VocCoreStackProps } from '../stacks/core-stack';
 import { applyAppAspects } from '../utils/app-aspects';
 import { SYNTH_ACCOUNT, SYNTH_REGION, committedFeatureFlags } from './synth-app';
 
+/** The props a suite may give VocCoreStack, as bin/ does (the projects' switch). */
+type CoreStackOptions = Pick<VocCoreStackProps, 'workspacesNative'>;
+
 /** VocCoreStack alone, constructed but not synthesized (for suites that read the construct tree). */
-export function buildCoreStack(context: Record<string, unknown> = {}, deploymentPrefix?: string): VocCoreStack {
+export function buildCoreStack(
+  context: Record<string, unknown> = {}, deploymentPrefix?: string, options: CoreStackOptions = {},
+): VocCoreStack {
   // Skip asset bundling (Docker) — template assertions only need structure.
   const app = new cdk.App({
     context: {
@@ -23,14 +28,17 @@ export function buildCoreStack(context: Record<string, unknown> = {}, deployment
   const stack = new VocCoreStack(app, 'TestCoreStack', {
     env: { account: SYNTH_ACCOUNT, region: SYNTH_REGION },
     deploymentPrefix,
+    ...options,
   });
   // The rewrites bin/voc-datalake.ts applies, so these suites assert the template that deploys.
   applyAppAspects(app, { auditRowTables: stack });
   return stack;
 }
 
-export function synthCoreTemplate(context: Record<string, unknown> = {}, deploymentPrefix?: string): Template {
-  return Template.fromStack(buildCoreStack(context, deploymentPrefix));
+export function synthCoreTemplate(
+  context: Record<string, unknown> = {}, deploymentPrefix?: string, options: CoreStackOptions = {},
+): Template {
+  return Template.fromStack(buildCoreStack(context, deploymentPrefix, options));
 }
 
 /** A CloudFront cache behaviour as the frontend distribution synthesizes it: its path, origin and trusted key groups

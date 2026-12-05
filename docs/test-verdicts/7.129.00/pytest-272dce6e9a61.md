@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_list_holds_their_workspaces_threads_only
-digest: 9637d321fa866c1395bc21616401497b4a271ee9360600d5d37ac88c1f9a53d3
+digest: 0ff4f65fc1f170a1b7dfd43165baa7b98ee1c59db6ebe7de4204826e393f9e0b
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -55,30 +55,37 @@ diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake
 ## Red
 
 ```
-___________ test_a_members_list_holds_their_workspaces_threads_only ____________
-<scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py:209: in test_a_members_list_holds_their_workspaces_threads_only
-    assert status == 200
+collected 1 item
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py:209: in test_a_members_list_holds_their_workspaces_threads_only
 E   assert 404 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_list_holds_their_workspaces_threads_only
-============================== 1 failed in 0.79s ===============================
+FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_list_holds_their_workspaces_threads_only
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `document_review_routes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_list_holds_their_workspaces_threads_only
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

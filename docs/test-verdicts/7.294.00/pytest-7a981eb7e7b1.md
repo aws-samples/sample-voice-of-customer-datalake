@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_shared_until_switched.py::test_each_engagement_write_is_refused_from_a_workspace_other_than_default[new-person-switch-on]
-digest: 4f0bf86b9913cd5e912a5489f57d2bf5d86abfcf027238d05645e958663293df
+digest: a87c3948c19fd9434020e033c5594638f8a4751b013dc5309a6c5dd46f447e4d
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The projects' switch alone ends every shared store's refusal (people, a Promote,
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -126,7 +126,7 @@
+@@ -133,7 +133,7 @@
      the switch on default is refused too, its projects being its own; once those stores are split nothing is refused
      or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
      not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py F             [100%]
-voc-datalake/lambda/api/test/test_shared_until_switched.py:108: in test_each_engagement_write_is_refused_from_a_workspace_other_than_default
+voc-datalake/lambda/api/test/test_shared_until_switched.py:110: in test_each_engagement_write_is_refused_from_a_workspace_other_than_default
 E   AssertionError: assert (201, {'perso...y': '', ...}}) == (400, {'succe...y_workspace'})
 E     
 E     At index 0 diff: 201 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_shared_until_switched.py::test_each_engagement_write_is_refused_from_a_workspace_other_than_default[new-person-switch-on]
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

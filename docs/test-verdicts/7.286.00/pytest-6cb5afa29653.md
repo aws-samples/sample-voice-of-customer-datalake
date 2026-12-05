@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/226
 author: voc-mp-d/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
 checks:
   tests_item: true
   real_path: true
@@ -36,47 +36,54 @@ S0's own caught AWS error is reported without its error code.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -337,7 +337,7 @@
+@@ -509,7 +509,7 @@
          release = release_check(version, clean, readers.deployed_versions())
          outcome = readers.s0_outcome()
          if outcome.get('status') == s0.ERROR:  # S0 caught its own AWS error: the dry run's too, never a refusal
 -            return report(ERROR, [], error_code=outcome.get('error_code'))
 +            return report(ERROR, [], error_code='unknown')
-         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
-                   slug_check(readers.slug_holder(DEFAULT_WORKSPACE_SLUG), release.passed),
-                   claims_check(readers.claims, max_pages),
+         (depths, work), samples = quiet.settle(sampler(readers, max_pages), lambda sample: quiet.is_quiet(*sample),
+                                                wait, WAIT_INTERVAL, clock, sleep)
+         if samples > 1 and not quiet.is_quiet(depths, work):  # the wait ran out: report each kind as read now, not
 ```
 
 ## Red
 
 ```
-_____ test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal ______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:188: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-    assert (report['status'], report['error_code'], script.exit_code(report)) == ('error', 'ThrottlingException', 2)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:495: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
 E   AssertionError: assert ('error', 'unknown', 2) == ('error', 'Th...Exception', 2)
 E     
 E     At index 1 diff: 'unknown' != 'ThrottlingException'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-============================== 1 failed in 0.42s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-============================== 1 passed in 0.39s ===============================
-```
-
-```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.48s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.

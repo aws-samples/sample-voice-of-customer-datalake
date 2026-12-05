@@ -1,0 +1,97 @@
+---
+item: 7.307.00
+test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
+digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
+verdict: ACCEPT
+evaluator: voc-eval/226
+author: voc-mp-d/author
+sha: 1af767042
+tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Slice 3h-M1b-3, M1's last part: the dry run reads the people (default's members to be from the pool's admins and users, refusing with no enabled admin or an account in neither group owning rows), the tokens and grants, the review links and forms (refusing on an enabled form the public routes cannot route), the webhook senders and the freeze's estimate, each reading not made refusing, and the report and output naming counts and ids only, never a sub.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+
+## Break
+
+In `migrate_default.py` line 304, one condition changed: `return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approxi` becomes `return Check(6, 'queues_empty', False, f'{len(depths)} queues empty ({sampled}, SQS approx`.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
+--- a/voc-datalake/scripts/workspaces/migrate_default.py
++++ b/voc-datalake/scripts/workspaces/migrate_default.py
+@@ -301,7 +301,7 @@
+         return Check(6, 'queues_empty', False, f'counts SQS did not answer: {", ".join(map(shown_queue, unread))}')
+     busy = {name: count for name, count in sorted(depths.items()) if count}
+     if not busy:
+-        return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approximate counts)')
++        return Check(6, 'queues_empty', False, f'{len(depths)} queues empty ({sampled}, SQS approximate counts)')
+     failing = [name for name in busy if any(is_queue(name, base, prefix) for base in FAILURE_QUEUES)]
+     named = ', '.join(f'{shown_queue(name)}: {count}' + (' (a failure queue)' if name in failing else
+                                                           ' (work in flight)') for name, count in busy.items())
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:997: in test_each_m1b3_reading_not_made_refuses_its_check_alone
+E   AssertionError: assert ['queues_empt...s_and_grants'] == ['members', '...s_and_grants']
+E     
+E     At index 0 diff: 'queues_empty' != 'members'
+E     Left contains one more item: 'tokens_and_grants'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
+========================= 1 failed, 1 warning in 0.56s =========================
+```
+
+## Green
+
+After `migrate_default.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each m1b3 reading not made refuses its check alone.
+- **Real path.** The real dry run (`scripts/workspaces/migrate_default.py`) and its readers (`migration_families.py`, `migration_quiet.py`, `migration_people.py`) called directly, over moto tables, stubbed clients and the repository's own files; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, kinds and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (in `migrate_default.py` line 304, one condition changed: `return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approxi` becomes `return Check(6, 'queues_empty', False, f'{len(depths)} queues empty ({sampled}, SQS approx`), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.

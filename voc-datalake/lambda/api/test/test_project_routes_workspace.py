@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -144,7 +144,7 @@ def _ids(answer: dict) -> list[str]:
 
 
 @contextmanager
-def seam_off() -> Iterator[None]:
+def seam_off() -> Generator[None, None, None]:
     """The switch off for the calls inside: a request naming no workspace acts on the deployment's rows, as on a
     deployment not on workspaces. With it on such a request is refused (3h-S12a-2a), so a case that needs the
     deployment's rows beside a workspace's makes them here (or puts them straight into the table)."""
@@ -155,7 +155,7 @@ def seam_off() -> Iterator[None]:
 
 
 @contextmanager
-def _no_project_reads(table: Any) -> Iterator[None]:
+def _no_project_reads(table: Any) -> Generator[None, None, None]:
     """Every read through the world's table and its client fails while inside (the table's item, query and scan
     reads, the client's item, query, scan, batch and transactional ones), and so does the gate's META read."""
     read = AssertionError('a projects-table read')

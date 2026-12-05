@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_the_live_count_is_the_deployments_whatever_the_header
-digest: 4de5b517c8d70abeac574f8e2d20d08454b34cdd456afd9eedfe094eba9820af
+digest: 64c0852f20c0f7d02ea25d767d2da244522700773692cf7060cddb03d0ce0cd6
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 0 != 1
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_the_live_count_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 0.93s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `persona_feedback_preview.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
@@ -80,7 +80,7 @@ voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

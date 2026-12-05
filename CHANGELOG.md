@@ -18,6 +18,126 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.310.00] - 2026-12-05
+
+3h-S12a, M0c's born row: a deployment born on workspaces starts with the platform's retention defaults present and
+empty. VocCoreStack's creation writes `PLATFORM#retention` with no window, by one conditional put, only where no
+source profile holds a window; nothing infers "empty" from an absent row, which every reader keeps refusing.
+
+### Added
+
+- **The born row's seed** (`lambda/custom_resources/retention_defaults_born.py`; `lib/stacks/retention-defaults-seed.ts`
+  `seedRetentionDefaults`, in VocCoreStack beside the default PII policy's seed): built only when VocCoreStack's new
+  `workspacesNative` prop is true, which `bin/voc-datalake.ts` reads once from `-c workspacesNative`
+  (`parseWorkspacesNative`, the value `lib/utils/app-aspects.ts` gives every Lambda as `PROJECTS_RESOLVE`). On the
+  resource's Create, with `PROJECTS_RESOLVE` on, while VocCoreStack is `CREATE_IN_PROGRESS` on a voc-aggregates no
+  older than it, and when no profile of the deployment's `SETTINGS#sources` holds a window field with a value, it
+  puts `PLATFORM#retention` / `config` with `windows: []`, `state: stripped`, `born: true`, `born_release` and
+  `written_by`/`updated_by: deployment`, conditioned on `attribute_not_exists(pk)`: a row already there, or one
+  written meanwhile, is kept (`kept`). Every other case writes nothing and answers why (`switch_off`,
+  `not_a_new_stack`, `table_predates_stack`, `windows_in_profiles`); Update and Delete do nothing; a failed read
+  fails the deploy. A table older than the stack is what a create that adopts a retained voc-aggregates
+  (`cdk deploy --import-existing-resources`) runs over, so that table's profiles are never taken for a born one's.
+- **Where it runs, and why at deploy time** (decision): every stack that ingests or runs voc-retention depends on
+  VocCoreStack, so the row is there before a born deployment's first ingestion, its first retention run (04:15 UTC,
+  whether or not a workspace exists yet) and its first workspace. Written by the first `POST /platform/workspaces`
+  instead, the retention run would fail `RetentionWindowsNotMoved` under its alarm every night until then, an
+  ingestion whose archive mode depends on a window would answer the retried 503, and the workspaces API's role would
+  need a PutItem on a platform row it otherwise never writes. The stack's status tells a born deployment from an
+  existing one that turned the switch on later, as for the default PII policy (7.122.00).
+- **Its role**: `cloudformation:DescribeStacks` on its own stack, `dynamodb:DescribeTable` on voc-aggregates,
+  `dynamodb:GetItem` in `SETTINGS#sources` only and `dynamodb:PutItem` in `PLATFORM#retention` only (each by
+  `dynamodb:LeadingKeys`; IAM cannot pin the sort key), and the table key's write actions with Decrypt. It writes no
+  audit row (the row's `born`, `born_release` and `written_by` say where it came from), so the audit-row guard gives
+  it the non-writer's Deny, on the `AUDIT#` partitions only: the put is not refused.
+- `voc-retention-defaults-seed` is listed in `lib/sizing/policy.ts` `CPU_NOT_MEASURED` (a deploy-time custom
+  resource) and in `lib/lambda-memory.test.ts` `OPTIONAL_FUNCTIONS` (only the switch builds it).
+
+### Changed
+
+- **The profiles' window rule has one home** (`shared/retention_defaults.py` `holding_windows`, moved unchanged from
+  `scripts/retention/move_windows.py` `_holding_windows`, the one place it was): the upgrade step's check after the
+  strip reads it there; the inline handler, which cannot import `shared/`, keeps a copy that a test holds to it. The
+  row's schema in that module's docstring lists `born` and `born_release` (`born_release`, not `release`: an admin's
+  later save keeps it and changes `updated_at` and `updated_by` only, so it never reads as the row's last release).
+- **A profile holding a window on a born stack**: nothing is written, and a warning names the profiles' ids (never a
+  basis or a window) and `scripts/retention/move_windows.py`.
+- **"A second guard no supported deploy reaches" corrected** (`docs/deployment.md`, `docs/source-policies.md`,
+  `lib/stacks/source-policy-default-seed.ts`'s header): a create with `cdk deploy --import-existing-resources` adopts
+  a retained table and runs `CREATE_IN_PROGRESS` over it; that is the path `table_predates_stack` catches, for both
+  seeds.
+- `docs/deployment.md` (the `workspacesNative` row, the 7.133.00 callout, the retention windows' move) and
+  `docs/multi-workspace.md` (the M0c step, the born row, rows restored into a born deployment, the S12 row) say so;
+  `lib/test-support/core-stack-fixture.ts` takes VocCoreStack's props for a test (`workspacesNative`).
+
+### Tests
+
+- Red on 5ab4a9878 (7.294.00, the patch's base):
+  - `lib/stacks/retention-defaults-seed.test.ts` (new), each at its own assertion (the names are spelled in the test,
+    not imported, so the file loads on the base): the one resource with the prop on; none with the context alone; the
+    inline handler given `PROJECTS_RESOLVE`; the role's exact actions; its two describes, `DescribeStacks` with no
+    condition; GetItem and PutItem each held to its partition; the key actions on the aggregates table's key only;
+    the audit-row Deny (`BatchWriteItem`, `DeleteItem`, `PutItem`, `UpdateItem`). Green on the base, a pin: the rows
+    the Python stores name.
+  - `lambda/custom_resources/test/test_retention_defaults_born.py` (new), at `_born()`'s assertion (no handler on the
+    base), before each case's own: written once on a born stack, the redact seed's profiles row there or not; not
+    written with the switch off (three values) and the readers still refusing; not written when a profile holds a
+    window (three shapes), its id alone logged; an existing row never overwritten, nor one written between the reads
+    and the put; nothing on an update, an import or a table older than the stack; Update and Delete skipped; the
+    readers answering no window from the written row (`load_windows` with `stripped`, `cached_windows_or_none`, the
+    merge, a profiles save); the window rule the shared one (nine shapes); its names the Python stores'.
+    `test_it_fits_inline` fails on the base with a FileNotFoundError, before any assertion (not registered).
+  - `shared/test/test_settings_scopes.py` `test_each_kind_names_exactly_the_files_that_spell_its_key[sources]`, at its
+    assertion (a ratchet of the files that spell `SETTINGS#sources`: the two it now lists are absent on the base),
+    registered like the pinned lists below, since it fails until the seed exists;
+  - `shared/test/test_window_readers_pinned.py` `test_every_listed_file_still_names_a_window` (the listed handler
+    absent); `test_every_switched_python_reader_uses_its_platform_row_reader` fails on the base before its assertion
+    (the file is not there).
+- To re-record: the accepted entries of `shared/test/test_window_readers_pinned.py`,
+  `shared/test/test_settings_scopes.py` and `lib/lambda-memory.test.ts` (their files changed). Unchanged and green:
+  `shared/test/test_move_windows_script.py` (`windows_in_profiles` now reads the shared rule),
+  `custom_resources/test/test_source_policy_default.py` (its docstring keeps the old "second guard" wording: left,
+  to keep its entries).
+- The default synth does not move (`lib/app-baseline.test.ts`, `lib/test-support/baseline.json` untouched): bin/ passes
+  `workspacesNative: false` without the switch, and nothing is built. `lib/app-workspaces-native.test.ts` sees the new
+  function with the variable; `lib/lambda-memory.test.ts` pins the default synth only.
+- The ratchets and pins of key spellings: `shared/test/test_settings_scopes.py`
+  (`test_each_kind_names_exactly_the_files_that_spell_its_key[sources]`) lists the two new files that spell
+  `SETTINGS#sources` (`custom_resources/retention_defaults_born.py`, `lib/stacks/retention-defaults-seed.ts`); no test
+  pins the files that spell `PLATFORM#retention` (`shared/test/test_ws_raw_access.py` names it in a comment,
+  `scripts/workspaces/migration_families.py` among the kept partitions). They do not move:
+  `shared/test/test_project_workspace_keyword.py` (no guarded call) and `shared/test/test_ws_raw_access.py` (the
+  handler reaches DynamoDB through its own low-level client, as `source_policy_default.py` does; `holding_windows`
+  reads no table).
+
+### Upgrade notes
+
+- With the switch off: nothing to do, no template changes.
+- A new deployment deployed with `-c workspacesNative=true` from its first deploy: nothing to do, no `move_windows.py`.
+  The core stack's creation writes the row (`Custom::RetentionDefaultsBorn` answers `written`), and the windows are
+  set in Administration (`PUT /settings/retention-windows`).
+- Any other deployment with the switch on (b-, a deployment created with it before this release, or one whose
+  profiles hold a window): the seed writes nothing and its log says why (the ids of any profile holding a window).
+  Every reader keeps refusing the absent row until the operator runs `scripts/retention/move_windows.py` (a dry run,
+  then `--apply`), as 7.133.00's upgrade notes say; with no window in the profiles it writes the empty row itself.
+- Source profiles from before 7.133.00 restored into a born deployment after its seed ran are ignored (the row is
+  `stripped`, so `move_windows.py` refuses with `windows_in_profiles`): set the windows with
+  `PUT /settings/retention-windows`, then save the source profiles once to drop their copies.
+- Hand merges with `voc-mp-e-s12a-2a.patch`: the top of `## [Unreleased]` (both entries), the S12 row of
+  `docs/multi-workspace.md`, the `workspacesNative` row of `docs/deployment.md`, and `bin/voc-datalake.ts`, where
+  this patch's `workspacesNativeOn = parseWorkspacesNative(…)` and its import give way to s12a-2a's decided
+  `workspacesNative.on` (which reads `cdk.context.json`'s record, an object `parseWorkspacesNative` would refuse).
+
+**What it is not:** no absent row read as empty (every reader still refuses it, and its metric and alarm stay), no
+row written on an update, over a row already there, on a deployment whose profiles hold a window or from a route
+(`POST /platform/workspaces` is unchanged), no window chosen for anyone, no audit row, no platform admins' windows
+route (with the mark).
+
+Tenets touched: D5 (no item loses its window: the row is written empty only where no window exists to lose, and an
+absent one still stops the retention run), D4 (the row says it was written by the deployment, at which release), 4
+(one conditional write on the server decides, never a reader's guess), 6 (the platform's setting comes with the
+deployment, as the default PII policy does) (TENETS.md).
+
 ## [7.309.00] - 2026-12-05
 
 3h-S12a-2b, the web app's side of a deployment born on workspaces: with the projects' switch on the web app knows

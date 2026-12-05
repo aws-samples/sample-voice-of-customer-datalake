@@ -20,6 +20,7 @@ import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import { platformEntryFor } from '../../workspace/platformEntry'
 import { myWorkspacesKey } from '../../api/workspacesApi'
+import { platformWorkspacesKey } from '../../api/platformWorkspacesApi'
 import PlatformWorkspacesSection from './PlatformWorkspacesSection'
 import { workspaceDraftProblems } from './workspaceDraft'
 
@@ -134,6 +135,19 @@ describe('PlatformWorkspacesSection create', () => {
     await create('Acme again', 'acme')
     expect(await screen.findByRole('alert')).toHaveTextContent('That address is taken: choose another slug.')
     expect(screen.getByLabelText('Address (slug)')).toHaveValue('acme')
+  })
+})
+
+describe('PlatformWorkspacesSection trial', () => {
+  it('opens the trial dialog, and closing it reads the list again', async () => {
+    const client = createTestQueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    renderSection({}, client)
+    await userEvent.click(await screen.findByRole('button', { name: 'Create a trial' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(platformWorkspacesKey())
   })
 })
 

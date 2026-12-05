@@ -25,7 +25,7 @@ from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
 
 import projects_handler
-from shared import company_personas_routes
+from shared import company_personas_routes, project_request_scope
 
 #: test_project_routes_workspace.py's fixture, under the name this file's own ``world`` builds on.
 seam_world = core_world
@@ -174,7 +174,9 @@ def test_a_member_reads_their_workspaces_library_only(world, claims, admin):
 
 def test_b_reads_bs_library_and_the_deployment_its_own(world):
     assert _names(world('GET', '/company-personas', BEA, ws=WS_B)[1]) == ['bramble persona']
-    status, answer = world('GET', '/company-personas', DAN)
+    # (the deployment's own, with the switch off: with it on a request naming no workspace is refused, 7.308.00)
+    with patch.object(project_request_scope, 'RESOLVE', False):
+        status, answer = world('GET', '/company-personas', DAN)
     assert (status, _names(answer), answer['can_edit']) == (200, ['deployment persona'], True)
 
 
@@ -249,7 +251,8 @@ def test_the_librarys_avatars_are_signed_in_the_requests_scope(world, monkeypatc
                             ExpressionAttributeValues={':url': 's3://raw-bucket/avatars/cd/x.png'})
     status, answer = world('GET', '/company-personas', ED, ws=WS_A)
     assert (status, answer['personas'][0]['avatar_url']) == (200, None)
-    assert world('GET', '/company-personas', DAN)[0] == 200
+    with patch.object(project_request_scope, 'RESOLVE', False):
+        assert world('GET', '/company-personas', DAN)[0] == 200
     assert signed == [WS_A, None]
 
 

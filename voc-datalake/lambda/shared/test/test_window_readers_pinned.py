@@ -39,6 +39,7 @@ SWITCHED = frozenset({
     'lambda/shared/retention_defaults.py',       # the platform row
     'lambda/shared/retention_windows_routes.py',  # GET/PUT /settings/retention-windows
     'scripts/retention/move_windows.py',         # the upgrade step
+    'lambda/custom_resources/retention_defaults_born.py',  # a born deployment's empty row (3h-S12a)
     'frontend/src/api/sourceProfilesApi.ts',
     'frontend/src/components/SourcesManager/SourcesManager.tsx',
     'frontend/src/components/SourcesManager/SourceProfileEditor.tsx',
@@ -76,6 +77,7 @@ REACHES = {
     'lambda/api/settings_handler.py': 'carried_windows',
     'lambda/shared/retention_windows_routes.py': 'read_windows',
     'scripts/retention/move_windows.py': 'stored_windows',
+    'lambda/custom_resources/retention_defaults_born.py': "'PLATFORM#retention'",  # inline: the row's key
 }
 #: The switched files that define a reader rather than reach the row (``archive_mode``, ``retention_cutoffs``: they read
 #: the window their caller passes) or are the row itself.

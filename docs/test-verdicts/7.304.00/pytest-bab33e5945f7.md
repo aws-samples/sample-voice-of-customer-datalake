@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts[project-b-admin-naming-a]
-digest: fae7bff3384875e65ce12b4dc1704b5bb252f7cf2b9a1ffd0b1dbbde2126c863
+digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,54 +41,65 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A regenerate naming a workspace the caller may not enter falls back to the deployment's scope instead of the one 404. In the scratch tree:
+A regenerate naming a workspace the caller may not enter falls back to the deployment's scope instead of the one 404.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -544,3 +544,8 @@
+@@ -544,7 +544,12 @@
+     key = (method, template)
+     # A write resolves the membership from the table, never the warm cache; so does the picker (it answers addresses).
      fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
 -    scope = project_request_scope.project_scope(raw_event, fresh=fresh)
--    if scope.workspace is not None and key not in THREADED_ROUTES:
 +    try:
 +        scope = project_request_scope.project_scope(raw_event, fresh=fresh)
 +    except NotFoundError:
 +        if key not in AVATAR_ROUTES:
 +            raise
 +        scope = DEPLOYMENT
-+    if scope.workspace is not None and key not in THREADED_ROUTES:
+     if scope.workspace is None and project_request_scope.RESOLVE:
+         raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                             code=project_request_scope.WORKSPACE_REQUIRED_CODE)
 ```
 
 ## Red
 
 ```
-_ test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts[project-b-admin-naming-a] _
-<scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:153: in test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts
-    assert answers == [NO_WORKSPACE, NO_WORKSPACE]
-E   AssertionError: assert [(500, {'erro... occurred.'})] == [(404, {'succ... not found'})]
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:153: in test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts
+E   AssertionError: assert [(409, {'succ...e_required'})] == [(404, {'succ... not found'})]
 E     
-E     At index 0 diff: (500, {'error': 'Internal server error', 'message': 'An unexpected error occurred.'}) != (404, {'success': False, 'error': 'Workspace not found'})
+E     At index 0 diff: (409, {'success': False, 'error': 'Projects are kept in workspaces on this deployment: open a workspace first.', 'code': 'workspace_required'}) != (404, {'success': False, 'error': 'Workspace not found'})
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts[project-b-admin-naming-a]
-============================== 1 failed in 1.17s ===============================
+FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts[project-b-admin-naming-a]
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_no_job_starts[project-b-admin-naming-a]
-============================== 1 passed in 0.91s ===============================
-```
-
-```
-============================== 1 passed in 0.86s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.97s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +110,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::t
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. Its earlier break's lines moved (S12a-2a's check now sits between them), so it is on the same rule at the code's new place. The Break, Red and Green above are this run's.

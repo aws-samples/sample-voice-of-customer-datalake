@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lib/stacks/api-stack-mcp-global.test.ts::MCP token API IAM > adds no Query, Scan or wildcard key for the pin
-digest: e88ae0ca11573095a4ac7556f4f001c555f25c630bc5273af21b51e87bfc56c6
+digest: aae5ec573a2183d60c7f342e198eb287a318bb21e90b510077d774a4dc2da9e2
 verdict: ACCEPT
-evaluator: voc-eval/186
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: e6235f5dd
-tree: 97cf2d1154b6641e3d4121f4e38fa6afabfbc1f3
+sha: 1af767042
+tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-An MCP credential's pin is checked in the workspace it is made in, and a workspace credential acts only while its workspace is active: the MCP endpoint's role reads only a workspace META's status, and the token API's reads a project's META (the deployment's or a workspace's) and its claim, with no Query, Scan or wildcard key.
+The Connect page's mint and the OAuth consent's approval say why a pin was refused, read by the answer's code: a 400 carrying `pin_elsewhere` says the project is not in this workspace and where to make the credential, a 404 carrying `pin_not_found` says the project was not found (the same for a missing one and one out of sight); any other 400 or 404 (the workspace's own among them) keeps the generic failure.
 
 ## Command
 
@@ -26,7 +26,7 @@ An MCP credential's pin is checked in the workspace it is made in, and a workspa
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-mcp-global.test.ts -t '^MCP token API IAM > adds no Query, Scan or wildcard key for the pin$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at e6235f5dd, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's tree (the `tree` above); re-recorded at 1af767042 on the five's landing tree (2b36955e): its file or a fixture it reads changed. The author's tree was not edited.
 
 ## Break
 
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/stacks/global-mcp.ts b/voc-datalake/lib/stacks/glo
 ## Red
 
 ```
-     × adds no Query, Scan or wildcard key for the pin 6ms
+     × adds no Query, Scan or wildcard key for the pin 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -75,7 +75,7 @@ After `global-mcp.ts` was copied back and compared byte-identical to the staged 
 ```
 
 ```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > adds no Query, Scan or wildcard key for the pin 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```

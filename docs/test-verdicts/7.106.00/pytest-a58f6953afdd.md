@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-digest: 7ff37f9738f1ab66c4052db3493bad53f2044ed906db06d0e3fdc6df06d6aa10
+digest: 55e32a14ebe7803fa92cddcbb0c77b0456f18d109a00f1e9141470960158ea40
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-lead-3h/s3b
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -35,10 +35,10 @@ empty, caches aside). `-c`, `--rootdir` and the node id point into that tree (`<
 
 ## Break
 
-The extract's rolling-window row loses its workspace, in the scratch tree. In 7.194.00's carry, `count_extract` was
-merged (7.135.00's rolling window kept, the workspace counters taken), and this row is the one both sides touched:
+The extract's rolling-window row loses its workspace, in the scratch tree. In 7.194.00's carry, `count_extract` was merged (7.135.00's rolling window kept, the workspace counters taken), and this row is the one both sides touched.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lambda/shared/product_proposals.py
 --- a/voc-datalake/lambda/shared/product_proposals.py
 +++ b/voc-datalake/lambda/shared/product_proposals.py
 @@ -716,7 +716,7 @@
@@ -55,35 +55,40 @@ merged (7.135.00's rolling window kept, the workspace counters taken), and this 
 ## Red
 
 ```
-_ test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments _
-<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:517: in test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-    assert [key['pk'] for key, _ in product_proposals.extract_counter_keys(P_A, 'sub-ed', now,
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_product_routes_workspace.py:517: in test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
 E   AssertionError: assert ['PRODUCTX#PR...d#2026-11-28'] == ['WS#ws_01JC3...d#2026-11-28']
 E     
 E     At index 0 diff: 'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+FAILED voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
-
-(The same run took 7.194.00's `test_a_members_extract_starts_its_job_in_their_workspace` too, red at its counter
-assertion with this one key as the extra item: `2 failed in 0.78s`.)
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `product_proposals.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-============================== 1 passed in 0.43s ===============================
-```
-
-```
-============================== 1 passed in 0.44s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
-============================== 1 passed in 0.43s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_product_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::
 - **not_tautology**: the expected keys are the test's literal strings, never built by the code under test.
 - **stable_3x**: three green runs. The time is a fixed `now`.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

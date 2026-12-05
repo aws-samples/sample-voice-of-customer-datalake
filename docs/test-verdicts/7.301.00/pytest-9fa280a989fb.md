@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
-digest: 06af5e4a3ba0254c786c1145416d53f60402e92c64fc4e2178c4299240226c5a
+digest: 3ba0507fc4aed19d4c065786f1a8d0f5456d8ca381e96a10fe0d9e931b49de1a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-j/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -44,47 +44,58 @@ added to show the passing line. Interpreter: CPython 3.15.2. The author's tree w
 
 ## Break
 
-The public submit takes the board from a workspace header the phone sends, over the session's route. In the scratch tree:
+The public submit takes the board from a workspace header the phone sends, over the session's route. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -1631,2 +1631,5 @@
+@@ -1630,6 +1630,9 @@
+     # routed first (its board's setup, from the server's routing row), and a route
      # that leads nowhere is answered as an unknown session, after the body's check.
--    routable, workspace = _routed_workspace(validated_session) if validated_session else (False, None)
-+    routable, workspace = _routed_workspace(validated_session) if validated_session else (False, None)
+     routable, workspace = _routed_workspace(validated_session) if validated_session else (False, None)
 +    named = app.current_event.get_header_value('X-Workspace-Id')
 +    if named:
 +        workspace = __import__('shared.ws_repo', fromlist=['WorkspaceScope']).WorkspaceScope(named)
+     setup_axes = _scoring_axes(workspace) if routable else axes_mod.default_axes()
+     try:
+         body = json_object_body(app)
 ```
 
 ## Red
 
 ```
-__________________ test_a_header_on_a_public_route_is_ignored __________________
-<scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:267: in test_a_header_on_a_public_route_is_ignored
-    assert status == 200
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:267: in test_a_header_on_a_public_route_is_ignored
 E   assert 400 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
-============================== 1 failed in 0.79s ===============================
+FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `ballots_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_header_on_a_public_route_is_ignored
-============================== 1 passed in 0.78s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::
 - **stable_3x**: three green runs, each alone. No sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

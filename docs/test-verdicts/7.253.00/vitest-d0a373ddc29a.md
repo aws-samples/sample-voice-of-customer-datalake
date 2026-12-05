@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > is handed WATERMARKS_TABLE
-digest: 7683926146328167c665f9a4e11a39dc2afa93b3aefae6b74375ee138900a9c4
+digest: 13afb4b46d7239e56f198bc9f373d319746e1c43bc70322f15a198937f886fc1
 verdict: ACCEPT
-evaluator: voc-eval/162
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: 5341ee683
-tree: 10c5463c4325050b630dda6929e405c152c978b4
+sha: 1af767042
+tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Each app connector, review page and web scraper says when it last finished a run
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-scrapers-last-imports.test.ts -t '^the scrapers API reads the last-run watermarks > is handed WATERMARKS_TABLE$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 5341ee683, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's tree (the `tree` above); re-recorded at 1af767042 on the five's landing tree (2b36955e): its file or a fixture it reads changed. The author's tree was not edited.
 
 ## Break
 

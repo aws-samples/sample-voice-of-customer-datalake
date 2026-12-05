@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
-digest: f62eeb128bf5b57dc3ec1b43e9d3cd0ce88ef277f8184a8f86f02dde6ecfd716
+digest: fb31db72c042e5529322aaf0276f6911605f3d938a1a64a0fefac5f0be676ea3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -39,49 +39,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The note route is left out of `COMPANY_PERSONA_ROUTES`. In the scratch tree:
+The note route is left out of `COMPANY_PERSONA_ROUTES`. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -426,3 +426,2 @@
+@@ -424,7 +424,6 @@
+     ('GET', '/company-personas'), ('POST', '/company-personas/generate'), ('POST', '/company-personas/import'),
+     ('GET', '/company-personas/jobs'), ('GET', '/company-personas/jobs/<job_id>'),
      ('PUT', '/company-personas/<persona_id>'), ('DELETE', '/company-personas/<persona_id>'),
 -    ('POST', '/company-personas/<persona_id>/notes'),
--})
-+})
+ })
+ 
+ #: The persona copy and promote (3h-S3c part 5, shared/persona_copy_routes.py): within the request's scope only (the
 ```
 
 ## Red
 
 ```
-___________ test_every_threaded_library_route_has_its_isolation_case ___________
-<scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py:115: in test_every_threaded_library_route_has_its_isolation_case
-    assert set(TEMPLATES.values()) == projects_handler.COMPANY_PERSONA_ROUTES
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+voc-datalake/lambda/api/test/test_company_personas_workspace.py:115: in test_every_threaded_library_route_has_its_isolation_case
 E   AssertionError: assert {('DELETE', '...nerate'), ...} == frozenset({('...mport'), ...})
 E     
 E     Extra items in the left set:
 E     ('POST', '/company-personas/<persona_id>/notes')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
-============================== 1 failed in 0.63s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================== 1 passed in 0.57s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
-============================== 1 passed in 0.55s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_personas_workspace.py
 - **not_tautology**: the expected names, statuses, keys and calls are the test's literals (each library's persona names its scope) or rows read back from the tables, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

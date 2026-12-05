@@ -1,12 +1,12 @@
 ---
 item: 7.304.00
 test: voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_persona_of_another_scope_is_not_found_in_the_workspace
-digest: fae7bff3384875e65ce12b4dc1704b5bb252f7cf2b9a1ffd0b1dbbde2126c863
+digest: 7eeac26c3514f4c69e04f4255365d075d7a30cf0b6297eb29f5dec07dcbf0ef8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -41,49 +41,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The library's persona lookup is bound to the deployment's library whatever the request's scope. In the scratch tree:
+The library's persona lookup is bound to the deployment's library whatever the request's scope. In the scratch tree.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5980,3 +5980,3 @@
+@@ -5984,7 +5984,7 @@
+     add_note=lambda project_id, persona_id, body: add_persona_note(project_id, persona_id, body,
                                                                     workspace=_request_scope().workspace),
--    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
+     require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
 -                                                                   workspace=_request_scope().workspace),
-+    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
 +                                                                   workspace=None),
+     sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=_request_scope().workspace),
+ ))
+ app.include_router(company_personas_routes.app)
 ```
 
 ## Red
 
 ```
-________ test_a_persona_of_another_scope_is_not_found_in_the_workspace _________
-<scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:169: in test_a_persona_of_another_scope_is_not_found_in_the_workspace
-    assert answers == [404, 404, 404]
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py F           [100%]
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py:169: in test_a_persona_of_another_scope_is_not_found_in_the_workspace
 E   assert [404, 202, 404] == [404, 404, 404]
 E     
 E     At index 1 diff: 202 != 404
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_persona_of_another_scope_is_not_found_in_the_workspace
-============================== 1 failed in 0.92s ===============================
+FAILED voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_persona_of_another_scope_is_not_found_in_the_workspace
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::test_a_persona_of_another_scope_is_not_found_in_the_workspace
-============================== 1 passed in 0.87s ===============================
-```
-
-```
-============================== 1 passed in 1.20s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_avatar_routes_workspace.py .           [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_avatar_routes_workspace.py::t
   persona and key name it) or rows and objects read back from moto, not values the API computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

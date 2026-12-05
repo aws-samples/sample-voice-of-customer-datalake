@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
-digest: d738f8dd2bd3389f8c994d23f88881db6d8b2187c28f57b2ae6035c7291a64b4
+digest: e9533ea2a96c88f930fcdd29cfb95c5f1402611c6d16037ababf1c715ffca4b2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-d/author
-sha: 5d114b8f9
-tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,57 +36,62 @@ conflicts merged in `projects_handler.py` and `product_proposals.py`. The comman
 
 ## Break
 
-Aimed at the carry's merge of `count_extract` (7.135.00's rolling window kept, this release's workspace counters
-taken): the extract's three counters counted in the deployment's keys whatever the workspace, in the scratch tree:
+Aimed at the carry's merge of `count_extract` (7.135.00's rolling window kept, this release's workspace counters taken): the extract's three counters counted in the deployment's keys whatever the workspace.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lambda/shared/product_proposals.py
 --- a/voc-datalake/lambda/shared/product_proposals.py
 +++ b/voc-datalake/lambda/shared/product_proposals.py
-@@ -734,4 +734,4 @@
+@@ -733,6 +733,6 @@
+     windows = (EXTRACT_WINDOW, None, None)
      count_once(aggregates, [Counter(key, limit, 'rate_limited', message, window)
                              for (key, limit), window in zip(
 -                                extract_counter_keys(project_id, subject, now, workspace=workspace), windows,
 +                                extract_counter_keys(project_id, subject, now, workspace=None), windows,
                                  strict=True)],
+                now)
 ```
-
-Also seen, not the recorded break: with only the rolling window's `#LAST` key unscoped (`scoped_pk(None, …#LAST)` in
-`extract_counter_keys`), this test is red at the same line, with that one key as the extra item.
 
 ## Red
 
 ```
-___________ test_a_members_extract_starts_its_job_in_their_workspace ___________
-<scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py:152: in test_a_members_extract_starts_its_job_in_their_workspace
-E   AssertionError: assert {'PRODUCTX#PR...d#2026-11-30'} == {'WS#ws_01JC3...X2Y4A5B6C7D8'}
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py F                    [100%]
+voc-datalake/lambda/api/test/test_jobs_workspace.py:152: in test_a_members_extract_starts_its_job_in_their_workspace
+E   AssertionError: assert {'PRODUCTX#PR...d#2026-12-05'} == {'WS#ws_01JC3...X2Y4A5B6C7D8'}
 E     
 E     Extra items in the left set:
+E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#2026-12-05'
+E     'PRODUCTX#USER#sub-ed#2026-12-05'
 E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST'
-E     'PRODUCTX#USER#sub-ed#2026-11-30'
-E     'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#2026-11-30'
 E     Extra items in the right set:
 E     'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
-============================== 1 failed in 0.86s ===============================
+FAILED voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+After `product_proposals.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_members_extract_starts_its_job_in_their_workspace
-============================== 1 passed in 0.72s ===============================
-```
-
-```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_jobs_workspace.py .                    [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_jobs_workspace.py::test_a_mem
 - **not_tautology**: the expected workspace, project, starter and job type are literals or the route's constants.
 - **stable_3x**: three green runs. The clock is the real one, but nothing asserted depends on it.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.

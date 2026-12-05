@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
-digest: 73a6dbcba252e757674e372faf7c01c8b703a4f8737567c090e70710dc498f33
+digest: 4acbf016dfd128100ba5540165bbf199a3bdb04f85acfe838c1cfad5d8d562f4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/228
 author: voc-mp-e/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 1af767042
+tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -65,7 +65,7 @@
+@@ -67,7 +67,7 @@
  
  #: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (off in
  #: every deployment today). Never set anywhere else in production code; tests turn it on.
@@ -50,31 +50,38 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-____________ test_the_switch_is_read_from_the_environment_at_start _____________
-<scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py:476: in test_the_switch_is_read_from_the_environment_at_start
-    assert fresh.RESOLVE is True
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_project_routes_workspace.py:570: in test_the_switch_is_read_from_the_environment_at_start
 E   AssertionError: assert False is True
 E    +  where False = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.RESOLVE
-FAILED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
-============================== 1 failed in 0.58s ===============================
+FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `project_request_scope.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================== 1 passed in 0.53s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
-============================== 1 passed in 0.53s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -86,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
