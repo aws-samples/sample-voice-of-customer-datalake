@@ -18,7 +18,8 @@ the platform package version.
 ## [Unreleased]
 
 Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, the README says which
-Node.js runs what, and two moderate dependency findings are fixed.
+Node.js runs what, and these dependency findings are fixed: two moderate ones and cross-spawn's one critical and two
+high advisories (the findings still open are listed under Security).
 
 ### Changed
 
@@ -38,14 +39,24 @@ Node.js runs what, and two moderate dependency findings are fixed.
 
 - **fast-xml-parser 5.12.0 → 5.12.1** (with fast-xml-builder 1.3.1 → 1.3.2), in the web app's bundle through the
   storage client, and **glob 14.0.5 → 14.0.6** (a build-time dependency only): the two moderate advisories. Taken by
-  npm's own resolution past the 7-day release cooldown; nothing else in the lockfile moves. After it the shipped
-  dependencies audit clean; the full audit still lists cross-spawn (its fixed 7.1.x is held until its cooldown ends on
-  2026-12-05) and i18next-parser (a major upgrade of a developer tool, its own release).
+  npm's own resolution past the 7-day release cooldown; nothing else in the lockfile moves.
+- **cross-spawn 7.0.6 → 7.1.1** in both lockfiles (voc-datalake and the web app's), a build-time dependency only: one
+  critical and two high advisories, each a command or argument injection on Windows
+  ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+  [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh),
+  [GHSA-w3gc-668g-rf8f](https://github.com/advisories/GHSA-w3gc-668g-rf8f), the last fixed only in 7.1.1). Taken by
+  npm's own resolution once 7.1.1 was past its 7-day cooldown; nothing else in either lockfile moves.
+- **Still open, not in this release** (npm audit on 2026-12-05, each its own release): i18next, the one finding in
+  the web app's bundle (GHSA-6jcc-5g8w-32mx, moderate, fixed in 26.3.4); minimatch through aws-cdk-lib and cdk-nag in
+  the deployment tooling (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4, moderate, and GHSA-3924-r96c-gp9w, low;
+  cdk-nag 3.1.0 holds the fix); and the developer-only i18next-parser chain (glob, rimraf, broccoli-plugin,
+  minimatch; a major upgrade).
 
 ### Upgrade notes
 
 - None for a deployment: no stack, route, permission or stored data changes; the next web app build takes the two
-  patch-level fixes. A local clone runs `npm install --prefix voc-datalake/frontend`.
+  patch-level fixes, and cross-spawn's minor upgrade (7.0.6 → 7.1.1) is a build-time tool's, in no bundle. A local
+  clone runs `npm install --prefix voc-datalake` and `npm install --prefix voc-datalake/frontend`.
 
 ## [7.05.01] - 2026-11-27
 
