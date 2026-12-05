@@ -13,7 +13,14 @@ The inbox (docs/email-intake.md) is configured by two rows in the aggregates tab
   the rest. The rows are written with atomic ``ADD``, so concurrent workers never
   lose a count.
 
-Imports nothing that needs AWS: the settings Lambda and the tests use it as plain data.
+A workspace's inbox (docs/multi-workspace.md, "Email intake per workspace", E1) keeps the same two rows under its
+own keys (``workspace_config_key``: its settings row, ``workspace_stats_key``: ``WS#{ws}#EMAIL_INTAKE#stats``), and
+answers one address, ``{slug}@<domain>`` (``workspace_address``), which its admins turn on; turning it on claims the
+local part in voc-workspaces (shared/workspace_routing.py ``claim_inbox``), so no two workspaces answer one address,
+and the deployment's aliases and the system local parts (``RESERVED_LOCAL_PARTS``) are never a workspace's.
+
+Imports nothing that needs AWS (the key helpers are plain functions): the settings Lambda and the tests use it as
+plain data.
 """
 from __future__ import annotations
 
@@ -22,6 +29,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
 
+from shared.workspace_ids import ws_key
+from shared.workspace_settings import settings_key
+
 __all__ = [
     'ALIASES',
     'CONFIG_KEY',
@@ -29,10 +39,14 @@ __all__ = [
     'EMAIL_INTAKE_SOURCE',
     'caps_from_row',
     'inbox_addresses',
+    'is_reserved_local_part',
     'stats_key',
     'stats_view',
     'today',
     'validate_caps',
+    'workspace_address',
+    'workspace_config_key',
+    'workspace_stats_key',
 ]
 
 #: The source id every email item carries (its source profile defaults to ``pii: redact``).
@@ -40,6 +54,10 @@ EMAIL_INTAKE_SOURCE: Final = 'email_intake'
 
 CONFIG_KEY: Final = {'pk': 'SETTINGS#email_intake', 'sk': 'config'}
 STATS_PK: Final = 'EMAIL_INTAKE#stats'
+#: A workspace's inbox settings kind (shared/workspace_settings.py ``settings_key``: ``WS#{ws}#SETTINGS#email_intake``).
+SETTINGS_KIND: Final = 'email_intake'
+#: Whether a workspace's address answers: a field of its settings row, set by its admins (E1). Absent: off.
+ADDRESS_ENABLED: Final = 'address_enabled'
 
 #: Owner defaults (plan Q8): 200 emails a day overall, 20 per sender a day.
 #: ``daily_model_calls`` is the daily model budget: relevance gates plus attachment reads.
@@ -111,6 +129,36 @@ def stats_view(day: str, row: Mapping[str, Any] | None) -> dict[str, Any]:
     view['dropped'] = {reason: _whole(source.get(f'dropped_{reason}')) or 0 for reason in DROP_REASONS}
     view['deduped'] = {reason: _whole(source.get(f'deduped_{reason}')) or 0 for reason in DEDUPE_REASONS}
     return view
+
+
+#: Local parts no workspace may answer (a slug that is one is refused): the deployment's aliases, and the names mail
+#: systems and people expect to reach the operator (RFC 2142 and the usual no-reply names).
+RESERVED_LOCAL_PARTS: Final = frozenset({
+    *ALIASES, 'abuse', 'admin', 'administrator', 'bounce', 'bounces', 'hostmaster', 'info', 'mailer-daemon',
+    'no-reply', 'noreply', 'postmaster', 'root', 'security', 'support', 'webmaster',
+})
+
+
+def workspace_config_key(ws: str) -> dict[str, str]:
+    """A workspace's inbox settings row (its caps and whether its address answers): its ``email_intake`` settings
+    row (``settings_key``; ValueError for an id that is not a workspace's)."""
+    return settings_key(ws, SETTINGS_KIND)
+
+
+def workspace_stats_key(ws: str, day: str) -> dict[str, str]:
+    """A workspace's counters of ``day``: ``WS#{ws}#EMAIL_INTAKE#stats`` (``ws_key``; ValueError for an id that is not
+    a workspace's)."""
+    return {'pk': ws_key(ws, 'EMAIL_INTAKE', 'stats'), 'sk': day}
+
+
+def is_reserved_local_part(local: str) -> bool:
+    """Whether ``local`` (case folded) is one no workspace may answer (``RESERVED_LOCAL_PARTS``)."""
+    return local.casefold() in RESERVED_LOCAL_PARTS
+
+
+def workspace_address(slug: str, domain: str) -> str | None:
+    """The one address a workspace's inbox answers at ``domain`` (None when the inbox is not deployed)."""
+    return f'{slug}@{domain}' if slug and domain else None
 
 
 def inbox_addresses(domain: str) -> list[str]:

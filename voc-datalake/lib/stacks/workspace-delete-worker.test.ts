@@ -320,7 +320,7 @@ describe('the voc-workspace-delete job', () => {
   });
 
   it('voc-workspaces: its job row, its audit partition, and the workspace\'s control rows by their partitions', () => {
-    expect(CONTROL_ROW_DELETES).toStrictEqual([`WS#${ONE}`, 'FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES']);
+    expect(CONTROL_ROW_DELETES).toStrictEqual([`WS#${ONE}`, 'FORM#*', 'INBOX#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES']);
     expect(on('Workspaces')).toStrictEqual(sorted([
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(CONTROL_ROW_DELETES) },
       { actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], index: null, condition: keys([DELETE_AUDIT_PARTITION]) },

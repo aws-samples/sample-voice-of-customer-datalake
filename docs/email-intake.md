@@ -259,3 +259,7 @@ and records are removed. An own rule set is deleted with it (deactivate it first
 | Worker | `lambda/email_intake/` (`handler.py`, `intake.py`, `guards.py`, `mime.py`, `text_cleanup.py`, `state.py`, `model_calls.py`, `compose.py`); tests and `.eml` fixtures in `lambda/email_intake/test/` |
 | Settings API | `GET` / `PUT /settings/email-inbox`, `POST /settings/email-inbox/feedback-type-dimension` (kept for older clients, answers `created: false`) (admin; `settings_handler.py`, `shared/email_intake_settings.py`) |
 | UI | `frontend/src/pages/Settings/EmailInboxCard.tsx` (Administration → Sources → Email inbox) |
+
+## In a workspace
+
+A workspace has its own inbox settings (since 7.312.00, behind the projects seam until the flip; docs/multi-workspace.md). Its admins see and set its own caps and today's counters on the Email inbox settings, and turn on its one address, `{slug}@<domain>` (the workspace's slug at the deployment's inbound domain). Turning it on claims the slug, so no two workspaces answer one address; a slug that is one of the deployment's aliases (`feedback`, `ideas`, `bugs`, `reviews`) or a system name (`postmaster`, `abuse`, `noreply`, and the like) cannot be one, and nothing turns on while the inbox is not deployed. Turning it off, or deleting the workspace, releases the address. Until email intake's second part (E2) routes mail by that claim, a workspace's address receives nothing: its mail goes to the deployment's inbox, as before.

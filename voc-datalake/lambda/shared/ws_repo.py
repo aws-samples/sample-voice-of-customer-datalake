@@ -124,6 +124,7 @@ from shared.workspace_plugins import WORKSPACE_SORT_PREFIX, plugin_partition
 
 __all__ = [
     'FORM_LOOKUP_PREFIX',
+    'INBOX_LOOKUP_PREFIX',
     'OUTSIDE_ENTRY_INDEX',
     'PARTITION_ATTRIBUTES',
     'STATUS_READ_ATTRIBUTES',
@@ -405,6 +406,9 @@ def scope_from_key(partition_key: object) -> WorkspaceScope:
 #: workspace a public entry point belongs to: a feedback form's ``FORM#{id}`` (docs/multi-workspace.md, "Public and
 #: non-user entry points"). The workspace's own ``WS#{ws}`` / ``META`` row (a webhook's) names it by its key.
 FORM_LOOKUP_PREFIX: Final = 'FORM#'
+#: A workspace inbox's claim of its address's local part (E1, shared/workspace_routing.py ``claim_inbox``):
+#: ``INBOX#{local}`` / ``META``, naming its workspace.
+INBOX_LOOKUP_PREFIX: Final = 'INBOX#'
 #: A room vote opened in a workspace: ``VOTE#{session id}`` / ``META`` in voc-aggregates (shared/workspace_routing.py
 #: ``claim_vote_route``), naming its workspace, expiring with its session.
 VOTE_LOOKUP_PREFIX: Final = 'VOTE#'
@@ -1075,6 +1079,7 @@ class WorkspaceControlRows:
         WS#{ws}           / {any but META}   delete_partition_row (MEMBER#{sub}, INVITE#{id})
         USER#{sub}        / WS#{ws}          delete_user_row
         FORM#{form id}    / META             delete_form_lookup (its workspace_id this one)
+        INBOX#{local}     / META             delete_inbox_claim (its workspace_id this one)
         PLUGIN#{plugin}   / WS#{ws}          delete_plugin_row
         WORKSPACES        / {name}#{ws}      delete_listing_row (its workspace_id this one)
         WS#{ws}           / META             delete_meta (its status deleting)
@@ -1104,6 +1109,14 @@ class WorkspaceControlRows:
     def delete_form_lookup(self, form_id: str) -> None:
         self._change_naming_this_workspace(
             {'pk': f'{FORM_LOOKUP_PREFIX}{_plain_part(form_id, "form id")}', 'sk': LOOKUP_SORT_KEY})
+
+    def delete_inbox_claim(self, local: str) -> None:
+        """The inbox's claim of ``local`` (its slug, case folded), only one naming this workspace; ValueError for a part
+        holding ``@`` (no local part does), as for ``#``."""
+        if '@' in local:
+            raise ValueError('a control row needs a plain inbox local part')
+        self._change_naming_this_workspace(
+            {'pk': f'{INBOX_LOOKUP_PREFIX}{_plain_part(local.casefold(), "inbox local part")}', 'sk': LOOKUP_SORT_KEY})
 
     def delete_listing_row(self, sort_key: object) -> None:
         """The listing row ``WORKSPACES`` / ``{name}#{ws}`` as stored: a sort key that does not end with this

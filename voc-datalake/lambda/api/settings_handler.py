@@ -134,7 +134,7 @@ from shared.model_config import (
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
-from shared.project_request_scope import ProjectScope, project_scope
+from shared.project_request_scope import DEPLOYMENT, ProjectScope, project_scope
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
 from shared.retention import (
@@ -178,12 +178,13 @@ from shared.source_profiles import (
     window_fields_problem,
     workspace_profiles_problem,
 )
+from shared.tables import configured_table, get_workspaces_table
 from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
 from shared.workspace import WorkspaceContext, is_workspace_admin
 from shared.workspace_config import config_key, get_config_item, put_config_item
 from shared.workspace_request import RequestWorkspace
-from shared.workspace_routing import workspace_payload
+from shared.workspace_routing import claim_inbox, release_inbox, workspace_payload
 from shared.workspace_settings import settings_key
 from shared.ws_repo import WorkspaceScope, optional_scope, ws_table
 
@@ -2344,62 +2345,174 @@ INBOUND_EMAIL_RULE_SET = os.environ.get('INBOUND_EMAIL_RULE_SET', '')
 INBOUND_EMAIL_RULE_SET_OWNED = os.environ.get('INBOUND_EMAIL_RULE_SET_OWNED', '') == '1'
 
 
-def _inbox_view() -> dict:
-    table = _configured_table()
-    caps_row = _settings_row(inbox.CONFIG_KEY)
-    day = inbox.today()
-    settings = load_source_settings(table)
+# ── The email inbox: a workspace's behind the projects seam (E1, docs/multi-workspace.md "Email intake per workspace")
+# Its three routes take their scope from the projects seam (``project_scope``: the deployment while ``RESOLVE`` is off,
+# exactly as before). In a workspace its own admins act for themselves: the workspace's caps and counters (its own
+# rows), its source profile's PII policy, and one address, ``{slug}@<domain>``, which they turn on
+# (``address_enabled``): turning it on claims the slug in voc-workspaces (``workspace_routing.claim_inbox``: never one
+# another workspace holds, never a reserved local part), turning it off releases it. Its mail is routed by that claim
+# in E2; until then a claimed address receives nothing.
+
+#: The routes that act in the request's workspace once the seam resolves it (pinned by
+#: api/test/test_email_inbox_workspace.py against the app's routes).
+INBOX_ROUTES: Final = frozenset({
+    ('GET', '/settings/email-inbox'), ('PUT', '/settings/email-inbox'),
+    ('POST', '/settings/email-inbox/feedback-type-dimension'),
+})
+
+
+def _inbox_scope(event: dict, *, fresh: bool) -> ProjectScope:
+    """The scope an email-inbox route acts in (the projects seam's; the one 404 for a workspace the caller may not
+    enter). Only a route of ``INBOX_ROUTES`` may take it."""
+    _require_listed(INBOX_ROUTES, 'email inbox')
+    return project_scope(event, fresh=fresh)
+
+
+def _inbox_pii(table: Any, scope: WorkspaceScope | None) -> tuple[dict, bool]:
+    """The email source's PII policy in ``scope`` (its stored profile, else the built-in redact or the scope's stricter
+    default), and whether a profile is stored."""
+    settings = load_source_settings(table, scope)
     stored = next((p for p in settings.profiles if p['id'] == inbox.EMAIL_INTAKE_SOURCE), None)
-    # Without a profile: its built-in redact, or the deployment's default when stricter (shared/source_profiles.py).
-    pii = (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE, default_pii=settings.default_pii))['pii']
+    # Without a profile: its built-in redact, or the default when stricter (shared/source_profiles.py).
+    return (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE, default_pii=settings.default_pii))['pii'], stored is not None
+
+
+def _inbox_view(scope: ProjectScope = DEPLOYMENT) -> dict:
+    table = _configured_table()
+    day = inbox.today()
+    if scope.workspace is None:
+        caps_row = _settings_row(inbox.CONFIG_KEY)
+        stats_row = _settings_row(inbox.stats_key(day))
+        addresses = inbox.inbox_addresses(INBOUND_EMAIL_DOMAIN)
+        extra: dict[str, Any] = {'rule_set': INBOUND_EMAIL_RULE_SET or None,
+                                 'rule_set_needs_activation': bool(INBOUND_EMAIL_DOMAIN) and INBOUND_EMAIL_RULE_SET_OWNED}
+    else:
+        ws = scope.workspace.ws
+        caps_row = _settings_row(inbox.workspace_config_key(ws))
+        stats_row = _settings_row(inbox.workspace_stats_key(ws, day))
+        address = inbox.workspace_address(scope.context.slug if scope.context else '', INBOUND_EMAIL_DOMAIN)
+        on = caps_row.get(inbox.ADDRESS_ENABLED) is True
+        addresses = [address] if on and address else []
+        # (the receiving rule set is the deployment's: a workspace's admins never see or activate it)
+        extra = {'address': address, 'address_enabled': on, 'rule_set': None, 'rule_set_needs_activation': False}
+    pii, configured = _inbox_pii(table, scope.workspace)
     return {
         'enabled': bool(INBOUND_EMAIL_DOMAIN),
         'domain': INBOUND_EMAIL_DOMAIN or None,
-        'addresses': inbox.inbox_addresses(INBOUND_EMAIL_DOMAIN),
-        'rule_set': INBOUND_EMAIL_RULE_SET or None,
-        'rule_set_needs_activation': bool(INBOUND_EMAIL_DOMAIN) and INBOUND_EMAIL_RULE_SET_OWNED,
+        'addresses': addresses,
+        **extra,
         'caps': inbox.caps_from_row(caps_row),
         'defaults': dict(inbox.DEFAULT_CAPS),
-        'today': inbox.stats_view(day, _settings_row(inbox.stats_key(day))),
+        'today': inbox.stats_view(day, stats_row),
         'pii': pii,
-        'profile_configured': stored is not None,
+        'profile_configured': configured,
         # Built in since 5.45 (shared.feedback_types): always present.
         'feedback_type_dimension': True,
         'updated_at': caps_row.get('updated_at'),
     }
 
 
+def _inbox_claims() -> Any:
+    """voc-workspaces, where a workspace inbox's claim of its address is kept (``INBOX#{local}``)."""
+    return configured_table(get_workspaces_table(), 'Workspaces table')
+
+
+def _wanted_address(body: dict, current: bool) -> bool:
+    """``address_enabled`` as asked (``current`` when left out); a 400 for anything but a boolean."""
+    wanted = body.get(inbox.ADDRESS_ENABLED, current)
+    if not isinstance(wanted, bool):
+        raise ValidationError(f'{inbox.ADDRESS_ENABLED} must be true or false')
+    return wanted
+
+
+def _address_slug(scope: ProjectScope) -> tuple[WorkspaceScope, str]:
+    """The workspace and its slug (from its ``META``, as the request resolved it): a 500 when either is missing."""
+    slug = scope.context.slug if scope.context else ''
+    if scope.workspace is None or not slug:
+        raise ServiceError("The workspace's address cannot be read")
+    return scope.workspace, slug
+
+
+def _claim_address(scope: ProjectScope, by: str) -> tuple[WorkspaceScope, str]:
+    """Claim ``scope``'s address before its row says it is on: a 409 ``inbox_not_deployed``,
+    ``inbox_address_reserved`` or ``inbox_address_taken`` before anything is written."""
+    workspace, slug = _address_slug(scope)
+    if not INBOUND_EMAIL_DOMAIN:
+        raise ConflictError('The email inbox is not deployed here, so no address can be turned on.',
+                            code='inbox_not_deployed')
+    address = inbox.workspace_address(slug, INBOUND_EMAIL_DOMAIN)
+    if inbox.is_reserved_local_part(slug):
+        # (a slug never changes, so the admins cannot fix it themselves: they are told who can)
+        raise ConflictError(f'{address} is reserved for the platform, so this workspace\'s inbox cannot use it. Ask '
+                            'your platform administrator for help.', code='inbox_address_reserved')
+    if not claim_inbox(_inbox_claims(), slug, workspace, now_iso(), by):
+        raise ConflictError(f'{address} is already in use.', code='inbox_address_taken')
+    return workspace, slug
+
+
 @app.get("/settings/email-inbox")
 @tracer.capture_method
 def get_email_inbox_route():
-    """The inbox: deployed or not, its addresses, caps, today's counters (admin)."""
-    require_admin(app.current_event.raw_event)
-    return _inbox_view()
+    """The inbox: deployed or not, its addresses, caps, today's counters (admin: in a workspace, its admins, its own).
+    The role read fresh: a warm context filled by another route's entry is never this route's (review round 1)."""
+    event = app.current_event.raw_event
+    scope = _inbox_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
+    return _inbox_view(scope)
 
 
 @app.put("/settings/email-inbox")
 @tracer.capture_method
 def put_email_inbox_route():
-    """Set the caps ``{daily_cap, sender_daily_cap, daily_model_calls}`` (admin)."""
+    """Set the caps ``{daily_cap, sender_daily_cap, daily_model_calls}`` (admin); in a workspace, its admins, its own
+    caps, and ``address_enabled`` turns its address on or off."""
     event = app.current_event.raw_event
-    require_admin(event)
+    scope = _inbox_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
+    body = json_object_body(app)
     try:
-        caps = inbox.validate_caps(json_object_body(app))
+        caps = inbox.validate_caps(body)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    _configured_table().put_item(Item={
-        **inbox.CONFIG_KEY, **caps, 'updated_at': now_iso(), 'updated_by': _caller_label(event),
-    })
+    by = _caller_label(event)
+    if scope.workspace is None:
+        _configured_table().put_item(Item={**inbox.CONFIG_KEY, **caps, 'updated_at': now_iso(), 'updated_by': by})
+    else:
+        _save_workspace_inbox(scope, body, caps, by)
     logger.info('Email inbox caps saved', extra=caps)
-    return {'success': True, **_inbox_view()}
+    return {'success': True, **_inbox_view(scope)}
+
+
+def _save_workspace_inbox(scope: ProjectScope, body: dict, caps: dict, by: str) -> None:
+    """A workspace's caps and address, the claim kept in step with the row (review round 1): turning it on claims
+    first and releases the claim again when the row cannot be written; with it off the row is written, then any claim
+    of this workspace's is released, every time (a claim left by a failed write or a concurrent save goes with the
+    next save that leaves it off)."""
+    key = inbox.workspace_config_key(scope.workspace.ws if scope.workspace else '')
+    wanted = _wanted_address(body, _settings_row(key).get(inbox.ADDRESS_ENABLED) is True)
+    item = {**key, **caps, inbox.ADDRESS_ENABLED: wanted, 'updated_at': now_iso(), 'updated_by': by}
+    if not wanted:
+        _configured_table().put_item(Item=item)
+        if scope.context and scope.context.slug and scope.workspace:
+            release_inbox(_inbox_claims(), scope.context.slug, scope.workspace)
+        return
+    workspace, slug = _claim_address(scope, by)
+    try:
+        _configured_table().put_item(Item=item)
+    except Exception:
+        release_inbox(_inbox_claims(), slug, workspace)
+        raise
 
 
 @app.post("/settings/email-inbox/feedback-type-dimension")
 @tracer.capture_method
 def create_feedback_type_dimension_route():
-    """Kept for older SPAs: ``feedback_type`` is built in since 5.45, so nothing is ever created (admin)."""
-    require_admin(app.current_event.raw_event)
-    return {'success': True, 'created': False, 'dimensions': _stored_dimensions_or_500()}
+    """Kept for older SPAs: ``feedback_type`` is built in since 5.45, so nothing is ever created (admin: in a
+    workspace, its admins, its own dimensions)."""
+    event = app.current_event.raw_event
+    scope = _inbox_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
+    return {'success': True, 'created': False, 'dimensions': _stored_dimensions_or_500(scope.workspace)}
 
 
 MAX_ERASURE_VALUE_CHARS = 1_000
