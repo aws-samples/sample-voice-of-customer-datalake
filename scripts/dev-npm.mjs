@@ -10,15 +10,19 @@
  * would read as an operator refused; elsewhere `npm` with no shell, its arguments as they are.
  */
 const NPM_CLI = /^npm-cli\.[cm]?js$/
-/** Characters cmd.exe reads as operators, expansions or quotes, even inside double quotes. */
-const CMD_SPECIAL = /["&|<>^%!]/
+/** Characters cmd.exe reads as operators, expansions or quotes, even inside double quotes, or as the line's end. */
+const CMD_SPECIAL = /["&|<>^%!\r\n]/
 
-/** One argument for a cmd.exe command line: as it is, or in double quotes when it holds whitespace or is empty. */
+/**
+ * One argument for a cmd.exe command line: as it is, or in double quotes when it holds whitespace or is empty. In
+ * quotes, the backslashes that end it are doubled, since node.exe reads `\"` as a literal quote (`"C:\a b\"` would
+ * swallow the arguments after it); a quote inside is refused above, so no other backslash needs it.
+ */
 function cmdArgument(arg) {
   if (CMD_SPECIAL.test(arg)) {
     throw new Error(`[dev] the argument ${JSON.stringify(arg)} cannot be passed through cmd.exe: run \`npm run dev\` instead`)
   }
-  return /\s/.test(arg) || arg === '' ? `"${arg}"` : arg
+  return /\s/.test(arg) || arg === '' ? `"${arg.replace(/(\\+)$/, '$1$1')}"` : arg
 }
 
 /**
