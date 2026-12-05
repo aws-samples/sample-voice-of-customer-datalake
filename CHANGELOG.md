@@ -18,6 +18,61 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.334.00] - 2026-12-05
+
+Slice 3h-M2c of the migration into `default` (docs/multi-workspace.md, "The members"): **the copy's member pass makes
+default's members from the deployment's groups**, by an operator script, under the migration lock. Nothing runs it on
+its own, and no route changes. The number is a working one: the lead sets it at landing.
+
+### Added
+
+- `voc-datalake/scripts/workspaces/migrate_copy.py members`, after `create-default`. It is dry by default; `--apply`
+  writes.
+  - It refuses unless default is the migration's own: `no_default` (run `create-default` first), or
+    `default_taken`. It also refuses unless M1 is ready; M1 itself refuses while an account in neither group owns
+    deployment rows.
+  - `admins` become admins and `users` editors. An account in both groups is added once, as an admin. An account in
+    neither group is not added. A disabled account gets its membership too; it still cannot sign in.
+  - With `--apply`, it holds the migration lock (renewed every 25 adds) and adds each member in turn. A rerun adds
+    only who is missing.
+  - These are left as they are, and the step refuses for the operator to look at:
+    - a member already there at another role (`role_differs`);
+    - a membership row with no usable membership behind it: a "my workspaces" row alone, or a `MEMBER#` row with
+      an unknown role (`membership_rows_inconsistent`, logged; checked before the audit row, so a rerun records
+      nothing).
+
+    A default that stops being `migrating` mid-pass refuses by name (`default_not_migrating`, with the counts so far).
+    An AWS fault mid-pass (a throttle, a conflict) is the step's error, with the counts so far.
+  - The report counts by outcome and role (`added`, `already_member`, `role_differs`) and names no account. It
+    records who ran the pass (`operator`, in S0's form). Without `--apply` it counts the members to be (`to_be`),
+    whether or not a run already added them: a dry run reads no membership.
+  - **Nobody is sent to default before it opens.** Each member's "my workspaces" row (`USER#`) is marked
+    `migration_pending`, and `GET /me/workspaces` (`shared/workspace.py` `list_my_workspaces`) leaves a marked row
+    out. Otherwise the web app's gate would take a user with one workspace into `migrating` default's 404 page. M3
+    must remove the mark when it opens default.
+- **Every M2 step that takes the migration lock is recorded in the deployment** (D4): `create-default --apply` and
+  `members --apply`. A `create-default` that finds default already made returns before the lock, writes nothing and
+  records nothing. The record is a row in voc-aggregates, `MIGRATION#runs` / `{at}#{holder}` (`migrate_copy.py`
+  `record_run`), written under the lock. It holds the step, its outcome, reason or error code, default's id, the
+  counts, the operator in S0's form and the checkout's release. A step that faults is recorded as an error before
+  the fault goes on. The row is placed in the families as kept (`migration_runs`), has no `ttl`, and is outside every
+  workspace's export. A record that cannot be written is said (`run_recorded: false`), and the step's writes stand.
+- `voc-datalake/lambda/shared/workspace_members.py` `add_migration_member`: the members store's own add, used for
+  default while it is `migrating`:
+  - the audit row first (`member_added`, actor `migration`, `via` `migration`);
+  - then the `MEMBER#` and `USER#` rows in one transaction, checked against default still being the migration's
+    `migrating` workspace (a 404 otherwise);
+  - `invited_by` is the migration, and no notice is sent.
+- `scripts/workspaces/migration_people.py` `members_to_be` lists both groups with each account's attributes, in
+  bounded pages.
+- Tests: `lambda/shared/test/test_migrate_copy_members.py`.
+
+### Changed
+
+- `migrate_copy.py`'s steps share one locked runner (`_under_lock`: take, run, release whatever happened). M1 gains
+  `user_pool`, its reader's lookup of the core stack's pool, which M2c reuses.
+- `shared/platform_workspaces.py` `DEFAULT_WORKSPACE_NAME` is public again: each member's `USER#` row names it.
+
 ## [7.333.00] - 2026-12-05
 
 Slice 3h-M2b of the migration into `default` (docs/multi-workspace.md, "M2, the copy"): **the copy's first step

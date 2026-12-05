@@ -690,6 +690,11 @@ def _resource(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -
                  if r.get('ResourceType') == kind and is_logical(r.get('LogicalResourceId', ''), logical)), None)
 
 
+def user_pool(resources: Iterable[Mapping[str, Any]]) -> str | None:
+    """The core stack's user pool's id (migration_people.py ``USER_POOL_LOGICAL_ID``), or None."""
+    return _resource(resources, 'AWS::Cognito::UserPool', people.USER_POOL_LOGICAL_ID)
+
+
 def table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """Each table this part reads, by its logical id, exactly; raises SetupError when one is missing."""
     names: dict[str, str] = {}
@@ -862,7 +867,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
     conversations = dynamodb.Table(family_tables['voc-conversations'])
     memory = dynamodb.Table(family_tables['voc-memory'])
     buckets = bucket_names(resources)
-    pool = _resource(resources, 'AWS::Cognito::UserPool', people.USER_POOL_LOGICAL_ID)
+    pool = user_pool(resources)
 
     def work(pages: int, kinds: Iterable[str]) -> dict[str, int | None]:
         reads: dict[str, Callable[[], int | None]] = {

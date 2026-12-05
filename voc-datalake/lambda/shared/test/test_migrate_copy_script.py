@@ -7,7 +7,6 @@ The step's decision over an injected store and dry run (no AWS), then the store 
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
@@ -28,11 +27,11 @@ from shared.platform_workspaces import (
     create_default,
     listing_sort_key,
 )
+from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, loaded_script, rows_by_key
 from shared.test.moto_tables import create_pk_sk_table
-from shared.test.repo_paths import load_module_from_path, repo_root
+from shared.test.repo_paths import repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migrate_copy.py'
-_LOADED = ('migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler')
 NOW = datetime(2026, 12, 5, 7, 0, tzinfo=UTC)
 FIRST = '2025-03-01T10:00:00+00:00'
 OURS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
@@ -43,16 +42,7 @@ READY = {'status': 'ready', 'checks': [{'name': 'default_slug', 'passed': True}]
 
 @pytest.fixture(scope='module')
 def script():
-    path = list(sys.path)
-    loaded = {name for name in _LOADED if name in sys.modules}
-    module = load_module_from_path('migrate_copy', _SCRIPT)
-    try:
-        yield module
-    finally:  # leave the module table and the path as they were before this file
-        for name in _LOADED:
-            if name not in loaded:
-                sys.modules.pop(name, None)
-        sys.path[:] = path
+    yield from loaded_script('migrate_copy', _SCRIPT, LOADED_BY_MIGRATE_COPY)
 
 
 class FakeStore:
@@ -233,8 +223,7 @@ def test_first_item_time_is_the_tables_creation_unless_it_was_restored(script):
 
 # ── The create, against moto ─────────────────────────────────────────────────
 
-def _items(table) -> dict[tuple[str, str], dict[str, Any]]:
-    return {(item['pk'], item['sk']): item for item in table.scan()['Items']}
+_items = rows_by_key
 
 
 @mock_aws
@@ -354,7 +343,7 @@ def test_main_writes_the_report_with_the_context_and_exits_by_status(script, mon
     monkeypatch.setattr(boto3.session, 'Session', lambda **_options: session)
     monkeypatch.setattr(script.m1, 'checkout_commit', lambda: ('abc123', True))
     monkeypatch.setattr(script.m1, 'read_deployment', lambda aws, prefix: (aws, prefix))
-    monkeypatch.setattr(script, 'store_for', lambda _aws, _deployment: FakeStore().store(script))
+    monkeypatch.setattr(script, 'store_for', lambda _aws, _deployment, **_pages: FakeStore().store(script))
     monkeypatch.setattr(script.m1, 'wired_dry_run', wired)
     path = tmp_path / 'm2.json'
     assert script.main(['create-default', '--prefix', 'b', '--report', str(path)]) == 1

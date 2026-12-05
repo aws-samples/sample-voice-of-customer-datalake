@@ -87,6 +87,9 @@ from shared.ws_repo import scope_of
 #: The request header that names the workspace (HTTP header names are case-insensitive).
 WORKSPACE_HEADER: Final = 'x-workspace-id'
 ROLES: Final = frozenset({'viewer', 'editor', 'admin'})
+#: On a ``USER#{sub}`` / ``WS#{ws}`` row the migration's member pass wrote (M2c): True until M3 opens default, and
+#: until then ``list_my_workspaces`` leaves the row out.
+MIGRATION_PENDING: Final = 'migration_pending'
 #: The roles that write a workspace's data (docs/multi-workspace.md, "Roles": an editor, or an admin).
 EDITING_ROLES: Final = frozenset({'editor', 'admin'})
 PLATFORM_ADMIN_ENTRY: Final = 'platform_admin_entry'
@@ -392,7 +395,9 @@ def list_my_workspaces(table: Any, sub: str) -> list[dict[str, str]]:
     One Query of the caller's own partition (every page). Each ``role`` is the membership row's; the role a
     platform admin acts with inside a workspace (``resolve_workspace``, decision 2) can be higher. A row whose id
     or role is not well formed is left out, and the count is logged. The rows carry no status: a workspace being deleted stays listed until the delete removes its
-    rows, and entering it answers 404 (``resolve_workspace``).
+    rows, and entering it answers 404 (``resolve_workspace``). One exception: a row marked ``MIGRATION_PENDING``
+    (default's membership M2's member pass made, shared/workspace_members.py ``add_migration_member``) is not listed,
+    so nobody is sent to default while it is ``migrating``; M3's open removes the mark.
     """
     rows = iter_query(table, {
         'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :ws)',
@@ -401,6 +406,8 @@ def list_my_workspaces(table: Any, sub: str) -> list[dict[str, str]]:
     workspaces = []
     left_out = 0
     for row in rows:
+        if row.get(MIGRATION_PENDING) is True:
+            continue  # default's membership the migration made: listed only once M3 opens default
         sk, name, slug, role = text_fields(row, 'sk', 'name', 'slug', 'role')
         ws = sk.removeprefix('WS#')
         if is_workspace_id(ws) and role in ROLES:

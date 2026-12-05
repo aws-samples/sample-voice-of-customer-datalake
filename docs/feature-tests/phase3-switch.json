@@ -22064,6 +22064,210 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.334.00",
+      "aliases": [
+        "7.334.0"
+      ],
+      "title": "Slice 3h-M2c of the migration into default (docs/multi-workspace.md, \"The members\"): the copy's member pass makes default's members from the deployment's groups, by an operator script, under the migr…",
+      "source": {
+        "changelog": "7.334.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_an_applied_pass_adds_each_member_under_the_lock_and_counts_by_role",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_report_names_no_account",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_that_is_not_the_migrations_own_refuses_before_the_dry_run[no-default-yet]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_renews_the_lock_every_renew_every_adds",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_writes_the_membership_and_its_audit_row_as_the_migration",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_rerun_adds_nothing_and_records_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_members_to_be_lists_both_groups_an_account_in_both_once_as_an_admin",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_makes_the_members_after_create_default_and_frees_the_lock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_my_workspaces_never_lists_default_before_it_opens",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_membership_row_with_nothing_behind_it_is_inconsistent_and_records_nothing[a-user-row-without-its-member-row]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_every_applied_step_is_recorded_and_a_record_that_fails_is_said",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_record_is_a_new_row_in_voc_aggregates_and_a_failed_put_returns_false",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_fault_mid_pass_is_recorded_with_the_counts_so_far",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_transaction_that_fails_for_another_reason_is_raised_never_counted",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_renewal_and_the_page_cap",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the member pass is an operator script run from a checkout against a deployment (no route, no page, no user flow); M1 refuses on every deployed stack today (its declared blockers), so it cannot apply there; its decision, the members store's add against moto and the group listing are covered by unit tests.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

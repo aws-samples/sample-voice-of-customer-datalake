@@ -143,6 +143,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),
     # the migration lock (shared/migration_lock.py, 7.316.00): the migration's own control row, never moved
     *_forms(_AGG, KEPT, 'migration_lock', 'MIGRATION#lock'),
+    # each applied M2 step's record (scripts/workspaces/migrate_copy.py ``record_run``, 7.334.00): who ran it, with which
+    # release, and what it did; the deployment's, kept, outside every workspace's export
+    *_forms(_AGG, KEPT, 'migration_runs', 'MIGRATION#runs'),
     *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),

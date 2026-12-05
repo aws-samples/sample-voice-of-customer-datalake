@@ -1,5 +1,5 @@
 """3h-M2, the copy into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)", M2): its
-steps, run by an operator one at a time. This slice, M2b, builds the first: ``create-default``.
+steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c).
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -25,6 +25,21 @@ its slug guard, ``META``, the listing row and its audit row, in one transaction 
    released whatever happened (a release that fails is said, ``lock_released: false``, the outcome kept: the lock
    frees itself once stale). Without ``--apply`` nothing is written (``would_create``).
 
+``members`` (M2c) makes default's members from the deployment's groups (docs/multi-workspace.md, "The members"):
+``admins`` admins, ``users`` editors, an account in both once as an admin (migration_people.py ``members_to_be``);
+an account in neither group is not made a member (M1 refuses while one owns deployment rows). In order: default must
+be the migration's own (none: ``no_default``, create-default first; another's: ``default_taken``); M1 must be ready;
+then with ``--apply``, under the migration lock (renewed every ``RENEW_EVERY`` adds), each member is added by the
+members store (shared/workspace_members.py ``add_migration_member``: the audit row first, then the ``MEMBER#`` and
+``USER#`` rows in one transaction checked against default still ``migrating``; actor and ``invited_by`` the
+migration; no notice sent). A rerun adds only who is missing. A member already there at another role is left as it is
+and the step refuses (``role_differs``) for the operator to look at. A disabled account gets its membership too (it
+still cannot sign in). The report counts by outcome and role; it names no account.
+
+Every applied step is recorded in the deployment under the lock (``record_run``: voc-aggregates ``MIGRATION#runs`` /
+``{at}#{holder}``, the step, its outcome, the counts, the operator and the release), so who ran what is traceable in
+the lake, not only in the report file.
+
 Default's rows name the migration as their creator and actor, never the operator: a workspace's export copies its
 ``META`` and audit rows whole, and an operator's account is the deployment's. Who ran a create is in its report
 (``operator``, as S0 records it: scripts/projects/switch_projects.py ``applied_by``, an account and a role, never a
@@ -37,14 +52,15 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py create-default [--apply] [--prefix PREFIX] [--report PATH]
+    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members} [--apply] [--prefix PREFIX]
+        [--report PATH]
 """
 from __future__ import annotations
 
 import argparse
 import secrets
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,12 +72,24 @@ import migrate_default as m1  # this folder, on the path just above (it puts lam
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
-from shared.exceptions import ConflictError
-from shared.platform_workspaces import create_default
+from shared.exceptions import ConflictError, NotFoundError
+from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
+from shared.workspace_members import (
+    MIGRATION_INCONSISTENT,
+    MIGRATION_ROLE_DIFFERS,
+    add_migration_member,
+    listed_account,
+)
 
 CREATE_DEFAULT: Final = 'create-default'
-STEPS: Final = (CREATE_DEFAULT,)
+MEMBERS: Final = 'members'
+STEPS: Final = (CREATE_DEFAULT, MEMBERS)
+#: The roles the deployment's groups give (migration_people.py ``GROUP_ROLES``), in the report's order.
+MEMBER_ROLES: Final = ('admin', 'editor')
+#: The member pass renews the lock after this many adds (each one an audit put, a read and a transaction, well
+#: under a second), far inside the lock's hour (shared/migration_lock.py ``STALE_AFTER``).
+RENEW_EVERY: Final = 25
 #: The lock's holder for one run of an M2 step: ``migration-m2-`` and the run's id (M1's check, and an erasure that
 #: waits, name the kind of holder by its prefix, never its id).
 HOLDER_PREFIX: Final = f'{migration_lock.MIGRATION_HOLDER_PREFIX}m2-'
@@ -73,6 +101,13 @@ DEFAULT_TAKEN: Final = 'default_taken'
 DRY_RUN_REFUSED: Final = 'dry_run_refused'
 FIRST_DAY_UNKNOWN: Final = 'first_day_unknown'
 MIGRATION_LOCK: Final = 'migration_lock'
+NO_DEFAULT: Final = 'no_default'
+#: The member pass's add found default no longer the migration's ``migrating`` workspace (opened, deleted).
+DEFAULT_NOT_MIGRATING: Final = 'default_not_migrating'
+WOULD_ADD: Final = 'would_add'
+MEMBERS_ADDED: Final = 'members_added'
+#: shared/workspace_members.py ``MIGRATION_ROLE_DIFFERS``: a member already there at another role.
+ROLE_DIFFERS: Final = MIGRATION_ROLE_DIFFERS
 
 
 @dataclass(frozen=True)
@@ -91,6 +126,13 @@ class Store:
     release_lock: Callable[[str], None]
     #: Create default (its created_at) and return its id; ConflictError when the slug is taken.
     create: Callable[[str], str]
+    #: M2c: each member to be (its account, its role), sorted; add one to default (its outcome,
+    #: shared/workspace_members.py ``add_migration_member``); renew the lock for this run's holder.
+    members: Callable[[], Sequence[tuple[Any, str]]] = lambda: ()
+    add_member: Callable[[str, Any, str], str] = lambda _ws, _account, _role: ''
+    renew_lock: Callable[[str], None] = lambda _holder: None
+    #: Record an applied step's run in the deployment (``record_run``): True when written.
+    record_run: Callable[[str, Mapping[str, Any]], bool] = lambda _holder, _report: True
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -109,23 +151,38 @@ def new_holder() -> str:
     return HOLDER_PREFIX + secrets.token_hex(6)
 
 
+class Reporter:
+    """One step's report: its name, whether it applies, when, and M1's answer once ``dry_run`` has asked for it."""
+
+    def __init__(self, step: str, apply: bool, now: Callable[[], datetime]) -> None:
+        self.step, self.apply, self.now = step, apply, now
+        self.checked: Mapping[str, Any] = {}
+
+    def __call__(self, status: str, **more: Any) -> dict[str, Any]:
+        return {'status': status, 'step': self.step, 'applied': self.apply, 'checked_at': self.now().isoformat(),
+                'dry_run': {'status': self.checked.get('status'), 'refused': failed_checks(self.checked)}, **more}
+
+    def dry_run(self, run: Callable[[], Mapping[str, Any]]) -> dict[str, Any] | None:
+        """M1's answer kept; the step's report when it is not ready (an error is the step's error), else None."""
+        self.checked = run()
+        if self.checked.get('status') == m1.ERROR:
+            return self(m1.ERROR, error_code=self.checked.get('error_code'))
+        if self.checked.get('status') != m1.READY:
+            return self(m1.REFUSED, reason=DRY_RUN_REFUSED)
+        return None
+
+
 def create_default_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                         holder: str, now: Callable[[], datetime]) -> dict[str, Any]:
     """The step's report (the module docstring's order). ``dry_run``: M1's report (M1 reads the migration's own
     default as holding the slug rightly, migrate_default.py ``is_migrations_default``)."""
-    def report(status: str, **more: Any) -> dict[str, Any]:
-        return {'status': status, 'step': CREATE_DEFAULT, 'applied': apply, 'checked_at': now().isoformat(),
-                'dry_run': {'status': checked.get('status'), 'refused': failed_checks(checked)}, **more}
-
-    checked: Mapping[str, Any] = {}
+    report = Reporter(CREATE_DEFAULT, apply, now)
     found, ours = own_default(store)
     if not ours:
         return report(m1.REFUSED, reason=DEFAULT_TAKEN, workspace_id=found)
-    checked = dry_run()
-    if checked.get('status') == m1.ERROR:
-        return report(m1.ERROR, error_code=checked.get('error_code'))
-    if checked.get('status') != m1.READY:
-        return report(m1.REFUSED, reason=DRY_RUN_REFUSED)
+    refused = report.dry_run(dry_run)
+    if refused is not None:
+        return refused
     if found is not None:
         return report(m1.READY, outcome=REUSED, workspace_id=found)
     first = store.first_item_time()
@@ -133,17 +190,61 @@ def create_default_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], 
         return report(m1.REFUSED, reason=FIRST_DAY_UNKNOWN)
     if not apply:
         return report(m1.READY, outcome=WOULD_CREATE, created_at=first)
+    return _under_lock(store, holder, report, lambda: _create_under_lock(store, first, report))
+
+
+def _under_lock(store: Store, holder: str, report: Callable[..., dict[str, Any]],
+                work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """``work``'s report, run holding the migration lock as ``holder`` (held elsewhere: refused, nothing run), with
+    who ran it (``operator``), the run recorded in the deployment (``record_run``), a fault's too, and the lock
+    released whatever happened."""
     try:
         store.take_lock(holder)
     except migration_lock.MigrationLockHeld:
         return report(m1.REFUSED, reason=MIGRATION_LOCK)
     released = False
     try:
-        result = _create_under_lock(store, first, report)
+        operator = store.operator()
+        try:
+            result = {**work(), 'operator': operator}
+        except Exception as error:
+            # A step that faulted part-way may have written: its run is recorded (as an error) before the fault goes on.
+            store.record_run(holder, report(m1.ERROR, error_code=type(error).__name__, operator=operator))
+            raise
+        result = {**result, 'run_recorded': store.record_run(holder, result)}
     finally:
         released = _release(store, holder)
     # A release that failed hides nothing: the outcome stands, and the lock frees itself once stale.
     return result if released else {**result, 'lock_released': False}
+
+
+#: Each applied step's record in voc-aggregates (D4: who ran a migration step, with which release, and what it did,
+#: traceable in the deployment, not only in the operator's report file): ``MIGRATION#runs`` / ``{at}#{holder}``. The
+#: deployment's own row (migration_families.py places it, kept): no workspace's export reaches it, so the operator's
+#: account and role stay out of default's rows and exports. No ``ttl``: it is the migration's audit trail.
+MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
+#: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
+RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
+                     'operator')
+
+
+def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
+    """The run's row: its key, the release the step ran from, and ``RUN_FIELDS`` as the report has them."""
+    kept = {name: report[name] for name in RUN_FIELDS if report.get(name) is not None}
+    return {'pk': MIGRATION_RUNS_PARTITION, 'sk': f'{at}#{holder}', 'holder': holder, 'release': release, 'at': at,
+            **kept}
+
+
+def record_run(table: Any, holder: str, report: Mapping[str, Any], release: str, at: str) -> bool:
+    """Put the run's row (on a new key only); False, said on stderr, when it could not be written: the step's outcome
+    stands (its writes are made) and the report says the record is missing (``run_recorded: false``)."""
+    try:
+        table.put_item(Item=run_record(holder, report, release, at), ConditionExpression='attribute_not_exists(pk)')
+    except (ClientError, BotoCoreError) as error:
+        print(f'the run could not be recorded in the deployment ({m1.s0.error_code(error)}): keep this report',
+              file=sys.stderr)
+        return False
+    return True
 
 
 def _release(store: Store, holder: str) -> bool:
@@ -169,7 +270,65 @@ def _create_under_lock(store: Store, first: str, report: Callable[..., dict[str,
         made = store.create(first)
     except ConflictError:
         return report(m1.REFUSED, reason=DEFAULT_TAKEN)
-    return report(m1.READY, outcome=CREATED, workspace_id=made, created_at=first, operator=store.operator())
+    return report(m1.READY, outcome=CREATED, workspace_id=made, created_at=first)
+
+
+def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                 now: Callable[[], datetime]) -> dict[str, Any]:
+    """M2c, ``members`` (the module docstring): default's members from the deployment's groups, counted by outcome and
+    role (never a sub or an address)."""
+    report = Reporter(MEMBERS, apply, now)
+    found, ours = own_default(store)
+    if found is None:
+        return report(m1.REFUSED, reason=NO_DEFAULT)
+    if not ours:
+        return report(m1.REFUSED, reason=DEFAULT_TAKEN, workspace_id=found)
+    refused = report.dry_run(dry_run)
+    if refused is not None:
+        return refused
+    members = store.members()
+    if not apply:
+        # Every member to be, whether or not a run already added them: a dry run reads no membership.
+        return report(m1.READY, outcome=WOULD_ADD, workspace_id=found,
+                      members={'to_be': _by_role(role for _account, role in members)})
+    return _under_lock(store, holder, report, lambda: _add_members(store, found, members, holder, report))
+
+
+def _by_role(roles: Iterable[str]) -> dict[str, int]:
+    counts: dict[str, int] = dict.fromkeys(MEMBER_ROLES, 0)
+    for role in roles:
+        counts[role] = counts.get(role, 0) + 1
+    return counts
+
+
+def _add_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], holder: str,
+                 report: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    """Under the lock: each member added in turn (a rerun adds only who is missing), the lock renewed every
+    ``RENEW_EVERY`` adds so a long pass never lets it go stale; refused when a member already holds another role
+    (left as it is: the operator's call, the design's "The members")."""
+    outcomes: dict[str, list[str]] = {}
+    for done, (account, role) in enumerate(members, start=1):
+        try:
+            outcomes.setdefault(store.add_member(ws, account, role), []).append(role)
+            if done % RENEW_EVERY == 0:  # after the add is counted: a failed renewal never hides it
+                store.renew_lock(holder)
+        except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
+            return report(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING, members=_counts(outcomes), workspace_id=ws)
+        except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
+            return report(m1.ERROR, error_code=m1.s0.error_code(error), members=_counts(outcomes), workspace_id=ws)
+    counts = _counts(outcomes)
+    for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
+        if refusal in outcomes:
+            return report(m1.REFUSED, reason=refusal, members=counts, workspace_id=ws)
+    return report(m1.READY, outcome=MEMBERS_ADDED, members=counts, workspace_id=ws)
+
+
+def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
+    return {outcome: _by_role(roles) for outcome, roles in sorted(outcomes.items())}
+
+
+#: Each step's run, by its name on the command line.
+STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step}
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -183,11 +342,19 @@ def first_item_time(description: Mapping[str, Any]) -> str | None:
     return created.astimezone(UTC).isoformat() if isinstance(created, datetime) else None
 
 
-def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now) -> Store:
+def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now,
+              max_pages: int = m1.MAX_PAGES) -> Store:
     dynamodb = aws.resource('dynamodb')
     workspaces = dynamodb.Table(deployment.tables['workspaces'])
     aggregates = dynamodb.Table(deployment.family_tables['voc-aggregates'])
     feedback = deployment.family_tables['voc-feedback']
+    pool = m1.user_pool(deployment.resources)
+
+    def members() -> list[tuple[Any, str]]:
+        if pool is None:
+            raise m1.SetupError(f'no {m1.people.USER_POOL_LOGICAL_ID} in the core stack')
+        return [(listed_account(user), role)
+                for user, role in m1.people.members_to_be(aws.client('cognito-idp'), pool, max_pages)]
 
     return Store(
         default_holder=lambda: m1.slug_holder(workspaces, DEFAULT_WORKSPACE_SLUG),
@@ -197,6 +364,12 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         take_lock=lambda holder: migration_lock.take(aggregates, holder, now()),
         release_lock=lambda holder: migration_lock.release(aggregates, holder, now()),
         create=lambda created_at: create_default(workspaces, created_at),
+        members=members,
+        add_member=lambda ws, account, role: add_migration_member(
+            workspaces, ws, DEFAULT_WORKSPACE_NAME, DEFAULT_WORKSPACE_SLUG, account, role, MIGRATION_ACTOR),
+        renew_lock=lambda holder: migration_lock.renew(aggregates, holder, now()),
+        record_run=lambda holder, report: record_run(aggregates, holder, report, m1.checkout_version(),
+                                                     now().isoformat()),
     )
 
 
@@ -228,9 +401,9 @@ def main(argv: list[str] | None = None) -> int:
         context['commit'] = m1.checkout_commit()[0]  # in every report, a setup error's too, as M1's
         aws = boto3.session.Session(region_name=options.region)
         context['region'] = aws.region_name
-        store = store_for(aws, m1.read_deployment(aws, options.prefix))
-        report = {**create_default_step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now),
-                  **context}
+        store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages)
+        step = STEP_RUNS[options.step]
+        report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now), **context}
     except m1.SetupError as error:
         report = {**m1.error_report(context, str(error)), 'step': options.step}
     except (ClientError, BotoCoreError) as error:

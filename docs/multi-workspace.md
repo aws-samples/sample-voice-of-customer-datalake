@@ -1880,10 +1880,13 @@ may change in the slice that builds them, which says so.
      deployment's. Who ran a create is in the step's report (`operator`, S0's `applied_by` form).
 
   The JSON report goes under `~/voc-migrate-reports/`, as M1's does. Its tests are in
-  `lambda/shared/test/test_migrate_copy_script.py`. Next: the member pass (M2c), then the families one by one.
+  `lambda/shared/test/test_migrate_copy_script.py`. M2c (7.334.00), the member pass, `migrate_copy.py members`
+  ([the members](#the-members)). Next: the families one by one.
 - **M3, the cut-over.** Freezes the deployment's writes, copies what changed since M2 (the delta), verifies every
   family again, then sets the mark with one conditional write, writes the routes while default is still read-only,
-  and only then opens its writes ([below](#the-cut-over-mark)). From then on the seam
+  and only then opens its writes ([below](#the-cut-over-mark)); opening them also removes `migration_pending` from
+  each of default's `USER#` rows (M2c's mark, [the members](#the-members)), so default shows in "my workspaces"
+  only from then. From then on the seam
   resolves every request to a workspace, every reader refuses the deployment's old partitions (the S1 guard's
   `workspace=None` becomes an error path, six named paths excepted: the erasure, the retention windows, the
   rollback while M3 still holds the freeze, the cleanup, the mirrored deletes of the 30 days, and the read-only
@@ -2262,8 +2265,43 @@ rehearsal shows that no family in default has more items than the deployment had
   by that mapping, and their operator powers are unchanged.
 - A disabled account gets the membership its group gives; it still cannot sign in.
 - Each add is the members store's own transaction (the `MEMBER#` and `USER#` rows), audited first in `AUDIT#WS#{d}`;
-  its actor is the migration, with the operator recorded in S0's form (an account and a role, never a person's
-  name). No member notice is sent. M1 refuses with no admin to be.
+  its actor is the migration (`via` `migration`). The operator is in the step's report in S0's form (an account and a
+  role, never a person's name), not on default's rows: a workspace's export copies its audit rows whole, and the
+  operator's account is the deployment's (7.333.00's rule). No member notice is sent. M1 refuses with no admin to be.
+  **Built (M2c, 7.334.00):** `scripts/workspaces/migrate_copy.py members`, after `create-default`:
+  - It refuses unless default is the migration's own (`no_default`, `default_taken`) and M1 is ready.
+  - It lists both groups with their attributes (migration_people.py `members_to_be`, in bounded pages; an account
+    in both groups once, as an admin).
+  - With `--apply`, under the migration lock (renewed every 25 adds), it adds each member by
+    `shared/workspace_members.py` `add_migration_member`. That is the members store's own add, checked against
+    default still being the migration's `migrating` workspace rather than `active`.
+  - A rerun adds only who is missing. Each of these is left as it is, and the step refuses for the operator to look
+    at:
+    - a member already there at another role (`role_differs`);
+    - a "my workspaces" row, or a `MEMBER#` row with an unknown role, with no membership behind it
+      (`membership_rows_inconsistent`, logged; checked before the audit row, so a rerun records nothing).
+
+    A default that stops being `migrating` mid-pass refuses by name (`default_not_migrating`, with the counts so far);
+    an AWS fault mid-pass is the step's error, with the counts so far.
+  - **A user delete can be refused over default.** Deleting a user (the users API, `plan_user_removal`) reads every
+    membership, default's hidden ones too: the only admin default has is refused with the 409 that names "Default",
+    though nobody sees default yet. The operator resolves it as for any workspace (another admin first), or deletes
+    after M3.
+  - **Nobody is sent to default before it opens.** Each member's `USER#` row is marked `migration_pending`, and
+    "my workspaces" (`shared/workspace.py` `list_my_workspaces`, `GET /me/workspaces`) leaves a marked row out. The
+    review's finding: without the mark, the web app's gate takes a user with one workspace straight into it, and
+    `migrating` answers the one 404. **M3 must remove the mark** from every `USER#` row of default when it opens
+    default's writes. Until then, the deployment serves its users as before.
+  - The report counts by outcome and role and names no account. It records who ran the pass (`operator`, in S0's
+    form).
+  - **Every M2 step that takes the migration lock is recorded in the deployment** (D4: who ran it, with which
+    release, what it did; a `create-default` that finds default made writes nothing and records nothing). The
+    record is a row in voc-aggregates, `MIGRATION#runs` / `{at}#{holder}`, written under the lock: the step, its
+    outcome, reason or error code, default's id, the counts, the operator and the checkout's release (a step that
+    faults is recorded as an error before the fault goes on). It is the deployment's
+    row, kept (migration_families.py `migration_runs`), with no `ttl`, and outside every workspace's export, so the
+    operator's account and role stay off default's rows. A record that cannot be written is said
+    (`run_recorded: false`), and the step's writes stand.
 - A project's `owner_sub` or members map naming someone who is not to be a member of default keeps the entry and
   gives them nothing there (S2's rule 1); M1 names each such person and project, so the operator can invite them
   before the cut-over. An account added to the deployment's groups after M2's member pass is added in M3's delta.

@@ -157,7 +157,7 @@ def _creation_items(table_name: str, new: NewWorkspace, ws: str, creator: str, a
 #: step's own report, never on default's rows: a workspace's export copies its ``META`` and audit rows whole, and an
 #: operator's account is the deployment's, not the workspace's.
 MIGRATION_ACTOR: Final = 'migration'
-_DEFAULT_NAME: Final = 'Default'
+DEFAULT_WORKSPACE_NAME: Final = 'Default'
 
 
 def _default_creation_items(table_name: str, ws: str, at: str, created_at: str) -> list[dict[str, Any]]:
@@ -167,12 +167,12 @@ def _default_creation_items(table_name: str, ws: str, at: str, created_at: str) 
     step default's plugins. ``created_at`` (``META``'s and the listing row's) is the deployment's first possible item
     time, before ``at``, so an erasure's day walk of default (shared/reprocess_slices.py ``first_walk_day``) starts
     before every copied item; the guard and the audit row keep ``at``, when default was made."""
-    base = {'name': _DEFAULT_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
+    base = {'name': DEFAULT_WORKSPACE_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
     made = {'created_at': created_at, 'secret_status': CREDENTIALS_READY}
     return [_put(table_name, item) for item in (
         {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META', 'workspace_id': ws, 'created_at': at},
         {'pk': ws_key(ws), 'sk': 'META', **base, 'status': MIGRATING, 'created_by': MIGRATION_ACTOR, **made},
-        {'pk': LISTING_PK, 'sk': listing_sort_key(_DEFAULT_NAME, ws), 'workspace_id': ws, **base,
+        {'pk': LISTING_PK, 'sk': listing_sort_key(DEFAULT_WORKSPACE_NAME, ws), 'workspace_id': ws, **base,
          'status': MIGRATING, **made},
         {'pk': audit_key(ws), 'sk': audit_sort_key(at), 'kind': WORKSPACE_CREATED, 'actor': MIGRATION_ACTOR,
          'at': at, 'slug': DEFAULT_WORKSPACE_SLUG},

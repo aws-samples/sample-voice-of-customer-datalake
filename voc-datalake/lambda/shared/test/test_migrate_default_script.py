@@ -1473,6 +1473,7 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-aggregates', 'SETTINGS#design_system', 'design_system', 'blocker'),  # its objects' keys need a rewrite
     ('voc-aggregates', 'SETTINGS#appearance', 'deployment_settings', 'kept'),
     ('voc-aggregates', 'MIGRATION#lock', 'migration_lock', 'kept'),  # the lock's own row: never unplaced
+    ('voc-aggregates', 'MIGRATION#runs', 'migration_runs', 'kept'),  # M2's run records: never unplaced either
     ('voc-projects', 'PROJECT#proj_1', 'projects', 'moves'),
     ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'blocker'),  # the longer form wins
     ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),

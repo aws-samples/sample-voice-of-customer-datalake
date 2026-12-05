@@ -25,7 +25,9 @@ Rules:
   row that cannot be written refuses the change, and a change that then fails leaves the row. Asking for the role a
   member already has changes and records nothing.
 * The member's ``MEMBER#`` row and their ``USER#`` row ("my workspaces", the role copied there) change in ONE
-  transaction. A new membership also checks that the workspace is still ``active``.
+  transaction. A new membership also checks that the workspace is still ``active``; the one exception is the
+  migration's member pass into ``default`` (``add_migration_member``, M2c), which checks that default is still the
+  migration's own ``migrating`` workspace, records the migration as the actor and sends no notice.
 * Deleting a user (the users API, ``DELETE /users/{username}``) removes every membership of theirs BEFORE the Cognito
   account goes (``plan_user_removal`` then ``remove_user_memberships``): one transaction per workspace (the two rows,
   and for an admin the check that the other admin still is one), each after its ``member_removed`` audit row (``via:
@@ -73,6 +75,7 @@ from shared.request_body import reject_unknown_fields
 from shared.timestamps import now_iso
 from shared.workspace import (
     ACTIVE,
+    MIGRATION_PENDING,
     NOT_FOUND,
     ROLES,
     WorkspaceContext,
@@ -82,6 +85,7 @@ from shared.workspace import (
     text_fields,
     ws_key,
 )
+from shared.workspace_ids import MIGRATING
 
 MEMBER_ADDED: Final = 'member_added'
 MEMBER_ROLE_CHANGED: Final = 'member_role_changed'
@@ -379,6 +383,20 @@ def _transact(table: Any, items: list[dict[str, Any]]) -> None:
     table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=secrets.token_hex(16))
 
 
+def _member_row(account: Account, role: str, actor: str, **more: str) -> dict[str, Any]:
+    """A ``MEMBER#`` row's fields (the key apart): the role, who added them and when, the account's email and name."""
+    return {'role': role, 'invited_by': actor, 'joined_at': now_iso(), 'email': account.email, 'name': account.name,
+            **more}
+
+
+def _membership_puts(table_name: str, ws: str, sub: str, member: Mapping[str, Any],
+                     mine: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The ``MEMBER#`` and ``USER#`` puts of an add, each on a new key (the transaction's indexes 0 and 1)."""
+    fresh = 'attribute_not_exists(pk)'
+    return [{'Put': {'TableName': table_name, 'Item': {**_member_key(ws, sub), **member}, 'ConditionExpression': fresh}},
+            {'Put': {'TableName': table_name, 'Item': {**_user_key(ws, sub), **mine}, 'ConditionExpression': fresh}}]
+
+
 def add_member(table: Any, context: WorkspaceContext, account: Account, role: str, actor: str,
                playbook: str | None = None) -> dict[str, Any]:
     """Make ``account`` a member of the workspace with ``role`` (and ``playbook`` suggested): the audit row, then ONE
@@ -390,16 +408,10 @@ def add_member(table: Any, context: WorkspaceContext, account: Account, role: st
         raise ConflictError(ALREADY_MEMBER)
     _audit(table, context, kind=MEMBER_ADDED, actor=actor, target=account.sub, before=None, after=role,
            account=ACCOUNT_CREATED if account.created else ACCOUNT_EXISTING)
-    joined_at = now_iso()
-    member = {'role': role, 'invited_by': actor, 'joined_at': joined_at, 'email': account.email, 'name': account.name,
-              **({'playbook': playbook} if playbook is not None else {})}
-    fresh = 'attribute_not_exists(pk)'
+    member = _member_row(account, role, actor, **({'playbook': playbook} if playbook is not None else {}))
     items: list[dict[str, Any]] = [
-        {'Put': {'TableName': table.name, 'Item': {**_member_key(ws, account.sub), **member},
-                 'ConditionExpression': fresh}},
-        {'Put': {'TableName': table.name, 'Item': {**_user_key(ws, account.sub), 'name': context.name,
-                                                   'slug': context.slug, 'role': role},
-                 'ConditionExpression': fresh}},
+        *_membership_puts(table.name, ws, account.sub, member, {'name': context.name, 'slug': context.slug,
+                                                                 'role': role}),
         {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
                             'ConditionExpression': '#status = :active',
                             'ExpressionAttributeNames': {'#status': 'status'},
@@ -431,6 +443,78 @@ def add_member(table: Any, context: WorkspaceContext, account: Account, role: st
         # The notice, if any, is the route's next step (shared/member_notice.py), after this write.
         logger.info('Workspace member added with an existing account', extra={'workspace_id': ws})
     return {'sub': account.sub, **member}
+
+
+#: What M2's member pass did for one account (add_migration_member).
+MIGRATION_ADDED: Final = 'added'
+MIGRATION_ALREADY: Final = 'already_member'
+MIGRATION_ROLE_DIFFERS: Final = 'role_differs'
+#: A membership row already there with no usable ``MEMBER#`` row (``_inconsistent``): nothing written, logged, the
+#: step refuses.
+MIGRATION_INCONSISTENT: Final = 'membership_rows_inconsistent'
+#: The audit row's ``via`` of an add the migration made.
+VIA_MIGRATION: Final = 'migration'
+
+
+def listed_account(user: Mapping[str, Any]) -> Account:
+    """An account as Cognito's ``ListUsers`` lists it (MemberAccountError without a usable sub)."""
+    return _account(user, created=False)
+
+
+def add_migration_member(table: Any, ws: str, name: str, slug: str, account: Account, role: str,
+                         actor: str) -> str:
+    """M2's member pass (docs/multi-workspace.md, "The members"): make ``account`` a member of ``default`` while it is
+    the migration's own ``migrating`` workspace, as ``add_member`` does an admin's add (the audit row first, then ONE
+    transaction of the ``MEMBER#`` and ``USER#`` puts, each on a new key), but checked against ``META`` reading
+    ``migrating`` and created by ``actor`` (the migration), never ``active``; ``invited_by`` and the audit row's actor
+    are ``actor``, its ``via`` the migration. No notice is sent. Idempotent for a rerun: a member already at ``role``
+    is ``MIGRATION_ALREADY`` and one at another role ``MIGRATION_ROLE_DIFFERS`` (left as it is, nothing recorded); else
+    ``MIGRATION_ADDED``. NotFoundError when ``default`` is not the migration's migrating workspace."""
+    stored = _stored_role(table, ws, account.sub)
+    if stored is not None:
+        return MIGRATION_ALREADY if stored == role else MIGRATION_ROLE_DIFFERS
+    if _user_row_alone(table, ws, account.sub):  # before the audit row: a rerun must not record an add each time
+        return _inconsistent(ws)
+    context = WorkspaceContext(ws=ws, role='', name=name, slug=slug, platform_admin=False)
+    _audit(table, context, kind=MEMBER_ADDED, actor=actor, target=account.sub, before=None, after=role,
+           account=ACCOUNT_EXISTING, via=VIA_MIGRATION)
+    # The USER# row marked pending: "my workspaces" never lists default before M3 opens it (shared/workspace.py).
+    items: list[dict[str, Any]] = [
+        *_membership_puts(table.name, ws, account.sub, _member_row(account, role, actor),
+                          {'name': name, 'slug': slug, 'role': role, MIGRATION_PENDING: True}),
+        {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
+                            'ConditionExpression': '#status = :migrating AND created_by = :actor',
+                            'ExpressionAttributeNames': {'#status': 'status'},
+                            'ExpressionAttributeValues': {':migrating': MIGRATING, ':actor': actor}}},
+    ]
+    try:
+        _transact(table, items)
+    except ClientError as exc:
+        codes = cancellation_codes(exc)
+        if codes[2:3] == [CONDITION_FAILED]:
+            raise NotFoundError(NOT_FOUND) from exc
+        if CONDITION_FAILED in codes[:2]:  # added meanwhile (a second run): read as a rerun reads it
+            again = _stored_role(table, ws, account.sub)
+            if again is None:
+                return _inconsistent(ws)
+            return MIGRATION_ALREADY if again == role else MIGRATION_ROLE_DIFFERS
+        raise
+    return MIGRATION_ADDED
+
+
+def _user_row_alone(table: Any, ws: str, sub: str) -> bool:
+    """Whether a row of ``sub``'s membership of ``ws`` exists though the caller read no role: the "my workspaces" row,
+    or a ``MEMBER#`` row whose role is not one of ``ROLES`` (each read strongly consistent)."""
+    return any(table.get_item(Key=key, ConsistentRead=True, ProjectionExpression='pk').get('Item') is not None
+               for key in (_user_key(ws, sub), _member_key(ws, sub)))
+
+
+def _inconsistent(ws: str) -> str:
+    """A membership row with no usable ``MEMBER#`` row (a "my workspaces" row alone, or a ``MEMBER#`` row whose role is
+    unknown): an inconsistency to repair, logged as add_member logs its own."""
+    logger.warning('Migration member add found a membership row with no usable MEMBER# row',
+                   extra={'workspace_id': ws})
+    return MIGRATION_INCONSISTENT
 
 
 def _refuse_last_admin(table: Any, ws: str, sub: str, before: str, after: str | None) -> str | None:

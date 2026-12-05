@@ -152,6 +152,23 @@ def pool_people(cognito: Any, pool: str, max_pages: int) -> People:
     return People(groups, accounts)
 
 
+def members_to_be(cognito: Any, pool: str, max_pages: int) -> list[tuple[Mapping[str, Any], str]]:
+    """M2's member pass (scripts/workspaces/migrate_copy.py ``members``): each member to be as its group lists it
+    (``ListUsersInGroup``'s user, its attributes with it) and the role it gets, by ``member_roles``' rule (an account in
+    both groups once, as an admin), in bounded pages, sorted by sub. Held in the operator's process only: the step's
+    report counts them."""
+    listed: dict[str, Mapping[str, Any]] = {}
+    groups: dict[str, frozenset[str]] = {}
+    for group, _role in GROUP_ROLES:
+        users = list(_cognito_pages(cognito.list_users_in_group,
+                                    {'UserPoolId': pool, 'GroupName': group, 'Limit': COGNITO_PAGE}, 'NextToken',
+                                    max_pages, f'the {group} group'))
+        groups[group] = frozenset(_sub(user) for user in users)
+        listed.update({_sub(user): user for user in users})
+    roles = member_roles(People(groups, {}))
+    return [(listed[sub], roles[sub]) for sub in sorted(roles)]
+
+
 def _any_row(table: Any, partition: str) -> bool:
     found = table.query(Select='COUNT', Limit=1, KeyConditionExpression='#p = :p',
                         ExpressionAttributeNames={'#p': 'pk'}, ExpressionAttributeValues={':p': partition})
