@@ -1,12 +1,12 @@
 ---
 item: 7.347.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
-digest: c6890da3d26930fa8a18458668c9cc0691a9f8ae4217acf92c7dbef780334048
+digest: 5a7737b172af6ad01413ab2f76b411a872fc4c4f8e1078b67f02acfdc661b3ed
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/234
 author: voc-mp-h
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 9b4c9ecb6
+tree: f9d22273ef3c621d54efbd64a914fbdc777089b8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The owner list is read up to the end of the workspace's whole prefix, so its mar
 diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lambda/jobs/retention/radar_walk.py
 --- a/voc-datalake/lambda/jobs/retention/radar_walk.py
 +++ b/voc-datalake/lambda/jobs/retention/radar_walk.py
-@@ -42,7 +42,7 @@
+@@ -44,7 +44,7 @@
          # BETWEEN is inclusive, so `after` itself is skipped.
          kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames']),
                                    'ExpressionAttributeValues': {':lo': after or workspace_radar_prefix(scope),
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lam
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:279: in test_the_owner_list_is_read_for_review_partitions_only
-E   AssertionError: assert ['WS#ws_01JC3...N#run04', ...] == []
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:280: in test_the_owner_list_is_read_for_review_partitions_only
+E   AssertionError: assert ['WS#ws_01JC3...brand05', ...] == []
 E     
-E     Left contains 31 more items, first extra item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RADARID#rival'
+E     Left contains 61 more items, first extra item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RADARID#brand00'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `radar_walk.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.347.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

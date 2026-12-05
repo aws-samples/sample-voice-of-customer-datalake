@@ -1,12 +1,12 @@
 ---
 item: 7.339.00
 test: voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts::Radar brands in a workspace: a source names only its own list > a CSS-selector scraper saved in acme names Rival Co. from acme's own list
-digest: 0226c7464e2412836a383e715d75616648e3ae4f01cec548d15505b0d735439c
+digest: 4e6b8af536cacf087384dadf6c937a86a9c980f5c48b38f9343942e337483b9a
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/234
 author: voc-mp-h
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 9b4c9ecb6
+tree: f9d22273ef3c621d54efbd64a914fbdc777089b8
 checks:
   tests_item: true
   real_path: true
@@ -56,8 +56,8 @@ diff --git a/voc-datalake/frontend/src/api/radarApi.ts b/voc-datalake/frontend/s
 ## Red
 
 ```
-[1/1] [admin] › tests/radar-workspace-brands.spec.ts:96:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
-  1) [admin] › tests/radar-workspace-brands.spec.ts:96:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
+[1/1] [admin] › tests/radar-workspace-brands.spec.ts:120:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
+  1) [admin] › tests/radar-workspace-brands.spec.ts:120:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
     Error: expect(locator).toHaveCount(expected) failed
     Locator:  getByRole('dialog', { name: 'New Scraper', exact: true }).getByLabel('Radar brand', { exact: true }).locator('option').filter({ hasText: 'Rival Co.' })
     Expected: 1
@@ -66,8 +66,8 @@ diff --git a/voc-datalake/frontend/src/api/radarApi.ts b/voc-datalake/frontend/s
       - Expect "toHaveCount" getByRole('dialog', { name: 'New Scraper', exact: true }).getByLabel('Radar brand', { exact: true }).locator('option').filter({ hasText: 'Rival Co.' }) with timeout 15000ms
       - waiting for getByRole('dialog', { name: 'New Scraper', exact: true }).getByLabel('Radar brand', { exact: true }).locator('option').filter({ hasText: 'Rival Co.' })
            - unexpected value "0"
-      111 |     const brand = editor.getByLabel(TEXT.brand, { exact: true })
-      112 |     // Acme's list alone: Rival Co., never the deployment's Globex.
+      135 |     const brand = editor.getByLabel(TEXT.brand, { exact: true })
+      136 |     // Acme's list alone: Rival Co., never the deployment's Globex.
 ```
 
 The spec's own `toHaveCount` on the picker's "Rival Co." option failed: the workspace's own brand was not offered.
@@ -78,18 +78,18 @@ Three runs on the tree as it is (the break restored from a byte copy, compared e
 with no retry:
 
 ```
-[1/1] [admin] › tests/radar-workspace-brands.spec.ts:96:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
-  1 passed (4.5s)
+[1/1] [admin] › tests/radar-workspace-brands.spec.ts:120:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
+  1 passed (5.6s)
 ```
 
 ```
-[1/1] [admin] › tests/radar-workspace-brands.spec.ts:96:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
-  1 passed (4.6s)
+[1/1] [admin] › tests/radar-workspace-brands.spec.ts:120:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
+  1 passed (6.0s)
 ```
 
 ```
-[1/1] [admin] › tests/radar-workspace-brands.spec.ts:96:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
-  1 passed (5.4s)
+[1/1] [admin] › tests/radar-workspace-brands.spec.ts:120:3 › Radar brands in a workspace: a source names only its own list › a CSS-selector scraper saved in acme names Rival Co. from acme's own list
+  1 passed (5.7s)
 ```
 
 ## Reasons
@@ -102,4 +102,4 @@ with no retry:
 - **not_tautology**: the brand's label, the workspace and the scraper are the spec's literals and the mock's seed.
 - **stable_3x**: three green runs, 1 passed each, with `--retries=0`.
 - **runs_in_gate**: a spec in the mock run's list, named by `-g`, run alone on its own fresh mock.
-- **Recorded** by voc-eval/232 on voc-lead's train 2 (tree 3986cfb2, at dcf96b117), the first record of this test.
+- **Recorded** by voc-eval/234 at 9b4c9ecb6 (tree f9d22273): re-recorded, the spec having grown with the Remove test 7.348.00 added beside it, which moved its digest.

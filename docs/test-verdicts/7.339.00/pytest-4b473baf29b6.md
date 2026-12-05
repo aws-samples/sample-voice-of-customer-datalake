@@ -1,12 +1,12 @@
 ---
 item: 7.339.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_carried_cursor_outside_the_workspaces_review_partitions_fails[cursor4]
-digest: c6890da3d26930fa8a18458668c9cc0691a9f8ae4217acf92c7dbef780334048
+digest: 5a7737b172af6ad01413ab2f76b411a872fc4c4f8e1078b67f02acfdc661b3ed
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/234
 author: voc-mp-h
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 9b4c9ecb6
+tree: f9d22273ef3c621d54efbd64a914fbdc777089b8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A carried cursor whose `sk` is null resumes its partition's start (the base's ru
 diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lambda/jobs/retention/radar_walk.py
 --- a/voc-datalake/lambda/jobs/retention/radar_walk.py
 +++ b/voc-datalake/lambda/jobs/retention/radar_walk.py
-@@ -75,9 +75,9 @@
+@@ -77,9 +77,9 @@
      partition = cursor.get('pk')
      if not isinstance(partition, str) or not is_workspace_review_partition(scope, partition):
          raise ValueError("a Radar cursor outside the workspace's review partitions")
@@ -55,10 +55,10 @@ diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lam
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:299: in test_a_carried_cursor_outside_the_workspaces_review_partitions_fails
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:300: in test_a_carried_cursor_outside_the_workspaces_review_partitions_fails
 E   Failed: DID NOT RAISE ValueError
 FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_carried_cursor_outside_the_workspaces_review_partitions_fails[cursor4]
-========================= 1 failed, 1 warning in 0.41s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -74,13 +74,13 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/232 on voc-lead's train 2 as 7.339.00 (at dcf96b117, tree 3986cfb2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
