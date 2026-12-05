@@ -19,7 +19,8 @@ A taker refused marks the row as wanted (``wanted_by``, ``wanted_at``; renewed a
 holder's take leaves the mark (an update, never a whole-row put: a mark made between M2's check and its take of a page
 survives, and M2 sees it before its next page); the marker clears its own once it takes the lock, and a mark lapses
 after ``WANTED_FOR``. ``wanted`` reads it back from the one row: so M2 yields to an erasure that tries the lock between
-its pages without reading any job's row.
+its pages (a copy step) or before its pass (the member pass, which then holds the lock throughout) without reading any
+job's row.
 """
 from __future__ import annotations
 
@@ -106,7 +107,8 @@ def _clear_own_mark(table: Any, holder_id: str) -> None:
 def _mark_wanted(table: Any, holder_id: str, now: datetime) -> None:
     """Mark the held row as wanted by ``holder_id`` now, while it still exists and is another's. Advisory: a mark that
     fails (the row freed meanwhile, a throttle) is dropped, the refusal standing; its only cost is that a holder that
-    yields to a mark (M2, between pages) is not told, and it releases between pages anyway."""
+    yields to a mark (M2: a copy step before each page, the member pass before it starts) is not told, and a copy step
+    releases between pages anyway (the member pass holds the lock for its whole pass, a few minutes)."""
     try:
         table.update_item(
             Key=dict(MIGRATION_LOCK_KEY), UpdateExpression='SET #wanted_by = :me, #wanted_at = :now',

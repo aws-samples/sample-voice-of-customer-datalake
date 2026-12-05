@@ -24195,6 +24195,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.350.00",
+      "aliases": [
+        "7.350.0"
+      ],
+      "title": "No change to the product: train 4's follow-ups for the migration's copy steps (its records review and evaluator).",
+      "source": {
+        "changelog": "7.350.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Docstrings and test-only changes (train 4's follow-ups for the migration lock's docstrings, and the settings copy's tests' .get reads), plus the versions and the CDK baseline's hashes: nothing a route, page, job or stored row does changes, and no test of a behaviour moves (voc-eval, 18:15).",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

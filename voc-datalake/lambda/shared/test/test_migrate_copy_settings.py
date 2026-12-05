@@ -54,7 +54,7 @@ def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
 
 def test_each_workspace_kind_is_copied_and_the_deployment_kinds_stay(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome'], report['families']['settings']['copied']) == ('ready', 'copied', 3)
+    assert (report['status'], report.get('outcome'), report['families']['settings']['copied']) == ('ready', 'copied', 3)
     copies = copies_of(deployment)
     ws = deployment.ws
     assert set(copies) == {(f'WS#{ws}#SETTINGS#sources', 'config'), (f'WS#{ws}#SETTINGS#brand', 'config'),
@@ -107,7 +107,7 @@ def test_a_radar_field_that_names_nothing_is_copied_as_a_workspace_would_accept_
     for found in _deployment(script, [{**SOURCES, 'sources': [{**PROFILE, 'radar_brand': empty,
                                                                  'radar_domains': empty}]}]):
         report = _run(script, found.store)
-        assert (report['status'], report['outcome']) == ('ready', 'copied')
+        assert (report['status'], report.get('outcome')) == ('ready', 'copied')  # a refusal has no outcome, so this fails the assert, not a KeyError
 
 
 def test_a_sources_row_with_no_list_is_copied_with_none_added(script):
@@ -119,7 +119,7 @@ def test_a_sources_row_with_no_list_is_copied_with_none_added(script):
 
 def test_a_stored_sources_list_that_is_null_is_copied_as_empty(script):
     for found in _deployment(script, [{**SOURCES, 'sources': None}]):
-        assert _run(script, found.store)['outcome'] == 'copied'
+        assert _run(script, found.store).get('outcome') == 'copied'
         assert copies_of(found)[f'WS#{found.ws}#SETTINGS#sources', 'config']['sources'] == []
 
 
@@ -134,7 +134,7 @@ def test_a_rerun_finds_the_transformed_copy_already_there(script, deployment):
 def test_a_dry_run_counts_the_kinds_and_writes_nothing(script, deployment):
     before = rows_by_key(deployment.aggregates)
     report = _run(script, deployment.store, apply=False)
-    assert (report['outcome'], report['families']) == ('would_copy', {'settings': 3})
+    assert (report.get('outcome'), report.get('families')) == ('would_copy', {'settings': 3})
     assert rows_by_key(deployment.aggregates) == before
 
 

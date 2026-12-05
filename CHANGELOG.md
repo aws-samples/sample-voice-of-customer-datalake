@@ -18,6 +18,18 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.350.00] - 2026-12-05
+
+No change to the product: train 4's follow-ups for the migration's copy steps (its records review and evaluator).
+
+### Changed
+
+- `shared/migration_lock.py` `_mark_wanted` and `scripts/workspaces/migrate_copy.py` `PageLockHeld` describe the
+  holds as 7.344.00 left them: a copy step per page, the member pass for its whole pass (yielding before it starts,
+  stopping at a renewal that finds its hold lost). They still said the lock was released between batches.
+- The settings copy's tests read a report's `outcome` with `.get`, as the other copy tests do, so a break of the
+  rule (a blank Radar field refused) fails the assertion instead of a KeyError.
+
 ## [7.349.00] - 2026-12-05
 
 The Radar brand list's remove confirm, inside a workspace (7.348.00's final review).

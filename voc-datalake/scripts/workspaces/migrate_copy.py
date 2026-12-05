@@ -261,9 +261,10 @@ def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
 
 
 class PageLockHeld(Exception):
-    """The step yields the migration lock before its next page (or before the member pass): another holder has it, or an erasure of the
-    deployment's scope waits for it (``reason``, a fixed code). The step stops there, its checkpoint kept, and a rerun
-    resumes."""
+    """A copy step stops before its next page, or the member pass before it starts or at a renewal that finds its hold
+    lost: another holder has the migration lock, or an erasure of the deployment's scope waits for it (``reason``, a
+    fixed code). The step stops there, a copy step's checkpoint kept, and a rerun resumes (the member pass adds whoever
+    is still missing)."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
