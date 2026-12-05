@@ -20800,6 +20800,85 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.321.00",
+      "aliases": [
+        "7.321.0"
+      ],
+      "title": "Company context per workspace, part 2b, its second slice: a workspace's own Figma and GitHub tokens, and its Figma references (no behaviour change with the projects' switch off).",
+      "source": {
+        "changelog": "7.321.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_saves_the_workspaces_own_tokens_only",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad37644c35490b3e0939d85bc460643a715a12bd638d799b31c380c2a84fd69a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_design_system_shows_whether_its_own_tokens_are_set",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad37644c35490b3e0939d85bc460643a715a12bd638d799b31c380c2a84fd69a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments_nor_the_browser",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad37644c35490b3e0939d85bc460643a715a12bd638d799b31c380c2a84fd69a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_figma_reference_is_refreshed_in_the_workspace",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad37644c35490b3e0939d85bc460643a715a12bd638d799b31c380c2a84fd69a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_credentials_properties.py::test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cde5320c4692b4be603568cdc46916e689566bd0e973f3faf2eb8ff7d9d84a41",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts",
+          "name": "the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c0c737a6726b021104a0ae9dfe193b5dcf6bbf8b5ccd808ebb31c1ea1a5450e8",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

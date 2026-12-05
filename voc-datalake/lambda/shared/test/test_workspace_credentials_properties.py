@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
@@ -16,21 +17,33 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from shared.exceptions import ValidationError
+from shared.plugin_identity import is_valid_plugin_identifier
 from shared.test.ws_properties import PARAMETER_PREFIXES, PLUGIN_IDS, PROPERTY, exactly, two_workspace_ids
 from shared.workspace_credentials import (
     MalformedCredentials,
     checked_credentials,
+    list_parameter_names,
     read_credentials,
+    read_design_tools,
     read_workspace,
     save_credentials,
+    save_design_tools,
 )
-from shared.workspace_ids import credentials_parameter_name, credentials_path
+from shared.workspace_ids import (
+    DESIGN_TOOLS_NAME,
+    credentials_parameter_name,
+    credentials_path,
+    design_tools_parameter_name,
+)
 
 LIMIT = 4096
 KEY = 'alias/voc-workspaces'
 #: Credential values as they come: ASCII keys and tokens, and text whose UTF-8 is longer than its characters.
 VALUES = st.dictionaries(st.sampled_from(['api_key', 'webhook_secret', 'app_name', 'client_id', 'token']),
                          st.text(alphabet=st.sampled_from('abcXYZ019-_é漢'), max_size=40), max_size=4)
+#: A workspace's design-tool tokens as the settings API keeps them.
+TOKENS = st.dictionaries(st.sampled_from(['figma_token', 'github_token']),
+                         st.text(alphabet=st.sampled_from('abcXYZ019-_'), min_size=1, max_size=40), max_size=2)
 
 
 class Parameters:
@@ -78,6 +91,43 @@ def test_what_is_saved_is_read_back_from_its_own_name(prefix, pair, plugin, firs
                        'Type': 'SecureString', 'KeyId': KEY, 'Overwrite': True, 'Tier': 'Standard'}
     assert read_credentials(ssm, prefix, mine, plugin) == (second if expected_puts else {})
     assert read_credentials(ssm, prefix, theirs, plugin) == {}
+
+
+# A workspace's design-tool tokens (part 2b) are read back from their own name only, under the credentials path; a
+# save that changes nothing writes nothing; the plugins' listing never shows them, and no plugin id names them.
+@PROPERTY
+@given(PARAMETER_PREFIXES, two_workspace_ids(), PLUGIN_IDS, TOKENS, TOKENS)
+def test_a_workspaces_design_tool_tokens_are_its_own_and_never_a_plugins(prefix, pair, plugin, first, second):
+    mine, theirs = pair
+    ssm = Parameters()
+    save_credentials(ssm, prefix, mine, plugin, stored={}, values={'api_key': 'k'}, key_id=KEY)
+    assert read_design_tools(ssm, prefix, mine) == {}
+    save_design_tools(ssm, prefix, mine, stored={}, values=first, key_id=KEY)
+    save_design_tools(ssm, prefix, mine, stored=first, values=second, key_id=KEY)
+    name = design_tools_parameter_name(prefix, mine)
+    tool_puts = [put for put in ssm.puts if put['Name'] == name]
+    assert [json.loads(put['Value']) for put in tool_puts] == [
+        values for stored, values in (({}, first), (first, second)) if values != stored]
+    assert all(put['Type'] == 'SecureString' and put['KeyId'] == KEY for put in tool_puts)
+    assert read_design_tools(ssm, prefix, mine) == (second if tool_puts else {})
+    assert read_design_tools(ssm, prefix, theirs) == {}
+    assert name.startswith(f'{credentials_path(prefix, mine)}/')
+    assert name != credentials_parameter_name(prefix, mine, plugin)
+    assert read_workspace(ssm, prefix, mine) == {plugin: {'api_key': 'k'}}
+
+
+def test_the_design_tools_name_is_no_plugin_id():
+    assert not is_valid_plugin_identifier(DESIGN_TOOLS_NAME)
+    with pytest.raises(ValueError, match='not a plugin id'):
+        credentials_parameter_name('/voc/ws', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', DESIGN_TOOLS_NAME)
+
+
+def test_the_hard_deletes_listing_takes_the_design_tool_tokens_too():
+    """The workspace's hard delete lists (and so deletes) every parameter directly under its credentials path."""
+    ssm = MagicMock()
+    name = design_tools_parameter_name('/voc/ws', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    ssm.get_parameters_by_path.return_value = {'Parameters': [{'Name': name}]}
+    assert list_parameter_names(ssm, '/voc/ws', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') == [name]
 
 
 # A value is measured in UTF-8 bytes: up to 4096 is kept, one byte more is refused with the size and the limit, and

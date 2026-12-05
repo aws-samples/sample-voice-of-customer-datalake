@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "ef534afed93c02a4400e0164ed591baa2617c17c71f8547a3eefa1ac7baa81f5",
+      "templateSha256": "70b625846adc853740e4d58e8d7683907d71b60b8e2421f2e0daea4cb3f15a53",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -127,6 +127,7 @@
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/radar/exa-api-key",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/*",
+          "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/_design_tools",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/github_issues"
         ],
         "environmentNames": [
@@ -190,7 +191,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "099bbddf1e463a7b0f90c131c8986eb3cd1a5ad90a4cf32c89779b0567670b47",
+      "templateSha256": "bb4c1574f409c6a61da3d5d1574cf6acef3b2e651d419a0c810a455084f60501",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -292,7 +293,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "a41692df591cd3168fff7e9270c26e90dae5f31a9be11b7c63420dfdc2eb8452",
+      "templateSha256": "fbd04ba77f95b1ef88ccacb5f04692afe311f7882cde68977ebe399a38b3f97f",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -363,7 +364,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "c68c38cfd2bc76842c83b6987438bd7de6ee2886bf407e1eabb22f3d604d3da6",
+      "templateSha256": "bb6f0555d6bb4eac2d8b51f25ef21c04f1877b837409d35b18a0ed0100b98224",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",

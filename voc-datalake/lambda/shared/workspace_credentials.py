@@ -8,7 +8,10 @@ encrypted with the deployment's customer-managed KMS key, named by shared/worksp
                                          that plugin but its ``configs`` list (a row: shared/plugin_configs.py,
                                          whose ``read_plugin_values`` merges the two)
 
-So no parameter grows with the number of plugins. Nothing is made when a workspace is created: a parameter exists once
+So no parameter grows with the number of plugins. Beside them, ``{prefix}/{ws}/credentials/_design_tools``: the
+workspace's design-tool tokens (``{"figma_token": "…", "github_token": "…"}``; company context per workspace, part 2b),
+the settings API's alone, read and saved by ``read_design_tools`` / ``save_design_tools``; no plugin id names it, and
+``read_workspace`` leaves it out. Nothing is made when a workspace is created: a parameter exists once
 something is saved in it, and one that does not exist means "nothing saved" (``ParameterNotFound`` reads as no keys).
 A value over 4096 bytes (UTF-8, not characters) is refused before anything is written (``ValidationError``, a 400).
 
@@ -27,10 +30,10 @@ from botocore.exceptions import ClientError
 from shared.exceptions import ValidationError
 from shared.logging import logger, metrics
 from shared.plugin_identity import is_valid_plugin_identifier
-from shared.workspace_ids import credentials_parameter_name, credentials_path
+from shared.workspace_ids import credentials_parameter_name, credentials_path, design_tools_parameter_name
 
 __all__ = ['MalformedCredentials', 'checked_credentials', 'delete_parameters', 'list_parameter_names',
-           'read_credentials', 'read_workspace', 'save_credentials']
+           'read_credentials', 'read_design_tools', 'read_workspace', 'save_credentials', 'save_design_tools']
 
 #: The standard tier's limit on one parameter's value, in bytes.
 _MAX_BYTES: Final = 4096
@@ -96,6 +99,25 @@ def read_workspace(client: Any, prefix: str, ws: str) -> dict[str, dict]:
                 # The metric the webhooks count for the same fault (plugins/_shared/base_webhook.py).
                 metrics.add_metric(name='WorkspaceCredentialsMalformed', unit='Count', value=1)
     return found
+
+
+def read_design_tools(client: Any, prefix: str, ws: str) -> dict:
+    """Workspace ``ws``'s design-tool tokens (``{figma_token?, github_token?}``), ``{}`` when none is saved: one
+    GetParameter of shared/workspace_ids.py ``design_tools_parameter_name``. ``MalformedCredentials`` for a value that
+    is not a JSON object; every other failure raises as boto3 raised it."""
+    return _keys_of(_read_parameter(client, design_tools_parameter_name(prefix, ws)))
+
+
+def save_design_tools(client: Any, prefix: str, ws: str, *, stored: Mapping[str, Any], values: Mapping[str, Any],
+                      key_id: str) -> None:
+    """Write ``values`` (the tokens after a read-modify-write of ``stored``) to the workspace's design-tool tokens when
+    they changed, as ``save_credentials`` writes a plugin's: a SecureString under ``key_id``, standard tier, whole;
+    over 4096 bytes a ``ValidationError`` and nothing is written."""
+    if dict(values) == dict(stored):
+        return
+    value = checked_credentials('design-tool', values)
+    client.put_parameter(Name=design_tools_parameter_name(prefix, ws), Value=value, Type='SecureString', KeyId=key_id,
+                         Overwrite=True, Tier='Standard')
 
 
 def save_credentials(client: Any, prefix: str, ws: str, plugin: str, *, stored: Mapping[str, Any],

@@ -26,6 +26,8 @@ import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_RESOLUTION_POLICY_ID } from '../utils/workspace-resolution-grants';
 import { itemAt } from '../test-support/guards';
+import { sourceStringConstant } from '../test-support/cross-language-invariants';
+import { DESIGN_TOOLS_PARAMETER } from '../utils/workspace-secrets';
 
 /** A role construct's DefaultPolicy CloudFormation resource. */
 function defaultPolicyResource(role: IConstruct): IConstruct {
@@ -521,6 +523,20 @@ describe('the settings Lambda can test models and read their quotas', () => {
       ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucketVersions'], ['s3:GetObject', 's3:PutObject'],
     ]);
     expect(roleStatements(apiTemplate(), ROLE).some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
+  });
+
+  it("reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)", () => {
+    const ssm = roleStatements(apiTemplate(), ROLE).filter((s) => s.actions.some((a) => a.startsWith('ssm:')));
+    expect(ssm.map((s) => s.actions)).toStrictEqual([['ssm:GetParameter', 'ssm:PutParameter']]);
+    expect(ssm[0]?.resource).toContain(`/ws_${'?'.repeat(26)}/credentials/_design_tools"`);
+    expect(ssm[0]?.resource).not.toContain('credentials/*');
+    expect(Object.keys(serviceEnvironment(apiTemplate(), 'voc-settings-api'))).toStrictEqual(
+      expect.arrayContaining(['WORKSPACE_PARAMETER_PREFIX', 'WORKSPACE_PARAMETER_KEY_ARN']));
+  });
+
+  it("names the design-tool tokens parameter as the settings API builds it", () => {
+    expect(DESIGN_TOOLS_PARAMETER)
+      .toBe(sourceStringConstant('DESIGN_TOOLS_NAME', 'lambda', 'shared', 'workspace_ids.py'));
   });
 
   it("deletes a workspace's reference previews and icons only, and reads and puts its whole design prefix", () => {

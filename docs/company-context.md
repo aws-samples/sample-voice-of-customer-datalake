@@ -94,10 +94,14 @@ previews, icons) live under `ws/{ws}/company-context/design/` and are signed, co
 reference's archive) deleted there only, the delete recorded in the workspace's audit (`AUDIT#WS#{ws}`), and the
 settings worker reads a workspace's reference in that workspace (its event names it); another workspace's reference
 id, or the deployment's, is the 404 of one that exists nowhere, and another scope's object is never signed or used.
-Still the deployment's alone, refused by name in a workspace (a 409 `not_per_workspace_yet`) until part 2b: the
-Figma and GitHub tokens (`DESIGN_OBJECT_ROUTES`; a workspace's GitHub references read without a token, as public
-ones), and a website or Figma reference (neither added nor refreshed in a workspace: a website is read by
-`voc-design-capture`, and Figma's API needs a token even for a public file); a
+**Its Figma and GitHub tokens are its own too** (since 7.321.00): its admins set and clear them with the same
+`PUT /settings/design-system/integrations`, kept in the workspace's own credentials parameter
+`/voc/ws/{ws}/credentials/_design_tools` (an SSM SecureString beside its plugins' credentials, no plugin's name; the
+workspace's hard delete removes it with them), never the deployment's secret; its design system's `integrations` say
+whether its own are set, and its Figma and GitHub references read with them (with none, a Figma file or a private
+repository reads as one the reader cannot open). Still the deployment's alone, refused by name in a workspace (a 409
+`not_per_workspace_yet`) until part 2b's next slice: a website reference (neither added nor refreshed in a
+workspace: a website is read by `voc-design-capture`); a
 workspace's reference is never handed to the browser render, so its repository's SVG logo gets the "upload a PNG"
 note, and a raster logo is previewed up to 2 MB, as in a deployment without the browser. A workspace's prototypes
 still read the deployment's design system and logo until the prototype build takes the workspace (3h-S7). A
@@ -121,9 +125,9 @@ SVG (≤ 1 MB): the browser draws it to a PNG (longest side 1024 px, transparent
 the API still never receives an SVG. The SVG is loaded into an `<img>` from a `data:image/svg+xml` URL, never a
 `blob:` one: the site's CSP allows `img-src 'self' data:` only, so a blob URL is blocked (before 7.00.00 every SVG
 upload failed that way, reported as unreadable); an SVG the browser cannot convert (some browsers refuse one with a
-`<foreignObject>`, or one without a size) is explained with "export it as PNG and upload that". Figma and GitHub tokens live
+`<foreignObject>`, or one without a size) is explained with "export it as PNG and upload that". The deployment's Figma and GitHub tokens live
 in the Secrets Manager secret `voc/design-integrations-<account>-<region>` (Core stack, KMS, kept on stack deletion unless `-c protectData=false`), JSON
-`{figma_token?, github_token?}`.
+`{figma_token?, github_token?}`; a workspace's in its own parameter (above), the same JSON.
 
 Infrastructure: the settings role gains `secretsmanager:GetSecretValue`/`PutSecretValue` on that one secret and
 S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject` on `company-context/design/logo_preview_*`
@@ -131,8 +135,13 @@ and `company-context/design/icons_*` only (the archive's clean-up of the copies 
 is listed through the `s3:List*` on the bucket ARN that the `company-context/*` read grant includes, pinned in
 `lib/stacks/api-stack-lambda-iam.test.ts`); and for a tenant workspace's design objects (since 7.313.00) read + put
 on `ws/{one id}/company-context/design/*`, and (since 7.320.00) the same delete on that prefix's `logo_preview_*`
-and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, never `ws/*`). Its environment gains
-`DESIGN_INTEGRATIONS_SECRET_ARN` and `RAW_DATA_BUCKET`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
+and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, never `ws/*`); and (since 7.321.00)
+`ssm:GetParameter`/`PutParameter` on `/voc/ws/{one id}/credentials/_design_tools` only, with the deployment key
+through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceDesignToolsReadWrite`; no plugin's
+credentials, no delete). The other way round, the integrations and scrapers APIs' grant on every plugin's
+`credentials/*` reaches that name in IAM too; only their code, which builds plugin ids only, keeps them from it
+(decision 1's soft isolation, as between plugins). Its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN`, `RAW_DATA_BUCKET`,
+`WORKSPACE_PARAMETER_PREFIX` and `WORKSPACE_PARAMETER_KEY_ARN`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
 
 ## Components
 

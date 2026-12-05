@@ -18,6 +18,89 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.321.00] - 2026-12-05
+
+Company context per workspace, part 2b, its second slice: a workspace's own Figma and GitHub tokens, and its Figma
+references (no behaviour change with the projects' switch off).
+
+### Changed
+
+- **A workspace's design-tool tokens are its own** (`api/settings_handler.py`): its admins set and clear them with
+  `PUT /settings/design-system/integrations` (now a `CONTEXT_ROUTES` route, resolved fresh, the workspace's admins,
+  never a delegated caller; `DESIGN_OBJECT_ROUTES` and its gate are removed), kept in the workspace's credentials
+  parameter `/voc/ws/{ws}/credentials/_design_tools` (decision 19's store: an SSM SecureString under the deployment
+  key, standard tier, written only when it changed; a token over 1,000 characters, or tokens over 4,096 bytes
+  together, a 400 and nothing written). A change is recorded in the workspace's audit (`AUDIT#WS#{ws}`, kind
+  `design_tool_tokens`: the caller and the fields changed, never a value) before it is written, so no change is
+  without its row; a write that then fails is a 500 that a retry repeats. The name is
+  `shared/workspace_ids.py` `design_tools_parameter_name`: beside the plugins' credentials but no plugin id, so no
+  plugin's name reaches it, `read_workspace` (the plugins' status) leaves it out, and the workspace's hard delete,
+  which deletes every parameter under the credentials path, removes it. `shared/workspace_credentials.py`
+  `read_design_tools` and `save_design_tools` read and write it. A stored value AWS refuses to read, or that is not
+  a JSON object, is a 500 on a save (never overwritten) and reads as no tokens on a view; a save with no parameter
+  prefix or key configured is a 500 before anything is read.
+- **Each scope reads its own tokens, never the other's**: the design system's `integrations` (whether each is set,
+  never the token) and the settings worker's reference reads take the workspace's tokens in a workspace and the
+  deployment's secret without one (`_design_tokens`). A workspace that saved none reads a Figma file or a private
+  repository as one the reader cannot open, as before.
+- **A Figma reference is added and refreshed in a workspace**: `WORKSPACE_REFUSED_KINDS` is the website kind alone,
+  still refused by name (a 409 `not_per_workspace_yet`) until the next slice, its capture being the deployment's.
+
+### Upgrade notes
+
+- **Deploy:** the settings Lambda's role gains `ssm:GetParameter` and `ssm:PutParameter` on
+  `/voc/ws/ws_<one id>/credentials/_design_tools` (`/<prefix>-voc/ws/…` in a prefixed deployment) and the deployment
+  key's `kms:Decrypt` / `kms:Encrypt` through SSM for that name (`lib/utils/workspace-secrets.ts`
+  `grantWorkspaceDesignToolsReadWrite`), and its environment `WORKSPACE_PARAMETER_PREFIX` and
+  `WORKSPACE_PARAMETER_KEY_ARN`. The next `cdk deploy` updates them in place. No stored data changes.
+- **For the migration into default (M2), open:** nothing copies the deployment's tokens into a workspace. Until M2
+  copies the secret's JSON to the default workspace's parameter (or its admins set them again), the default
+  workspace's existing Figma and private GitHub references refresh as ones the reader cannot open. Written in
+  docs/multi-workspace.md's migration section.
+- **Before the switch is on for people, open:** a view or a reference read that cannot read a workspace's tokens
+  (an SSM fault or throttle; the account's parameter reads are shared with the ingestors and webhooks) reads them as
+  none, so a Figma reference refreshed then records as one the reader cannot open, where a retry would have read it.
+  The deployment's secret has the same rule; the worker should tell "unreadable" from "none saved" before the flip.
+- Do not turn the projects' switch on for people before the rest of part 2b and 3h-S7: a website reference is still
+  refused in a workspace.
+
+### Tests
+
+- `lambda/api/test/test_design_objects_workspace.py`, new: a workspace admin saves the workspace's own tokens only
+  (B's untouched, the deployment's secret never read or written), recorded with the field and never the value; a
+  change is recorded before it is written (a refused write leaves its row, a 500 naming no token); a save that
+  changes nothing writes and records nothing; clears one and keeps the other; its design system shows its
+  own tokens' status only; a token over 1,000 characters and tokens over 4,096 bytes are refused and nothing
+  written; a save without the parameter prefix or key is a 500 naming no token and writing nothing; the
+  deployment's tokens are set as before (no parameter); a Figma
+  reference is added and refreshed in the workspace; the worker takes the workspace's own tokens, never the
+  deployment's nor the browser. The viewer's refusal covers the tokens route (nothing stored). Red on 7.320.00 (the
+  route refused, `get_ssm_client` absent).
+- `lambda/shared/test/test_workspace_credentials_properties.py`, new: a workspace's design-tool tokens are read back
+  from their own name only, a save that changes nothing writes nothing, the plugins' listing never shows them; the
+  name is no plugin id; the hard delete's listing takes it (the sweep deletes what it lists; its inventory notes
+  the name as `plugin#_design_tools`, which its plugin list leaves out; no sweep-level case yet).
+- `lib/stacks/api-stack-lambda-iam.test.ts`, new: the settings role's SSM grant is `GetParameter`/`PutParameter` on
+  one workspace id's `credentials/_design_tools` only, never `credentials/*`, with the prefix and key in its
+  environment; the CDK name is the Python one.
+- `test_company_context_workspace.py`: the refused-by-name case keeps the website reference (the tokens and a Figma
+  reference leave it); every route of the families is a `CONTEXT_ROUTES` one; the flip waits for
+  `WORKSPACE_REFUSED_KINDS` to be empty.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a workspace's design-tool tokens are its own, read and
+  written only by its admins' requests and its own references, never another workspace's or the deployment's; the
+  grant reaches one name under one workspace id. Written down: the integrations and scrapers APIs' grant on every
+  plugin's `credentials/*` reaches this name too in IAM, and only their code (plugin ids only) keeps them from it,
+  decision 1's soft isolation as between plugins. **D4 (full audit and lineage)** advanced: a workspace's token
+  change has its audit row (the deployment's secret's writes still have none, as before). **6 (build it as if it is
+  already a service)** held: one route and one store per job serve each workspace and the deployment; written down,
+  the view's and worker's parameter read shares the account's SSM read rate and reads a fault as no tokens (upgrade
+  notes). **5 (connect to everything)** advanced: a workspace connects its own design tools. 1-4, 7, D1-D3 and D5-D7
+  untouched. **What it is not:** a website reference and the logo
+  render in a workspace come in the next slice; no plugin's credentials change.
+
 ## [7.320.00] - 2026-12-05
 
 Company context per workspace, part 2b, its first slice: a workspace's archive of a design reference deletes that

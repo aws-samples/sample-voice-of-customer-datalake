@@ -74,6 +74,7 @@ from shared.aws import (
     get_dynamodb_resource,
     get_s3_client,
     get_secrets_client,
+    get_ssm_client,
     invoke_lambda_async,
     is_action_event,
     is_conditional_check_failure,
@@ -185,6 +186,13 @@ from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
 from shared.workspace import WorkspaceContext, audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_config import config_key, get_config_item, put_config_item
+from shared.workspace_credentials import (
+    MalformedCredentials,
+    checked_credentials,
+    read_design_tools,
+    save_design_tools,
+)
+from shared.workspace_plugin_store import WORKSPACE_PARAMETER_KEY_ENV, WORKSPACE_PARAMETER_PREFIX_ENV
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import CLAIMED, claim_inbox, claimed_by, release_inbox, workspace_payload
 from shared.workspace_settings import settings_key
@@ -1291,18 +1299,13 @@ CONTEXT_ROUTES: Final = frozenset({
     ('DELETE', '/settings/design-system/references/<ref_id>'),
     ('POST', '/settings/design-system/references/<ref_id>/apply'),
     ('POST', '/settings/design-system/references/<ref_id>/logo'),
-})
-#: The design system's routes still the deployment's alone: the Figma and GitHub tokens (the deployment's secret;
-#: a workspace's own come with part 2b). Refused by name in a workspace (after its resolution).
-DESIGN_OBJECT_ROUTES: Final = frozenset({
+    # Since part 2b: a workspace's Figma and GitHub tokens are its own (its credentials parameter, ``_workspace_tokens``).
     ('PUT', '/settings/design-system/integrations'),
 })
-DESIGN_OBJECTS_STORE: Final = "The design system's design-tool tokens"
-#: The reference kinds a workspace may not add or refresh yet (refused by name, as ``DESIGN_OBJECT_ROUTES``), until
-#: part 2b: a live website is read by voc-design-capture, which keeps the deployment's objects, and Figma's API needs a
-#: token even for a public file, which a workspace has none of yet (a GitHub repository reads without one, if public).
-WORKSPACE_REFUSED_KINDS: Final = frozenset({'website', 'figma'})
-WEBSITE_REFERENCES_STORE: Final = "A design system's website and Figma references"
+#: The reference kinds a workspace may not add or refresh yet (refused by name), until part 2b's next slice: a live
+#: website is read by voc-design-capture, which keeps the deployment's objects.
+WORKSPACE_REFUSED_KINDS: Final = frozenset({'website'})
+WEBSITE_REFERENCES_STORE: Final = "A design system's website references"
 
 
 def _matched_route() -> tuple[str, str]:
@@ -1323,18 +1326,18 @@ def _context_scope(event: dict, *, fresh: bool) -> ProjectScope:
     """The scope a company-context or design-system route acts in (the projects seam's: ``DEPLOYMENT`` while
     ``RESOLVE`` is off or the request names no workspace; the one 404 for a workspace the caller may not enter).
     ``fresh`` for a write: the caller's role from the table, not the warm cache. Only a route of ``CONTEXT_ROUTES``
-    or ``DESIGN_OBJECT_ROUTES`` may take it."""
-    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
+    may take it."""
+    _require_listed(CONTEXT_ROUTES, 'company context')
     return project_scope(event, fresh=fresh)
 
 
-def _refuse_design_objects_in_workspace(scope: ProjectScope, store: str = DESIGN_OBJECTS_STORE) -> None:
+def _refuse_website_references_in_workspace(scope: ProjectScope) -> None:
     """Refuse by name (a 409 ``not_per_workspace_yet``, as the projects API's not-yet routes answer since 7.294.00)
-    what of the design system is still the deployment's alone (``store``: the design-tool tokens, a website
-    reference), when the request acts in a workspace; the deployment's request goes on as before."""
+    what of the design system is still the deployment's alone (a website reference, ``WORKSPACE_REFUSED_KINDS``),
+    when the request acts in a workspace; the deployment's request goes on as before."""
     if scope.workspace is not None:
-        raise ConflictError(f'{store} are not per workspace yet: they come with company context per workspace, '
-                            'part 2b.', code='not_per_workspace_yet')
+        raise ConflictError(f'{WEBSITE_REFERENCES_STORE} are not per workspace yet: they come with company context '
+                            'per workspace, part 2b.', code='not_per_workspace_yet')
 
 
 def _require_design_admin() -> ProjectScope:
@@ -1345,15 +1348,6 @@ def _require_design_admin() -> ProjectScope:
     scope = _context_scope(event, fresh=True)
     require_settings_admin(event, scope.context)
     return scope
-
-
-def _require_design_objects_admin() -> None:
-    """The gate of a ``DESIGN_OBJECT_ROUTES`` route, before anything is read: the request's workspace resolved (the one
-    404 for one the caller may not enter), refused by name inside one, then the deployment's ``admins``, as before."""
-    event = app.current_event.raw_event
-    _require_listed(DESIGN_OBJECT_ROUTES, 'design object')
-    _refuse_design_objects_in_workspace(_context_scope(event, fresh=True))
-    require_admin(event)
 
 
 @app.get("/settings/company-context")
@@ -1528,38 +1522,111 @@ def _integrations_status(secret: dict) -> dict:
             for key, flag in INTEGRATION_FIELDS.items()}
 
 
-@app.put("/settings/design-system/integrations")
-@tracer.capture_method
-def put_design_integrations_route():
-    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only; the deployment's)."""
-    _require_design_objects_admin()
-    if not DESIGN_INTEGRATIONS_SECRET_ARN:
-        raise ConfigurationError('Design integrations secret not configured')
-    body = json_object_body(app)
-    reject_unknown_fields(body, INTEGRATION_FIELDS)
-    secret = _read_integration_secret()
+def _workspace_parameter_prefix() -> str:
+    """The workspaces' parameters' prefix; a ``ConfigurationError`` (500) when CDK handed none (it hands the prefix and
+    the key a write encrypts with: lib/utils/workspace-secrets.ts ``grantWorkspaceDesignToolsReadWrite``)."""
+    prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
+    if not prefix:
+        raise ConfigurationError('Workspace parameters not configured')
+    return prefix
+
+
+def _workspace_tokens(workspace: WorkspaceScope) -> dict:
+    """A workspace's Figma and GitHub tokens (its own credentials parameter, shared/workspace_credentials.py
+    ``read_design_tools``), read fresh like the deployment's secret; ``{}`` when none is saved, no prefix is configured
+    (as an unset secret) or it cannot be read (logged by type, as ``_read_integration_secret``: a reference then reads
+    as a token-less one)."""
+    prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
+    if not prefix:
+        return {}
+    try:
+        return read_design_tools(get_ssm_client(), prefix, workspace.ws)
+    except (ClientError, BotoCoreError, MalformedCredentials, ValueError) as e:
+        # ValueError: a prefix CDK handed malformed (shared/workspace_ids.py refuses it before any call).
+        logger.warning(f"A workspace's design-tool tokens are unreadable: {type(e).__name__}")
+        return {}
+
+
+def _design_tokens(workspace: WorkspaceScope | None) -> dict:
+    """The design-tool tokens of ``workspace``'s scope: the workspace's own, or the deployment's secret, never the
+    other's."""
+    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace)
+
+
+def _updated_tokens(stored: dict, body: dict) -> dict:
+    """``stored`` with ``body``'s tokens set (a string, trimmed) or cleared (null / ''); a ``ValidationError`` for
+    any other value."""
+    tokens = dict(stored)
     for key in INTEGRATION_FIELDS:
         if key not in body:
             continue
         value = body[key]
         if value in (None, ''):
-            secret.pop(key, None)
+            tokens.pop(key, None)
         elif isinstance(value, str) and len(value.strip()) <= MAX_INTEGRATION_TOKEN_CHARS and value.strip():
-            secret[key] = value.strip()
+            tokens[key] = value.strip()
         else:
             raise ValidationError(f'{key} must be a string of at most {MAX_INTEGRATION_TOKEN_CHARS} characters, or null')
-    put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, secret)
+    return tokens
+
+
+@app.put("/settings/design-system/integrations")
+@tracer.capture_method
+def put_design_integrations_route():
+    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only): in a workspace (its admins)
+    the workspace's own parameter, read and written fresh (a stored value that cannot be read is a 500, never
+    overwritten); without one the deployment's secret, as before. Neither ever reads or writes the other."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
+    if workspace is None and not DESIGN_INTEGRATIONS_SECRET_ARN:
+        raise ConfigurationError('Design integrations secret not configured')
+    body = json_object_body(app)
+    reject_unknown_fields(body, INTEGRATION_FIELDS)
+    if workspace is None:
+        tokens = _updated_tokens(_read_integration_secret(), body)
+        put_secret_json(get_secrets_client(), DESIGN_INTEGRATIONS_SECRET_ARN, tokens)
+    else:
+        tokens = _save_workspace_tokens(workspace, body)
     logger.info('Design integrations updated', extra={'fields': sorted(k for k in body if k in INTEGRATION_FIELDS)})
-    return {'integrations': _integrations_status(secret)}
+    return {'integrations': _integrations_status(tokens)}
+
+
+#: The kind of a workspace's audit row for a change of its design-tool tokens (the fields changed, never a value).
+TOKENS_CHANGE_KIND: Final = 'design_tool_tokens'
+
+
+def _save_workspace_tokens(workspace: WorkspaceScope, body: dict) -> dict:
+    """Read the workspace's tokens, apply ``body`` and write them back → the tokens now. Only a change is written,
+    and recorded in the workspace's audit (the caller and the fields changed, never a value). A read or write AWS
+    refuses is a ``ServiceError`` (500, the AWS error in the log); over 4096 bytes a 400; no prefix or key a 500
+    before anything is read."""
+    ssm, prefix = get_ssm_client(), _workspace_parameter_prefix()
+    key_id = os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, '')
+    if not key_id:
+        raise ConfigurationError('Workspace parameters not configured')
+    try:
+        stored = read_design_tools(ssm, prefix, workspace.ws)
+        tokens = _updated_tokens(stored, body)
+        changed = sorted(key for key in INTEGRATION_FIELDS if stored.get(key) != tokens.get(key))
+        if changed:
+            # Recorded BEFORE the write, so no change is ever without its row: a write that then fails is a 500 that
+            # a retry repeats, row and write (a row may name a change that a failed write did not make).
+            checked_credentials('design-tool', tokens)
+            _record_in_workspace(workspace, TOKENS_CHANGE_KIND,
+                                 {'actor': actor_from_event(app.current_event.raw_event), 'fields': changed})
+        save_design_tools(ssm, prefix, workspace.ws, stored=stored, values=tokens, key_id=key_id)
+    except (ClientError, BotoCoreError, MalformedCredentials) as e:
+        logger.exception("A workspace's design-tool tokens could not be saved")
+        raise ServiceError('Could not save the design-tool tokens') from e
+    return tokens
 
 
 # ── Design system + references ───────────────────────────────────────────────
 
 def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) -> dict:
     """The design system ``scope`` reads: its own rows, and its own objects signed (a workspace's under
-    ``ws/{ws}/``; a key outside the scope's prefix is dropped, never signed). In a workspace the design-tool tokens
-    are not yet its own (``DESIGN_OBJECT_ROUTES``): the deployment's secret is not read and ``integrations`` say none
-    is set."""
+    ``ws/{ws}/``; a key outside the scope's prefix is dropped, never signed), and ``integrations`` say whether the
+    scope's own design-tool tokens are set (``_design_tokens``: a workspace's never the deployment's secret)."""
     # Scoped like GET /settings/company-context: a reader restricted to some categories
     # gets it without the guideline paragraphs, tokens and references that name a
     # category they cannot see (``shared.scope_names.scoped_design_system``).
@@ -1570,7 +1637,7 @@ def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) 
         view['references'] = [r for r in view.get('references', []) if not _design_names_hidden(r, hidden)]
     if isinstance(view.get('references'), list):
         view['references'] = [_with_logo_preview(r, scope.workspace) for r in view['references']]
-    view['integrations'] = _integrations_status({} if scope.workspace is not None else _read_integration_secret())
+    view['integrations'] = _integrations_status(_design_tokens(scope.workspace))
     logo_key = _current_logo_key(table, scope.workspace)
     if logo_key:
         view['logo_url'] = _signed_logo_url(logo_key)
@@ -1797,7 +1864,7 @@ def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectSco
     if kind == 'website':
         # Never handed to the capture with a workspace's reference (it reads and writes the deployment's): the routes
         # refuse one before here; this keeps any later caller from doing it.
-        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
+        _refuse_website_references_in_workspace(scope)
         if not DESIGN_CAPTURE_FUNCTION:
             design_references.record_outcome(table, ref_id, {
                 'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso(),
@@ -1876,7 +1943,7 @@ def create_design_reference_route():
     body = json_object_body(app)
     request = company_context.validate_reference_request(body)
     if request['kind'] in WORKSPACE_REFUSED_KINDS:
-        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
+        _refuse_website_references_in_workspace(scope)
     if request['kind'] == 'website':
         _require_public_url(request['url'])
     active = company_context.list_references(table, workspace=workspace)
@@ -1913,7 +1980,7 @@ def refresh_design_reference_route(ref_id: str):
     table = _configured_table()
     item = _reference_or_404(table, ref_id, workspace)
     if item.get('kind') in WORKSPACE_REFUSED_KINDS:
-        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
+        _refuse_website_references_in_workspace(scope)
     if item.get('status') == 'archived':
         raise ConflictError('Restore is not supported; add the reference again')
     table_view(workspace, table).update_item(
@@ -1966,12 +2033,17 @@ def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope 
     if workspace is None:
         record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
         return
-    # A workspace's: a new row in its own audit (the settings role's PutItem on ``AUDIT#WS#*`` comes with its
-    # workspace resolution); a failed put is a 500 and a retry deletes (nothing) and records again.
+    # A failed put is a 500, and a retry deletes (nothing) and records again.
+    _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
+
+
+def _record_in_workspace(workspace: WorkspaceScope, kind: str, fields: dict) -> None:
+    """A new row of ``kind`` in the workspace's own audit (``AUDIT#WS#{ws}``, voc-workspaces; the settings role's
+    PutItem there comes with its workspace resolution), with ``fields`` and the time; raises when it cannot be
+    written."""
     at = now_iso()
     put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
-        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': REFERENCE_COPIES_DELETE_KIND,
-        'actor': actor, 'target': target, 'at': at})
+        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': kind, **fields, 'at': at})
 
 
 def _archive_update(item: dict) -> dict:
@@ -2077,19 +2149,20 @@ def _process_reference_event(event: dict) -> dict:
     """Async worker branch: fetch + summarise one reference, record the outcome, in the scope its event names
     (``workspace_id``, written by ``_start_reference_refresh`` from the resolved membership; none: the deployment's).
 
-    In a workspace the deployment's design-tool tokens are never used (a workspace has none yet: a private Figma
-    file or repository reads as one the reader cannot open) and a repository's SVG or large raster logo is not
-    handed to the browser (it keeps the deployment's objects until part 2b): the guidelines get the "upload a PNG"
-    note instead. A reference that is not in the named scope (another's, or a deleted workspace's) is skipped."""
+    A reference reads with its own scope's design-tool tokens (a workspace's own since part 2b, never the deployment's:
+    with none saved, a Figma file or a private repository reads as one the reader cannot open). In a workspace a
+    repository's SVG or large raster logo is not handed to the browser (it keeps the deployment's objects until part
+    2b's next slice): the guidelines get the "upload a PNG" note instead. A reference that is not in the named scope
+    (another's, or a deleted workspace's) is skipped."""
     return design_references.process_reference_event(_configured_table(), event, _reference_deps)
 
 
 def _reference_deps(workspace: WorkspaceScope | None) -> design_references.ProcessDeps:
     """The settings worker's collaborators for a reference of ``workspace``'s scope (see ``_process_reference_event``:
-    the deployment's tokens and the logo render hand-off for the deployment's references only)."""
+    its scope's own tokens; the logo render hand-off for the deployment's references only)."""
     in_deployment = workspace is None
     return design_references.ProcessDeps(
-        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_read_integration_secret() if in_deployment else {},
+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace),
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
         start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION and in_deployment else None,
         workspace=workspace,

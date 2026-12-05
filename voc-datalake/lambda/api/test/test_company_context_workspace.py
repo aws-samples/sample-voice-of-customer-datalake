@@ -7,8 +7,9 @@ seam on, a request naming a workspace reads and writes that workspace's rows onl
 ``WS#{ws}#USERCTX#{sub}`` and ``WS#{ws}#SETTINGS#design_system`` (``config`` and ``REF#{id}``); its members read, its
 admins write, and a person's objectives are their own there. A workspace the caller may not enter (another team's, or
 one that exists nowhere) is the one 404, before any read, changing nothing. What of the design system is still the
-deployment's alone (the design-tool tokens, ``DESIGN_OBJECT_ROUTES``; a website reference) is refused by name in a
-workspace, after its resolution; its objects are its own since part 2a (test_design_objects_workspace.py). A request
+deployment's alone (a website reference, ``WORKSPACE_REFUSED_KINDS``) is refused by name in a workspace, after its
+resolution; its objects are its own since part 2a and its design-tool tokens since part 2b
+(test_design_objects_workspace.py). A request
 that names no workspace keeps the deployment's rows, as before. Until the flip (3h-S12) ``RESOLVE`` is
 off, so every route is the deployment's, exactly as before (pinned below).
 
@@ -102,10 +103,9 @@ def _pending(route: tuple[str, str]) -> str:
 
 
 def test_every_company_context_and_design_route_is_classified_once():
+    """Every route of the families is a ``CONTEXT_ROUTES`` route (the design-tool tokens the last to join, part 2b)."""
     pending = {r for r in PHASE_3['settings_handler.py'] if r.split(' ', 1)[1].startswith(_FAMILIES)}
-    assert {_pending(r) for r in settings_handler.CONTEXT_ROUTES} | \
-        {_pending(r) for r in settings_handler.DESIGN_OBJECT_ROUTES} == pending
-    assert settings_handler.CONTEXT_ROUTES.isdisjoint(settings_handler.DESIGN_OBJECT_ROUTES)
+    assert {_pending(r) for r in settings_handler.CONTEXT_ROUTES} == pending
 
 
 def test_a_route_not_listed_may_not_take_the_familys_scope(world: World, monkeypatch: pytest.MonkeyPatch):
@@ -122,9 +122,9 @@ def test_the_seam_is_off_in_production():
 
 
 def test_the_flip_waits_for_the_design_objects():
-    """The design objects' routes refused in a workspace would be refused for everyone once every request names one:
-    the flip turns ``RESOLVE`` on only after part 2 has emptied ``DESIGN_OBJECT_ROUTES``."""
-    assert not (project_request_scope.RESOLVE and settings_handler.DESIGN_OBJECT_ROUTES)
+    """A reference kind refused in a workspace would be refused for everyone once every request names one: the flip
+    turns ``RESOLVE`` on only after part 2 has emptied ``WORKSPACE_REFUSED_KINDS``."""
+    assert not (project_request_scope.RESOLVE and settings_handler.WORKSPACE_REFUSED_KINDS)
 
 
 # ── Company context ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -362,15 +362,13 @@ def test_a_workspaces_reference_list_is_its_own():
 
 
 @pytest.mark.parametrize(('method', 'path', 'payload'), [
-    pytest.param('PUT', '/settings/design-system/integrations', {'figma_token': 'x'}, id='integrations'),
     pytest.param('POST', '/settings/design-system/references',
                  {'kind': 'website', 'title': 'Site', 'url': 'https://www.example.com/'}, id='website-reference'),
-    pytest.param('POST', '/settings/design-system/references',
-                 {'kind': 'figma', 'title': 'F', 'url': 'https://www.figma.com/file/zz/y'}, id='figma-reference'),
 ])
 def test_what_is_still_the_deployments_is_refused_by_name_in_a_workspace(
         world: World, monkeypatch: pytest.MonkeyPatch, method: str, path: str, payload: dict):
-    """The design-tool tokens and a website reference (read by voc-design-capture) are part 2b's."""
+    """A website reference (read by voc-design-capture) is part 2b's next slice; the design-tool tokens and a Figma
+    reference are a workspace's own since its tokens slice (test_design_objects_workspace.py)."""
     _deployment_objects_unread(monkeypatch)
     before = _rows()
     status, body = world.call(method, path, ws=WS_A, caller=ADA, body=payload)

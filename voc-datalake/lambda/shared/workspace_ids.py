@@ -16,6 +16,10 @@ shared/ingest_schemas.py, the repository layer shared/ws_repo.py) carry none of 
   ``credentials_path`` is their parent. The prefix is ``/voc/ws`` (``/<deployment prefix>-voc/ws`` in a prefixed
   deployment), which CDK hands every role that reads or writes them in ``WORKSPACE_PARAMETER_PREFIX``
   (lib/utils/workspace-secrets.ts). A plugin's config list is not a credential: it is a row (shared/plugin_configs.py).
+* ``design_tools_parameter_name``: the workspace's design-tool tokens (Figma, GitHub; company context per workspace,
+  part 2b), ``{prefix}/{ws}/credentials/_design_tools``: beside the plugins' under the same path, but no plugin id (a
+  plugin id never starts with ``_``), so no plugin's name reaches it, a listing of the plugins' leaves it out, and the
+  hard delete's sweep of the credentials path takes it.
 """
 from __future__ import annotations
 
@@ -32,6 +36,7 @@ __all__ = [
     'WORKSPACE_SLUG',
     'credentials_parameter_name',
     'credentials_path',
+    'design_tools_parameter_name',
     'is_workspace_id',
     'is_workspace_slug',
     'ws_key',
@@ -106,3 +111,13 @@ def credentials_parameter_name(prefix: str, ws: str, plugin: str) -> str:
     if not is_valid_plugin_identifier(plugin):
         raise ValueError('not a plugin id')
     return f'{path}/{plugin}'
+
+
+#: The last segment of a workspace's design-tool tokens' name: outside the plugin id rule, so never a plugin's.
+DESIGN_TOOLS_NAME: Final = '_design_tools'
+
+
+def design_tools_parameter_name(prefix: str, ws: str) -> str:
+    """``{prefix}/{ws}/credentials/_design_tools`` (see the module docstring). Refuses (ValueError) a malformed
+    workspace id or prefix."""
+    return f'{credentials_path(prefix, ws)}/{DESIGN_TOOLS_NAME}'

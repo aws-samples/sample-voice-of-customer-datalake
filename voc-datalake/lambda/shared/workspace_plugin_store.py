@@ -41,13 +41,14 @@ from shared.workspace import WorkspaceContext
 from shared.workspace_credentials import checked_credentials, read_workspace, save_credentials
 from shared.ws_repo import WorkspaceTable, scope_of
 
-__all__ = ['CredentialsStore', 'StoreClients', 'credentials_store']
+__all__ = ['WORKSPACE_PARAMETER_KEY_ENV', 'WORKSPACE_PARAMETER_PREFIX_ENV', 'CredentialsStore', 'StoreClients',
+           'credentials_store']
 
 _NOT_CONFIGURED: Final = 'Secrets not configured'
 #: The environment CDK sets on every Lambda that reads or writes a workspace's parameters (lib/utils/workspace-secrets.ts).
-_PREFIX_ENV: Final = 'WORKSPACE_PARAMETER_PREFIX'
+WORKSPACE_PARAMETER_PREFIX_ENV: Final = 'WORKSPACE_PARAMETER_PREFIX'
 #: The customer-managed key a write encrypts with (writers only).
-_KEY_ENV: Final = 'WORKSPACE_PARAMETER_KEY_ARN'
+WORKSPACE_PARAMETER_KEY_ENV: Final = 'WORKSPACE_PARAMETER_KEY_ARN'
 
 
 class CredentialsStore(Protocol):
@@ -210,8 +211,8 @@ def credentials_store(context: object, clients: StoreClients, plugins: Sequence[
     if not isinstance(context, WorkspaceContext):
         raise TypeError('a workspace store needs a resolved workspace')
     # The workspaces' parameter prefix CDK sets (``/voc/ws``, or ``/<deployment prefix>-voc/ws``).
-    prefix = _required_env(_PREFIX_ENV)
+    prefix = _required_env(WORKSPACE_PARAMETER_PREFIX_ENV)
     # The config lists are rows of voc-aggregates, the table the operator APIs and the ingestors are all handed.
     table = ingest_table(scope_of(context), get_dynamodb_resource(), _required_env('AGGREGATES_TABLE'))
     return WorkspaceStore(clients.ssm_client, table, prefix=prefix, plugins=plugins,
-                          key_id=os.environ.get(_KEY_ENV, ''), actor=actor)
+                          key_id=os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, ''), actor=actor)

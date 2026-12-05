@@ -27,7 +27,9 @@ import type { ApiStackContext } from './api-context';
 import {
   AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
 } from '../utils/cache-version-grants';
-import { WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceParametersReadWrite } from '../utils/workspace-secrets';
+import {
+  WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceDesignToolsReadWrite, grantWorkspaceParametersReadWrite,
+} from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
 import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
@@ -478,6 +480,11 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     actions: ['secretsmanager:GetSecretValue', 'secretsmanager:PutSecretValue'],
     resources: [designIntegrationsSecretArn],
   }));
+  // A workspace's own Figma/GitHub tokens (company context per workspace, part 2b): its credentials parameter
+  // `/voc/ws/{ws}/credentials/_design_tools`, never the deployment's secret (lambda/api/settings_handler.py
+  // `_workspace_tokens`, `_save_workspace_tokens`).
+  const designToolsEnv = grantWorkspaceDesignToolsReadWrite(
+    stack, settingsRole, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
   // Design-system uploads (screenshots/HTML via presigned PUT, the logo) under
   // company-context/ only. Read + put; removing a reference archives it and keeps
   // the uploaded object (keep-all) — only its read copies are deleted (below).
@@ -533,6 +540,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
       RETENTION_FUNCTION: retentionFunctionName,
       DESIGN_CAPTURE_FUNCTION: designCaptureFunctionName,
       DESIGN_INTEGRATIONS_SECRET_ARN: designIntegrationsSecretArn,
+      ...designToolsEnv,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-settings-api',

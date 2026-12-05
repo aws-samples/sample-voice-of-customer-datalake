@@ -321,8 +321,8 @@ def with_page_logo(design: dict | None, logo: PageLogo) -> dict | None:
 
 
 def _target(deps: CaptureDeps, ref_id: object) -> dict | None:
-    # deployment: a reference is the deployment's until the design system's objects move (references are refused
-    # in a workspace, api/settings_handler.py ``_refuse_design_objects_in_workspace``).
+    # deployment: a website reference is the deployment's until part 2b's next slice (refused in a workspace,
+    # api/settings_handler.py ``_refuse_website_references_in_workspace``).
     item = company_context.get_reference(deps.table, ref_id, workspace=None)
     if not item or item.get('kind') != 'website' or item.get('status') not in PROCESSABLE_STATUSES:
         return None

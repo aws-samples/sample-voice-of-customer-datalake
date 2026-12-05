@@ -12,12 +12,14 @@ ready and an archived reference), plus the raw bucket in moto.
 """
 from __future__ import annotations
 
+import json
 from typing import Any, Final
 from unittest.mock import MagicMock
 
 import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 from cross_workspace_worlds import A_MARK, ADA, B_MARK, WS_A, WS_B, World
 from test_company_context_workspace import REF_A, REF_B, REF_DEP, REF_UNKNOWN, VIC, _rows, _table
 from test_company_context_workspace import world as context_world
@@ -48,6 +50,11 @@ def world(contexts: World, monkeypatch: pytest.MonkeyPatch) -> World:
     # The archive's audit reaches voc-workspaces through shared/tables.py's process cache: a table opened here is
     # bound to this test's moto mock, so the cache is this test's own and the one before comes back after it.
     monkeypatch.setattr(tables, '_cache', {})
+    # A workspace's design-tool tokens: its SSM parameter (moto), under the prefix CDK hands the settings Lambda.
+    ssm = boto3.client('ssm', region_name='us-east-1')
+    monkeypatch.setattr(settings_handler, 'get_ssm_client', lambda: ssm)
+    monkeypatch.setenv('WORKSPACE_PARAMETER_PREFIX', PARAMETER_PREFIX)
+    monkeypatch.setenv('WORKSPACE_PARAMETER_KEY_ARN', 'arn:aws:kms:us-east-1:111111111111:key/k')
     monkeypatch.setattr(settings_handler, 'RAW_DATA_BUCKET', BUCKET)
     monkeypatch.setattr(settings_handler, 'get_s3_client', lambda: s3)
     monkeypatch.setattr(settings_handler, 'invoke_lambda_async', INVOKES)
@@ -148,13 +155,23 @@ def test_a_workspaces_refresh_names_the_workspace_to_the_worker(world: World):
     assert (payload['ref_id'], payload['workspace_id']) == (ref_id, WS_A)
 
 
-def test_a_figma_reference_in_a_workspace_is_never_refreshed(world: World):
-    """Figma's API needs a token even for a public file; a workspace has none until part 2b."""
-    before = _rows()
-    status, body = world.call('POST', f'/settings/design-system/references/{REF_A}/refresh', ws=WS_A, caller=ADA)
-    assert (status, body.get('code')) == (409, 'not_per_workspace_yet')
-    assert _rows() == before
-    INVOKES.assert_not_called()
+def test_a_workspaces_figma_reference_is_refreshed_in_the_workspace(world: World):
+    """Since part 2b's tokens a workspace reads its Figma files with its own token: its refresh names it to the
+    worker, as a GitHub reference's does."""
+    status, _body = world.call('POST', f'/settings/design-system/references/{REF_A}/refresh', ws=WS_A, caller=ADA)
+    assert status == 202
+    (_function, payload), _kwargs = INVOKES.call_args
+    assert (payload['ref_id'], payload['workspace_id']) == (REF_A, WS_A)
+    assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'pending'
+
+
+def test_a_workspace_adds_a_figma_reference_of_its_own(world: World):
+    status, body = world.call('POST', '/settings/design-system/references', ws=WS_A, caller=ADA,
+                              body={'kind': 'figma', 'title': 'F', 'url': 'https://www.figma.com/file/zz/y'})
+    assert status in (201, 202), body
+    ref_id = body['reference']['id']
+    assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{ref_id}')['kind'] == 'figma'
+    assert _row('SETTINGS#design_system', f'REF#{ref_id}') == {}
 
 
 @pytest.mark.parametrize(('method', 'template'), [
@@ -244,6 +261,7 @@ _ADMIN_ROUTES: Final = [
     pytest.param('DELETE', f'/settings/design-system/references/{REF_A}', None, id='archive'),
     pytest.param('POST', f'/settings/design-system/references/{REF_A}/apply', None, id='apply'),
     pytest.param('POST', f'/settings/design-system/references/{REF_A}/logo', None, id='use-logo'),
+    pytest.param('PUT', '/settings/design-system/integrations', {'figma_token': 'f'}, id='tokens'),
 ]
 
 
@@ -252,7 +270,7 @@ def test_a_workspace_viewer_may_not_use_a_design_object_route(world: World, meth
     before, objects = _rows(), _keys()
     status, _body = world.call(method, path, ws=WS_A, caller=VIC, body=payload)
     assert status == 403
-    assert (_rows(), _keys()) == (before, objects)
+    assert (_rows(), _keys(), _stored_tokens(WS_A)) == (before, objects, None)
 
 
 def test_a_website_reference_in_a_workspace_is_never_refreshed(world: World):
@@ -368,12 +386,153 @@ def test_the_worker_skips_an_event_whose_workspace_is_no_workspace():
 
 
 @pytest.mark.usefixtures('world')
-def test_a_workspaces_worker_never_takes_the_deployments_tokens_or_the_browser(monkeypatch: pytest.MonkeyPatch):
+def test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments_nor_the_browser(
+        monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings_handler, 'DESIGN_CAPTURE_FUNCTION', 'voc-design-capture')
-    monkeypatch.setattr(settings_handler, '_read_integration_secret',
-                        lambda: pytest.fail("a workspace's reference read the deployment's tokens"))
+    _no_deployment_tokens(monkeypatch)
+    _save_tokens(WS_A, {'figma_token': 'a-figma'})
+    _save_tokens(WS_B, {'github_token': 'b-github'})
     deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
-    assert (deps.secrets, deps.start_logo_render, deps.workspace) == ({}, None, WorkspaceScope(WS_A))
+    assert (deps.secrets, deps.start_logo_render, deps.workspace) == (
+        {'figma_token': 'a-figma'}, None, WorkspaceScope(WS_A))
+
+
+# ── A workspace's design-tool tokens (part 2b) ────────────────────────────────────────────────────────────────────
+
+#: The parameters' prefix the settings Lambda is handed (WORKSPACE_PARAMETER_PREFIX).
+PARAMETER_PREFIX: Final = '/voc/ws'
+
+
+def _tokens_name(ws: str) -> str:
+    return f'{PARAMETER_PREFIX}/{ws}/credentials/_design_tools'
+
+
+def _stored_tokens(ws: str) -> dict | None:
+    """The workspace's stored tokens parameter, or None when there is none."""
+    try:
+        value = _ssm().get_parameter(Name=_tokens_name(ws), WithDecryption=True)['Parameter']['Value']
+    except _ssm().exceptions.ParameterNotFound:
+        return None
+    return json.loads(value)
+
+
+def _save_tokens(ws: str, tokens: dict) -> None:
+    _ssm().put_parameter(Name=_tokens_name(ws), Value=json.dumps(tokens), Type='SecureString', Overwrite=True)
+
+
+def _ssm() -> Any:
+    return settings_handler.get_ssm_client()
+
+
+def _no_deployment_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The deployment's tokens secret is never read or written for a workspace."""
+    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
+    monkeypatch.setattr(settings_handler, '_read_integration_secret',
+                        lambda: pytest.fail("a workspace read the deployment's tokens"))
+    monkeypatch.setattr(settings_handler, 'put_secret_json',
+                        lambda *_a, **_k: pytest.fail("a workspace wrote the deployment's tokens"))
+
+
+def test_a_workspace_admin_saves_the_workspaces_own_tokens_only(world: World, monkeypatch: pytest.MonkeyPatch):
+    _no_deployment_tokens(monkeypatch)
+    _save_tokens(WS_B, {'figma_token': 'b-figma'})
+    status, body = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA,
+                              body={'figma_token': ' a-figma ', 'github_token': None})
+    assert (status, body) == (200, {'integrations': {'figma': True, 'github': False}})
+    assert _stored_tokens(WS_A) == {'figma_token': 'a-figma'}
+    assert _stored_tokens(WS_B) == {'figma_token': 'b-figma'}
+    [audit] = _workspace_audit(WS_A, 'design_tool_tokens')
+    assert (audit['fields'], audit['actor']['sub']) == (['figma_token'], 'sub-ada')
+    assert 'a-figma' not in json.dumps(audit, default=str)
+    assert _workspace_audit(WS_B, 'design_tool_tokens') == []
+
+
+def test_a_workspace_token_change_is_recorded_before_it_is_written(world: World, monkeypatch: pytest.MonkeyPatch):
+    """A write AWS refuses is a 500 naming no token, its change already recorded: no change is without its row."""
+    _no_deployment_tokens(monkeypatch)
+
+    def refuse(*_args: Any, **_kwargs: Any) -> None:
+        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'x'}}, 'PutParameter')
+
+    monkeypatch.setattr(settings_handler, 'save_design_tools', refuse)
+    status, body = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA,
+                              body={'github_token': 'a-github'})
+    assert status == 500
+    assert 'a-github' not in json.dumps(body)
+    assert [row['fields'] for row in _workspace_audit(WS_A, 'design_tool_tokens')] == [['github_token']]
+    assert _stored_tokens(WS_A) is None
+
+
+def test_a_workspace_save_that_changes_nothing_writes_and_records_nothing(world: World,
+                                                                         monkeypatch: pytest.MonkeyPatch):
+    _no_deployment_tokens(monkeypatch)
+    _save_tokens(WS_A, {'figma_token': 'a-figma'})
+    status, _body = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA,
+                               body={'figma_token': 'a-figma', 'github_token': None})
+    assert status == 200
+    assert _ssm().get_parameter(Name=_tokens_name(WS_A))['Parameter']['Version'] == 1
+    assert _workspace_audit(WS_A, 'design_tool_tokens') == []
+
+
+def test_a_workspace_clears_one_token_and_keeps_the_other(world: World, monkeypatch: pytest.MonkeyPatch):
+    _no_deployment_tokens(monkeypatch)
+    _save_tokens(WS_A, {'figma_token': 'a-figma', 'github_token': 'a-github'})
+    status, body = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA,
+                              body={'github_token': ''})
+    assert (status, body) == (200, {'integrations': {'figma': True, 'github': False}})
+    assert _stored_tokens(WS_A) == {'figma_token': 'a-figma'}
+
+
+def test_a_workspaces_design_system_shows_whether_its_own_tokens_are_set(world: World,
+                                                                         monkeypatch: pytest.MonkeyPatch):
+    """Its own status only, never the token, and never another workspace's or the deployment's."""
+    _no_deployment_tokens(monkeypatch)
+    _save_tokens(WS_A, {'github_token': 'a-github'})
+    _save_tokens(WS_B, {'figma_token': 'b-figma'})
+    status, body = world.call('GET', '/settings/design-system', ws=WS_A, caller=VIC)
+    assert status == 200, body
+    assert body['integrations'] == {'figma': False, 'github': True}
+    assert 'a-github' not in json.dumps(body)
+
+
+@pytest.mark.parametrize('body', [
+    pytest.param({'figma_token': 'x' * 1001}, id='a-token-over-1000-characters'),
+    # Two tokens within 1,000 characters each, whose UTF-8 is over the parameter's 4,096 bytes.
+    pytest.param({'figma_token': '\U0001d11e' * 600, 'github_token': '\U0001d11e' * 600}, id='over-4096-bytes'),
+])
+def test_a_workspace_tokens_value_over_a_limit_is_refused_and_nothing_written(
+        world: World, monkeypatch: pytest.MonkeyPatch, body: dict):
+    """Each token is at most 1,000 characters, and together they must fit the parameter (4,096 bytes of UTF-8)."""
+    _no_deployment_tokens(monkeypatch)
+    status, answer = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA, body=body)
+    assert status == 400, answer
+    assert _stored_tokens(WS_A) is None
+    assert _workspace_audit(WS_A, 'design_tool_tokens') == []
+
+
+@pytest.mark.parametrize('variable', ['WORKSPACE_PARAMETER_PREFIX', 'WORKSPACE_PARAMETER_KEY_ARN'])
+def test_a_workspaces_tokens_need_the_parameter_prefix_and_key(world: World, monkeypatch: pytest.MonkeyPatch,
+                                                               variable: str):
+    _no_deployment_tokens(monkeypatch)
+    monkeypatch.delenv(variable)
+    status, body = world.call('PUT', '/settings/design-system/integrations', ws=WS_A, caller=ADA,
+                              body={'figma_token': 'a-figma'})
+    assert status == 500
+    assert 'a-figma' not in json.dumps(body)
+    assert _stored_tokens(WS_A) is None
+
+
+def test_the_deployments_tokens_are_set_as_before(world: World, monkeypatch: pytest.MonkeyPatch):
+    """Without a workspace: the deployment's secret, read and written whole, as before; no parameter."""
+    written: list[dict] = []
+    monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
+    monkeypatch.setattr(settings_handler, '_read_integration_secret', lambda: {'github_token': 'dep-github'})
+    monkeypatch.setattr(settings_handler, 'put_secret_json', lambda _client, _arn, value: written.append(dict(value)))
+    status, body = world.call('PUT', '/settings/design-system/integrations', ws=None, caller=ADA,
+                              body={'figma_token': 'dep-figma'})
+    assert (status, body) == (200, {'integrations': {'figma': True, 'github': True}})
+    assert written == [{'github_token': 'dep-github', 'figma_token': 'dep-figma'}]
+    assert _stored_tokens(WS_A) is None
 
 
 @pytest.mark.usefixtures('world')
