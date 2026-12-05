@@ -536,13 +536,18 @@ def _request_scope_of(raw_event: dict, method: str, path: str, template: str) ->
     """The request's scope (shared/project_request_scope.py; the deployment's while the switch is off), never resolved
     for a route that resolves its own (``_resolves_its_own_scope``). In a workspace a route not in ``THREADED_ROUTES``
     is refused by name, with its slice (a 409 ``not_per_workspace_yet``, since 3h-S12a-1: the switch can now be on,
-    so a member can reach it), before the gate reads anything."""
+    so a member can reach it), before the gate reads anything. With the switch on, a request that names no workspace
+    is refused too (a 409 ``workspace_required``, since 3h-S12a-2a: a project lives in a workspace then, and the
+    deployment's rows are never served), before anything is read; the routes that resolve their own scope are not."""
     if _resolves_its_own_scope(path):
         return DEPLOYMENT
     key = (method, template)
     # A write resolves the membership from the table, never the warm cache; so does the picker (it answers addresses).
     fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
     scope = project_request_scope.project_scope(raw_event, fresh=fresh)
+    if scope.workspace is None and project_request_scope.RESOLVE:
+        raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                            code=project_request_scope.WORKSPACE_REQUIRED_CODE)
     if scope.workspace is not None and key not in THREADED_ROUTES:
         raise ConflictError(not_per_workspace_yet(method, template), code=NOT_PER_WORKSPACE_YET_CODE)
     return scope

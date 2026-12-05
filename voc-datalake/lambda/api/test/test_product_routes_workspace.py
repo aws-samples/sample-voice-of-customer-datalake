@@ -626,13 +626,14 @@ def test_with_the_seam_off_the_deployments_answers_match_a_request_naming_no_wor
     assert (status, [doc['filename'] for doc in answer['docs']]) == (200, ['deployment.md'])
 
 
-def test_the_seam_on_with_no_workspace_named_is_the_deployments(world):
-    status, answer = world('GET', f'/projects/{P_DEP}/product-context', ED)
-    assert (status, answer['context']['product_name']) == (200, 'deployment')
-    status, _ = world('POST', f'/projects/{P_DEP}/product-docs/urls', DEPLOYMENT_ADMIN,
-                      body={'url': 'https://www.example.com/product'})
-    assert status == 201
-    assert 'workspace_id' not in world.payloads()[-1]
-    day = f'{datetime.now(UTC):%Y-%m-%d}'
-    assert {row['pk'] for row in world.counters()} == {f'PRODUCTURL#PROJECT#{P_DEP}#{day}',
-                                                       f'PRODUCTURL#USER#sub-dan#{day}'}
+def test_the_seam_on_with_no_workspace_named_is_refused_and_writes_nothing(world):
+    """3h-S12a-2a: with the switch on, a request naming no workspace is the 409 ``workspace_required``, on the
+    deployment's project too: nothing written, counted, stored or sent to the twin."""
+    before = world.state()
+    for method, rest, claims, body in (
+            ('GET', 'product-context', ED, None),
+            ('POST', 'product-docs/urls', DEPLOYMENT_ADMIN, {'url': 'https://www.example.com/product'})):
+        status, answer = world(method, f'/projects/{P_DEP}/{rest}', claims, body=body)
+        assert (status, answer.get('code')) == (409, 'workspace_required'), rest
+    assert world.state() == before
+    assert world.payloads() == []

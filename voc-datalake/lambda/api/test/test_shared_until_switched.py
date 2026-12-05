@@ -23,6 +23,8 @@ from shared.project_request_scope import (
     SHARED_UNTIL_SWITCHED_CODE,
     refuse_deployment_write_in_workspace,
 )
+from shared.workspace import WorkspaceContext, membership_of
+from shared.ws_repo import scope_of
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 REFUSED = (400, {'success': False, 'error': SHARED_UNTIL_SWITCHED, 'code': SHARED_UNTIL_SWITCHED_CODE})
@@ -142,9 +144,13 @@ def test_a_projects_create_is_refused_from_a_workspace_other_than_default(api_ga
 
 
 def test_with_the_projects_switch_on_a_projects_create_is_not_refused_as_shared(api_gateway_event, lambda_context):
-    # (3h-S12a-1: the project lands in the workspace, so the shared refusal is not asked; the route's own checks go on)
+    # (3h-S12a-1: the project lands in the workspace, so the shared refusal is not asked; the route's own checks go on;
+    # 3h-S12a-2a: the scope is the workspace's, since with the switch on a request naming none is refused)
+    acme = WorkspaceContext(ws=WS, role='editor', name='Acme', slug='acme', platform_admin=False)
+    in_acme = project_request_scope.ProjectScope(workspace=scope_of(acme), membership=membership_of(acme),
+                                                 context=acme)
     with patch.object(project_request_scope, 'RESOLVE', True), \
-            patch.object(project_request_scope, 'project_scope', return_value=project_request_scope.DEPLOYMENT):
+            patch.object(project_request_scope, 'project_scope', return_value=in_acme):
         status, seen = _create_project(api_gateway_event, lambda_context, 'acme')
     assert not (isinstance(seen['body'], dict) and seen['body'].get('code') == SHARED_UNTIL_SWITCHED_CODE), seen
     assert (status, seen['created']) == (200, 1)

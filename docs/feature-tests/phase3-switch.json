@@ -19313,6 +19313,89 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.308.00",
+      "aliases": [
+        "7.308.0"
+      ],
+      "title": "3h-S12a-2a, the server side of a deployment born on workspaces: the projects' switch is recorded per deployment prefix in cdk.context.json, so a later -c cannot turn it off by mistake, and with it on…",
+      "source": {
+        "changelog": "7.308.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_with_the_switch_on_a_request_naming_no_workspace_is_refused_before_any_read[GET /projects]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "35dfb076489b7767253e2f4d19986dbb743d1c17cbc5fa6282a85a0ffd52aeac",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "10987cffa9f07525d5aeb9567828e253dc24d26f0e9c4725784a3f90b5d8f857",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_seam_on_with_no_workspace_named_is_refused_and_writes_nothing",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55e32a14ebe7803fa92cddcbb0c77b0456f18d109a00f1e9141470960158ea40",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/workspaces-native.test.ts",
+          "name": "the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1284424a3a725e8581a8f470518366aa4da49d9c31c2eaf4d92edfa1f3d9615e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/workspaces-native.test.ts",
+          "name": "the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1284424a3a725e8581a8f470518366aa4da49d9c31c2eaf4d92edfa1f3d9615e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/workspaces-native.test.ts",
+          "name": "the switch recorded per deployment prefix (3h-S12a-2a) > names cdk.context.json, not the -c, for a record not keyed by prefix or a value not a boolean",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1284424a3a725e8581a8f470518366aa4da49d9c31c2eaf4d92edfa1f3d9615e",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

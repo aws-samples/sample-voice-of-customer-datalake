@@ -20,8 +20,10 @@ first deploy (S12a); an existing one only through the migration's cut-over (S12b
 workspace is resolved by shared/request_workspace.py ``request_workspace`` (its answers: the one 404 for a malformed
 id, an unknown or deleting workspace and a caller who is not a member; from the table, never the warm cache, when
 ``fresh``), with ``elevate=False``: the projects role has no live platform-admin check, so a platform admin who is not
-a member gets the one 404, as in the Documents Library (shared/library_routes.py); and a request that names none stays
-the deployment's. Tests turn ``RESOLVE`` on to prove the routes that take the seam are ready.
+a member gets the one 404, as in the Documents Library (shared/library_routes.py); and a request that names none
+answers ``DEPLOYMENT`` here, which the projects API refuses while ``RESOLVE`` is on (since 3h-S12a-2a: a 409
+``WORKSPACE_REQUIRED_CODE``, api/projects_handler.py ``_request_scope_of``), so the deployment's rows are never served
+with the switch on. Tests turn ``RESOLVE`` on to prove the routes that take the seam are ready.
 
 ``is_workspace_member``, ``workspace_role`` and ``workspace_members``: who is a current member of the scope's workspace
 and with which role (their ``MEMBER#`` rows and the workspace's status, read strongly consistent:
@@ -85,6 +87,10 @@ SHARED_IN_EVERY_WORKSPACE: Final = ('People and agents are shared across the dep
                                     'switched on: do this outside a workspace.')
 SHARED_UNTIL_SWITCHED_CODE: Final = 'shared_until_switched_on'
 SHARED_IN_EVERY_WORKSPACE_CODE: Final = 'shared_in_every_workspace'
+#: The 409 of a project request that names no workspace with the switch on (``RESOLVE``, 3h-S12a-2a): a deployment
+#: born on workspaces holds no project of its own. Its words and code.
+WORKSPACE_REQUIRED: Final = 'Projects are kept in workspaces on this deployment: open a workspace first.'
+WORKSPACE_REQUIRED_CODE: Final = 'workspace_required'
 
 
 @dataclass(frozen=True)

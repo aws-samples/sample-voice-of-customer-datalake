@@ -20,6 +20,7 @@ import { suppressReviewedResourceStar } from '../lib/utils/nag-resource-star';
 import { shouldDeployWebSearchInScope } from '../lib/utils/web-search-default';
 import { inferenceScopeOf } from '../lib/utils/inference-scope';
 import { applyAppAspects } from '../lib/utils/app-aspects';
+import { recordedWorkspacesNative, unrecordedNote, workspacesNativeSwitch } from '../lib/utils/workspaces-native';
 import { shouldDeployAiEnablement } from '../lib/utils/ai-enablement-default';
 import { validateDeploymentPrefix } from '../lib/utils/naming';
 import { recordOrEmpty, stringOr } from '../lib/utils/context';
@@ -113,6 +114,12 @@ const env = {
 // Where Bedrock inference may run: `global` (default) or `eu` (docs/eu-deployment.md).
 // Validated here, before any stack is built, so a typo fails the synth up front.
 const inferenceScope = inferenceScopeOf(app);
+// The projects' switch (lib/utils/workspaces-native.ts, 3h-S12a-2a), decided once, for this deployment prefix, against
+// cdk.context.json's own record before any stack is built (a -c that contradicts it fails the synth here), and handed
+// to the aspects below.
+const workspacesNative = workspacesNativeSwitch(app.node.tryGetContext('workspacesNative'),
+  recordedWorkspacesNative(path.join(__dirname, '..', 'cdk.context.json')), deploymentPrefix);
+if (workspacesNative.unrecorded) console.warn(`⚠️  ${unrecordedNote(deploymentPrefix)}`);
 const webSearchContextRaw = app.node.tryGetContext('enableWebSearch');
 const deployWebSearch = shouldDeployWebSearchInScope(webSearchContextRaw, inferenceScope);
 const webSearchCrossRegion = deployWebSearch && env.region !== 'us-east-1';
@@ -356,7 +363,7 @@ tagStack(apiStack, 'Api');
 // logs to its own retained group, protectData retains every log group, inferenceScope=eu sets the EU inference env,
 // and CDK grant wildcards become exact actions and index ARNs. After every stack is built. First of them, the
 // audit-row Denies on the tables VocCoreStack holds AUDIT# rows in (lib/utils/audit-row-guard.ts).
-applyAppAspects(app, { auditRowTables: coreStack });
+applyAppAspects(app, { auditRowTables: coreStack, workspacesNative: workspacesNative.on });
 
 // cdk-nag (AwsSolutions) runs as a policy-validation plugin after synthesis: an unacknowledged finding,
 // error or warning, fails `cdk synth` and is listed in the assembly's validation report.

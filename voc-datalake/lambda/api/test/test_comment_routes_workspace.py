@@ -298,12 +298,15 @@ def test_a_workspace_viewer_comments_and_deletes_their_own_thread_only(world):
     assert {row['comment_id'] for row in _threads(world, 'A')} == {C1}
 
 
-def test_with_the_seam_on_a_request_naming_no_workspace_keeps_the_deployments_threads(world):
-    """After the flip most requests name a workspace; one that names none is still the deployment's, by its keys."""
-    status, answer = _call(world, 'list', DAN, P_DEP, None)
-    assert (status, [thread['text'] for thread in answer['threads']]) == (200, ['deployment thread'])
-    assert _call(world, 'delete', DAN, P_DEP, None)[0] == 200
-    _assert_deleted_and_recorded(world, 'deployment', None)
+def test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread(world):
+    """3h-S12a-2a: with the switch on, a request that names no workspace is the 409 ``workspace_required``, the
+    deployment's admin's too: its thread is neither listed nor deleted."""
+    before = _rows(world.table)
+    for name in ('list', 'delete'):
+        status, answer = _call(world, name, DAN, P_DEP, None)
+        assert (status, answer.get('code')) == (409, 'workspace_required'), name
+    assert _thread_or_none(world, 'deployment') is not None
+    assert _rows(world.table) == before
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

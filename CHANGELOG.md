@@ -18,6 +18,136 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.308.00] - 2026-12-05
+
+3h-S12a-2a, the server side of a deployment born on workspaces: the projects' switch is recorded per deployment
+prefix in `cdk.context.json`, so a later `-c` cannot turn it off by mistake, and with it on a projects request that
+names no workspace is refused instead of acting on the deployment's projects, a create included.
+
+### Changed
+
+- **The switch recorded per deployment** (`lib/utils/workspaces-native.ts` `workspacesNativeSwitch`,
+  `recordedWorkspacesNative`, `unrecordedNote`, `UNPREFIXED_KEY`; `bin/voc-datalake.ts`; `lib/utils/app-aspects.ts`'s
+  new `workspacesNative` option): `"workspacesNative": {"b": true}` in `voc-datalake/cdk.context.json`, keyed by the
+  deployment prefix (`"(no prefix)"` for the deployment without one), because one checkout deploys several (a record
+  for b- never touches the unprefixed deployment). Without a `-c`, CDK reads the record as the context and the current
+  prefix's key decides (absent: off). With a `-c`, bin/ reads the file's own record and checks the `-c` against the
+  current prefix's key only: a contradiction fails the synth, naming the key to edit or remove (and, for a recorded
+  `true`, that turning it off strands the workspaces' projects); on from `-c` alone, the synth warns, for this
+  prefix. A record that is not keyed by prefix, or a value that is not a boolean, fails the synth naming
+  cdk.context.json, not the `-c`. bin/ decides once and hands `.on` to the aspects; a fixture's app (no option) is
+  decided from its context by the same function.
+- **The record is the operator's local, uncommitted edit** of the checkout they deploy from: never commit it (a
+  committed record would ship to every clone, and its prefix's deployments would come up with the seam on). As a
+  guard, `lib/test-support/synth-app.ts` `baseContext()` leaves `workspacesNative` out of the fixtures' context (as
+  `committedFeatureFlags` leaves out project keys), so a whole-app test synth is off unless it passes the `-c` itself.
+- **What the record guards against, and what it does not:** only an explicit `-c workspacesNative=false` (or `true`)
+  that contradicts it. A fresh clone, a branch switch, a dropped key or `cdk context --clear` still turn the seam off
+  silently, and on a born deployment the next creates then land in the deployment's `PROJECT#` rows. A synth can read
+  deployed state through a CDK context lookup (an SSM parameter the stack writes per prefix, read back by
+  `ssm.StringParameter.valueFromLookup`), but that is not built here: a follow-up.
+- **S0's upgrade check is not asked by the switch** (decision): a born deployment has nothing to backfill
+  (VocCoreStack's marker seed writes a complete marker on a deployment with no project, 7.93.00), and since decision
+  25 S0 is the migration's precondition, run by M1 to M3 (S12b), and its row turns nothing on. Not a warning: the
+  check is about an existing deployment's rows, which the switch's docs keep it from.
+- **With the switch on, a projects request that names no workspace** (`api/projects_handler.py` `_request_scope_of`;
+  `shared/project_request_scope.py` `WORKSPACE_REQUIRED`, `WORKSPACE_REQUIRED_CODE`): a `409` with code
+  `workspace_required`, "Projects are kept in workspaces on this deployment: open a workspace first.", decided by
+  `RESOLVE` alone, before anything is read, on every route the seam resolves (the `THREADED_ROUTES` and the `NOT_YET`
+  ones alike), the deployment's admins and a create included. Before, it acted on the deployment's projects, which a
+  deployment born on workspaces never holds. Not refused: the Documents Library and the reviewer routes (they resolve
+  their own scope; the reviewer's are the public ones). With the switch off nothing changes. Not through the projects
+  API, so unchanged: the MCP credential pin (`shared/mcp_workspace_pin.py`), the briefing (`lambda/briefing`, its own
+  index read) and the platform console (no projects read).
+- **A switch-on create in default** (the workspace whose slug is `default`): checked, no change needed. With the switch
+  on `api_create_project` skips `refuse_deployment_write_in_workspace` and creates in the resolved scope, so default's
+  project lands under `WS#{default}#PROJECT#…`, claimed by default, like any workspace's; now pinned by a test.
+- `docs/deployment.md` (the flag's row) and `docs/multi-workspace.md` (the S12 row) say so.
+
+### Tests
+
+- Red on 7.294.00 (the patch's base) at their own assertions:
+  - `api/test/test_project_routes_workspace.py`:
+    `test_with_the_switch_on_a_request_naming_no_workspace_is_refused_before_any_read` (six cases: the list, the
+    create, a project's read and edit, a `NOT_YET` route, the board; the 409, its code and words, no projects-table
+    read, nothing written; on the base the deployment's rows answer, or the blocked read fails into the 500);
+  - `api/test/test_comment_routes_workspace.py`
+    `test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread` and
+    `api/test/test_product_routes_workspace.py` `test_the_seam_on_with_no_workspace_named_is_refused_and_writes_nothing`
+    (each replaces a test that pinned the old answer, below);
+  - `lib/utils/workspaces-native.test.ts`, three cases (on the base the missing function's TypeError fails each
+    `toThrow` pattern):
+    - `refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit`;
+    - `refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding`;
+    - `names cdk.context.json, not the -c, for a record not keyed by prefix or a value not a boolean`.
+- Red on the base before an assertion (the missing exports, a TypeError): the four other cases of
+  `the switch recorded per deployment prefix (3h-S12a-2a)`.
+- Changed, green on the base: `test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing`
+  now makes every projects-table read fail (`_no_project_reads`, a context manager: the table's `get_item`, `query` and
+  `scan`, its client's `get_item`, `query`, `scan`, `batch_get_item` and `transact_get_items`, and the gate's META
+  read), not only `read_gate_meta`: a tighter check (the refusal already read nothing).
+- Pins, green before and after: a switch-on create in default lands in default's own rows; the Documents Library asks
+  for no workspace with the switch on (200, the deployment's empty library); with the switch off a request naming none
+  is the deployment's.
+- Never registered, removed (they modelled "the switch on, no workspace named: the deployment's rows"; none is in
+  `docs/feature-tests/*.json` at 5ab4a9878), replaced by the red cases above:
+  - `test_project_routes_workspace.py`:
+    `test_with_the_seam_on_a_request_naming_no_workspace_is_the_deployments`;
+  - `test_comment_routes_workspace.py`:
+    `test_with_the_seam_on_a_request_naming_no_workspace_keeps_the_deployments_threads`;
+  - `test_product_routes_workspace.py`:
+    `test_the_seam_on_with_no_workspace_named_is_the_deployments`.
+- Changed in meaning, to re-record:
+  - their deployment rows now made with the switch off (`seam_off()`, new in test_project_routes_workspace.py), the
+    rest of each case unchanged: `test_board_routes_workspace.py` `test_a_workspaces_board_reads_its_own_rows_only`,
+    `test_a_ballot_is_cast_on_the_workspaces_board_only`, `test_a_workspaces_scoring_setup_is_its_own` and the two
+    `the deployment's board` cases each of `test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts`
+    and `test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts` (now: with the switch off);
+    `test_review_links_workspace.py` `test_a_workspaces_list_and_link_read_show_none_of_another_scopes_link` and
+    `test_a_deployments_link_never_reads_a_workspace_status` (its reviewer still reads with the switch on). The board
+    rows and the link go through the API with the switch off rather than straight into the table: their writers own
+    the row shapes (a row's computed fields, the link's routing row);
+  - `test_shared_until_switched.py` `test_with_the_projects_switch_on_a_projects_create_is_not_refused_as_shared`: its
+    scope is now a workspace's (it was `DEPLOYMENT`, which the switch now refuses);
+  - every other accepted entry of `test_project_routes_workspace.py` (the file changed; the NOT_YET ids changed body),
+    `test_board_routes_workspace.py`, `test_comment_routes_workspace.py`, `test_review_links_workspace.py`,
+    `test_product_routes_workspace.py`, `test_shared_until_switched.py` and `lib/utils/workspaces-native.test.ts`.
+- Kept, its meaning narrower (`project_scope` still answers `DEPLOYMENT` for a request naming none; the API refuses
+  it): `test_project_routes_workspace.py`
+  `test_the_seam_on_resolves_a_named_workspace_and_leaves_a_request_naming_none_the_deployments`.
+- The ratchets do not move: `shared/test/test_project_workspace_keyword.py` (no guarded call added) and
+  `shared/test/test_ws_raw_access.py` (no table, client or getter reached in production code) keep their counts.
+
+### Upgrade notes
+
+- Nothing to do on a deployment with the switch off: no template changes, no route changes.
+- A deployment that turned it on with `-c workspacesNative=true` (b-): record `"workspacesNative": {"b": true}` (its
+  prefix) in the `voc-datalake/cdk.context.json` it deploys from, as a local edit, never committed; its synth warns
+  until it does. Keep that file: a deploy from a checkout without the record turns the seam off silently.
+- **The 409's reach with the switch on.** Every projects request that names no workspace is refused, so:
+  - every agent or workflow project node fails: `agents/principal.py` `call` sends no `X-Workspace-Id` (a plan step
+    carries its workspace, `agents/plan_identity.py` `WORKSPACE_CLAIM`, sent as the header by
+    `stream/src/assistant/tools/internal-api.ts`, and is not refused);
+  - every `NOT_YET` route (3h-S3c, S4, S6, S7) is unreachable from anywhere: 409 `not_per_workspace_yet` inside a
+    workspace, 409 `workspace_required` outside;
+  - the web app's deployment-scoped project pages outside a workspace get it (Projects, Prioritization, the agents'
+    personas, a Promote, the validation link picker), and so do the company personas and Settings' voice usage card
+    (`GET /projects/voice/usage`);
+  - the assistant chat's project tools outside a workspace (`stream/src/assistant/tools/internal-api.ts` sends the
+    header only when the chat's own request named one);
+  - a deployment-wide MCP credential's project calls, a script and an e2e call with no header get it too.
+  So a deployment with the switch on (b- today) is usable only inside a workspace, through the API, until S12a-2's web
+  and agent parts ship.
+
+**What it is not:** no lookup-backed record (a fresh clone, a branch switch, a dropped key or a cleared context still
+turn the seam off), no web app or agent change (S12a-2's other parts), no first workspace or M0c defaults row made for
+a born deployment, no shared store split, no route threaded, no migration step.
+
+Tenets touched: 1 (a born deployment's projects are never mixed with the deployment's), 4 (the refusal is the
+server's, for every client), 6 (the switch is recorded per deployment, like a service's setting); D8 (each workspace is
+its own boundary) holds for the projects API only: the ballots, the participants, the feature requests, the MCP pin
+and the agents still act on the deployment's rows (TENETS.md).
+
 ## [7.307.00] - 2026-12-04
 
 Slice 3h-M1b-3 of the migration into `default` (docs/multi-workspace.md): **the migration's dry run counts the

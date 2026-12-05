@@ -16,7 +16,8 @@
  *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
  *      windows' upgrade step reads it);
  *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
- *      (workspaces-native.ts, 3h-S12a-1; a no-op when off);
+ *      (workspaces-native.ts, 3h-S12a-1; a no-op when off; bin/ passes the value it checked against
+ *      cdk.context.json's per-prefix record, `workspacesNative` below, 3h-S12a-2a);
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
  *      the policies that exist when it is called, so call this once, after every stack is built.
  *
@@ -45,9 +46,12 @@ const applied = new WeakSet<IConstruct>();
 interface AppAspectsOptions {
   /** The tables holding `AUDIT#*` rows (step 0): VocCoreStack, a fixture's dependency props, or `{}`. */
   readonly auditRowTables: AuditRowTables;
+  /** The projects' switch as bin/ decided it (workspaces-native.ts `workspacesNativeSwitch`); a fixture leaves it out
+   *  and the scope's context decides, by the same function. */
+  readonly workspacesNative?: boolean;
 }
 
-export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspectsOptions): void {
+export function applyAppAspects(scope: IConstruct, { auditRowTables, workspacesNative }: AppAspectsOptions): void {
   const overlapping = [...scope.node.scopes, ...scope.node.findAll()].find((node) => applied.has(node));
   if (overlapping !== undefined) {
     throw new Error(`applyAppAspects: ${scope.node.path || '<app>'} overlaps ${overlapping.node.path || '<app>'}, already rewritten`);
@@ -59,6 +63,6 @@ export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspect
   applyInferenceScopeEnv(scope);
   applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
-  applyWorkspacesNativeEnv(scope);
+  applyWorkspacesNativeEnv(scope, workspacesNative);
   applyExactGrants(scope);
 }

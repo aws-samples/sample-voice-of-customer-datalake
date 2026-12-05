@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,8 @@ P_DEP = 'proj_20261127090000_dddd3333'
 UNKNOWN = 'proj_20261127090000_eeee4444'
 #: A project of A whose owner has since left A (seeded by its own case).
 P_GONE = 'proj_20261127090000_ffff5555'
+#: The workspace whose slug is ``default`` (seeded by its own case).
+WS_DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DB'
 NOW = '2026-11-27T09:00:00+00:00'
 
 ADA = {'sub': 'sub-ada', 'cognito:username': 'ada', 'cognito:groups': 'users'}  # A's admin, owns A's project
@@ -140,6 +143,31 @@ def _ids(answer: dict) -> list[str]:
     return [project['project_id'] for project in answer['projects']]
 
 
+@contextmanager
+def seam_off() -> Iterator[None]:
+    """The switch off for the calls inside: a request naming no workspace acts on the deployment's rows, as on a
+    deployment not on workspaces. With it on such a request is refused (3h-S12a-2a), so a case that needs the
+    deployment's rows beside a workspace's makes them here (or puts them straight into the table)."""
+    from shared import project_request_scope
+
+    with patch.object(project_request_scope, 'RESOLVE', False):
+        yield
+
+
+@contextmanager
+def _no_project_reads(table: Any) -> Iterator[None]:
+    """Every read through the world's table and its client fails while inside (the table's item, query and scan
+    reads, the client's item, query, scan, batch and transactional ones), and so does the gate's META read."""
+    read = AssertionError('a projects-table read')
+    with ExitStack() as stack:
+        for name in ('get_item', 'query', 'scan'):
+            stack.enter_context(patch.object(table, name, side_effect=read))
+        for name in ('get_item', 'query', 'scan', 'batch_get_item', 'transact_get_items'):
+            stack.enter_context(patch.object(table.meta.client, name, side_effect=read))
+        stack.enter_context(patch('projects_handler.project_gate.read_gate_meta', side_effect=read))
+        yield
+
+
 # ── The seam itself ───────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_the_seam_is_off_and_ignores_the_header_without_reading_anything():
@@ -188,9 +216,47 @@ def test_a_write_and_the_picker_resolve_fresh_and_a_read_from_the_warm_cache(wor
     assert resolve.call_args.kwargs['fresh'] is fresh
 
 
-def test_with_the_seam_on_a_request_naming_no_workspace_is_the_deployments(world):
-    assert _ids(world('GET', '/projects', ED)[1]) == [P_DEP]
-    assert world('GET', f'/projects/{P_DEP}', ED)[0] == 200
+# ── With the switch on, every project request names a workspace (3h-S12a-2a) ─────────────────────────────────────
+
+#: One request of each kind the seam resolves: the list, the create, a project's read and edit, a route not per
+#: workspace yet (3h-S3c) and the board.
+NO_WORKSPACE_REQUESTS = [
+    pytest.param('GET', '/projects', None, id='GET /projects'),
+    pytest.param('POST', '/projects', {'name': 'Mine'}, id='POST /projects'),
+    pytest.param('GET', f'/projects/{P_DEP}', None, id='GET /projects/<project_id>'),
+    pytest.param('PUT', f'/projects/{P_DEP}', {'name': 'Renamed'}, id='PUT /projects/<project_id>'),
+    pytest.param('GET', '/company-personas', None, id='GET /company-personas'),
+    pytest.param('GET', '/projects/prioritization', None, id='GET /projects/prioritization'),
+]
+
+
+@pytest.mark.parametrize(('method', 'path', 'body'), NO_WORKSPACE_REQUESTS)
+def test_with_the_switch_on_a_request_naming_no_workspace_is_refused_before_any_read(world, method, path, body):
+    """A deployment born on workspaces holds no project of its own: a request without ``X-Workspace-Id`` (from the
+    deployment's admin too) is the 409 ``workspace_required``, never the deployment's rows, a create included."""
+    before = _rows(world.table)
+    with _no_project_reads(world.table):
+        status, answer = world(method, path, DEPLOYMENT_ADMIN, body=body)
+    assert (status, answer.get('code')) == (409, 'workspace_required')
+    assert answer.get('error') == 'Projects are kept in workspaces on this deployment: open a workspace first.'
+    assert _rows(world.table) == before
+
+
+def test_with_the_switch_on_the_documents_library_asks_for_no_workspace(world, monkeypatch):
+    """The Documents Library resolves its own scope: with no header, the deployment's library (empty here). The
+    reviewer routes, which also resolve their own: test_review_links_workspace.py
+    ``test_a_deployments_link_never_reads_a_workspace_status``."""
+    from shared import library_routes
+
+    monkeypatch.setattr(library_routes, 'get_projects_table', lambda: world.table)
+    status, answer = world('GET', '/projects/library', ED)
+    assert (status, answer['items'], answer['total']) == (200, [], 0)
+
+
+def test_with_the_switch_off_a_request_naming_no_workspace_is_the_deployments_as_before(world):
+    with seam_off():
+        assert _ids(world('GET', '/projects', ED)[1]) == [P_DEP]
+        assert world('GET', f'/projects/{P_DEP}', ED)[0] == 200
 
 
 # ── Isolation ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -362,6 +428,34 @@ def test_a_workspace_editor_creates_in_the_workspace_and_an_agent_creates_nothin
     assert project_id not in _ids(world('GET', '/projects', BEA, ws=WS_B)[1])
 
 
+def _deployment_projects(table: Any) -> list[dict]:
+    """The deployment's own project rows: its ``PROJECT#`` partitions and its registry, ``PROJECT_IDS``."""
+    return [row for row in _rows(table) if row['pk'].startswith('PROJECT#') or row['pk'] == 'PROJECT_IDS']
+
+
+def test_with_the_switch_on_a_create_in_default_lands_in_defaults_own_rows(world):
+    """3h-S12a-2a: with the switch on, default (the workspace whose slug is ``default``) is a workspace like any
+    other: its create is not refused as a shared write, and the project is default's own, under its ``WS#`` prefix and
+    claimed by it, never among the deployment's rows."""
+    from shared import request_workspace
+    from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
+    from shared.ws_repo import WorkspaceScope, project_claim
+
+    workspaces = request_workspace.cached_table(None, 'workspaces')
+    workspaces.put_item(Item={'pk': f'WS#{WS_DEFAULT}', 'sk': 'META', 'name': 'Default',
+                              'slug': DEFAULT_WORKSPACE_SLUG, 'status': 'active'})
+    workspaces.put_item(Item={'pk': f'WS#{WS_DEFAULT}', 'sk': 'MEMBER#sub-ed', 'role': 'editor'})
+    deployments = _deployment_projects(world.table)
+    status, answer = world('POST', '/projects', ED, ws=WS_DEFAULT, body={'name': 'In default'})
+    assert status == 200, answer
+    project_id = answer['project']['project_id']
+    assert world.table.get_item(Key={'pk': f'WS#{WS_DEFAULT}#PROJECT#{project_id}', 'sk': 'META'}).get('Item')
+    assert project_claim(world.table, project_id) == WorkspaceScope(WS_DEFAULT)
+    assert _deployment_projects(world.table) == deployments
+    assert project_id in _ids(world('GET', '/projects', ED, ws=WS_DEFAULT)[1])
+    assert project_id not in _ids(world('GET', '/projects', ED, ws=WS_A)[1])
+
+
 # ── The routes the seam does not reach yet: refused by name ───────────────────────────────────────────────────────
 
 def _registered_routes() -> set[tuple[str, str]]:
@@ -422,10 +516,10 @@ REFUSED = sorted(key for key in projects_handler.NOT_YET if not key[1].startswit
 @pytest.mark.parametrize('route', REFUSED, ids=lambda route: f'{route[0]} {route[1]}')
 def test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing(world, route):
     # (3h-S12a-1: the switch can be on, so a member reaches these: a 409 that names the route and its slice, never
-    # the 500 of a store's refusal)
+    # the 500 of a store's refusal; 3h-S12a-2a: every read of the projects table fails meanwhile, not only the gate's)
     method, template = route
     before = _rows(world.table)
-    with patch('projects_handler.project_gate.read_gate_meta', side_effect=AssertionError('read')):
+    with _no_project_reads(world.table):
         status, answer = world(method, _filled(template), ED, ws=WS_A, body={})
     assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
     assert answer.get('error') == (f'The projects route {method} {template} is not available inside a workspace yet: '

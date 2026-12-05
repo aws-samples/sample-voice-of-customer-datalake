@@ -16,7 +16,7 @@ deployment project; Otto on A's project's members map) and add: a PRD in each pr
 """
 from __future__ import annotations
 
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from typing import Any, Final
 from unittest.mock import patch
@@ -26,7 +26,22 @@ from moto_helpers import pk_sk_table
 from test_ballots_routes_workspace import present, stored_session
 from test_decision_routes_workspace import OTTO, WS_NONE
 from test_decision_routes_workspace import world as decision_world
-from test_project_routes_workspace import ADA, BEA, ED, NOW, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, World, _meta
+from test_project_routes_workspace import (
+    ADA,
+    BEA,
+    ED,
+    NOW,
+    P_A,
+    P_B,
+    P_DEP,
+    UNKNOWN,
+    VI,
+    WS_A,
+    WS_B,
+    World,
+    _meta,
+    seam_off,
+)
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
 
@@ -172,7 +187,8 @@ def test_a_members_row_lands_on_their_workspaces_board_only(world):
 
 def test_a_workspaces_board_reads_its_own_rows_only(world):
     """The same project ids' rows on the deployment's board and B's are not A's."""
-    _row_id(world, DAN, P_DEP, None)
+    with seam_off():  # (the deployment's row, made as a deployment not on workspaces makes it: 3h-S12a-2a)
+        _row_id(world, DAN, P_DEP, None)
     _row_id(world, BEA, P_B, WS_B)
     mine = _row_id(world, ED, P_A, WS_A)
     status, answer = world('GET', '/projects/prioritization', ED, ws=WS_A)
@@ -182,7 +198,8 @@ def test_a_workspaces_board_reads_its_own_rows_only(world):
 
 def test_a_ballot_is_cast_on_the_workspaces_board_only(world):
     row_id = _row_id(world, ED, P_A, WS_A)
-    deployment_row = _row_id(world, DAN, P_DEP, None)
+    with seam_off():  # (the deployment's row, made as a deployment not on workspaces makes it: 3h-S12a-2a)
+        deployment_row = _row_id(world, DAN, P_DEP, None)
     status, _answer = world('PATCH', '/projects/prioritization', ED, ws=WS_A,
                             body={'scores': {row_id: {'impact': 4}}})
     assert status == 200
@@ -206,7 +223,8 @@ def test_a_workspaces_scoring_setup_is_its_own(world):
     assert status == 200, saved
     assert [item['sk'] for item in _board(world, BOARD_A)] == ['CONFIG']
     assert _board(world, BOARD_DEP) == []
-    assert world('GET', '/projects/prioritization/config', DAN, ws=None)[1]['config_version'] == 0
+    with seam_off():  # (the deployment's own setup, read as a deployment not on workspaces reads it: 3h-S12a-2a)
+        assert world('GET', '/projects/prioritization/config', DAN, ws=None)[1]['config_version'] == 0
     # The cache counter bumped is A's own (shared/data_version.py), never the deployment's.
     assert world.aggregates.get_item(Key=config_version_key(WorkspaceScope(WS_A))).get('Item')
     assert not world.aggregates.get_item(Key=config_version_key(None)).get('Item')
@@ -231,14 +249,16 @@ def test_only_the_workspaces_admin_saves_its_scoring_setup(world):
 ], ids=['ws-admin-outside-admins', 'ws-editor', 'admins-viewer-in-ws', 'deployment-admin', 'deployment-user'])
 def test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts(world, name, claims, ws, can):
     """One rule: the board's answer says ``board_admin`` by the very check the setup's save refuses on, so the page
-    never offers an editor whose save would be refused, nor hides it from an admin whose save would land."""
-    status, board = world('GET', '/projects/prioritization', claims, ws=ws)
-    assert status == 200, (name, board)
-    assert board['board_admin'] is can, name
-    config = world('GET', '/projects/prioritization/config', claims, ws=ws)[1]
-    status, _answer = world('PUT', '/projects/prioritization/config', claims, ws=ws,
-                            body={'axes': config['axes'], 'base_version': config['config_version']})
-    assert (status == 200) is can, (name, status)
+    never offers an editor whose save would be refused, nor hides it from an admin whose save would land. (The
+    deployment's board with the switch off: with it on, a request naming no workspace is refused, 3h-S12a-2a.)"""
+    with seam_off() if ws is None else nullcontext():
+        status, board = world('GET', '/projects/prioritization', claims, ws=ws)
+        assert status == 200, (name, board)
+        assert board['board_admin'] is can, name
+        config = world('GET', '/projects/prioritization/config', claims, ws=ws)[1]
+        status, _answer = world('PUT', '/projects/prioritization/config', claims, ws=ws,
+                                body={'axes': config['axes'], 'base_version': config['config_version']})
+        assert (status == 200) is can, (name, status)
 
 
 @pytest.mark.parametrize(('name', 'claims', 'ws', 'can'), [
@@ -248,17 +268,19 @@ def test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts(worl
     ("a user on the deployment's board", ADA, None, False),
 ], ids=['ws-admin-outside-admins', 'admins-viewer-in-ws', 'deployment-admin', 'deployment-user'])
 def test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts(world, name, claims, ws, can):
-    """The row's delete is the board admin's too (``_require_board_admin``): the same ``board_admin`` offers it."""
+    """The row's delete is the board admin's too (``_require_board_admin``): the same ``board_admin`` offers it.
+    (The deployment's board with the switch off: with it on, a request naming no workspace is refused, 3h-S12a-2a.)"""
     project, owner = (P_A, ADA) if ws == WS_A else (P_DEP, DAN)
-    _row_id(world, owner, project, ws)   # the default row stays, so a composed one may be deleted
-    status, composed = world('POST', '/projects/prioritization/rows/compose', owner, ws=ws,
-                             body={'project_id': project, 'document_ids': ['prd1']})
-    assert status == 200, composed
-    row_id = composed['row']['row_id']
-    board = world('GET', '/projects/prioritization', claims, ws=ws)[1]
-    assert board['board_admin'] is can, name
-    status, _answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', claims, ws=ws)
-    assert (status == 200) is can, (name, status)
+    with seam_off() if ws is None else nullcontext():
+        _row_id(world, owner, project, ws)   # the default row stays, so a composed one may be deleted
+        status, composed = world('POST', '/projects/prioritization/rows/compose', owner, ws=ws,
+                                 body={'project_id': project, 'document_ids': ['prd1']})
+        assert status == 200, composed
+        row_id = composed['row']['row_id']
+        board = world('GET', '/projects/prioritization', claims, ws=ws)[1]
+        assert board['board_admin'] is can, name
+        status, _answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', claims, ws=ws)
+        assert (status == 200) is can, (name, status)
 
 
 def test_a_members_board_hides_the_rows_of_projects_they_cannot_view(world):

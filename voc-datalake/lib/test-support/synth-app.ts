@@ -178,7 +178,11 @@ export function committedFeatureFlags(
  */
 function baseContext(): Record<string, unknown> {
   const committed: unknown = JSON.parse(readFileSync(join(PROJECT_ROOT, 'cdk.context.json'), 'utf8'));
-  const projectContext = isRecord(committed) ? committed : {};
+  // Never the projects' switch (3h-S12a-2a): its record is an operator's local edit, and a fixture synth sets it with
+  // `-c` itself when it wants it (lib/utils/workspaces-native.ts).
+  const projectContext = isRecord(committed)
+    ? Object.fromEntries(Object.entries(committed).filter(([key]) => key !== 'workspacesNative'))
+    : {};
   return {
     ...cdkJsonContext(),
     ...projectContext,

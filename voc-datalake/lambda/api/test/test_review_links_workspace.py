@@ -22,7 +22,7 @@ from unittest.mock import patch
 import pytest
 import test_comment_routes_workspace as comment_suite
 from test_comment_routes_workspace import OUTSIDERS, SCOPES
-from test_project_routes_workspace import BEA, ED, P_A, P_B, P_DEP, VI, WS_A, WS_B, World, _rows
+from test_project_routes_workspace import BEA, ED, P_A, P_B, P_DEP, VI, WS_A, WS_B, World, _rows, seam_off
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 
 import projects_handler
@@ -133,7 +133,8 @@ def test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment(wo
 def test_a_workspaces_list_and_link_read_show_none_of_another_scopes_link(world):
     """B and the deployment each hold a link on their `pr1`: A's threads list and A's link read show none."""
     _made(world, BEA, P_B, WS_B)
-    _made(world, DAN, P_DEP, None)
+    with seam_off():  # (the deployment's link, made as a deployment not on workspaces makes it: 3h-S12a-2a)
+        _made(world, DAN, P_DEP, None)
     assert _share(world, 'GET', ED, P_A, WS_A) == (200, {'share': None})
     status, answer = world('GET', f'/projects/{P_A}/documents/pr1/comments', ED, ws=WS_A)
     assert (status, answer['share']) == (200, None)
@@ -235,8 +236,11 @@ def test_with_the_seam_off_a_link_is_the_deployments_whatever_the_header(world, 
 
 
 def test_a_deployments_link_never_reads_a_workspace_status(world, monkeypatch):
-    """A deployment link's reviewer sends the reads it always sent: no voc-workspaces read."""
-    share_id = _made(world, DAN, P_DEP, None)
+    """A deployment link's reviewer sends the reads it always sent: no voc-workspaces read. The link is made with the
+    switch off (with it on, a request naming no workspace is refused, 3h-S12a-2a); its reviewer reads it with the
+    switch on, no workspace named: the reviewer routes resolve their own scope."""
+    with seam_off():
+        share_id = _made(world, DAN, P_DEP, None)
     monkeypatch.setattr(document_review_routes, 'get_workspaces_table',
                         lambda: (_ for _ in ()).throw(AssertionError('a status read')), raising=False)
     assert _review(world, share_id)[0] == 200
