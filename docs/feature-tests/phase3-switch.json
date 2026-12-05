@@ -22102,7 +22102,7 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_renews_the_lock_every_renew_every_adds",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_holds_the_lock_one_batch_at_a_time",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/231",
           "accepted_at": "3a35cad73",
@@ -22232,7 +22232,7 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_renewal_and_the_page_cap",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/231",
           "accepted_at": "3a35cad73",
@@ -23076,7 +23076,7 @@
           "runner": "vitest",
           "suite": "cdk",
           "file": "voc-datalake/lib/stacks/design-capture.test.ts",
-          "name": "voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.349.00)",
+          "name": "voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.341.00)",
           "written_by": "voc-mp-i/author",
           "accepted_by": null,
           "accepted_at": null,
@@ -23537,6 +23537,212 @@
         "layer": "e2e",
         "kind": "no-user-flow",
         "reason": "the migration copy is an operator script run from a checkout against a deployment (no route, no page, no user flow), and voc-retention changes only what it writes to the lock row on a refused try; the lock, its mark and the steps are covered by unit tests against moto DynamoDB, with 18 mutants of the new logic killed.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.345.00",
+      "aliases": [
+        "7.345.0"
+      ],
+      "title": "Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row families' \"Feedback forms\" and \"Prototype pins\"): the forms copy, by an operator script, under the migration lock per page…",
+      "source": {
+        "changelog": "7.345.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_step_walks_voc_aggregates_for_the_forms_and_the_pins",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_a_dry_run_counts_each_family_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_every_form_row_and_pin_is_copied_under_defaults_keys_as_it_is",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_defaults_code_finds_the_copied_pin_form_its_pins_and_test_responses",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_a_rerun_writes_nothing_and_finds_every_copy_already_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_a_different_form_at_defaults_key_stops_the_step_and_keeps_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "401ea495e7828f0227802d0327e95ed889789ac861cefe85f814707ad6549aa7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestErasure::test_an_erasure_by_name_reaches_the_migrations_copy_and_no_other_workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c20d3d02e7724c2866e65d82d97b4b2cdfaf45b335f12ed7f00916e4ab8cd325",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestErasure::test_a_whole_source_erasure_reaches_the_migrations_copy_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c20d3d02e7724c2866e65d82d97b4b2cdfaf45b335f12ed7f00916e4ab8cd325",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestErasure::test_the_reach_is_m2s_a_default_no_longer_migrating_is_not_reached_by_name",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c20d3d02e7724c2866e65d82d97b4b2cdfaf45b335f12ed7f00916e4ab8cd325",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestTheHandOver::test_a_hand_over_inside_the_migrations_copy_resumes_there_and_nowhere_else",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c20d3d02e7724c2866e65d82d97b4b2cdfaf45b335f12ed7f00916e4ab8cd325",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_the_migrations_default_is_found_only_while_it_is_migrating",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "45b78880e5cafc16957fea26c0e0825d68f97c7a5af761cec93ec67a0562401d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "45b78880e5cafc16957fea26c0e0825d68f97c7a5af761cec93ec67a0562401d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_a_guard_naming_no_workspace_is_no_default[guard0]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "45b78880e5cafc16957fea26c0e0825d68f97c7a5af761cec93ec67a0562401d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_the_reads_are_strongly_consistent_and_project_what_the_grant_allows",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "45b78880e5cafc16957fea26c0e0825d68f97c7a5af761cec93ec67a0562401d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_workspaces.py::test_a_failed_read_raises_never_read_as_no_default",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "45b78880e5cafc16957fea26c0e0825d68f97c7a5af761cec93ec67a0562401d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/processing-stack-retention.test.ts",
+          "name": "voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95d23b198c078ff245efa13333c0e733b2d9a6c885818f13009fd093425f124e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_partition_the_design_splits_is_placed_by_its_sort_key[voc-agents-AGENT#a1-META-agents-moves]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2f19b562b29240ddf3cf4665a69369298ffbdc3e1bfd37ea92000abc29d3961d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the forms copy is an operator script run from a checkout against a deployment (no route, no page, no user flow), and the erasure change widens which partitions voc-retention walks for an erasure by name or of a whole source (no page): both are covered by unit tests against moto (the step, and the worker's handler end to end across hand-overs) and the stack's grant by a synth test.",
         "proposed_by": "voc-mp-d/author",
         "reviewed_by": null,
         "reviewed_at": null

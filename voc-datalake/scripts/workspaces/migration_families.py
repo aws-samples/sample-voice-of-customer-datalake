@@ -117,9 +117,12 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, TTL, 'product_counters', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#'),
     *_forms(_AGG, TTL, 'voice_usage', 'VOICEUSE#', 'VOICERATE#', 'VOICEDAY#'),
     *_forms(_AGG, MOVES, 'feedback_forms', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', personal=True),
-    # a visit's dedupe and a person's draft counter: short-lived, left to their ttl (the design's "not copied")
+    # a visit's dedupe and a person's hourly counters (AI drafts, AI report summaries: shared/forms_v2_draft_routes.py,
+    # shared/forms_report_routes.py, keyed by the person's sub): short-lived, left to their ttl (the design's "not
+    # copied"; the forms copy, M2f, leaves them where they are)
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMSESSION#'),
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMDRAFT#', personal=True),
+    *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMREPORTRATE#', personal=True),
     *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
     *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True),
     *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),

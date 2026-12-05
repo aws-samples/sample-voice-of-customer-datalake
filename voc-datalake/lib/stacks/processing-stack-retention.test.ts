@@ -111,6 +111,24 @@ describe('voc-retention worker', () => {
     expect(worker().Environment.Variables.POWERTOOLS_SERVICE_NAME).toBe(RETENTION_FUNCTION_BASE_NAME);
   });
 
+  it('reads the default slug\'s guard for its workspace id only (7.345.00: the migration\'s default while it copies)', () => {
+    const guardReads = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+      .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('SLUG#'));
+    expect(guardReads.map((statement) => [statement.Action, statement.Condition])).toStrictEqual([['dynamodb:GetItem', {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#default'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id'] },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    }]]);
+    // The function waits for the policy, as for its walks' (a first run before it is attached would fail its read).
+    const DependsOnSchema = z.object({ DependsOn: z.array(z.string()).optional() });
+    const waits = Object.values(template.findResources('AWS::Lambda::Function'))
+      .map((resource) => DependsOnSchema.parse(resource).DependsOn ?? [])
+      .filter((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionWalksPolicy')));
+    expect(waits.map((dependsOn) => dependsOn.some((id) => id.startsWith('RetentionWorkerRetentionMigrationPolicy'))))
+      .toStrictEqual([true]);
+  });
+
   it('holds exactly GetItem/Query/Scan/DeleteItem on feedback — never Put, Update or BatchWrite', () => {
     expect(allowedActions(statements(), 'dynamodb:', 'Feedback'))
       .toStrictEqual(['dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan']);
@@ -375,7 +393,8 @@ describe('voc-retention worker', () => {
     // Policies of its own (7.84.00: the reads policy too), never a CDK overflow (which would move the role's last
     // statements, deletes included).
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
-      'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionMigrationPolicy', 'RetentionWorkerRetentionReadsPolicy',
+      'RetentionWorkerRetentionWalksPolicy']);
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
@@ -631,8 +650,8 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
       .reduce((total, [, resource]) => total + resolvedSize(resource.Properties.PolicyDocument), 0);
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
-      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionMigrationPolicy',
+      'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);

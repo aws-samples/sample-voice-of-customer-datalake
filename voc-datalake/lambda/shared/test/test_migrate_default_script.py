@@ -1686,6 +1686,9 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
     ('voc-aggregates', 'FEEDBACK_FORM', 'FORM#f1', 'feedback_forms', 'moves'),
     ('voc-aggregates', 'FEEDBACK_FORM', 'FORMSESSION#f1#s', 'form_sessions', 'ttl'),
     ('voc-aggregates', 'FEEDBACK_FORM_TEST', 'FORMDRAFT#sub#f1', 'form_sessions', 'ttl'),
+    ('voc-aggregates', 'FEEDBACK_FORM', 'FORMDRAFT#sub#2026120110', 'form_sessions', 'ttl'),  # where the writer puts it
+    ('voc-aggregates', 'FEEDBACK_FORM', 'FORMREPORTRATE#sub#2026120110', 'form_sessions', 'ttl'),
+    ('voc-aggregates', 'FEEDBACK_FORM', 'FORMREPORT#f1#rep_1', 'feedback_forms', 'moves'),  # a saved AI report
 ])
 def test_a_partition_the_design_splits_is_placed_by_its_sort_key(script, table, pk, sk, family, kind):
     form = script.families.classify(table, pk, sk)

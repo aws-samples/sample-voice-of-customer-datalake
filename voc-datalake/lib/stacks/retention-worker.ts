@@ -148,6 +148,11 @@ import {
   grantWorkspaceStatusRead, WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
 } from '../utils/workspace-resolution-grants';
 
+/** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
+ *  lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY` and `DEFAULT_GUARD_ATTRIBUTES`): 7.345.00, the migration's
+ *  default while it is migrating, which an erasure that stays the deployment's reaches too (`migrating_default`). */
+const DEFAULT_GUARD_PARTITION = 'SLUG#default';
+const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 /** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
 const FEATURE_REQUEST_PARTITIONS = 'FR#*';
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
@@ -656,6 +661,17 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // A workspace's META status before its export lock is taken (lambda/jobs/retention/exports.py: no lock row is
   // created for a workspace that is deleting or deleted).
   grantWorkspaceStatusRead(role, workspacesTable);
+  // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
+  // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read above says
+  // `migrating`. One key, its workspace id only, in a policy of its own, attached to this role alone: the role's
+  // inline policy keeps its margin under CDK's split, and the walks' and reads' policies are at their quota with the
+  // engineering agents. The migration's later reaches (default's copies of other families) join it.
+  const migration = new iam.ManagedPolicy(worker, 'RetentionMigrationPolicy', {
+    description: 'The retention worker\'s reads of the migration into default while it copies: the default slug\'s '
+      + 'guard, its workspace id only',
+    roles: [role],
+    statements: [workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION])],
+  });
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
@@ -757,9 +773,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
-  // The function waits for the walks' policy as it waits for the role's own (an invocation before it is attached
-  // would fail its first Query).
-  fn.node.addDependency(walks, reads);
+  // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
+  // would fail its first read: the walks' Query, the migration's guard GetItem).
+  fn.node.addDependency(walks, reads, migration);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),

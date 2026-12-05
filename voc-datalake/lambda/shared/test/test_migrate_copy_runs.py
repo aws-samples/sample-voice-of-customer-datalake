@@ -88,7 +88,7 @@ def test_the_checkpoint_the_digests_and_the_key_are_defaults_control_rows(script
     _run(script, deployment.store)
     control = {key: row for key, row in rows_by_key(deployment.workspaces).items() if key[0] == f'WS#{deployment.ws}'}
     checkpoint = control[f'WS#{deployment.ws}', 'MIGRATION#voc-aggregates#runs']
-    assert (checkpoint['done'], int(checkpoint.get('pages')), 'cursor' in checkpoint) == (True, 1, False)
+    assert (checkpoint['done'], int(checkpoint['pages']), 'cursor' in checkpoint) == (True, 1, False)
     digests = [row for key, row in control.items() if '#digests#' in key[1]]
     found = [digest for row in digests for digest in unpacked(row, script.copier.DIGEST_BYTES)]
     assert (len(found), sum(int(row['count']) for row in digests)) == (len(RUNS), len(RUNS))
@@ -117,7 +117,7 @@ def test_a_walk_cut_by_its_page_cap_resumes_from_its_checkpoint(script, deployme
     assert migration_lock.holder(deployment.aggregates, script.m1.utc_now()) is None
     done = _run(script, paged)
     assert (done['status'], done.get('outcome')) == ('ready', 'copied')
-    assert done.get('pages') > first.get('pages')  # carried over from the checkpoint, never restarted at 1
+    assert done['pages'] > first['pages']  # carried over from the checkpoint, never restarted at 1
     assert sum(counts['read'] for counts in done['families'].values()) == len(RUNS)
     assert len(_copies(deployment)) == len(RUNS)
     json.dumps(done)  # the counts read back from the checkpoint are ints: the report can be written
@@ -321,7 +321,7 @@ def test_each_page_holds_the_lock_and_lets_it_go_so_an_erasure_takes_it_between_
     calls: list[str] = []
     done = _run(script, _lock_calls(_paged(script, deployment.store), calls))
     assert done.get('outcome') == 'copied'
-    assert calls == [f'take {HOLDER}', f'release {HOLDER}'] * done.get('pages')  # one hold per page, never the step's
+    assert calls == [f'take {HOLDER}', f'release {HOLDER}'] * done['pages']  # one hold per page, never the step's
 
 
 def test_an_erasure_that_takes_the_lock_between_pages_stops_the_step_and_a_rerun_resumes(script, deployment):
@@ -337,7 +337,7 @@ def test_an_erasure_that_takes_the_lock_between_pages_stops_the_step_and_a_rerun
     stopped = _run(script, replace(paged, release_lock=release_then_an_erasure_takes_it))
     assert (stopped['status'], stopped.get('reason'), stopped.get('pages')) == ('refused', 'migration_lock', 1)
     checkpoint = rows_by_key(deployment.workspaces)[f'WS#{deployment.ws}', 'MIGRATION#voc-aggregates#runs']
-    assert (int(checkpoint.get('pages')), checkpoint['done']) == (1, False)
+    assert (int(checkpoint['pages']), checkpoint['done']) == (1, False)
     assert stopped['families'] == checkpoint['families']  # the report says what the checkpoint holds
     migration_lock.release(deployment.aggregates, 'erasure-job-1', script.m1.utc_now())
     done = _run(script, paged)
@@ -417,7 +417,7 @@ def test_a_second_run_that_moved_the_checkpoint_stops_this_one_writing_nothing(s
     stopped = _run(script, replace(paged, release_lock=release_then_the_other_run_copies_a_page))
     assert (stopped['status'], stopped.get('reason')) == ('refused', 'checkpoint_moved')
     checkpoint = rows_by_key(deployment.workspaces)[f'WS#{deployment.ws}', 'MIGRATION#voc-aggregates#runs']
-    assert int(checkpoint.get('pages')) == 2  # the other run's second page, never overwritten by this one
+    assert int(checkpoint['pages']) == 2  # the other run's second page, never overwritten by this one
     done = _run(script, paged)
     assert (done.get('outcome'), len(copies_of(deployment))) == ('copied', len(RUNS))
     assert sum(counts['read'] for counts in done['families'].values()) == len(RUNS)

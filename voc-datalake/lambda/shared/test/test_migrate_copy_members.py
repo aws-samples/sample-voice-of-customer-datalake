@@ -7,7 +7,7 @@ over a stub Cognito. The script is loaded by path.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -168,16 +168,25 @@ def test_a_long_pass_holds_the_lock_one_batch_at_a_time(script):
     assert {call[1] for call in fake.calls if call[0] in ('take', 'release')} == {HOLDER}
 
 
-def test_the_pass_yields_to_a_waiting_erasure_between_two_batches(script):
-    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
-    fake = FakeStore(members=people)
+def _thirty_editors() -> FakeStore:
+    return FakeStore(members=[(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor')
+                              for n in range(30)])
+
+
+def _waiting_after_the_first_batch() -> Callable[[], bool]:
+    """An erasure that starts waiting once the first batch is done: the check before the second batch says so."""
     checks = {'n': 0}
 
-    def waiting_after_the_first_batch() -> bool:
+    def waiting() -> bool:
         checks['n'] += 1
         return checks['n'] == 2
 
-    report = script.members_step(replace(fake.store(script), erasure_waiting=waiting_after_the_first_batch),
+    return waiting
+
+
+def test_the_pass_yields_to_a_waiting_erasure_between_two_batches(script):
+    fake = _thirty_editors()
+    report = script.members_step(replace(fake.store(script), erasure_waiting=_waiting_after_the_first_batch()),
                                  lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
     assert (report['status'], report.get('reason'), report['members']) == (
         'refused', 'erasure_waiting', {'added': {'admin': 0, 'editor': 25}})
@@ -187,26 +196,19 @@ def test_the_pass_yields_to_a_waiting_erasure_between_two_batches(script):
 
 def test_a_failed_release_is_said_when_the_pass_stops_between_two_batches(script):
     """The flag on the pass's stop, not only on its end."""
-    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
-    fake = FakeStore(members=people)
-    checks = {'n': 0}
-
-    def waiting_after_the_first_batch() -> bool:
-        checks['n'] += 1
-        return checks['n'] == 2
+    fake = _thirty_editors()
 
     def failing_release(_holder: str) -> None:
         from botocore.exceptions import ClientError
         raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'UpdateItem')
 
-    store = replace(fake.store(script), erasure_waiting=waiting_after_the_first_batch, release_lock=failing_release)
+    store = replace(fake.store(script), erasure_waiting=_waiting_after_the_first_batch(), release_lock=failing_release)
     report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
     assert (report.get('reason'), report.get('lock_released')) == ('erasure_waiting', False)
 
 
 def test_another_holder_between_two_batches_stops_the_pass_counted_so_far(script):
-    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
-    fake = FakeStore(members=people)
+    fake = _thirty_editors()
     takes = {'n': 0}
 
     def second_take_held(holder: str) -> None:

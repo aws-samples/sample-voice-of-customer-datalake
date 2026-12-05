@@ -11,12 +11,15 @@ from moto import mock_aws
 from shared.exceptions import ConflictError, ValidationError
 from shared.platform_workspaces import (
     CREDENTIALS_READY,
+    DEFAULT_GUARD_ATTRIBUTES,
     LISTING_PK,
     SLUG_TAKEN,
     WORKSPACE_CREATED,
     NewWorkspace,
+    create_default,
     create_workspace,
     list_workspaces,
+    migrating_default,
     new_workspace_id,
     parse_new_workspace,
 )
@@ -293,3 +296,53 @@ def test_a_malformed_listing_row_is_left_out_and_counted(table):
         workspaces, _ = list_workspaces(table, limit=25, cursor=None)
     assert [w['name'] for w in workspaces] == ['Acme']
     logger.warning.assert_called_once_with('Left out malformed workspace listing rows', extra={'count': 1})
+
+
+# ── 7.345.00: the migration's default while it copies ────────────────────────
+
+def test_the_migrations_default_is_found_only_while_it_is_migrating(table):
+    assert migrating_default(table) is None  # no default yet
+    ws = create_default(table, AT)
+    assert migrating_default(table) == ws
+    table.update_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, UpdateExpression='SET #s = :a',
+                      ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':a': 'active'})
+    assert migrating_default(table) is None  # after the mark it is a workspace of its own
+
+
+def test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy(table):
+    """An admin's workspace may hold the slug (M1 refuses the migration then): its status is never ``migrating``."""
+    ws = create_workspace(table, NewWorkspace(name='Default', slug='default'), CREATOR)
+    assert (ws, migrating_default(table)) == (ws, None)
+
+
+@pytest.mark.parametrize('guard', [{}, {'workspace_id': 'not-a-workspace'}, {'workspace_id': 7}])
+def test_a_guard_naming_no_workspace_is_no_default(guard):
+    from unittest.mock import MagicMock
+    table = MagicMock()
+    table.get_item.return_value = {'Item': {'pk': 'SLUG#default', 'sk': 'META', **guard}}
+    assert migrating_default(table) is None
+    assert table.get_item.call_count == 1  # no status read for no workspace
+
+
+def test_the_reads_are_strongly_consistent_and_project_what_the_grant_allows():
+    """LOCKSTEP with lib/stacks/retention-worker.ts: the guard read names its workspace only, the status read the
+    status only (the worker's GetItem grants hold each to those attributes)."""
+    from unittest.mock import MagicMock
+    ws = new_workspace_id()
+    table = MagicMock()
+    table.get_item.side_effect = [{'Item': {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': ws}},
+                                  {'Item': {'pk': f'WS#{ws}', 'sk': 'META', 'status': 'migrating'}}]
+    assert migrating_default(table) == ws
+    guard, status = (call.kwargs for call in table.get_item.call_args_list)
+    assert (guard['Key'], guard['ConsistentRead']) == ({'pk': 'SLUG#default', 'sk': 'META'}, True)
+    assert tuple(guard['ExpressionAttributeNames'].values()) == DEFAULT_GUARD_ATTRIBUTES == ('pk', 'sk', 'workspace_id')
+    assert (status['Key'], status['ConsistentRead']) == ({'pk': f'WS#{ws}', 'sk': 'META'}, True)
+    assert tuple(status['ExpressionAttributeNames'].values()) == ('pk', 'sk', 'status')
+
+
+def test_a_failed_read_raises_never_read_as_no_default():
+    from unittest.mock import MagicMock
+    table = MagicMock()
+    table.get_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+    with pytest.raises(ClientError):
+        migrating_default(table)

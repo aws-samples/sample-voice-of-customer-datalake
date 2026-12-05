@@ -189,6 +189,43 @@ class TestErasure:
         assert _others_kept(aws)
         assert _left(aws, WS) == {'jane', 'john'}
 
+    def _migrating_default(self, aws) -> str:
+        """The migration's default (M2b's create_default), holding the forms copy's test responses of the deployment."""
+        from shared.platform_workspaces import create_default
+        ws = create_default(aws['workspaces'], '2025-01-01T00:00:00+00:00')
+        _row(aws, 'jane', ws=ws, submitter_email=JANE, submitter_name='Jane Doe')
+        _row(aws, 'john', ws=ws, submitter_email='john@example.com', submitter_name='John')
+        return ws
+
+    def test_an_erasure_by_name_reaches_the_migrations_copy_and_no_other_workspace(self, aws, worker_context):
+        """Addition 1: while default is migrating its rows are the deployment's, copied (the forms copy, M2f)."""
+        _jane_everywhere(aws)
+        default = self._migrating_default(aws)
+        result = handler.handle_event(_job(aws, 'author', 'Jane Doe'), worker_context)
+        assert result['form_test_responses_deleted'] == 2
+        assert (_left(aws), _left(aws, default)) == ({'john'}, {'john'})
+        assert _left(aws, WS) == _left(aws, WS_TWO) == {'jane', 'john'}  # a name is not unique: other workspaces stay
+        assert {row.get('workspace_id') for row in _tombstones(aws).values()} == {None, default}
+
+    def test_a_whole_source_erasure_reaches_the_migrations_copy_too(self, aws, worker_context):
+        _jane_everywhere(aws)
+        default = self._migrating_default(aws)
+        result = handler.handle_event(_job(aws, 'source', 'feedback_form', source='feedback_form'), worker_context)
+        assert (result['status'], result['form_test_responses_deleted']) == ('completed', 4)
+        assert (_left(aws), _left(aws, default)) == (set(), set())
+        assert _left(aws, WS) == {'jane', 'john'}
+
+    def test_the_reach_is_m2s_a_default_no_longer_migrating_is_not_reached_by_name(self, aws, worker_context):
+        """What 7.345.00 builds is M2's window, default ``migrating``. Nothing but M3 would write default ``active``,
+        and M3 extends the reach to the time after the mark (addition 1: until the cleanup ends) before it does."""
+        default = self._migrating_default(aws)
+        aws['workspaces'].update_item(Key={'pk': f'WS#{default}', 'sk': 'META'}, UpdateExpression='SET #s = :a',
+                                      ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':a': 'active'})
+        _row(aws, 'jane', submitter_name='Jane Doe')
+        result = handler.handle_event(_job(aws, 'author', 'Jane Doe'), worker_context)
+        assert result['form_test_responses_deleted'] == 1
+        assert _left(aws, default) == {'jane', 'john'}
+
     @pytest.mark.parametrize(('field', 'value', 'source'), [
         ('email', JANE, 'web'),
         ('author', 'Jane', 'web'),
@@ -342,6 +379,36 @@ class TestTheHandOver:
             worker_context.get_remaining_time_in_millis.return_value = 900_000
             assert handler.handle_event(payload, worker_context)['form_test_responses_deleted'] == 2
         assert _left(aws, WS) == set()
+
+    def test_a_hand_over_inside_the_migrations_copy_resumes_there_and_nowhere_else(self, aws, worker_context,
+                                                                                    invoke_mock):
+        """An erasure by name cut after every page: each hand-over carries default alone, and the run ends there."""
+        from shared.platform_workspaces import create_default
+        _list_workspace(aws, WS, 'Alpha')
+        _row(aws, 'jane', ws=WS, submitter_name='Jane Doe')  # another workspace: never reached by name
+        default = create_default(aws['workspaces'], '2025-01-01T00:00:00+00:00')
+        for n in range(2):
+            _row(aws, f'd{n}', ws=default, submitter_name='Jane Doe')
+        _row(aws, 'mine', submitter_name='Jane Doe')
+        event, carried = _job(aws, 'author', 'Jane Doe'), []
+        worker_context.get_remaining_time_in_millis.return_value = 0
+        with patch.object(form_tests, 'PAGE_SIZE', 1):
+            for _ in range(12):  # bounded: a run that never ends fails here
+                invoke_mock.reset_mock()
+                handler.handle_event(event, worker_context)
+                if not invoke_mock.called:
+                    break
+                event = invoke_mock.call_args.args[1]
+                if event.get('phase') == 'form_tests' and 'ws' in (event.get('cursor') or {}):
+                    carried.append(event['cursor']['ws'])
+        # Resumed in default (its last page done: an empty page, the end), never another workspace.
+        assert [default] in carried
+        assert all(page in ([default], []) for page in carried)
+        assert (_left(aws), _left(aws, default), _left(aws, WS)) == (set(), set(), {'jane'})
+        # Each deleted row has its tombstone, in its own scope, across the hand-overs: the deployment's one, default's
+        # two (a tombstone is keyed by its response, so this shows each exists, not how many puts made it).
+        assert sorted(str(row.get('workspace_id')) for row in _tombstones(aws).values()) == sorted(
+            ['None', default, default])
 
 
 def erasure_rows_phase(aws) -> str:

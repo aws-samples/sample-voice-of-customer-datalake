@@ -27,7 +27,11 @@ Which partitions (``scopes``), exactly as the same run reaches feedback items (s
 partition only (by email or by name); every other run walks the deployment's ``FEEDBACK_FORM_TEST`` first, then, for a
 retention window (the windows are the deployment's, for every workspace) or an erasure by email (one address is one
 person), every listed workspace's (workspaces.py: the platform's listing, with its re-walk passes), when voc-workspaces
-is configured. An erasure by name or a whole-source erasure stays the deployment's, as for feedback items.
+is configured. An erasure by name or a whole-source erasure stays the deployment's, as for feedback items, and since
+7.345.00 also reaches the migration's copy of the deployment: default's test partition while default is ``migrating``
+(shared/platform_workspaces.py ``migrating_default``, read once, when the deployment's partition is done;
+docs/multi-workspace.md, addition 1), the forms copy (M2f) having put the deployment's test responses there. Addition 1
+asks the reach until the cleanup ends: M3, which first writes default ``active``, extends it to the time after the mark.
 
 The rows are read with a paged Query of each test partition (test responses and nothing else, a workspace's through
 its ``ws_table``), never a table scan, and matched in code: the contact answer sits under a question id that differs
@@ -66,6 +70,7 @@ from shared.form_test_responses import (
     test_responses_partition,
 )
 from shared.ingest_tables import table_view
+from shared.platform_workspaces import migrating_default
 from shared.project_walk import checked_key, query_page
 from shared.retention import FORM_TEST_COUNTER, SOURCE_FIELD, reaches_workspaces
 from shared.timestamps import now_iso
@@ -178,9 +183,10 @@ class FormTestEraser:
         return {**here, 'ws': page[1:], 'at': {}} if following is None else {**here, 'at': {'start': following}}
 
     def _deployment_step(self, here: dict[str, Any], only: str | None) -> dict[str, Any] | None:
-        """One page of the deployment's partition; once it is done, the listing's start when the run walks the
-        workspaces too (and voc-workspaces is configured), else the end. A one-workspace job never walks it
-        (ValueError: a hand-over of one must not)."""
+        """One page of the deployment's partition; once it is done (voc-workspaces configured): for a run that walks
+        the workspaces, the listing's start (default listed among them); for one that does not (by name, a whole
+        source), the migrating default's partition when there is one, and no other; else the end. A one-workspace job
+        never walks it (ValueError: a hand-over of one must not)."""
         if only is not None:
             raise ValueError("a one-workspace job carried the deployment's test partition")
         carried = here[DEPLOYMENT]
@@ -189,9 +195,16 @@ class FormTestEraser:
         following = self._page(None, carried.get('start'))
         if following is not None:
             return {**here, DEPLOYMENT: {'start': following}}
-        if not walks_workspaces(self._run) or self._workspaces is None:
+        if self._workspaces is None:
             return None
-        return {**workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
+        if walks_workspaces(self._run):
+            return {**workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
+        # A run that stays the deployment's (by name, a whole source) also reaches the migration's copy of it while
+        # both exist (addition 1): default's test partition, while default is migrating, and no other workspace.
+        copy = migrating_default(self._workspaces)
+        if copy is None:
+            return None
+        return {'ws': [copy], 'listing': None, 'listing_done': True, 'at': {}, DEPLOYMENT_DONE: True}
 
     def _page(self, scope: WorkspaceScope | None, start: object) -> dict[str, Any] | None:
         """Tombstone, then delete, the matches of one page of ``scope``'s test responses; the next page's key."""

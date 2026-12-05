@@ -1,8 +1,9 @@
 """3h-M2, the copy into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)", M2): its
 steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c), then the family copies
-(``COPY_STEPS``; the copy's engine is migration_copy.py, beside this script): ``runs`` (M2d) and ``settings`` (M2e,
+(``COPY_STEPS``; the copy's engine is migration_copy.py, beside this script): ``runs`` (M2d), ``settings`` (M2e,
 whose ``sources`` is copied by its own rule, ``settings_item``: without the profiles' window fields, ``default_pii``
-written explicitly, a profile a workspace refuses refused here too).
+written explicitly, a profile a workspace refuses refused here too) and ``forms`` (M2f: the feedback forms, their test
+responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters).
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -58,7 +59,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings} [--apply]
+    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms} [--apply]
         [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
@@ -426,10 +427,15 @@ def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
 
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
 #: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
-#: settings' ``sources``). No family here holds an object key yet.
+#: settings' ``sources``). No family here holds an object key yet. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
+#: each form, its revisions, funnel counters and saved AI reports, the prototypes' pin forms; ``FEEDBACK_FORM_TEST``:
+#: the test responses) and the pins (``PINS#{form}``), their ids as they are: every deployment form id is the one its
+#: row or prototype names (shared/prototype_pins.py ``form_id_of``). The short-lived rows (``form_sessions``, ttl: a
+#: visit's dedupe, a person's hourly AI counters) are placed apart and never copied.
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
+    'forms': ('voc-aggregates', ('feedback_forms', 'prototype_pins')),
 }
 
 

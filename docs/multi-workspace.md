@@ -1904,7 +1904,10 @@ may change in the slice that builds them, which says so.
   rollback while M3 still holds the freeze, the cleanup, the mirrored deletes of the 30 days, and the read-only
   audit reader (the deployment's audit trails, for the platform admins: the audit routes' read and their export);
   the old webhook address delivers into default, never into the
-  old keys), and the old objects stay read-only.
+  old keys), and the old objects stay read-only. **Before it writes default `active`,** M3 extends the erasure's
+  reach of the migration's copy (built for M2's window, default `migrating`, in 7.345.00:
+  `shared/platform_workspaces.py` `migrating_default`) to the time after the mark, until the cleanup or the discard
+  has ended (addition 1), and the other way too: an erasure named for default reaches the old keys while they exist.
 - **M4, the rollback, the cleanup and the discard.** Before M3 a rollback is "do not cut over". During M3, while the
   freeze or the hold still stands (before writes open), a rollback clears the mark, and is refused on any
   difference. **Once writes open the migration is forward-only**: a problem found then is fixed forward in default,
@@ -2133,7 +2136,7 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#{s}`, `SCRAPER_RUN#{id}`, `CIRCUIT#{plugin}`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` | the same under `WS#{d}#` (`source_run_pk`, `scraper_run_pk`, `shared/import_runs.py`) | 7.04.00, 7.44.00, 7.67.00, 7.86.00 | rows and a digest per partition |
 | Plugins, credentials and watermarks | the shared secret, voc-workspaces, voc-aggregates, voc-watermarks | the deployment's enabled schedules; its shared secret's plugin credentials and config lists; `{plugin}#{key}` watermarks | `PLUGIN#{plugin}` / `WS#{d}`; one SSM SecureString per plugin namespace, `/voc/ws/{d}/credentials/{plugin}` (decision 19); `WS#{d}#PLUGIN_CONFIG` / `{plugin}`; `WS#{d}#{plugin}#{key}` with its directory row `WS#{d}#WATERMARK_KEYS` (`watermark_key`, `watermark_directory_key`) | ingestion per workspace (7.14.00) | plugins, parameters and watermarks counted; each value compared by digest, never printed |
 | Design-tool tokens (**open**, 7.321.00: no step copies them yet; until one does, default's existing Figma and private GitHub references refresh as ones the reader cannot open, unless its admins set the tokens again) | the design integrations secret (`voc/design-integrations-<account>-<region>`) | its JSON `{figma_token?, github_token?}` | the SSM SecureString `/voc/ws/{d}/credentials/_design_tools` (`shared/workspace_ids.py` `design_tools_parameter_name`; no plugin's name) | company context per workspace, part 2b (7.321.00) | both present or both absent; the value compared by digest, never printed |
-| Feedback forms | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMFUNNEL#`), `FEEDBACK_FORM_TEST` | `WS#{d}#FEEDBACK_FORM`, `WS#{d}#FEEDBACK_FORM_TEST`; at M3 each form's lookup row `FORM#{id}` / `META` in voc-workspaces naming default, so an embed keeps working | 7.06.00 | forms, revisions and test responses; a digest per partition |
+| Feedback forms | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMFUNNEL#`, `FORMREPORT#`; not the short-lived `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`), `FEEDBACK_FORM_TEST` | `WS#{d}#FEEDBACK_FORM`, `WS#{d}#FEEDBACK_FORM_TEST`; at M3 each form's lookup row `FORM#{id}` / `META` in voc-workspaces naming default, so an embed keeps working | 7.06.00 | forms, revisions and test responses; a digest per partition |
 | Prototype pins | voc-aggregates | the pin forms in `FEEDBACK_FORM`, `PINS#{form}` / `PIN#{pin}` | under `WS#{d}#` (`pin_forms_pk`, `pins_pk`) | S7 (planned) | pins per form; the replies counted as personal data |
 | Memory | voc-memory | `MEM#company`, the personal memories, `MEMSTATUS#…`, `MEMCURSOR`, `MEMIMPORT`, `MEMEVT#{id}` | `WS#{d}#MEM…` (`memory_company_pk` to `memory_event_pk`) | 7.15.00; `shared/memory_store.py` and the memory extractor joined the guard (S1c-b, 7.224.00) | per partition |
 | Conversations | voc-conversations | `USER#{sub}` / `CONV#{id}` | `WS#{d}#USER#{sub}`, each owner listed in `WS#{d}#CONVERSANTS` (`conversants_pk`) | 7.15.00, 7.19.00 | conversations per person; owners |
@@ -2215,8 +2218,9 @@ counts, for M2's slice** (none turns a refusal into a pass): a workspace's row s
 with the workspace in its sort key (voc-workspaces' memberships and routes, `AUDIT#WS#{ws}`, a tombstone `{ws}#…`, a
 `PROJECT_ID#` claim) counts with the kept family it sits in; voc-watermarks' and voc-idempotency's other rows all
 count as the deployment's; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
-not name yet; and a few short-lived rows count as moving with their partition (a form's `FORMREPORTRATE#…`, a
-chat's `RUNCANCEL#…`, the scan and extraction locks).
+not name yet; and a few short-lived rows count as moving with their partition (a chat's `RUNCANCEL#…`, the scan
+and extraction locks). A form's `FORMREPORTRATE#…` is placed since 7.345.00, with the visit and draft rows
+(`form_sessions`, ttl: the forms copy leaves them where they are).
 
 **The voice sessions (placed in 7.343.00, kept).** A session's row, `VOICE#{session}` / `SESSION` in voc-projects,
 is the relay's partition by IAM and stays where it is. Its pointer, `PROJECT#{id}` / `VOICE#{session}` in its
@@ -2506,6 +2510,33 @@ link's id.
     - The copied profiles are checked by the workspace's own rule (`workspace_profiles_problem`). A profile that
       sets a Radar brand or domains refuses (`radar_source_profile`); a blank one names nothing and is copied.
       A stored default that no policy names refuses too (`default_pii_unknown`).
+  - **The forms copy (M2f, 7.345.00):** `migrate_copy.py forms` copies the families `feedback_forms` and
+    `prototype_pins` from voc-aggregates, as they are, under default's prefix:
+    - `FEEDBACK_FORM`: each form (`FORM#`), its revisions (`FORMREV#`), funnel counters (`FORMFUNNEL#`) and saved
+      AI reports (`FORMREPORT#`: theme labels and response ids, never a respondent's text), and the prototypes' pin
+      forms (`FORM#pf_…`);
+    - `FEEDBACK_FORM_TEST`: the test responses;
+    - `PINS#{form}`: each pin with its replies.
+
+    Every id stays. A deployment form id is the one its row or its prototype names: a prototype row made before
+    S7's store names none and reads the deployment's id (`shared/prototype_pins.py` `form_id_of`), so default finds
+    the copied pin form and its pins under its own scope. The short-lived rows (the family `form_sessions`, ttl: a
+    visit's dedupe `FORMSESSION#`, a person's hourly AI counters `FORMDRAFT#` and `FORMREPORTRATE#`) are placed apart
+    and never copied. So a visit that spans the cut-over may count its `left` twice in the funnel, which is
+    advisory. A deployment form has no public lookup row (only a workspace's `ff_` forms have one, `FORM#{id}` /
+    `META` in voc-workspaces): M3 writes default's rows for the copied forms once the public routes reach a
+    deployment form's id (M1's `review_links_and_forms` gap, which refuses an enabled form until then).
+
+    **Its erasure (addition 1, built for this family).** The copied test responses hold a contact's name and
+    address. An erasure by email and a retention window walk every listed workspace, default included. An erasure by
+    name and a whole-source erasure of `feedback_form` stay the deployment's, so since 7.345.00 such a run, its
+    deployment partition done, also walks default's test partition while default is `migrating`, and no other
+    workspace (`jobs/retention/form_tests.py`; default found by `shared/platform_workspaces.py` `migrating_default`:
+    the `default` slug's guard, then its status). The pins need nothing new: only an erasure by email touches them,
+    and it walks default's pin forms. Every later copy of a person's data (the feedback items first) needs the same
+    reach before its step lands. This is M2's window: addition 1 asks the reach until the cleanup (or the discard)
+    has ended, so M3, which first writes default `active`, extends it to the time after the mark before it does (its
+    precondition below).
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

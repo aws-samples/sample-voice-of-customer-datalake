@@ -18,6 +18,78 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.345.00] - 2026-12-05
+
+Slice 3h-M2f of the migration into `default` (docs/multi-workspace.md, the row families' "Feedback forms" and
+"Prototype pins"): **the forms copy**, by an operator script, under the migration lock per page, and **the erasure's
+reach of what it copies**. One deployed change, in voc-retention: an erasure by name or of a whole source also reaches
+the migration's default while it is `migrating` (its test responses), with one new read grant.
+
+### Added
+
+- **`scripts/workspaces/migrate_copy.py forms`** copies the families `feedback_forms` and `prototype_pins` from
+  voc-aggregates into default, as they are, under default's prefix:
+  - each form, its revisions, funnel counters and saved AI reports, and the prototypes' pin forms (`FEEDBACK_FORM`);
+  - the test responses (`FEEDBACK_FORM_TEST`);
+  - each pin with its replies (`PINS#{form}`).
+- **Every id stays.** A prototype row made before S7's store names no pin form and reads the deployment's id
+  (`form_id_of`), so default finds the copied pin form, its pins and its test responses under its own scope.
+- **The short-lived rows are never copied:** a visit's dedupe (`FORMSESSION#`) and a person's hourly AI counters
+  (`FORMDRAFT#`, and `FORMREPORTRATE#`, newly placed with them: the family `form_sessions`, ttl). M1 counts
+  `FORMREPORTRATE#` there now, no longer as a moving row.
+- The step works like the others: the dry run counts, `--apply` copies a page at a time under the lock with its
+  checkpoint and digests, a walk redone finds every copy already there (`already`), and another item at default's key
+  stops the family, never overwritten (`family_differs`).
+- **An erasure that stays the deployment's reaches its copy in default** (docs/multi-workspace.md, addition 1: "one
+  named for the deployment also reaches default ... while both exist"). Until now no copy step moved a person's
+  data. The forms copy does: test responses hold a contact's name and address.
+  - An erasure by email and a retention window already walked every listed workspace, default included
+    (precondition 8). An erasure by name and a whole-source erasure stay the deployment's.
+  - Now such a run, its deployment partition done, also walks default's test partition, and no other workspace,
+    while default is `migrating` (`lambda/jobs/retention/form_tests.py`).
+  - Default is found in two strongly consistent GetItems (`shared/platform_workspaces.py` `migrating_default`): the
+    `default` slug's guard, then its `META` status, which only the migration's own create writes as `migrating`.
+  - The grant: one GetItem of `SLUG#default` / `META`, for its workspace id only (`lib/stacks/retention-worker.ts`).
+    The status read was already granted.
+  - The pins need nothing new: only an erasure by email touches them, and it walks default's pin forms.
+  - This is M2's window. Addition 1 asks the reach until the cleanup ends, so M3, which first writes default
+    `active`, extends it to the time after the mark first (the design's M3 says so now).
+  - The grant has a managed policy of its own (`RetentionMigrationPolicy`): the role's inline policy and its walks'
+    and reads' policies are at their size quotas.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_forms.py` (7, against moto):
+  - the dry run's counts;
+  - each row copied as it is, a saved AI report included;
+  - the visit, draft, AI counter and workspace rows left out;
+  - default's own readers (`list_pins`, the pin forms' and test responses' partitions) finding the copies;
+  - a walk redone counting each copy as already there;
+  - another form at default's key.
+- `lambda/jobs/retention/test/test_form_tests.py`:
+  - an erasure by name reaches default's copy and no other workspace;
+  - a whole-source erasure reaches it too;
+  - a default no longer migrating is not reached (M2's window);
+  - a run cut after every page resumes in default and in no other workspace.
+- `lambda/shared/test/test_platform_workspaces.py`:
+  - `migrating_default` only while migrating, never for an admin's workspace holding the slug, nor for a guard
+    naming no workspace;
+  - its two projections, the grant's LOCKSTEP;
+  - a failed read raises.
+- `lib/stacks/processing-stack-retention.test.ts`: the guard read is one GetItem of `SLUG#default`, its workspace id
+  only.
+- `test_migrate_default_script.py`: the placement of `FORMDRAFT#` and `FORMREPORTRATE#` in `FEEDBACK_FORM`, and of
+  `FORMREPORT#`.
+- The member pass's tests share one thirty-editor store and one "waiting after the first batch" check (7.344.00
+  wrote it twice, a copy the clone check refuses).
+
+### Fixed
+
+- 7.344.00's runs tests read the counts they compute with (`pages` under `int()`, `>` and `*`) by index again: a
+  missing key raises there anyway, and the `.get` form failed the type check.
+- The lock row's mark (`migration_lock.py` `wanted`, `WANTED_FOR`, `wanted_at`) is allowlisted in the reachability
+  and stored-attribute audits, as `holder` is: only the operator's copy steps read it, outside every Lambda bundle.
+
 ## [7.344.00] - 2026-12-05
 
 The migration's last two follow-ups: the lock held per page, and the checkpoint's design text. One deployed change:

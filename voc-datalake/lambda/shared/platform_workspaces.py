@@ -50,6 +50,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared.aws import consistent_item
 from shared.exceptions import ConflictError, ValidationError
 from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_key_cursor
 from shared.ids import is_key_collision
@@ -60,6 +61,7 @@ from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, tria
 from shared.workspace import ACTIVE, audit_key, audit_sort_key, is_workspace_id, text_fields, ws_key
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS, WORKSPACE_SLUG
 from shared.workspace_plugin_settings import plugin_key
+from shared.ws_repo import STATUS_READ_ATTRIBUTES
 
 NAME_MAX_CHARS: Final = 80
 LISTING_PK: Final = 'WORKSPACES'
@@ -188,6 +190,27 @@ def create_default(table: Any, created_at: str, *, ws: str | None = None) -> str
     _write_creation(table, ws, _default_creation_items(table.name, ws, now_iso(), created_at))
     logger.info('Default created for the migration', extra={'workspace_id': ws})
     return ws
+
+
+#: What ``migrating_default`` reads: the slug guard's workspace, then that workspace's status (each a projected,
+#: strongly consistent GetItem: LOCKSTEP with lib/stacks/retention-worker.ts, the guard read and the status read).
+DEFAULT_GUARD_KEY: Final[Mapping[str, str]] = {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META'}
+DEFAULT_GUARD_ATTRIBUTES: Final = ('pk', 'sk', 'workspace_id')
+
+
+def migrating_default(table: Any) -> str | None:
+    """The migration's ``default`` while it copies into it (docs/multi-workspace.md, addition 1): the workspace the
+    ``default`` slug's guard names, while its ``META`` reads ``migrating`` (only ``create_default`` writes that status),
+    else None. Its rows are copies of the deployment's, so a deployment erasure that stays the deployment's (by name,
+    a whole source) reaches them too: M2's window, built in 7.345.00 (addition 1 asks it until the cleanup ends; M3,
+    which first writes default ``active``, extends it to the time after the mark). Two strongly consistent GetItems;
+    a failed read raises (never read as no default)."""
+    guard = consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES)
+    ws = (guard or {}).get('workspace_id')
+    if not isinstance(ws, str) or not is_workspace_id(ws):
+        return None
+    meta = consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES))
+    return ws if (meta or {}).get('status') == MIGRATING else None
 
 
 def _write_creation(table: Any, ws: str, items: list[dict[str, Any]]) -> None:
