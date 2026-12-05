@@ -20,6 +20,12 @@ Love / hate themes are read from the reviews themselves (``recent_items``), not 
 A review, its marker and its counters are written in ONE transaction guarded by
 the marker, so an SQS redelivery never double-counts and a half-written review
 never exists.
+
+A workspace's review (a message its own sources stamped with one of its own brands, processor/handler.py) is
+written the same way under the workspace's keys (``WS#{ws}#RADAR…``, ``scoped_pk``), through the workspace's view
+(shared/ws_repo.py ``ws_table``: a key outside the workspace is refused before DynamoDB), and each partition it
+writes is first named in the workspace's owner list (shared/radar_keys.py ``owned_row``), so the workspace's hard
+delete finds it.
 """
 
 from __future__ import annotations
@@ -36,9 +42,10 @@ from botocore.exceptions import ClientError
 from shared import dynamo_paging
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes, is_conditional_check_failure
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
+from shared.radar_keys import owned_row
 from shared.radar_reads import SortRange, partition_query
 from shared.scoped_keys import scoped_pk
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, ws_table
 
 __all__ = [
     'SENTIMENT_LABELS',
@@ -78,10 +85,18 @@ def counter_pk(brand: str, metric: str) -> str:
     return f'RADAR#{brand}#{metric}'
 
 
-def is_stored(table: Any, brand: str, feedback_id: str) -> bool:
-    """True when this review of ``brand`` is already in the table (checked before paying for enrichment)."""
-    response = table.get_item(Key=marker_key(brand, feedback_id), ProjectionExpression='pk')
-    return 'Item' in response
+def _scoped_marker(brand: str, feedback_id: str, workspace: WorkspaceScope | None) -> dict[str, str]:
+    key = marker_key(brand, feedback_id)
+    return {**key, 'pk': scoped_pk(workspace, key['pk'])}
+
+
+def is_stored(table: Any, brand: str, feedback_id: str, *, workspace: WorkspaceScope | None) -> bool:
+    """True when this review of ``brand`` is already in ``workspace``'s Radar (the deployment's without one; checked
+    before paying for enrichment)."""
+    key = _scoped_marker(brand, feedback_id, workspace)
+    if workspace is None:
+        return 'Item' in table.get_item(Key=key, ProjectionExpression='pk')
+    return 'Item' in ws_table(workspace, table).get_item(key, ProjectionExpression='pk')
 
 
 def radar_day(item: Mapping[str, Any]) -> str:
@@ -97,8 +112,10 @@ def radar_day(item: Mapping[str, Any]) -> str:
     return min(written, imported)
 
 
-def radar_item(item: Mapping[str, Any], brand: str, brand_label: str) -> dict[str, Any]:
-    """The processor's enriched feedback ``item`` re-keyed for the radar table (no GSI keys).
+def radar_item(item: Mapping[str, Any], brand: str, brand_label: str, *,
+               workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The processor's enriched feedback ``item`` re-keyed for ``workspace``'s Radar (the deployment's without one;
+    no GSI keys).
 
     ``radar_day`` (the review date, see ``radar_day``) keys the row and its counters; ``date``
     keeps the import day.
@@ -106,7 +123,7 @@ def radar_item(item: Mapping[str, Any], brand: str, brand_label: str) -> dict[st
     day = radar_day(item)
     stored = {key: value for key, value in item.items() if key not in _FEEDBACK_INDEX_KEYS}
     stored.update({
-        'pk': _items_pk(brand, day[:7]),
+        'pk': scoped_pk(workspace, _items_pk(brand, day[:7])),
         'sk': f"{day}#{item['feedback_id']}",
         'radar_day': day,
         'radar_brand': brand,
@@ -125,7 +142,7 @@ def _metrics(item: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def _counter_update(table_name: str, pk: str, day: str, score: Decimal | None = None) -> dict[str, Any]:
+def _counter_update(pk: str, day: str, score: Decimal | None = None) -> dict[str, Any]:
     """``ADD count 1`` on one daily row; the daily total also adds the review's sentiment score.
 
     Plain Python values: the table resource's client serializes transaction
@@ -138,7 +155,6 @@ def _counter_update(table_name: str, pk: str, day: str, score: Decimal | None = 
         names['#s'] = 'sentiment_sum'
         values[':score'] = score
     return {'Update': {
-        'TableName': table_name,
         'Key': {'pk': pk, 'sk': day},
         'UpdateExpression': expression,
         'ExpressionAttributeNames': names,
@@ -146,31 +162,56 @@ def _counter_update(table_name: str, pk: str, day: str, score: Decimal | None = 
     }}
 
 
-def _transaction(table_name: str, brand: str, stored: Mapping[str, Any]) -> list[dict[str, Any]]:
+def _transaction(brand: str, stored: Mapping[str, Any], workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """The review's marker, the review and its counters, under ``workspace``'s keys (``stored`` is its
+    ``radar_item``), with no ``TableName`` (``store_item`` names the table for the deployment's)."""
     day = str(stored.get('radar_day') or stored['date'])
-    marker = {**marker_key(brand, str(stored['feedback_id'])), 'item_pk': stored['pk'], 'item_sk': stored['sk']}
+    marker = {**_scoped_marker(brand, str(stored['feedback_id']), workspace), 'item_pk': stored['pk'],
+              'item_sk': stored['sk']}
     score = stored.get('sentiment_score')
     return [
-        {'Put': {'TableName': table_name, 'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
-        {'Put': {'TableName': table_name, 'Item': dict(stored)}},
-        _counter_update(table_name, counter_pk(brand, 'daily_total'), day,
+        {'Put': {'Item': marker, 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        {'Put': {'Item': dict(stored)}},
+        _counter_update(scoped_pk(workspace, counter_pk(brand, 'daily_total')), day,
                         score if isinstance(score, Decimal) else Decimal(0)),
-        *(_counter_update(table_name, counter_pk(brand, metric), day) for metric in _metrics(stored)),
+        *(_counter_update(scoped_pk(workspace, counter_pk(brand, metric)), day) for metric in _metrics(stored)),
     ]
 
 
-def store_item(table: Any, brand: str, stored: Mapping[str, Any]) -> bool:
-    """Write one radar review with its marker and counters; False when it was already stored.
+def _name_partitions(view: Any, workspace: WorkspaceScope, actions: list[dict[str, Any]]) -> None:
+    """Name every partition ``actions`` write in ``workspace``'s owner list (``owned_row``, an idempotent put each, as
+    jobs/radar_scan/handler.py ``_list_owned`` does) before the review is written: a stop in between leaves at most a
+    named empty partition, never an unnamed row."""
+    partitions = dict.fromkeys(str((body.get('Item') or body['Key'])['pk'])
+                               for action in actions for body in action.values())
+    for partition in partitions:
+        view.put_item(owned_row(workspace, partition))
 
-    ``stored`` is a ``radar_item`` result. Two reviews of one brand and day move
+
+def _send(table: Any, actions: list[dict[str, Any]], workspace: WorkspaceScope | None) -> None:
+    """One ``TransactWriteItems``: the deployment's on the table itself, a workspace's through its view."""
+    if workspace is None:
+        named = [{kind: {'TableName': table.name, **body} for kind, body in action.items()} for action in actions]
+        table.meta.client.transact_write_items(TransactItems=named)
+        return
+    ws_table(workspace, table).transact_write_items(actions)
+
+
+def store_item(table: Any, brand: str, stored: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
+    """Write one radar review with its marker and counters in ``workspace``'s Radar (the deployment's without one;
+    each of a workspace's partitions named in its owner list first); False when it was already stored.
+
+    ``stored`` is a ``radar_item`` result of the same workspace. Two reviews of one brand and day move
     the same counters, so a transaction cancelled by that contention is tried
     again here (up to ``TRANSACT_ATTEMPTS``) rather than re-paying enrichment
     through an SQS retry; any other failure propagates and SQS retries.
     """
-    actions = _transaction(table.name, brand, stored)
+    actions = _transaction(brand, stored, workspace)
+    if workspace is not None:
+        _name_partitions(ws_table(workspace, table), workspace, actions)
     for attempt in range(1, TRANSACT_ATTEMPTS + 1):
         try:
-            table.meta.client.transact_write_items(TransactItems=actions)
+            _send(table, actions, workspace)
         except ClientError as e:
             if _marker_existed(e):
                 return False

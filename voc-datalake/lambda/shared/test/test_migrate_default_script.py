@@ -643,13 +643,11 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     importer = (repo_root() / 'plugins' / 's3_import' / 'ingestor' / 'handler.py').read_text('utf-8')
     assert 'delete_object' not in importer
     assert 'copy_object' not in importer
-    # 2: a family without its workspace form: Radar's reviews are written for the deployment only until R1 (its
-    # write path takes no workspace), and the engineering agents and flows are the deployment's until 3g3-c (S1c's
-    # readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
-    import inspect
-
-    from shared import radar_store
-    assert 'workspace' not in inspect.signature(radar_store.store_item).parameters
+    # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
+    # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
+    # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
+    agents = (repo_root() / 'lambda' / 'api' / 'agents_handler.py').read_text('utf-8')
+    assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
     assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
 
 

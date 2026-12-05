@@ -18,6 +18,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.336.00] - 2026-12-05
+
+The processor is ready to store a workspace's review of one of its own Radar brands in its own Radar (Radar's brand
+claims in a workspace, R1; no production behaviour change). It stays behind a switch, `WORKSPACE_RADAR_REVIEWS`, off
+until retention and erasure reach a workspace's Radar reviews (R2); with it off, a workspace's stamped message is
+refused as before. Tests turn it on to prove the path.
+
+### Changed
+
+- **The switch** (`processor/handler.py` `WORKSPACE_RADAR_REVIEWS`, False): off, a workspace message stamped with a
+  Radar brand (`radar_brand_key`) is refused before any read (`WorkspaceRadarRefusedError`, counted; retries, then the
+  DLQ), whatever brings it to the queue (a redrive, a producer the save checks missed), so no Radar review is stored
+  where no erasure reaches it. R2 turns it on, before R3 lets the producers stamp one.
+- **With it on, the processor resolves a workspace's stamp against its own brands** (`radar_brand_for`,
+  `_radar_result`, `process_radar_record`, each taking the message's scope): a workspace message's
+  `radar_brand_key` is looked up in that workspace's own effective brands, its brand list and its own source profiles
+  (`BrandLabels.label(..., workspace=)`). Another workspace's brand key, the deployment's (its list's or its
+  profiles'), or a key that exists nowhere are the same unknown brand (`UnknownRadarBrandError`: SQS retries, then the
+  DLQ), with nothing written and no model call. An unstamped workspace message is the workspace's own feedback, as
+  before: a deployment profile's `radar_brand` never claims it.
+- **A workspace's Radar review is the workspace's** (`shared/radar_store.py` `is_stored`, `radar_item` and
+  `store_item`, each taking a required `workspace`): the review, its dedupe marker and its daily counters under
+  `WS#{ws}#RADAR…`, written in one transaction through the workspace's view (a key outside it is refused before
+  DynamoDB). Each partition is first named in the workspace's owner list (`WS#{ws}#RADAR_OWNED`, an idempotent put
+  each, as the scan's), so the workspace's hard delete reaches every one. Dedupe is per scope. The batch bumps the
+  workspace's own Radar version. The deployment's rows are written exactly as before.
+- **A workspace's Radar review is enriched as the workspace's own feedback is** (`build_feedback_item(..., scope)`):
+  its categories, dimensions and source profile (its PII policy, a workspace redacting by default, and its tags), and
+  an inline raw copy under its own `ws/{ws}/raw/`.
+- **The migration's dry run:** precondition 2's declared `family_forms` blocker now names the engineering agents alone
+  (3g3-c), proved by the Agents API's refusal of an engineering flow in a workspace; `radar_reviews` stays a blocker
+  until R2, since no erasure or retention window reaches a workspace's Radar reviews yet.
+
+### Open
+
+- **R2:** retention and erasure reach a workspace's Radar reviews and their markers, and the inline raw copy a
+  workspace's Radar review keeps under `ws/{ws}/raw/` (linked from no voc-feedback item, so today only the hard delete
+  reaches it); then it turns the switch on, before R3.
+- **R3:** the producers open (scrapers, app connectors, review pages, uploads, source profiles: own brands only), and
+  a workspace profile's brand claims an unstamped message of its own.
+
+### Upgrade notes
+
+- Nothing to do: the processor's role already writes voc-radar table-wide, and no workspace producer stamps a brand
+  yet.
+
+### Tests
+
+- `lambda/processor/test/test_radar_workspace.py` (new, 18 cases, in moto, the switch on unless a case turns it off):
+  a workspace review of its own brand is stored in its own Radar only, enriched under the workspace's own source
+  profile; every partition it wrote is named in its owner list, and named before the review (a transaction that fails
+  for good leaves the six partitions named and no review row); it reads back in that workspace only; a redelivery
+  counts once; the deployment's marker of the same review does not stop the workspace's; the batch bumps the
+  workspace's own version; another workspace's key, the deployment's list's, the deployment's profile's and one nowhere
+  are the same unknown brand with nothing written; an unreadable brand list, or the workspace's unreadable source
+  profiles, store nothing; the brand is resolved against the workspace's own list; with the switch off even its own
+  brand is refused before any read; the deployment's review is stored as before, and the deployment cannot name a
+  workspace's brand. Seen red: 11 of the first 13 on the unfixed code (the 2 deployment cases green by design); review
+  round 1's enrichment case red with the deployment's enrichment; its other four added cases pin rules the first 13
+  left open (the profile lookup, the profiles' fail-closed, the order, the switch).
+- `lambda/jobs/workspace_delete/test/test_families.py`: the three new key builders (`radar_item`, `_scoped_marker`,
+  `_transaction`) are seeded through the real writer, and the radar sweep removes them.
+- `processor/test/test_workspace_path.py`: the refusal test says it holds with the switch off; the profile test seeds
+  a real deployment profile instead of patching the brand lookup.
+- The cross-workspace suite's Radar world and test_radar_reads.py seed through the real writer instead of hand-built
+  rows; the changed call shapes in the Radar suites name the scope.
+- `shared/test/test_migrate_default_script.py`: the `family_forms` proof is the engineering flow's refusal (its call
+  in the Agents API).
+- Digests this moves once, for an evaluator to judge again: 60 accepted tests, from two files. The dry run's test
+  file, whose Radar proof went red by design: 7.286.00 (10), 7.293.00 (12), 7.306.00 (13), 7.307.00 (6). The
+  cross-workspace worlds, which their suites import (`radar_item` takes the scope): 7.122.00 (1), 7.300.00 (10),
+  7.313.00 (8).
+
+### Tenet check
+
+Tenets touched: D8, D5, 6 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's Radar reviews are its own, written through its own view, and
+  another workspace's brand is refused exactly as one that exists nowhere.
+- D5, deletion: every partition a workspace review writes is in its owner list, so its hard delete removes it; the
+  switch keeps every workspace review out until its erasure and retention windows come with R2, before any producer
+  may stamp one (R3).
+- 6, built as a service: the same processor per workspace, the deployment's path unchanged.
+
+- With the switch on, per review the same one transaction plus six idempotent owner-list puts on the workspace's own
+  partition: no new hot key across workspaces.
+
+What it is not: not the producers (R3), not retention or erasure of a workspace's Radar reviews (R2).
+
 ## [7.335.00] - 2026-12-05
 
 Slice 3h-M2d of the migration into `default` (docs/multi-workspace.md, "Counts, digests and checkpoints"): **the

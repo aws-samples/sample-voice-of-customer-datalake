@@ -622,18 +622,10 @@ _EXA_KEY = 'example-exa-key-0123'
 
 def _seed_radar_review(radar: Any, radar_store: Any, brand: str, label: str, review: dict,
                        workspace: Any) -> None:
-    """A stored review, its marker and its daily total, inside ``workspace``'s partitions (the deployment's keys with
-    its prefix, as shared/radar_reads.py reads them): what a workspace's producer will write (none does yet)."""
-    from shared.scoped_keys import scoped_pk
-
-    item = radar_store.radar_item(review, brand, label)
-    stored = {**item, 'pk': scoped_pk(workspace, item['pk'])}
-    marker = radar_store.marker_key(brand, review['feedback_id'])
-    radar.put_item(Item=stored)
-    radar.put_item(Item={'pk': scoped_pk(workspace, marker['pk']), 'sk': marker['sk'], 'item_pk': stored['pk'],
-                         'item_sk': stored['sk']})
-    radar.put_item(Item={'pk': scoped_pk(workspace, radar_store.counter_pk(brand, 'daily_total')),
-                         'sk': item['radar_day'], 'count': 1})
+    """A review stored in ``workspace``'s Radar (the deployment's without one) by the processor's own writer: the
+    review, its marker, its daily counters and, in a workspace, its owner-list rows."""
+    radar_store.store_item(radar, brand, radar_store.radar_item(review, brand, label, workspace=workspace),
+                           workspace=workspace)
 
 
 @contextmanager

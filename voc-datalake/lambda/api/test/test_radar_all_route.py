@@ -38,9 +38,9 @@ def all_tables():
     with radar_tables() as (radar, aggregates):
         radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Initech', 'domains': []}]})
         for n, label in enumerate(('positive', 'negative')):
-            store_item(radar, 'acme', radar_item(_review(n, label, 'delivery', f'Quote {n}'), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_review(n, label, 'delivery', f'Quote {n}'), 'acme', 'Acme', workspace=None), workspace=None)
         old = {**_review(5, 'positive', 'billing', 'Old quote'), 'date': _ago(40)}
-        store_item(radar, 'acme', radar_item(old, 'acme', 'Acme'))
+        store_item(radar, 'acme', radar_item(old, 'acme', 'Acme', workspace=None), workspace=None)
         _release(radar, 'acme', 'Acme', 'Dark mode', 10)
         _release(radar, 'acme', 'Acme', 'Offline sync', 3, ORTHOGONAL)
         _release(radar, 'globex', 'Globex', 'Secret launch', 1)

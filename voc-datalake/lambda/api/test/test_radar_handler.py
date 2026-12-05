@@ -56,7 +56,7 @@ def tables():
             ('positive', 'delivery', 'Arrived early'),
             ('negative', 'billing', 'Charged twice'),
         ]):
-            store_item(radar, 'acme', radar_item(_review(n, label, category, quote), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_review(n, label, category, quote), 'acme', 'Acme', workspace=None), workspace=None)
         for label, count in (('positive', 1), ('negative', 3)):
             aggregates.put_item(Item={'pk': f'METRIC#category_sentiment#delivery#{label}', 'sk': _today(), 'count': count})
         yield radar, aggregates
@@ -103,7 +103,7 @@ def test_brand_detail_has_trend_and_redacted_love_and_hate(tables, lambda_contex
 def test_the_same_quote_appears_once_per_theme(tables, lambda_context):
     # Regression: a repost / second import of the same text listed the quote twice under one theme.
     radar, _ = tables
-    store_item(radar, 'acme', radar_item(_review(9, 'positive', 'delivery', 'Arrived early'), 'acme', 'Acme'))
+    store_item(radar, 'acme', radar_item(_review(9, 'positive', 'delivery', 'Arrived early'), 'acme', 'Acme', workspace=None), workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme', query={'days': '30'})
     [delivery] = [t for t in body['love'] if t['category'] == 'delivery']
     assert delivery['count'] == 3
@@ -119,7 +119,7 @@ def test_compare_puts_us_against_them_per_category(tables, lambda_context):
     radar, _ = tables
     # Ten of their reviews in a category is enough for a verdict (MIN_COMPARE_REVIEWS).
     for n in range(10, 18):
-        store_item(radar, 'acme', radar_item(_review(n, 'positive', 'delivery', f'Quick {n}'), 'acme', 'Acme'))
+        store_item(radar, 'acme', radar_item(_review(n, 'positive', 'delivery', f'Quick {n}'), 'acme', 'Acme', workspace=None), workspace=None)
     status, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/compare')
     assert status == 200
     delivery = next(row for row in body['categories'] if row['category'] == 'delivery')
@@ -214,7 +214,7 @@ def test_the_cached_overview_follows_new_radar_reviews(tables, lambda_context):
     from shared.data_version import bump_radar_version
     radar, _ = tables
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 3
-    store_item(radar, 'acme', radar_item(_review(9, 'negative', 'billing', 'Again'), 'acme', 'Acme'))
+    store_item(radar, 'acme', radar_item(_review(9, 'negative', 'billing', 'Again'), 'acme', 'Acme', workspace=None), workspace=None)
     # Unbumped, the memo still answers 3: the processor's per-batch bump is what moves it.
     assert _call(tables, lambda_context, 'GET', '/radar')[1]['brands'][0]['total'] == 3
     bump_radar_version(radar)

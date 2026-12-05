@@ -54,7 +54,7 @@ def test_the_read_budget_ends_a_sparse_page_with_a_cursor_to_go_on():
         table = radar_pk_sk_table('radar')
         for n in range(5):
             item = {'feedback_id': f'f{n}', 'date': f'2026-04-0{n + 1}', 'sentiment_label': 'neutral'}
-            store_item(table, 'acme', radar_item(item, 'acme', 'Acme'))
+            store_item(table, 'acme', radar_item(item, 'acme', 'Acme', workspace=None), workspace=None)
         with patch.object(radar_reviews, 'MAX_READ', 3), patch.object(radar_reviews, 'QUERY_PAGE', 2):
             found, cursor = list_reviews(table, 'acme', admits=lambda _item: False, start=START, end=END, limit=10,
                                          workspace=None)
@@ -112,7 +112,7 @@ def test_the_same_review_imported_twice_is_listed_once():
         table.put_item(Item=_legacy('old', 'Support took  four days', '2026-10-16T00:00:00Z'))
         item = {'feedback_id': 'new', 'date': '2026-10-18', 'source_created_at': '2026-10-16T00:00:00Z',
                 'original_text': 'support took four days', 'sentiment_label': 'negative'}
-        store_item(table, 'example-air', radar_item(item, 'example-air', 'Example Air'))
+        store_item(table, 'example-air', radar_item(item, 'example-air', 'Example Air', workspace=None), workspace=None)
         found, cursor = list_reviews(table, 'example-air', admits=lambda _item: True, start=OCT[0], end=OCT[1],
                                      limit=10, workspace=None)
     assert ([r['feedback_id'] for r in found], cursor) == (['old'], None)
@@ -149,7 +149,7 @@ def _imported_twice(table) -> None:
         table.put_item(Item=_legacy(f'old-{fid}', f'Review {fid}', f'{day}T09:00:00Z'))
         item = {'feedback_id': f'new-{fid}', 'date': '2026-10-18', 'source_created_at': f'{day}T09:00:00Z',
                 'original_text': f'Review {fid}', 'sentiment_label': 'negative'}
-        store_item(table, 'example-air', radar_item(item, 'example-air', 'Example Air'))
+        store_item(table, 'example-air', radar_item(item, 'example-air', 'Example Air', workspace=None), workspace=None)
 
 
 @pytest.mark.parametrize(('day', 'expected'), [

@@ -41,7 +41,7 @@ def _stored(n: int, ago: int, label: str, category: str, subcategory: str | None
 def seeded():
     with radar_tables() as (radar, aggregates):
         for n, row in enumerate(SEED):
-            store_item(radar, 'acme', radar_item(_stored(n, *row), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_stored(n, *row), 'acme', 'Acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 

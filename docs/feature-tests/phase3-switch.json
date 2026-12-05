@@ -22432,6 +22432,73 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.336.00",
+      "aliases": [
+        "7.336.0"
+      ],
+      "title": "A workspace's review of one of its own Radar brands is stored in its own Radar (Radar's brand claims in a workspace, R1; no production behaviour change): no producer in a workspace may stamp a Radar…",
+      "source": {
+        "changelog": "7.336.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_workspace_review_of_its_own_brand_is_stored_in_its_own_radar",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450b960d789394629991d6623f598836dee3ab70dbc4cef453ac161c6835cb20",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_brand_key_the_workspace_does_not_hold_is_an_unknown_key_and_nothing_is_written[bramble-brand]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450b960d789394629991d6623f598836dee3ab70dbc4cef453ac161c6835cb20",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_every_partition_a_workspace_review_writes_is_named_in_its_owner_list_first",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450b960d789394629991d6623f598836dee3ab70dbc4cef453ac161c6835cb20",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_a_batch_bumps_the_workspaces_own_radar_version_only",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "450b960d789394629991d6623f598836dee3ab70dbc4cef453ac161c6835cb20",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_the_switch_off_refuses_a_stamped_workspace_message_and_stores_nothing",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61a0c80451a327e1fe50463be5320f01ce8e13129a20d68bb807aa80dc257af6",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

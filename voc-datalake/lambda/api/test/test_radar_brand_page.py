@@ -19,7 +19,7 @@ from shared.radar_store import radar_item, store_item
 def page_tables():
     with radar_tables() as (radar, aggregates):
         for n, (label, category) in enumerate([('positive', 'delivery'), ('negative', 'billing')]):
-            store_item(radar, 'acme', radar_item(_review(n, label, category, f'Quote {n}'), 'acme', 'Acme'))
+            store_item(radar, 'acme', radar_item(_review(n, label, category, f'Quote {n}'), 'acme', 'Acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 

@@ -24,7 +24,7 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from jobs.workspace_delete.test.families import FAMILIES
-from shared import agents_store, workflow_schema
+from shared import agents_store, radar_store, workflow_schema
 from shared.adoption import rollup_partition
 from shared.company_context import my_context_key, put_my_context
 from shared.conversations import conversant_key, conversation_partition
@@ -422,7 +422,25 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'brand_state_key': lambda w: _radar(w, 'RADARSCAN#fam', 'STATE'),
     'RADAR_OWNED': lambda w: _put(w, 'radar', owned_row(SCOPE, SCOPE.key('RELEASE#fam-gone'))),
     'scan_key': lambda w: _put(w, 'radar', {**scan_key('LAST', workspace=SCOPE), 'status': 'completed'}),
+    # A workspace review the processor's own writer stored (shared/radar_store.py, R1): its month, marker, counters.
+    'radar_item': lambda w: _stored_review(w, 'item'),
+    '_scoped_marker': lambda w: _stored_review(w, 'marker'),
+    '_transaction': lambda w: _stored_review(w, 'counter'),
 }
+
+
+def _stored_review(world: World, part: str) -> Probe:
+    """One workspace review stored by ``radar_store.store_item`` (its owner-list rows with it; storing it again is a
+    no-op), and where its ``part`` is."""
+    review = {'feedback_id': 'fam-radar-1', 'date': '2026-11-20', 'source_created_at': '2026-11-20',
+              'category': 'delivery', 'sentiment_label': 'negative'}
+    stored = radar_store.radar_item(review, 'fam', 'Fam', workspace=SCOPE)
+    radar_store.store_item(world.radar, 'fam', stored, workspace=SCOPE)
+    keys = {'item': {'pk': stored['pk'], 'sk': stored['sk']},
+            'marker': {'pk': scoped_pk(SCOPE, 'RADARID#fam'), 'sk': 'fam-radar-1'},
+            'counter': {'pk': scoped_pk(SCOPE, radar_store.counter_pk('fam', 'daily_category#delivery')),
+                        'sk': '2026-11-20'}}
+    return Probe('radar', keys[part])
 
 
 def _radar(world: World, partition: str, sort_key: str) -> Probe:

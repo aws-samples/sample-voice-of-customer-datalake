@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 from moto import mock_aws
 
-from shared import radar_counts, radar_store
+from shared import radar_counts
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.metric_keys import SENTIMENT_PREFIX
 from shared.radar_all import all_brands_view
@@ -33,19 +33,8 @@ def _review(n: int, text: str, sentiment: str = 'positive') -> dict:
 
 
 def _store(table, workspace: WorkspaceScope | None, item: dict) -> None:
-    """``store_item``'s rows, written in ``workspace``'s partitions (what the processor's cut-over will write)."""
-    stored = radar_item(item, 'acme', 'Acme')
-    if workspace is None:
-        store_item(table, 'acme', stored)
-        return
-    actions = radar_store._transaction(table.name, 'acme', stored)
-    for action in actions:
-        body = action.get('Put') or action['Update']
-        row = body.get('Item') or body['Key']
-        row['pk'] = scoped_pk(workspace, row['pk'])
-        if 'item_pk' in row:
-            row['item_pk'] = scoped_pk(workspace, row['item_pk'])
-    table.meta.client.transact_write_items(TransactItems=actions)
+    """A review stored in ``workspace``'s Radar (the deployment's without one) by the processor's own writer."""
+    store_item(table, 'acme', radar_item(item, 'acme', 'Acme', workspace=workspace), workspace=workspace)
 
 
 @pytest.fixture

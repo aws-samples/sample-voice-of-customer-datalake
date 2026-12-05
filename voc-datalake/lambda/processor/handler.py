@@ -16,9 +16,12 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   that classify it, the dimensions, and the source profile whose PII policy, raw-copy policy, defaults and tags
   apply (a workspace that saved none of a kind gets the built-in defaults, never the deployment's rows). A message
   stamped with a Radar brand (``radar_brand_key``) is refused (the record fails, and after its retries the queue's
-  DLQ holds it): a workspace's Radar takes no reviews yet (phase 3), and a workspace's review is never written to the
-  deployment's voc-radar. A deployment source profile's ``radar_brand`` claims no workspace message: that is the
-  deployment's Radar setting, so such a message is stored as the workspace's own feedback.
+  DLQ holds it) while ``WORKSPACE_RADAR_REVIEWS`` is off, as in every deployment until retention reaches a
+  workspace's Radar reviews (R2); with it on, it goes to the workspace's own Radar when the key is one of its own
+  effective brands (shared/radar_store.py, under ``WS#{ws}#RADAR…``), never to the deployment's voc-radar, and a key it
+  does not hold (another workspace's, the deployment's or none) fails the record as an unknown brand. A deployment
+  source profile's ``radar_brand`` claims no workspace message: that is the deployment's Radar setting, so such a
+  message is stored as the workspace's own feedback.
 * A message that names none is stored deployment-wide exactly as before (``SOURCE#{source}``, ``LOGS#…``), with
   ``gsi4pk`` ``FEEDBACK#{id}`` and ``gsi5pk`` ``CHANNEL#{channel}`` for the two re-keyed indexes.
 * A message whose ``workspace_id`` is there but is not a workspace id is rejected like any invalid message
@@ -1073,83 +1076,89 @@ class RadarTableUnavailableError(Exception):
     """
 
 
+#: Whether a workspace's Radar takes its own brands' reviews (Radar's brand claims, R1). False until the release that
+#: lets retention and erasure reach them (R2) turns it on, before the producers may stamp one (R3): until then a
+#: workspace's stamped message is refused here whatever reaches the queue (a redrive, a producer the save checks
+#: missed), so no Radar review is stored where no erasure reaches. Tests turn it on to prove the path is ready.
+WORKSPACE_RADAR_REVIEWS: bool = False
+
+
 class WorkspaceRadarRefusedError(Exception):
-    """A workspace's message stamped with a Radar brand (``radar_brand_key``); the record fails (SQS → DLQ after
-    its retries).
-
-    a workspace's Radar takes no reviews yet (docs/multi-workspace.md, phase 3): storing the review in the
-    deployment's voc-radar would put a workspace's data where every workspace's Radar reads, and storing
-    it as the workspace's own feedback would count the brand its scraper or connector tracks as its own. A
-    message claimed only by a deployment source profile's ``radar_brand`` is not refused: it is stored as the
-    workspace's own feedback (the profile is the deployment's Radar setting).
-    """
+    """A workspace's message stamped with a Radar brand (``radar_brand_key``) while ``WORKSPACE_RADAR_REVIEWS`` is off;
+    the record fails (SQS → DLQ after its retries), stored nowhere: neither in the deployment's voc-radar nor as the
+    workspace's own feedback (which would count the brand its scraper or connector tracks as its own)."""
 
 
-def radar_brand_for(raw_record: dict) -> str | None:
-    """The tracked brand's label when the record belongs to Radar, else None.
+def radar_brand_for(raw_record: dict, scope: WorkspaceScope | None) -> str | None:
+    """The tracked brand's label when the record belongs to ``scope``'s Radar (the deployment's without one), else
+    None.
 
     A record stamped with ``radar_brand_key`` (its scraper / connector / upload names a
-    Radar brand) resolves the key through the brand list (``shared.radar_routing``); an
-    unknown key or an unreadable list RAISES, so SQS retries and then dead-letters it.
-    Otherwise the legacy path: the record's source profile names the brand.
+    Radar brand) resolves the key through ``scope``'s own effective brands, its brand list and its own source
+    profiles (``shared.radar_routing``); a key ``scope`` does not hold (another workspace's, the deployment's for a
+    workspace, or one that exists nowhere: the same unknown key) or an unreadable list RAISES, so SQS retries and
+    then dead-letters it, nothing written. Otherwise, for the deployment, the legacy path: the record's source
+    profile names the brand; a workspace's unstamped record is its own feedback (a workspace profile's brand claims
+    nothing yet).
 
-    FAILS CLOSED: with the source profiles unreadable, no record is stored at
+    FAILS CLOSED: with ``scope``'s source profiles unreadable, no record is stored at
     all (``SourceProfilesUnavailable``, SQS retries), because "not a Radar
     source" cannot be proven and a guess would put another brand's review in
     our own numbers.
     """
-    # The deployment's profiles: only a message that names no workspace reaches Radar (``_radar_result``).
-    profiles: list[Any] = source_settings().profiles
-    if _sources_failed(None):
-        raise SourceProfilesUnavailable
     key = raw_record.get('radar_brand_key')
+    if scope is not None and not key:
+        return None
+    profiles: list[Any] = source_settings(scope).profiles
+    if _sources_failed(scope):
+        raise SourceProfilesUnavailable
     if key:
         if radar_table is None:
             raise RadarTableUnavailableError('RADAR_TABLE is not configured for a Radar brand')
-        return radar_brand_labels.label(radar_table, profiles, str(key), workspace=None)   # (the deployment's ingest)
+        return radar_brand_labels.label(radar_table, profiles, str(key), workspace=scope)
     # The Radar brand only: no PII is read here, so the stored default is not needed.
     brand = profile_for(profiles, raw_record.get('source_platform', 'unknown'), default_pii=None).get('radar_brand')
     return brand if isinstance(brand, str) and brand else None
 
 
-def process_radar_record(raw_record: dict, brand_label: str) -> dict:
-    """Enrich a Radar source's review exactly like ours and store it in voc-radar only."""
+def process_radar_record(raw_record: dict, brand_label: str, scope: WorkspaceScope | None) -> dict:
+    """Enrich a Radar source's review exactly like ours and store it in ``scope``'s Radar (voc-radar, the
+    workspace's keys with one) only."""
     if radar_table is None:
         raise RadarTableUnavailableError('RADAR_TABLE is not configured for a Radar source')
     brand = brand_key(brand_label)
     feedback_id = feedback_id_of(raw_record)
-    stored = not radar_store.is_stored(radar_table, brand, feedback_id) and radar_store.store_item(
-        radar_table, brand, radar_store.radar_item(build_feedback_item(raw_record, feedback_id, datetime.now(UTC)),
-                                                   brand, brand_label))
+    stored = not radar_store.is_stored(radar_table, brand, feedback_id, workspace=scope) and radar_store.store_item(
+        radar_table, brand, radar_store.radar_item(
+            # Enriched as the scope's own feedback is: its categories, dimensions, source profile (PII, tags) and an
+            # inline raw copy under its own prefix; radar_item drops the feedback indexes and re-keys it for Radar.
+            build_feedback_item(raw_record, feedback_id, datetime.now(UTC), scope),
+            brand, brand_label, workspace=scope), workspace=scope)
     if not stored:
         count_metric("RadarDuplicatesSkipped")
         return {"status": "skipped", "reason": "duplicate", "radar": True}
     count_metric("RadarFeedbackProcessed")
-    radar_changed.mark()
+    radar_changed.mark(scope)   # (the workspace's own Radar version, or the deployment's)
     return {"status": "success", "feedback_id": feedback_id, "radar": True}
 
 
 def _radar_result(raw_record: dict, scope: WorkspaceScope | None) -> dict | None:
-    """The record's Radar outcome when Radar claims it, else None (it goes to voc-feedback).
+    """The record's Radar outcome when ``scope``'s Radar claims it, else None (it goes to voc-feedback).
 
-    a workspace's Radar takes no reviews yet (phase 3), so a workspace's record is never claimed by it:
-
-    * one that carries its own stamp (``radar_brand_key``: its scraper, connector or page named a Radar brand)
-      raises ``WorkspaceRadarRefusedError`` (counted): never written to the deployment's voc-radar, nor as the
-      workspace's own feedback. The operator APIs refuse saving such a config in a workspace, so none should come;
-    * one without a stamp is the workspace's own feedback, whatever the deployment's source profiles say: a
-      profile's ``radar_brand`` is the deployment's Radar setting, not the workspace's (its source_platform may
-      also be a scraper name or a page's source id another workspace shares), so it claims no workspace's record.
+    A workspace's record is claimed only by its own stamp (``radar_brand_key``: its scraper, connector, page or
+    upload named one of its own brands), never by the deployment's source profiles: a profile's ``radar_brand`` is
+    the deployment's Radar setting, not the workspace's (its source_platform may also be a scraper name or a page's
+    source id another workspace shares). With ``WORKSPACE_RADAR_REVIEWS`` on, the review goes to the workspace's own
+    Radar and a key the workspace does not hold is refused as one that exists nowhere (``radar_brand_for``); off (in
+    every deployment until R2), a stamped workspace message raises ``WorkspaceRadarRefusedError`` (counted).
     """
-    if scope is not None:
-        if raw_record.get('radar_brand_key'):
-            count_metric("WorkspaceRadarRefused")
-            raise WorkspaceRadarRefusedError("a workspace's Radar takes no reviews yet")
-        return None
-    radar_brand = radar_brand_for(raw_record)
+    if scope is not None and raw_record.get('radar_brand_key') and not WORKSPACE_RADAR_REVIEWS:
+        count_metric("WorkspaceRadarRefused")
+        raise WorkspaceRadarRefusedError("a workspace's Radar takes no reviews until retention reaches them")
+    radar_brand = radar_brand_for(raw_record, scope)
     if not radar_brand:
         return None
-    return process_radar_record(raw_record, radar_brand)
+    return process_radar_record(raw_record, radar_brand, scope)
 
 
 def _after_lost_put(raw_record: dict, processed_item: dict, scope: WorkspaceScope | None = None) -> dict:

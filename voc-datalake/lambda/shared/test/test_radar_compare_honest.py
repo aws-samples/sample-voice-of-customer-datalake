@@ -18,7 +18,7 @@ def _review(table, n, label, category, quote='', subcategory=None):
     review = {'feedback_id': f'f{n}', 'date': DAY.isoformat(), 'category': category, 'subcategory': subcategory,
               'sentiment_label': label, 'sentiment_score': Decimal('0.5'), 'direct_customer_quote': quote,
               'source_platform': 'globex_reviews'}
-    store_item(table, 'globex', radar_item(review, 'globex', 'Globex'))
+    store_item(table, 'globex', radar_item(review, 'globex', 'Globex', workspace=None), workspace=None)
 
 
 @pytest.fixture

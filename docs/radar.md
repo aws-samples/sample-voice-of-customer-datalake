@@ -44,7 +44,11 @@ Not yet in a workspace:
 - **Exa.** A workspace keeps no Exa key: the key routes answer 409 inside one, and its scans use web search and the
   brands' feeds. The deployment's key is set outside any workspace.
 - **Reviews.** A workspace's scrapers, app connectors, uploads and source profiles cannot name a Radar brand yet, so
-  its Radar has no other brands' reviews: its news scan and releases only.
+  its Radar has no other brands' reviews: its news scan and releases only. The processor is ready for them (7.336.00),
+  behind a switch that stays off until retention and erasure reach them: then a workspace's message stamped with one
+  of its own brands is stored in its own Radar (`WS#{ws}#RADAR…`, each partition named in its owner list, so the
+  workspace's delete removes it), and a brand it does not hold, another workspace's included, is an unknown brand
+  (retried, then dead-lettered).
 
 ## How Radar data stays out of your numbers
 

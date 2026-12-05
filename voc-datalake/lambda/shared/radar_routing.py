@@ -13,7 +13,7 @@ before it is refused, so a brand added a moment ago is not dead-lettered.
 
 Each workspace's list is its own (``label``'s ``workspace``, keyword-only since 7.305.00;
 shared/radar_keys.py), cached apart from the deployment's and from every other workspace's. The
-processor names the deployment (``workspace=None``) until Radar's brand claims in a workspace (R1).
+processor passes a workspace message's scope (since 7.336.00, behind its ``WORKSPACE_RADAR_REVIEWS``).
 """
 
 from __future__ import annotations

@@ -219,7 +219,8 @@ class ResolvedRoutes:
 
     def refuse_radar_brand(self, radar_brand: object) -> None:
         """400 (``RADAR_NOT_IN_WORKSPACES``) for a non-empty Radar brand saved in a workspace: the processor would
-        refuse every message it stamps (``WorkspaceRadarRefusedError``, then the DLQ), so the save is refused."""
+        refuse every message it stamps (``WorkspaceRadarRefusedError``, then the DLQ; ``WORKSPACE_RADAR_REVIEWS`` is
+        off until R2), so the save is refused."""
         if self.context() is not None and radar_brand:
             raise ValidationError(RADAR_NOT_IN_WORKSPACES)
 

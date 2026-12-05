@@ -133,9 +133,9 @@ FIRST_IDS: Final = 10
 #: The preconditions this part cannot check, each refusing until the slice that builds it removes it (the tests hold
 #: each to what shows it unbuilt): (precondition, name, why).
 DECLARED: Final = (
-    (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (Radar\'s '
-                         "reviews' write path until R1, the engineering agents' until 3g3-c); S1c's readers are "
-                         'guarded since 7.305.00')),
+    (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
+                         "agents' until 3g3-c; Radar's reviews have theirs since R1); S1c's readers are guarded since "
+                         '7.305.00')),
     (3, 's12a', "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)"),
     (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
                                     'with an execution id), so one running cannot be seen: the ingestor records its '

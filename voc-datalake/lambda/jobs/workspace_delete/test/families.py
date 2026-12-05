@@ -116,6 +116,9 @@ FAMILIES: Final = {
     # names its partitions there first), deleted by the radar sweep, the list last.
     'scoped_key': 'radar', 'daily_rows': 'radar', 'item_partitions': 'radar', 'RADAR_OWNED': 'radar',
     'brand_state_key': 'radar', 'release_pk': 'radar', 'scan_key': 'radar',
+    # A workspace review's month, marker and counters (shared/radar_store.py, since R1): each named in the owner list
+    # before the review is written (`_name_partitions`), so the radar sweep reaches them.
+    'radar_item': 'radar', '_scoped_marker': 'radar', '_transaction': 'radar',
 }
 #: The most ``GAP: `` entries there may be: lower it when a gap closes, never raise it.
 MAX_GAPS: Final = 0

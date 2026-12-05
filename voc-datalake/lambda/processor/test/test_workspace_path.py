@@ -227,7 +227,9 @@ class TestLogRows:
 
 class TestRadar:
     def test_a_stamped_workspace_message_is_refused_and_stored_nowhere(self):
-        """Its own config named a Radar brand (``radar_brand_key``): a workspace's Radar takes no reviews yet."""
+        """Its own config named a Radar brand (``radar_brand_key``): with ``WORKSPACE_RADAR_REVIEWS`` off (every
+        deployment until R2) a workspace's Radar takes no reviews (processor/test/test_radar_workspace.py proves the
+        path with it on)."""
         radar = MagicMock()
         with world_with_logs() as (feedback, llm, _aggregates), ExitStack() as stack:
             stack.enter_context(patch.object(handler, 'radar_table', radar))
@@ -245,16 +247,16 @@ class TestRadar:
         """The deployment's source profile naming a Radar brand is the deployment's Radar setting: it claims no
         workspace's message, which is stored as the workspace's feedback, nothing written to voc-radar."""
         radar = MagicMock()
+        deployment = SourceSettings([{'id': 'webscraper', 'pii': 'allow', 'radar_brand': 'Example Rival'}], None)
         with world_with_logs() as (feedback, _llm, _aggregates), ExitStack() as stack:
             stack.enter_context(patch.object(handler, 'radar_table', radar))
-            profile = stack.enter_context(patch.object(handler, 'radar_brand_for', return_value='Example Rival'))
+            stack.enter_context(patch.dict(handler._settings_cache, {'sources': (float('inf'), deployment)}))
             result = issues.deliver(review(workspace_id=WS))
             (item,) = _items(feedback)
 
         assert result['status'] == 'success'
         assert item['pk'] == f'WS#{WS}#SOURCE#webscraper'
         assert radar.method_calls == []
-        profile.assert_not_called()
 
     def test_deployment_wide_the_profile_still_claims_the_message(self):
         with world_with_logs() as (feedback, _llm, _aggregates), ExitStack() as stack:

@@ -27,7 +27,7 @@ def _detail_review(feedback_id='i1', category='billing'):
 def tables():
     with radar_tables() as (radar, aggregates):
         radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': LISTED, 'updated_at': 'then', 'updated_by': 'ada'})
-        store_item(radar, 'initech', radar_item(_detail_review(), 'initech', 'Initech'))
+        store_item(radar, 'initech', radar_item(_detail_review(), 'initech', 'Initech', workspace=None), workspace=None)
         yield radar, aggregates
 
 
@@ -147,7 +147,7 @@ class TestSingleReview:
     def test_a_hidden_brand_hides_its_reviews(self, tables, lambda_context):
         radar, _ = tables
         store_item(radar, 'globex', radar_item({**_detail_review('g1'), 'source_platform': 'secret_rival'},
-                                               'globex', 'Globex'))
+                                               'globex', 'Globex', workspace=None), workspace=None)
         path = '/radar/brands/globex/reviews/g1'
         assert _call(tables, lambda_context, 'GET', path)[0] == 404
         assert _call(tables, lambda_context, 'GET', path, claims=ADMIN)[0] == 200

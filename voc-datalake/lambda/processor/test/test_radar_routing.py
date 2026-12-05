@@ -54,7 +54,7 @@ def test_a_radar_review_lands_in_voc_radar_and_never_touches_voc_feedback(radar_
     assert result['status'] == 'success'
     assert result['radar'] is True
     assert feedback.method_calls == []
-    assert is_stored(table, 'acme-corp', result['feedback_id'])
+    assert is_stored(table, 'acme-corp', result['feedback_id'], workspace=None)
 
 
 def test_the_stored_review_keeps_its_enrichment_and_drops_the_feedback_indexes(radar_table):
@@ -144,7 +144,7 @@ def test_a_stamped_review_goes_to_its_listed_brand(radar_table):
     _list_brands(table, 'Initech')
     result = handler.record_handler(_sqs(_stamped('initech')))
     assert (result['status'], result['radar']) == ('success', True)
-    assert is_stored(table, 'initech', result['feedback_id'])
+    assert is_stored(table, 'initech', result['feedback_id'], workspace=None)
     assert feedback.method_calls == []
 
 
@@ -155,7 +155,7 @@ def test_a_stamped_key_of_a_legacy_profile_brand_stays_valid(radar_table):
         float('inf'), SourceSettings([PROFILE, {'id': 'radar_example_air', 'radar_brand': 'Example Air'}], None))
     _list_brands(table)
     result = handler.record_handler(_sqs(_stamped('example-air')))
-    assert is_stored(table, 'example-air', result['feedback_id'])
+    assert is_stored(table, 'example-air', result['feedback_id'], workspace=None)
 
 
 def test_an_unknown_brand_key_fails_closed(radar_table):
@@ -175,7 +175,7 @@ def test_a_brand_listed_after_the_cache_was_filled_is_found_on_a_fresh_read(rada
     table.put_item(Item={'pk': 'SETTINGS#radar', 'sk': 'brands', 'brands': [
         {'label': 'Initech', 'domains': []}, {'label': 'Hooli', 'domains': []}]})
     result = handler.record_handler(_sqs(_stamped('hooli', record_id='s2')))
-    assert is_stored(table, 'hooli', result['feedback_id'])
+    assert is_stored(table, 'hooli', result['feedback_id'], workspace=None)
 
 
 def test_an_unreadable_brand_list_fails_closed(radar_table):

@@ -28,7 +28,7 @@ def imported_twice():
     with radar_tables() as (radar, aggregates):
         for copy in ('a', 'b'):
             for n, text in enumerate(TEXTS):
-                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', 'Acme'))
+                store_item(radar, 'acme', radar_item(_review(f'{copy}{n}', text, 'negative'), 'acme', 'Acme', workspace=None), workspace=None)
         yield radar, aggregates
 
 
