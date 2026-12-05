@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.311.00] - 2026-12-05
+
+A fix, before the flip: a route that resolves its workspace without elevation (`request_workspace(...,
+elevate=False)`: since 7.300.00 every route behind the projects seam in a Lambda that also serves elevating routes,
+the settings API's company context, objectives and design system among them) could be served a non-member platform
+admin's elevated context that an elevating route of the same warm container had cached. That was in place of the one
+404 those routes promise, and its read audited no elevation. Unreachable today: the seam is off.
+
+### Fixed
+
+- **The membership cache never serves an elevated context to a route without elevation**
+  (`shared/workspace.py` `resolve_workspace`, a new `elevate` keyword, passed by `shared/request_workspace.py`). A
+  non-elevating resolve treats the caller as no platform admin, in the cache key as in the load, so it reads and fills
+  only the membership-only entry. The elevating routes are unchanged, and a membership cached without elevation never
+  withholds the live check from an elevating route.
+
+### Tests
+
+- `lambda/shared/test/test_request_workspace.py`
+  `test_an_elevation_cached_by_another_route_never_reaches_a_route_without_elevation` (new): red before the fix. It
+  warms the cache through an elevating route, then gets the one 404 as the same non-member platform admin through a
+  non-elevating one, with no live check.
+  `test_a_membership_cached_without_elevation_never_withholds_one_from_an_elevating_route` (new, red before the fix
+  too): a platform admin who is a viewer member, resolved first without elevation, still enters an elevating route
+  as the elevated admin (before, the viewer context cached under the elevated key was served to it, unchecked).
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a non-member never reads a workspace through another route's
+  cached elevation, and every platform admin's entry stays audited. 1-7 and D1-D7 untouched. **What it is not:** no
+  change to who may enter a workspace, to an elevating route, or to the deployment's requests.
+
 ## [7.310.00] - 2026-12-05
 
 3h-S12a, M0c's born row: a deployment born on workspaces starts with the platform's retention defaults present and

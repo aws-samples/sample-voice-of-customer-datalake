@@ -89,7 +89,8 @@ def request_workspace(event: dict, public_error: str, *, fresh: bool = False,
     try:
         return resolve_workspace(table, event,
                                  MembershipCache() if fresh else _MEMBERSHIPS,
-                                 confirm_platform_admin=confirm_live_platform_admin if elevate else _never)
+                                 confirm_platform_admin=confirm_live_platform_admin if elevate else _never,
+                                 elevate=elevate)
     except (ClientError, BotoCoreError) as exc:
         # A failed read, live check or entry audit row: the entry is refused, the AWS error stays in the log.
         logger.exception('Error resolving the workspace')

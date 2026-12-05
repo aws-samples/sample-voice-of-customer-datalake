@@ -98,7 +98,7 @@ def test_an_unconfigured_lambda_is_a_configuration_error(monkeypatch, variable):
     monkeypatch.setenv('WORKSPACES_TABLE', 'workspaces')
     monkeypatch.delenv(variable, raising=False)
     with patch('shared.request_workspace.resolve_workspace',
-               side_effect=lambda _table, event, _cache, confirm_platform_admin: confirm_platform_admin(event)), \
+               side_effect=lambda _table, event, _cache, confirm_platform_admin, **_: confirm_platform_admin(event)), \
             patch('shared.request_workspace.cached_table'), pytest.raises(ConfigurationError):
         rw.request_workspace(_event(), 'Failed')
 
@@ -138,6 +138,32 @@ def test_a_settings_admin_is_the_workspace_s_admin_or_without_one_the_deployment
     else:
         rw.require_settings_admin(event, context)
 
+
+
+@pytest.mark.usefixtures('table')
+def test_an_elevation_cached_by_another_route_never_reaches_a_route_without_elevation():
+    """One warm container serves both kinds of route: a non-member platform admin's elevated context, cached by an
+    ``elevate=True`` route, is never served to an ``elevate=False`` one (the one 404, as with a cold cache)."""
+    pat = _event(sub='sub-pat', groups='[admins, platform-admins]')
+    with patch('shared.platform_admin_gate.get_cognito_idp_client', return_value=live_cognito()):
+        assert rw.request_workspace(pat, 'Failed') is not None
+    with patch('shared.platform_admin_gate.get_cognito_idp_client') as cognito, pytest.raises(NotFoundError):
+        rw.request_workspace(pat, 'Failed', elevate=False)
+    cognito.assert_not_called()
+
+
+def test_a_membership_cached_without_elevation_never_withholds_one_from_an_elevating_route(table):
+    """The other order: a platform admin who is a viewer member, resolved without elevation first (their viewer
+    membership cached), still enters an ``elevate=True`` route as the elevated admin, checked live."""
+    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': 'viewer'})
+    pat = _event(sub='sub-pat', groups='[admins, platform-admins]')
+    unelevated = rw.request_workspace(pat, 'Failed', elevate=False)
+    assert unelevated is not None
+    assert (unelevated.role, unelevated.platform_admin) == ('viewer', False)
+    with patch('shared.platform_admin_gate.get_cognito_idp_client', return_value=live_cognito()):
+        context = rw.request_workspace(pat, 'Failed')
+    assert context is not None
+    assert (context.role, context.platform_admin, context.member_role) == ('admin', True, 'viewer')
 
 
 def test_without_elevation_a_platform_admin_who_is_not_a_member_gets_the_one_404(table):

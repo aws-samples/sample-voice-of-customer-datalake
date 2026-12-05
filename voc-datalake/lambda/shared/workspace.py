@@ -315,10 +315,13 @@ def member_subject(event: dict) -> str:
 
 
 def resolve_workspace(table: Any, event: dict, cache: MembershipCache, *,
-                      confirm_platform_admin: LivePlatformAdminCheck) -> WorkspaceContext:
+                      confirm_platform_admin: LivePlatformAdminCheck, elevate: bool = True) -> WorkspaceContext:
     """The workspace ``event``'s ``X-Workspace-Id`` names and the caller's role in it (see the module docstring).
 
     ``confirm_platform_admin`` runs only on a cache fill where the token's group would elevate the caller.
+    ``elevate=False``: the caller is resolved as no platform admin, whatever the token's group, in the cache key as
+    in the load, so a non-elevating route reads (and fills) only the membership entry and never the elevated one an
+    elevating route of the same container cached.
     """
     # Counted to no one until the workspace resolves (shared/usage_meter.py): a failed resolve leaves UNATTRIBUTED.
     usage_meter.attribute(usage_meter.UNATTRIBUTED)
@@ -328,7 +331,7 @@ def resolve_workspace(table: Any, event: dict, cache: MembershipCache, *,
     # Part of the cache key: a token that gained or lost the group is resolved again, not served the old answer. A
     # delegated caller is never a platform admin's candidate, whatever its claims carry: it acts as its person's
     # membership only (no entry audited in the person's name, no ``platform_admin`` context).
-    platform_admin = is_platform_admin(event) and not delegated
+    platform_admin = elevate and is_platform_admin(event) and not delegated
     context = cache.get(ws, sub, platform_admin)
     if context is None:
         context = _load(table, event, ws, platform_admin, confirm_platform_admin)
