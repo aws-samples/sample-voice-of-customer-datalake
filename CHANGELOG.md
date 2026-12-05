@@ -18,6 +18,29 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.356.01] - 2026-12-05
+
+Two mutation tests brought to 7.351.00 and 7.352.00 (tests only; no behaviour change). The targeted runs of those
+releases missed them, and the whole `lambda/api/test` folder found them.
+
+### Fixed
+
+- `lambda/api/test/test_projects_mutation_1266_2671.py` `test_the_fields_a_copy_never_inherits`: the list now names
+  `pin_form_id`, which 7.351.00 added to the fields a duplicate drops (a copy's row names no pin form).
+- `lambda/api/test/test_feedback_form_handler_mutation.py` `TestAPrototypePinIsStoredNotQueued`: its form is a pin
+  form's own id (`pf_` and 16 hex). Since 7.352.00 only such an id takes the pin path, and a forms route never mints
+  one. A stub voc-workspaces with no lookup row stands in for the lookup a `pf_` id's public routes now read, as a
+  deployment pin form has. Before, its id was no pin form's, so the class took the queue path; a `pf_` id would read
+  the configured voc-workspaces, so the stub stands in.
+
+### Upgrade notes
+
+- Nothing to do.
+
+### Tests
+
+- The whole `lambda/api/test` (15,048), `lambda/shared/test` and `lambda/jobs` (19,105) folders pass.
+
 ## [7.356.00] - 2026-12-05
 
 A workspace's prototypes are served on their own path (3h-S7's serving, of docs/multi-workspace.md's project plan).

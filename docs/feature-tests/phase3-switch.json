@@ -24518,6 +24518,50 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.356.01",
+      "aliases": [
+        "7.356.1"
+      ],
+      "title": "Two mutation tests brought to 7.314.00 and 7.315.00 (tests only; no behaviour change).",
+      "source": {
+        "changelog": "7.356.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_projects_mutation_1266_2671.py::test_the_fields_a_copy_never_inherits",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "99073fd07a75d3a3c3b17d0c00aae2ddccccd90b64a3f8ea3d030327b5bcddcf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feedback_form_handler_mutation.py::TestAPrototypePinIsStoredNotQueued::test_a_pin_is_saved_counted_and_logged_by_id",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e3ba249bb097e850d19b0e06644c594750f1d3e1f8a51763fed98b762a8e9be4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: the two mutation tests of 7.314.00's duplicate (a copy drops pin_form_id) and 7.315.00's pin submit (a pf_ id, its lookup read) brought to the code those releases landed; the rest is the CHANGELOG, the decision record, the version files and the baseline's template hashes. No production file changes.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

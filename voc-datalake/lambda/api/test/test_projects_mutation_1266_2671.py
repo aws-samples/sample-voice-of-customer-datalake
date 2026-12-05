@@ -1768,6 +1768,8 @@ def test_the_fields_a_copy_never_inherits():
         'pk', 'sk', 'gsi1pk', 'gsi1sk', 'document_id', 'title', 'base_title', 'version',
         'version_allocation_id', 'prototype_etag', 'prototype_version_id', 'prototype_url',
         'created_at', 'updated_at', 'job_id',
+        # 3h-S7 part 2c (7.351.00): a workspace version's own pin form id; a copy's row names none.
+        'pin_form_id',
     ])
     assert isinstance(projects._DUPLICATE_DROPPED_FIELDS, frozenset)
 

@@ -48,6 +48,8 @@ NO_TICKETS = CategoryScope(all=True, source_deny=frozenset({'support_tickets'}))
 _no_profiles = pytest.fixture(autouse=True)(no_source_profiles)
 
 FORM_ID = 'deadbeef'
+#: A prototype pin form's id (shared/prototype_pins.py ``pin_form_id``'s shape).
+PIN_FORM_ID = 'pf_00000000000000a1'
 QUEUE = 'https://sqs.us-east-1.amazonaws.com/123456789012/forms'
 #: A theme read without one: every field, its defaults (shared/form_theme.py ``with_defaults``; their values are
 #: pinned by shared/test/test_form_theme.py).
@@ -867,25 +869,35 @@ class TestALiveFormKeepsReadableText:
 
 @pytest.mark.usefixtures('metrics')
 class TestAPrototypePinIsStoredNotQueued:
-    FORM: ClassVar[dict] = {'form_id': FORM_ID, 'enabled': True, 'form_type': 'prototype_pin', 'brand_name': 'A'}
+    # A pin form's own id (pf_ and 16 hex): since 7.352.00 only such an id takes the pin path (a forms route never
+    # mints one), whatever the row's form_type says.
+    FORM: ClassVar[dict] = {'form_id': PIN_FORM_ID, 'enabled': True, 'form_type': 'prototype_pin', 'brand_name': 'A'}
     BODY: ClassVar[dict] = {'text': 'the button is off', 'pin': {}}
+
+    @pytest.fixture(autouse=True)
+    def no_lookup_row(self) -> Iterator[MagicMock]:
+        """voc-workspaces holds no lookup row for the id: a deployment pin form (a pf_ id's public routes read it)."""
+        lookups = MagicMock()
+        lookups.get_item.return_value = {}
+        with patch.object(h, 'get_workspaces_table', return_value=lookups):
+            yield lookups
 
     def test_a_pin_is_saved_counted_and_logged_by_id(self, table, sqs, logger, metrics,
                                                       api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': {**self.FORM, 'success_message': 'Pinned!'}}
-        response, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        response, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert response['statusCode'] == 200
         pin_id = table.put_item.call_args.kwargs['Item']['pin_id']
         assert payload == {'success': True, 'pin_id': pin_id, 'message': 'Pinned!'}
         metrics.add_metric.assert_called_once_with(name='PrototypePinSubmitted', unit='Count', value=1)
         logger.info.assert_called_once_with('Stored prototype pin',
-                                            extra={'form_id': FORM_ID, 'pin_id': pin_id, 'flagged': False})
+                                            extra={'form_id': PIN_FORM_ID, 'pin_id': pin_id, 'flagged': False})
         sqs.send_message.assert_not_called()
 
     @pytest.mark.usefixtures('sqs')
     def test_a_pin_form_without_a_message_thanks_the_tester(self, table, api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': dict(self.FORM)}
-        _, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        _, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert payload['message'] == 'Thanks — your pin was saved.'
 
     @pytest.mark.usefixtures('sqs')
@@ -893,10 +905,10 @@ class TestAPrototypePinIsStoredNotQueued:
                                                                    api_gateway_event, lambda_context):
         table.get_item.return_value = {'Item': dict(self.FORM)}
         table.put_item.side_effect = RuntimeError('the button is off')
-        response, payload = _submit(api_gateway_event, lambda_context, self.BODY)
+        response, payload = _submit(api_gateway_event, lambda_context, self.BODY, PIN_FORM_ID)
         assert response['statusCode'] == 500
         assert payload == {'success': False, 'error': 'Failed to save the pin. Please try again.'}
-        logger.exception.assert_called_once_with(f'Error storing pin for form {FORM_ID}: RuntimeError')
+        logger.exception.assert_called_once_with(f'Error storing pin for form {PIN_FORM_ID}: RuntimeError')
         metrics.add_metric.assert_not_called()
 
 
