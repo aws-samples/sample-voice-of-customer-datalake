@@ -43,9 +43,6 @@ import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
 
-/** A workspace inbox's claim of its address in voc-workspaces (lambda/shared/ws_repo.py INBOX_LOOKUP_PREFIX). */
-export const INBOX_CLAIM_PARTITION = 'INBOX#*';
-
 /**
  * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
  * deployment's and a workspace's (`WS#{ws}#…`): app reviews by app name, a review page by `target_{id}`, a web
@@ -500,10 +497,6 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
   ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
-  // A workspace inbox's address (E1, lambda/shared/workspace_routing.py claim_inbox / release_inbox): its claim
-  // INBOX#{local} / META in voc-workspaces, a conditional PutItem on turning it on and a conditional DeleteItem on
-  // turning it off, nothing else of the partition (no read, Query or Scan). Routing configuration, not customer data.
-  grantKeyScopedWrites(ctx.props.workspacesTable, settingsRole, ['PutItem', 'DeleteItem'], [INBOX_CLAIM_PARTITION]);
 
   const settingsProps: lambda.FunctionProps = {
     functionName: settingsFunctionName,

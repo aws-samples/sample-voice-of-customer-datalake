@@ -60,11 +60,10 @@ export const DELETE_AUDIT_PARTITION = 'AUDIT#workspace-deletes';
 /** Where every tombstone lives in voc-aggregates (shared/ws_repo.py TOMBSTONE_PARTITION_PREFIX). */
 export const TOMBSTONE_PARTITIONS = 'AUDIT#tombstone#*';
 /** The control-plane rows of a workspace the job deletes (shared/ws_repo.py WorkspaceControlRows): its own
- * partition, its members' inverse rows, its forms' lookup rows, its inbox's claim (INBOX#), its plugin rows and its
- * listing row. IAM pins only the partition, so USER#*, FORM#*, INBOX#*, PLUGIN#* and WORKSPACES reach other workspaces'
- * rows too: the code builds the sort
+ * partition, its members' inverse rows, its forms' lookup rows, its plugin rows and its listing row. IAM pins only the
+ * partition, so USER#*, FORM#*, PLUGIN#* and WORKSPACES reach other workspaces' rows too: the code builds the sort
  * key (`WS#{ws}`) or deletes only a row naming this workspace (`workspace_id`), tested. */
-export const CONTROL_ROW_DELETES = [WORKSPACE_CONTROL_PARTITION, 'FORM#*', 'INBOX#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES'];
+export const CONTROL_ROW_DELETES = [WORKSPACE_CONTROL_PARTITION, 'FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES'];
 /** The indexes the sweeps read (lambda/shared/indexes.py). */
 const FEEDBACK_BY_DATE_INDEX = 'gsi1-by-date';
 const AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type';

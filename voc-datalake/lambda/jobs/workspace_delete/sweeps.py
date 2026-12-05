@@ -44,7 +44,6 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
-from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.company_context import my_context_key
@@ -1158,13 +1157,6 @@ def _plugin_rows(ctx: Context) -> None:
     ctx.count('control_rows', len(plugins))
 
 
-def _inbox_claim(ctx: Context) -> None:
-    """The workspace inbox's claim of its slug (``INBOX#{slug}``), only one naming this workspace (none: done)."""
-    slug = str(ctx.job.get('slug') or '')
-    if slug:
-        _control_change(ctx, lambda: ctx.control.delete_inbox_claim(slug))
-
-
 def _meta(ctx: Context) -> None:
     ctx.control.delete_meta()
     ctx.count('control_rows')
@@ -1178,8 +1170,6 @@ _CONTROL_STAGES: Final[tuple[Callable[[Context], None], ...]] = (
     _meta,
     lambda ctx: _control_change(ctx, lambda: ctx.control.mark_slug_deleted(str(ctx.job.get('slug') or ''),
                                                                            ctx.now().isoformat())),
-    # (E1, last so a delete begun before it keeps its stage numbers) the inbox's claim of its slug, if it holds one
-    _inbox_claim,
 )
 
 
@@ -1222,7 +1212,7 @@ def _done_in_pages(_ctx: Context, _batch: Batch) -> int:
 #: (shared/adoption.py). The design system's (shared/company_context.py ``design_system_key``): its ``config`` row and
 #: its references' ``REF#`` rows share the one partition, so the partition sweep takes both.
 WORKSPACE_SETTINGS_KINDS: Final = ('adoption', 'app_feedback', 'brand', 'categories', 'company_context',
-                                   'design_system', 'dimensions', 'email_intake', 'resolved_problems', 'sources')
+                                   'design_system', 'dimensions', 'resolved_problems', 'sources')
 
 
 def _settings(ctx: Context) -> Iterator[str]:
@@ -1233,8 +1223,6 @@ def _settings(ctx: Context) -> Iterator[str]:
     shared/platform_costs.py: the daily rollup writes none for a workspace that is not active) and its leadership
     view's rollup items (``WS#{ws}#ADOPTION#ROLLUP``, shared/adoption.py, 7.70.00: the same)."""
     yield from (settings_key(ctx.scope.ws, kind)['pk'] for kind in WORKSPACE_SETTINGS_KINDS)
-    # (E1) the inbox's daily counters, beside its settings row
-    yield inbox.workspace_stats_key(ctx.scope.ws, '')['pk']
     yield cost_partition(ctx.scope)
     yield rollup_partition(ctx.scope)
 

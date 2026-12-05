@@ -194,15 +194,11 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // A workspace form's lookup row (routing configuration, not customer data; lambda/shared/workspace_routing.py
     // release_lookup, conditional on the row naming the workspace): removed with the form it routes to.
     'VocApiStack/FeedbackFormLambdaRole': { scope: ['FORM#*'], why: 'a deleted workspace form\'s FORM#{id} lookup row' },
-    // A workspace inbox's claim of its address (E1; routing configuration, not customer data;
-    // lambda/shared/workspace_routing.py release_inbox, conditional on the row naming the workspace): turned off.
-    'VocApiStack/SettingsLambdaRole': { scope: ['INBOX#*'], why: 'a workspace inbox\'s INBOX#{local} claim, turned off' },
     // A workspace's hard delete: its own partition (META last, only while deleting; MEMBER# and the rest), its
-    // members' USER# rows, its forms' FORM# rows, its inbox's INBOX# claim and the listing row only where they name
-    // it, its PLUGIN# rows; its
+    // members' USER# rows, its forms' FORM# rows and the listing row only where they name it, its PLUGIN# rows; its
     // AUDIT#WS# trail and slug guard stay (shared/ws_repo.py WorkspaceControlRows builds each key, tested).
     [DELETE_ROLE]: {
-      scope: ['FORM#*', 'INBOX#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES', `WS#${ONE_WORKSPACE}`],
+      scope: ['FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES', `WS#${ONE_WORKSPACE}`],
       why: 'a workspace\'s hard delete (decision 17): its control-plane rows, never its audit trail',
     },
     // A trial workspace's end (7.71.00, lib/stacks/trial-expiry.ts): it deletes nothing but this; a plugin's disable IS
@@ -228,7 +224,7 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   'VocApiStack/WorkspacesLambdaRole': ['AUDIT#WS#*', 'AUDIT#workspace-deletes', 'PLUGIN#*', 'SLUG#*', 'USER#*',
     'WORKSPACES', 'WS#*', `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
   // The hard delete itself: its job row, its completed audit row, the slug guard's deleted_at, the control rows.
-  [DELETE_ROLE]: ['AUDIT#workspace-deletes', 'FORM#*', 'INBOX#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES',
+  [DELETE_ROLE]: ['AUDIT#workspace-deletes', 'FORM#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES',
     `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
   'VocApiStack/UsersLambdaRole': ['AUDIT#WS#*', 'USER#*', 'WS#*'],
   // With the hard delete on, the feedback processor counts the messages it drops for a deleting workspace on that
@@ -244,8 +240,6 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // The feedback forms (7.06.00): a workspace form's lookup row (put on create, deleted with the form); its entry and
   // form_deleted audit rows go through the workspace-resolution policy above.
   'VocApiStack/FeedbackFormLambdaRole': ['FORM#*'],
-  // A workspace inbox's address (E1): its INBOX#{local} claim, put on turning it on and deleted on turning it off.
-  'VocApiStack/SettingsLambdaRole': ['INBOX#*'],
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
   // row (attribute-limited), and a paused plugin's PLUGIN# row (its existing disable).
   [TRIAL_EXPIRY_ROLE]: ['AUDIT#WS#*', 'PLUGIN#*', 'WORKSPACES', 'WS#*'],

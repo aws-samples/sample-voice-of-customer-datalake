@@ -19859,20 +19859,20 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_request_workspace.py::test_an_elevation_cached_by_another_route_never_reaches_a_route_without_elevation",
           "written_by": "voc-mp-i/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "af380d2a002586341fc5156e1d76987c1235917b4ecd6a208bafbd02c15a80e9",
-          "verdict": null,
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "d6cd77b40",
+          "digest": "a935c94d58c3fdfcd32147490b924280730d6c4cf6e48a54c312ed61572e05a7",
+          "verdict": "docs/test-verdicts/7.311.00/pytest-91cc760b2b75.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_request_workspace.py::test_a_membership_cached_without_elevation_never_withholds_one_from_an_elevating_route",
           "written_by": "voc-mp-i/author",
-          "accepted_by": null,
-          "accepted_at": null,
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "d6cd77b40",
           "digest": "a935c94d58c3fdfcd32147490b924280730d6c4cf6e48a54c312ed61572e05a7",
-          "verdict": null,
+          "verdict": "docs/test-verdicts/7.311.00/pytest-81db739fb251.md",
           "rejections": []
         }
       ],
@@ -19884,300 +19884,23 @@
       "aliases": [
         "7.312.0"
       ],
-      "title": "Phase 3's switch, email intake per workspace, part 1 (E1; plumbing behind the projects seam): the email inbox's settings in a workspace, with its own caps, counters and one address its admins turn on…",
+      "title": "No change to the product: the release number of voc-mp-b's E1 (the email inbox's settings per workspace), carried in the commit before this one and never pushed, then withdrawn whole for its author t…",
       "source": {
         "changelog": "7.312.00",
         "doc": null
       },
-      "kind": "plumbing",
+      "kind": "no-behaviour",
       "status": "done",
-      "unit": [
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_every_inbox_route_is_listed_and_waits_for_the_flip",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_route_not_listed_may_not_take_the_inboxs_scope",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_caps_save_writes_its_own_row_only",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_turning_the_address_on_claims_the_slug_and_off_releases_it",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_caps_save_that_leaves_the_address_out_keeps_it_as_it_was",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_row_that_cannot_be_written_after_the_claim_releases_it",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_the_claim_names_who_turned_the_address_on",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_own_pii_policy_and_dimensions_are_read",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_an_address_another_workspace_holds_is_refused_and_nothing_is_written",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_reserved_slug_is_refused",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_no_address_turns_on_while_the_inbox_is_not_deployed",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_address_enabled_must_be_a_boolean",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[put]",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_without_a_header_the_deployments_inbox_as_before",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_with_the_seam_off_a_header_is_the_deployments_inbox",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_the_reserved_local_parts_hold_the_deployments_aliases",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "03de7829488df53445cb92908b736726f4a5f759d0b51971551317f31722dcb5",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_the_claim_naming_this_workspace_is_released",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_a_claim_of_another_workspace_is_refused_and_kept",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_an_absent_claim_is_done",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_a_local_part_of_another_shape_is_refused_before_any_call[a#b]",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_the_claims_stage_is_the_last_control_stage",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_a_job_with_no_slug_releases_nothing",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_a_jobs_slug_is_released",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_inbox_claim_delete.py::test_the_inboxs_caps_and_counters_are_swept_with_the_settings",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "21918651fc8a31f7ef58294dfd8109ad34e5eba511c6561928458a92c7496e82",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "vitest",
-          "suite": "cdk",
-          "file": "voc-datalake/lib/stacks/settings-inbox-claim.test.ts",
-          "name": "SettingsLambdaRole claims a workspace inbox's address > puts and deletes INBOX#* only, in one statement",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "2e2ab89962ac4966c8491ed365dc107d220ee24ea8cb732573478cc5197f9f07",
-          "verdict": null,
-          "rejections": []
-        }
-      ],
+      "unit": [],
       "e2e": [],
-      "exemption": null,
-      "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "No change to the product: 7.312.00 is the number of voc-mp-b's E1, carried in the commit before and withdrawn whole for its author to redesign; the tree is 7.311.00's but the version fields, the baseline's hashes that follow them, this release's CHANGELOG section and the records.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "d6cd77b40"
+      }
     }
   ]
 }

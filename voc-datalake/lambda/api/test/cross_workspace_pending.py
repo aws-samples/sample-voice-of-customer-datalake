@@ -389,8 +389,7 @@ PHASE_3: dict[str, frozenset[str]] = {
     # deployment's for now. The company context, a person's objectives and the design system (``CONTEXT_ROUTES``, and
     # ``DESIGN_OBJECT_ROUTES``, refused by name in a workspace) take their scope from the projects seam, so they stay
     # here until the flip (3h-S12) turns it on; their two-workspace cases, with the seam on, are
-    # test_company_context_workspace.py's. So do the email inbox's (``INBOX_ROUTES``, E1): their cases are
-    # test_email_inbox_workspace.py's.
+    # test_company_context_workspace.py's.
     'settings_handler.py': frozenset({
         'DELETE /settings/design-system/references/<ref_id>',
         'GET /settings/company-context',

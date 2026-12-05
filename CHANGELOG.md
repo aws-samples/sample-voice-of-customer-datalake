@@ -18,106 +18,25 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.312.00] - 2026-12-04
+## [7.312.00] - 2026-12-05
 
-Phase 3's switch, email intake per workspace, part 1 (E1; plumbing behind the projects seam): **the email inbox's
-settings in a workspace**, with its own caps, counters and one address its admins turn on (the owner's 2026-12-04
-per-workspace isolation; voc-mp-j's area 5 shape, E1).
+No change to the product: the release number of voc-mp-b's E1 (the email inbox's settings per workspace), carried in
+the commit before this one and never pushed, then withdrawn whole for its author to redesign. The tree is 7.311.00's;
+the number moves on because a release number once used is never reused.
 
-### Added
+### Why it was withdrawn
 
-- **The inbox's routes act in the request's workspace behind the projects seam** (`api/settings_handler.py`
-  `INBOX_ROUTES`: `GET`/`PUT /settings/email-inbox`, `POST /settings/email-inbox/feedback-type-dimension`;
-  `_inbox_scope`, `project_scope`). With the seam on and a header, the workspace's own admins act for themselves
-  (`require_settings_admin`: its viewers 403, another workspace's caller the one 404); its caps at
-  `WS#{ws}#SETTINGS#email_intake`, its counters at `WS#{ws}#EMAIL_INTAKE#stats` (`shared/email_intake_settings.py`
-  `workspace_config_key`, `workspace_stats_key`), its source profile's PII policy and its dimensions; the defaults for
-  a workspace with no row, never the deployment's. Every route reads the caller's role fresh (a warm context filled by
-  another route's entry is never this route's).
-- **One address per workspace, `{slug}@<domain>`** (`workspace_address`): `PUT … address_enabled: true` claims the
-  slug in voc-workspaces (`INBOX#{slug}` / `META`, naming the workspace: `shared/workspace_routing.py` `claim_inbox`,
-  a conditional put), refused with a 409 naming the address before anything is written: `inbox_address_taken` (another
-  workspace holds it), `inbox_address_reserved` (`RESERVED_LOCAL_PARTS`: the deployment's four aliases and the system
-  local parts; the message says to ask the platform administrator, as a slug never changes) or `inbox_not_deployed`;
-  `false` releases it (`release_inbox`, only a claim naming the workspace); left out, it stays as it was. The claim is
-  written before the row says on and released again when the row cannot be written, and every save that leaves the
-  address off releases any claim of the workspace's (a claim a failed write or a concurrent save left behind goes with
-  the next one). The claim names who turned it on (`claimed_by`) and when. `address_enabled` must be a boolean.
-- **The workspace's hard delete releases the claim** (`shared/ws_repo.py` `WorkspaceControlRows.delete_inbox_claim`,
-  only one naming the workspace; `jobs/workspace_delete/sweeps.py` `_inbox_claim`, the last control stage, so a delete
-  begun before keeps its stage numbers) **and sweeps the caps and counters** (`email_intake` joins
-  `WORKSPACE_SETTINGS_KINDS`, the counters' partition beside them).
-- **IAM**: the settings role puts and deletes `INBOX#*` in voc-workspaces, nothing else of it
-  (`lib/stacks/api-data-lambdas.ts` `INBOX_CLAIM_PARTITION`); the hard delete's role deletes `INBOX#*`
-  (`CONTROL_ROW_DELETES`). The claim is routing configuration, not customer data.
-- docs/email-intake.md "In a workspace"; docs/multi-workspace.md's row and its "Email intake per workspace".
-
-### Upgrade notes
-
-- **Deploy the API stack and VocProcessingStack** (the settings role's grant is the API's; the workspace delete's role,
-  `voc-workspace-delete`, is VocProcessingStack's: without it a hard delete meets AccessDenied at its inbox-claim
-  stage). Nothing changes with the projects' switch off: every inbox route is the deployment's, as before; with it on,
-  a workspace's inbox settings are its own.
+- E1's settings API wrote and deleted in voc-workspaces (the inbox's `INBOX#` claims), where only the workspaces and
+  users APIs, the domain APIs' resolution and voc-retention delete (`lib/customer-data-deletes.test.ts`); held inline
+  the grants put the settings role past 70% of its policy quota, and a managed policy may carry no table delete.
+- The API stack's resource budget, the export's stored-attribute classification, a second spelling of the `INBOX#`
+  constant, written-never-read attributes and a constant parameter also needed the author.
+- The carry with the landing's fixes is the author's starting point (voc-mp-b); E2, which builds on E1, goes back
+  with it.
 
 ### Tests
 
-- `lambda/api/test/test_email_inbox_workspace.py` (new): `test_every_inbox_route_is_listed_and_waits_for_the_flip`,
-  `test_a_route_not_listed_may_not_take_the_inboxs_scope`, `test_a_workspaces_admin_reads_its_own_inbox`,
-  `test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments`,
-  `test_a_workspaces_caps_save_writes_its_own_row_only`,
-  `test_turning_the_address_on_claims_the_slug_and_off_releases_it`,
-  `test_a_caps_save_that_leaves_the_address_out_keeps_it_as_it_was`,
-  `test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind`,
-  `test_a_row_that_cannot_be_written_after_the_claim_releases_it`, `test_the_claim_names_who_turned_the_address_on`,
-  `test_a_workspaces_own_pii_policy_and_dimensions_are_read`,
-  `test_an_address_another_workspace_holds_is_refused_and_nothing_is_written`, `test_a_reserved_slug_is_refused`,
-  `test_no_address_turns_on_while_the_inbox_is_not_deployed`, `test_address_enabled_must_be_a_boolean`,
-  `test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing` (3 cases),
-  `test_without_a_header_the_deployments_inbox_as_before`, `test_with_the_seam_off_a_header_is_the_deployments_inbox`,
-  `test_the_reserved_local_parts_hold_the_deployments_aliases`.
-- `lambda/shared/test/test_inbox_claim_delete.py` (new): `test_the_claim_naming_this_workspace_is_released`,
-  `test_a_claim_of_another_workspace_is_refused_and_kept`, `test_an_absent_claim_is_done`,
-  `test_a_local_part_of_another_shape_is_refused_before_any_call` (3 cases),
-  `test_the_claims_stage_is_the_last_control_stage`, `test_a_job_with_no_slug_releases_nothing`,
-  `test_a_jobs_slug_is_released`, `test_the_inboxs_caps_and_counters_are_swept_with_the_settings`.
-- `lib/stacks/settings-inbox-claim.test.ts` (new): the settings role's one `INBOX#*` statement (PutItem and
-  DeleteItem).
-- **Changed** (voc-eval re-records): `lib/stacks/api-stack-lambda-iam.test.ts` (the settings role's own policy names
-  voc-workspaces for the inbox claim only), `lib/customer-data-deletes.test.ts` (`INBOX#*` among the settings role's
-  and the hard delete's writes and deletes), `lib/stacks/workspace-delete-worker.test.ts` (`CONTROL_ROW_DELETES`);
-  `cross_workspace_pending.py`'s note (the inbox routes stay pending until the flip; their cases are the new file's).
-- Each of 21 rules is reddened by a one-part break (GET reading the deployment; PUT writing the deployment's row; the
-  claim overwriting; a reserved slug claimed; a claim while not deployed; off keeping the claim, or one left behind; a
-  failed row write keeping the claim; the claim's author dropped; a non-boolean taken; a viewer reading; an unlisted
-  route taking the scope; the deployment's PII policy, or its dimensions, in a workspace; the reserved slug's dead-end
-  message; another workspace's claim deleted; an `@` taken; the claim never released; a job with no slug releasing;
-  the counters, the caps never swept; the settings role's grant gone), bytecode off. The existing inbox, admin-gate,
-  delete registry and CDK tests pass.
-- No e2e: nothing a person sees changes with the switch off (the Email inbox page in a workspace is E2's).
-
-### Open
-
-- E2: the intake worker routes mail by the `INBOX#` claim (the workspace's own dedupe, caps and model budget, its raw
-  copies under `ws/{ws}/`); until then a workspace's address receives nothing.
-- A workspace whose slug is reserved (one made before `RESERVED_LOCAL_PARTS`, such as `support`) has no address: a
-  slug never changes, so its admins are told to ask the platform administrator.
-- A concurrent "on" and "off" of one workspace, or a row write that fails after a save re-claimed an address it held,
-  can leave the row on without the claim (never the claim without the row after the next off): E2 routes only on both;
-  the next "on" save claims again.
-- The counters' partition is listed by the delete's settings sweep, which the delete registry cannot see (its key is
-  built by `ws_key`, not a `WorkspaceScope` builder).
-- The Email inbox page does not yet show a workspace's address toggle (with E2).
-
-### Tenet check
-
-- **Advanced:** D8 (each workspace is its own boundary: its own caps, counters and address, never another's); 6 (built
-  as a service: a claimed address is one workspace's by construction).
-- **Trust:** no new reader of customer data; the settings role gains one key-scoped write on voc-workspaces'
-  `INBOX#*`; a caller sees only its own workspace's inbox, for its admins.
-- **Scale:** one conditional write on turning the address on or off; the inbox's reads are as before, on the
-  workspace's own rows.
-- 1-5, 7, D1-D7 untouched.
-- **What it is not:** no mail routed to a workspace yet, no page change, no change with the seam off.
+- None: the tree is 7.311.00's.
 
 ## [7.311.00] - 2026-12-05
 

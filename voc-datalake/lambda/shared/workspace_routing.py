@@ -37,7 +37,6 @@ from shared.workspace import ACTIVE, WorkspaceContext
 from shared.workspace_ids import is_workspace_id, ws_key
 from shared.ws_repo import (
     FORM_LOOKUP_PREFIX,
-    INBOX_LOOKUP_PREFIX,
     LOOKUP_SORT_KEY,
     STATUS_READ_ATTRIBUTES,
     VOTE_LOOKUP_PREFIX,
@@ -132,42 +131,6 @@ def release_lookup(table: Any, form_id: str, scope: WorkspaceScope) -> None:
     is left as it is, silently, so the answer confirms nothing)."""
     try:
         table.delete_item(Key=lookup_key(form_id), ConditionExpression='#ws = :ws',
-                          ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
-                          ExpressionAttributeValues={':ws': scope.ws})
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-
-
-def inbox_claim_key(local: str) -> dict[str, str]:
-    """``{pk: 'INBOX#{local}', sk: 'META'}`` (``local`` case folded): a workspace inbox's claim of its address's
-    local part in voc-workspaces (E1), naming its workspace; routing configuration, not customer data. ValueError for
-    an empty part or one holding ``#`` or ``@``."""
-    folded = local.casefold()
-    if not folded or '#' in folded or '@' in folded:
-        raise ValueError('not an inbox local part')
-    return {'pk': f'{INBOX_LOOKUP_PREFIX}{folded}', 'sk': LOOKUP_SORT_KEY}
-
-
-def claim_inbox(table: Any, local: str, scope: WorkspaceScope, at: str, by: str) -> bool:
-    """Claim ``local`` for ``scope``'s inbox (a conditional put: free, or this workspace's already), naming who turned
-    it on (``by``) and when; False when another workspace holds it, nothing overwritten."""
-    try:
-        table.put_item(Item={**inbox_claim_key(local), WORKSPACE_FIELD: scope.ws, 'claimed_at': at, 'claimed_by': by},
-                       ConditionExpression='attribute_not_exists(pk) OR #ws = :ws',
-                       ExpressionAttributeNames={'#ws': WORKSPACE_FIELD}, ExpressionAttributeValues={':ws': scope.ws})
-    except ClientError as error:
-        if is_conditional_check_failure(error):
-            return False
-        raise
-    return True
-
-
-def release_inbox(table: Any, local: str, scope: WorkspaceScope) -> None:
-    """Release ``scope``'s claim of ``local``: only one that names ``scope`` (another workspace's, or none, is left as
-    it is, silently)."""
-    try:
-        table.delete_item(Key=inbox_claim_key(local), ConditionExpression='#ws = :ws',
                           ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
                           ExpressionAttributeValues={':ws': scope.ws})
     except ClientError as error:
