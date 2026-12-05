@@ -18,6 +18,28 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.349.00] - 2026-12-05
+
+The Radar brand list's remove confirm, inside a workspace (7.348.00's final review).
+
+### Changed
+
+- **Inside a workspace, the confirm says the save is refused while a source names the brand**
+  (`pages/Settings/RadarBrandsEditor.tsx`, `radar:brands.removeMessageWorkspace` in the 9 locales). Deployment-wide
+  it still says that the sources set to the brand stop importing until another brand is chosen, which stays true
+  there. Inside a workspace, 7.348.00's `PUT /radar/brands` refuses that save (a 409 naming the sources), so the old
+  sentence was wrong there. The confirm now says the save is refused and names them, and to choose another brand for
+  them first.
+
+### Tests
+
+- `RadarBrandsEditor.test.tsx`: the workspace confirm's sentence (and not the deployment's), and the deployment's
+  sentence outside one. The mock e2e (`radar-workspace-brands.spec.ts`, 7.348.00's) also reads it in acme's confirm.
+
+### Upgrade notes
+
+- None: web copy only. No API or stored data changes; the stacks change only by the release version (`APP_VERSION`).
+
 ## [7.348.00] - 2026-12-05
 
 Radar's brand claims in a workspace, R3b's follow-ups (after 7.347.00, which carried R3b itself): what 7.339.00's records review and

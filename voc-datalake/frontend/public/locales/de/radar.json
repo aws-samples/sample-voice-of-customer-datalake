@@ -103,6 +103,7 @@
     "removeLabel": "{{brand}} entfernen",
     "removeTitle": "{{brand}} aus Radar entfernen?",
     "removeMessage": "Ihre gespeicherten Bewertungen und Releases bleiben erhalten. Der Release-Scan sucht nicht mehr nach ihr, und Scraper und Connectoren, die noch auf diese Marke eingestellt sind, importieren nichts mehr, bis Sie ihnen eine andere Marke zuweisen. Speichern Sie die Marken, um das zu übernehmen.",
+    "removeMessageWorkspace": "Ihre gespeicherten Bewertungen und Releases bleiben erhalten, und der Release-Scan sucht nicht mehr nach ihr. Solange ein Scraper, Connector oder eine Bewertungsseite in diesem Arbeitsbereich noch auf diese Marke eingestellt ist, wird das Speichern abgelehnt, und die Meldung nennt sie: Weisen Sie ihnen zuerst eine andere Marke zu. Speichern Sie die Marken, um das zu übernehmen.",
     "originList": "Markenliste",
     "originProfile": "Quellprofil",
     "legacyNote": "Von einem Quellprofil benannt ({{sources}}). Beim Speichern der Marken wird sie in die Liste übernommen.",

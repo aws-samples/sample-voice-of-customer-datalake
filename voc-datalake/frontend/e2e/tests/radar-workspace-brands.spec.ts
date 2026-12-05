@@ -190,7 +190,10 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
       await page.goto(site('/workspace/acme/admin/sources/radar'), { waitUntil: 'domcontentloaded' })
       const tracked = page.getByRole('region', { name: TEXT.brandsTracked })
       await tracked.getByRole('button', { name: `Remove ${RIVAL.label}` }).click()
-      await dialogNamed(page, `Remove ${RIVAL.label} from Radar?`).getByRole('button', { name: 'Remove', exact: true }).click()
+      const confirm = dialogNamed(page, `Remove ${RIVAL.label} from Radar?`)
+      // The workspace's own words: the save is refused while a source names the brand.
+      await expect(confirm).toContainText('the save is refused and names them')
+      await confirm.getByRole('button', { name: 'Remove', exact: true }).click()
       const request = page.waitForRequest((req) => isApi(req, 'PUT', brandsPut))
       const response = page.waitForResponse((res) => isApi(res, 'PUT', brandsPut))
       await page.getByRole('button', { name: TEXT.saveBrands, exact: true }).click()

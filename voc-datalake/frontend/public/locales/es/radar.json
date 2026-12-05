@@ -113,6 +113,7 @@
     "removeLabel": "Quitar {{brand}}",
     "removeTitle": "¿Quitar {{brand}} de Radar?",
     "removeMessage": "Sus reseñas y lanzamientos guardados se conservan. El análisis de lanzamientos deja de buscarla, y los scrapers y conectores que sigan asignados a esta marca dejan de importar hasta que les elija otra marca. Guarde las marcas para aplicarlo.",
+    "removeMessageWorkspace": "Sus reseñas y lanzamientos guardados se conservan, y el análisis de lanzamientos deja de buscarla. Mientras un scraper, un conector o una página de reseñas de este espacio de trabajo siga asignado a esta marca, el guardado se rechaza y los nombra: elíjales antes otra marca. Guarde las marcas para aplicarlo.",
     "originList": "Lista de marcas",
     "originProfile": "Perfil de fuente",
     "legacyNote": "La nombra un perfil de fuente ({{sources}}). Al guardar las marcas se añade a la lista.",

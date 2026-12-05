@@ -19,6 +19,7 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import SavedStatus from '../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import RadarAddBrandForm from './RadarAddBrandForm'
 import { DomainsField, FeedsField, LanguageSelect, TermsField } from './RadarBrandFields'
 import { useLanguageSummary } from './useLanguageSummary'
@@ -162,6 +163,8 @@ function BrandsForm({ initial, totals, save, onSave }: Readonly<{
   const { t } = useTranslation('radar')
   const [draft, setDraft] = useState<readonly BrandDraft[]>(initial)
   const [removing, setRemoving] = useState<BrandDraft | null>(null)
+  // In a workspace the save refuses to drop a brand its sources still name (api/radar_handler.py), so the confirm says that.
+  const inWorkspace = useCurrentWorkspace() !== null
   const change = (key: string, patch: Partial<BrandDraft>) =>
     setDraft(draft.map((brand) => (brand.key === key ? { ...brand, ...patch } : brand)))
   return (
@@ -180,7 +183,8 @@ function BrandsForm({ initial, totals, save, onSave }: Readonly<{
       <SaveBar dirty={needsSave(draft, initial)} blocked={blockedBy(draft)} save={save}
         onSave={() => onSave(draft)} />
       {removing === null ? null : (
-        <ConfirmModal isOpen variant="danger" title={t('brands.removeTitle', { brand: removing.label })} message={t('brands.removeMessage')}
+        <ConfirmModal isOpen variant="danger" title={t('brands.removeTitle', { brand: removing.label })}
+          message={inWorkspace ? t('brands.removeMessageWorkspace') : t('brands.removeMessage')}
           confirmLabel={t('brands.remove')}
           onConfirm={() => { setDraft(draft.filter((brand) => brand.key !== removing.key)); setRemoving(null) }}
           onCancel={() => setRemoving(null)} />

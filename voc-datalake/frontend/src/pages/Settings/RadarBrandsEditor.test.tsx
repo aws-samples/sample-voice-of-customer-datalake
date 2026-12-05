@@ -14,6 +14,7 @@ vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.f
 import { resetFetchApi } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import { ACME_PROFILE_BRAND as ACME, GLOBEX_BRAND as GLOBEX } from '@test/radarBrandFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import RadarBrandsEditor from './RadarBrandsEditor'
 import { lastPut, plain, renderEditor, route, rowOf } from './radar-brands-editor-fixtures'
 
@@ -76,8 +77,23 @@ describe('RadarBrandsEditor removing a brand', () => {
     await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
     const dialog = screen.getByRole('dialog', { name: 'Remove Globex from Radar?' })
     expect(within(dialog).getByText(/Its stored reviews and releases are kept/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/stop importing until you choose another brand/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
     expect(screen.queryByText('Globex')).toBeNull()
+  })
+
+  it('in a workspace, says the save is refused while a source still names the brand', async () => {
+    setCurrentWorkspace({ id: 'ws_acme', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
+    try {
+      const user = userEvent.setup()
+      renderEditor()
+      await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+      const dialog = screen.getByRole('dialog', { name: 'Remove Globex from Radar?' })
+      expect(within(dialog).getByText(/the save is refused and names them: choose another brand for them first/)).toBeInTheDocument()
+      expect(within(dialog).queryByText(/stop importing/)).toBeNull()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('saves the list without it once confirmed', async () => {
