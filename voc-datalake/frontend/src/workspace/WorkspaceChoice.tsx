@@ -12,6 +12,10 @@
  * the platform console is shown to (`seesPlatformConsole`, adminTabs.ts: an administrator in `platform-admins`;
  * `POST /platform/workspaces` checks the same groups again, live): the console's own form below the list, then a full
  * page load into the new workspace, which the caller administers (`enterWorkspace.ts`).
+ * - the first run (3h-S12a-2b, `FirstWorkspace`): where a workspace is required (the projects' switch on) and the
+ *   caller has none, the same people get the deployment's workspaces with Enter (the console's list and button,
+ *   `EnterWorkspaceButton.tsx`) and Create a workspace, or, with no workspace at all yet, "Create your first
+ *   workspace" with that form open at once; anyone else is told to ask to be invited, with no page of the app behind it.
  *
  * @module workspace/WorkspaceChoice
  */
@@ -21,8 +25,18 @@ import type { ReactNode } from 'react'
 import { Building2, LogOut, Plus, RotateCw } from 'lucide-react'
 import clsx from 'clsx'
 import { useSignOut } from '../hooks/useSignOut'
+import { useCursorPages } from '../hooks/useCursorPages'
 import { useIsAdmin, useIsPlatformAdmin } from '../store/authStore'
 import CreateWorkspaceForm from '../pages/Settings/CreateWorkspaceForm'
+import { platformWorkspacesApi, platformWorkspacesKey } from '../api/platformWorkspacesApi'
+import type { PlatformWorkspace } from '../api/platformWorkspacesApi'
+import CursorPagesList from '../components/CursorPagesList/CursorPagesList'
+import PageLoader from '../components/PageLoader/PageLoader'
+import { apiErrorStatus, HTTP_FORBIDDEN } from '../api/apiErrorStatus'
+import EnterWorkspaceButton from './EnterWorkspaceButton'
+import { usePlatformListCopy } from './platformListCopy'
+import RefusalAlert from './RefusalAlert'
+import { PLATFORM_REFUSALS } from './workspaceRefusals'
 import { seesPlatformConsole } from '../pages/Settings/adminTabs'
 import { enterWorkspace } from './enterWorkspace'
 import { lastWorkspaceSlug } from './useMyWorkspaces'
@@ -140,13 +154,74 @@ export default function WorkspaceChoice({ workspaces, path, notFound, refused }:
   )
 }
 
-/** The list could not be read on a `/workspace/…` address: say so, and offer Retry (the list read again). */
-export function WorkspaceUnavailable({ onRetry, retrying }: Readonly<{ onRetry: () => void; retrying: boolean }>) {
+/**
+ * No workspace where one is required (3h-S12a-2b): whoever the platform console is shown to chooses one of the
+ * deployment's workspaces or creates one (`PlatformFirstRun`); anyone else is told to ask for an invitation.
+ */
+export function FirstWorkspace() {
+  const { t } = useTranslation()
+  const creates = useSeesPlatformConsole()
+  if (!creates) {
+    return <GatePage title={t('workspaces.noWorkspace.title')} body={t('workspaces.noWorkspace.body')} />
+  }
+  return <PlatformFirstRun />
+}
+
+/**
+ * A platform admin in none of the workspaces: the console's list (`GET /platform/workspaces`, a page at a time, the
+ * console's cache), each with Enter (as admin, live-checked and audited by the server), and Create a workspace below;
+ * with no workspace at all yet, "Create your first workspace" with the console's form open (they become its admin,
+ * and the full page load enters it). A list that cannot be read offers Try again beside Create a workspace, but a
+ * 403 (no longer a platform admin) says so instead, as the console does: asking again cannot help. Once shown, the
+ * first run stays: the create's refetch of the list (now holding the new workspace) never turns it into the choice
+ * during the page load into it.
+ */
+function PlatformFirstRun() {
+  const { t } = useTranslation()
+  const copy = usePlatformListCopy()
+  const { query, rows } = useCursorPages<PlatformWorkspace>(platformWorkspacesKey(), platformWorkspacesApi.list)
+  const none = !query.isPending && !query.isError && rows.length === 0
+  const [firstRunShown, setFirstRunShown] = useState(false)
+  // Latched while rendering (conditional, so once): the next render keeps it.
+  if (none && !firstRunShown) setFirstRunShown(true)
+  if (query.isPending && !firstRunShown) return <PageLoader />
+  if (none || firstRunShown) {
+    return (
+      <GatePage title={t('workspaces.firstRun.title')} body={t('workspaces.firstRun.body')}>
+        <CreateWorkspaceForm onCreated={(workspace) => enterWorkspace(workspace)} />
+      </GatePage>
+    )
+  }
+  const refused = apiErrorStatus(query.error) === HTTP_FORBIDDEN
+    ? <RefusalAlert error={query.error} refusals={PLATFORM_REFUSALS} />
+    : null
+  return (
+    <GatePage title={t('workspaces.platformChoice.title')} body={t('workspaces.platformChoice.body')}>
+      <CursorPagesList query={query} count={rows.length} copy={copy} failure={refused}>
+        <ul className="space-y-2" aria-label={t('workspaces.platform.listLabel')}>
+          {rows.map((workspace) => (
+            <li key={workspace.id} className="card flex flex-wrap items-center gap-3">
+              <span className="min-w-0 flex-1 text-sm font-semibold text-text-strong break-words">{workspace.name}</span>
+              <EnterWorkspaceButton workspace={workspace} label={t('workspaces.platform.enter')} className="btn btn-secondary btn-sm gap-1.5" />
+            </li>
+          ))}
+        </ul>
+      </CursorPagesList>
+      <CreateWorkspaceOffer />
+    </GatePage>
+  )
+}
+
+/**
+ * The list could not be read: on a `/workspace/…` address that workspace cannot open; `outside` one, where a workspace
+ * is required (3h-S12a-2b), nothing can. Say so, and offer Retry (the list read again).
+ */
+export function WorkspaceUnavailable({ onRetry, retrying, outside = false }: Readonly<{ onRetry: () => void; retrying: boolean; outside?: boolean }>) {
   const { t } = useTranslation()
   return (
     <GatePage
       title={t('workspaces.unavailable.title')}
-      body={t('workspaces.unavailable.body')}
+      body={outside ? t('workspaces.unavailable.outsideBody') : t('workspaces.unavailable.body')}
       actions={(
         <button type="button" className="btn btn-primary gap-2" onClick={() => onRetry()} disabled={retrying}>
           <RotateCw size={16} className={clsx(retrying && 'animate-spin')} aria-hidden="true" />

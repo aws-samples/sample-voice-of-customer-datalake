@@ -126,7 +126,8 @@ export const routes: RouteObject[] = [
     element: (
       <ProtectedRoute>
         {/* Signed in: the caller's workspaces decide the picker, the not-found page or the app inside
-            `/workspace/{slug}` (workspace/WorkspaceGate.tsx); with none, the app as before workspaces. */}
+            `/workspace/{slug}` (workspace/WorkspaceGate.tsx); with none, the app as before workspaces, or, with
+            the projects' switch on (3h-S12a-2b), the first run: no page of the app without a workspace. */}
         <WorkspaceGate>
           {/* The administrator's start theme (GET /settings/appearance), read once signed in. */}
           <WorkspaceThemeSync />

@@ -166,7 +166,20 @@
     "unavailable": {
       "title": "Could not load your workspaces",
       "body": "Your workspaces could not be loaded, so this workspace cannot open. Check your connection and try again.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "outsideBody": "Your workspaces could not be loaded. Try again."
+    },
+    "firstRun": {
+      "title": "Create your first workspace",
+      "body": "This deployment keeps its projects in workspaces. Create the first one: you become its admin and can invite everyone else."
+    },
+    "noWorkspace": {
+      "title": "You don't belong to a workspace yet",
+      "body": "Ask your administrator to invite you. Once they have, your workspace opens here."
+    },
+    "platformChoice": {
+      "title": "Choose a workspace or create one",
+      "body": "You are not a member of any workspace yet. As a platform admin you can enter one as its admin, or create a new one."
     },
     "menu": {
       "trigger": "Workspace: {{name}}, {{role}}. Switch workspace",

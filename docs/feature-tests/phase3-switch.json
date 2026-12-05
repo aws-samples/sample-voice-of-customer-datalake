@@ -19396,6 +19396,177 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.309.00",
+      "aliases": [
+        "7.309.0"
+      ],
+      "title": "3h-S12a-2b, the web app's side of a deployment born on workspaces: with the projects' switch on the web app knows it, opens nothing outside a workspace, and gives a caller with none a first run (a pl…",
+      "source": {
+        "changelog": "7.309.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_handler.py::test_my_workspaces_says_a_workspace_is_required_only_with_the_projects_switch_on[switch-on]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa8b295b26af6d32fde14f6d8b48fd143e68b6cebb3553d2ff10213757db567",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/gateDecision.test.ts",
+          "name": "gateDecision where a workspace is required (3h-S12a-2b: the projects' switch on) > shows the first run, never the app without a workspace, to a caller with none",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fbe4b80396f76e4f7c3d3666344295f3a2e4d39a80ea6f5d8655eb8b6172ac3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/gateDecision.test.ts",
+          "name": "gateDecision where a workspace is required (3h-S12a-2b: the projects' switch on) > says the list is unavailable, never opening the app, when it could not be read",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3fbe4b80396f76e4f7c3d3666344295f3a2e4d39a80ea6f5d8655eb8b6172ac3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > shows a platform admin \"Create your first workspace\" with the console's form open when no workspace exists, and no page behind it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > creates the first workspace through POST /platform/workspaces and enters it with a full page load",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > lists the deployment's workspaces with Enter for a platform admin in none of them, beside Create a workspace",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > offers a platform admin Try again and Create a workspace when the deployment's workspaces cannot be read",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > says a platform admin refused the deployment's workspaces (403) is no longer one, with no Try again",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > keeps the first run on screen while the create's refetch of the list already holds the new workspace",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > shows anyone else \"You don't belong to a workspace yet\", with no form and no page behind it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "the first run where GET /me/workspaces says a workspace is required > says a workspace refused in this tab is not available, never that the caller belongs to none",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "a 409 workspace_required outside a workspace > sends a caller with none from the refused page to the first run",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx",
+          "name": "a 409 workspace_required outside a workspace > says the caller's workspaces could not be loaded, not that a workspace cannot open, when their list failed too",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ba00f7fb4911ee95b91498bf646d75be31c6a4a0eac50de9b6f5eecf22970d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

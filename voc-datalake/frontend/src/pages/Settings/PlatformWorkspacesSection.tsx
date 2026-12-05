@@ -18,7 +18,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Building2, Hourglass, Info, LogIn } from 'lucide-react'
+import { Building2, Hourglass, Info } from 'lucide-react'
 import CursorPagesList from '../../components/CursorPagesList/CursorPagesList'
 import Notice from '../../components/Notice/Notice'
 import { useExpiringValue } from '../../hooks/useExpiringValue'
@@ -28,8 +28,9 @@ import { useCursorPages } from '../../hooks/useCursorPages'
 import { platformWorkspacesApi, platformWorkspacesKey } from '../../api/platformWorkspacesApi'
 import type { PlatformWorkspace } from '../../api/platformWorkspacesApi'
 import RefusalAlert from '../../workspace/RefusalAlert'
+import EnterButton from '../../workspace/EnterWorkspaceButton'
 import { enterWorkspace } from '../../workspace/enterWorkspace'
-import type { PlatformEntry } from '../../workspace/platformEntry'
+import { usePlatformListCopy } from '../../workspace/platformListCopy'
 import { workspaceUrl } from '../../workspace/workspacePath'
 import { PLATFORM_REFUSALS } from '../../workspace/workspaceRefusals'
 import CreateWorkspaceForm from './CreateWorkspaceForm'
@@ -39,21 +40,6 @@ import TrialActions, { TrialBadge } from './trial/TrialActions'
 
 /** Where a new trial opens: its import wizard (7.67.00), for its feedback and the workshop's survey. */
 const IMPORT_WIZARD_PATH = '/scrapers/import'
-
-/**
- * Enter. Its slug is always one that can be a base path: the API client's schema (`isWorkspaceSlug`,
- * platformWorkspacesApi.ts) leaves out any row, or any create answer, whose slug could not be one.
- */
-function EnterButton({ workspace, label, className }: Readonly<{ workspace: PlatformEntry & { name: string }; label: string; className: string }>) {
-  const { t } = useTranslation()
-  return (
-    <button type="button" className={className} onClick={() => enterWorkspace(workspace)}
-      aria-label={t('workspaces.platform.enterWho', { name: workspace.name })}>
-      <LogIn size={14} aria-hidden="true" />
-      {label}
-    </button>
-  )
-}
 
 function WorkspaceRow({ workspace }: Readonly<{ workspace: PlatformWorkspace }>) {
   const { t } = useTranslation()
@@ -124,10 +110,7 @@ export default function PlatformWorkspacesSection() {
 
 function WorkspaceList({ query, workspaces }: Readonly<{ query: CursorPagesQuery; workspaces: readonly PlatformWorkspace[] }>) {
   const { t } = useTranslation()
-  const copy = {
-    loading: t('workspaces.platform.loading'), loadFailed: t('workspaces.platform.loadFailed'),
-    more: t('workspaces.platform.more'), moreFailed: t('workspaces.moreFailed'), refreshFailed: t('workspaces.refreshFailed'), empty: t('workspaces.platform.none'),
-  }
+  const copy = { ...usePlatformListCopy(), empty: t('workspaces.platform.none') }
   // A 403 (no longer a platform admin), on the first page or a later one, is said as such; any other failure
   // offers Try again (or Show more again).
   const refused = apiErrorStatus(query.error) === HTTP_FORBIDDEN

@@ -159,7 +159,20 @@
     "unavailable": {
       "title": "Nie udało się wczytać obszarów roboczych",
       "body": "Nie udało się wczytać Twoich obszarów roboczych, więc nie można otworzyć tego obszaru. Sprawdź połączenie i spróbuj ponownie.",
-      "retry": "Spróbuj ponownie"
+      "retry": "Spróbuj ponownie",
+      "outsideBody": "Nie udało się wczytać Twoich obszarów roboczych. Spróbuj ponownie."
+    },
+    "firstRun": {
+      "title": "Utwórz swój pierwszy obszar roboczy",
+      "body": "To wdrożenie przechowuje projekty w obszarach roboczych. Utwórz pierwszy: będziesz nim administrować i możesz zaprosić wszystkie pozostałe osoby."
+    },
+    "noWorkspace": {
+      "title": "Nie należysz jeszcze do żadnego obszaru roboczego",
+      "body": "Poproś osobę administrującą obszarami roboczymi o zaproszenie. Gdy to zrobi, Twój obszar roboczy otworzy się tutaj."
+    },
+    "platformChoice": {
+      "title": "Wybierz obszar roboczy lub utwórz nowy",
+      "body": "Nie należysz jeszcze do żadnego obszaru roboczego. Jako osoba administrująca platformą możesz wejść do jednego z nich z prawami administracji albo utworzyć nowy."
     },
     "menu": {
       "trigger": "Obszar roboczy: {{name}}, {{role}}. Zmień obszar roboczy",

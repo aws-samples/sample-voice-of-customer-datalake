@@ -170,3 +170,14 @@ def test_the_configured_table_is_read_by_name(lambda_context):
             response = workspaces_handler.lambda_handler(rest_event('GET', '/me/workspaces', claims=ANA), lambda_context)
     assert (response['statusCode'], json.loads(response['body'])) == (200, {'workspaces': [
         {'id': WS, 'name': 'Acme', 'slug': 'acme', 'role': 'admin'}]})
+
+
+@pytest.mark.parametrize(('resolve', 'answer'), [
+    (True, {'workspaces': [], 'workspaces_required': True}), (False, {'workspaces': []}),
+], ids=['switch-on', 'switch-off'])
+def test_my_workspaces_says_a_workspace_is_required_only_with_the_projects_switch_on(
+        table, lambda_context, resolve, answer):
+    # 3h-S12a-2b: with RESOLVE on the web app opens nothing outside a workspace (frontend/src/workspace/
+    # workspacesRequired.ts); with it off the answer is as before, read as no, like an older server's.
+    with patch('shared.project_request_scope.RESOLVE', resolve):
+        assert _get(table, lambda_context, '/me/workspaces', SAM) == (200, answer)

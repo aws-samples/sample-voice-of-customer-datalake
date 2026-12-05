@@ -6,7 +6,8 @@
  * membership row; `/current` answers the workspace `X-Workspace-Id` names as the caller may act in it (a 404
  * for anything else, never saying whether it exists). Both are read leniently: a row this build cannot read is
  * left out, and an answer with no list reads as no workspace, so the app falls back to how it worked before
- * workspaces instead of failing.
+ * workspaces instead of failing. The list also says whether a workspace is required here (`workspaces_required`, the
+ * projects' switch on, 3h-S12a-2b), which every read hands to the workspace gate (workspace/workspacesRequired.ts).
  *
  * @module api/workspacesApi
  */
@@ -15,6 +16,7 @@ import { fetchApi } from './client'
 import { put } from './requestKit'
 import { isWorkspaceSlug } from '../workspace/workspacePath'
 import type { CurrentWorkspace } from '../workspace/currentWorkspace'
+import { setWorkspacesRequired } from '../workspace/workspacesRequired'
 import { PLAYBOOK_ROLES } from './onboardingApi'
 import type { PlaybookRole } from './onboardingApi'
 
@@ -68,6 +70,8 @@ export interface ServerWorkspace extends CurrentWorkspace {
 
 const ListSchema = z.object({ workspaces: z.array(z.unknown()) })
 const CurrentSchema = z.object({ workspace: ServerWorkspaceSchema })
+/** `GET /me/workspaces` with the projects' switch on (3h-S12a-2b); anything else, an older server's answer too: no. */
+const RequiredSchema = z.object({ workspaces_required: z.literal(true) })
 
 /** The rows of a `GET /me/workspaces` answer this build can read, in the server's order (by name). */
 export function readMyWorkspaces(raw: unknown): CurrentWorkspace[] {
@@ -86,7 +90,11 @@ export const myWorkspacesKey = () => ['my-workspaces'] as const
 export const currentWorkspaceKey = (id: string) => ['my-workspaces', 'current', id] as const
 
 export const workspacesApi = {
-  list: async (): Promise<CurrentWorkspace[]> => readMyWorkspaces(await fetchApi<unknown>('/me/workspaces')),
+  list: async (): Promise<CurrentWorkspace[]> => {
+    const raw = await fetchApi<unknown>('/me/workspaces')
+    setWorkspacesRequired(RequiredSchema.safeParse(raw).success)
+    return readMyWorkspaces(raw)
+  },
   /** Sent with the current workspace's `X-Workspace-Id` (api/baseUrl.ts); rejects with the API's 404 for a non-member. */
   current: async (): Promise<ServerWorkspace> => CurrentSchema.parse(await fetchApi<unknown>('/me/workspaces/current')).workspace,
   /**

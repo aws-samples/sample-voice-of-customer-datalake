@@ -169,7 +169,20 @@
     "unavailable": {
       "title": "Não foi possível carregar seus espaços de trabalho",
       "body": "Não foi possível carregar seus espaços de trabalho, então este espaço de trabalho não pode ser aberto. Verifique sua conexão e tente novamente.",
-      "retry": "Tentar novamente"
+      "retry": "Tentar novamente",
+      "outsideBody": "Não foi possível carregar seus espaços de trabalho. Tente novamente."
+    },
+    "firstRun": {
+      "title": "Crie seu primeiro espaço de trabalho",
+      "body": "Esta implantação guarda os projetos em espaços de trabalho. Crie o primeiro: você vai administrá-lo e poderá convidar todas as outras pessoas."
+    },
+    "noWorkspace": {
+      "title": "Você ainda não faz parte de nenhum espaço de trabalho",
+      "body": "Peça à pessoa que administra os espaços de trabalho para convidar você. Depois disso, seu espaço de trabalho abre aqui."
+    },
+    "platformChoice": {
+      "title": "Escolha um espaço de trabalho ou crie um",
+      "body": "Você ainda não é membro de nenhum espaço de trabalho. Como você administra a plataforma, pode entrar em um deles para administrá-lo ou criar um novo."
     },
     "menu": {
       "trigger": "Espaço de trabalho: {{name}}, {{role}}. Trocar de espaço de trabalho",

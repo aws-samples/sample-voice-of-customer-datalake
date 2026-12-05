@@ -166,7 +166,20 @@
     "unavailable": {
       "title": "Ihre Arbeitsbereiche konnten nicht geladen werden",
       "body": "Ihre Arbeitsbereiche konnten nicht geladen werden, daher kann dieser Arbeitsbereich nicht geöffnet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-      "retry": "Erneut versuchen"
+      "retry": "Erneut versuchen",
+      "outsideBody": "Ihre Arbeitsbereiche konnten nicht geladen werden. Versuchen Sie es erneut."
+    },
+    "firstRun": {
+      "title": "Ersten Arbeitsbereich anlegen",
+      "body": "Diese Bereitstellung verwaltet ihre Projekte in Arbeitsbereichen. Legen Sie den ersten an: Sie werden dessen Admin und können alle anderen einladen."
+    },
+    "noWorkspace": {
+      "title": "Sie gehören noch keinem Arbeitsbereich an",
+      "body": "Bitten Sie Ihre Administration, Sie einzuladen. Danach öffnet sich Ihr Arbeitsbereich hier."
+    },
+    "platformChoice": {
+      "title": "Arbeitsbereich auswählen oder anlegen",
+      "body": "Sie sind noch in keinem Arbeitsbereich Mitglied. Als Plattform-Admin können Sie einen als Admin betreten oder einen neuen anlegen."
     },
     "menu": {
       "trigger": "Arbeitsbereich: {{name}}, {{role}}. Arbeitsbereich wechseln",

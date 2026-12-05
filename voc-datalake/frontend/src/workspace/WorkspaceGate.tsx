@@ -9,7 +9,9 @@
  * nothing of it until that answer names the workspace; a 404 is the plain not-found page. A platform admin's direct
  * link (`/workspace/<slug>/…` pasted, not the console's Enter) takes the same entry (`platformDirectEntry.ts`). On an
  * address without `/workspace/`, a caller with no workspace, or a list that cannot be read, gets the app as it was
- * before workspaces: phase 1 does not key the data by workspace yet, so nothing must stop on it. On a `/workspace/…`
+ * before workspaces: phase 1 does not key the data by workspace yet, so nothing must stop on it; but where a
+ * workspace is required (the projects' switch on, 3h-S12a-2b: workspacesRequired.ts, from the list or from a 409
+ * `workspace_required`) a caller with none gets the first run (`FirstWorkspace`) and no page. On a `/workspace/…`
  * address an unreadable list shows an error page with Retry and Sign out instead: that address never opens the
  * app outside its workspace. The public routes (`/login`, `/vote`, `/board`,
  * `/review`, `/unsubscribe`) are outside `ProtectedRoute` and never pass through here.
@@ -33,7 +35,8 @@ import { usePlatformDirectEntry } from './platformDirectEntry'
 import type { DirectEntry } from './platformDirectEntry'
 import type { PlatformEntry } from './platformEntry'
 import { PAGE_WORKSPACE } from './workspacePath'
-import WorkspaceChoice, { WorkspaceUnavailable } from './WorkspaceChoice'
+import WorkspaceChoice, { FirstWorkspace, WorkspaceUnavailable } from './WorkspaceChoice'
+import { useWorkspacesRequired } from './workspacesRequired'
 import type { CurrentWorkspace } from './currentWorkspace'
 import type { GateDecision } from './gateDecision'
 
@@ -69,6 +72,7 @@ function returnTo(pathname: string, workspaces: readonly CurrentWorkspace[] | nu
 function useGateDecision(): GateState {
   const { pathname, search, hash } = useLocation()
   const list = useMyWorkspaces()
+  const required = useWorkspacesRequired()
   const retry = () => { void list.refetch() }
 
   useEffect(() => {
@@ -86,7 +90,8 @@ function useGateDecision(): GateState {
   if (direct.kind === 'failed') {
     return { decision: { kind: 'unavailable' }, workspaces: workspaces ?? [], entered: null, retry: direct.retry, retrying: direct.retrying }
   }
-  const decision = gateDecision(PAGE_WORKSPACE, workspaces, `${pathname}${search}${hash}`, entryOf(direct), returnTo(pathname, workspaces))
+  const decision = gateDecision(PAGE_WORKSPACE, workspaces, `${pathname}${search}${hash}`, entryOf(direct), returnTo(pathname, workspaces),
+    required)
   const entered = decision.kind === 'enter' || decision.kind === 'enter-unlisted' ? decision.workspace : null
   return { decision, workspaces: workspaces ?? [], entered, retry, retrying: list.isFetching }
 }
@@ -235,14 +240,26 @@ export default function WorkspaceGate({ children }: Readonly<{ children: ReactNo
   return gateScreen(state, server, unlisted, ready ? <>{children}</> : <PageLoader />)
 }
 
+/** The gate's page for a caller outside a workspace who must choose or make one (the picker, the first run), else null. */
+function outsidePage(decision: GateDecision): ReactElement | null {
+  if (decision.kind === 'pick') return <WorkspaceChoice workspaces={decision.workspaces} path={decision.path} notFound={false} refused={false} />
+  if (decision.kind !== 'first-run') return null
+  // Their workspaces were refused in this tab (being deleted, or a membership just removed): say that one is not
+  // available, as without the switch, never that they belong to none.
+  return refusedWorkspaceIds().length > 0
+    ? <WorkspaceChoice workspaces={[]} path="/" notFound refused />
+    : <FirstWorkspace />
+}
+
 /**
- * The gate's own page for a decision that does not open the app (loading, unavailable, picker, not-found), else
+ * The gate's own page for a decision that does not open the app (loading, unavailable, picker, first run, not-found), else
  * `open`: the app, once a platform admin's entry outside their list has been let in by the server.
  */
 function gateScreen({ decision, workspaces, retry, retrying }: GateState, server: EnterState, unlisted: boolean, open: ReactElement): ReactElement {
   if (decision === null || decision.kind === 'redirect') return <PageLoader />
-  if (decision.kind === 'unavailable') return <WorkspaceUnavailable onRetry={retry} retrying={retrying} />
-  if (decision.kind === 'pick') return <WorkspaceChoice workspaces={decision.workspaces} path={decision.path} notFound={false} refused={false} />
+  if (decision.kind === 'unavailable') return <WorkspaceUnavailable onRetry={retry} retrying={retrying} outside={decision.outside === true} />
+  const outside = outsidePage(decision)
+  if (outside !== null) return outside
   if (decision.kind === 'not-found' || server.refusedId !== null || server.unlistedRefused) {
     return <NotFoundPage workspaces={workspaces} refusedId={server.refusedId} />
   }

@@ -41,6 +41,21 @@ describe('gateDecision without a slug', () => {
   })
 })
 
+describe('gateDecision where a workspace is required (3h-S12a-2b: the projects\' switch on)', () => {
+  it('shows the first run, never the app without a workspace, to a caller with none', () => {
+    expect(gateDecision(NONE, [], '/projects', null, null, true)).toStrictEqual({ kind: 'first-run' })
+  })
+
+  it('says the list is unavailable, never opening the app, when it could not be read', () => {
+    expect(gateDecision(NONE, null, '/prioritization', null, null, true)).toStrictEqual({ kind: 'unavailable', outside: true })
+  })
+
+  it('still moves a caller with one workspace into it and offers the picker for two', () => {
+    expect(gateDecision(NONE, [ACME], '/projects', null, null, true)).toStrictEqual({ kind: 'redirect', to: '/workspace/acme/projects' })
+    expect(gateDecision(NONE, [ACME, JUNIPER], '/', null, null, true)).toStrictEqual({ kind: 'pick', workspaces: [ACME, JUNIPER], path: '/' })
+  })
+})
+
 describe('gateDecision when the list could not be read', () => {
   it('opens the app as before workspaces for an address without a slug', () => {
     expect(gateDecision(NONE, null, '/')).toStrictEqual({ kind: 'without-workspace' })

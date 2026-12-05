@@ -26,15 +26,20 @@
  * answer, so asking again only doubles the request (the "404 fetched twice"
  * finding). 408 and 429 (timeout, throttling) are the exceptions that can change.
  *
+ * A 409 `workspace_required` (3h-S12a-2b: a projects request that names no workspace, the projects' switch on), from
+ * any query or mutation, is handed to the workspace gate (workspace/workspacesRequired.ts), which then shows the
+ * picker or the first run instead of the page that asked.
+ *
  * Every query-key root in `src/` MUST be listed in {@link ROOT_FAMILIES};
  * `queryPolicies.test.ts` scans the source and fails on an unlisted (or stale)
  * root, so a new query cannot ship without a policy.
  *
  * @module api/queryPolicies
  */
-import { QueryClient } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
 import { AuthError } from '../lib/errors'
+import { noteWorkspaceRequired } from '../workspace/workspacesRequired'
 import { apiErrorStatus } from './apiErrorStatus'
 
 export type CacheFamily = 'feedbackData' | 'config' | 'live' | 'polled' | 'standard'
@@ -246,6 +251,8 @@ function registerQueryPolicies(queryClient: QueryClient): void {
 /** The app's QueryClient: the `standard` family as the global default, plus every family's defaults. */
 export function createAppQueryClient(): QueryClient {
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: noteWorkspaceRequired }),
+    mutationCache: new MutationCache({ onError: noteWorkspaceRequired }),
     defaultOptions: { queries: { ...FAMILY_POLICIES.standard, retry: shouldRetryQuery } },
   })
   registerQueryPolicies(queryClient)

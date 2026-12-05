@@ -6,7 +6,10 @@ Served under /me/{proxy+} (GET, POST, PUT and DELETE, every signed-in user, each
 Routes:
     GET /me/workspaces          {workspaces: [{id, name, slug, role}]}: the caller's own workspaces, by name
                                 (one Query of the caller's USER#{sub} partition, shared/workspace.py); each
-                                role is the membership row's, while /current answers the effective one
+                                role is the membership row's, while /current answers the effective one.
+                                With the projects' switch on (shared/project_request_scope.py RESOLVE) it also
+                                says `workspaces_required: true` (3h-S12a-2b): the web app opens nothing outside a
+                                workspace then (frontend/src/workspace/workspacesRequired.ts); off, it is absent
     GET /me/workspaces/current  {workspace: {id, name, slug, role, platform_admin, trial, playbook}}: the workspace
                                 the X-Workspace-Id header names, as the caller may act in it. 400 without the
                                 header; 404 for a malformed id, a missing or deleting workspace, or a caller
@@ -281,7 +284,8 @@ def my_workspaces() -> dict:
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error listing my workspaces')
         raise ServiceError(FAILED_LIST) from exc
-    return {'workspaces': workspaces}
+    # Said only with the switch on, so a deployment with it off answers as before (absent reads as no).
+    return {'workspaces': workspaces, **({'workspaces_required': True} if project_request_scope.RESOLVE else {})}
 
 
 def _workspace(event: dict, public_error: str, *, fresh: bool = False) -> WorkspaceContext:

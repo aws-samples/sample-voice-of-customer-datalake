@@ -18,6 +18,112 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.309.00] - 2026-12-05
+
+3h-S12a-2b, the web app's side of a deployment born on workspaces: with the projects' switch on the web app knows
+it, opens nothing outside a workspace, and gives a caller with none a first run (a platform admin enters one of the
+deployment's workspaces or creates one, the first one when there is none; anyone else is told to ask for an
+invitation), and a 409 `workspace_required` sends the web app to the same pages.
+
+### Added
+
+- **`workspaces_required` on `GET /me/workspaces`** (`api/workspaces_handler.py` `my_workspaces`): `true` while the
+  projects' switch is on (`shared/project_request_scope.py` `RESOLVE`), absent while it is off, so a deployment with
+  the switch off answers exactly as before (and the web app reads an older server's answer as no). No new route.
+- **The web app's switch** (`frontend/src/workspace/workspacesRequired.ts`, a plain store): set from every read of the
+  list (`api/workspacesApi.ts` `list`: only `workspaces_required: true` counts, anything else turns it off) and by a
+  409 `workspace_required` from any query or mutation of the app's QueryClient (`api/queryPolicies.ts`
+  `createAppQueryClient`, its query and mutation caches' `onError`), for a list that could not be read or a server
+  that does not say.
+- **The first run** (`workspace/WorkspaceChoice.tsx` `FirstWorkspace`; `workspace/gateDecision.ts`'s `first-run`):
+  outside a workspace, a caller with none where a workspace is required gets one page, with Sign out:
+  - whoever the platform console is shown to (an administrator in `platform-admins`, the bootstrapped administrator
+    included) sees the deployment's workspaces (`GET /platform/workspaces`, the console's list and cache, a page at a
+    time), each with Enter (as admin, live-checked and audited by the server, `enterWorkspace`), and Create a
+    workspace below: "Choose a workspace or create one". Only when the deployment has no workspace yet it is "Create
+    your first workspace", the console's form open (`CreateWorkspaceForm`: the name, the slug by the server's rules,
+    `default` reserved), which calls `POST /platform/workspaces`; they become its admin and the full page load
+    enters it; once shown, the first run stays through the create's refetch of the list (no flash of the choice
+    before the page load). A list that cannot be read offers Try again beside Create a workspace, and a 403 (no
+    longer a platform admin) says so with the console's refusal (`PLATFORM_REFUSALS`), no retry;
+  - anyone else sees "You don't belong to a workspace yet" ("Ask your administrator to invite you"), no form and no
+    page of the app;
+  - a caller whose workspaces were all refused in this tab (`refusedWorkspaces.ts`: being deleted, or a membership
+    just removed) is told that workspace is not available, as without the switch, not that they belong to none.
+- `workspace/EnterWorkspaceButton.tsx` and `workspace/platformListCopy.ts`: the console's Enter button and its list's
+  words, moved out of `pages/Settings/PlatformWorkspacesSection.tsx` (unchanged there) so the gate shows the same.
+- Strings in `common.json`, in all nine locales: `workspaces.unavailable.outsideBody`, `workspaces.firstRun.title`,
+  `workspaces.firstRun.body`, `workspaces.noWorkspace.title`, `workspaces.noWorkspace.body`,
+  `workspaces.platformChoice.title` and `workspaces.platformChoice.body` (es, fr, pt and pl name nobody in the
+  masculine generic, pl in its own "osoba" style: "osoba administrująca"; zh says 你, as the other `workspaces.*`
+  strings do).
+
+### Changed
+
+- **The gate where a workspace is required** (`workspace/WorkspaceGate.tsx`; `workspace/gateDecision.ts`'s new
+  `required`, its list-failed case split out, `withoutList`): outside a workspace a caller with none gets the first
+  run instead of the app without a workspace, and a list that could not be read gets "Could not load your
+  workspaces" saying "Your workspaces could not be loaded. Try again." (`unavailable`'s new `outside`; on a
+  `/workspace/…` address it still says that workspace cannot open); one workspace still redirects into it and two or
+  more still get the picker, the path kept. So no deployment-scoped page (Projects, Prioritization, the agents'
+  personas, any page that lists projects) renders outside a workspace, and none calls the API outside a workspace to
+  be refused; a page refused anyway (a list that did not say) is replaced by the first run.
+- `docs/multi-workspace.md` (the S11 and S12 rows), `docs/deployment.md` (the flag's row) and the gate's comment in
+  `frontend/src/routes.tsx` say so.
+
+### Tests
+
+- Red on 7.294.00 with S12a-2a (the patch's base) at their own checks:
+  - `api/test/test_workspaces_handler.py`
+    `test_my_workspaces_says_a_workspace_is_required_only_with_the_projects_switch_on[switch-on]`;
+  - `frontend/src/workspace/gateDecision.test.ts`, `gateDecision where a workspace is required (3h-S12a-2b: the
+    projects' switch on)`: `shows the first run, never the app without a workspace, to a caller with none` and `says
+    the list is unavailable, never opening the app, when it could not be read`;
+  - `frontend/src/workspace/WorkspaceGate.firstRun.test.tsx` (new): the ten cases that show the first run, the
+    platform admin's list with Enter, its Try again, its 403, the create from it and the first run kept through its
+    refetch, the non-admin's page, a workspace refused in this tab, the refused page replaced and the list's failure
+    said outside a workspace (on the base the gate opens the page behind it: what they look for is never found). Its
+    store is reset before each case, and the two 409 cases assert `/projects` was asked.
+- Red on the base before an assertion (the new module is missing): `frontend/src/workspace/workspacesRequired.test.ts`,
+  five cases (the list's field turning the store on and off, a refused query and mutation, another refusal).
+- Pins, green before and after: the switch off (`[switch-off]`, no field); a caller with none where the list does not
+  say opens the app as before; one workspace and two keep the redirect and the picker; the console's own tests
+  (`PlatformWorkspacesSection.test.tsx`, its Enter and list unchanged).
+- Changed in meaning, to re-record: every other accepted entry of `test_workspaces_handler.py` and
+  `gateDecision.test.ts` (the files changed).
+- Not changed: `WorkspaceGate.test.tsx` (its "opens the app as before workspaces for a caller with none" still holds:
+  its list says nothing) and `WorkspaceChoice.test.tsx`.
+
+### Upgrade notes
+
+- Nothing to do on a deployment with the switch off: no template change, no new route, the same answers.
+- A deployment with the switch on (b-): after this release it shows its people no page outside a workspace; a platform
+  admin who belongs to none enters one of its workspaces, or creates one, from the first run.
+- With the switch on, a platform admin who is in no workspace reaches the platform console (Administration →
+  Workspaces → All workspaces) only after entering a workspace: from the first run, Enter one of the listed
+  workspaces, or create one.
+- The retention windows are unchanged: a deployment with the switch on that was not born on workspaces (b-, its source
+  profiles still holding windows) still runs `scripts/retention/move_windows.py` (7.133.00) before its retention run
+  and ingestion read the platform row; until then they refuse by name, as before.
+- Out of scope, so still refused with the switch on: the agents' and workflows' project calls name no workspace
+  (agent runs are not per workspace yet: another slice's area), MCP credentials, and the room votes.
+- Follow-up, **M0c's born-empty row, written, never inferred**: M0c's "present and empty" for a deployment born on
+  workspaces, as its own slice. Reading an absent `PLATFORM#retention` row as empty (tried in review and dropped)
+  would, on a deployment not born on workspaces such as b-, delete nothing past its window, make `archive_mode` pick
+  `ARCHIVE_FILE` for windowed allow sources (which cannot be undone) and silence `RetentionDefaultsMissing`, and the
+  windows route's first save would write a `stripped` row and lose the profiles' windows. So the row is to be
+  written explicitly, empty and `stripped`, only when no row exists and no profile holds a window
+  (`move_windows._holding_windows`' test), at deploy or on the first `POST /platform/workspaces`.
+
+**What it is not:** no deploy-time workspace (the first workspace is the web app's first run; the bootstrap custom
+resource is unchanged), no retention change (the follow-up above), no new route or grant, no agent, MCP or
+room-vote change, no e2e yet (the first run on b- with the switch is the next live check).
+
+Tenets touched: 4 (the server still decides: the web app only follows `workspaces_required` and the 409, which every
+client gets), 6 (a deployment born on workspaces works from its first sign-in, like a service); D8 (the web app of a
+deployment with the switch on works inside a workspace only, and a platform admin enters one as admin, audited)
+(TENETS.md).
+
 ## [7.308.00] - 2026-12-05
 
 3h-S12a-2a, the server side of a deployment born on workspaces: the projects' switch is recorded per deployment

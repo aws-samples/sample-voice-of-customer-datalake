@@ -169,7 +169,20 @@
     "unavailable": {
       "title": "Impossible de charger vos espaces de travail",
       "body": "Vos espaces de travail n’ont pas pu être chargés, cet espace de travail ne peut donc pas s’ouvrir. Vérifiez votre connexion et réessayez.",
-      "retry": "Réessayer"
+      "retry": "Réessayer",
+      "outsideBody": "Vos espaces de travail n’ont pas pu être chargés. Réessayez."
+    },
+    "firstRun": {
+      "title": "Créez votre premier espace de travail",
+      "body": "Ce déploiement range ses projets dans des espaces de travail. Créez le premier : vous l’administrerez et pourrez inviter toutes les autres personnes."
+    },
+    "noWorkspace": {
+      "title": "Vous n’appartenez encore à aucun espace de travail",
+      "body": "Demandez à la personne qui administre les espaces de travail de vous inviter. Ensuite, votre espace de travail s’ouvrira ici."
+    },
+    "platformChoice": {
+      "title": "Choisissez un espace de travail ou créez-en un",
+      "body": "Vous n’êtes encore membre d’aucun espace de travail. Comme vous administrez la plateforme, vous pouvez entrer dans l’un d’eux pour l’administrer, ou en créer un nouveau."
     },
     "menu": {
       "trigger": "Espace de travail : {{name}}, {{role}}. Changer d’espace de travail",
