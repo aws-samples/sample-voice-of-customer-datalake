@@ -159,7 +159,7 @@ class TestDrafting:
         invoke = MagicMock(return_value=ConverseResult(text=answer, model_id='m'))
         rows, keys = world.prototype_rows(), world.object_keys()
         with patch('shared.prototype_walkthrough_draft.converse_detailed', invoke):
-            result = projects_handler._walkthrough_draft_work(config)
+            result = projects_handler._walkthrough_draft_work(config, None)
 
         assert result == {'steps': [{'title': 'Pay', 'body': 'Pay in one tap',
                                      'anchor': {'route': '', 'bbox': {'x': 0.3, 'y': 0.3, 'w': 0.4, 'h': 0.4}}}]}

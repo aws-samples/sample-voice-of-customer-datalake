@@ -18,6 +18,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.358.00] - 2026-12-05
+
+A prototype's walkthrough draft runs in its workspace (3h-S7, of docs/multi-workspace.md's project plan). No
+production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), it is the
+deployment's exactly as before.
+
+### Changed
+
+- **`POST /projects/{id}/prototypes/{document_id}/walkthrough/draft`** (out of `NOT_YET`, into `DRAFT_ROUTES`):
+  - **its start** reads the version and its HTML in the request's scope (the early 400 and 404 there), and records
+    its assist job there, its event naming the workspace;
+  - **its work** (`_walkthrough_draft_work`, now `per_workspace` and `in_scope`) is handed its job's scope. It reads
+    the version, its HTML and its PRD and PR/FAQ sources (`_walkthrough_sources`) in that workspace. It still writes
+    nothing: the editor saves the steps, or not.
+- `NOT_YET`'s 3h-S7 entries are now a draft's start (with its job) and the build.
+
+### Open
+
+- The drafts' part 2 and the build: they wait on voc-mp-i's per-workspace logo (its 7.318.00) and the pin form
+  lookup grant (an owner decision, 7.355.00).
+
+### Upgrade notes
+
+- Nothing to do.
+
+### Tests
+
+- `lambda/api/test/test_prototype_drafts_workspace.py`: the walkthrough draft joins the family's isolation cases (an
+  outsider's one 404, another scope's prototype). A member's draft starts in A: its job row in A's partition, its
+  event naming A, and its work registered `per_workspace` and `in_scope`, so the worker hands it the job's scope.
+  Its work, handed A's scope, shows the model A's prototype and A's PRD, never the deployment's PRD of the same project and PRD
+  ids. Red with the deployment's scope (A's version is not there, a 404), and red with the sources alone read in the
+  deployment's partition (A's PRD missing).
+- `lambda/api/test/test_prototype_walkthrough_moto.py`: the deployment's work is handed the deployment's scope.
+- The ratchet moves: `LITERAL_NONE` for `api/projects_handler.py` 12 to 7.
+- The whole `lambda/api/test`, `lambda/shared/test` and `lambda/jobs` folders pass (34,171).
+
 ## [7.357.00] - 2026-12-05
 
 A prototype's draft is read, applied and discarded in the request's workspace (3h-S7's drafts, part 1, of

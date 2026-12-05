@@ -267,7 +267,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # save pass the request's scope).
     # -6 (3h-S7's drafts part 1, 7.357.00): a draft's read, Apply and discard take the request's scope (the start
     # stays the deployment's, marked, until its job runs in a workspace).
-    'lambda/api/projects_handler.py': 8,
+    # -5 (3h-S7's walkthrough draft, 7.358.00): its start, its work and its sources take their scope.
+    'lambda/api/projects_handler.py': 3,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the

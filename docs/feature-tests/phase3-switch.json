@@ -24651,6 +24651,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.358.00",
+      "aliases": [
+        "7.358.0"
+      ],
+      "title": "A prototype's walkthrough draft runs in its workspace (3h-S7, of docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.358.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_walkthrough_draft_starts_and_runs_in_their_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dbe24dc90ade051dea50f4cdd81e587e25844bbeb2cad2d59cf617fc3c7b3355",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

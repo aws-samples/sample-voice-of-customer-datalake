@@ -1,7 +1,8 @@
 """A prototype's drafts in a workspace, behind the seam (docs/multi-workspace.md, "3h, the switch"; 3h-S7's drafts,
 part 1).
 
-The three draft routes (projects_handler ``DRAFT_ROUTES``: the read, Apply and the discard) take the request's scope from shared/project_request_scope.py ``project_scope``: the prototype and its series are read in the
+The draft routes (projects_handler ``DRAFT_ROUTES``: a draft's read, Apply and discard, and the walkthrough's draft,
+an assist job run in its job's scope) take the request's scope from shared/project_request_scope.py ``project_scope``: the prototype and its series are read in the
 workspace's project partition, the draft's job row in its jobs partition (``WS#{ws}#PROJECT#{id}`` / ``JOB#…`` in
 voc-jobs), the draft's object under its prefix (``ws/{ws}/prototypes/{id}/drafts/…``), and Apply writes the next
 version through the workspace's prototype store and its marks and replies to the workspace's own pins
@@ -13,7 +14,7 @@ the deployment each holding a first version of a prototype), each scope also hol
 from __future__ import annotations
 
 from typing import Any, Final
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from moto_helpers import object_text, pk_sk_table
@@ -23,11 +24,13 @@ from test_prototype_routes_workspace import BUCKET, SCOPES, ProtoWorld, _doc, de
 from test_prototype_routes_workspace import world as proto_world
 
 import projects_handler
+from shared import assist_jobs, prototype_pins
 from shared import jobs as job_store
-from shared import prototype_pins
+from shared.converse import ConverseResult
 from shared.project_keys import project_pk
 from shared.prototype_drafts import DRAFT_JOB_TYPE, KIND_FEEDBACK
 from shared.prototypes import prototype_draft_s3_key, prototype_s3_key
+from shared.ws_repo import WorkspaceScope
 
 __all__ = ['decisions', 'proto_world', 'seam_world']  # the fixtures this file's world builds on
 
@@ -103,6 +106,10 @@ def world(proto_world: ProtoWorld, monkeypatch: pytest.MonkeyPatch) -> DraftWorl
     monkeypatch.setattr(job_store, 'get_jobs_table', lambda: jobs)
     invoke = MagicMock(name='invoke_lambda_async')
     monkeypatch.setattr(projects_handler, 'invoke_lambda_async', invoke)
+    # The assists' start (the walkthrough's draft) invokes through shared/assist_jobs.py: the same recorder.
+    monkeypatch.setattr(assist_jobs, 'invoke_lambda_async', invoke)
+    monkeypatch.setattr(assist_jobs, 'get_jobs_table', lambda: jobs)
+    monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-projects-assist')
     monkeypatch.setattr(projects_handler, 'prototype_draft_signed_url',
                         lambda _project_id, _draft_id, *, workspace: f'signed:{workspace.ws if workspace else "-"}')
     return DraftWorld(proto_world, jobs, invoke)
@@ -116,6 +123,7 @@ ROUTES: Final[dict[str, tuple[str, str, str, dict | None]]] = {
     'read': ('GET', f'{_PROTO}/drafts/<draft_id>', f'/drafts/{DRAFT_ID}', None),
     'apply': ('POST', f'{_PROTO}/drafts/<draft_id>/apply', f'/drafts/{DRAFT_ID}/apply', {}),
     'discard': ('DELETE', f'{_PROTO}/drafts/<draft_id>', f'/drafts/{DRAFT_ID}', None),
+    'walkthrough-draft': ('POST', f'{_PROTO}/walkthrough/draft', '/walkthrough/draft', {}),
 }
 
 
@@ -239,6 +247,34 @@ def test_a_members_discard_removes_their_workspaces_draft_only(world):
     assert world.job('A') is None
     assert world.job('B') is not None
     assert world.job('deployment') is not None
+
+
+def test_a_members_walkthrough_draft_starts_and_runs_in_their_workspace(world):
+    """The assist's start records its job in A (its event naming A), and its work, handed A's scope, drafts from A's
+    version and its PRD: the model is shown A's prototype and A's PRD, never the deployment's PRD of the same project
+    and PRD ids (red with the deployment's scope: A's version is not there, a 404)."""
+    table = world.proto.world.table
+    key = {'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{_doc("A")}'}
+    table.update_item(Key=key, UpdateExpression='SET source_prd_id = :prd', ExpressionAttributeValues={':prd': 'prd_1'})
+    table.put_item(Item={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': 'PRD#prd_1', 'content': 'A plan text'})
+    table.put_item(Item={'pk': f'PROJECT#{P_A}', 'sk': 'PRD#prd_1', 'content': 'deployment plan text'})
+    status, answer = _call(world, 'walkthrough-draft', ED, P_A, WS_A, _doc('A'))
+    assert status == 202, answer
+    [(_function, event)] = [call.args for call in world.invoke.call_args_list]
+    assert (event.get('workspace_id'), event.get('pk')) == (WS_A, f'WS#{WS_A}#PROJECT#{P_A}')
+    row = world.jobs.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'JOB#{answer.get("job_id")}'})
+    assert row.get('Item', {}).get('job_type') == projects_handler.ASSIST_WALKTHROUGH_DRAFT
+    # The worker hands the work its job's scope (shared/assist_jobs.py ``_run_work``): it is registered so.
+    work = projects_handler.ASSIST_WORK[projects_handler.ASSIST_WALKTHROUGH_DRAFT]
+    assert (work.per_workspace, work.in_scope) == (True, True)
+    config = {'project_id': P_A, 'document_id': _doc('A'), 'response_language': None}
+    reply = ConverseResult(text='{"steps": [{"title": "Start", "body": "Pick a plan"}]}', model_id='m')
+    model = MagicMock(return_value=reply)
+    with patch('shared.prototype_walkthrough_draft.converse_detailed', model):
+        projects_handler._walkthrough_draft_work(config, WorkspaceScope(WS_A))
+    prompt = model.call_args.kwargs['prompt']
+    assert ('A one' in prompt, 'A plan text' in prompt) == (True, True)
+    assert ('deployment one' in prompt, 'deployment plan text' in prompt) == (False, False)
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

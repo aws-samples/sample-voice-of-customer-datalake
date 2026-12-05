@@ -418,9 +418,11 @@ PROTOTYPE_ROUTES: Final = frozenset({
 #: through that scope's prototype store and its marks and replies to that scope's pins
 #: (shared/prototype_incorporation.py). The start stays in ``NOT_YET`` until the document generator runs a workspace's
 #: draft job in its scope (part 2): before that a draft started in a workspace could only fail at its job.
+#: With them the walkthrough's draft (an assist job, ``_walkthrough_draft_work``): its start reads the version in the
+#: request's scope and its work the version, its HTML and its PRD / PR/FAQ sources in its job's scope.
 DRAFT_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
-    ('DELETE', f'{_PROTO}/drafts/<draft_id>'),
+    ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/walkthrough/draft'),
 })
 
 #: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
@@ -501,9 +503,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
-    # A draft's start, with its job (part 2), the walkthrough's draft and the build.
-    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'), ('POST', f'{_PROTO}/walkthrough/draft'),
-              ('POST', f'{_P}/build-prototype')),
+    # A draft's start, with its job (part 2), and the build.
+    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'), ('POST', f'{_P}/build-prototype')),
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
@@ -5617,9 +5618,9 @@ def api_draft_prototype_walkthrough(project_id: str, document_id: str):
     """``{response_language?}``: 202 + an assist job whose ``result`` is ``{steps}``; nothing is written (the
     editor saves, or not). The steps are written in ``response_language``, else in the prototype's language."""
     body = json_object_body(app)
-    # deployment: an assist job, refused in a workspace by name until 3h-S7's jobs (NOT_YET).
-    document = projects.prototype_document(project_id, document_id, workspace=None)
-    store = projects.prototype_store(workspace=None)
+    workspace = _request_scope().workspace  # 3h-S7: the version and its HTML in the request's scope, as its job's
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
     # Refused now (400 early spec, 404 lost object) rather than minutes later in the job.
     version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace)
     return _started_assist(project_id, ASSIST_WALKTHROUGH_DRAFT,
@@ -5627,15 +5628,16 @@ def api_draft_prototype_walkthrough(project_id: str, document_id: str):
                             'response_language': body.get('response_language')})
 
 
-def _walkthrough_sources(project_id: str, document: dict) -> list[tuple[str, str]]:
-    """The PRD and PR/FAQ the prototype was built from (``source_prd_id`` / ``source_prfaq_id``), as text."""
+def _walkthrough_sources(project_id: str, document: dict, *, workspace: WorkspaceScope | None) -> list[tuple[str, str]]:
+    """The PRD and PR/FAQ the prototype was built from (``source_prd_id`` / ``source_prfaq_id``), as text, read in
+    ``workspace``'s project."""
     table = get_projects_table()
     sources: list[tuple[str, str]] = []
     for label, prefix, key in (('PRD', 'PRD#', 'source_prd_id'), ('PR/FAQ', 'PRFAQ#', 'source_prfaq_id')):
         source_id = document.get(key)
         if not isinstance(source_id, str) or not source_id:
             continue
-        source_key = {'pk': project_pk(project_id, workspace=None), 'sk': f'{prefix}{source_id}'}
+        source_key = {'pk': project_pk(project_id, workspace=workspace), 'sk': f'{prefix}{source_id}'}
         row = table.get_item(Key=source_key).get('Item') or {}
         content = row.get('content')
         if isinstance(content, str) and content:
@@ -5643,15 +5645,16 @@ def _walkthrough_sources(project_id: str, document: dict) -> list[tuple[str, str
     return sources
 
 
-def _walkthrough_draft_work(config: dict) -> dict:
+def _walkthrough_draft_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The walkthrough's draft in its job's workspace (3h-S7): the version, its HTML and its sources there."""
     project_id = config['project_id']
-    # deployment: the walkthrough draft's job is the deployment's until 3h-S7's jobs (its route is NOT_YET).
-    document = projects.prototype_document(project_id, config['document_id'], workspace=None)
-    store = projects.prototype_store(workspace=None)
+    document = projects.prototype_document(project_id, config['document_id'], workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
     outline = prototype_outline.outline_of(
         version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace))
     return prototype_walkthrough_draft.draft_steps(outline=outline,
-                                                   sources=_walkthrough_sources(project_id, document),
+                                                   sources=_walkthrough_sources(project_id, document,
+                                                                                workspace=workspace),
                                                    language=config.get('response_language'))
 
 
@@ -5973,8 +5976,10 @@ ASSIST_WORK = {
                                             per_workspace=True, in_scope=True),
     ASSIST_REVISE_FROM_COMMENTS: assist_jobs.Work(
         _revise_work, 'Revising from comments failed. Please try again.', per_workspace=True, in_scope=True),
+    # A prototype's walkthrough draft in its job's workspace (3h-S7).
     ASSIST_WALKTHROUGH_DRAFT: assist_jobs.Work(
-        _walkthrough_draft_work, 'Could not draft the walkthrough. Please try again.'),
+        _walkthrough_draft_work, 'Could not draft the walkthrough. Please try again.', per_workspace=True,
+        in_scope=True),
     # The Validate step's criteria, plan, synthetic run and report (shared/project_validation_routes.py, 7.68.00).
     **project_validation_routes.ASSIST_WORK,
     # A voice session's transcript as a persona_interview document (shared/voice_session_routes.py, 7.69.00), or a
