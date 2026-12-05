@@ -155,15 +155,35 @@ def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
     return there.get(MIGRATED_FROM) == copied[MIGRATED_FROM] and MIGRATED_AT in there
 
 
+#: A family's own rewrite of an item after ``copied_item`` (the design's per-family rules: a settings kind's fields,
+#: later an object key): the copy as default holds it, what the compare and the digest read. ItemRefused for an item
+#: the family cannot copy as it is.
+Transform = Callable[[dict[str, Any]], dict[str, Any]]
+
+
+class ItemRefused(ValueError):
+    """An item a family's transform cannot copy as it is (``reason``, a fixed code): the step stops, named."""
+
+    def __init__(self, family: str, reason: str) -> None:
+        super().__init__(f'an item of the family {family} cannot be copied: {reason}')
+        self.family, self.reason = family, reason
+
+
+def _unchanged(item: dict[str, Any]) -> dict[str, Any]:
+    return item
+
+
 def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: str, at: str, key: bytes,
               counts: Counts, *, put_new: Callable[[Mapping[str, Any]], bool],
-              existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None]) -> None:
+              existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None],
+              transform: Transform = _unchanged) -> None:
     """Copy one page's items of ``family`` into default (``put_new``: a put only if the key is new, False when it is
-    taken; ``existing``: the item at default's key, read strongly consistent). FamilyDiffers when a taken key holds
-    anything but an equal item or the migration's own earlier copy. The counts and digests are added to ``counts``."""
+    taken; ``existing``: the item at default's key, read strongly consistent; ``transform``: the family's own rewrite,
+    applied after the keys'). FamilyDiffers when a taken key holds anything but an equal item or the migration's own
+    earlier copy. The counts and digests are added to ``counts``."""
     for item in items:
         counts.read += 1
-        copied = copied_item(item, table, family, ws, at)
+        copied = transform(copied_item(item, table, family, ws, at))
         if put_new(copied):
             counts.copied += 1
             counts.digests.append(keyed_digest(key, canonical(copied)))
@@ -222,15 +242,15 @@ def digest_records(ws: str, table: str, step: str, page: int, families: Mapping[
     """A page's digest records, one per family of the step, an empty one too (``count`` 0): a page redone after its
     rows of a family went overwrites that family's earlier record rather than leaving it.
     ``MIGRATION#{table}#{step}#digests#{page}#{family}``, the digests packed as bytes (``DIGEST_BYTES`` each, in order)
-    and counted."""
+    and counted. ValueError for a digest of another length: packed, it would shift every digest after it."""
     base = checkpoint_key(ws, table, step)
     return [{'pk': base['pk'], 'sk': f"{base['sk']}#digests#{page:06}#{name}", 'family': name,
-             'count': len(counts.digests), 'digests': b''.join(bytes.fromhex(digest) for digest in counts.digests)}
+             'count': len(counts.digests), 'digests': b''.join(_digest_bytes(digest) for digest in counts.digests)}
             for name, counts in families.items()]
 
 
-def unpacked(record: Mapping[str, Any]) -> list[str]:
-    """A digest record's digests as hex, in order (boto3 answers its bytes as a Binary)."""
-    raw = record['digests']
-    packed = bytes(getattr(raw, 'value', raw))
-    return [packed[start:start + DIGEST_BYTES].hex() for start in range(0, len(packed), DIGEST_BYTES)]
+def _digest_bytes(digest: str) -> bytes:
+    raw = bytes.fromhex(digest)
+    if len(raw) != DIGEST_BYTES:
+        raise ValueError('a digest record holds HMAC-SHA-256 digests only')
+    return raw

@@ -1893,7 +1893,9 @@ may change in the slice that builds them, which says so.
   `lambda/shared/test/test_migrate_copy_script.py`. M2c (7.334.00), the member pass, `migrate_copy.py members`
   ([the members](#the-members)). Next: the families one by one.
 - **M3, the cut-over.** Freezes the deployment's writes, copies what changed since M2 (the delta), verifies every
-  family again, then sets the mark with one conditional write, writes the routes while default is still read-only,
+  family again, then sets the mark with one conditional write, writes the routes while default is still read-only
+  (among them, the voice session rows its pointers name get default's id: "The voice sessions" in
+  [what moves](#what-moves-the-row-families)),
   and only then opens its writes ([below](#the-cut-over-mark)); opening them also removes `migration_pending` from
   each of default's `USER#` rows (M2c's mark, [the members](#the-members)), so default shows in "my workspaces"
   only from then. From then on the seam
@@ -2213,9 +2215,24 @@ counts, for M2's slice** (none turns a refusal into a pass): a workspace's row s
 with the workspace in its sort key (voc-workspaces' memberships and routes, `AUDIT#WS#{ws}`, a tombstone `{ws}#…`, a
 `PROJECT_ID#` claim) counts with the kept family it sits in; voc-watermarks' and voc-idempotency's other rows all
 count as the deployment's; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
-not name yet; voice sessions (`VOICE#…`) refuse as a blocker this table does not name yet, their pointer in a
-project's partition counting with the projects; and a few short-lived rows count as moving with their partition (a
-form's `FORMREPORTRATE#…`, a chat's `RUNCANCEL#…`, the scan and extraction locks).
+not name yet; and a few short-lived rows count as moving with their partition (a form's `FORMREPORTRATE#…`, a
+chat's `RUNCANCEL#…`, the scan and extraction locks).
+
+**The voice sessions (placed in 7.343.00, kept).** A session's row, `VOICE#{session}` / `SESSION` in voc-projects,
+is the relay's partition by IAM and stays where it is. Its pointer, `PROJECT#{id}` / `VOICE#{session}` in its
+project's partition, moves with the projects.
+- **The reads** need nothing more. A row naming no workspace is decided by its pointer alone
+  (`shared/voice_sessions.py` `session_row`, 7.295.00), so once default's pointer is copied, the session answers in
+  default.
+- **The workspace hard delete does need more.** Its sweep (7.325.00) releases only a session row that names the
+  workspace being deleted (`workspace_id = :ws`), so it would never reach a deployment row through default's
+  pointers.
+- **So M3, after the mark, stamps `workspace_id` with default's id** on each `VOICE#` row naming no workspace whose
+  pointer default holds. It is one conditional update each (`attribute_not_exists(workspace_id)`), counted, in the
+  same pass that writes default onto the MCP tokens. From then on, default's hard delete and every scoped read treat
+  the row as default's.
+- **Until M3 is built,** M1 counts these rows as kept, no longer a blocker. A row whose pointer is gone is not
+  stamped and stays the deployment's (its transcript was saved as a document when it ended).
 
 ##### What moves: the S3 prefixes
 
@@ -2282,7 +2299,9 @@ rehearsal shows that no family in default has more items than the deployment had
   - It refuses unless default is the migration's own (`no_default`, `default_taken`) and M1 is ready.
   - It lists both groups with their attributes (migration_people.py `members_to_be`, in bounded pages; an account
     in both groups once, as an admin).
-  - With `--apply`, under the migration lock (renewed every 25 adds), it adds each member by
+  - With `--apply`, under the migration lock (held for each batch of 25 adds and released after it, since
+    7.344.00; before each batch it yields to an erasure that waits for the lock, stopping with `erasure_waiting`
+    for a rerun), it adds each member by
     `shared/workspace_members.py` `add_migration_member`. That is the members store's own add, checked against
     default still being the migration's `migrating` workspace rather than `active`.
   - A rerun adds only who is missing. Each of these is left as it is, and the step refuses for the operator to look
@@ -2384,10 +2403,18 @@ link's id.
   migration recorded when it wrote it (a digest per item, in its checkpoint records); an item whose digest differs,
   or that the migration did not write, is never overwritten or deleted by the migration, whatever its attributes say.
   For an object the same holds through its ETag: the migration records the ETag of each object it PUT.
-- **Checkpoints.** One row per table and family in default's control partition (`WS#{d}` / `MIGRATION#{table}#{family}`
-  in voc-workspaces): the Scan's cursor, the counts so far (read, copied, already there, not copied and why,
-  refused), the release, when, and the operator in S0's form; beside it the per-partition and per-item digest
-  records. A run resumes from it; a page is redone whole.
+- **Checkpoints.** One row per table and copy step in default's control partition (`WS#{d}` /
+  `MIGRATION#{table}#{step}` in voc-workspaces, as built in M2d). It holds:
+  - the Scan's cursor;
+  - each of the step's families' counts so far (read, copied, already there, changed since an earlier copy);
+  - the pages walked, the release and when;
+  - beside it, each page's digest records (one per family).
+
+  The operator is in the deployment's run record (`MIGRATION#runs`), never on default's rows. A run resumes from the
+  row, and a page is redone whole.
+  - **Why one row per step, not per family:** one walk of a table copies all of a step's families. Rows per family
+    would hold the same cursor in several writes, which a stop between them would leave out of step, and the redo
+    would count rows twice. One row is one write, atomic.
 - **The records are secret.** A Scan cursor and a digest record are keyed by the item's keys, and those hold a
   review link's id (`DOCSHARE#{id}`, a secret), a person's sub (`USER#{sub}`) and more. Like `MIGRATION#docshare#…`,
   the checkpoint and digest records are never printed or logged (a report names a partition by its family and a
@@ -2438,12 +2465,24 @@ link's id.
     by default's prefix alone. The step:
     - refuses unless default is the migration's own and M1 is ready;
     - without `--apply`, counts each family's rows;
-    - with `--apply`, under the lock, walks the table from its checkpoint in strongly consistent Scan pages, leaving
-      a workspace's `WS#ws_…` items out, and copies each page's rows of its families. It then writes the page's
-      digest records (`…#digests#{page}#{family}`), then the checkpoint, and renews the lock;
+    - with `--apply`, walks the table from its checkpoint in strongly consistent Scan pages, leaving a workspace's
+      `WS#ws_…` items out, and copies each page's rows of its families. It then writes the page's digest records
+      (`…#digests#{page}#{family}`), then the checkpoint. **Each page runs under the migration lock**, taken for
+      the page and released after it (since 7.344.00). Before each page the step checks whether an erasure of the
+      deployment's scope waits for the lock: a taker refused the lock marks its row (`wanted_by`, `wanted_at`,
+      renewed at each refused try, kept by another holder's take, cleared by its taker once it holds the lock), and
+      a mark by an erasure within the last two minutes (`WANTED_FOR`) makes the step yield, stopping with
+      `erasure_waiting`. That is one strongly consistent read of the lock's one row, never a read of the erasure
+      jobs. A migration step never marks (it stops rather than tries again) and another step's mark is not yielded
+      to; a daily retention window's first invocation, which tries once and skips the day, makes none. An erasure
+      retries only every 30 seconds, so it would seldom find the gap between two pages free on its own. Another
+      holder found between pages stops the step with `migration_lock`. In both cases the checkpoint is kept and a
+      rerun resumes. Each page reads the checkpoint again under the lock, and a run whose checkpoint another run of
+      the step moved meanwhile stops (`checkpoint_moved`), writing nothing, its report giving the counts it last
+      checkpointed. A failed release is said in the report (`lock_released: false`);
     - is done when the walk ended (every family's counts balance by construction);
     - on another item at default's key, stops the whole step there, naming the family (`family_differs`) and
-      overwriting nothing; the report's counts then include the stopped page's, which no checkpoint holds;
+      overwriting nothing; the report's counts are the last checkpoint's, never the stopped page's half count;
     - when `--max-pages` runs out, ends `more_pages` and resumes from the checkpoint on its next run.
 
     Nothing is deleted.
@@ -2452,9 +2491,21 @@ link's id.
       core stack's key (`VocKmsKey`), bound to an encryption context (`purpose` `voc-migration-digests`, default's
       id), and it is kept only wrapped, at `WS#{d}` / `MIGRATION#key`.
     - **One checkpoint per table and step**, not per family: one walk of the table copies all the step's families,
-      so a family's counts sit inside its step's row (`MIGRATION#{table}#{step}`).
+      so a family's counts sit inside its step's row (`MIGRATION#{table}#{step}`). Since 7.344.00 the
+      "Checkpoints" bullet above says so too, with the reason.
   - The checkpoint, its digest records and the key row are default's control rows in voc-workspaces. They are
     secret, never printed, and for the cleanup or the discard to delete.
+  - **The settings copy (M2e, 7.342.00):** `migrate_copy.py settings` copies the workspace kinds of
+    `SETTINGS#{kind}` (the families' `settings`). The deployment kinds stay where they are, and `design_system`
+    stays M1's blocker.
+    - It uses the engine's **per-family transform** (`Transform` in `migration_copy.py`: the family's own rewrite
+      after the keys', what default holds, compares and digests).
+    - For `sources`, each profile's `retention_days` and `retention_legal_basis` are left out (the platform's
+      retention defaults hold the windows), and **`default_pii` is written explicitly**: the stored value, or
+      `allow` where it is absent (7.122.00).
+    - The copied profiles are checked by the workspace's own rule (`workspace_profiles_problem`). A profile that
+      sets a Radar brand or domains refuses (`radar_source_profile`); a blank one names nothing and is copied.
+      A stored default that no policy names refuses too (`default_pii_unknown`).
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
@@ -2619,7 +2670,7 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   removed; an erasure reaches both copies already (addition 1). This is the fifth named exception to the reader
   guard.
 - **The cleanup** (`--cleanup`, after the 30 days, reviewed, never automatic). It takes the migration lock per
-  page, never for its whole run, so an erasure waits at most one page of it. Its dry run lists every old partition
+  page, never for its whole run, so an erasure waits about one page of it. Its dry run lists every old partition
   and prefix with its counts and digests, checks each old item is
   **verified** (it exists in default, and default's copy either matches M3's record or changed since by a recorded
   path: a write after writes opened, an erasure or a retention window, a mirrored delete), and writes a report. A
@@ -2640,7 +2691,7 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   The rest of its deletes (the projects', memory's and the other families' old rows) take the same job kind, so one
   audited path removes the old copy.
 - **The discard** (`--discard`, a migration abandoned before its cut-over; reviewed, never automatic; it takes the
-  migration lock per page, so an erasure waits at most one page, and has not ended until default's copy is gone).
+  migration lock per page, so an erasure waits about one page, and has not ended until default's copy is gone).
   Default's
   copy, still `migrating` and read by nobody, is deleted through the workspace's hard delete (phase 4), its D5 basis
   stated in its request: the deployment's controller abandons a copy it made, its own data staying in the
@@ -2660,10 +2711,11 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
    while it is `migrating` as well as once it is active (precondition 8: today some steps treat a workspace that is
    not active differently, so this is part of the build). M2 never runs beside an erasure: an erasure or a retention
    window of the deployment's scope holds the migration lock from its first step in either copy to its last, and M2
-   copies a page only while it holds that lock (precondition 7; no such lock exists today), so
-   no page can copy an item into default between the erasure's walk of default and its delete of the item in the
-   deployment; an erasure waits at most one page, and the page after it reads the source again. The test, in moto:
-   copy, erase by email and by author, see both copies erased and tombstoned; erase between two pages of M2, and
+   copies a page only while it holds that lock (precondition 7: the lock since 7.316.00, M2's hold per page since
+   7.344.00), so no page can copy an item into default between the erasure's walk of default and its delete of the
+   item in the deployment; an erasure waits about one page (M2 yields to its mark; without one, until it finds the gap
+   between two pages on a retry), and the page after it reads the source again. The test, in moto: copy, erase by
+   email and by author, see both copies erased and tombstoned; erase between two pages of M2, and
    after M3; and exactly the interleaving the lock closes: an erasure walks default and finds nothing, a page of M2
    is ready to copy the item, the erasure then deletes the item in the deployment and reports complete. With the
    lock, the page waits and reads the source again, so the item is in neither copy; without it (the test removes the

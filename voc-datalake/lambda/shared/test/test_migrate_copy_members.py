@@ -74,8 +74,7 @@ class FakeStore:
             operator=lambda: OPERATOR, take_lock=self.take,
             release_lock=lambda holder: self.calls.append(('release', holder)),
             create=lambda _created_at: pytest.fail('the member pass never creates default'),
-            members=lambda: self.members_list, add_member=self.add,
-            renew_lock=lambda holder: self.calls.append(('renew', holder)))
+            members=lambda: self.members_list, add_member=self.add)
 
 
 def _step(script, fake: FakeStore, dry_run: Mapping[str, Any] = READY, *, apply: bool = True) -> dict[str, Any]:
@@ -88,7 +87,7 @@ def _step(script, fake: FakeStore, dry_run: Mapping[str, Any] = READY, *, apply:
 def test_an_applied_pass_adds_each_member_under_the_lock_and_counts_by_role(script):
     fake = FakeStore()
     report = _step(script, fake)
-    assert (report['status'], report['outcome'], report['workspace_id'], report['step']) == (
+    assert (report['status'], report.get('outcome'), report['workspace_id'], report['step']) == (
         'ready', 'members_added', OURS, 'members')
     assert report['members'] == {'added': {'admin': 1, 'editor': 1}}
     assert fake.calls == [('take', HOLDER), ('add', OURS, 'sub-ada', 'admin'), ('add', OURS, 'sub-eve', 'editor'),
@@ -103,7 +102,7 @@ def test_the_report_names_no_account(script):
 def test_without_apply_it_counts_who_would_be_added_and_writes_nothing(script):
     fake = FakeStore()
     report = _step(script, fake, apply=False)
-    assert (report['status'], report['outcome'], report['members']) == (
+    assert (report['status'], report.get('outcome'), report['members']) == (
         'ready', 'would_add', {'to_be': {'admin': 1, 'editor': 1}})
     assert fake.calls == []
 
@@ -118,7 +117,7 @@ def test_a_default_that_is_not_the_migrations_own_refuses_before_the_dry_run(scr
     fake = FakeStore(holder=holder, meta=meta)
     report = script.members_step(fake.store(script), lambda: ran.append(True) or READY, apply=True, holder=HOLDER,
                                  now=script.m1.utc_now)
-    assert (report['status'], report['reason']) == ('refused', reason)
+    assert (report['status'], report.get('reason')) == ('refused', reason)
     assert (fake.calls, ran) == ([], [])
 
 
@@ -126,7 +125,7 @@ def test_a_dry_run_that_is_not_ready_refuses_and_adds_nobody(script):
     fake = FakeStore()
     refused = {'status': 'refused', 'checks': [{'name': 'members', 'passed': False}]}
     report = _step(script, fake, refused)
-    assert (report['status'], report['reason'], report['dry_run']['refused']) == (
+    assert (report['status'], report.get('reason'), report['dry_run']['refused']) == (
         'refused', 'dry_run_refused', ['members'])
     assert fake.calls == []
     report = _step(script, fake, {'status': 'error', 'checks': [], 'error_code': 'AccessDeniedException'})
@@ -136,7 +135,7 @@ def test_a_dry_run_that_is_not_ready_refuses_and_adds_nobody(script):
 def test_a_held_lock_refuses_before_any_add(script):
     fake = FakeStore(lock_held=True)
     report = _step(script, fake)
-    assert (report['status'], report['reason']) == ('refused', 'migration_lock')
+    assert (report['status'], report.get('reason')) == ('refused', 'migration_lock')
     assert fake.calls == [('take', HOLDER)]
 
 
@@ -147,18 +146,79 @@ def test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses(scrip
         'ready', {'added': {'admin': 0, 'editor': 1}, 'already_member': {'admin': 1, 'editor': 0}})
     fake = FakeStore(outcomes={'sub-eve': MIGRATION_ROLE_DIFFERS})
     report = _step(script, fake)
-    assert (report['status'], report['reason'], report['members']['role_differs']) == (
+    assert (report['status'], report.get('reason'), report['members']['role_differs']) == (
         'refused', 'role_differs', {'admin': 0, 'editor': 1})
     assert fake.calls[-1] == ('release', HOLDER)  # every add was made, then the lock let go
 
 
-def test_a_long_pass_renews_the_lock_every_renew_every_adds(script):
+def test_a_long_pass_holds_the_lock_one_batch_at_a_time(script):
+    """An erasure that waits for the lock takes it between two batches, never waiting out the whole pass."""
     people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(60)]
     fake = FakeStore(members=people)
     _step(script, fake)
-    renews = [index for index, call in enumerate(fake.calls) if call[0] == 'renew']
-    assert len(renews) == 60 // script.RENEW_EVERY
-    assert fake.calls[renews[0] - 1] == ('add', OURS, f'sub-{script.RENEW_EVERY - 1:03}', 'editor')
+    held = [call[0] for call in fake.calls if call[0] in ('take', 'release')]
+    assert held == ['take', 'release'] * 3  # 25, 25 and 10 adds
+    batches: list[int] = []
+    for call in fake.calls:
+        if call[0] == 'take':
+            batches.append(0)
+        elif call[0] == 'add':
+            batches[-1] += 1
+    assert batches == [25, 25, 10]
+    assert {call[1] for call in fake.calls if call[0] in ('take', 'release')} == {HOLDER}
+
+
+def test_the_pass_yields_to_a_waiting_erasure_between_two_batches(script):
+    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
+    fake = FakeStore(members=people)
+    checks = {'n': 0}
+
+    def waiting_after_the_first_batch() -> bool:
+        checks['n'] += 1
+        return checks['n'] == 2
+
+    report = script.members_step(replace(fake.store(script), erasure_waiting=waiting_after_the_first_batch),
+                                 lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report['status'], report.get('reason'), report['members']) == (
+        'refused', 'erasure_waiting', {'added': {'admin': 0, 'editor': 25}})
+    assert [call[0] for call in fake.calls if call[0] in ('take', 'release')] == ['take', 'release']
+    assert 'lock_released' not in report
+
+
+def test_a_failed_release_is_said_when_the_pass_stops_between_two_batches(script):
+    """The flag on the pass's stop, not only on its end."""
+    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
+    fake = FakeStore(members=people)
+    checks = {'n': 0}
+
+    def waiting_after_the_first_batch() -> bool:
+        checks['n'] += 1
+        return checks['n'] == 2
+
+    def failing_release(_holder: str) -> None:
+        from botocore.exceptions import ClientError
+        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'UpdateItem')
+
+    store = replace(fake.store(script), erasure_waiting=waiting_after_the_first_batch, release_lock=failing_release)
+    report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report.get('reason'), report.get('lock_released')) == ('erasure_waiting', False)
+
+
+def test_another_holder_between_two_batches_stops_the_pass_counted_so_far(script):
+    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(30)]
+    fake = FakeStore(members=people)
+    takes = {'n': 0}
+
+    def second_take_held(holder: str) -> None:
+        takes['n'] += 1
+        fake.calls.append(('take', holder))
+        if takes['n'] == 2:  # an erasure took it after the first batch
+            raise migration_lock.MigrationLockHeld
+
+    report = script.members_step(replace(fake.store(script), take_lock=second_take_held), lambda: READY, apply=True,
+                                 holder=HOLDER, now=script.m1.utc_now)
+    assert (report['status'], report.get('reason'), report['members']) == (
+        'refused', 'migration_lock', {'added': {'admin': 0, 'editor': 25}})
 
 
 def test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far(script):
@@ -173,7 +233,7 @@ def test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far(script
 
     report = script.members_step(replace(fake.store(script), add_member=second_fails), lambda: READY, apply=True,
                                  holder=HOLDER, now=script.m1.utc_now)
-    assert (report['status'], report['reason'], report['members']) == (
+    assert (report['status'], report.get('reason'), report['members']) == (
         'refused', 'default_not_migrating', {'added': {'admin': 1, 'editor': 0}})
     assert fake.calls == [('take', HOLDER), ('release', HOLDER)]
 
@@ -193,12 +253,12 @@ def test_any_other_failure_still_releases_the_lock(script):
 def test_an_inconsistent_membership_refuses_and_the_report_says_who_ran_it(script):
     fake = FakeStore(outcomes={'sub-ada': MIGRATION_INCONSISTENT})
     report = _step(script, fake)
-    assert (report['status'], report['reason'], report['operator']) == (
+    assert (report['status'], report.get('reason'), report['operator']) == (
         'refused', 'membership_rows_inconsistent', OPERATOR)
 
 
-def test_the_lock_is_renewed_every_25_adds(script):
-    assert script.RENEW_EVERY == 25
+def test_the_lock_is_held_for_25_adds_at_a_time(script):
+    assert script.MEMBERS_PER_HOLD == 25
 
 
 def test_a_deployment_without_a_user_pool_is_a_setup_error(script):
@@ -259,7 +319,7 @@ def test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one(me
 
 @mock_aws
 def test_my_workspaces_never_lists_default_before_it_opens():
-    """A deployment user with no other workspace would be sent to default's 404 page (the review's finding)."""
+    """A deployment user with no other workspace would be sent to default's 404 page."""
     table = create_pk_sk_table('voc-workspaces')
     ws = create_default(table, '2025-03-01T10:00:00+00:00', ws=OURS)
     add_migration_member(table, ws, 'Default', 'default', ADA, 'admin', MIGRATION_ACTOR)
@@ -417,11 +477,11 @@ def test_every_applied_step_is_recorded_and_a_record_that_fails_is_said(script):
     fake = FakeStore()
     store = replace(fake.store(script), record_run=lambda holder, report: recorded.append((holder, report)) or True)
     report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
-    assert (report['run_recorded'], [(holder, run['outcome']) for holder, run in recorded]) == (
+    assert (report.get('run_recorded'), [(holder, run.get('outcome')) for holder, run in recorded]) == (
         True, [(HOLDER, 'members_added')])
     report = script.members_step(replace(store, record_run=lambda _holder, _report: False), lambda: READY,
                                  apply=True, holder=HOLDER, now=script.m1.utc_now)
-    assert (report['status'], report['run_recorded']) == ('ready', False)
+    assert (report['status'], report.get('run_recorded')) == ('ready', False)
     assert fake.calls[-1] == ('release', HOLDER)
     recorded.clear()
     script.members_step(store, lambda: READY, apply=False, holder=HOLDER, now=script.m1.utc_now)
@@ -436,7 +496,7 @@ def test_the_record_is_a_new_row_in_voc_aggregates_and_a_failed_put_returns_fals
     at = '2026-12-05T07:40:00+00:00'
     assert script.record_run(aggregates, HOLDER, report, '7.343.0', at) is True
     [row] = aggregates.scan()['Items']
-    assert (row['pk'], row['operator'], row['release'], row['outcome']) == (
+    assert (row['pk'], row['operator'], row['release'], row.get('outcome')) == (
         'MIGRATION#runs', OPERATOR, '7.343.0', 'created')
     assert 'ttl' not in row
     assert script.record_run(aggregates, HOLDER, report, '7.343.0', at) is False  # never over a record
@@ -454,11 +514,11 @@ def test_main_runs_the_members_step_it_is_named(script, monkeypatch, tmp_path):
     path = tmp_path / 'm2c.json'
     assert script.main(['members', '--apply', '--report', str(path)]) == 1
     report = json.loads(path.read_text('utf-8'))
-    assert (report['step'], report['status'], report['reason'], report['applied']) == (
+    assert (report['step'], report['status'], report.get('reason'), report['applied']) == (
         'members', 'refused', 'no_default', True)
 
 
-# ── The review's mutants: each one red here ──────────────────────────────────
+# ── Edge cases: each one pins one rule of the pass ───────────────────────────
 
 def test_a_fault_mid_pass_is_recorded_with_the_counts_so_far(script):
     from botocore.exceptions import ClientError
@@ -508,21 +568,14 @@ def test_counts_add_up_and_a_refusal_names_the_workspace_and_who_ran_it(script):
 
     report = script.members_step(replace(fake.store(script), add_member=gone), lambda: READY, apply=True,
                                  holder=HOLDER, now=script.m1.utc_now)
-    assert (report['reason'], report['workspace_id'], report['operator']) == (
+    assert (report.get('reason'), report['workspace_id'], report['operator']) == (
         'default_not_migrating', OURS, OPERATOR)
-
-
-def test_the_renewal_names_this_runs_holder(script):
-    people = [(Account(sub=f'sub-{n:02}', email='', name='', created=False), 'editor') for n in range(25)]
-    fake = FakeStore(members=people)
-    _step(script, fake)
-    assert [call for call in fake.calls if call[0] == 'renew'] == [('renew', HOLDER)]
 
 
 def test_the_record_keeps_a_refusals_reason_and_a_creates_time(script):
     row = script.run_record(HOLDER, {'step': 'create-default', 'status': 'refused', 'reason': 'default_taken',
                                      'created_at': '2025-03-01T10:00:00+00:00'}, '7.343.0', 'now')
-    assert (row['reason'], row['created_at']) == ('default_taken', '2025-03-01T10:00:00+00:00')
+    assert (row.get('reason'), row['created_at']) == ('default_taken', '2025-03-01T10:00:00+00:00')
 
 
 @mock_aws
@@ -576,7 +629,7 @@ def test_a_member_row_written_meanwhile_alone_is_read_as_a_rerun_reads_it():
 
 
 @mock_aws
-def test_the_store_wires_the_release_the_names_the_renewal_and_the_page_cap(script):
+def test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap(script):
     workspaces, aggregates = create_pk_sk_table('voc-workspaces'), create_pk_sk_table('voc-aggregates')
     cognito = _Cognito({'admins': [_user('sub-a')], 'users': [_user('sub-b'), _user('sub-c')]}, page=1)
     dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
@@ -596,9 +649,10 @@ def test_the_store_wires_the_release_the_names_the_renewal_and_the_page_cap(scri
     store.add_member(ws, ADA, 'admin')
     mine = _rows(workspaces)['USER#sub-ada', f'WS#{ws}']
     assert (mine['name'], mine['slug']) == ('Default', 'default')
-    migration_lock.take(aggregates, HOLDER, script.m1.utc_now() - script.migration_lock.STALE_AFTER / 2)
-    store.renew_lock(HOLDER)
-    assert migration_lock.holder(aggregates, script.m1.utc_now() + script.migration_lock.STALE_AFTER * 0.75) == HOLDER
+    store.take_lock(HOLDER)
+    assert migration_lock.holder(aggregates, script.m1.utc_now()) == HOLDER
+    store.release_lock(HOLDER)
+    assert migration_lock.holder(aggregates, script.m1.utc_now()) is None
     assert store.record_run(HOLDER, {'step': 'members', 'status': 'ready'})
     [run] = [row for row in aggregates.scan()['Items'] if row['pk'] == 'MIGRATION#runs']
     assert run['release'] == script.m1.checkout_version()

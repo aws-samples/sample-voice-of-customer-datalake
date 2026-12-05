@@ -1,6 +1,8 @@
 """3h-M2, the copy into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)", M2): its
 steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c), then the family copies
-(M2d, ``COPY_STEPS``: ``runs`` first; the copy's engine is migration_copy.py, beside this script).
+(``COPY_STEPS``; the copy's engine is migration_copy.py, beside this script): ``runs`` (M2d) and ``settings`` (M2e,
+whose ``sources`` is copied by its own rule, ``settings_item``: without the profiles' window fields, ``default_pii``
+written explicitly, a profile a workspace refuses refused here too).
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -30,16 +32,19 @@ its slug guard, ``META``, the listing row and its audit row, in one transaction 
 ``admins`` admins, ``users`` editors, an account in both once as an admin (migration_people.py ``members_to_be``);
 an account in neither group is not made a member (M1 refuses while one owns deployment rows). In order: default must
 be the migration's own (none: ``no_default``, create-default first; another's: ``default_taken``); M1 must be ready;
-then with ``--apply``, under the migration lock (renewed every ``RENEW_EVERY`` adds), each member is added by the
+then with ``--apply``, under the migration lock (held for each batch of ``MEMBERS_PER_HOLD`` adds and released
+after it, so an erasure that waits takes it between two batches), each member is added by the
 members store (shared/workspace_members.py ``add_migration_member``: the audit row first, then the ``MEMBER#`` and
 ``USER#`` rows in one transaction checked against default still ``migrating``; actor and ``invited_by`` the
 migration; no notice sent). A rerun adds only who is missing. A member already there at another role is left as it is
 and the step refuses (``role_differs``) for the operator to look at. A disabled account gets its membership too (it
 still cannot sign in). The report counts by outcome and role; it names no account.
 
-Every applied step is recorded in the deployment under the lock (``record_run``: voc-aggregates ``MIGRATION#runs`` /
+Every applied step is recorded in the deployment (``record_run``: voc-aggregates ``MIGRATION#runs`` /
 ``{at}#{holder}``, the step, its outcome, the counts, the operator and the release), so who ran what is traceable in
-the lake, not only in the report file.
+the lake, not only in the report file. ``create-default`` holds the migration lock for its one transaction; the
+member pass and the copy steps hold it per batch or page (``_held_for_a_page``: before each, an erasure that waits
+for the lock is yielded to, and the step stops, its checkpoint kept, for a rerun).
 
 Default's rows name the migration as their creator and actor, never the operator: a workspace's export copies its
 ``META`` and audit rows whole, and an operator's account is the deployment's. Who ran a create is in its report
@@ -53,8 +58,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs} [--apply] [--prefix PREFIX]
-        [--report PATH]
+    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings} [--apply]
+        [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -64,6 +69,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
@@ -77,6 +83,8 @@ from shared import migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.exceptions import ConflictError, NotFoundError
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
+from shared.retention_defaults import WINDOW_FIELDS
+from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
     MIGRATION_INCONSISTENT,
@@ -89,9 +97,10 @@ CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
 #: The roles the deployment's groups give (migration_people.py ``GROUP_ROLES``), in the report's order.
 MEMBER_ROLES: Final = ('admin', 'editor')
-#: The member pass renews the lock after this many adds (each one an audit put, a read and a transaction, well
-#: under a second), far inside the lock's hour (shared/migration_lock.py ``STALE_AFTER``).
-RENEW_EVERY: Final = 25
+#: The member pass's adds per hold of the lock (each one an audit put, a read and a transaction, well under a
+#: second): the lock is taken for each batch and released after it, so an erasure waits seconds, never a whole pass,
+#: and a batch ends far inside the lock's hour (shared/migration_lock.py ``STALE_AFTER``).
+MEMBERS_PER_HOLD: Final = 25
 #: The lock's holder for one run of an M2 step: ``migration-m2-`` and the run's id (M1's check, and an erasure that
 #: waits, name the kind of holder by its prefix, never its id).
 HOLDER_PREFIX: Final = f'{migration_lock.MIGRATION_HOLDER_PREFIX}m2-'
@@ -104,6 +113,10 @@ DRY_RUN_REFUSED: Final = 'dry_run_refused'
 FIRST_DAY_UNKNOWN: Final = 'first_day_unknown'
 MIGRATION_LOCK: Final = 'migration_lock'
 NO_DEFAULT: Final = 'no_default'
+#: A step yielded the lock to an erasure of the deployment's scope that waits for it (rerun once it has run).
+ERASURE_WAITING: Final = 'erasure_waiting'
+#: Another run of the same copy step moved its checkpoint while this one waited between pages: this one stops.
+CHECKPOINT_MOVED: Final = 'checkpoint_moved'
 #: The member pass's add found default no longer the migration's ``migrating`` workspace (opened, deleted).
 DEFAULT_NOT_MIGRATING: Final = 'default_not_migrating'
 WOULD_ADD: Final = 'would_add'
@@ -129,10 +142,9 @@ class Store:
     #: Create default (its created_at) and return its id; ConflictError when the slug is taken.
     create: Callable[[str], str]
     #: M2c: each member to be (its account, its role), sorted; add one to default (its outcome,
-    #: shared/workspace_members.py ``add_migration_member``); renew the lock for this run's holder.
+    #: shared/workspace_members.py ``add_migration_member``).
     members: Callable[[], Sequence[tuple[Any, str]]] = lambda: ()
     add_member: Callable[[str, Any, str], str] = lambda _ws, _account, _role: ''
-    renew_lock: Callable[[str], None] = lambda _holder: None
     #: Record an applied step's run in the deployment (``record_run``): True when written.
     record_run: Callable[[str, Mapping[str, Any]], bool] = lambda _holder, _report: True
     #: M2d: the migration's data key for default (``migration_key``: made on first use with ``create`` True), as
@@ -148,6 +160,9 @@ class Store:
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
+    #: Whether an erasure of the deployment's scope is waiting for the migration lock (it was refused it lately: the
+    #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page or batch.
+    erasure_waiting: Callable[[], bool] = lambda: False
     put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
 
 
@@ -220,18 +235,64 @@ def _under_lock(store: Store, holder: str, report: Callable[..., dict[str, Any]]
         return report(m1.REFUSED, reason=MIGRATION_LOCK)
     released = False
     try:
-        operator = store.operator()
-        try:
-            result = {**work(), 'operator': operator}
-        except Exception as error:
-            # A step that faulted part-way may have written: its run is recorded (as an error) before the fault goes on.
-            store.record_run(holder, report(m1.ERROR, error_code=type(error).__name__, operator=operator))
-            raise
-        result = {**result, 'run_recorded': store.record_run(holder, result)}
+        result = _recorded(store, holder, report, work)
     finally:
         released = _release(store, holder)
     # A release that failed hides nothing: the outcome stands, and the lock frees itself once stale.
     return result if released else {**result, 'lock_released': False}
+
+
+def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
+              work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """``work``'s report with who ran it (``operator``) and the run recorded in the deployment (``record_run``), a
+    fault's too (recorded as an error before the fault goes on: a step that faulted part-way may have written)."""
+    operator = store.operator()
+    try:
+        result = {**work(), 'operator': operator}
+    except Exception as error:
+        store.record_run(holder, report(m1.ERROR, error_code=type(error).__name__, operator=operator))
+        raise
+    return {**result, 'run_recorded': store.record_run(holder, result)}
+
+
+class PageLockHeld(Exception):
+    """The step yields the migration lock before its next page or batch: another holder has it, or an erasure of the
+    deployment's scope waits for it (``reason``, a fixed code). The step stops there, its checkpoint kept, and a rerun
+    resumes."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass
+class LockState:
+    """What a step's page holds told its report: whether every release of the lock succeeded."""
+
+    released: bool = True
+
+    def shown(self) -> dict[str, bool]:
+        return {} if self.released else {'lock_released': False}
+
+
+def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: LockState) -> Any:
+    """``work`` run holding the migration lock as ``holder`` for one page or batch, then released
+    (shared/migration_lock.py: M2 holds it while it copies a page). Before the take, an erasure that waits for the
+    lock is yielded to (``erasure_waiting``: it retries only every 30 seconds, so it would seldom find the gap
+    between two pages free): PageLockHeld(``erasure_waiting``), as when another holder has it
+    (``migration_lock``). A failed release is kept in ``state`` for the report, the work's outcome standing (the
+    lock frees itself once stale)."""
+    if store.erasure_waiting():
+        raise PageLockHeld(ERASURE_WAITING)
+    try:
+        store.take_lock(holder)
+    except migration_lock.MigrationLockHeld as held:
+        raise PageLockHeld(MIGRATION_LOCK) from held
+    try:
+        return work()
+    finally:
+        if not _release(store, holder):
+            state.released = False
 
 
 #: Each applied step's record in voc-aggregates (D4: who ran a migration step, with which release, and what it did,
@@ -315,7 +376,8 @@ def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
         # Every member to be, whether or not a run already added them: a dry run reads no membership.
         return report(m1.READY, outcome=WOULD_ADD, workspace_id=found,
                       members={'to_be': _by_role(role for _account, role in members)})
-    return _under_lock(store, holder, report, lambda: _add_members(store, found, members, holder, report))
+    # The lock is taken per batch inside the pass, never for the whole pass (_held_for_a_page).
+    return _recorded(store, holder, report, lambda: _add_members(store, found, members, holder, report))
 
 
 def _by_role(roles: Iterable[str]) -> dict[str, int]:
@@ -327,24 +389,33 @@ def _by_role(roles: Iterable[str]) -> dict[str, int]:
 
 def _add_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], holder: str,
                  report: Callable[..., dict[str, Any]]) -> dict[str, Any]:
-    """Under the lock: each member added in turn (a rerun adds only who is missing), the lock renewed every
-    ``RENEW_EVERY`` adds so a long pass never lets it go stale; refused when a member already holds another role
-    (left as it is: the operator's call, the design's "The members")."""
+    """Each member added in turn (a rerun adds only who is missing), ``MEMBERS_PER_HOLD`` at a time under the
+    migration lock (taken for the batch and released after it; before each batch an erasure that waits for the lock
+    is yielded to); refused when a member already holds another role (left as it is: the operator's call, the
+    design's "The members"), and stopped, counted so far, when it yields between two batches."""
     outcomes: dict[str, list[str]] = {}
-    for done, (account, role) in enumerate(members, start=1):
-        try:
+    lock = LockState()
+
+    def add(batch: Sequence[tuple[Any, str]]) -> None:
+        for account, role in batch:
             outcomes.setdefault(store.add_member(ws, account, role), []).append(role)
-            if done % RENEW_EVERY == 0:  # after the add is counted: a failed renewal never hides it
-                store.renew_lock(holder)
+
+    def stop(status: str, **more: Any) -> dict[str, Any]:
+        return report(status, members=_counts(outcomes), workspace_id=ws, **more, **lock.shown())
+
+    for start in range(0, len(members), MEMBERS_PER_HOLD):
+        try:
+            _held_for_a_page(store, holder, partial(add, members[start:start + MEMBERS_PER_HOLD]), lock)
+        except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun adds the rest
+            return stop(m1.REFUSED, reason=yielded.reason)
         except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
-            return report(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING, members=_counts(outcomes), workspace_id=ws)
+            return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
         except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
-            return report(m1.ERROR, error_code=m1.s0.error_code(error), members=_counts(outcomes), workspace_id=ws)
-    counts = _counts(outcomes)
+            return stop(m1.ERROR, error_code=m1.s0.error_code(error))
     for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
         if refusal in outcomes:
-            return report(m1.REFUSED, reason=refusal, members=counts, workspace_id=ws)
-    return report(m1.READY, outcome=MEMBERS_ADDED, members=counts, workspace_id=ws)
+            return stop(m1.REFUSED, reason=refusal)
+    return stop(m1.READY, outcome=MEMBERS_ADDED)
 
 
 def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
@@ -353,11 +424,56 @@ def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
 
 # ── M2d: the family copies ───────────────────────────────────────────────────
 
-#: Each copy step: the table it walks and the families it copies there (migration_families.py's names), all of whose
-#: keys move by default's prefix alone (no object key, no attribute to rewrite but the partition attributes).
+#: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
+#: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
+#: settings' ``sources``). No family here holds an object key yet.
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
+    'settings': ('voc-aggregates', ('settings',)),
 }
+
+
+# A source profile's window fields (shared/retention_defaults.py ``WINDOW_FIELDS``, imported): a workspace's profile
+# never holds them, its window lives in the platform's retention defaults (M0c), so the copy leaves them out.
+SOURCES_SETTINGS_PK: Final = SOURCES_SETTINGS_KEY['pk']  # the kind's owner's key (shared/source_profiles.py)
+RADAR_SOURCE_PROFILE: Final = 'radar_source_profile'
+DEFAULT_PII_UNKNOWN: Final = 'default_pii_unknown'
+MALFORMED_SOURCE_PROFILE: Final = 'malformed_source_profile'
+#: Why the migration wrote a ``default_pii`` the deployment never saved: its legacy default, ``allow``, made explicit.
+LEGACY_DEFAULT: Final = 'deployment_legacy_default'
+
+
+def settings_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The settings family's own rule (docs/multi-workspace.md, the row families' "Settings"): every kind as it is but
+    ``sources``, which is copied without each profile's window fields and with its ``default_pii`` written
+    explicitly, the deployment's stored value or ``allow`` where it is absent (7.122.00: in a workspace an absent
+    default means ``redact``, so a copy without it would flip every source without a profile from keeping personal
+    data to redacting it). A default the copy fills in names who set it (``default_pii_set``, the migration, as the
+    seed names the deployment: D4); a stored one keeps its own. ItemRefused for a profile that is not a map, one
+    naming a Radar brand, or a stored default no policy names."""
+    if item[copier.MIGRATED_FROM]['pk'] != SOURCES_SETTINGS_PK:
+        return item
+    stored = item.get('default_pii')
+    if stored is not None and stored not in PII_POLICIES:
+        raise copier.ItemRefused('settings', DEFAULT_PII_UNKNOWN)
+    found = item.get('sources') or []
+    if not all(isinstance(profile, Mapping) for profile in found):
+        raise copier.ItemRefused('settings', MALFORMED_SOURCE_PROFILE)  # never copied: name it, never pass it over
+    profiles = [{name: value for name, value in profile.items() if name not in WINDOW_FIELDS} for profile in found]
+    # The workspace's own rule, as its save applies it (shared/source_profiles.py): with the windows left out, only
+    # a Radar brand or Radar domains that are set can still fail it.
+    if workspace_profiles_problem(profiles) is not None:
+        raise copier.ItemRefused('settings', RADAR_SOURCE_PROFILE)
+    listed = {'sources': profiles} if 'sources' in item else {}  # a row with no list keeps none: never one added
+    if stored is not None:
+        return {**item, **listed}
+    return {**item, **listed, 'default_pii': PII_ALLOW,
+            # No time: the stamp is the same on every run, so a rerun compares equal (when: the item's migrated_at).
+            'default_pii_set': {'by': {'kind': MIGRATION_ACTOR}, 'why': LEGACY_DEFAULT}}
+
+
+#: Each family's own rewrite after its keys' (migration_copy.py ``Transform``); a family not named copies as it is.
+COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item}
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
@@ -378,12 +494,18 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return found
         table, names = COPY_STEPS[step]
         if not apply:
-            counted = _count_only(store, table, names, max_pages)
+            try:
+                counted = _count_only(store, table, names, found, max_pages)
+            except copier.ItemNamesWorkspace as stopped:
+                return report(m1.REFUSED, reason=ITEM_NAMES_WORKSPACE, family=stopped.family, workspace_id=found)
+            except copier.ItemRefused as stopped:  # the dry run refuses what --apply would, before it writes
+                return report(m1.REFUSED, reason=stopped.reason, family=stopped.family, workspace_id=found)
             if counted is None:  # the walk did not end within --max-pages: never a part count
                 return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
             return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
-        return _under_lock(store, holder, report,
-                           lambda: _copy_families(store, step, found, holder, report, now, max_pages))
+        # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
+        return _recorded(store, holder, report,
+                         lambda: _copy_families(store, step, found, holder, report, now, max_pages))
     return run
 
 
@@ -401,14 +523,21 @@ def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence
     return found
 
 
-def _count_only(store: Store, table: str, names: Sequence[str], max_pages: int) -> dict[str, int] | None:
+def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pages: int) -> dict[str, int] | None:
     """The rows each family would copy (a dry run: nothing written) over the whole table, or None when its walk did
-    not end within ``max_pages`` pages."""
+    not end within ``max_pages`` pages. Each row goes through its family's rewrite as ``--apply`` would (the keys'
+    and the family's transform), so a row the copy would refuse refuses here too (ItemNamesWorkspace, ItemRefused),
+    before anything is written."""
     counts = dict.fromkeys(names, 0)
     cursor: Mapping[str, Any] | None = None
     for _page in range(max_pages):
         items, cursor = store.scan_page(table, cursor)
         for name, rows in _family_rows(items, table, names).items():
+            transform = COPY_TRANSFORMS.get(name)
+            for row in rows:
+                copied = copier.copied_item(row, table, name, ws, '')
+                if transform is not None:
+                    transform(copied)
             counts[name] += len(rows)
         if cursor is None:
             return counts
@@ -417,42 +546,79 @@ def _count_only(store: Store, table: str, names: Sequence[str], max_pages: int) 
 
 def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callable[..., dict[str, Any]],
                    now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
-    """Under the lock: one walk of the step's table from its checkpoint, each page's families copied
-    (migration_copy.py ``copy_page``), then the page's digest records and the checkpoint written, the lock renewed;
-    done when the walk ended. A stop (another item at default's key, an item naming a workspace, ``max_pages``
-    reached) keeps the last checkpoint, so a rerun resumes there and redoes that page whole."""
+    """One walk of the step's table from its checkpoint, each page under the migration lock (taken for the page and
+    released after it, so an erasure that waits takes it between two pages): the page read, its families copied
+    (migration_copy.py ``copy_page``), then its digest records and the checkpoint written. Done when the walk ended.
+    A stop (the lock another holder's between two pages, another item at default's key, an item naming a workspace,
+    ``max_pages`` reached) reports the last checkpoint's counts and keeps it, so a rerun resumes there and redoes
+    that page whole."""
     table, names = COPY_STEPS[step]
     key = store.migration_key(ws, True)
     state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
     families, cursor, pages = state.families, state.cursor, state.pages
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
+    lock = LockState()
     for _page in range(max_pages):
-        items, after = store.scan_page(table, cursor)
-        at = now().isoformat()
+        # What a stop reports: the counts the last checkpoint holds (the stopped page is redone whole on the next run),
+        # and a failed release, in the one place every stop goes through.
+        stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
         try:
-            for name, rows in _family_rows(items, table, names).items():
-                copier.copy_page(rows, table, name, ws, at, key, families[name],
-                                 put_new=lambda item: store.put_copy(table, item),
-                                 existing=lambda item: store.read_copy(table, item))
+            after = _held_for_a_page(store, holder, partial(
+                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now), lock)
+        except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun resumes from the checkpoint
+            return stopped_at(reason=yielded.reason)
+        except CheckpointMoved:
+            return stopped_at(reason=CHECKPOINT_MOVED)
         except copier.FamilyDiffers as stopped:
-            return report(m1.REFUSED, reason=FAMILY_DIFFERS, family=stopped.family, workspace_id=ws,
-                          families=_shown(families), pages=pages)
+            return stopped_at(reason=FAMILY_DIFFERS, family=stopped.family)
         except copier.ItemNamesWorkspace as stopped:
-            return report(m1.REFUSED, reason=ITEM_NAMES_WORKSPACE, family=stopped.family, workspace_id=ws,
-                          families=_shown(families), pages=pages)
+            return stopped_at(reason=ITEM_NAMES_WORKSPACE, family=stopped.family)
+        except copier.ItemRefused as stopped:  # a family's own rule: the item is never copied as it is
+            return stopped_at(reason=stopped.reason, family=stopped.family)
         pages += 1
-        store.put_checkpoint(
-            copier.checkpoint_row(ws, table, step, families, after, pages=pages, release=m1.checkout_version(),
-                                  at=at),
-            copier.digest_records(ws, table, step, pages, families))
-        for counts in families.values():
-            counts.digests.clear()  # each page's digests are written once, in its own records
-        store.renew_lock(holder)
         if after is None:
-            return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
+            return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
+                          **lock.shown())
         cursor = after
-    return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages)
+    return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages,
+                  **lock.shown())
+
+
+def _refused_stop(report: Callable[..., dict[str, Any]], lock: LockState, **fields: Any) -> dict[str, Any]:
+    """A copy step's stop: refused, with ``fields`` and a failed release said (``lock_released``), read when it stops."""
+    return report(m1.REFUSED, **fields, **lock.shown())
+
+
+class CheckpointMoved(Exception):
+    """Under the lock, the step's checkpoint is not the one this run last wrote or resumed from: another run of the
+    same step copied pages meanwhile (the lock is released between pages). This run stops, writing nothing."""
+
+
+def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mapping[str, Any],
+                   cursor: Mapping[str, Any] | None, page: int,
+                   now: Callable[[], datetime]) -> dict[str, Any] | None:
+    """Under the lock: the checkpoint read again (CheckpointMoved when it is not the one this run stands on: another
+    run of the step wrote pages between this run's two holds), then one page of the step's table read and its
+    families copied, then its digest records and the checkpoint written (in that order); the next cursor (None at
+    the end)."""
+    table, names = COPY_STEPS[step]
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
+    if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
+        raise CheckpointMoved
+    items, after = store.scan_page(table, cursor)
+    at = now().isoformat()
+    for name, rows in _family_rows(items, table, names).items():
+        copier.copy_page(rows, table, name, ws, at, key, families[name],
+                         put_new=lambda item: store.put_copy(table, item),
+                         existing=lambda item: store.read_copy(table, item),
+                         **({'transform': COPY_TRANSFORMS[name]} if name in COPY_TRANSFORMS else {}))
+    store.put_checkpoint(
+        copier.checkpoint_row(ws, table, step, families, after, pages=page, release=m1.checkout_version(), at=at),
+        copier.digest_records(ws, table, step, page, families))
+    for counts in families.values():
+        counts.digests.clear()  # each page's digests are written once, in its own records
+    return after
 
 
 def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
@@ -494,13 +660,14 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
         first_item_time=lambda: first_item_time(aws.client('dynamodb').describe_table(TableName=feedback)['Table']),
         operator=lambda: m1.s0.applied_by(str(aws.client('sts').get_caller_identity()['Arn'])),
-        take_lock=lambda holder: migration_lock.take(aggregates, holder, now()),
+        # A step stops when refused (never tries again), so it never marks the row: it would overwrite the mark of an
+        # erasure that waits.
+        take_lock=lambda holder: migration_lock.take(aggregates, holder, now(), mark=False),
         release_lock=lambda holder: migration_lock.release(aggregates, holder, now()),
         create=lambda created_at: create_default(workspaces, created_at),
         members=members,
         add_member=lambda ws, account, role: add_migration_member(
             workspaces, ws, DEFAULT_WORKSPACE_NAME, DEFAULT_WORKSPACE_SLUG, account, role, MIGRATION_ACTOR),
-        renew_lock=lambda holder: migration_lock.renew(aggregates, holder, now()),
         record_run=lambda holder, report: record_run(aggregates, holder, report, m1.checkout_version(),
                                                      now().isoformat()),
         migration_key=lambda ws, create: migration_key(workspaces, aws.client('kms'), m1.kms_key(deployment.resources),
@@ -510,6 +677,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         put_copy=lambda table, item: put_new(dynamodb.Table(deployment.family_tables[table]), item),
         read_copy=lambda table, item: read_item(dynamodb.Table(deployment.family_tables[table]), item),
         checkpoint=lambda key: read_item(workspaces, key),
+        erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
     )
 
@@ -566,6 +734,15 @@ def scan_page(table: Any, cursor: Mapping[str, Any] | None,
     response = table.scan(**request)
     after = response.get('LastEvaluatedKey')
     return list(response.get('Items', [])), dict(after) if after else None
+
+
+def erasure_waiting(aggregates: Any, now: datetime) -> bool:
+    """Whether an erasure (or a retention window) of the deployment's scope was refused the migration lock within
+    ``WANTED_FOR`` and has not taken it since: the lock row's mark (shared/migration_lock.py ``wanted``), one
+    strongly consistent GetItem of one key. Another migration step's mark is not yielded to (two steps yielding to
+    each other would both stop)."""
+    wanted_by = migration_lock.wanted(aggregates, now)
+    return wanted_by is not None and not wanted_by.startswith(migration_lock.MIGRATION_HOLDER_PREFIX)
 
 
 def put_new(table: Any, item: Mapping[str, Any]) -> bool:

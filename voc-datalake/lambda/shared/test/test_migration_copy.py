@@ -13,7 +13,7 @@ import pytest
 from boto3.dynamodb.types import Binary
 
 from shared.migration_writes import MIGRATED_AT, is_migration_write
-from shared.test.migrate_scripts import loaded_script
+from shared.test.migrate_scripts import loaded_script, unpacked
 from shared.test.repo_paths import repo_root
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migration_copy.py'
@@ -169,6 +169,31 @@ def test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten(
         assert default.rows[(there['pk'], there['sk'])] == there
 
 
+def test_a_familys_transform_is_what_default_holds_compares_and_digests(copy):
+    def drop_status(item: dict[str, Any]) -> dict[str, Any]:
+        return {name: value for name, value in item.items() if name != 'status'}
+
+    default = Default()
+    counts = copy.Counts()
+    copy.copy_page([RUN], AGG, 'source_runs', WS, AT, KEY, counts, put_new=default.put_new,
+                   existing=default.existing, transform=drop_status)
+    [held] = default.rows.values()
+    assert 'status' not in held
+    assert counts.digests == [copy.keyed_digest(KEY, copy.canonical(held))]
+    again = copy.Counts()  # a rerun compares the transformed copy, so it is already there, never changed
+    copy.copy_page([RUN], AGG, 'source_runs', WS, AT, KEY, again, put_new=default.put_new,
+                   existing=default.existing, transform=drop_status)
+    assert again.as_row() == {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}
+
+    def refuse(_item: dict[str, Any]) -> dict[str, Any]:
+        raise copy.ItemRefused('source_runs', 'some_rule')
+
+    with pytest.raises(copy.ItemRefused, match='some_rule') as refused:
+        copy.copy_page([RUN], AGG, 'source_runs', WS, AT, KEY, copy.Counts(), put_new=Default().put_new,
+                       existing=default.existing, transform=refuse)
+    assert (refused.value.family, refused.value.reason) == ('source_runs', 'some_rule')
+
+
 def test_a_taken_key_whose_item_cannot_be_read_back_stops_too(copy):
     with pytest.raises(copy.FamilyDiffers):
         copy.copy_page([RUN], AGG, 'source_runs', WS, AT, KEY, copy.Counts(), put_new=lambda _item: False,
@@ -207,11 +232,13 @@ def test_a_pages_digest_records_are_one_per_family_packed_and_fit_one_item(copy)
         ('MIGRATION#voc-aggregates#runs#digests#000007#source_runs', copy.SCAN_LIMIT),
         ('MIGRATION#voc-aggregates#runs#digests#000007#circuits', 1),
         ('MIGRATION#voc-aggregates#runs#digests#000007#import_runs', 0)]  # an empty one too: overwrites a redone page's
-    assert copy.unpacked(records[2]) == []
-    assert copy.unpacked(records[0]) == full.digests
-    assert copy.unpacked({'digests': Binary(records[1]['digests'])}) == ['ab' * 32]
+    assert unpacked(records[2]) == []
+    assert unpacked(records[0]) == full.digests
+    assert unpacked({'digests': Binary(records[1]['digests'])}) == ['ab' * 32]
     assert len(records[0]['digests']) == copy.SCAN_LIMIT * 32 < 400_000 - 1_000  # under DynamoDB's item size
     assert copy.SCAN_LIMIT == 5000
+    with pytest.raises(ValueError, match='HMAC-SHA-256 digests only'):  # a shorter one would shift every digest after it
+        copy.digest_records(WS, AGG, 'runs', 1, {'source_runs': copy.Counts(digests=['ab' * 16])})
 
 
 def test_the_canonical_text_is_pinned_for_m3s_digests(copy):

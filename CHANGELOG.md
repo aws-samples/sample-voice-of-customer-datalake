@@ -18,6 +18,99 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.344.00] - 2026-12-05
+
+The migration's last two follow-ups: the lock held per page, and the checkpoint's design text. One deployed change:
+`voc-retention` takes the migration lock with an update instead of a put, and an erasure refused it marks the lock's
+row (`wanted_by`, `wanted_at`, below). It still waits and runs as before. The rest is the operator's migration script.
+
+### Changed
+
+- **The copy steps and the member pass hold the migration lock per page, never for the whole step**
+  (`scripts/workspaces/migrate_copy.py` `_held_for_a_page`).
+  - A copy step takes the lock for each Scan page and releases it once that page's digest records and checkpoint
+    are written. The member pass does the same for each batch of 25 adds (`MEMBERS_PER_HOLD`).
+  - **Before each page or batch, the step yields to an erasure of the deployment's scope that waits for the lock**
+    (`erasure_waiting`). An erasure retries only every 30 seconds, so it would seldom find the gap between two pages
+    free; yielding makes the wait about one page, never a whole walk. That matches the lock's own design: M2 holds it
+    while it copies a page.
+  - **A taker refused the migration lock marks its row** (`shared/migration_lock.py`: `wanted_by`, `wanted_at`,
+    renewed at each refused try; another holder's take keeps it, the taker that made it clears it once it holds the
+    lock). A take is now a conditional update, never a whole-row put, so a mark made between the step's check and its
+    take of a page survives to its next page. The step yields to a mark an erasure made within `WANTED_FOR` (two
+    minutes), never to another migration step's. The check is one strongly consistent read of the lock's one row,
+    never a read of the erasure jobs, whose history grows with every job the deployment runs. A mark that fails to
+    write is dropped: the erasure's refusal stands and it waits as before. A daily retention window's first
+    invocation never marks (`migration_hold.take(..., mark=False)`): it tries once and skips the day, so a step
+    yielding to it would stop for nothing. Past its first invocation a window waits like an erasure, and marks.
+  - The step stops in two cases: it yielded (`erasure_waiting`), or another holder has the lock between two pages
+    (`migration_lock`). Either way it reports the counts its checkpoint holds, and a rerun resumes from there.
+  - **Two runs of one copy step can no longer interleave.** Each page reads the checkpoint again under the lock, and
+    a run whose checkpoint another run moved meanwhile stops (`checkpoint_moved`), writing nothing. Its report gives
+    the counts and pages this run last checkpointed, not the moved checkpoint's; a rerun resumes from the moved one.
+  - A failed release is said in the report (`lock_released: false`), as it was for the whole-step hold.
+  - A step's own refused take never marks the lock's row (`mark=False`): it stops rather than tries again, and its
+    mark would overwrite that of an erasure that waits.
+  - An applied copy step or member pass refused at its first page or batch now records its run in the deployment
+    (`MIGRATION#runs`, `refused`, `migration_lock`), as its other stops do. Before, a refusal at the whole-step take
+    wrote no record. `create-default`'s refused take still writes none.
+  - A finished copy needs no lock: it writes nothing and answers `copied` at once.
+  - `create-default` keeps one hold: it is one transaction.
+  - The lock's renewal is gone from these steps: a page or batch ends far inside the lock's hour.
+- **The design's "Checkpoints" text now says one row per table and copy step**, as M2d built it, and why: rows per
+  family would hold one cursor in several writes, and a stop between them would make the redo count rows twice.
+
+## [7.343.00] - 2026-12-05
+
+Two of the migration's follow-ups: the voice sessions placed, and the erasure panel's waiting code named once. No
+product behaviour changes.
+
+### Changed
+
+- **The voice session rows are placed, kept** (`scripts/workspaces/migration_families.py` `voice_sessions`, no
+  longer a blocker). A `VOICE#{session}` row stays where it is, the relay's partition, and its pointer moves with the
+  projects. A row naming no workspace is decided by its pointer alone (7.295.00), so the session answers in default
+  once the pointer is copied.
+  - The workspace hard delete's sweep (7.325.00) releases only rows naming the workspace, so the design now has **M3
+    stamp default's id on each such row after the mark**, where default's pointer names it (docs/multi-workspace.md,
+    "The voice sessions").
+  - M1 no longer refuses while voice sessions exist. M1's placement test holds the new form.
+- **The erasure panel's waiting code is named once** (`frontend/src/api/sourceProfilesApi.ts`
+  `WAITING_FOR_MIGRATION`, the backend's own name in `lambda/jobs/retention/runs.py`). The job schema's enum and the
+  panel's note (`erasureParts.tsx`) both read it, so the two can no longer drift apart.
+
+## [7.342.00] - 2026-12-05
+
+Slice 3h-M2e of the migration into `default` (docs/multi-workspace.md, the row families' "Settings"): **the settings
+copy**, by an operator script, under the migration lock. Nothing runs it on its own, and no route changes.
+
+### Added
+
+- `voc-datalake/scripts/workspaces/migrate_copy.py settings` copies the workspace kinds of `SETTINGS#{kind}` (brand,
+  categories, dimensions, sources, resolved problems, company context, app feedback, adoption) into default's keys,
+  on M2d's engine: under the lock, paged, from its checkpoint, digested, and recorded.
+  - The deployment's own kinds (model, alerts, appearance…) stay where they are, and `design_system` stays M1's
+    blocker.
+  - **`sources`** is copied without each profile's `retention_days` and `retention_legal_basis` (the platform's
+    retention defaults hold the windows), and **with `default_pii` written explicitly**: the stored value, or
+    `allow` where the deployment never chose (7.122.00). In a workspace an absent default means `redact`, so a copy
+    without it would flip every source without a profile from keeping personal data to redacting it. A default the
+    copy fills in names who set it (`default_pii_set`: the migration, `deployment_legacy_default`; no time, so a
+    rerun compares equal). A stored default keeps its own setter. A profile that is not a map refuses
+    (`malformed_source_profile`). A refusal reports the counts its last checkpoint holds.
+  - The copied profiles are checked by the workspace's own rule (`shared/source_profiles.py`
+    `workspace_profiles_problem`, as a workspace's save checks them). A profile that sets a Radar brand or domains
+    refuses (`radar_source_profile`); a blank one names nothing and is copied. A stored default no policy names
+    refuses too (`default_pii_unknown`). The dry run applies the same rules, so it refuses what `--apply` would,
+    before anything is written. An applied run that meets such a row stops there: the row is never copied, the rows
+    copied before it stay, and a rerun after the fix finds them `already`.
+- `voc-datalake/scripts/workspaces/migration_copy.py`: the **per-family transform** (`Transform`, `ItemRefused`). It
+  is a family's own rewrite applied after the keys', and it is what default holds, compares and digests. A family
+  without one copies as it is.
+- Tests: `lambda/shared/test/test_migrate_copy_settings.py`, and the transform's case in `test_migration_copy.py`.
+  The copy steps' tests share one moto deployment (`shared/test/migrate_scripts.py` `copy_deployment`,
+  `copies_of`).
+
 ## [7.341.00] - 2026-12-05
 
 Company context per workspace, two more follow-ups of part 2b (no behaviour change with the projects' switch off):

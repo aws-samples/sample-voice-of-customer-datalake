@@ -3,9 +3,9 @@ loads): load a script by path for one test module, and read a table's rows by ke
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 from shared.test.repo_paths import load_module_from_path
@@ -34,3 +34,49 @@ def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[Mo
 def rows_by_key(table: Any) -> dict[tuple[str, str], dict[str, Any]]:
     """Every row of a ``pk`` + ``sk`` table (one Scan: the tests' tables are small), by its key."""
     return {(item['pk'], item['sk']): item for item in table.scan()['Items']}
+
+
+#: The operator a copy step's tests run as (an assumed role: S0's ``applied_by`` keeps the account and the role).
+OPERATOR_ARN: str = 'arn:aws:sts::111122223333:assumed-role/Operator/someone@example.com'
+
+
+def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]]) -> Iterator[SimpleNamespace]:
+    """Inside moto (DynamoDB and KMS): voc-workspaces holding the migration's own default, voc-aggregates holding
+    ``rows``, the core stack's key, and migrate_copy.py's store wired to them, for a copy step's fixture to yield
+    from: ``store``, ``ws`` (default's id), ``workspaces``, ``aggregates``."""
+    import boto3
+    from moto import mock_aws
+
+    from shared.platform_workspaces import create_default
+    from shared.test.moto_tables import create_pk_sk_table
+
+    with mock_aws():
+        workspaces, aggregates = create_pk_sk_table('voc-workspaces'), create_pk_sk_table('voc-aggregates')
+        for item in rows:
+            aggregates.put_item(Item=dict(item))
+        kms = boto3.client('kms', region_name='us-east-1')
+        cmk = kms.create_key()['KeyMetadata']['KeyId']
+        ws = create_default(workspaces, '2025-03-01T10:00:00+00:00')
+        dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+        clients = {'kms': kms, 'sts': SimpleNamespace(get_caller_identity=lambda: {'Arn': OPERATOR_ARN})}
+        aws = SimpleNamespace(resource=lambda _name: dynamodb, client=clients.__getitem__)
+        found = script.m1.Deployment(
+            resources=[{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D',
+                        'PhysicalResourceId': cmk}],
+            tables={'workspaces': 'voc-workspaces'},
+            family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback'})
+        yield SimpleNamespace(store=script.store_for(aws, found), ws=ws, workspaces=workspaces, aggregates=aggregates)
+
+
+def unpacked(record: Mapping[str, Any], digest_bytes: int = 32) -> list[str]:
+    """A digest record's digests as hex, in order (migration_copy.py ``digest_records`` packs them; boto3 answers the
+    bytes as a Binary). M3's verify will read them the same way."""
+    raw = record['digests']
+    packed = bytes(getattr(raw, 'value', raw))
+    return [packed[start:start + digest_bytes].hex() for start in range(0, len(packed), digest_bytes)]
+
+
+def copies_of(deployment: SimpleNamespace) -> dict[tuple[str, str], dict[str, Any]]:
+    """The rows a copy step wrote under default's keys in voc-aggregates."""
+    prefix = f'WS#{deployment.ws}#'
+    return {key: row for key, row in rows_by_key(deployment.aggregates).items() if key[0].startswith(prefix)}

@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
-import { ERASURE_OUTCOME_COUNTERS } from '../../api/sourceProfilesApi'
+import { ERASURE_OUTCOME_COUNTERS, WAITING_FOR_MIGRATION } from '../../api/sourceProfilesApi'
 import type { ErasureJob, ErasureOutcomeCounter } from '../../api/sourceProfilesApi'
 import type { Tone } from '../../theme/tones'
 import { agentMemoryReachNote, rerunAdvice, reviewGroups } from './erasureOutcome'
@@ -73,7 +73,7 @@ export function ErasureStartError({ text }: Readonly<{ text: string }>) {
  *  said beside its progress, so it never reads as a job that stopped. Nothing for any other job. */
 export function ErasureWaitingNote({ job }: Readonly<{ job: ErasureJob }>) {
   const { t } = useTranslation('components')
-  if (job.status !== 'running' || job.waiting_for !== 'migration_lock') return null
+  if (job.status !== 'running' || job.waiting_for !== WAITING_FOR_MIGRATION) return null
   return <span className="text-muted">{t('erasure.waitingForMigration')}</span>
 }
 

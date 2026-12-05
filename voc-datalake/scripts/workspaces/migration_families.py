@@ -162,7 +162,11 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='MIGRATION#'),
     # the per-project tokens 3.00.00 retired: left in place and never read
     *_forms(_PRJ, KEPT, 'retired_mcp_tokens', 'MCPTOKEN', 'MCPTOKEN#', personal=True),
-    *_forms(_PRJ, BLOCKER, 'voice_sessions', 'VOICE#', personal=True),
+    # a voice session's row (shared/voice_sessions.py ``session_key``, the relay's partition by IAM): kept where it is.
+    # A row naming no workspace is decided by its project's pointer (``session_row``, 7.295.00), which the projects'
+    # copy moves; M3 stamps default's id on each such row after the mark, so default's hard delete reaches it
+    # (its sweep releases only rows naming the workspace, 7.325.00). docs/multi-workspace.md, "The voice sessions"
+    *_forms(_PRJ, KEPT, 'voice_sessions', 'VOICE#', personal=True),
     *_forms(_PRJ, KEPT, 'control', 'PROJECTS_SWITCH', 'PROJECT_ID#'),
     *_forms(_PRJ, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-jobs: not copied, counted (none runs: quiescence)

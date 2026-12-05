@@ -881,7 +881,7 @@ def test_the_slug_holder_is_the_guard_rows_workspace(script, tables):
     (None, False),
 ], ids=['the-migrations-own', 'opened', 'an-admins-migrating', 'an-admins', 'no-meta'])
 def test_only_the_migrations_own_default_holds_the_slug_with_m1_passing(script, monkeypatch, meta, passed):
-    """After M2's create-default, M1 run alone still judges the rest (the commit review's should-fix)."""
+    """After M2's create-default, M1 run alone still judges the rest."""
     monkeypatch.setattr(script, 'DECLARED', ())
     monkeypatch.setattr(script, 'NOT_BUILT', ())
     seen: list[str] = []
@@ -1475,6 +1475,7 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-projects', 'PROJECT#proj_1', 'projects', 'moves'),
     ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'blocker'),  # the longer form wins
     ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),
+    ('voc-projects', 'VOICE#vs_1', 'voice_sessions', 'kept'),  # decided by its copied pointer; M3 stamps default
     ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
     ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'blocker'),
     ('voc-engineering', 'WS#default#RUN#r1', 'engineering_agents', 'blocker'),  # never a workspace's row
@@ -1483,6 +1484,13 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
     form = script.families.classify(table, pk)
     assert (form.family, form.kind) == (family, kind)
+
+
+def test_the_voice_sessions_are_kept_never_a_blocker(script):
+    """7.343.00: a voice session stays where it is (decided by the pointer the copy carries; M3 stamps default's id
+    on it), so it never holds the migration back as a blocker."""
+    form = script.families.classify('voc-projects', 'VOICE#vs_1')
+    assert (form.family, form.kind) == ('voice_sessions', 'kept')
 
 
 @pytest.mark.parametrize('pk', ['VOTING_SESSION', 'VOTING_SESSION_ROW', 'SETTINGS#design_system'])

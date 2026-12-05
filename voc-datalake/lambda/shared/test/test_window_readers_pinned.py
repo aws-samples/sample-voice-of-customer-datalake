@@ -62,6 +62,7 @@ NO_WINDOW = frozenset({
     'lambda/shared/radar_brands.py',             # names the field in its docstring
     'lambda/conftest.py',                        # the tests' cache reset
     'lambda/custom_resources/source_policy_default.py',  # a new deployment's profiles row: no profile, no window
+    'scripts/workspaces/migrate_copy.py',        # the migration's settings copy: leaves each profile's window out
 })
 #: The one symbol each switched Python reader must use to reach the platform row (or the merged reader it goes
 #: through), so a reader taken back to a profile's window fails here, not only in its behaviour tests.

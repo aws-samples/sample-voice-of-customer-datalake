@@ -50,14 +50,14 @@ def test_a_run_of_the_deployments_scope_holds_it_a_workspaces_job_does_not():
 def test_a_held_lock_is_tried_again_until_it_is_freed():
     table, slept, tries = MagicMock(), [], []
 
-    def take(_table, holder, _now):
-        tries.append(holder)
+    def take(_table, holder, _now, *, mark):
+        tries.append((holder, mark))
         if len(tries) < 3:
             raise migration_lock.MigrationLockHeld
 
     with patch.object(migration_lock, 'take', take):
         assert migration_hold.take(table, _run(), lambda: True, sleep=slept.append) == migration_hold.HELD_AFTER_WAIT
-    assert tries == ['erasure-r1'] * 3
+    assert tries == [('erasure-r1', True)] * 3  # a run that waits marks the lock as wanted at each refused try
     assert slept == [migration_hold.WAIT_SECONDS] * 2
 
 
@@ -65,7 +65,7 @@ def test_a_lock_taken_after_a_wait_with_too_little_time_left_hands_over():
     clock = iter([True, False])  # time for one sleep; then too little left once it is taken
     tries: list[int] = []
 
-    def take(_table, _holder, _now):
+    def take(_table, _holder, _now, **_mark):
         tries.append(1)
         if len(tries) == 1:
             raise migration_lock.MigrationLockHeld
@@ -186,6 +186,8 @@ def test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
     assert job['waiting_for'] == 'migration_lock'  # an admin tells it from a stalled job
     assert job.get('progress_at')
     assert _lock_row(aws)['job_id'] == MIGRATION
+    # Its refused tries marked the lock as wanted by it (a copy step yields to the mark before its next page).
+    assert migration_lock.wanted(aws['aggregates'], datetime.now(UTC)) == f"erasure-{result['run_id']}"
     # Handed over unchanged: the same event, the run carried one generation on.
     handed = invoke_mock.call_args.args[1]
     assert {key: handed[key] for key in event} == event
@@ -251,6 +253,8 @@ def test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued(aws, w
     audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']
     assert [(row['status'], row.get('skipped')) for row in audits] == [('completed', 'migration_lock')]
     assert _lock_row(aws)['job_id'] == MIGRATION
+    # It will not try again today, so it never marks the lock wanted: a copy step yielding to it would stop for nothing.
+    assert 'wanted_by' not in _lock_row(aws)
 
 
 def test_a_daily_window_past_its_first_invocation_waits_like_an_erasure(aws, worker_context, invoke_mock):
@@ -260,6 +264,7 @@ def test_a_daily_window_past_its_first_invocation_waits_like_an_erasure(aws, wor
         result = handler.handle_event({'mode': 'retention', 'run': {'run_id': 'r9', 'generation': 3}}, worker_context)
     assert result['status'] == 'waiting'
     assert invoke_mock.call_args.args[1]['mode'] == 'retention'
+    assert _lock_row(aws)['wanted_by'] == 'erasure-r9'  # past its first invocation it tries again: it marks
 
 
 def test_an_erasure_that_waits_past_its_cap_says_what_to_do():
@@ -282,7 +287,7 @@ def test_a_hand_over_renews_the_runs_hold(aws, worker_context):
     taken_at = datetime(2026, 12, 5, 1, 0, tzinfo=UTC)
     real_take = migration_lock.take
     with patch.object(handler, 'has_time_left', return_value=False), \
-            patch.object(migration_lock, 'take', lambda table, holder, _now: real_take(table, holder, taken_at)):
+            patch.object(migration_lock, 'take', lambda table, holder, _now, **mark: real_take(table, holder, taken_at, **mark)):
         result = handler.handle_event(erasure_job(aws, JOB_ID, 'email', 'jane@example.com', legal_basis='GDPR'),
                                       worker_context)
     assert result['status'] == 'continued'

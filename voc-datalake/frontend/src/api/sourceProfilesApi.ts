@@ -271,6 +271,9 @@ const OutcomeCountersSchema = z.object({
 /** Those counters, in the order the panel lists them. */
 export const ERASURE_OUTCOME_COUNTERS = OutcomeCountersSchema.keyof().options
 export type ErasureOutcomeCounter = typeof ERASURE_OUTCOME_COUNTERS[number]
+/** The one code a running job's `waiting_for` names today: it waits for the migration lock
+ *  (lambda/jobs/retention/runs.py `WAITING_FOR_MIGRATION`); the schema and the panel's note read this one name. */
+export const WAITING_FOR_MIGRATION = 'migration_lock'
 
 const ErasureJobSchema = z.object({
   job_id: z.string().min(1),
@@ -337,7 +340,7 @@ const ErasureJobSchema = z.object({
   phase: z.enum(ERASURE_PHASES).optional().catch(undefined),
   /** 7.332.00: a running job waiting for the migration into the default workspace to finish a step
    *  (lambda/jobs/retention/runs.py `note_waiting`); any other value reads as not waiting. */
-  waiting_for: z.enum(['migration_lock']).optional().catch(undefined),
+  waiting_for: z.enum([WAITING_FOR_MIGRATION]).optional().catch(undefined),
 })
 
 export type ErasureJob = z.infer<typeof ErasureJobSchema>

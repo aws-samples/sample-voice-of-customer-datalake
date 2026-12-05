@@ -66,19 +66,21 @@ LOCKED_OUT: Final = 'locked_out'
 
 
 def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
-         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES,
+         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES, mark: bool = True,
          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
     """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
     not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
     ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
-    has it. At most ``tries`` tries (``MAX_TRIES``; a daily window starting asks one: it skips rather than waits). An
-    AWS error raises (the run fails as for any other read)."""
+    has it. At most ``tries`` tries (``MAX_TRIES``; a daily window starting asks one: it skips rather than waits). A
+    refused try marks the lock as wanted (shared/migration_lock.py: a migration step yields to it before its next
+    page) unless ``mark`` is False: a daily window starting, which skips the day rather than try again, so a step
+    yielding to it would stop for nothing. An AWS error raises (the run fails as for any other read)."""
     if not holds(run):
         return HELD
     tries = max(1, min(tries, MAX_TRIES))
     for attempt in range(tries):
         try:
-            migration_lock.take(table, holder_id(run), now())
+            migration_lock.take(table, holder_id(run), now(), mark=mark)
         except migration_lock.MigrationLockHeld:
             if attempt == tries - 1 or not time_left():
                 break
