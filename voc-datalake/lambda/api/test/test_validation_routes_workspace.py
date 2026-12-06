@@ -310,6 +310,38 @@ def test_a_members_view_reads_their_card_from_their_workspaces_form(world):
     assert (real_rows.call_args.args[1], real_rows.call_args.kwargs) == (form_id, {'workspace': WorkspaceScope(WS_A)})
 
 
+def test_a_members_view_sums_their_answers_over_their_forms_own_revisions(world):
+    """The view's results read A's form's earlier revisions in A's forms partition: A's snapshot of revision 1,
+    never the deployment's partition's snapshots under the same form id (an other-language twin of revision 1 and a
+    revision 2 only it holds; red with ``revisions_of`` read, or called, in the deployment's partition)."""
+    form_id = _a_version_with_its_form(world)
+    assert _call(world, 'card')[0] == 200
+    scope = WorkspaceScope(WS_A)
+    mine = world.world.aggregates.get_item(Key=routes.proto.revision_key(form_id, 1, workspace=scope))['Item']
+    for number, language in ((1, 'fr'), (2, 'en')):
+        world.world.aggregates.put_item(Item={**mine, **routes.proto.revision_key(form_id, number, workspace=None),
+                                              'revision': number, 'language': language})
+    with patch.object(routes.proto, 'real_rows', return_value=[]), \
+            patch.object(routes.proto, 'real_summary', wraps=routes.proto.real_summary) as summary:
+        assert _call(world, 'view')[0] == 200
+    expected = {1: {name: routes.fv2.plain(mine.get(name)) for name in routes.fv2.DEFINITION_FIELDS}}
+    assert summary.call_args.args[2] == expected
+
+
+@pytest.mark.parametrize('marked', ['A', 'deployment'])
+def test_a_members_card_is_shown_in_the_prototype_by_their_versions_own_object(world, marked):
+    """Whether the card is drawn in the prototype (``card_in_prototype``) is read off A's version's own object under
+    A's prefix, never the deployment's object under the same ids: only the marked one holds the card widget's marker
+    (red with ``_shows_card`` reading the deployment's object)."""
+    _a_version_with_its_form(world)
+    for workspace in (WorkspaceScope(WS_A), None):
+        widget = routes.CARD_WIDGET_MARKER if (workspace is None) == (marked == 'deployment') else ''
+        world.world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(P_A, 'proto_1', workspace=workspace),
+                                  Body=f'<!DOCTYPE html><html><body><script>{widget}</script></body></html>'.encode())
+    assert _call(world, 'card')[0] == 200
+    assert _block(world, WS_A, P_A).get('card_in_prototype') is (marked == 'A')
+
+
 def test_criteria_are_extracted_from_the_workspaces_prd_and_saved_in_its_block(world):
     others = rows_outside(world, WS_A)
     event = _started(world, _call(world, 'criteria-extract'), routes.ASSIST_CRITERIA)

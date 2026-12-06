@@ -31,6 +31,7 @@ from shared.prototype_pins import (
     pin_submit_url,
     scoped_pin_form_id,
 )
+from shared.prototype_walkthrough import extract_steps, inject_walkthrough
 from shared.prototypes import prototype_s3_key
 from shared.test.moto_tables import create_pk_sk_table
 from shared.workspace_routing import lookup_key
@@ -284,3 +285,31 @@ def test_a_workspaces_build_reads_its_own_product_context_never_the_deployments(
     _run(world, use_product_context=True)
     prompt = model.call_args.kwargs['prompt']
     assert ('A invoices in a minute' in prompt, 'deployment receipts by post' in prompt) == (True, False)
+
+
+def test_a_workspace_build_with_no_named_prd_takes_its_own_newest(build):
+    """No PRD named: the newest is decided over A's own PRDs, never the deployment's project of A's id, which holds a
+    newer one of its own id (red with ``_newest_document_id`` read in the deployment's project)."""
+    world, _lookups, model = build
+    later = '2026-12-06T10:00:00+00:00'
+    persist_versioned_document(world.projects, PROJECT, 'prd', 'Checkout', 'job_deployment_newer', {
+        'content': 'deployment newer PRD words', 'created_at': later,
+        **document_listing(PROJECT, later, workspace=None)}, workspace=None)
+    _run(world)
+    prompt = model.call_args.kwargs['prompt']
+    assert ('A PRD words' in prompt, 'deployment newer PRD words' in prompt) == (True, False)
+
+
+def test_a_workspace_revisions_walkthrough_steps_are_its_bases_own(build):
+    """A revision with no feedback keeps its base's walkthrough: the steps in A's base object, never those of the
+    deployment's object under the same ids (red with ``_base_steps`` reading the deployment's object)."""
+    world, _lookups, _model = build
+    base = _twins(world, 'prototype', 'job_base', '', prototype_format='html')
+    for scope, words in ((A, 'A tour step'), (None, 'deployment tour step')):
+        page = inject_walkthrough('<!DOCTYPE html><html><body><main>Base</main></body></html>',
+                                  [{'title': words, 'body': 'Start here', 'selector': 'main'}])
+        world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, base, workspace=scope), Body=page.encode())
+    answer = _run(world, base_prototype_id=base)
+    stored = world.s3.get_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, answer['document_id'], workspace=A))
+    steps = [step['title'] for step in extract_steps(stored['Body'].read().decode())]
+    assert steps == ['A tour step']

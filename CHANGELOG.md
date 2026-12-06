@@ -18,6 +18,31 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.403.00] - 2026-12-06
+
+Tests and registrations only: an evaluator's asks on 7.397.00 (a prototype built in its workspace) and 7.398.00 (the
+Validate step's testers' card in its workspace). Each scope case is red with the scope it pins read as the
+deployment's. No production file changes; the baseline's template hashes move with the version bump alone.
+
+### Tests
+
+- api/test/test_prototype_build_workspace.py: the build route's refusal of a source only the deployment's project of
+  A's id holds is one named test per source, on one shared check (the registry holds one case of a function per item,
+  and a test per source reports each source a break reaches): the PRD (its registered parametrized case swapped for
+  its named test), the PR/FAQ, a research report, a base prototype and a visual. B's base, another project's id that
+  no scope holds under A's project id, is kept but not registered as a scope case. The visual case names a visual the
+  deployment's project holds, where it named one nobody holds (and so passed with the deployment's project read too).
+- jobs/document_generator/test/test_prototype_build_workspace.py:
+  - a build that names no PRD takes A's newest, never the deployment's newer one of its own id;
+  - a revision with no feedback keeps its base's walkthrough steps, A's object's, never the deployment's object's
+    under the same ids.
+- api/test/test_validation_routes_workspace.py:
+  - the view's results are summed over A's form's own earlier revisions, never the deployment's partition's
+    snapshots under the same form id;
+  - whether the card is drawn in the prototype is read off A's version's own object, in both directions.
+- Registry: 7.397.00 gains four route cases (the PR/FAQ, research, base and visual) and the two generator cases; 7.398.00 gains the moved card's case and
+  the two new card cases.
+
 ## [7.402.00] - 2026-12-06
 
 Tests only: 7.397.00's deferred quality gap (a workspace build's visual brief and product context had no case of

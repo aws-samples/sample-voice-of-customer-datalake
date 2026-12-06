@@ -24,7 +24,7 @@ from test_prototype_routes_workspace import world as proto_world
 import projects_handler
 from shared import jobs as job_store
 from shared.document_versions import persist_versioned_document, versioned_document_id
-from shared.project_keys import document_listing, project_pk
+from shared.project_keys import PRODUCT_DOC_SK_PREFIX, document_listing, project_pk
 
 __all__ = ['decisions', 'proto_world', 'seam_world']  # the fixtures this file's world builds on
 
@@ -38,6 +38,8 @@ DEPLOYMENT_ONLY_PRD: Final = versioned_document_id(P_A, 'prd', 'job_deployment_o
 DEPLOYMENT_ONLY_PROTOTYPE: Final = versioned_document_id(P_A, 'prototype', 'job_deployment_only')
 DEPLOYMENT_ONLY_PRFAQ: Final = versioned_document_id(P_A, 'prfaq', 'job_deployment_only')
 DEPLOYMENT_ONLY_RESEARCH: Final = 'research_deployment_only'
+#: An uploaded visual only the deployment's project of A's id holds.
+DEPLOYMENT_ONLY_VISUAL: Final = 'vis_deployment_only'
 
 
 class BuildWorld:
@@ -62,8 +64,9 @@ def _prd(world: ProtoWorld, scope: str, allocation: str = 'job_prd') -> None:
 
 
 def _deployment_twin(world: ProtoWorld) -> None:
-    """The deployment's project under A's project id (``PROJECT#{P_A}``), holding a PRD and a prototype A's does
-    not: an id of them sent in A must be refused, so a check that read the deployment's project would let it in."""
+    """The deployment's project under A's project id (``PROJECT#{P_A}``), holding a PRD, a PR/FAQ, a prototype, a
+    research report and a visual A's does not: an id of them sent in A must be refused, so a check that read the
+    deployment's project would let it in."""
     table = world.world.table
     table.put_item(Item={'pk': project_pk(P_A, workspace=None), 'sk': 'META', 'project_id': P_A, 'name': 'twin',
                          'status': 'active', 'document_count': 0})
@@ -73,6 +76,9 @@ def _deployment_twin(world: ProtoWorld) -> None:
         }, workspace=None)
     table.put_item(Item={'pk': project_pk(P_A, workspace=None), 'sk': f'RESEARCH#{DEPLOYMENT_ONLY_RESEARCH}',
                          'document_id': DEPLOYMENT_ONLY_RESEARCH, 'content': 'twin research', 'created_at': STAMP})
+    table.put_item(Item={'pk': project_pk(P_A, workspace=None), 'sk': f'{PRODUCT_DOC_SK_PREFIX}{DEPLOYMENT_ONLY_VISUAL}',
+                         'doc_id': DEPLOYMENT_ONLY_VISUAL, 'status': 'ready', 'content_type': 'image/png',
+                         'created_at': STAMP})
 
 
 @pytest.fixture
@@ -119,24 +125,45 @@ def test_another_workspaces_member_gets_a_missing_projects_404(world):
     world.invoke.assert_not_called()
 
 
-@pytest.mark.parametrize(('field', 'value'), [
-    ('source_prd_id', DEPLOYMENT_ONLY_PRD),
-    ('source_prfaq_id', DEPLOYMENT_ONLY_PRFAQ),
-    ('selected_research_ids', [DEPLOYMENT_ONLY_RESEARCH]),
-    ('base_prototype_id', DEPLOYMENT_ONLY_PROTOTYPE),
-    ('base_prototype_id', _doc('B')),
-    ('selected_product_doc_ids', ['doc_only_elsewhere']),
-])
-def test_a_source_only_another_scope_holds_is_refused_and_no_job_starts(world, field, value):
-    """An id A's project does not hold (the deployment's PRD or prototype of A's project id, B's prototype, a visual
-    of no one in A) is the 404 of an id of no document in this project, before any job row (the deployment's two red
-    with the deployment's project read for the check, as before 3h-S7's build)."""
+def _refused_before_any_job(world: BuildWorld, field: str, value: Any) -> None:
+    """``field`` naming ``value``, an id A's project does not hold, is the 404 of an id of no document in this
+    project, before any job row."""
     before = world.everything()
     status, answer = world(ED, P_A, WS_A, {field: value, 'use_research': True})
     assert status == 404, answer
     assert str(answer.get('error', '')).startswith(f'{field}: no such document')
     assert world.everything() == before
     world.invoke.assert_not_called()
+
+
+# One case per source, each its own test: the registry holds one case of a function per item, and a named test per
+# source reports every source a break reaches (one test looping over them would stop at the first). Each scope case,
+# the deployment's document of A's project id, is red with the deployment's project read for that source's check, as
+# before 3h-S7's build.
+def test_a_prd_only_the_deployments_project_holds_is_refused_and_no_job_starts(world):
+    _refused_before_any_job(world, 'source_prd_id', DEPLOYMENT_ONLY_PRD)
+
+
+def test_a_prfaq_only_the_deployments_project_holds_is_refused_and_no_job_starts(world):
+    _refused_before_any_job(world, 'source_prfaq_id', DEPLOYMENT_ONLY_PRFAQ)
+
+
+def test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts(world):
+    _refused_before_any_job(world, 'selected_research_ids', [DEPLOYMENT_ONLY_RESEARCH])
+
+
+def test_a_base_only_the_deployments_project_holds_is_refused_and_no_job_starts(world):
+    _refused_before_any_job(world, 'base_prototype_id', DEPLOYMENT_ONLY_PROTOTYPE)
+
+
+def test_a_base_only_b_holds_is_refused_and_no_job_starts(world):
+    """B's prototype is of B's project (its id names P_B), so no scope holds it under A's project id: the refusal of
+    another project's id, kept beside the scope cases, and no scope pin of its own (not registered as one)."""
+    _refused_before_any_job(world, 'base_prototype_id', _doc('B'))
+
+
+def test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_starts(world):
+    _refused_before_any_job(world, 'selected_product_doc_ids', [DEPLOYMENT_ONLY_VISUAL])
 
 
 def test_a_members_build_starts_in_their_workspace_on_their_sources(world):

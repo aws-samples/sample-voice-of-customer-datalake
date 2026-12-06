@@ -29105,6 +29105,78 @@
           "digest": "8cbda0d5cf173a4a532656571749a50ad804f1198ed37218c6d59f5bc20f7294",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_prd_only_the_deployments_project_holds_is_refused_and_no_job_starts",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6911f8f3112d07c279e9850ef5ed2f58b891dbaf684fafdbb8a0ae6cd4c0c650",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_source_only_another_scope_holds_is_refused_and_no_job_starts[source_prd_id-prd_8350bb987f6755213c8d]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspace_build_with_no_named_prd_takes_its_own_newest",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "26f5304381221b6febf92ebb8c732dffc2c3843b54d563dd34f430851843bd67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspace_revisions_walkthrough_steps_are_its_bases_own",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "26f5304381221b6febf92ebb8c732dffc2c3843b54d563dd34f430851843bd67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_prfaq_only_the_deployments_project_holds_is_refused_and_no_job_starts",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1b4dbf4f9a845f2000d5503752f76eccddd9ca69eb267cdb9cdfc3df03e1c8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1b4dbf4f9a845f2000d5503752f76eccddd9ca69eb267cdb9cdfc3df03e1c8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_base_only_the_deployments_project_holds_is_refused_and_no_job_starts",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1b4dbf4f9a845f2000d5503752f76eccddd9ca69eb267cdb9cdfc3df03e1c8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_starts",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1b4dbf4f9a845f2000d5503752f76eccddd9ca69eb267cdb9cdfc3df03e1c8",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -29170,6 +29242,36 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "187a1cf346918d182f8a23cf35ef0cf5a8f470ac3f8b6878f83d6df02ba180dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_card_moved_to_a_newer_version_is_closed_on_the_form_it_leaves_in_the_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "69d1a64a1df686edeccaf7c75f46e67992052e036b78ab3499e3577e741e779b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_members_view_sums_their_answers_over_their_forms_own_revisions",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "69d1a64a1df686edeccaf7c75f46e67992052e036b78ab3499e3577e741e779b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_members_card_is_shown_in_the_prototype_by_their_versions_own_object[A]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "69d1a64a1df686edeccaf7c75f46e67992052e036b78ab3499e3577e741e779b",
           "verdict": null,
           "rejections": []
         }
@@ -29318,6 +29420,29 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.403.00",
+      "aliases": [
+        "7.403.0"
+      ],
+      "title": "Tests and registrations only: an evaluator's asks on 7.372.00 (a prototype built in its workspace) and 7.373.00 (the Validate step's testers' card in its workspace).",
+      "source": {
+        "changelog": "7.403.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and registrations only: the new and split cases are registered in 7.372.00 and 7.373.00, which they pin, each red on its break; this release changes no production file (only tests, the registry, the CHANGELOG, the version bump and with it the baseline's template hashes), so nothing executable can turn red on it.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
