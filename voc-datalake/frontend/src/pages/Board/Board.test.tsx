@@ -35,9 +35,10 @@ import Board from './Board'
 
 const PENDING: PendingSignIn = { email: 'dana@example.com', step: 'otp', session: 'otp-session', expiresAt: Date.now() + 60_000 }
 
-function fakeAuth(pending: PendingSignIn | null = null, expiredFor: string | null = null) {
+function fakeAuth(pending: PendingSignIn | null = null, expiredFor: string | null = null, selfSignUp = true) {
   const auth = {
     mode: 'email_otp',
+    selfSignUp,
     requestCode: vi.fn<BoardAuth['requestCode']>(() => Promise.resolve(PENDING)),
     pending: vi.fn<BoardAuth['pending']>(() => pending),
     pendingExpiredFor: vi.fn<BoardAuth['pendingExpiredFor']>((email) => email === expiredFor),
@@ -146,6 +147,18 @@ describe('board sign-in', () => {
     expect(screen.queryByText(/opened in a different browser/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('Work email')).toHaveValue('dana@example.com')
     expect(auth.verifyCode).not.toHaveBeenCalled()
+  })
+
+  it('says sign-in is by invitation on a pool without self sign-up, and nothing of the kind otherwise', async () => {
+    fakeAuth(null, null, false)
+    const { unmount } = renderAt('/board/login')
+    expect(await screen.findByText(/Sign-in is by invitation/)).toBeInTheDocument()
+    unmount()
+
+    fakeAuth()
+    renderAt('/board/login')
+    expect(await screen.findByRole('button', { name: 'Email me a sign-in link' })).toBeInTheDocument()
+    expect(screen.queryByText(/Sign-in is by invitation/)).not.toBeInTheDocument()
   })
 
   it('says when the email domain is not allowed', async () => {

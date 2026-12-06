@@ -176,6 +176,7 @@
   "auth": {
     "title": "Zaloguj się do tablicy próśb o funkcje",
     "intro": "Podaj służbowy e-mail. Wyślemy link i jednorazowy kod.",
+    "inviteOnly": "Logowanie jest tylko na zaproszenie. Jeśli nie masz jeszcze konta, kod nie dotrze: poproś osobę, która udostępniła ten link, o zaproszenie.",
     "email": "Służbowy e-mail",
     "sendLink": "Wyślij mi link do logowania",
     "checkEmail": "Sprawdź {{email}}: otwórz link albo wpisz tutaj kod z wiadomości.",

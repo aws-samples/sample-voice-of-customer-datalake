@@ -194,7 +194,7 @@ describe('board pool and email capability', () => {
     const { loadRuntimeConfig, getBoardPoolConfig } = await import('./runtimeConfig')
     const config = await loadRuntimeConfig()
 
-    expect(getBoardPoolConfig()).toStrictEqual({ userPoolId: 'eu-west-1_board', clientId: 'boardclient', region: 'eu-west-1', signIn: 'email_otp' })
+    expect(getBoardPoolConfig()).toStrictEqual({ userPoolId: 'eu-west-1_board', clientId: 'boardclient', region: 'eu-west-1', signIn: 'email_otp', selfSignUp: true })
     expect(config.features?.email).toBe(true)
   })
 
@@ -205,6 +205,17 @@ describe('board pool and email capability', () => {
     await loadRuntimeConfig()
 
     expect(getBoardPoolConfig()?.signIn).toBe('code')
+  })
+
+  it.each([
+    [false, false], [true, true], ['yes', false],
+  ])('reads board.selfSignUp %j as %j (anything but a boolean is the closed pool)', async (given, read) => {
+    stubConfigJson({ ...baseConfig, board: { userPoolId: 'eu-west-1_board', clientId: 'boardclient', selfSignUp: given } })
+
+    const { loadRuntimeConfig, getBoardPoolConfig } = await import('./runtimeConfig')
+    await loadRuntimeConfig()
+
+    expect(getBoardPoolConfig()?.selfSignUp).toBe(read)
   })
 
   it('reads an unknown sign-in mode as EMAIL_OTP rather than dropping the pool', async () => {

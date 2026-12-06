@@ -17,6 +17,36 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.00] - 2026-12-07
+
+**Board self sign-up is opt-in**: the feedback boards' and document review links' own user pool is admin-create
+only unless the deployment is deployed with `-c boardSelfSignUp=true`
+([deployment.md](docs/deployment.md#board-self-sign-up--c-boardselfsignup)). Account security checks flag a pool that
+accepts sign-ups at all, even one gated as this one is, and some switch it off by themselves, leaving the deployment
+drifted from its template; a deployment now opens it only when it invites people from outside.
+
+### Changed
+
+- **`voc-board-user-pool` takes no self sign-up by default** (`AllowAdminCreateUserOnly: true`; `lib/utils/
+  board-self-sign-up.ts`, `lib/stacks/core-board-auth.ts`). With `-c boardSelfSignUp=true` it takes sign-ups as
+  before, behind the same PreSignUp trigger (an address a non-archived board's audience, the company domains or an
+  active review link admits) and the same emailed confirmation code. The flag updates the pool in place; its logical
+  id and name are unchanged, so nothing is replaced and existing board accounts keep signing in.
+- **The SPA knows which**: `config.json`'s `board.selfSignUp` (written by the API stack from the same flag, and by
+  `npm run deploy:frontend` from VocCoreStack's new `BoardSelfSignUp` output). Off, the board sign-in never calls
+  `SignUp`: every address takes the returning person's step (an Email OTP or a password-reset code), and the
+  sign-in page says sign-in is by invitation, in the nine languages, since an address without an account gets no
+  code. A config without the field (written before 7.09.00) reads as on.
+
+### Upgrade notes
+
+- **A deployment whose boards or review links invite people from outside the company** (an `anyone` board, a board
+  with listed domains or addresses, a review link for an outside reviewer) must deploy with
+  `-c boardSelfSignUp=true` to keep new people signing up; without it, existing board accounts keep working and new
+  ones are created by an administrator (`aws cognito-idp admin-create-user`, see the docs). App users are not
+  affected: they use the boards with their app session.
+- VocCoreStack gains the `BoardSelfSignUp` output; deploy the stacks, then the frontend (`npm run deploy:all`).
+
 ## [7.08.00] - 2026-12-07
 
 **Forms data quality**: a matrix question that rates several rows on one scale, hidden fields and earlier answers

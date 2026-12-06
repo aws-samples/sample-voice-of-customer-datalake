@@ -25,6 +25,13 @@ const BoardConfigSchema = z.object({
    * Absent (a config written before 5.45.00, always an SES deployment) = `email_otp`.
    */
   signIn: z.enum(['email_otp', 'code']).catch('email_otp').default('email_otp'),
+  /**
+   * Whether a new person may create their own board account (`-c boardSelfSignUp=true`, 7.09.00,
+   * lib/utils/board-self-sign-up.ts). False: the pool is admin-create only, so sign-in never calls SignUp and only an
+   * account that already exists gets a code. Absent (a config written before 7.09.00, when self sign-up was always on)
+   * = true; anything else = false, the safe reading.
+   */
+  selfSignUp: z.boolean().catch(false).default(true),
 })
 
 type BoardSignInMode = 'email_otp' | 'code'
@@ -49,6 +56,7 @@ export interface BoardPoolConfig {
   readonly clientId: string
   readonly region: string
   readonly signIn?: BoardSignInMode
+  readonly selfSignUp?: boolean
 }
 
 // Schema for runtime configuration

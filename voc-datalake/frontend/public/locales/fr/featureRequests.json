@@ -173,6 +173,7 @@
   "auth": {
     "title": "Connectez-vous au tableau des demandes",
     "intro": "Saisissez votre e-mail professionnel. Nous vous envoyons un lien et un code à usage unique.",
+    "inviteOnly": "La connexion se fait sur invitation. Si vous n'avez pas encore de compte, aucun code n'arrivera : demandez à la personne qui a partagé ce lien de vous inviter.",
     "email": "E-mail professionnel",
     "sendLink": "M’envoyer un lien de connexion",
     "checkEmail": "Consultez {{email}} : ouvrez le lien, ou saisissez ici le code reçu.",

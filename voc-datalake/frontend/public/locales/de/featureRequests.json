@@ -170,6 +170,7 @@
   "auth": {
     "title": "Beim Feature-Wunsch-Board anmelden",
     "intro": "Geben Sie Ihre geschäftliche E-Mail ein. Wir senden Ihnen einen Link und einen Einmalcode.",
+    "inviteOnly": "Die Anmeldung ist nur auf Einladung möglich. Wenn du noch kein Konto hast, kommt kein Code an: Bitte die Person, die diesen Link geteilt hat, dich einzuladen.",
     "email": "Geschäftliche E-Mail",
     "sendLink": "Anmeldelink senden",
     "checkEmail": "Prüfen Sie {{email}}: Öffnen Sie den Link oder geben Sie hier den Code aus der E-Mail ein.",

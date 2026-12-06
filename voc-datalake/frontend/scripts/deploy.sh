@@ -81,6 +81,8 @@ PASSKEY_AVAILABLE=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="Pass
 BOARD_USER_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolId") | .OutputValue // empty')
 BOARD_CLIENT_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolClientId") | .OutputValue // empty')
 BOARD_SIGN_IN=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardSignInMode") | .OutputValue // "email_otp"')
+# "true" only with -c boardSelfSignUp=true (7.09.00); a stack from before has no output and kept self sign-up on.
+BOARD_SELF_SIGN_UP=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardSelfSignUp") | .OutputValue // "true"')
 # The AppSync Events hosts for push notifications (docs/realtime.md, 6.04.00: VocCoreStack's Event API); an
 # older stack has none, and the SPA then polls exactly as before.
 REALTIME_HTTP_DNS=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="RealtimeHttpDns") | .OutputValue // empty')
@@ -146,6 +148,7 @@ jq -n \
   --arg boardUserPoolId "$BOARD_USER_POOL_ID" \
   --arg boardClientId "$BOARD_CLIENT_ID" \
   --arg boardSignIn "$BOARD_SIGN_IN" \
+  --argjson boardSelfSignUp "$([ "$BOARD_SELF_SIGN_UP" = "true" ] && echo true || echo false)" \
   --arg realtimeHttpDns "$REALTIME_HTTP_DNS" \
   --arg realtimeDns "$REALTIME_DNS" \
   '{
@@ -166,7 +169,8 @@ jq -n \
     board: {
       userPoolId: $boardUserPoolId,
       clientId: $boardClientId,
-      signIn: $boardSignIn
+      signIn: $boardSignIn,
+      selfSignUp: $boardSelfSignUp
     }
   } else {} end) + (if $realtimeHttpDns != "" and $realtimeDns != "" then {
     realtime: {

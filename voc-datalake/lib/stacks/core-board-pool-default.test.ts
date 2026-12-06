@@ -58,6 +58,28 @@ function boardClientId(template: Template): string {
   return ids[0] ?? '';
 }
 
+describe('board self sign-up (-c boardSelfSignUp, lib/utils/board-self-sign-up.ts)', () => {
+  it('opens self sign-up only when the deploy opts in, with the same triggers and the same pool', () => {
+    const open = boardPool(synthCoreTemplate({ boardSelfSignUp: true }));
+    const closed = boardPool(synthCoreTemplate({ boardSelfSignUp: 'false' }));
+    expect([open.props.AdminCreateUserConfig.AllowAdminCreateUserOnly, closed.props.AdminCreateUserConfig.AllowAdminCreateUserOnly])
+      .toStrictEqual([false, true]);
+    // (the same logical id either way: flipping the flag updates the pool in place, never replaces it)
+    expect([open.id, closed.id]).toStrictEqual([boardPool(coreDefault()).id, boardPool(coreDefault()).id]);
+    expect(Object.keys(open.props.LambdaConfig).sort(byCodeUnit)).toStrictEqual(['CustomMessage', 'PreSignUp']);
+  });
+
+  it('says which it is in the BoardSelfSignUp output the frontend deploy reads', () => {
+    expect(coreDefault().findOutputs('BoardSelfSignUp')).toMatchObject({ BoardSelfSignUp: { Value: 'false' } });
+    expect(synthCoreTemplate({ boardSelfSignUp: true }).findOutputs('BoardSelfSignUp'))
+      .toMatchObject({ BoardSelfSignUp: { Value: 'true' } });
+  });
+
+  it('refuses a value that is not a boolean, at synth', () => {
+    expect(() => synthCoreTemplate({ boardSelfSignUp: 'yes' })).toThrow(/Unrecognized boardSelfSignUp context value/);
+  });
+});
+
 describe('board pool without -c emailFrom', () => {
   it('sends its codes through Cognito’s default email (no SES sender)', () => {
     const { EmailConfiguration } = boardPool(coreDefault()).props;
@@ -73,9 +95,9 @@ describe('board pool without -c emailFrom', () => {
       .toStrictEqual([{ Name: 'verified_email', Priority: 1 }]);
   });
 
-  it('keeps self sign-up behind the same PreSignUp and CustomMessage triggers', () => {
+  it('is admin-create only by default (7.09.00), still behind the PreSignUp and CustomMessage triggers', () => {
     const { props } = boardPool(coreDefault());
-    expect(props.AdminCreateUserConfig.AllowAdminCreateUserOnly).toBe(false);
+    expect(props.AdminCreateUserConfig.AllowAdminCreateUserOnly).toBe(true);
     expect(Object.keys(props.LambdaConfig).sort(byCodeUnit)).toStrictEqual(['CustomMessage', 'PreSignUp']);
     expect(props.UserPoolTier).toBe('ESSENTIALS');
   });

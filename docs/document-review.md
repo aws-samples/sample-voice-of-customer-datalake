@@ -71,6 +71,9 @@ Cognito's own sender is limited to **50 emails a day per AWS account** (every us
 account shares that quota) and may land in spam. Setting `-c emailFrom` lifts it
 (see [deployment.md](deployment.md#participant-email-and-the-feature-request-board--c-emailfrom)).
 
+A reviewer from outside the company can create their own account only on a deployment with
+`-c boardSelfSignUp=true` (off by default since 7.09.00,
+[deployment.md](deployment.md#board-self-sign-up--c-boardselfsignup)); otherwise an administrator creates it.
 The pool never auto-confirms a sign-up: the emailed code proves the inbox. A new account may be
 created only for an email that an active review link (named in the sign-up) or a board admits.
 The API re-checks the link and the verified email on every call.

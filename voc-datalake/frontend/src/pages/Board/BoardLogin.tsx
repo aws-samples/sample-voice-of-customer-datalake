@@ -180,6 +180,9 @@ export default function BoardLogin({ auth, returnTo, title, intro }: Readonly<Bo
       <div className="space-y-1">
         <h1 className="text-lg font-semibold text-text-strong">{title ?? t('auth.title')}</h1>
         <p className="text-sm text-muted">{intro ?? t('auth.intro')}</p>
+        {/* (an invite-only pool sends no code to an address without an account, and cannot say so: the pool hides
+            which addresses exist, so the page says it up front) */}
+        {auth.selfSignUp ? null : <p className="text-sm text-muted">{t('auth.inviteOnly')}</p>}
       </div>
       {state.foreignLink ? <p role="alert" className="text-sm text-warn">{t('auth.otherBrowser')}</p> : null}
       {state.error === null ? null : <p role="alert" className="text-sm text-danger">{t(AUTH_ERROR_LABELS[state.error].messageKey)}</p>}

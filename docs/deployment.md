@@ -84,6 +84,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `skipUseCaseSubmission` | `false` | `true` validates an `anthropicUseCase` block but does not submit it |
 | `modelAgreementRetry` | none | A new value re-attempts every Bedrock model agreement ([Model agreements](#model-agreements-every-deploy-in-the-app-region-best-effort)) |
 | `defaultModelId` | none | Pins every AI surface to one allowlisted model ([Pinning All AI Surfaces](#pinning-all-ai-surfaces-to-one-model)) |
+| `boardSelfSignUp` | `false` | `true` lets people from outside the company create their own feedback board or review account (still only an address a board audience or an active review link admits); `false` makes the board pool admin-create only ([Board self sign-up](#board-self-sign-up--c-boardselfsignup)) |
 | `emailFrom` | none | Sender address for participant asks and board sign-in codes through SES ([Participant email](#participant-email-and-feedback-boards--c-emailfrom)) |
 | `inboundEmailDomain` (+ `inboundEmailHostedZoneId`, `inboundEmailHostedZoneName`, `inboundEmailRuleSet`, `inboundEmailCreateIdentity`) | none | Receives feedback by email through SES ([email-intake.md](email-intake.md)) |
 | `deploymentPrefix` | none | Namespaces a second copy in the same account and region ([Two Deployments](#two-deployments-in-one-account-and-region)) |
@@ -623,8 +624,8 @@ Without the flag below nobody can be emailed (`POST /participants/asks` answers 
 **The board pool exists on every deployment (since 5.45.00).** `voc-board-user-pool` (VocCoreStack) and
 its authorizer (VocApiStack, on `/feature-requests/*` and the document review links' `/review/*`)
 are created with or without the flag; `config.json` always carries
-`board: {userPoolId, clientId, signIn}` and the stack outputs `BoardUserPoolId`,
-`BoardUserPoolClientId` and `BoardSignInMode`. Without `-c emailFrom` the pool sends its codes with
+`board: {userPoolId, clientId, signIn, selfSignUp}` and the stack outputs `BoardUserPoolId`,
+`BoardUserPoolClientId`, `BoardSignInMode` and `BoardSelfSignUp`. Without `-c emailFrom` the pool sends its codes with
 Cognito's own sender (`no-reply@verificationemail.com`, **50 emails a day per AWS account**, may
 land in spam): a new person confirms the sign-up with the emailed code, a returning one gets a
 password-reset code and the SPA sets a random password it never keeps (`signIn: code`, account
@@ -644,11 +645,30 @@ email features:
   its codes through SES and signs returning people in with an emailed one-time code and a link
   (`EMAIL_OTP`, no password to remember, no account recovery). The pool and its authorizer exist
   without the flag too (above); the authorizer accepts the app pool AND the board pool on
-  `/feature-requests/*` and `/review/*` only; a board token reaches no other route. The pool
-  allows self sign-up, but its PreSignUp trigger refuses any email that no board audience (see
+  `/feature-requests/*` and `/review/*` only; a board token reaches no other route. Self sign-up
+  is off unless `-c boardSelfSignUp=true` ([below](#board-self-sign-up--c-boardselfsignup)); with it,
+  the PreSignUp trigger refuses any email that no board audience (see
   **Participants → Settings → company domains**) and no active review link admits. The pool runs on
   the Cognito **Essentials** feature plan, billed per monthly active user; the app's own pool is
   unchanged.
+
+### Board self sign-up (`-c boardSelfSignUp`)
+
+Off by default since 7.09.00: the board pool is **admin-create only**. People signed in to the app use the
+boards and review links with their app session, as before. Someone from outside the company signs in only
+with a board account an administrator created, for example
+`aws cognito-idp admin-create-user --user-pool-id <BoardUserPoolId> --username <email> --user-attributes
+Name=email,Value=<email> Name=email_verified,Value=true --message-action SUPPRESS`; their first sign-in then
+emails them a code like any returning person's. The board's sign-in page says sign-in is by invitation, because
+an address without an account gets no code (the pool does not reveal which addresses exist).
+
+Deploy with `-c boardSelfSignUp=true` (or `"boardSelfSignUp": true` in `cdk.context.json`, kept on every
+deploy) when a board or a review link invites people from outside: then anyone may ask the pool for an
+account, and the PreSignUp trigger admits only an address that a non-archived board's audience, the company
+domains or an active review link admits. Why off by default: a pool that accepts sign-ups at all is what
+automated account security checks flag, and some switch self sign-up off on their own, which leaves the
+deployment drifted from its template. Flipping the flag updates the pool in place; nothing is replaced, and
+existing board accounts keep working either way.
 
 The address is validated at synth (a plain `local@domain`, no display name). Before deploying:
 

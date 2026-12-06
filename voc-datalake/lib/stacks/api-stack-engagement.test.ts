@@ -223,13 +223,13 @@ describe('feedback-form Lambda participant attribution', () => {
 });
 
 describe('runtime config.json', () => {
-  const BoardSchema = z.object({ userPoolId: z.unknown(), clientId: z.unknown(), signIn: z.string() });
+  const BoardSchema = z.object({ userPoolId: z.unknown(), clientId: z.unknown(), signIn: z.string(), selfSignUp: z.boolean() });
   const ConfigSchema = z.object({ features: z.record(z.string(), z.unknown()), board: BoardSchema });
 
   it('has features.email false and the board pool with the code sign-in without -c emailFrom', () => {
     const config = buildApiStack();
     const resolved = ConfigSchema.parse(config.resolve(config.runtimeConfig));
-    expect([resolved.features.email, resolved.board.signIn]).toStrictEqual([false, 'code']);
+    expect([resolved.features.email, resolved.board.signIn, resolved.board.selfSignUp]).toStrictEqual([false, 'code', false]);
     expect(JSON.stringify(resolved.board)).toMatch(/BoardUserPool.*BoardUserPoolBoardClient/);
   });
 
@@ -238,5 +238,10 @@ describe('runtime config.json', () => {
     const resolved = ConfigSchema.parse(stack.resolve(stack.runtimeConfig));
     expect([resolved.features.email, resolved.board.signIn]).toStrictEqual([true, 'email_otp']);
     expect(JSON.stringify(resolved.board)).toMatch(/BoardUserPool.*BoardUserPoolBoardClient/);
+  });
+
+  it('tells the SPA the board pool takes self sign-ups only with -c boardSelfSignUp=true, as the pool itself does', () => {
+    const stack = buildApiStack({ boardSelfSignUp: true });
+    expect(ConfigSchema.parse(stack.resolve(stack.runtimeConfig)).board.selfSignUp).toBe(true);
   });
 }, SYNTH_TIMEOUT_MS);
