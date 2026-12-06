@@ -61,16 +61,12 @@ def _add_member(dep, sub: str) -> None:
     dep.workspaces.put_item(Item={'pk': f'WS#{dep.ws}', 'sk': f'MEMBER#{sub}', 'role': 'editor'})
 
 
-def _conversations(dep) -> Any:
-    return dep.tables[TABLE]
-
-
 def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
     return run_copy_step(script, 'conversations', store, HOLDER, apply=apply)
 
 
 def _defaults(dep) -> dict[tuple[str, str], dict[str, Any]]:
-    return copies_of(dep, _conversations(dep))
+    return copies_of(dep, dep.tables[TABLE])
 
 
 def _without_checkpoints(rows: dict[tuple[str, str], dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
@@ -78,10 +74,10 @@ def _without_checkpoints(rows: dict[tuple[str, str], dict[str, Any]]) -> dict[tu
 
 
 def test_a_dry_run_counts_the_conversations_only_and_writes_nothing(script, deployment):
-    before = rows_by_key(_conversations(deployment))
+    before = rows_by_key(deployment.tables[TABLE])
     report = _run(script, deployment.store, apply=False)
     assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'conversations': 3})
-    assert rows_by_key(_conversations(deployment)) == before
+    assert rows_by_key(deployment.tables[TABLE]) == before
 
 
 def test_each_persons_conversations_are_copied_and_listed(script, deployment):
@@ -95,7 +91,7 @@ def test_each_persons_conversations_are_copied_and_listed(script, deployment):
     ada = _defaults(deployment)[f'WS#{ws}#USER#sub-ada', 'CONV#c1']
     assert (ada['title'], ada['migrated_from'], MIGRATED_AT in ada) == (
         'Pricing questions', {'pk': 'USER#sub-ada', 'sk': 'CONV#c1'}, True)
-    assert all((row['pk'], row['sk']) in rows_by_key(_conversations(deployment)) for row in ROWS)  # M2 deletes nothing
+    assert all((row['pk'], row['sk']) in rows_by_key(deployment.tables[TABLE]) for row in ROWS)  # M2 deletes nothing
 
 
 def test_the_listing_row_is_the_stores_own_with_the_migrations_marks(script, deployment):
@@ -125,17 +121,17 @@ def test_the_listing_row_goes_in_before_the_rows_it_lists(script, deployment):
 
 def test_a_listing_row_already_there_is_counted_and_kept(script, deployment):
     theirs = {'pk': f'WS#{deployment.ws}#CONVERSANTS', 'sk': 'sub-ada', 'first_at': '2026-11-30T08:00:00+00:00'}
-    _conversations(deployment).put_item(Item=theirs)
+    deployment.tables[TABLE].put_item(Item=theirs)
     report = _run(script, deployment.store)
     assert report['families']['conversations'] == {'read': 3, 'copied': 3, 'already': 0, 'changed': 0, 'listed': 1,
                                                    'listed_already': 1}
-    assert rows_by_key(_conversations(deployment))[theirs['pk'], 'sub-ada'] == theirs
+    assert rows_by_key(deployment.tables[TABLE])[theirs['pk'], 'sub-ada'] == theirs
 
 
 def test_the_audit_and_another_workspaces_conversations_are_never_copied(script, deployment):
     _run(script, deployment.store)
     assert not any(sk in (AUDIT['sk'], OTHER['sk']) for _pk, sk in _defaults(deployment))
-    assert {(AUDIT['pk'], AUDIT['sk']), (OTHER['pk'], OTHER['sk'])} <= set(rows_by_key(_conversations(deployment)))
+    assert {(AUDIT['pk'], AUDIT['sk']), (OTHER['pk'], OTHER['sk'])} <= set(rows_by_key(deployment.tables[TABLE]))
 
 
 @pytest.mark.parametrize('apply', [True, False])
@@ -143,12 +139,12 @@ def test_an_owner_who_is_not_defaults_member_refuses_the_step(script, deployment
     """A conversation of someone default does not hold as a member (an account the pool no longer lists, or one the
     members step has not added) would be theirs in a workspace they cannot open: refused, nothing written, and the
     report names no one."""
-    _conversations(deployment).put_item(Item={'pk': 'USER#sub-zed', 'sk': 'CONV#c3', 'kind': 'assistant'})
-    before = rows_by_key(_conversations(deployment))
+    deployment.tables[TABLE].put_item(Item={'pk': 'USER#sub-zed', 'sk': 'CONV#c3', 'kind': 'assistant'})
+    before = rows_by_key(deployment.tables[TABLE])
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'owner_not_member',
                                                                               'conversations')
-    assert rows_by_key(_conversations(deployment)) == before
+    assert rows_by_key(deployment.tables[TABLE]) == before
     assert 'sub-zed' not in json.dumps(report, default=str)
 
 
@@ -166,21 +162,21 @@ def test_a_member_check_the_store_cannot_answer_refuses(script, deployment):
 def test_a_partition_with_no_owner_refuses_the_step(script, deployment, apply):
     """``USER#`` with no sub: its listing key has no sub, so default's hard delete would never find the copy. Beside a
     non-member's conversation on the same page, the dry run names the same rule ``--apply`` does."""
-    _conversations(deployment).put_item(Item={'pk': 'USER#', 'sk': 'CONV#c4'})
-    _conversations(deployment).put_item(Item={'pk': 'USER#sub-zed', 'sk': 'CONV#c5'})
-    before = rows_by_key(_conversations(deployment))
+    deployment.tables[TABLE].put_item(Item={'pk': 'USER#', 'sk': 'CONV#c4'})
+    deployment.tables[TABLE].put_item(Item={'pk': 'USER#sub-zed', 'sk': 'CONV#c5'})
+    before = rows_by_key(deployment.tables[TABLE])
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'unlisted_partition',
                                                                               'conversations')
-    assert rows_by_key(_conversations(deployment)) == before
+    assert rows_by_key(deployment.tables[TABLE]) == before
 
 
 def test_a_walk_redone_without_its_checkpoint_writes_nothing_twice(script, deployment):
     _run(script, deployment.store)
-    after = _without_checkpoints(rows_by_key(_conversations(deployment)))
+    after = _without_checkpoints(rows_by_key(deployment.tables[TABLE]))
     assert _run(script, deployment.store)['outcome'] == 'copied'  # a finished walk: its checkpoint says done
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{TABLE}#conversations'})
     redone = _run(script, deployment.store)
     assert redone['families']['conversations'] == {'read': 3, 'copied': 0, 'already': 3, 'changed': 0, 'listed': 0,
                                                    'listed_already': 2}
-    assert _without_checkpoints(rows_by_key(_conversations(deployment))) == after
+    assert _without_checkpoints(rows_by_key(deployment.tables[TABLE])) == after
