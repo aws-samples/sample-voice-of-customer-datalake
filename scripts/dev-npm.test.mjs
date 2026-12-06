@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { npmSpawn, treeStop } from './dev-npm.mjs'
+import { exitTracker, npmSpawn, treeStop } from './dev-npm.mjs'
 
 const NODE = '/opt/node/bin/node'
 const NPM_CLI = '/opt/node/lib/node_modules/npm/bin/npm-cli.js'
@@ -101,6 +101,34 @@ describe('npmSpawn', () => {
       assert.notStrictEqual(result.args, args)
       assert.deepEqual(args, ['run', 'dev', '--', '--host'])
     }
+  })
+})
+
+describe('exitTracker', () => {
+  it('keeps the first exit code: a clean exit stays clean when the other side is stopped after it', () => {
+    const exits = exitTracker()
+    assert.equal(exits.settle(0), 0)
+    assert.equal(exits.settle(1), 0)
+  })
+
+  it('keeps a real failure when the side stopped after it ends by a signal (POSIX) or with code 1 (taskkill /F)', () => {
+    const exits = exitTracker()
+    assert.equal(exits.settle(2), 2)
+    assert.equal(exits.settle(0), 2)
+  })
+
+  it('ignores the exit of a child this script stopped, whatever its code', () => {
+    const exits = exitTracker()
+    const stoppedChild = {}
+    exits.markStopped(stoppedChild)
+    assert.deepEqual(exits.exitOf(stoppedChild, 1, null), { ours: true, failed: false })
+  })
+
+  it('reports a child that ended on its own with a non-zero code, and not one ended by a signal or with 0', () => {
+    const exits = exitTracker()
+    assert.deepEqual(exits.exitOf({}, 1, null), { ours: false, failed: true })
+    assert.deepEqual(exits.exitOf({}, null, 'SIGTERM'), { ours: false, failed: false })
+    assert.deepEqual(exits.exitOf({}, 0, null), { ours: false, failed: false })
   })
 })
 

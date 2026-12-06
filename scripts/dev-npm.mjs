@@ -42,6 +42,36 @@ export function npmSpawn({ platform, env, execPath, args }) {
 }
 
 /**
+ * The bookkeeping of `npm run dev`'s two children: the FIRST outcome decides the exit code, and the exit of a child
+ * this script stopped itself is neither logged nor counted (on Windows `taskkill /F` ends it with code 1 and no
+ * signal, which would otherwise read as a failure and replace a clean exit).
+ */
+export function exitTracker() {
+  /** @type {WeakSet<object>} */
+  const stopped = new WeakSet()
+  /** @type {number | null} */
+  let first = null
+  return {
+    /** Remember that `child` is being stopped by this script. */
+    markStopped(child) { stopped.add(child) },
+    /** The exit code to keep: the first one settled wins. */
+    settle(code) {
+      if (first === null) first = code
+      return first
+    },
+    /**
+     * How to treat `child`'s exit: `ours` when this script stopped it (ignore it), `failed` when it ended on its own
+     * with a non-zero code.
+     * @returns {{ ours: boolean, failed: boolean }}
+     */
+    exitOf(child, code, signal) {
+      if (stopped.has(child)) return { ours: true, failed: false }
+      return { ours: false, failed: signal === null && code !== 0 }
+    },
+  }
+}
+
+/**
  * How to stop a child and everything it started, when the other one exits on its own. Elsewhere `child.kill()` is
  * enough: npm forwards SIGTERM to the script it runs. On Windows `kill()` ends only the direct child (npm-cli.js's
  * node, or cmd.exe on the fallback) and the mock or Vite that npm started keeps running, so the whole tree is ended
