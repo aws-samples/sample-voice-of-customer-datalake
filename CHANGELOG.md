@@ -18,6 +18,69 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.386.00] - 2026-12-06
+
+Slice 3h-M2g1 of the migration into `default`: the erasure's reach to default's object copies, built before the copy
+that makes them (docs/multi-workspace.md, M2). M2's object copy keeps every `raw/` and `silver/` key as it is below
+`ws/{d}/`, before any item there points at it, and an erasure finds raw objects only through an item's `s3_raw_uri`
+under the item's own scope root. So without this, the copy would keep a person's data after an erasure or a
+retention window deleted the deployment's own (TENETS.md D5). Nothing copies objects yet: this changes nothing until
+the copy step (M2g2) runs.
+
+### Changed
+
+- **voc-retention, while default is `migrating`** (`shared/platform_workspaces.py` `migrating_default`, read once a
+  phase's invocation by `jobs/retention/handler.py` `_migration_copy`; never for a job that names a workspace):
+  - every run that deletes a deployment item's own raw archive (both layouts) and its kept Silver versions also
+    deletes those objects' copies under `ws/{d}/raw/` and `ws/{d}/silver/`, first
+    (`shared/retention.py` `delete_copied_objects`, `migration_copy_key`; `jobs/retention/copies.py` `ItemDeleter`);
+  - a whole-source erasure also sweeps `ws/{d}/raw/{source}/` and `ws/{d}/silver/{source}/`, and deletes the copy of
+    each CSV / JSON upload it deletes (`delete_whole_upload_copy`);
+  - an erasure by email sweeps each matched board row's raw folder's copy (`ws/{d}/raw/feature_requests/…`) with the
+    folder, both times (`jobs/retention/boards.py`);
+  - a whole file, an S3 import's originals folder or an item's upload folders that a run lists for review are
+    listed with their copies, when a copy holds a file (`holds_key`, `holds_files`);
+  - the copy of anything under `raw/s3_import/` (the S3 import originals, one file holding many people's rows) is
+    never deleted: the worker's `DenyWorkspaceImportOriginalDeletes` refuses every delete under a workspace's
+    `ws/{ws}/raw/s3_import/`, default's included, so a run lists the copy for review instead, as it lists a workspace's
+    originals (`copy_kept_by_iam`). A whole-source erasure of `s3_import` deletes the deployment's originals and
+    lists their copy's folder. Only originals are there: an S3 import's items are archived under their own source,
+    `raw/S3 - {folder}/…` (`plugins/s3_import/ingestor/handler.py` `_get_source_from_key`), whose copies are
+    deleted with them. An item's own archive found under `raw/s3_import/` all the same would be listed, not deleted.
+- The worker's grants cover the other deletes and listings (`ws/{ws}/raw/*`, `ws/{ws}/silver/*`), and
+  `RetentionMigrationPolicy` the `default` guard's read: no stack change.
+- **Cost while default is `migrating`:** each deployment item a run deletes costs up to three more
+  `ListObjectVersions` calls (its Silver folder's, its archive key's and its folder's copies), plus one for each copy
+  of a whole file or folder it lists (`holds_key`, `holds_files`, once an invocation); each matched board row two more
+  folder sweeps; a whole-source erasure two more prefixes. Each invocation of the items, Radar, boards and raw phases
+  reads default once: one strongly consistent GetItem of the guard (nothing more when no default exists), a second
+  for default's status when there is one; and up to three more `DeleteObjects` calls an item when its copies exist.
+  A failed read fails the run (an erasure is rerun, a window runs again the next day), never read as no default.
+- **Its window is M2's:** once default is `active` the reach stops (`migrating_default` reads `migrating` only), so
+  M3 must extend it to the time after the mark, until the cleanup or the discard has ended, before it writes `active`,
+  as for 7.345.00's test responses.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_migration_object_copies.py` (50 cases: the worker's handler against moto, and
+  the keys and listings alone):
+  - an erasure by author, email or source id, and a retention window, deleting an item's raw and Silver copies;
+    another item's copies, another workspace's objects at the same keys and a longer neighbour key kept;
+  - nothing reached once default is `active`, with no default, for a workspace's own item, or by a job that names
+    a workspace (which never reads default);
+  - a whole-source erasure sweeping its folders' copies only, deleting an upload's copy once for all its items (a
+    longer neighbour key kept), leaving a paste file's copy to the sweep, and listing the copy of a file outside its
+    folder; any other erasure listing a paste file's copy with the file;
+  - the S3 import originals' copy, of the folder and of an item's own archive, listed for review (when it holds a
+    file) and never deleted, and the worker's one object Deny read from `lib/stacks/retention-worker.ts` against it;
+  - a kept file's, an originals folder's and the upload folders' copies listed, an exact key looked at once a
+    phase's invocation;
+  - the boards' and Radar's copies; the copies before the item; default read once a phase.
+
+### Upgrade notes
+
+- No stack change and no data change: nothing is reached until M2's object copy (M2g2) has run.
+
 ## [7.385.00] - 2026-12-06
 
 Train 8's deferred follow-up for 7.365.00 (the dev mock and its test only; no behaviour change).

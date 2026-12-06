@@ -2747,6 +2747,18 @@ link's id.
     - It also refuses a `USER#` with no sub (`unlisted_partition`).
     - Default is `migrating`, so the memory scanner and the adoption rollup, which read active workspaces only, leave
       the copies alone until the switch. The memory copy (#3, its own landing) carries the extraction cursors.
+  - **The objects' erasure, before their copy (M2g1, 7.386.00).** The object copy ([the S3
+    prefixes](#what-moves-the-s3-prefixes)) puts the deployment's `raw/` and `silver/` objects at the same keys below
+    `ws/{d}/` before any item in default points at them, and an erasure finds raw objects only through an item's
+    `s3_raw_uri` under its own scope's root. So the reach comes first: while default is `migrating`, every run that
+    deletes a deployment item's objects, by any field or by its window, also deletes their copies; a whole-source
+    erasure sweeps the copies of `raw/{source}/` and `silver/{source}/` and deletes the copy of each CSV / JSON upload
+    it deletes; an erasure by email sweeps a board row's raw folder's copy with it; a whole file or a folder listed
+    for review is listed with its copy (`shared/retention.py`
+    `migration_copy_key`, `jobs/retention/handler.py` `_migration_copy`). The copy of the S3 import originals
+    (`raw/s3_import/`) is only ever listed, never deleted: the worker may not delete under any workspace's
+    `ws/{ws}/raw/s3_import/` (`DenyWorkspaceImportOriginalDeletes`). Like 7.345.00's reach, this is M2's window: M3
+    extends it to the time after the mark before it writes default `active`. The copy step itself is M2g2.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

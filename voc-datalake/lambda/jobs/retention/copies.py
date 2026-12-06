@@ -15,6 +15,11 @@ file or a form import's original goes with that erasure's sweep of ``raw/{source
 review. An S3 import's
 original file is linked from no row, so a run that deletes an S3 import's item lists the
 originals folder of the item's scope for review instead (``shared/retention.py``).
+
+While the migration copies into ``default`` (the deleter's ``copy``: shared/platform_workspaces.py
+``migrating_default``, read by the handler), a deployment item's copies there go or are listed with its own: its
+archive's and Silver versions' copies before the item (``retention.delete_copied_objects``), a whole file's copy deleted
+or listed as the file itself is (``_copied_upload``), and the copy of each folder listed for review listed too.
 """
 
 from __future__ import annotations
@@ -108,15 +113,18 @@ def write_tombstones(aggregates_table: Any, run: Mapping[str, Any], items: Seque
 class ItemDeleter:
     """Deletes one matched item of a store and every copy this run may reach, counting into ``run``."""
 
-    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, tables: Mapping[str, Any]) -> None:
+    def __init__(self, run: dict[str, Any], s3: Any, bucket: str, tables: Mapping[str, Any],
+                 copy: WorkspaceScope | None = None) -> None:
         self._run = run
         self._s3 = s3
         self._bucket = bucket
         self._tables = tables
+        # The migrating default whose object copy a deployment item's deletes reach too (the module docstring).
+        self._copy = copy
         # Whole-file uploads already deleted in this invocation (a repeat would only list nothing).
         self._uploads_done: set[str] = set()
         # Folders already looked at in this invocation, listed once each: S3 import originals, and (follow-up d) the
-        # upload folders of an item that was in more files than it records.
+        # upload folders of an item that was in more files than it records; and the migration's copies of whole files.
         self._originals_seen: set[str] = set()
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
@@ -129,7 +137,9 @@ class ItemDeleter:
         self._whole_upload(item)
         self._import_originals(item)
         if store == STORE_RADAR:
+            copied = self._delete_copies(item, silver=False)
             _, objects = retention.delete_radar_item(self._tables[STORE_RADAR], self._s3, self._bucket, item)
+            objects += copied
             run['deleted_radar_items'] += 1
             if scope is not None:
                 # Its workspace's own Radar version moves after the run's deletes (handler.py), not the deployment's.
@@ -139,7 +149,9 @@ class ItemDeleter:
                 note_radar_workspace(run, scope.ws)
                 note_lineage_workspace(run, scope.ws)
         else:
+            copied = self._delete_copies(item, silver=True)
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
+            objects += copied
             run['deleted_items'] += 1
             if scope is not None:
                 run[WORKSPACE_ITEM_COUNTER] = int(run.get(WORKSPACE_ITEM_COUNTER) or 0) + 1
@@ -156,6 +168,38 @@ class ItemDeleter:
         prefix = retention.import_originals_prefix(item)
         if prefix is not None:
             self._listed_folder(prefix)
+            self._listed_copy(item, prefix)
+
+    def _delete_copies(self, item: Mapping[str, Any], *, silver: bool) -> int:
+        """The migration's copies of the item's own objects (``retention.delete_copied_objects``), before the item;
+        a copy the worker may not delete (default's S3 import originals) listed for review instead. The files
+        deleted."""
+        deleted, kept = retention.delete_copied_objects(self._s3, self._bucket, item, self._copy, silver=silver)
+        for key in kept:
+            if key.endswith('/'):
+                self._listed_folder(key)
+            else:
+                self._listed_key(key)
+        return deleted
+
+    def _listed_key(self, key: str) -> None:
+        """``key`` listed for review once per invocation, when a version holding data is at exactly it."""
+        if key in self._originals_seen or not self._bucket:
+            return
+        self._originals_seen.add(key)  # looked at once per invocation, as a folder is
+        if retention.holds_key(self._s3, self._bucket, key):
+            note_review_file(self._run, key)
+
+    def _deployment_copy(self, item: Mapping[str, Any]) -> WorkspaceScope | None:
+        """The migrating default whose copies a deployment item reaches; None for a workspace's item or no copy."""
+        return self._copy if retention.item_scope(item) is None else None
+
+    def _listed_copy(self, item: Mapping[str, Any], prefix: str) -> None:
+        """The migration's copy of a deployment folder listed for review (``_listed_folder``), when there is one."""
+        copy = self._deployment_copy(item)
+        copied = retention.migration_copy_key(prefix, copy) if copy is not None else None
+        if copied is not None:
+            self._listed_folder(copied)
 
     def _listed_folder(self, prefix: str) -> None:
         """``prefix`` listed for review once per invocation, when it holds any file (keys only)."""
@@ -184,6 +228,7 @@ class ItemDeleter:
             # (more files than the item records: its scope's upload folders are listed for review instead)
             for prefix in raw_file_links.upload_folders(item):
                 self._listed_folder(prefix)
+                self._listed_copy(item, prefix)
 
     def _one_upload(self, item: Mapping[str, Any], key: str) -> None:
         source = item_source(item)
@@ -197,3 +242,24 @@ class ItemDeleter:
         elif key not in self._uploads_done:
             self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key)
             self._uploads_done.add(key)
+        self._copied_upload(item, key, whole_source)
+
+    def _copied_upload(self, item: Mapping[str, Any], key: str, whole_source: bool) -> None:
+        """The migration's copy of a deployment item's whole file (``retention.migration_copy_key``), treated as the
+        file itself is (``_one_upload``): deleted by the whole-source erasure that deletes the deployment's CSV /
+        JSON upload, left to that erasure's sweep of its folder's copy (``handler._sweep_raw``) when the file is under
+        ``raw/{source}/``, else listed for review when the copy holds a file (``retention.holds_key``). Nothing for a
+        key outside the deployment's roots (it has no copy) or with no migration copying."""
+        copy = self._deployment_copy(item)
+        copied = retention.migration_copy_key(key, copy) if copy is not None else None
+        if copy is None or copied is None:
+            return
+        if whole_source and retention.is_deletable_upload(key):
+            if copied not in self._uploads_done:
+                self._run['deleted_objects'] += retention.delete_whole_upload_copy(self._s3, self._bucket, key, copy)
+                self._uploads_done.add(copied)
+            return
+        swept = retention.raw_source_prefix(item_source(item)) if whole_source else None
+        if swept is not None and key.startswith(swept):
+            return
+        self._listed_key(copied)

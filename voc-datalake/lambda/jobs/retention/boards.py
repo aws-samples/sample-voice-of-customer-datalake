@@ -13,7 +13,9 @@ the table with a bounded, paged Scan (no index holds the email). For each matchi
 1. a tombstone (``AUDIT#tombstone#feature_requests``; ids and the legal basis only, one PutItem, no
    ``ttl``), so nothing is changed without a record. A request's is written for the page before any
    row changes (its id is random and stays); a +1's right before its re-key, under its NEW id only;
-2. every version under the row's raw folder (the day is the row's own ``created_at``);
+2. every version under the row's raw folder (the day is the row's own ``created_at``), and, while the migration
+   copies into default, under that folder's copy (``ws/{d}/raw/…``, the copy of ``raw/`` M2's object copy makes;
+   shared/retention.py ``migration_copy_key``);
 3. the row is DE-IDENTIFIED, not deleted. A request: its email and name are REMOVEd (conditional on
    the row still being there). A +1: its id is derived from the email, so it is RE-KEYED
    (``boards_rekey.py``): one transaction puts it under a new random id without email and name and
@@ -82,6 +84,7 @@ from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.feature_requests_store import request_key
 from shared.retention import BOARD_COUNTER
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 # The boards' source id (raw copies, tombstones) doubles as the table's key in ``Walk.tables``.
 BOARDS_SOURCE: Final = FEATURE_REQUESTS_SOURCE
@@ -251,12 +254,16 @@ def remove_fields(table: Any, row: Mapping[str, Any], fields: Sequence[str], hol
 class BoardEraser:
     """Erases the person from the matched board rows of one page, counting into ``run``."""
 
-    def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str, value: str = '') -> None:
+    def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], s3: Any, bucket: str, value: str = '',
+                 copy: WorkspaceScope | None = None) -> None:
         self._run = run
         self._table = tables[STORE_BOARDS]
         self._aggregates = tables['aggregates']
         self._s3 = s3
         self._bucket = bucket
+        # The migrating default, whose object copy holds each folder's copy (``_sweep``; shared/retention.py
+        # ``migration_copy_key``).
+        self._copy = copy
         # The erased address as the filter matched it (``_spellings``): which of a row's fields holds it.
         self._wanted = frozenset(_spellings(value)) if value else frozenset()
 
@@ -317,10 +324,15 @@ class BoardEraser:
             note_erased_source(self._run, BOARDS_SOURCE)
 
     def _sweep(self, row: Mapping[str, Any]) -> None:
-        """Every version under the row's raw folder (none without a readable ``created_at`` or a bucket)."""
+        """Every version under the row's raw folder (none without a readable ``created_at`` or a bucket), and, while
+        the migration copies into default (3h-M2g1), under that folder's copy there (``ws/{d}/raw/feature_requests/…``),
+        first."""
         folder = raw_folder(row)
-        if folder is not None and self._bucket:
-            self._run['deleted_objects'] += _delete_folder(self._s3, self._bucket, folder)
+        if folder is None or not self._bucket:
+            return
+        copied = retention.migration_copy_key(folder, self._copy) if self._copy is not None else None
+        for each in ([copied] if copied is not None else []) + [folder]:
+            self._run['deleted_objects'] += _delete_folder(self._s3, self._bucket, each)
 
     def _erase_row(self, row: Mapping[str, Any]) -> bool:
         own, contact = self.matched(row)

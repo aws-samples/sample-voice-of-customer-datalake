@@ -368,7 +368,9 @@ const RETENTION_HANDLER = 'jobs/retention/handler.lambda_handler';
  * versions (lambda/shared/silver_provenance.py), and each workspace's (`ws/{ws}/raw/`, `ws/{ws}/silver/`, one
  * workspace id per pattern: `WORKSPACE_ID_PATTERN`), which an erasure by email and a retention window reach too
  * (TENETS.md D5, legal obligations; lambda/shared/retention.py `reaches_workspaces`). A whole-source erasure, a
- * request about the deployment's own source, never deletes there (in code).
+ * request about the deployment's own source, deletes there only the migrating default's copies of that source's
+ * objects (`ws/{d}/raw/{source}/`, `ws/{d}/silver/{source}/`; shared/retention.py `migration_copy_key`, 3h-M2g1), and no
+ * other workspace's (in code).
  */
 const DELETE_PREFIXES = [RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX] as const;

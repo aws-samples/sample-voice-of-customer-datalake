@@ -66,7 +66,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    verified account in the user pool, its ``sub`` saved first, and its prioritization ballots deleted on the
    deployment's board and every listed workspace's, or a workspace job's own board only (``board_ballots.py``);
 3. ``raw`` — whole-source erasure only: every object version left under
-   ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``);
+   ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the migration
+   copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
+   (``_migration_copy``; the copy of ``raw/s3_import/`` is listed for review, never deleted: IAM refuses it);
 4. ``lineage`` — when the run deleted anything of the deployment's and ``PROJECTS_TABLE`` is set:
    the deployment's artifacts that cited a deleted item are marked, its projects found through its project registry
    (``PROJECT_IDS``, since 7.48.00; ``lineage.py``), which the review registries' backfill must have completed (its
@@ -78,7 +80,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    registry, never a Scan (``lineage.py``, since 7.43.00).
 
 Each deleted item first gets a tombstone (``copies.py``); its kept Silver versions
-(``silver/{source}/{feedback_id}/``) are deleted with it (``shared/retention.delete_item``). Before the Lambda's
+(``silver/{source}/{feedback_id}/``) are deleted with it (``shared/retention.delete_item``), and so are a deployment
+item's objects' copies in the migrating default (``_migration_copy``). Before the Lambda's
 budget runs out, or once a phase has read ``MAX_PAGES`` pages, the worker re-invokes itself with its phase, the
 phase's scan cursor and its running state (``runs.py``). A scan that answers with the cursor it was read from
 fails the run (``CursorStuck``) rather than reading the same page again. Deletes are idempotent, so a
@@ -153,6 +156,7 @@ from jobs.retention.runs import (
     finish_erasure_job,
     job_scope,
     new_run,
+    note_review_file,
     note_waiting,
     optional_counts,
     record_progress,
@@ -173,6 +177,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
+from shared.platform_workspaces import migrating_default
 from shared.retention import (
     BOARD_COUNTER,
     SOURCE_FIELD,
@@ -612,7 +617,7 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
         # An owed-only run's phases are ``registries`` and ``lineage`` (``_phases``): never a store's.
         raise RuntimeError(f'a run that replays owed lineage only scanned {store}')
     table, condition, run = walk.tables[store], walk.filters(store), walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables)
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, _migration_copy(walk))
     retention_run = run['mode'] == MODE_RETENTION
     named = run.get('workspace_id')
     def tombstones(items: list[dict]) -> None:
@@ -670,6 +675,20 @@ def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWal
                                 walk.clock().astimezone(UTC).date(), PAGE_SIZE)
 
 
+def _migration_copy(walk: Walk) -> WorkspaceScope | None:
+    """The migrating default whose object copy holds the deployment's ``raw/`` and ``silver/`` objects at the same
+    keys (shared/retention.py ``migration_copy_key``; shared/platform_workspaces.py ``migrating_default``: two strongly
+    consistent reads, a failed one raises), so a run of the deployment's scope deletes those copies with the
+    deployment's own; None for a job that names a workspace (it never reaches the deployment's objects), with no
+    voc-workspaces, or while no default is migrating. Read once a phase's invocation: a deployment run holds the
+    migration lock from its first step to its last, so default cannot be created meanwhile."""
+    listing = walk.tables.get(members.STORE_MEMBERS)
+    if walk.run.get('workspace_id') or listing is None:
+        return None
+    ws = migrating_default(listing)
+    return None if ws is None else WorkspaceScope(ws)
+
+
 def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:
     """A whole-source erasure's raw phase: every object left under ``raw/{source}/`` and ``silver/{source}/``.
 
@@ -683,7 +702,18 @@ def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:
     raw_prefix, silver_prefix = retention.raw_source_prefix(source), retention.silver_source_prefix(source)
     if raw_prefix is None or silver_prefix is None or not RAW_DATA_BUCKET:
         return None
-    for prefix in (raw_prefix, silver_prefix):
+    prefixes = [raw_prefix, silver_prefix]
+    copy = _migration_copy(walk)
+    if copy is not None:  # the migration's copies of both folders, in the migrating default
+        for copied in (retention.migration_copy_key(raw_prefix, copy),
+                       retention.migration_copy_key(silver_prefix, copy)):
+            if copied is not None and retention.copy_kept_by_iam(copied, copy):
+                # Default's S3 import originals' copy: the worker may never delete it (IAM), so it is listed.
+                if retention.holds_files(walk.s3, RAW_DATA_BUCKET, copied):
+                    note_review_file(walk.run, copied)
+            elif copied is not None:
+                prefixes.append(copied)
+    for prefix in prefixes:
         handed_over = _sweep_prefix(walk, prefix)
         if handed_over is not None:
             return handed_over
@@ -706,7 +736,7 @@ def _sweep_prefix(walk: Walk, prefix: str) -> dict | None:
 def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
     """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``)."""
     table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
-    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value)
+    eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
     return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
                         eraser.tombstones, eraser.erase)
 

@@ -57,6 +57,17 @@ versions under ``ws/{ws}/silver/``. A whole-source erasure, a request about the 
 and so does an erasure by ``author``, ``source_id`` or ``csv_row_id`` (a display name, or an id unique only within
 one source account or upload).
 
+While the migration copies into ``default`` (docs/multi-workspace.md, M2; shared/platform_workspaces.py
+``migrating_default``), its object copy holds the deployment's ``raw/`` and ``silver/`` objects at the same keys below
+``ws/{d}/`` (``migration_copy_key``), before any item there points at them. So every run that deletes a deployment
+item's objects, by any field or by its window, also deletes those copies of them, first (``delete_copied_objects``,
+before ``delete_item`` or ``delete_radar_item``); a whole-source erasure also sweeps ``ws/{d}/raw/{source}/`` and
+``ws/{d}/silver/{source}/`` and deletes the copy of each CSV / JSON upload it deletes (``delete_whole_upload_copy``);
+and a whole file or an originals folder a run lists for review is listed with its copy, when the copy holds a file
+(``holds_key``, ``holds_files``). The copy of anything under ``raw/s3_import/`` is only listed, never deleted
+(``copy_kept_by_iam``: the worker may not delete a workspace's S3 import originals). A workspace's item never reaches
+them: they are the deployment's copies.
+
 An erasure job that NAMES a workspace (its row's ``workspace_id``, written only by the server from the request's
 resolved membership, shared/erasure_scope.py) reaches that workspace's items only (``WS#{ws}#…``, with their copies
 under ``ws/{ws}/``), by any field of ``WORKSPACE_ERASE_FIELDS``: inside one workspace an author, a source id and a CSV
@@ -92,7 +103,7 @@ from shared.logging import logger
 from shared.radar_store import marker_key
 from shared.raw_versions import RAW_PREFIX, ItemArchive, parse_item_key, raw_root
 from shared.silver_provenance import SILVER_PREFIX, silver_item_prefix
-from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope, partition_scope, ws_table
+from shared.ws_repo import WORKSPACE_KEY_PREFIX, WorkspaceScope, partition_scope, s3_prefix, ws_table
 
 __all__ = [
     'ERASURE_JOB_COUNTERS',
@@ -100,19 +111,24 @@ __all__ = [
     'STORE_FEEDBACK',
     'STORE_RADAR',
     'UNKNOWN_SOURCE',
+    'copy_kept_by_iam',
+    'delete_copied_objects',
     'delete_item',
     'delete_radar_item',
     'delete_raw_prefix_page',
     'delete_whole_upload',
+    'delete_whole_upload_copy',
     'erase_filter',
     'erase_matches',
     'holds_files',
+    'holds_key',
     'import_originals_prefix',
     'is_deletable_upload',
     'is_upload_file',
     'item_feedback_id',
     'item_scope',
     'item_source',
+    'migration_copy_key',
     'raw_source_prefix',
     'retention_cutoffs',
     'retention_filter',
@@ -516,6 +532,86 @@ def _delete_own_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any]) -> in
     return objects
 
 
+def migration_copy_key(key: str, copy: WorkspaceScope) -> str | None:
+    """The key of the migration's copy, in the migrating default ``copy``, of the deployment's object (or folder) at
+    ``key``: M2's object copy keeps every key under ``raw/`` and ``silver/`` as it is, below default's own prefix
+    (``ws/{d}/raw/…``, ``ws/{d}/silver/…``: docs/multi-workspace.md, "What moves: the S3 prefixes"). None for a key
+    under neither, or with a ``..`` segment."""
+    if not key.startswith((RAW_PREFIX, SILVER_PREFIX)) or '..' in key.split('/'):
+        return None
+    return s3_prefix(copy) + key
+
+
+def _copy_of(key: str, copy: WorkspaceScope) -> str:
+    """``migration_copy_key`` of a key this module built under the deployment's own roots; ValueError otherwise."""
+    copied = migration_copy_key(key, copy)
+    if copied is None:
+        raise ValueError("a deployment item's own object is outside the deployment's raw and Silver roots")
+    return copied
+
+
+def copy_kept_by_iam(copied: str, copy: WorkspaceScope) -> bool:
+    """Whether the migration's copy at ``copied`` is under default's S3 import originals folder
+    (``ws/{d}/raw/s3_import/``), which the worker may never delete (lib/stacks/retention-worker.ts
+    ``DenyWorkspaceImportOriginalDeletes``, a workspace's originals' rule: one file holds many people's rows). Such a
+    copy is listed for review, never deleted (``delete_copied_objects``'s kept keys, handler.py's sweep). Only the
+    originals are there: an S3 import's items are archived under their own source (``raw/S3 - {folder}/``), so an
+    item's own archive copy found here is a fail-safe's case, listed all the same."""
+    return copied.startswith(raw_root(copy) + _IMPORT_ORIGINALS_FOLDER)
+
+
+def _delete_copied_raw_objects(s3: Any, bucket: str, item: Mapping[str, Any], copy: WorkspaceScope | None,
+                               kept: list[str]) -> int:
+    """Every version of the migration's copy, in ``copy``, of a deployment item's own raw archive (both layouts:
+    ``item_raw_objects``, each key and folder below default's prefix); the files deleted. 0 with no copy or for a
+    workspace's item (its own objects are its own scope's, never the migration's copy). A copy under default's S3
+    import originals folder is not deleted (``copy_kept_by_iam``): its key or folder goes into ``kept``."""
+    if copy is None or item_scope(item) is not None:
+        return 0
+    targets = item_raw_objects(item, bucket)
+    if targets is None:
+        return 0
+    objects = 0
+    legacy = _copy_of(targets.key, copy)
+    if copy_kept_by_iam(legacy, copy):
+        kept.append(legacy)
+    else:
+        objects += _delete_versions(s3, bucket, legacy, lambda key: key == legacy)
+    if targets.folder is not None:
+        folder = _copy_of(targets.folder, copy)
+        if copy_kept_by_iam(folder, copy):
+            kept.append(folder)
+        else:
+            objects += _delete_versions(s3, bucket, folder, lambda key: key.startswith(folder))
+    return objects
+
+
+def _delete_copied_silver_versions(s3: Any, bucket: str, item: Mapping[str, Any], copy: WorkspaceScope | None) -> int:
+    """Every version of the migration's copy, in ``copy``, of a deployment item's kept Silver versions
+    (``ws/{d}/silver/{source}/{feedback_id}/``); the files deleted, 0 as ``_delete_copied_raw_objects`` says."""
+    if copy is None or item_scope(item) is not None:
+        return 0
+    prefix = silver_item_prefix(item)
+    if prefix is None:
+        return 0
+    folder = _copy_of(prefix, copy)
+    return _delete_versions(s3, bucket, folder, lambda key: key.startswith(folder))
+
+
+def delete_copied_objects(s3: Any, bucket: str, item: Mapping[str, Any], copy: WorkspaceScope | None, *,
+                          silver: bool) -> tuple[int, list[str]]:
+    """The migration's copies of a deployment item's own objects in the migrating default ``copy``
+    (shared/platform_workspaces.py ``migrating_default``), whose object copy holds them at the same keys below
+    ``ws/{d}/`` (``migration_copy_key``): every version of its raw archive's copy (both layouts) and, with ``silver``
+    (a feedback item; a Radar review keeps none), of its kept Silver versions' copies. ``(files deleted, the copies
+    kept)``: a copy under default's S3 import originals folder is never deleted (``copy_kept_by_iam``), and the caller
+    lists it for review. Nothing with no copy or for a workspace's item. Called before the item's own delete
+    (``delete_item``, ``delete_radar_item``), so a failure leaves the item, and its own objects, for the retry."""
+    kept: list[str] = []
+    objects = _delete_copied_silver_versions(s3, bucket, item, copy) if silver else 0
+    return objects + _delete_copied_raw_objects(s3, bucket, item, copy, kept), kept
+
+
 def delete_item(feedback_table: Any, s3: Any, bucket: str, item: Mapping[str, Any]) -> tuple[int, int]:
     """Delete one feedback item and its own raw objects; ``(items deleted, raw files deleted)``.
 
@@ -671,6 +767,28 @@ def delete_whole_upload(s3: Any, bucket: str, key: str) -> int:
     if not key.startswith(_WHOLE_UPLOAD_PREFIXES):
         raise ValueError('Not a whole-file upload archive')
     return _delete_versions(s3, bucket, key, lambda listed: listed == key)
+
+
+def delete_whole_upload_copy(s3: Any, bucket: str, key: str, copy: WorkspaceScope) -> int:
+    """Every version of the migration's copy, in the migrating default ``copy``, of the deployment's whole-file upload
+    at ``key`` (``migration_copy_key``); the files deleted (0 or 1). ValueError for a key that is not one."""
+    if not key.startswith(_WHOLE_UPLOAD_PREFIXES):
+        raise ValueError('Not a whole-file upload archive')
+    copied = _copy_of(key, copy)
+    return _delete_versions(s3, bucket, copied, lambda listed: listed == copied)
+
+
+def holds_key(s3: Any, bucket: str, key: str) -> bool:
+    """Whether an object version holding data is at exactly ``key`` (a delete marker is no file). The listing is in
+    key order, ``key`` itself first among the keys it prefixes, so it stops at the first page naming another key."""
+    paginator = s3.get_paginator('list_object_versions')
+    for page in paginator.paginate(Bucket=bucket, Prefix=key):
+        if any(entry.get('Key') == key and entry.get('VersionId') for entry in page.get('Versions', [])):
+            return True
+        listed = [*page.get('Versions', []), *page.get('DeleteMarkers', [])]
+        if any(entry.get('Key') != key for entry in listed):
+            return False
+    return False
 
 
 def silver_source_prefix(source: str) -> str | None:
