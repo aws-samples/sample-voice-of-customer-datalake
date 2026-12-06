@@ -153,8 +153,8 @@ class PinReplyEraser:
         """One page of a form's pins (``PIN_PAGE``, strongly consistent, each pin's key and replies), each
         de-identified; cut after a pin when the time runs low. The key the next page starts from, and whether the
         form's pins are done."""
-        rows, following = query_page(table_view(scope, self._aggregates), pins_pk(form_id, workspace=scope), checked_key(start),
-                                     Limit=PIN_PAGE, ConsistentRead=True,
+        rows, following = query_page(table_view(scope, self._aggregates), pins_pk(form_id, workspace=scope),
+                                     checked_key(start), Limit=PIN_PAGE, ConsistentRead=True,
                                      **merged(sort_key(SK_BEGINS, {':sk': PIN_SK_PREFIX}), _PROJECTION))
         for n, row in enumerate(rows):
             self.erase(scope, row, form_id)
@@ -201,10 +201,11 @@ class PinReplyEraser:
             # The deployment's walk writes the deployment's pins only (a workspace's go through its own layer).
             raise OutOfScopeError("the deployment's erasure writes no workspace's pin")
         try:
-            table_view(scope, self._aggregates).update_item({'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #r = :new',
-                                          ConditionExpression='attribute_exists(pk) AND #r = :old',
-                                          ExpressionAttributeNames={'#r': REPLIES},
-                                          ExpressionAttributeValues={':new': replies, ':old': row[REPLIES]})
+            table_view(scope, self._aggregates).update_item(
+                {'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='SET #r = :new',
+                ConditionExpression='attribute_exists(pk) AND #r = :old',
+                ExpressionAttributeNames={'#r': REPLIES},
+                ExpressionAttributeValues={':new': replies, ':old': row[REPLIES]})
         except ClientError as error:
             if is_conditional_check_failure(error):
                 return False

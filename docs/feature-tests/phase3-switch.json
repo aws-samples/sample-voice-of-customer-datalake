@@ -25324,6 +25324,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.370.00",
+      "aliases": [
+        "7.370.0"
+      ],
+      "title": "A selected pin is marked and replied to in the form it was listed from (3h-S7 follow-up: train 7's landing review, WARN findings 2 and 3).",
+      "source": {
+        "changelog": "7.370.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_selected_pin_names_the_form_its_version_lists_it_from_never_the_deployments_formula",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ffea0331bac80b5fe42cbc7f051079033fb9b369715b5151667afb882662f908",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

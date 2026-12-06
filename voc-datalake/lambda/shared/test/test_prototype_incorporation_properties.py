@@ -201,7 +201,9 @@ FLAGS = st.sampled_from([False, True, None, 'false', 0, 'absent'])
 
 
 def _series_pin(pin_id: str, flag: object, n: int) -> dict:
-    pin = {'pin_id': pin_id, 'document_id': f'doc_v{n}', 'version': n, 'comment': 'secret tester text'}
+    """A pin as ``series_pins`` gives it: its version's document id and number and the form it was listed from."""
+    pin = {'pin_id': pin_id, 'document_id': f'doc_v{n}', 'version': n, 'comment': 'secret tester text',
+           'form_id': f'pf_{n:016x}'}
     if flag != 'absent':
         pin['flagged'] = flag
     return pin
@@ -230,7 +232,7 @@ class TestAPassTakesOnlyThisSeriesPinsAndWithholdsAnyNotMarkedClean:
                                                    workspace=None)
         read.assert_called_once_with('projects', 'pins', 'proj_1', {'document_id': 'doc_head'}, workspace=None)
         assert withheld == [pin_id for pin_id in asked if pin_id not in clean]
-        assert accepted == [{'pin_id': pin_id, 'form_id': prototype_pins.pin_form_id(by_id[pin_id]['document_id']),
+        assert accepted == [{'pin_id': pin_id, 'form_id': by_id[pin_id]['form_id'],
                              'document_id': by_id[pin_id]['document_id'], 'version': by_id[pin_id]['version']}
                             for pin_id in clean]
         assert 'secret tester text' not in repr(accepted)

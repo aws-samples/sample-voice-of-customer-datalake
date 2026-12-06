@@ -1,7 +1,7 @@
 """A prototype series' feedback, grouped and deduplicated (docs/prototype-builder.md, Part 3).
 
 "The feedback" is the prototype's own pins: the pins of every version's pin form
-(``prototype_pins.pin_form_id``) and their replies. Nothing else, and no model:
+(``prototype_pins.form_id_of`` of the version's row) and their replies. Nothing else, and no model:
 
 * ``read_feedback`` reads the series (``document_history.series_versions``, newest
   first), at most the newest ``VERSION_LIST_LIMIT`` versions, one pin query per
@@ -228,22 +228,25 @@ def _series(projects_table: Any, project_id: str, document: Mapping[str, Any], *
 
 def _pins_of(pins_table: Any, read: list[dict[str, Any]], forms: Mapping[str, str], status: str | None, *,
              workspace: WorkspaceScope | None) -> tuple[list[dict], list[dict]]:
-    """``(the pins of these versions in workspace's pin partitions, each with its document_id and version; the
-    versions whose list hit the cap)``; ``forms``: each version's pin form id (``_series``)."""
+    """``(the pins of these versions in workspace's pin partitions, each with its document_id, version and the
+    form_id it was listed from; the versions whose list hit the cap)``; ``forms``: each version's pin form id
+    (``_series``)."""
     pins: list[dict] = []
     cut: list[dict] = []
     for entry in read:
-        listed = prototype_pins.list_pins(pins_table, forms[entry['document_id']], status, workspace=workspace)
+        form_id = forms[entry['document_id']]
+        listed = prototype_pins.list_pins(pins_table, form_id, status, workspace=workspace)
         if len(listed) >= prototype_pins.MAX_PINS_LISTED:
             cut.append({**entry, 'reason': CUT_REASON_PIN_CAP})
-        pins += [{**pin, **entry} for pin in listed]
+        pins += [{**pin, **entry, 'form_id': form_id} for pin in listed]
     return pins, cut
 
 
 def series_pins(projects_table: Any, pins_table: Any, project_id: str, document: Mapping[str, Any], *,
                 workspace: WorkspaceScope | None) -> list[dict]:
     """Every pin the feedback read lists for ``document``'s series (the newest ``VERSION_LIST_LIMIT`` versions),
-    each with its ``document_id`` and ``version``: what an editor can select, so what Incorporate accepts.
+    each with its ``document_id``, ``version`` and the ``form_id`` it was listed from: what an editor can select,
+    so what Incorporate accepts (and the form its Apply marks and replies in).
     ``workspace``: the project's scope, whose versions and pin partitions alone are read."""
     series, forms = _series(projects_table, project_id, document, workspace=workspace)
     return _pins_of(pins_table, series[:VERSION_LIST_LIMIT], forms, None, workspace=workspace)[0]

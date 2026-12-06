@@ -149,6 +149,30 @@ def test_a_series_feedback_reads_its_own_workspaces_versions_and_pins(table):
     assert deployment['pin_count'] == 1
 
 
+def test_a_selected_pin_names_the_form_its_version_lists_it_from_never_the_deployments_formula(table):
+    """A workspace version's pin form is the one its row stores (``scoped_pin_form_id``). A pin listed from that form
+    whose own row lacks a ``form_id`` (a row written before the field, or cut short) is still accepted with that form,
+    so Apply marks and replies to it where it lives: never the deployment's ``pin_form_id`` of its document id, the
+    partition a deployment pin of the same id would be in (red when selected_pins falls back to that formula)."""
+    from shared import prototype_incorporation, prototype_pins
+
+    version = _prototype_version(table, A, 'job_1')
+    form_id = prototype_pins.scoped_pin_form_id(version['document_id'], workspace=A)
+    table.update_item(Key={'pk': version['pk'], 'sk': version['sk']}, UpdateExpression='SET #f = :f',
+                      ExpressionAttributeNames={'#f': prototype_pins.PIN_FORM_FIELD},
+                      ExpressionAttributeValues={':f': form_id})
+    version[prototype_pins.PIN_FORM_FIELD] = form_id
+    assert form_id != prototype_pins.pin_form_id(version['document_id'])
+    pins = create_pk_sk_table('voc-aggregates-builder-test')
+    pin_id = 'pin_20261115090000000000abc123'
+    pins.put_item(Item={**prototype_pins.pin_key(form_id, pin_id, workspace=A), 'pin_id': pin_id,
+                        'document_id': version['document_id'], 'status': 'open', 'flagged': False, 'comment': 'A pin',
+                        'replies': [], 'created_at': STAMP})
+    accepted, withheld = prototype_incorporation.selected_pins(table, pins, PROJECT, version, [pin_id], workspace=A)
+    assert withheld == []
+    assert accepted == [{'pin_id': pin_id, 'form_id': form_id, 'document_id': version['document_id'], 'version': 1}]
+
+
 def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     """3h-S7's store: a workspace's next version is its project's row, its object under ``ws/{ws}/`` and its pin form
     in its forms partition under its own form id, which the row names; the deployment's of the same ids untouched."""

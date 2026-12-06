@@ -18,6 +18,33 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.370.00] - 2026-12-06
+
+A selected pin is marked and replied to in the form it was listed from (3h-S7 follow-up: train 7's landing review,
+WARN findings 2 and 3). No production behaviour change: every pin row the submit writes carries its `form_id`, so
+the fallback this removes was reached by no row written today, and with the seam's `RESOLVE` off every pin is the
+deployment's.
+
+### Fixed
+
+- **`shared/prototype_feedback.py` `_pins_of`** gives each listed pin the `form_id` of the version's form it was
+  listed from (`_series`' `form_id_of` of the version's row: its stored `pin_form_id`, or the deployment's formula for
+  a row made before 3h-S7's store).
+- **`shared/prototype_incorporation.py` `selected_pins`** takes that `form_id`, and no longer falls back to
+  `prototype_pins.pin_form_id(document_id)` for a pin whose row lacks one. A workspace pin read without the field
+  (a row cut short, or older than the field) would otherwise be marked and replied to under the deployment's form id:
+  still the workspace's own partition, so nothing crossed workspaces, but the write failed closed and the pin stayed
+  unaddressed.
+- **`jobs/retention/pins.py`**: two continuation lines re-wrapped (an alignment nit). No code change.
+
+### Tests
+
+- test_document_builder_workspace.py: a selected workspace pin with no `form_id` on its row is accepted with its
+  version's own form (`scoped_pin_form_id`), never the deployment's `pin_form_id`. Red on 7.360.00: the deployment's
+  formula's id instead of the version's.
+- test_prototype_incorporation_properties.py: its series pins carry the form they were listed from, as `series_pins`
+  gives them, and the accepted pins name it.
+
 ## [7.369.00] - 2026-12-06
 
 3h-M2's copy of the conversations (#4 of the M2 split). No behaviour change in the product: only the operator's
