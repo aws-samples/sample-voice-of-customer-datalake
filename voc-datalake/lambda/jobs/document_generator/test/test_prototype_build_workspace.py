@@ -41,6 +41,8 @@ WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 A: Final = WorkspaceScope(WS)
 BUILD_JOB: Final = 'job_build_a'
 STAMP: Final = '2026-12-06T09:00:00+00:00'
+#: An API base the pin submit URL accepts (shared/prototype_pins.py ``_API_BASE_RE``).
+API_BASE: Final = 'https://abcde12345.execute-api.us-east-1.amazonaws.com/prod'
 HTML: Final = '<!DOCTYPE html><html><body><main>Checkout</main></body></html>'
 
 
@@ -192,12 +194,13 @@ def test_a_workspace_builds_object_names_its_own_forms_submit_url(build, monkeyp
     """With the API base configured, the object's metadata (which the prototype CSP reads for its one connect-src)
     names A's own form's submit URL, never the deployment's formula's."""
     world, _lookups, _model = build
-    monkeypatch.setenv(PIN_SUBMIT_API_BASE_ENV, 'https://api.example')
+    monkeypatch.setenv(PIN_SUBMIT_API_BASE_ENV, API_BASE)
     _run(world)
     doc_id = versioned_document_id(PROJECT, 'prototype', BUILD_JOB)
     head = world.s3.head_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, doc_id, workspace=A))
-    assert head['Metadata'].get(PIN_SUBMIT_URL_METADATA_KEY) == pin_submit_url(
-        scoped_pin_form_id(doc_id, workspace=A), 'https://api.example')
+    expected = pin_submit_url(scoped_pin_form_id(doc_id, workspace=A), API_BASE)
+    assert expected is not None
+    assert head['Metadata'].get(PIN_SUBMIT_URL_METADATA_KEY) == expected
 
 
 def test_a_workspace_build_replayed_after_its_claim_keeps_its_one_lookup_and_its_widget(build):

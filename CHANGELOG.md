@@ -18,6 +18,29 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.399.00] - 2026-12-06
+
+Two follow-ups to 3h-S7's version store (7.352.00), from train 7's review. No production behaviour change: with the
+seam's `RESOLVE` off no version is saved in a workspace.
+
+### Fixed
+
+- **A version save whose pin form's lookup row cannot be claimed** (`hold_lookup`'s `Unroutable`: a row naming another
+  workspace, which a scoped id rules out, or one gone between the claim and its re-read) is now a 409 ("This
+  version's feedback form could not be saved; try again"), never a 500. Nothing is written: no form, object or
+  version, and the other row is left as it was (`shared/prototype_versions.py` `version_from_html`).
+
+### Tests
+
+- test_document_builder_workspace.py:
+  - the taken form id is a 409 and writes nothing. Red with `Unroutable` left unmapped.
+  - a workspace version's object metadata, through the version's own put, names the workspace's own form's submit
+    URL. Red with the put's metadata built for the deployment. This is voc-eval3's train-7 gap: the metadata test
+    reached only the helper.
+- jobs/document_generator/test/test_prototype_build_workspace.py: 7.397.00's metadata case used an API base the pin
+  submit URL rejects, so it compared `None` with `None` whatever the code did. It now uses a valid base and asserts the
+  URL is there. It is red with the metadata's scope dropped.
+
 ## [7.398.00] - 2026-12-06
 
 The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and

@@ -29176,6 +29176,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.399.00",
+      "aliases": [
+        "7.399.0"
+      ],
+      "title": "Two follow-ups to 3h-S7's version store (7.352.00), from train 7's review.",
+      "source": {
+        "changelog": "7.399.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23ba4fab14043170851872b66804584307ec37964413027537c183374488e63e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_versions_object_names_its_own_forms_submit_url",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23ba4fab14043170851872b66804584307ec37964413027537c183374488e63e",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
