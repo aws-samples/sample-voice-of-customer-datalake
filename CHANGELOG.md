@@ -17,6 +17,61 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.07.00] - 2026-12-06
+
+Every Lambda moves to Python 3.15 and Node.js 26 (the current Node.js LTS line), with CI, the local toolchain and the
+layer build image; that unblocks `aws-cdk-lib` 2.278.0, which closes the moderate `minimatch` alerts on the copy it
+bundles. Also the open Dependabot updates #585 and #586.
+
+### Changed
+
+- **Lambda runtimes:** every Python function and layer runs `python3.15` (`Runtime.PYTHON_3_15`), the assistant stream,
+  the plan-step worker and the CloudFront signing-keys custom resource run `nodejs26.x` (`Runtime.NODEJS_26_X`).
+  Layers and Python bundles are built in `public.ecr.aws/sam/build-python3.15` (`scripts/build-layers.sh` and the CDK
+  bundling); the shipped `.pyc` are `cpython-315`.
+- **Toolchain and CI:** `.python-version` is 3.15 and every workflow takes it (`quality-gates`, `dependency-audit`,
+  `mcp-backend-tests`, `no-event-logging-guard`), so the gates lint, type-check and test on the interpreter the
+  Lambdas run (they used 3.12 before); ruff targets `py315` and pyright `3.15`. Node.js 26 everywhere: `engines`
+  `>=26.13.0` (repo root and `tools/kiro-acp-bridge`), CI `node-version: '26'`, `@types/node` 26.6. README,
+  CONTRIBUTING, docs/deployment.md and the steering files name the new lines.
+- **`aws-cdk-lib` 2.275.0 → 2.278.0** (exact): 7.05.03 held it back because 2.276 and later know Python 3.15 and
+  Node.js 26, so cdk-nag's `AwsSolutions-L1` (latest runtime) failed every function on the old lines.
+- **Dependabot #586 and #585:** ESLint 10.16, typescript-eslint 8.74, Vitest 5.1.2, knip 6.49, lucide-react 1.84,
+  Recharts 3.11.3, `@aws-sdk/client-lambda` 3.1179.0 (still exact) in the stream Lambda; `mutmut` 3.9.0
+  (`scripts/mutmut_run.py`'s `--lines` hook now keys lines the way 3.9 reads them).
+- `scripts/dependency-audit.mjs` resolves the layers for CPython 3.15 on `manylinux2014` or `manylinux_2_28`
+  aarch64 (the `python3.15` runtime is Amazon Linux 2023, glibc 2.34; `lxml` ships its cp315 aarch64 wheel only as
+  `manylinux_2_28`). The layer audit's runtime facts (`scripts/audit/layer_dists.py`) are re-measured on
+  `public.ecr.aws/lambda/python:3.15` (boto3 1.43.127).
+
+### Fixed
+
+- **A JWT segment with characters outside base64url** (`a$b!`, `+`, `/`, a space or a line end) was decoded instead
+  of refused: `shared/mcp_oauth_jwt_parts.py` left the alphabet to `urlsafe_b64decode`, which discards such
+  characters, so only the padding the rest needed decided (Python 3.15 decodes `a$b!` where 3.14 refused it). The
+  segment is now checked against the alphabet first, on every Python. The token's signature is still verified
+  after, so no forged token got through.
+- **The checks on Python 3.14 and later:** the generated feedback catalogue named a union field's type `Union`, not
+  the committed dev mock's `str | None` (`shared/feedback_catalogue.py`; the same fix as #587).
+
+### Security
+
+- `aws-cdk-lib` 2.278.0 bundles `minimatch` 11.0.9: alerts #226 and #231 (GHSA-g3hv-75wg-m249,
+  GHSA-c859-jr93-m5j4, moderate) close. One low advisory stays on that bundled copy (GHSA-3924-r96c-gp9w, fixed in
+  11.0.10), which npm overrides cannot replace until CDK ships it; it only reads the repository's own asset-exclude
+  globs at synth.
+
+### Upgrade notes
+
+- **Local machine:** install Node.js 26.13 or later and Python 3.15, then `npm ci` in each package directory and
+  recreate `voc-datalake/.venv` with Python 3.15 (`python3.15 -m venv .venv`, then `pip install -r
+  requirements-dev.txt` plus the four `lambda/layers/*/requirements.txt`). Pull the new build image:
+  `docker pull public.ecr.aws/sam/build-python3.15`, and run `bash voc-datalake/scripts/build-layers.sh --force` once.
+- **Deploying:** `cdk deploy` updates every function's runtime in place (no replacement; every resource name is
+  unchanged) and publishes new layer versions built for 3.15. Deploy the stacks together (`npm run deploy:infra`)
+  so no function runs on 3.15 with a layer built for 3.14. The CDK baseline's template hashes move for VocApiStack,
+  VocCoreStack, VocIngestionStack and VocProcessingStack (the runtimes and the version bump).
+
 ## [7.05.03] - 2026-12-06
 
 The open Dependabot updates (#576–#582, but for `aws-cdk-lib`) and every fixable npm audit finding, in one release.
