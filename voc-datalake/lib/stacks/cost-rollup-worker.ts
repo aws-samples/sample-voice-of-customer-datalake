@@ -12,8 +12,9 @@
  *     (they take no resource type: lib/utils/resource-star-actions.ts);
  *   - voc-aggregates: PutItem only, held by `dynamodb:LeadingKeys` to `WS#<one id>#COST`, `DEPLOYMENT#COST` and
  *     `UNATTRIBUTED#COST` (no read, no update, no delete: a rerun overwrites the whole item);
- *   - voc-workspaces: a `META`'s status only (`grantWorkspaceStatusRead`: no row is written for a workspace that is
- *     not active);
+ *   - voc-workspaces: a `META`'s status (`grantWorkspaceStatusRead`: no row is written for a workspace that is
+ *     not active) and the migration's freeze row, its keys only (`grantMigrationFreezeRead`: while it is set the
+ *     deployment's row is left, 3h-M3s-6);
  *   - the Core key for both tables. No Bedrock: the job calls no model.
  * No reserved concurrency (a Workshop Studio account cannot spare one, CHANGELOG 7.23.00 Known issues): two runs at
  * once write the same whole items, so the later overwrites. No async retry: the next tick reruns a

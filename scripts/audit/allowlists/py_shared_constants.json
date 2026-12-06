@@ -186,7 +186,7 @@
     },
     {
       "key": "FREEZE_READ_ATTRIBUTES|TABLE_KEY::lambda/jobs/workspace_export/pages.py,lambda/shared/migration_freeze.py",
-      "reason": "the migration freeze row's projection, LOCKSTEP with its CDK grant's dynamodb:Attributes (shared/migration_freeze.py, lib/utils/workspace-resolution-grants.ts), and a workspace export's page key (jobs/workspace_export/pages.py): the same two key names by coincidence of the tables' schema, two contracts that move apart (a grant's attribute list against a paging cursor) (7.373.00's landing)"
+      "reason": "the migration's freeze row's read projection (shared/migration_freeze.py, held to its IAM grant by a LOCKSTEP test) and the export's page keys (jobs/workspace_export/pages.py): the same two key names by coincidence of two contracts whose rules move apart (3h-M3s-1)"
     }
   ]
 }

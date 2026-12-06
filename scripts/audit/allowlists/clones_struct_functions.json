@@ -104,10 +104,13 @@
     },
     {
       "files": [
+        "voc-datalake/lambda/agents/heartbeat/handler.py",
+        "voc-datalake/lambda/briefing/handler.py",
         "voc-datalake/lambda/memory/retention/handler.py",
         "voc-datalake/lambda/shared/feedback_form_participants.py"
       ],
-      "reason": "a one-line DynamoDB table accessor by name (`get_dynamodb_resource().Table(name)`): memory retention's for voc-workspaces (its listing and the migration's freeze row, 7.375.00) and the forms' participants table's. Each module's one raw Table call is what test_ws_raw_access's ALLOWED counts per module, so a shared home would move that ratchet and the registered tests that pass a table name (7.375.00's landing)"
+      "name": "_table",
+      "reason": "per-module table openers (`get_dynamodb_resource().Table(name)`): each module's one raw `.Table(` call, which lambda/shared/test/test_ws_raw_access.py counts per module; the heartbeat, the brief worker and memory retention open voc-workspaces through theirs for the migration's freeze read (3h-M3s-3 to 3h-M3s-5)"
     }
   ]
 }

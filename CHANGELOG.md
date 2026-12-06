@@ -18,6 +18,22 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.380.01] - 2026-12-06
+
+Tooling only: the repository's audit steps on 7.373.00 to 7.380.00 (the same findings a carry's validate reported on
+the first three). No behaviour change.
+
+### Changed
+
+- **knip** and **py_shared_constants**: the same fixes landed first with train 11's landing (120980c92): the two
+  freeze constants unexported, and the freeze read's `('pk', 'sk')` allowlisted beside the export's `TABLE_KEY`. This
+  release keeps them; its allowlist reason is voc-mp-d's wording.
+- **clones_struct:** the per-module table openers (the heartbeat's and the brief worker's `_table`, memory
+  retention's `_workspaces_table`, shared/feedback_form_participants.py's `_table`) are allowlisted: each is its
+  module's one raw `.Table(` call, which lambda/shared/test/test_ws_raw_access.py counts per module
+  (scripts/audit/allowlists/clones_struct_functions.json).
+- lib/stacks/cost-rollup-worker.ts's header names its freeze read beside the status read.
+
 ## [7.380.00] - 2026-12-06
 
 The cost and adoption rollups leave the deployment's rows while the migration's freeze is set (3h-M3s-6, "The
