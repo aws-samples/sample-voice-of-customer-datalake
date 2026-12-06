@@ -32,12 +32,14 @@ const ResourcesSchema = z.object({ Resources: z.record(z.string(), z.looseObject
 })) });
 const EnvSchema = z.looseObject({
   Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }).optional(),
+// jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
 });
 const StatementSchema = z.looseObject({ Effect: z.string(), Sid: z.string().optional() });
 const DocumentSchema = z.looseObject({ Statement: z.array(StatementSchema) });
 /** CDK's own handlers, raw `CfnResource`s of the function type an aspect does not visit, which run none of this repo's
  *  code (app-workspaces-native.test.ts names the same). */
 const CDK_HANDLERS = /^(CustomS3AutoDeleteObjectsCustomResourceProviderHandler|BucketNotificationsHandler|CustomCrossRegionExport)/;
+// jscpd:ignore-end of the accepted pair
 /** The resource types whose `PolicyDocument` is a policy (a role's inline ones are its `Policies`). */
 const DOCUMENT_TYPES = new Set(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy', 'AWS::S3::BucketPolicy',
   'AWS::SQS::QueuePolicy', 'AWS::SNS::TopicPolicy']);
@@ -66,6 +68,7 @@ const documents = (synth: Synth) => resources(synth).flatMap(({ id, Type, Proper
 const statements = (synth: Synth) => documents(synth)
   .flatMap(({ id, document }) => document.Statement.map((statement) => ({ id, statement })));
 const named = ({ id, statement }: { id: string; statement: z.infer<typeof StatementSchema> }) =>
+  // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
   `${id}/${statement.Sid ?? '?'}`;
 
 /** `value` with the id spelled `default` again, `ENGINEERING_WORKSPACE` dropped and each array's repeats removed (a
@@ -86,6 +89,7 @@ function mappedBack(value: unknown): unknown {
     // with no `Variables` goes too.
     return Object.fromEntries(Object.entries(value).filter(([key]) => key !== ENV)
       .map(([key, entry]): [string, unknown] => [key, mappedBack(entry)])
+  // jscpd:ignore-end of the accepted pair
       .filter(([key, entry]) => !((key === 'Variables' || key === 'Environment') && isEmptyRecord(entry))));
   }
   return value;
@@ -115,6 +119,7 @@ function comparedParts(resources: Record<string, { Type: string; Properties?: Re
 function withoutRecord(template: Record<string, unknown>): unknown {
   const parsed = ResourcesSchema.parse(template);
   return { ...template, Resources: Object.fromEntries(Object.entries(parsed.Resources)
+    // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
     .filter(([id]) => !id.startsWith('EngineeringWorkspaceRecord'))) };
 }
 
@@ -126,6 +131,7 @@ const resolvedSize = (document: unknown): number => JSON.stringify(document, (_k
   .replace(/\s/g, '').length;
 
 const scoped = synthApp({ ...ALL_FEATURES_CONTEXT, engineeringWorkspace: WORKSPACE_ID });
+    // jscpd:ignore-end of the accepted pair
 const unscoped = synthApp({ ...ALL_FEATURES_CONTEXT });
 afterAll(cleanupAssemblyDirs);
 
@@ -181,6 +187,7 @@ describe('engineeringWorkspace=<id>', () => {
   }, SYNTH_TIMEOUT_MS);
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {
+    // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
     const byRole = new Map<string, number>();
     const add = (role: string, size: number) => byRole.set(role, (byRole.get(role) ?? 0) + size);
     for (const { stack, logicalId, Type, Properties } of resources(scoped)) {
@@ -194,6 +201,7 @@ describe('engineeringWorkspace=<id>', () => {
         add(`${stack}/${JSON.stringify(role)}`, resolvedSize(Properties?.PolicyDocument));
       }
     }
+    // jscpd:ignore-end of the accepted pair
     expect(byRole.size).toBeGreaterThan(20);
     expect([...byRole].filter(([, size]) => size >= 10240)).toStrictEqual([]);
     expect(documents(scoped).filter(({ Type, document }) => Type === 'AWS::IAM::ManagedPolicy'

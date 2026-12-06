@@ -86,6 +86,7 @@ describe('the scope recorded per deployment prefix (as workspacesNative)', () =>
       expect(recordedEngineeringWorkspace(file)).toStrictEqual(RECORD);
       writeFileSync(file, JSON.stringify({ protectData: true }));
       expect(recordedEngineeringWorkspace(file)).toBeUndefined();
+      // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
       expect(recordedEngineeringWorkspace(join(dir, 'absent.json'))).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -94,6 +95,7 @@ describe('the scope recorded per deployment prefix (as workspacesNative)', () =>
 });
 
 describe("a construct's scope, from its app's context", () => {
+      // jscpd:ignore-end of the accepted pair
   const scopeIn = (context: Record<string, unknown>) => new cdk.Stack(new cdk.App({ context }), 'S');
 
   it('is default without the flag, and the id with it, a -c or the per-prefix record alike', () => {
@@ -168,10 +170,12 @@ function mappedBack(value: unknown): unknown {
 
 /** A policy document's size as IAM counts it (no whitespace), each token as a resolved ARN of 90 characters
  *  (processing-stack-retention.test.ts's measure). */
+// jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
 const resolvedSize = (document: unknown): number => JSON.stringify(document, (_key, value: unknown) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     && Object.keys(value).some((key) => key.startsWith('Fn::') || key === 'Ref') ? 'a'.repeat(90) : value)
   .replace(/\s/g, '').length;
+// jscpd:ignore-end of the accepted pair
 
 describe('the processing stack with -c engineeringWorkspace=<id>', () => {
   it('sets ENGINEERING_WORKSPACE to the id on every function, and on none without the flag', () => {
@@ -219,6 +223,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {
     const sizes = documents(template('scoped')).map(({ id, document }) => ({ id, size: resolvedSize(document) }));
     // A role's inline policies count together: its own `Policies` and every AWS::IAM::Policy attached to it.
+    // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
     const byRole = new Map<string, number>();
     const add = (role: string, size: number) => byRole.set(role, (byRole.get(role) ?? 0) + size);
     for (const { id, Type, Properties } of resourcesOf(template('scoped'))) {
@@ -226,6 +231,7 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
         for (const policy of z.array(z.looseObject({ PolicyDocument: z.unknown() })).parse(Properties?.Policies ?? [])) {
           add(JSON.stringify({ Ref: id }), resolvedSize(policy.PolicyDocument));
         }
+    // jscpd:ignore-end of the accepted pair
       }
       if (Type !== 'AWS::IAM::Policy') continue;
       for (const role of z.array(z.unknown()).parse(Properties?.Roles ?? [])) {

@@ -182,11 +182,6 @@
       "reason": "A voice interview's transcript (shared/voice_transcripts.py, 7.69.00) redacts the person's turns with patterns only (docs/voice-personas.md: e-mail addresses, phone and card numbers, IBANs): the projects API and its assist worker hold no DetectPiiEntities grant and are given no PII_COMPREHEND, so Comprehend never runs there."
     },
     {
-      "key": "VocApiStack/DocumentGeneratorJob*::WORKSPACES_TABLE",
-      "kind": "read-never-set",
-      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
-    },
-    {
       "key": "VocApiStack/PersonaGeneratorJob*::WORKSPACES_TABLE",
       "kind": "read-never-set",
       "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
@@ -195,6 +190,51 @@
       "key": "VocProcessingStack/ResearchStepLambda*::WORKSPACES_TABLE",
       "kind": "read-never-set",
       "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+    },
+    {
+      "key": "VocApiStack/AgentsApi*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/AgentRuntimeAgentHeartbeat*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBrokerFunction*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBusBoard*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBusReports*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringDelivery*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisor*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocProcessingStack/RetentionWorkerRetention*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
     }
   ]
 }

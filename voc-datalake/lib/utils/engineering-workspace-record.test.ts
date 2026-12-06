@@ -71,6 +71,7 @@ describe("the engineering scope's deployed record, read from SSM", () => {
     }
   });
 
+  // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
   it("reads the prefix's own parameter with the bootstrap's, and nothing outside the CDK CLI", async () => {
     const asked: DeployedRecordRequest[] = [];
     const read: DeployedRecordReader = (request) => {
@@ -78,6 +79,7 @@ describe("the engineering scope's deployed record, read from SSM", () => {
       return Promise.resolve({ kind: 'not-found', account: 'deployment' });
     };
     await checkEngineeringWorkspaceRecord({ ...SCOPED, prefix: 'b', bootstrapQualifier: 'q1' }, read);
+  // jscpd:ignore-end of the accepted pair
     await checkEngineeringWorkspaceRecord({ ...SCOPED, viaCli: false }, read);
     expect(asked).toStrictEqual([{ parameterName: '/b-voc/migration/engineering-workspace', region: 'us-east-1',
       account: '111111111111', bootstrapParameterName: '/cdk-bootstrap/q1/version' }]);
@@ -92,12 +94,14 @@ describe("the engineering scope's deployed record, read from SSM", () => {
   it('writes the parameter only with the flag, kept on a stack delete exactly when the tables are', () => {
     const written = (context: Record<string, unknown>, prefix: string | undefined, id: string | undefined) => {
       const stack = new cdk.Stack(new cdk.App({ context }), 'Core');
+      // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
       writeEngineeringWorkspaceRecord(stack, prefix, id);
       return Object.values(Template.fromStack(stack).findResources('AWS::SSM::Parameter')).map((resource) =>
         z.object({ Properties: z.object({ Name: z.string(), Type: z.string(), Value: z.string() }),
           DeletionPolicy: z.string() }).parse(resource));
     };
     expect(written({}, undefined, WORKSPACE_ID)).toStrictEqual([{ DeletionPolicy: 'RetainExceptOnCreate',
+      // jscpd:ignore-end of the accepted pair
       Properties: { Name: NAME, Type: 'String', Value: WORKSPACE_ID } }]);
     expect(written({ protectData: 'false' }, 'b', WORKSPACE_ID)).toStrictEqual([{ DeletionPolicy: 'Delete',
       Properties: { Name: '/b-voc/migration/engineering-workspace', Type: 'String', Value: WORKSPACE_ID } }]);
