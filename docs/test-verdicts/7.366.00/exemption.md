@@ -3,8 +3,8 @@ item: 7.366.00
 change: exemption e2e no-user-flow 0bebae9e4d97
 proposed_by: voc-mp-k/author
 reviewer: voc-eval2/1
-sha: 4cc8b5412
-tree: fc4f716ced61ce0bbe4c90d62b88ae3c8efc92d2
+sha: f926448db
+tree: 72706d64348afb92514d4d21b027380eda0b4823
 ---
 
 ## Reasons
@@ -23,3 +23,5 @@ Agreed. The reason's digest is 0bebae9e4d97. 7.360.00 is two operator steps of `
 
 Judged on voc-mp-k's staged tree 4d232362 (on 4cc8b5412), then fc4f716c with its three later edits (no behaviour change; the 7 watermark tests re-recorded there), not yet a commit: the sha above is the tree's base. These
 records are restamped at the commit that carries it.
+
+Again on voc-lead's train 9 as 7.366.00, frozen at f926448db (tree 72706d64): re-reviewed there; the 17 hold.
