@@ -115,7 +115,9 @@ for (const file of LOCKFILES) {
  */
 function assertAuditedOnRimraf6(name, audited) {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  for (const [path, entry] of installsOf(packages, name)) {
+  const installs = installsOf(packages, name);
+  assert.ok(installs.length > 0, `${name} is no longer installed: re-audit and drop its override`);
+  for (const [path, entry] of installs) {
     assert.ok(audited.has(entry.version), `${path}@${entry.version} is not an audited ${name} release`);
     const rimraf = resolveFrom(packages, path, 'rimraf');
     assert.ok(rimraf, `${path} resolves no rimraf`);
@@ -133,7 +135,9 @@ test('voc-datalake/frontend: broccoli-plugin is the audited release and gets rim
 
 test('voc-datalake/frontend: i18next-parser resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  for (const [path] of installsOf(packages, 'i18next-parser')) {
+  const parsers = installsOf(packages, 'i18next-parser');
+  assert.ok(parsers.length > 0, 'i18next-parser is no longer installed: re-audit and drop its override');
+  for (const [path] of parsers) {
     const i18next = resolveFrom(packages, path, 'i18next');
     assert.equal(i18next, 'node_modules/i18next', `${path} resolves its own ${i18next}`);
     assert.ok(compareVersions(packages[i18next].version, '26.3.4') >= 0, `${i18next}@${packages[i18next].version}`);
