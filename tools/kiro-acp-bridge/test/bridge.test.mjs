@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { after, before, describe, it } from 'node:test'
 import { PassThrough } from 'node:stream'
 import WebSocket from 'ws'
-import { readLines, startBridge } from '../src/bridge.mjs'
+import { agentStop, readLines, startBridge } from '../src/bridge.mjs'
 import { b64, jpeg, png } from './fixtures/images.mjs'
 
 const FAKE_AGENT = fileURLToPath(new URL('./fixtures/fake-agent.mjs', import.meta.url))
@@ -352,6 +352,22 @@ describe('bridge: sessions', () => {
     } finally {
       await bridge.close()
     }
+  })
+})
+
+describe('agentStop', () => {
+  it('signals the agent process group on POSIX', () => {
+    for (const platform of ['linux', 'darwin']) assert.deepEqual(agentStop({ platform, pid: 4242 }), { kind: 'group', pid: 4242 })
+  })
+
+  it('ends the whole tree with taskkill /T /F on Windows, which has no process group to signal', () => {
+    assert.deepEqual(agentStop({ platform: 'win32', pid: 4242 }), {
+      kind: 'command', command: 'taskkill', args: ['/pid', '4242', '/T', '/F'],
+    })
+  })
+
+  it('stops nothing when the agent never got a pid', () => {
+    for (const pid of [undefined, 0, -1]) assert.equal(agentStop({ platform: 'win32', pid }), null, String(pid))
   })
 })
 
