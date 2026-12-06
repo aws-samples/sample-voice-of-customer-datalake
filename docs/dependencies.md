@@ -102,7 +102,7 @@ PIP_AUDIT=/tmp/pip-audit/bin/pip-audit AUDIT_PYTHON=python3 node scripts/depende
 |---|---|---|
 | npm production dependencies | `npm audit --omit=dev` per lockfile | high or critical |
 | npm development dependencies | `npm audit`, minus the production findings | critical (high is reported only) |
-| Lambda layer requirements | pip resolves for the Lambda target (CPython 3.14, arm64), then `pip-audit` | any known advisory |
+| Lambda layer requirements | pip resolves for the Lambda target (CPython 3.15, arm64, manylinux2014 or manylinux_2_28), then `pip-audit` | any known advisory |
 | `requirements-dev.txt` | resolved for the host, then `pip-audit` | nothing (reported only) |
 
 Development tools never ship to a Lambda or to the SPA bundle, so a high advisory in one should not block

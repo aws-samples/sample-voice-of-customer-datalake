@@ -10,9 +10,11 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
 from typing import Any, Final
 
 MAX_TOKEN_LENGTH: Final = 8192
+_B64URL_SEGMENT: Final = re.compile(r'[A-Za-z0-9_-]+')
 
 
 class InvalidToken(Exception):
@@ -20,8 +22,11 @@ class InvalidToken(Exception):
 
 
 def b64url(segment: str) -> bytes:
-    """Strict unpadded base64url (a ``=`` or an empty segment is malformed)."""
-    if not segment or '=' in segment:
+    """Strict unpadded base64url: an empty segment, a ``=`` or any character outside the base64url alphabet is
+    malformed. The alphabet is checked here, not left to ``urlsafe_b64decode``, which discards characters outside
+    it (so whether ``a$b!`` decodes then depends only on the padding the survivors need, and Python 3.15 decodes
+    it where 3.14 refused)."""
+    if not _B64URL_SEGMENT.fullmatch(segment):
         raise InvalidToken('malformed segment')
     try:
         return base64.urlsafe_b64decode(segment + '=' * (-len(segment) % 4))

@@ -182,7 +182,7 @@ not memory. API Gateway and sandbox setup come on top of it.
 
 `python -X importtime` on each handler, imported the way its bundle lays it out (handler + `shared/` at
 the root, layer libraries + boto3 on the path). Measured on local Python 3.12 on Apple silicon, so read the numbers
-as relative; Lambda runs 3.14 on Graviton.
+as relative; Lambda ran 3.14 on Graviton when they were taken.
 
 | Handler | Import time with the X-Ray SDK loaded (ms) | Import time now (ms) |
 |---|---|---|
@@ -229,7 +229,7 @@ Mac (`compile()` of exactly the modules each handler imports; Graviton is two to
 | agents | 63 | 13,288 | 90 ms |
 
 Every bundle built by `pythonLambdaAsset` (`lib/utils/python-lambda-asset.ts`) now ends with
-`PYTHON_BUNDLE_COMPILE`: `python -m compileall --invalidation-mode unchecked-hash` in the Python 3.14 bundling
+`PYTHON_BUNDLE_COMPILE`: `python -m compileall --invalidation-mode unchecked-hash` in the Python 3.15 bundling
 image, after the prune (which still deletes any `.pyc` from the source tree). Unchecked-hash bytecode (PEP 552)
 loads without reading or hashing the source and carries no timestamp, which is safe because a deployed bundle never
 changes; if the runtime's Python ever differs, it ignores the files and compiles from source as before. Each zip
@@ -274,11 +274,11 @@ dependencies) and lxml (12 MB) now go only to the functions that use them.
   `dependency-layers.test.ts` checks the templates against the list.
 - **What the bundling strips.** `LAYER_STRIP` in `lib/utils/python-layer-bundling.ts`, in lockstep with
   `scripts/build-layers.sh`:
-  - the SDK closure the Python 3.14 runtime already ships: boto3, botocore, s3transfer, jmespath,
+  - the SDK closure the Python 3.15 runtime already ships: boto3, botocore, s3transfer, jmespath,
     python-dateutil, six, urllib3. Every dependent's version range accepts the runtime's versions; `py_layers`
     reports a `runtime-conflict` the day one does not;
   - files that never run in Lambda: `bin/`, `*.pyi`, `*-stubs`, and the `tests/` some wheels ship.
-  - `.pyc` (compiled for 3.14 by the same image) and `*.dist-info` stay.
+  - `.pyc` (compiled for 3.15 by the same image) and `*.dist-info` stay.
 - **What is kept everywhere.** websocket-client (0.4 MB) and the requests stack (requests, charset-normalizer, idna,
   certifi: 1.8 MB together) are each under the 2 MB size at which `py_layers` calls a library a split candidate.
 

@@ -46,7 +46,7 @@ WHY NO NEW PIP DEPENDENCY
     Image dimensions are read from the file header with `struct` (see
     _sniff_format / _dimensions_from_head), so no Pillow. `imghdr` is NOT an
     option either — it was removed from the standard library in Python 3.13 and
-    this function runs on python3.14.
+    this function runs on python3.15.
 """
 from __future__ import annotations
 

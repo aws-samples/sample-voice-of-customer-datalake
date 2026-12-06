@@ -3462,6 +3462,7 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
         to decide the floor condition), so what is asserted of it is that it DEFAULTS to
         an increment — the pair `counter_transaction_items` no longer passes.
         """
+        from annotationlib import Format
         from inspect import signature
 
         from aggregator.handler import (
@@ -3471,7 +3472,10 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
         )
 
         for builder in (counter_transaction_items, _average_transaction_item):
-            assert 'sign' not in signature(builder).parameters, (
+            # FORWARDREF: the return annotations name a type imported only under TYPE_CHECKING (PEP 649
+            # evaluates annotations lazily, so evaluating them here would raise NameError).
+            parameters = signature(builder, annotation_format=Format.FORWARDREF).parameters
+            assert 'sign' not in parameters, (
                 f'{builder.__name__} takes a direction again. Only the counters can '
                 f'honour one — the average row moves `sum` and `count` — so a '
                 f'reversal built here commits the counters DOWN and the average UP, '
@@ -3479,7 +3483,7 @@ class TestTheTransactionIsAnArrivalAndOnlyAnArrival:
                 f'stay on the single-write path; see apply_arrival_once.'
             )
 
-        increment = signature(_counter_transaction_item).parameters['increment']
+        increment = signature(_counter_transaction_item, annotation_format=Format.FORWARDREF).parameters['increment']
         assert increment.default == 1, (
             'the transactional counter builder no longer defaults to an increment, so '
             'a decrement can reach a transaction — where its refusal, which '
