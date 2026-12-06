@@ -28,6 +28,7 @@ feedback-catalogue fix in 7.07.00.)
 - **README → Quick Start and Running the Tests:** Node.js 26.13.0 or later runs everything; an older Node.js, 22.12 or
   later, runs `npm run dev` (the mock with sample data) only, with an `EBADENGINE` warning at install, and the tests,
   the checks and a deployment still need 26.13.0 or later. On Windows, start the mock with `npm run dev`.
+- The `boto3` / `boto3-stubs` floors in `requirements-dev.txt` move from 1.44.9 to 1.44.13 (Dependabot #579, #578).
 
 ### Fixed
 
@@ -36,14 +37,18 @@ feedback-catalogue fix in 7.07.00.)
   no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line (the
   backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
   an argument holding a `cmd.exe` metacharacter or a line end. When the mock or Vite exits on its own, the other is
-  now stopped with what it started on Windows too (`taskkill /T`; `kill()` ended only npm and left Vite running).
+  now stopped with what it started on Windows too (`taskkill /T`; `kill()` ended only npm and left Vite running), and
+  `npm run dev` ends with the first side's exit code: the side it stopped is neither reported nor counted (`taskkill /F`
+  ends it with code 1, which used to print a false failure and replace a clean exit).
 - **The local agent bridge on Windows** (`tools/kiro-acp-bridge`, docs/kiro-acp-browser-bridge.md) left the agent and
   its tools running when the browser disconnected: it signals the agent's process group, which Windows does not have
-  (`process.kill(-pid)` throws there and was ignored). It now ends the tree with `taskkill /T /F` on Windows.
+  (`process.kill(-pid)` throws there and was ignored). It now ends the tree with `taskkill /T /F` on Windows, only
+  while the agent still runs (once it has exited, Windows may have given its pid to another process).
 
 ### Upgrade notes
 
-- None for a deployment: no stack, route, permission or stored data changes, and no dependency moves.
+- None for a deployment: no stack, route, permission or stored data changes. A local venv takes the new `boto3`
+  floor with `pip install -r requirements-dev.txt` in `voc-datalake/`.
 
 ## [7.07.00] - 2026-12-06
 
