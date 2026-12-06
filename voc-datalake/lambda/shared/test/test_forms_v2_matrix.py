@@ -119,7 +119,9 @@ class TestTheResponse:
         ({'rows': {'intro': 'ok'}, 'extra': 1}, 'answer_invalid'), ([], 'answer_invalid'),
         ({'rows': ['intro']}, 'answer_invalid'), ({'rows': {'nope': 'ok'}}, 'answer_invalid'),
         ({'rows': {'intro': 'best'}}, 'answer_invalid'), ({'rows': {'intro': 3}}, 'answer_invalid'),
-    ], ids=['extra', 'list', 'rows-list', 'row', 'column', 'number'])
+        # (a list or an object is no column: a 400, never the TypeError of hashing it against the columns)
+        ({'rows': {'intro': ['ok']}}, 'answer_invalid'), ({'rows': {'intro': {'code': 'ok'}}}, 'answer_invalid'),
+    ], ids=['extra', 'list', 'rows-list', 'row', 'column', 'number', 'column-list', 'column-object'])
     def test_an_answer_naming_what_the_matrix_has_not_is_refused(self, value, code):
         with pytest.raises(ValidationError) as refused:
             self._answer(value)
