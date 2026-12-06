@@ -71,6 +71,9 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),
+    # voc-feedback (M2h2): ``pk`` and the five index partitions, each as shared/feedback_partitions.py builds it in a
+    # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``), so default's readers and its hard delete find the copies.
+    'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'),
 }
 DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
 

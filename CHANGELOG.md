@@ -18,6 +18,94 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.389.00] - 2026-12-06
+
+Slice 3h-M2h2 of the migration into `default`: the feedback items' copy (docs/multi-workspace.md, the row families'
+"Feedback items and their indexes"). An operator step, run from a checkout after `objects`; an erasure reaches every
+item it copies since 7.388.00.
+
+### Added
+
+- **`scripts/workspaces/migrate_copy.py feedback`** copies voc-feedback's `SOURCE#{s}` / `FEEDBACK#{id}` items into
+  default, through the copy engine (each put only if its key is new, a taken key compared, keyed digests, a
+  checkpoint per page, the migration lock per page):
+  - `pk` and the five index partitions under default's prefix (`WS#{d}#SOURCE#…`, `WS#{d}#DATE#…` to
+    `WS#{d}#CHANNEL#…`), as shared/feedback_partitions.py builds them in a workspace; every other attribute as it is.
+    An item stored before gsi4 and gsi5 were re-keyed (7.00.00), whose backfill skipped an empty channel, gets the
+    partitions the processor writes: `FEEDBACK#{id}` and `CHANNEL#{channel or unknown}`;
+  - each object link rewritten to its copy: `s3_raw_uri` and each of `also_in_files` (a set stays a set),
+    `s3://{bucket}/ws/{d}/…` at the key 7.386.00's and 7.388.00's erasure reach follows. **A link whose copy is
+    missing has its object copied now**, by the object copy's own rule under the page's hold (renewed before each
+    write): the deployment keeps serving while M2 runs, so an item may link an object written after the `objects`
+    walk passed its key, and that walk is not walked again. A dry run only checks the deployment's object is there.
+    **A copy already there is checked before an item links it** (size, kept headers and tags against its source, as
+    the object copy's read-back checks a new one: `migration_objects.py` `copy_matches`), so a rerun never links a
+    copy an earlier run stopped on; it reads no bytes (they are M3's verify, as for every new copy). Each link is
+    looked at once a page; the objects copied now are counted (`objects_copied`: only the ones this run wrote, a stop's
+    included, in the report and the run record), their digests left to M3's verify (the object copy's records hold
+    the walk's), and after any the hold is renewed before the page's items and again before its checkpoint;
+  - **refused until the object copy's walk has ended** (`objects_not_done`, the dry run too): this step copies only
+    the objects written since that walk, so a page never holds the lock while it copies a whole bucket;
+  - **refused by name, the dry run too, before any item of the page is written** (an object copied for an earlier
+    row of the page stays, as the object walk would have copied it: put only if new, deleted or listed by the erasure
+    as the file itself is) (`feedback_item`): a row of a
+    `SOURCE#` partition that is not a `FEEDBACK#` item; an item whose `date` is not a day, is before default's first
+    walk day (the day before its backdated `created_at`), or whose `gsi1pk` is not that day's (default's hard delete
+    and its erasure walk gsi1 by day: no walk would meet it); one with neither `gsi4pk` nor a `feedback_id`; a link to
+    another bucket or a folder, one outside `raw/` and `silver/`, one under the S3 import originals left at the old
+    keys (until the owner's decision), and one whose object is in neither place (`object_missing`). The object copy's
+    own stops name the prefix (`raw` or `silver`): a key it cannot place (`object_refused`, the dry run too), a copy
+    unlike its source (`object_differs`), an object replaced or gone since its HEAD (`object_changed`). The copy steps
+    name every stop of a page, their dry runs' too, in one place (`_stopped_fields`), their reports unchanged;
+  - **default's earliest-date watermark lowered** to each page's earliest day before its items (shared/earliest_date.py
+    `lower_watermark_request`, as the aggregator lowers it): default's hard delete walks its days from it, and the
+    aggregator never wakes for the migration's writes.
+- The engine lists voc-feedback's partition attributes (`scripts/workspaces/migration_copy.py`
+  `TABLE_PARTITION_ATTRIBUTES`); `scripts/workspaces/migration_objects.py`'s HEAD is public (`object_exists`).
+
+### Changed
+
+- `lambda/shared/test/test_migration_copy.py` `test_a_table_without_its_attributes_listed_is_never_copied` takes
+  voc-projects as its unlisted table: voc-feedback is listed now. Its rule is unchanged; its digest moves.
+
+### Not yet
+
+- Default's counters (the daily totals, sentiment, urgency, categories) are not rebuilt: the aggregator skips the
+  migration's writes. The counters' copy, or their rebuild from the copied items, is its own slice before M3.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_feedback.py` (51 cases against moto: DynamoDB, KMS and S3):
+  - the step and its dry run refused until the object walk has ended; a copy already there of another size or tags
+    never linked; an object found equal at its key not counted; a stop after an object copied now still counting it;
+    a hold lost before the items or before the checkpoint after objects copied now; another step's report unchanged;
+  - a copy already there unlike its source never linked, the dry run too, a silver link's stop naming its prefix, a
+    copy whose source is gone; a key the object copy cannot place refused by the dry run; the objects copied now
+    counted in the report and the run record; an object replaced after its HEAD; a hold lost before the checkpoint
+    after objects copied now; a watermark write failing otherwise raised;
+  - an item written after the `objects` walk having its object copied now under a renewed hold, a dry run writing
+    nothing, a hold lost before that write writing nothing, and a differing copy at its key stopping the step;
+  - an item stored before the re-index, or with empty index partitions, getting the processor's partitions;
+  - each link looked at once a page; the watermark lowered before each page's items, page by page;
+  - the dry run's count, nothing written;
+  - each item copied with its six partitions under default's prefix and every other attribute as it is;
+  - each object link naming its copy, a set of links staying a set, an item without a link copied as it is;
+  - a copy that 7.388.00's reach finds and whose own objects are at the keys 7.386.00's reach deletes;
+  - default's watermark lowered to the earliest item, an earlier one kept;
+  - a rerun finding every copy already there;
+  - each refusal, the dry run's and the step's, nothing written and no watermark moved; the first walk day's
+    boundary; a default without a creation day;
+  - no workspace's item and no other family copied; each link looked at; the store's wiring of the bucket, the HEAD
+    and the watermark.
+
+### Upgrade notes
+
+- No stack change. Run it after `objects` has ended (it refuses before): it copies, itself, the objects of items
+  written since that walk.
+- **Its cost:** per item a strongly consistent read of its page, and per distinct link a HEAD of its copy, its
+  source's HEAD and tags and its copy's tags (`copy_matches`), one at a time; a dry run makes the same reads over the
+  whole table, and keeps every link it saw for the walk.
+
 ## [7.388.00] - 2026-12-06
 
 Slice 3h-M2h1 of the migration into `default`: the erasure's reach to default's copies of the deployment's feedback

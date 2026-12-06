@@ -6,7 +6,9 @@ written explicitly, a profile a workspace refuses refused here too), ``forms`` (
 responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters),
 ``objects`` (M2g2: the raw data bucket's ``raw/`` and ``silver/`` objects into default's ``ws/{d}/raw/`` and
 ``ws/{d}/silver/``, at the same keys, as they were; the engine is migration_objects.py, beside this script; an
-erasure reaches those copies since 7.386.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
+erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
+their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
+watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
 watermarks: ``COPY_STEPS``' notes); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
@@ -71,7 +73,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objects,objectives,participants,memory,conversations,
+        {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,plugins,design-tools} [--apply] [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
@@ -82,7 +84,7 @@ import secrets
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, Final
@@ -96,11 +98,20 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
+from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
+from shared.feedback_partitions import (
+    CHANNEL_INDEX_PARTITION,
+    FEEDBACK_ID_INDEX_PARTITION,
+    channel_partition,
+    date_partition,
+    feedback_id_partition,
+)
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
 from shared.workspace import stored_role
@@ -225,6 +236,18 @@ class Store:
     #: M2g2: one listing page of the raw data bucket's current objects under a prefix after a key (None: its start),
     #: and the last key when more follow (migration_objects.py ``listing_page``).
     object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = lambda _prefix, _after: ([], None)
+    #: A workspace's ``META`` ``created_at`` (strongly consistent), or None: default's is backdated (create-default).
+    created_at: Callable[[str], str | None] = lambda _ws: None
+    #: M2h2: the raw data bucket's name (the feedback items' ``s3_raw_uri`` names it); whether a key in it holds a
+    #: current object (the object copy's copy of an item's link); and default's earliest-date watermark lowered to a
+    #: day when that is earlier (shared/earliest_date.py: default's hard delete walks its days from it).
+    raw_bucket_name: Callable[[], str] = lambda: ''
+    object_copied: Callable[[str], bool] = lambda _key: False
+    #: M2h2: a copy already in default checked against its source (migration_objects.py ``copy_matches``).
+    copy_matches: Callable[[str, str, str], None] = lambda _family, _key, _copied: None
+    #: The deployment's current object at a key (its size and ETag, for the object copy to read that version), or None.
+    object_listed: Callable[[str], objects.Listed | None] = lambda _key: None
+    lower_earliest_date: Callable[[str, str], None] = lambda _ws, _day: None
     #: M2g2: copy one listed object of a prefix into default, the hold renewed by the callable right before each write
     #: (the put, each multipart part, the completion: migration_objects.py ``copy_object``).
     copy_object: Callable[[str, str, objects.Listed, Callable[[], None]], objects.Copied] = (
@@ -390,7 +413,7 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'families', 'family', 'pages', 'left_behind', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
+                     'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -726,12 +749,14 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
 
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
 #: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
-#: settings' ``sources``). No row here holds an object key: an import's page is named by its id
-#: (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
+#: settings' ``sources``). Only ``feedback`` holds object keys (rewritten to the objects' copies, ``feedback_item``);
+#: an import's page is named by its id (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
 #: each form, its revisions, funnel counters and saved AI reports, the prototypes' pin forms; ``FEEDBACK_FORM_TEST``:
 #: the test responses) and the pins (``PINS#{form}``), their ids as they are: every deployment form id is the one its
 #: row or prototype names (shared/prototype_pins.py ``form_id_of``). The short-lived rows (``form_sessions``, ttl: a
 #: visit's dedupe, a person's hourly AI counters) are placed apart and never copied.
+#: The feedback items' step (M2h2): the one whose rule copies objects now and whose report counts them.
+FEEDBACK_STEP: Final = 'feedback'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
@@ -758,6 +783,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # ``source`` alone), listed first in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py
     # ``LISTING_TABLES``). The email intake's dedupe rows are their own family (a blocker, M1).
     'watermarks': ('voc-watermarks', ('watermarks',)),
+    # M2h2: the feedback items (``SOURCE#{s}`` / ``FEEDBACK#{id}``), their six partition attributes under default's
+    # prefix and their object keys rewritten to the objects' copies (``feedback_item``); default's earliest-date
+    # watermark lowered before each page (default's hard delete walks its days from it). Run after ``objects``.
+    FEEDBACK_STEP: ('voc-feedback', ('feedback',)),
 }
 
 
@@ -1020,6 +1049,155 @@ def memory_ids(store: Store, max_pages: int) -> frozenset[str] | None:
 def _is_memory_partition(pk: str) -> bool:
     return pk == COMPANY_MEMORY_PK or pk.startswith(PERSONAL_MEMORY_PREFIX)
 
+#: The feedback family's refusals (``feedback_item``), each a fixed code, the item never copied as it is.
+NOT_A_FEEDBACK_ITEM: Final = 'not_a_feedback_item'
+INDEX_ATTRIBUTE_MISSING: Final = 'index_attribute_missing'
+ITEM_DAY_UNKNOWN: Final = 'item_day_unknown'
+BEFORE_FIRST_WALK_DAY: Final = 'before_first_walk_day'
+OBJECT_OUTSIDE_BUCKET: Final = 'object_outside_bucket'
+OBJECT_UNPLACED: Final = 'object_unplaced'
+OBJECT_LEFT_BEHIND: Final = 'object_left_behind'
+#: A link whose object is in neither place: no copy in default and no deployment object to copy it from.
+OBJECT_MISSING: Final = 'object_missing'
+#: The object links a feedback item holds: its archive or whole file, and the files it was also in.
+LINKED_FILES: Final = 'also_in_files'
+#: The processor's channel for an item stored without one (lambda/processor/handler.py ``source_channel``).
+UNKNOWN_CHANNEL: Final = 'unknown'
+
+
+@dataclass(frozen=True)
+class FeedbackCopy:
+    """What the feedback family's rule reads beyond the item: the raw data bucket's name, default's first walk day
+    (the day before its backdated ``created_at``: an erasure's and the hard delete's day walks of default start no
+    earlier), and ``ready``, which makes sure a link's object has its copy in default (``_object_ready``)."""
+
+    bucket: str
+    first_day: str
+    ready: Callable[[str, str], None]
+
+
+def feedback_item(item: dict[str, Any], *, context: FeedbackCopy) -> dict[str, Any]:
+    """The feedback family's rule (docs/multi-workspace.md, the row families' "Feedback items"): each item as the keys'
+    rewrite left it (``pk`` and the five index partitions under default's prefix), its object links rewritten to their
+    copies (``s3_raw_uri`` and each of ``also_in_files``: shared/retention.py ``migration_copy_key``, the key
+    7.386.00's and 7.388.00's erasure reach follows), each copy made first when it is missing (``context.ready``: the
+    deployment keeps serving while M2 runs, so an item may link an object written after the object copy's walk passed
+    its key). An item stored before gsi4 and gsi5 were re-keyed may lack ``gsi4pk`` or ``gsi5pk``: the copy writes
+    them as the processor does (``FEEDBACK#{id}``, ``CHANNEL#{channel or unknown}``). ItemRefused, the item never
+    copied, for: a row of a ``SOURCE#`` partition that is not a ``FEEDBACK#`` item; one whose ``date`` is not a day,
+    or is before default's first walk day, or whose ``gsi1pk`` is not that day's (no walk of default would reach it);
+    and a link to another bucket or a folder, one outside ``raw/`` and ``silver/``, one under the S3 import originals
+    left at the old keys (M2g2's ``LEFT_BEHIND``), or one whose object is in neither place (``object_missing``)."""
+    if not str(item.get('sk', '')).startswith(FEEDBACK_SK_PREFIX):
+        raise copier.ItemRefused('feedback', NOT_A_FEEDBACK_ITEM)
+    scope = WorkspaceScope(str(item['pk']).split('#', 2)[1])
+    day = item.get('date')
+    if not isinstance(day, str) or parse_iso_date(day[:10]) is None:
+        raise copier.ItemRefused('feedback', ITEM_DAY_UNKNOWN)
+    if day[:10] < context.first_day:
+        raise copier.ItemRefused('feedback', BEFORE_FIRST_WALK_DAY)
+    if item.get('gsi1pk') != date_partition(scope, day[:10]):
+        # Default's hard delete and its erasure walk gsi1 by day: an item not on its own day's partition is never met.
+        raise copier.ItemRefused('feedback', INDEX_ATTRIBUTE_MISSING)
+    rewritten = _filled_indexes(item, scope)
+    if item.get('s3_raw_uri') is not None:
+        rewritten['s3_raw_uri'] = _copied_uri(item['s3_raw_uri'], scope, context)
+    links = item.get(LINKED_FILES)
+    if links is not None:
+        copied = [_copied_uri(uri, scope, context) for uri in links]
+        rewritten[LINKED_FILES] = set(copied) if isinstance(links, (set, frozenset)) else copied
+    return {**item, **rewritten}
+
+
+def _filled_indexes(item: Mapping[str, Any], scope: WorkspaceScope) -> dict[str, Any]:
+    """``gsi4pk`` and ``gsi5pk`` where the item stored none (an empty one is default's prefix alone after the keys'
+    rewrite), as the processor writes them in a workspace (shared/feedback_partitions.py); ItemRefused for an item
+    without a ``feedback_id`` to key gsi4 by."""
+    filled: dict[str, Any] = {}
+    gsi4, gsi5 = item.get(FEEDBACK_ID_INDEX_PARTITION), item.get(CHANNEL_INDEX_PARTITION)
+    if not isinstance(gsi4, str) or not gsi4.removeprefix(scope.prefix):
+        feedback_id = item.get('feedback_id')
+        if not isinstance(feedback_id, str) or not feedback_id:
+            raise copier.ItemRefused('feedback', INDEX_ATTRIBUTE_MISSING)
+        filled[FEEDBACK_ID_INDEX_PARTITION] = feedback_id_partition(scope, feedback_id)
+    if not isinstance(gsi5, str) or not gsi5.removeprefix(scope.prefix):
+        filled[CHANNEL_INDEX_PARTITION] = channel_partition(scope, str(item.get('source_channel') or UNKNOWN_CHANNEL))
+    return filled
+
+
+def _copied_uri(uri: object, scope: WorkspaceScope, context: FeedbackCopy) -> str:
+    """The ``s3://`` URI of ``uri``'s object's copy in default, made first when missing, or ItemRefused
+    (``feedback_item``)."""
+    key = uri_key(uri, context.bucket)
+    if key is None:
+        raise copier.ItemRefused('feedback', OBJECT_OUTSIDE_BUCKET)
+    copied = migration_copy_key(key, scope)
+    if copied is None:
+        raise copier.ItemRefused('feedback', OBJECT_UNPLACED)
+    if objects.left_behind(key):
+        raise copier.ItemRefused('feedback', OBJECT_LEFT_BEHIND)
+    context.ready(key, copied)
+    return f's3://{context.bucket}/{copied}'
+
+
+def _object_ready(store: Store, ws: str, key: str, copied: str, *, apply: bool, renew: Callable[[], None],
+                  seen: set[str], inline: list[str]) -> None:
+    """Make sure the deployment's object at ``key`` has its copy at ``copied`` in default: there already (a HEAD) and
+    matching its source (``store.copy_matches``: size, kept headers, tags), or, with ``apply``, copied now by the
+    object copy's own engine under the page's hold (``store.copy_object``, the hold renewed before each write; noted
+    in ``inline``); a dry run only checks the deployment's object is there. ItemRefused ``object_missing`` when it is
+    in neither place; the object copy's own stops (ObjectRefused for a key it cannot place, ObjectDiffers,
+    ObjectChanged) as they are. Each key is looked at once in ``seen``'s span (a page; a dry run's whole walk)."""
+    if copied in seen:
+        return
+    family = 'raw' if key.startswith('raw/') else 'silver'
+    try:
+        objects.copy_key(ws, key)  # the object copy's own placement: a key it cannot place refuses here too
+    except ValueError as error:
+        raise objects.ObjectRefused(family) from error
+    if store.object_copied(copied):
+        # A copy already there (the objects walk's, or one an earlier run of this step wrote and then stopped on) is
+        # linked only once it is checked as the copy's read-back checks a new one.
+        store.copy_matches(family, key, copied)
+    else:
+        listed = store.object_listed(key)
+        if listed is None:
+            raise copier.ItemRefused('feedback', OBJECT_MISSING)
+        if apply and store.copy_object(ws, family, listed, renew).outcome == objects.COPIED:
+            inline.append(copied)  # one found equal at the key (a 412) is no copy of this run's
+    seen.add(copied)
+
+
+def _not_held() -> None:
+    """A dry run's renewal: it holds no lock and writes nothing."""
+
+
+def _transforms(store: Store, ws: str, *, apply: bool = False, renew: Callable[[], None] = _not_held,
+                inline: list[str] | None = None) -> dict[str, copier.Transform]:
+    """Each family's rule for a walk (or a page, with ``apply``) into ``ws``: ``COPY_TRANSFORMS``, and the feedback
+    family's with what it reads (``FeedbackCopy``), read when its first item comes, each link's object looked at once;
+    the objects it copies now are noted in ``inline``."""
+    read: list[FeedbackCopy] = []
+    seen: set[str] = set()
+    noted = inline if inline is not None else []
+
+    def feedback(item: dict[str, Any]) -> dict[str, Any]:
+        if not read:
+            read.append(_feedback_copy(store, ws, partial(_object_ready, store, ws, apply=apply, renew=renew,
+                                                          seen=seen, inline=noted)))
+        return feedback_item(item, context=read[0])
+
+    return {**COPY_TRANSFORMS, 'feedback': feedback}
+
+
+def _feedback_copy(store: Store, ws: str, ready: Callable[[str, str], None]) -> FeedbackCopy:
+    """The feedback rule's context: the raw data bucket, default's first walk day from its ``created_at`` (ItemRefused
+    ``first_day_unknown`` when default's META holds none: never a walk that might miss an item), and ``ready``."""
+    created = parse_iso_date(str(store.created_at(ws) or '')[:10])
+    if created is None:
+        raise copier.ItemRefused('feedback', FIRST_DAY_UNKNOWN)
+    return FeedbackCopy(store.raw_bucket_name(), (created - timedelta(days=1)).isoformat(), ready)
+
 
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
@@ -1041,13 +1219,15 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return found
         table, names = COPY_STEPS[step]
         guard = page_guard(store, step, found)
+        if step == FEEDBACK_STEP and not _objects_walk_done(store, found):
+            # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
+            # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
+            return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)
         if not apply:
             try:
                 counted = _count_only(store, table, names, found, max_pages, guard)
-            except copier.ItemNamesWorkspace as stopped:
-                return report(m1.REFUSED, reason=ITEM_NAMES_WORKSPACE, family=stopped.family, workspace_id=found)
-            except copier.ItemRefused as stopped:  # the dry run refuses what --apply would, before it writes
-                return report(m1.REFUSED, reason=stopped.reason, family=stopped.family, workspace_id=found)
+            except _PAGE_STOPS as stopped:  # the dry run refuses what --apply would, before it writes, as it names it
+                return report(m1.REFUSED, **_stopped_fields(stopped), workspace_id=found)
             if counted is None:  # the walk did not end within --max-pages: never a part count
                 return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
             return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
@@ -1055,6 +1235,16 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         return _recorded(store, holder, report,
                          lambda: _copy_families(store, step, found, holder, report, now, max_pages, guard))
     return run
+
+
+#: The feedback step's refusal before the object copy (``objects``) has walked to its end in default.
+OBJECTS_NOT_DONE: Final = 'objects_not_done'
+
+
+def _objects_walk_done(store: Store, ws: str) -> bool:
+    """Whether the object copy's checkpoint in default says its walk ended (``_copy_objects``)."""
+    row = store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS))
+    return copier.resumed(row, tuple(objects.COPY_PREFIXES)).done
 
 
 def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence[str]) -> dict[str, list[Any]]:
@@ -1080,11 +1270,12 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
     before anything is written."""
     counts = dict.fromkeys(names, 0)
     cursor: Mapping[str, Any] | None = None
+    transforms = _transforms(store, ws)
     for _page in range(max_pages):
         items, cursor = store.scan_page(table, cursor)
         by_family = _family_rows(items, table, names)
         for name, rows in by_family.items():
-            transform = COPY_TRANSFORMS.get(name)
+            transform = transforms.get(name)
             for row in rows:
                 copied = copier.copied_item(row, table, name, ws, '')
                 if transform is not None:
@@ -1111,30 +1302,43 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
     lock = LockState()
+    inline: list[str] = []  # the feedback step's objects copied now (``_object_ready``): this run's, stops included
+
+    def shown_inline() -> dict[str, int]:
+        return {'objects_copied': len(inline)} if step == FEEDBACK_STEP else {}
+
     for _page in range(max_pages):
         # What a stop reports: the counts the last checkpoint holds (the stopped page is redone whole on the next run),
         # and a failed release, in the one place every stop goes through.
         stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
         try:
             after = _held_for_a_page(store, holder, partial(
-                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now, guard), lock)
+                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now, guard, holder, inline), lock)
         except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun resumes from the checkpoint
-            return stopped_at(reason=yielded.reason)
-        except CheckpointMoved:
-            return stopped_at(reason=CHECKPOINT_MOVED)
-        except copier.FamilyDiffers as stopped:
-            return stopped_at(reason=FAMILY_DIFFERS, family=stopped.family)
-        except copier.ItemNamesWorkspace as stopped:
-            return stopped_at(reason=ITEM_NAMES_WORKSPACE, family=stopped.family)
-        except copier.ItemRefused as stopped:  # a family's own rule: the item is never copied as it is
-            return stopped_at(reason=stopped.reason, family=stopped.family)
+            return stopped_at(reason=yielded.reason, **shown_inline())
+        except _PAGE_STOPS as stopped:  # each named (``_stopped_fields``); a rerun redoes the page
+            return stopped_at(**_stopped_fields(stopped), **shown_inline())
         pages += 1
         if after is None:
             return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
-                          **lock.shown())
+                          **shown_inline(), **lock.shown())
         cursor = after
     return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages,
-                  **lock.shown())
+                  **shown_inline(), **lock.shown())
+
+
+def _stopped_fields(stopped: Exception) -> dict[str, Any]:
+    """A copy step's stop as its report names it: the reason, and the family (or prefix) where there is one. Another
+    run moved the checkpoint; another item at default's key; an item naming a workspace; a family's own rule (the
+    item never copied as it is); a feedback item's object copied now (``_object_ready``) by the object copy's rule."""
+    if isinstance(stopped, CheckpointMoved):
+        return {'reason': CHECKPOINT_MOVED}
+    if isinstance(stopped, copier.ItemRefused):
+        return {'reason': stopped.reason, 'family': stopped.family}
+    reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,
+               objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED,
+               objects.ObjectRefused: OBJECT_REFUSED}
+    return {'reason': reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
 
 
 def _refused_stop(report: Callable[..., dict[str, Any]], lock: LockState, **fields: Any) -> dict[str, Any]:
@@ -1147,13 +1351,22 @@ class CheckpointMoved(Exception):
     same step copied pages meanwhile (the lock is released between pages). This run stops, writing nothing."""
 
 
+#: What stops a copy step's page, each named in its report (``_stopped_fields``).
+_PAGE_STOPS: Final = (CheckpointMoved, copier.FamilyDiffers, copier.ItemNamesWorkspace, copier.ItemRefused,
+                      objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused)
+
+
 def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mapping[str, Any],
                    cursor: Mapping[str, Any] | None, page: int,
-                   now: Callable[[], datetime], guard: PageGuard) -> dict[str, Any] | None:
+                   now: Callable[[], datetime], guard: PageGuard, holder: str = '',
+                   inline: list[str] | None = None) -> dict[str, Any] | None:
     """Under the lock: the checkpoint read again (CheckpointMoved when it is not the one this run stands on: another
     run of the step wrote pages between this run's two holds), then one page of the step's table read and its
     families copied, then its digest records and the checkpoint written (in that order); the next cursor (None at
-    the end)."""
+    the end). The objects the feedback family's rule copies now are noted in ``inline``; a row its rule refuses stops
+    the page before any item of it is written, though an object copied for an earlier row of the page stays (as the
+    object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). After
+    any object copied now, the hold is renewed before the page's items and again before its checkpoint."""
     table, names = COPY_STEPS[step]
     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
@@ -1161,13 +1374,31 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     items, after = store.scan_page(table, cursor)
     at = now().isoformat()
     by_family = _family_rows(items, table, names)
-    for name, rows in by_family.items():  # every row its family's rule refuses stops the page before any write
-        transform = COPY_TRANSFORMS.get(name)
+
+    def renew() -> None:
+        # Before each write of a feedback item's object copied now (``_object_ready``): as the object copy's own page.
+        if not store.renew_lock(holder):
+            raise PageLockHeld(MIGRATION_LOCK)
+
+    # Each object copied now is noted in the run's list as it is written, so a page that stops still counts it.
+    noted = inline if inline is not None else []
+    before = len(noted)
+    transforms = _transforms(store, ws, apply=True, renew=renew, inline=noted)
+    for name, rows in by_family.items():  # a row its family's rule refuses stops the page before any item is written
+        transform = transforms.get(name)
         if transform is None:
             continue
         for row in rows:
             transform(copier.copied_item(row, table, name, ws, at))
     guard(by_family)
+    copied_now = len(noted) > before
+    if copied_now:
+        renew()  # objects copied now may have taken long: the hold is still this run's before any item is written
+    days = [str(row['date'])[:10] for row in by_family.get('feedback', [])]
+    if days:
+        # Before the page's items, as a listing row: default's hard delete walks its days from this watermark, and
+        # the aggregator, which lowers it for every other write, never wakes for the migration's (MIGRATED_AT).
+        store.lower_earliest_date(ws, min(days))
     for name, rows in by_family.items():
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
@@ -1176,7 +1407,9 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         copier.copy_page(rows, table, name, ws, at, key, families[name],
                          put_new=lambda item: store.put_copy(table, item),
                          existing=lambda item: store.read_copy(table, item),
-                         **({'transform': COPY_TRANSFORMS[name]} if name in COPY_TRANSFORMS else {}))
+                         **({'transform': transforms[name]} if name in transforms else {}))
+    if copied_now:
+        renew()  # and still this run's before the checkpoint
     store.put_checkpoint(
         copier.checkpoint_row(ws, table, step, families, after, pages=page, release=m1.checkout_version(), at=at),
         copier.digest_records(ws, table, step, page, families))
@@ -1499,6 +1732,13 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
         save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
                                                                values=tokens, key_id=core_key()),
+        raw_bucket_name=raw_bucket,
+        created_at=lambda ws: workspace_created_at(workspaces, ws),
+        object_copied=lambda key: objects.object_exists(aws.client('s3'), raw_bucket(), key),
+        object_listed=lambda key: objects.listed_object(aws.client('s3'), raw_bucket(), key),
+        copy_matches=lambda family, key, copied: objects.copy_matches(aws.client('s3'), raw_bucket(), family, key,
+                                                                      copied),
+        lower_earliest_date=lambda ws, day: lower_earliest_date(aggregates, ws, day, now().isoformat()),
         object_page=lambda prefix, after: objects.listing_page(aws.client('s3'), raw_bucket(), prefix, after),
         copy_object=lambda ws, family, listed, renew: objects.copy_object(aws.client('s3'), raw_bucket(), ws, family,
                                                                           listed, renew),
@@ -1568,6 +1808,25 @@ def erasure_waiting(aggregates: Any, now: datetime) -> bool:
     each other would both stop)."""
     wanted_by = migration_lock.wanted(aggregates, now)
     return wanted_by is not None and not wanted_by.startswith(migration_lock.MIGRATION_HOLDER_PREFIX)
+
+
+def workspace_created_at(workspaces: Any, ws: str) -> str | None:
+    """A workspace's ``META`` ``created_at``, read strongly consistent, that attribute only; None without one."""
+    row = workspaces.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, ConsistentRead=True,
+                              ProjectionExpression='created_at').get('Item') or {}
+    created = row.get('created_at')
+    return str(created) if isinstance(created, str) else None
+
+
+def lower_earliest_date(aggregates: Any, ws: str, day: str, at: str) -> None:
+    """Lower default's earliest-date watermark to ``day`` when that is earlier (shared/earliest_date.py
+    ``lower_watermark_request``, the aggregator's own conditional update): a refusal is the stored day already as old
+    or older, anything else raises."""
+    try:
+        aggregates.update_item(**lower_watermark_request(day, at, WorkspaceScope(ws)))
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
 
 
 def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:

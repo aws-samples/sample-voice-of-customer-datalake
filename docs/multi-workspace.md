@@ -2786,6 +2786,18 @@ link's id.
     While both exist a person's review is stored twice, so a run counts both (`deleted_items`, and default's in
     `deleted_workspace_items`). M2h2 must rewrite every object key a copied item names (`s3_raw_uri` and
     `also_in_files`) to its copy under `ws/{d}/`.
+  - **The feedback items (M2h2, 7.389.00):** `migrate_copy.py feedback`, once `objects` has ended (it refuses
+    before, `objects_not_done`), copies the
+    `SOURCE#{s}` / `FEEDBACK#{id}` items: `pk` and the five index partitions under default's prefix, `s3_raw_uri`
+    and `also_in_files` rewritten to the objects' copies (`feedback_item`); a link whose copy is missing (an item
+    written after the `objects` walk: the deployment keeps serving) has its object copied then, by M2g2's rule under
+    the page's hold, counted in the report; a copy already there is checked against its source (size, headers, tags)
+    before an item links it. An item stored before the 7.00.00 re-index gets the processor's `gsi4pk` / `gsi5pk`. It refuses,
+    by name and in the dry run too: a row that is no `FEEDBACK#` item, an item dated before default's first walk day
+    (precondition 8's note) or not on its own day's `gsi1pk`, and a link it cannot place, left at the old keys
+    (`raw/s3_import/`) or whose object is in neither place. Before each page it lowers default's earliest-date watermark to the page's earliest day,
+    as a listing row: default's hard delete walks its days from it, and the aggregator skips the migration's writes.
+    Not yet: default's counters, which the aggregator does not rebuild from the copies (their own slice before M3).
 
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
     or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,

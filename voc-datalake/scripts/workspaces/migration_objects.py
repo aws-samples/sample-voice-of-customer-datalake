@@ -238,7 +238,7 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
     header_sha = headers_digest(headers, tags)
     body, size = source['Body'], int(source.get('ContentLength', listed.size))
     try:
-        if _exists(s3, bucket, target):
+        if object_exists(s3, bucket, target):
             return _compared(s3, bucket, target, family, _read_digest(body).hexdigest(), header_sha)
         digest = _Hashed()
         try:
@@ -282,7 +282,7 @@ def _b64_sha256(data: bytes) -> str:
     return base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
 
 
-def _exists(s3: Any, bucket: str, key: str) -> bool:
+def object_exists(s3: Any, bucket: str, key: str) -> bool:
     """Whether a current object is at ``key`` (HeadObject; a 404 is none, any other error raised)."""
     try:
         s3.head_object(Bucket=bucket, Key=key)
@@ -291,6 +291,32 @@ def _exists(s3: Any, bucket: str, key: str) -> bool:
             return False
         raise
     return True
+
+
+def copy_matches(s3: Any, bucket: str, family: str, key: str, target: str) -> None:
+    """Check that the copy already at ``target`` is the deployment's object at ``key`` as the copy's read-back checks a
+    new one: its size, kept headers and tags (ObjectDiffers when not; ObjectChanged when the deployment's object is
+    gone). Its bytes are M3's verify to read back, as for a new copy."""
+    try:
+        source = s3.head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _error_code(error) in ('404', 'NoSuchKey', 'NotFound'):
+            raise ObjectChanged(family) from error
+        raise
+    header_sha = headers_digest(_headers(source), _tags(s3, bucket, key))
+    _read_back(s3, bucket, target, family, header_sha, int(source.get('ContentLength', -1)))
+
+
+def listed_object(s3: Any, bucket: str, key: str) -> Listed | None:
+    """The current object at ``key`` as a listing names it (its size and ETag, the version a copy then reads), or
+    None when none is there (HeadObject; a 404 is none, any other error raised)."""
+    try:
+        head = s3.head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _error_code(error) in ('404', 'NoSuchKey', 'NotFound'):
+            return None
+        raise
+    return Listed(key, int(head.get('ContentLength', 0)), str(head.get('ETag', '')))
 
 
 def _read_back(s3: Any, bucket: str, target: str, family: str, header_sha: str, size: int) -> None:
