@@ -81,7 +81,7 @@ function savedText(t: TFunction<'feedbackForms'>, message: Extract<FormDraft['st
 
 /**
  * A failed save in words: the server's reason, its refusal of an unreadable theme, of a removed question's id taken
- * again (with the id), of a recall it cannot fill or of a live form's unresolved placeholder, or the generic message.
+ * again (with the id) or of a live form's unresolved placeholder, or the generic message.
  */
 function failedText(t: TFunction<'feedbackForms'>, failed: Extract<FormDraft['status'], { kind: 'failed' }>): string {
   const { reason } = failed
