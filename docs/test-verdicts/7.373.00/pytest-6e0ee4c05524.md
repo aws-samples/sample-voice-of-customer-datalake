@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
-digest: e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b
+digest: 038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/241
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A `_shared` folder with a manifest counts as a plugin whose tick skips.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -335,7 +335,7 @@
+@@ -344,7 +344,7 @@
      if not plugins_dir.is_dir():
          return frozenset()
      return frozenset(ingest_schedule_name(folder.name) for folder in plugins_dir.iterdir()
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:46: in test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:48: in test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip
 E   AssertionError: assert frozenset({'S...uletemplate'}) == frozenset({'S...eWebscraper'})
 E     
 E     Extra items in the left set:
@@ -69,7 +69,7 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.373.00: M3s-4 to M3s-6 extended this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.

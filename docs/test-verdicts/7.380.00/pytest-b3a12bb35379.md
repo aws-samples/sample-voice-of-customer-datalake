@@ -1,0 +1,99 @@
+---
+item: 7.380.00
+test: voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_the_freeze_is_read_from_voc_workspaces
+digest: 481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b
+verdict: ACCEPT
+evaluator: voc-eval/241
+author: voc-mp-d/author
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The cost and adoption rollups leave the deployment's rows while the migration's freeze is set (3h-M3s-6, "The scheduled jobs" in quiescence); each workspace's are still written.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_the_freeze_is_read_from_voc_workspaces
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 12's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at c59e10e5c.
+
+## Break
+
+The adoption rollup reads the freeze from voc-projects, not voc-workspaces.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/adoption_rollup/handler.py b/voc-datalake/lambda/jobs/adoption_rollup/handler.py
+--- a/voc-datalake/lambda/jobs/adoption_rollup/handler.py
++++ b/voc-datalake/lambda/jobs/adoption_rollup/handler.py
+@@ -242,7 +242,7 @@
+     clock = _Clock(rollup)
+     failed: dict[str, str] = {}
+     try:
+-        left = deployment_frozen(rollup.workspaces)
++        left = deployment_frozen(rollup.projects)
+     except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
+         logger.exception("The migration's freeze could not be read; the deployment's adoption figures are left")
+         failed['deployment'] = _error_code(error)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py F [100%]
+voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py:71: in test_the_freeze_is_read_from_voc_workspaces
+E   AssertionError: expected call not found.
+E   Expected: mock(dynamodb.Table(name='workspaces'))
+E     Actual: mock(dynamodb.Table(name='projects'))
+E   
+E   pytest introspection follows:
+E   
+E   Args:
+E   assert (dynamodb.Tab...='projects'),) == (dynamodb.Tab...workspaces'),)
+FAILED voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_the_freeze_is_read_from_voc_workspaces
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py . [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The freeze is read from voc workspaces.
+- **Real path.** The real cost and adoption rollups (`lambda/jobs/cost_rollup/`, `lambda/jobs/adoption_rollup/`) over moto, and M1's schedules check; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, counts and outcomes are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (the adoption rollup reads the freeze from voc-projects, not voc-workspaces), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/241 on voc-lead's train 12 as 7.380.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.

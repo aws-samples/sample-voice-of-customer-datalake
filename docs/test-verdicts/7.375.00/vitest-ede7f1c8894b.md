@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips
-digest: 23325f7cb6bbba7462ab2450b351f85be51a181624c080829e1d089cd9f42e45
+digest: 410adf1c34f9dcb1167bf1d37b69dabfb14d7af50b86bd862c2915d0340d3a5a
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/241
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The memory scanner and memory retention leave the deployment's sessions and memo
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/memory-agents-stack.test.ts -t '^memory workers \(VocProcessingStack\) > names its schedules as the migration'"'"'s dry run counts their deployment skips$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to train 11's frozen tip (the `tree` above), recorded at 1454d1a9e.
+Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to train 12's frozen tip (the `tree` above), recorded at c59e10e5c; re-recorded, train 12's heartbeat test beside these having moved the file's digest.
 
 ## Break
 
@@ -52,15 +52,15 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 ```
      × names its schedules as the migration's dry run counts their deployment skips 5ms
  Test Files  1 failed (1)
-      Tests  1 failed | 55 skipped (56)
+      Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips
-AssertionError: expected [ …(2) ] to strictly equal [ …(2) ]
+AssertionError: expected [ …(3) ] to strictly equal [ …(3) ]
 - Expected
 + Received
 -   "MemoryWorkersMemoryScannerSchedule",
 +   "MemoryWorkersMemoryScanScheduleEA6228CB",
- ❯ lib/stacks/memory-agents-stack.test.ts:259:8
+ ❯ lib/stacks/memory-agents-stack.test.ts:267:73
 ```
 
 The failure is the test's own expectation, shown above.
@@ -72,19 +72,19 @@ After `memory-workers.ts` was copied back and compared byte-identical to the sta
 ```
  ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
  ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ```
  ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 55 skipped (56)
+      Tests  1 passed | 56 skipped (57)
 ```
 
 ## Reasons

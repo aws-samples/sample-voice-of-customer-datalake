@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]
-digest: e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b
+digest: 038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/241
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ M1 does not count the memory scanner's schedule as skipping.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -311,7 +311,7 @@
- #:   lambda/memory/retention/handler.py ``sweep``, 3h-M3s-3): lib/stacks/memory-workers.ts's `MemoryScannerSchedule`
- #:   and `MemoryRetentionSchedule` inside processing-stack-consolidated.ts's `MemoryWorkers`.
+@@ -318,7 +318,7 @@
+ #:   ``handle_event``, 3h-M3s-6): lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's
+ #:   `CostRollupWorker` and `AdoptionRollupWorker`.
  SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
 -    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
 +    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryRetentionSchedule',
+     'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule', 'CostRollupWorkerCostRollupSchedule',
+     'AdoptionRollupWorkerAdoptionRollupSchedule',
  })
- #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
- #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:107: in test_each_named_skip_passes_m1s_check
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:131: in test_each_named_skip_passes_m1s_check
 E   AssertionError: assert (False, 'on w...nnerSchedule') == (True, '1 sch...yment or off')
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.375.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.375.00: M3s-4 to M3s-6 extended this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.

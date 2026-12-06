@@ -1,12 +1,12 @@
 ---
 item: 7.134.00
 test: voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-digest: cd72a3233ba7461dcb689e66c02ddce6a2372c77081dae7c7a39342cfde2b145
+digest: 1305be8f93ee1c78f231a0fe85d7e75562dd8663aeaa974179bef39ec7dfb0ce
 verdict: ACCEPT
-evaluator: voc-eval/24
+evaluator: voc-eval/241
 author: voc-mp-c/author
-sha: 73c55ea39
-tree: 78f5a61bc07bd20f710e7e91988eb5ba3bcf5e9e
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ author wrapped the call so the failure is the test's own check (below), and this
 diff --git a/voc-datalake/lambda/jobs/cost_rollup/handler.py b/voc-datalake/lambda/jobs/cost_rollup/handler.py
 --- a/voc-datalake/lambda/jobs/cost_rollup/handler.py
 +++ b/voc-datalake/lambda/jobs/cost_rollup/handler.py
-@@ -168,7 +168,7 @@
+@@ -172,7 +172,7 @@
      time is kept). Insights refuses a query whose end is before a named group's creation; a group created at the end or
      later holds no line of the window but one logged in the moments before the group existed (the stacks create every
      group at deploy, before its function runs)."""
@@ -58,43 +58,41 @@ diff --git a/voc-datalake/lambda/jobs/cost_rollup/handler.py b/voc-datalake/lamb
 
 ## Red
 
-The fake Insights refuses the query that names the new group for both days, the run cannot write them, and the test
-fails at its own check:
-
 ```
 collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py F
+voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py F          [100%]
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py:164: in test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
+voc-datalake/lambda/jobs/cost_rollup/handler.py:379: in handle_event
 E   jobs.cost_rollup.handler.RollupIncomplete: days not written: 2026-11-12, 2026-11-13
 voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py:167: in test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
 E   Failed: a day was not written: days not written: 2026-11-12, 2026-11-13
 FAILED voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical to the staged file:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .
-========================= 1 passed, 1 warning in 0.45s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .
-========================= 1 passed, 1 warning in 0.43s =========================
+voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .
-========================= 1 passed, 1 warning in 0.44s =========================
+voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .          [100%]
+========================= 1 passed, 1 warning in 0.42s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -111,3 +109,4 @@ voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py .
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Renumbered.** The item was renumbered 7.129.00 to 7.132.00 (tree 78f5a61b): this test's digest and every product file of the break are byte-identical to the tree judged (7f1fd725).
 - **Re-recorded.** Recorded under 7.132.00 by voc-eval/24.
+- **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.134.00: M3s-6 edited this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

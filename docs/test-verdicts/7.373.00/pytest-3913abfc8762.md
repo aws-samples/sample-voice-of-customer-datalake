@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
-digest: e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b
+digest: 038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/241
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: c59e10e5c
+tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A caller's own skips are ignored for the defaults.
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -362,7 +362,7 @@
+@@ -371,7 +371,7 @@
      """Each schedule that is on refuses while its target has no deployment skip (its exact name in *skips*, default
      ``default_skips``); one not read refuses too; one that is off runs nothing and is named off."""
      listed = sorted(schedules, key=lambda schedule: schedule.name)
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:69: in test_given_skips_replace_the_defaults
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:71: in test_given_skips_replace_the_defaults
 E   assert False is True
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
 ========================= 1 failed, 1 warning in 0.35s =========================
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.373.00: M3s-4 to M3s-6 extended this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.
