@@ -685,7 +685,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
     # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
     # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
-    # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), unplaced.
+    # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), a named blocker.
     'participants': ('voc-participants', ('participants',)),
     # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
     # (``MEMCURSOR`` / ``SESSION#{id}``, so a copied session is not mined again after the switch) and the imports'

@@ -96,8 +96,8 @@ _WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'r
 _DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'alerts', 'appearance')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
-#: that the design does not place yet (the CHANGELOG's "Found" list: AGENTSEED, PLAN#, SETTINGS#engineering_setup, the
-#: participants' settings, ...) is left out on purpose: a deployment holding one refuses, named, until it is placed.
+#: that the design does not place yet (the CHANGELOG's "Found" list: SETTINGS#engineering_setup, the briefs' rows,
+#: ...) is left out on purpose: a deployment holding one refuses, named, until it is placed.
 FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-feedback', MOVES, 'feedback', 'SOURCE#', personal=True),
     *_forms('voc-feedback', KEPT, 'audit', 'AUDIT#', personal=True),  # an audit row names its actor
@@ -128,6 +128,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # briefing preferences) stays theirs, deployment-wide (shared/company_context.py ``my_context_key``).
     *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True, sk='config'),
     *_forms(_AGG, KEPT, 'person_preferences', 'USERCTX#', personal=True),
+    # a person's flags (shared/user_flags.py, shared/ai_mode.py), keyed alike in every scope: the way of working is
+    # read the same in a workspace, the fallback owner's truth is its pointer row (``deployment_settings``), and
+    # ``memory_reviewer`` counts only outside any workspace (a workspace's curators are its admins): kept, theirs
+    *_forms(_AGG, KEPT, 'person_flags', 'USERFLAGS#', personal=True),
     *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),
     # a room vote lives at most a day: every session and its row's pointer carries the session's ttl (V1, 7.301.00)
     *_forms(_AGG, TTL, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
@@ -196,7 +200,18 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'ASK#', 'TOKEN#', 'SENDCOUNT#', personal=True),
     *_forms('voc-participants', KEPT, 'audit', 'AUDIT#', personal=True),
+    # the engagement settings and the board audience (shared/participants_settings.py; the audience may list
+    # addresses): a workspace kind in the design with no workspace form yet, so a blocker until its slice
+    *_forms('voc-participants', BLOCKER, 'participant_settings', 'SETTINGS', personal=True),
     *_forms('voc-agents', MOVES, 'agents', 'AGENT#', 'WORKFLOW#', personal=True),
+    # the default agents' seed markers (shared/agent_seed.py): written once per deployment, only outside any workspace
+    # (api/agents_handler.py), the seeded agents moving with ``agents``: the deployment's control rows, kept (a claim
+    # that never settled keeps its claimer's sub)
+    *_forms('voc-agents', KEPT, 'agent_seeds', 'AGENTSEED', 'AGENTSEED#', personal=True),
+    # a plan's rows and its approver's cap (shared/plans_store.py) are keyed alike in every scope (a workspace's plan
+    # names its workspace on its META only, not on its steps or events), so every plan row is counted here, kept where
+    # it is: an approver's run records (a known gap: a workspace's plans are outside its export and hard delete)
+    *_forms('voc-agents', KEPT, 'plans', 'PLAN#', 'PLANCAP#', personal=True),
     *_forms('voc-agents', BLOCKER, 'agent_runs', 'RUN#', 'ISSUE_RUN#', 'ISSUE_TRIAGE#',
             personal=True),
     # a run's own row sits in its agent's partition (agents_store.py run_key: AGENT#{id} / RUN#{run})

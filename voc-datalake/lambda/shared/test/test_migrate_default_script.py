@@ -1529,14 +1529,14 @@ def test_a_workspaces_row_is_never_the_deployments_and_a_form_ends_where_it_says
 
 
 def test_an_unplaced_row_is_named_by_its_form_never_its_key(script):
-    form = script.families.classify('voc-aggregates', 'USERFLAGS#sub-123')
-    assert (form.kind, form.key) == ('unplaced', 'USERFLAGS#…')
-    counts = script.families.count(_rows(script, ('voc-aggregates', 'USERFLAGS#sub-123'),
-                                         ('voc-aggregates', 'USERFLAGS#sub-456')))
-    assert list(counts) == ['unplaced:voc-aggregates:USERFLAGS#…']
+    form = script.families.classify('voc-aggregates', 'BRIEF#sub-123')
+    assert (form.kind, form.key) == ('unplaced', 'BRIEF#…')
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'BRIEF#sub-123'),
+                                         ('voc-aggregates', 'BRIEF#sub-456')))
+    assert list(counts) == ['unplaced:voc-aggregates:BRIEF#…']
     placed = script.family_checks(counts, '')[0]
     assert placed == script.Check(0, 'families_placed', False,
-                                  'forms no family claims: voc-aggregates USERFLAGS#… (2 rows)')
+                                  'forms no family claims: voc-aggregates BRIEF#… (2 rows)')
     assert 'sub-123' not in placed.detail
 
 
@@ -1757,7 +1757,7 @@ def test_a_report_never_writes_over_a_file_or_through_a_link(script, tmp_path):
 #: test_settings_scopes.py's maps (voc-aggregates else): a new kind in another table is added here.
 SETTINGS_TABLES = {'radar': 'voc-radar', 'engineering': 'voc-agents', 'engineering_setup': 'voc-agents'}
 #: Settings kinds the design does not place yet (the CHANGELOG's "Found"): their rows refuse as unplaced.
-SETTINGS_UNPLACED = {'engineering_setup', 'participants'}
+SETTINGS_UNPLACED = {'engineering_setup'}
 
 
 def test_every_settings_kind_has_its_form_or_is_named_unplaced(script):

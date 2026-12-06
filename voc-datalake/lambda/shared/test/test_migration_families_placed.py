@@ -1,0 +1,65 @@
+"""3h-M1 item 2 (``families_placed``): the six forms M1 found unplaced on a deployment are each a family of
+``scripts/workspaces/migration_families.py``, its kind decided by its writer (docs/multi-workspace.md, "What moves: the
+row families"):
+
+- voc-agents ``AGENTSEED`` / ``AGENTSEED#…``: the default agents' seed markers, written once per deployment and only
+  outside any workspace (api/agents_handler.py), the seeded agents themselves moving with ``agents``: kept;
+- voc-agents ``PLAN#…`` / ``PLANCAP#…``: a plan's rows and its approver's cap, keyed alike in every scope
+  (shared/plans_store.py; a workspace's plan names its workspace on its META only): kept, a person's, every row;
+- voc-aggregates ``USERFLAGS#…``: a person's flags, keyed alike in every scope (shared/user_flags.py,
+  shared/ai_mode.py): kept, a person's;
+- voc-participants ``SETTINGS``: the engagement settings and the board audience (which may list addresses), a
+  workspace kind with no workspace form yet (shared/participants_settings.py): a blocker, named, personal."""
+from __future__ import annotations
+
+import pytest
+
+from shared.test.migrate_scripts import loaded_script
+from shared.test.repo_paths import repo_root
+
+_FAMILIES = repo_root() / 'scripts' / 'workspaces' / 'migration_families.py'
+_WS = 'ws_01HZY5W2X3C4V5B6N7M8K9J0H1'
+
+
+@pytest.fixture(scope='module')
+def families():
+    yield from loaded_script('migration_families', _FAMILIES, ('migration_families',))
+
+
+def _placed(families, table: str, pk: str, sk: str = 'META', owners=None) -> tuple[str, str, bool] | None:
+    form = families.classify(table, pk, sk, owners or {})
+    return None if form is None else (form.family, form.kind, form.personal)
+
+
+@pytest.mark.parametrize('pk', ['AGENTSEED', 'AGENTSEED#bug-fixer'])
+def test_a_seed_marker_is_a_kept_deployment_row(families, pk):
+    """A claim that never settled keeps its claimer's sub (shared/agent_seed.py ``claimed_by``): personal."""
+    assert _placed(families, 'voc-agents', pk) == ('agent_seeds', families.KEPT, True)
+
+
+def test_a_plans_rows_are_kept_as_a_persons(families):
+    assert _placed(families, 'voc-agents', 'PLAN#pl_1', 'STEP#s1') == ('plans', families.KEPT, True)
+
+
+def test_an_approvers_plan_cap_is_kept_as_a_persons(families):
+    assert _placed(families, 'voc-agents', 'PLANCAP#sub-ada') == ('plans', families.KEPT, True)
+
+
+def test_a_workspaces_plan_is_counted_kept_with_the_others(families):
+    """Its META names the workspace, its steps and events do not (shared/plans_store.py): every row of a plan is
+    counted alike, kept where it is, never copied."""
+    assert _placed(families, 'voc-agents', 'PLAN#pl_2', 'META', {'workspace_id': _WS}) == ('plans', families.KEPT, True)
+
+
+def test_a_persons_flags_are_kept_as_theirs(families):
+    assert _placed(families, 'voc-aggregates', 'USERFLAGS#sub-ada', 'config') == ('person_flags', families.KEPT, True)
+
+
+def test_a_persons_way_of_working_is_kept_as_theirs(families):
+    assert _placed(families, 'voc-aggregates', 'USERFLAGS#sub-ada', 'ai_mode') == ('person_flags', families.KEPT, True)
+
+
+@pytest.mark.parametrize('sk', ['engagement', 'board_audience'])
+def test_the_participants_settings_are_a_named_personal_blocker(families, sk):
+    """The board audience may list addresses (shared/participants_settings.py ``emails``)."""
+    assert _placed(families, 'voc-participants', 'SETTINGS', sk) == ('participant_settings', families.BLOCKER, True)

@@ -2252,9 +2252,23 @@ attributes those forms name; bounded by `--max-pages`, a cap reached refusing, n
 each family's rows, its personal rows and its tables. A row no form claims is **unplaced**: refused, named by its
 table and its form (the key's head when it is a form's name, never the key). The families are held both ways to the
 workspace delete's. **Found so far in the code and not in the table above, so unplaced today (each refuses until
-this design places it):** the home brief's rows (`BRIEF#…`, `BRIEFORG#…`, `BRIEFSUB`), a person's flags
-(`USERFLAGS#…`), the participants' settings, the assistant's plans (`PLAN#…`, `PLANCAP#…`), the
-engineering agents' setup settings (`SETTINGS#engineering_setup`) and the seeded agents (`AGENTSEED`, `AGENTSEED#…`).
+this design places it):** the home brief's rows (`BRIEF#…`, `BRIEFORG#…`, `BRIEFSUB`) and the engineering
+agents' setup settings (`SETTINGS#engineering_setup`). **Placed since 7.382.00, from their writers:**
+- the seeded agents' markers (`AGENTSEED`, `AGENTSEED#…`), **kept** (`agent_seeds`; personal, as a claim that never
+  settled keeps its claimer's sub): the default agents are seeded once per deployment and only outside any
+  workspace, and the seeded agents move with `agents`, so default reseeds nothing;
+- the assistant's plans (`PLAN#…`, `PLANCAP#…`), **kept**, a person's (`plans`): a plan's keys are the same in every
+  scope (a workspace's plan names its workspace on its META only, not on its steps or events), so every plan row is
+  counted here, a workspace's too, and none is copied. A plan is its approver's run record, readable by its id in
+  any scope, and M1's quiescence leaves none active. **Not closed here:** a workspace's plans are outside its export
+  and hard delete, and no erasure reaches a plan's or a person's flags' personal fields, a gap of its own;
+- a person's flags (`USERFLAGS#…`), **kept**, a person's (`person_flags`): keyed alike in every scope, so the way of
+  working (`ai_mode`) reads the same in default; the fallback owner's truth is its pointer row (`deployment_settings`,
+  kept); `memory_reviewer` counts only outside a workspace, so after M3 a memory reviewer who is not one of default's
+  admins no longer curates (a workspace's curators are its admins);
+- the participants' settings (voc-participants `SETTINGS`: the engagement settings and the board audience, which may
+  list addresses), a **blocker**, personal (`participant_settings`): a workspace kind above with no workspace form
+  yet, so M1 refuses it by name while it holds rows, until its slice.
 **Placed by M1b-1 where the table is silent, from the code:** voc-jobs' assist rows (`ASSIST#…`, with the jobs, not
 copied, counted), an issue's run and triage claims (`ISSUE_RUN#default`, `ISSUE_TRIAGE#default`, with the agents'
 runs, a blocker), a manual import's job (`MANUAL_IMPORT#…`, not copied, counted: it has a `ttl`) and the adoption

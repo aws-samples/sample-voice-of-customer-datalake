@@ -18,6 +18,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.382.00] - 2026-12-06
+
+3h-M1, the migration's dry run: the six row forms M1 found unplaced on a deployment each get a family, their kind decided by
+their writers, so M1's `families_placed` check passes on them. An operator script's rule; no change to the product.
+
+### Changed
+
+- **`scripts/workspaces/migration_families.py` places six forms:**
+  - voc-agents `AGENTSEED`, `AGENTSEED#…`: **kept** (`agent_seeds`). The default agents are seeded once per deployment
+    and only outside any workspace (`api/agents_handler.py`), and the seeded agents move with `agents`, so default
+    reseeds nothing. Personal: a claim that never settled keeps its claimer's sub.
+  - voc-agents `PLAN#…`, `PLANCAP#…`: **kept**, a person's (`plans`). A plan's keys are the same in every scope, and a
+    workspace's plan names its workspace on its META only, so every plan row is counted here, a workspace's too, and
+    none is copied.
+  - voc-aggregates `USERFLAGS#…`: **kept**, a person's (`person_flags`). The way of working reads the same in default;
+    the fallback owner's truth is its pointer row (kept); `memory_reviewer` counts only outside a workspace, so after M3
+    a memory reviewer who is not one of default's admins no longer curates.
+  - voc-participants `SETTINGS` (the engagement settings, and the board audience, which may list addresses): a
+    **blocker**, personal (`participant_settings`), a workspace kind with no workspace form yet. M1 keeps refusing it,
+    now by name, until its slice.
+- docs/multi-workspace.md's list of unplaced forms keeps only the home brief's rows and the engineering setup settings,
+  and says where each of the six went and why.
+- `scripts/workspaces/migrate_copy.py`'s participants step names the participants' settings a named blocker, no longer
+  unplaced (a comment).
+
+### Tests
+
+- `lambda/shared/test/test_migration_families_placed.py` (new; 9 cases, every one red before the forms were placed):
+  each form's family, kind and personal flag, and a workspace's plan counted kept with the others.
+- `test_migration_families_sweep.py`'s list of forms not yet placed loses the six; `test_migrate_default_script.py`'s
+  unplaced example is the home brief's `BRIEF#…`, and its unplaced settings kinds are `engineering_setup` only.
+
+### Tenet check
+
+- **Advances D8** (each workspace is its own boundary): every row of the deployment's scope is now placed or named, so the
+  migration's dry run can say what moves and what stays. **Tenet 1 holds**: nothing is moved or deleted; kept rows stay
+  where they are, and the participants' settings still stop the migration until their slice. **D5, a gap found, not
+  closed here:** a workspace's plans share the global `PLAN#…` keys, so its export and hard delete do not reach them,
+  and no erasure reaches a plan's or a person's flags' personal fields. **What it is not:** no copy step, no route or
+  stack change.
+
 ## [7.381.00] - 2026-12-06
 
 The engineering agents per workspace, slice 3g3-c (c1) of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3):

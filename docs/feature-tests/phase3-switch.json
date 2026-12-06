@@ -26789,6 +26789,100 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.382.00",
+      "aliases": [
+        "7.382.0"
+      ],
+      "title": "3h-M1, the migration's dry run: the six row forms M1 found unplaced on a deployment each get a family, their kind decided by their writers, so M1's families_placed check passes on them.",
+      "source": {
+        "changelog": "7.382.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_seed_marker_is_a_kept_deployment_row[AGENTSEED]",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_plans_rows_are_kept_as_a_persons",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_an_approvers_plan_cap_is_kept_as_a_persons",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_workspaces_plan_is_counted_kept_with_the_others",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_persons_flags_are_kept_as_theirs",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_persons_way_of_working_is_kept_as_theirs",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_the_participants_settings_are_a_named_personal_blocker[board_audience]",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d484047793a4e16c7bfa48502e503808ca9b93428900ccd6aa2bd05de5ae6b67",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The migration's dry run sorts more stored rows into families; it is an operator's script with no screen or route a person uses, so its unit tests on the classifier are its whole behaviour.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
