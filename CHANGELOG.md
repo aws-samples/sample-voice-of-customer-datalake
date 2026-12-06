@@ -18,6 +18,78 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.368.00] - 2026-12-06
+
+3h-M2's copy of the memory (#3 of the M2 split). No behaviour change in the product: only the operator's migration
+script changes, and nothing deployed changes.
+
+### Added
+
+- **The copy step `memory`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-memory, the family `memory`) copies
+  these rows under default's prefix:
+  - the company's memories (`MEM#company`) and each person's (`MEM#user#{sub}`);
+  - their events (`MEMEVT#{id}`), the list cursors (`MEMCURSOR`) and the imports' records (`MEMIMPORT`).
+
+  Both `pk` and `gsi1pk` move under the prefix (`TABLE_PARTITION_ATTRIBUTES`: a memory's status partition,
+  `WS#{d}#MEMSTATUS#…`, as shared/memory_store.py `status_partition` builds a workspace's), so default's memories rank
+  and list in default's own index partitions. The rank key (`gsi1sk`), the embedding and every other field are copied
+  as they are.
+- A row whose `gsi1pk` names anything but a status partition refuses the step (`unknown_status_index`,
+  `COPY_TRANSFORMS`), never rewritten silently, and so does a company memory whose `gsi1pk` is not a company status
+  partition of a known status (`MEMSTATUS#company#{status}`, as shared/memory_store.py `status_partition` writes it).
+  The dry run refuses the same row, and nothing is written.
+- A personal memory (`MEM#user#{sub}`) refuses the step (`unlisted_partition`) unless its `gsi1pk` is a personal status
+  partition of a known status (`MEMSTATUS#personal#{status}`, shared/memory_policy.py `STATUSES`). Default's hard
+  delete finds a person's memory only through that partition (shared/memory_partitions.py), so a copy without it would
+  be a person's data the delete never reaches. The participants and objectives steps refuse such rows the same way.
+  So does a memory in any other `MEM#` partition (with no index or a status partition; another index is
+  `unknown_status_index`): the delete reads only the company partition and the personal status partitions. A company
+  memory with no `gsi1pk` is copied: the delete finds it by its partition.
+- An event, a cursor or an import (a row outside `MEM#`) whose `gsi1pk` names a status partition refuses the step
+  (`unknown_status_index`): it would show in default's memory lists.
+- **An import's original page is not this step's.** It is an object (`memory-imports/{id}.json`, named by the import's
+  id, never stored on the row). It waits for a later slice's S3 prefix copy, which no copy step does yet.
+- The script's usage names every copy step.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_memory.py` (new, 25 cases, moto). Before the step existed, every case was red
+  (`KeyError: 'memory'`). With the step but not its rules, each refusal case was red at its own assertion (`ready`
+  where `refused` was expected); the two rules added last (another `MEM#` partition; an
+  event, cursor or import in a status partition) had their 5 cases red the same way before them. The cases cover:
+  - a dry run's count, with nothing written;
+  - every row under default's keys, with the deployment's rows kept;
+  - the status partition rewritten, with the rank key and the embedding kept byte for byte;
+  - another workspace's memory never copied, and a company memory with no status partition copied;
+  - an unknown index, a company memory in a personal partition and one with an unknown status refused, both applied
+    and in the dry run;
+  - a personal memory with no personal status partition, the company's partition or an unknown status refused, both
+    applied and in the dry run;
+  - a memory in another `MEM#` partition, with or without a status partition, refused;
+  - an event, a cursor or an import in a status partition refused;
+  - a rerun that writes nothing, and a walk redone without its checkpoint that finds every copy already there;
+  - one digest per row;
+  - voc-aggregates untouched.
+
+### Tenet check
+
+- **D8, each workspace is its own boundary:** advanced. The deployment's memories move into default's own partitions
+  and index.
+- **D1:** nothing is deleted. M2 copies, and the deployment's rows stay.
+- **D5:** a personal memory is personal data, counted with the family (addition 1).
+  - Memory retention (`lambda/memory/retention/handler.py`) archives, never deletes, and sweeps only active
+    workspaces. While default is `migrating`, the deployment's memory is still swept, and a memory archived there after
+    its copy reads as `changed`, for M3's delta. A member's erasure does not reach voc-memory yet (TENETS.md D5's gaps).
+  - **Written down, before M3:** default's hard delete finds a memory's events (`MEMEVT#{id}`) only from the memories
+    themselves (`shared/memory_partitions.py`, through `jobs/workspace_delete/sweeps.py`). An event holds no text,
+    but its `actor` is an unkeyed hash of the actor's sub (shared/memory_store.py `supporter_hash`): pseudonymous
+    personal data.
+  - No path deletes a memory, so every copied event's memory is copied too. An event whose memory is missing could
+    only come from a failed write, and its copy would be one default's delete never finds. The fix is for the delete to
+    list default's `MEMEVT#` partitions directly. It is the migration lane's.
+- **What it is not:** no change to a route, a Lambda or a stored row of the running deployment. The import pages'
+  objects are not copied here, and the conversations (#4) are their own slice.
+
 ## [7.367.00] - 2026-12-06
 
 3h-M2, the design-tool tokens: the migration copies the deployment's design-tool tokens (Figma, GitHub) into

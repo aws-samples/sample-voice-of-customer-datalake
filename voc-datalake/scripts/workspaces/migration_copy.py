@@ -60,6 +60,10 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-participants (M2 #6): ``pk``, and ``gsi1pk``, the ``LISTS`` / ``PEOPLE`` partitions of its listing index
     # (shared/participants_keys.py), so a copied list or person is found in default's own listing.
     'voc-participants': ('pk', 'gsi1pk'),
+    # voc-memory (M2 #3): ``pk``, and ``gsi1pk``, a memory's status partition (shared/memory_store.py
+    # ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and list in default's
+    # own index partitions.
+    'voc-memory': ('pk', 'gsi1pk'),
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),

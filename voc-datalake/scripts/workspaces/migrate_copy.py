@@ -60,9 +60,9 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms,objectives,
-        participants,watermarks,plugins,design-tools} [--apply]
-        [--prefix PREFIX] [--report PATH]
+    .venv/bin/python scripts/workspaces/migrate_copy.py
+        {create-default,members,runs,settings,forms,objectives,participants,memory,watermarks,plugins,design-tools}
+        [--apply] [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -86,6 +86,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
+from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
@@ -659,7 +660,8 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
 
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
 #: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
-#: settings' ``sources``). No family here holds an object key yet. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
+#: settings' ``sources``). No row here holds an object key: an import's page is named by its id
+#: (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
 #: each form, its revisions, funnel counters and saved AI reports, the prototypes' pin forms; ``FEEDBACK_FORM_TEST``:
 #: the test responses) and the pins (``PINS#{form}``), their ids as they are: every deployment form id is the one its
 #: row or prototype names (shared/prototype_pins.py ``form_id_of``). The short-lived rows (``form_sessions``, ttl: a
@@ -676,6 +678,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
     # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), unplaced.
     'participants': ('voc-participants', ('participants',)),
+    # M2 #3: the company's and each person's memories, their events, the list cursors and the imports' records. An
+    # import's original page is an object (``memory-imports/{id}.json``, named by its id, never on the row), which a
+    # later slice's S3 prefix copy will move, not this step.
+    'memory': ('voc-memory', ('memory',)),
     # M2, plugins and watermarks (part 1): each plugin's watermark ``{plugin}#{key}`` (voc-watermarks, keyed on
     # ``source`` alone), listed first in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py
     # ``LISTING_TABLES``). The email intake's dedupe rows are their own family (a blocker, M1).
@@ -772,9 +778,53 @@ def watermarks_item(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+#: The only index partition a memory names (``gsi1pk``: shared/memory_store.py ``status_partition``); any other is
+#: refused, never rewritten silently.
+MEMORY_STATUS_INDEX: Final = 'MEMSTATUS#'
+UNKNOWN_STATUS_INDEX: Final = 'unknown_status_index'
+
+
+#: The memories' partitions (shared/memory_store.py): the company's, and one per person.
+MEMORY_PK_PREFIX: Final = 'MEM#'
+PERSONAL_MEMORY_PREFIX: Final = 'MEM#user#'
+COMPANY_MEMORY_PK: Final = 'MEM#company'
+
+
+def _status_indexes(scope: str) -> frozenset[str]:
+    return frozenset(f'{MEMORY_STATUS_INDEX}{scope}#{status}' for status in STATUSES)
+
+
+#: Where default's hard delete finds a person's memory: its personal status partition (shared/memory_partitions.py;
+#: it never lists the ``MEM#user#{sub}`` partitions themselves).
+PERSONAL_STATUS_INDEXES: Final = _status_indexes(SCOPE_PERSONAL)
+COMPANY_STATUS_INDEXES: Final = _status_indexes(SCOPE_COMPANY)
+
+
+def memory_item(item: dict[str, Any]) -> dict[str, Any]:
+    """A memory row as the keys' rewrite left it, but a ``gsi1pk`` naming anything but a status partition (under
+    default's prefix) refuses (``unknown_status_index``): default's memories rank and list only through it, and a
+    company memory only through a company status partition of a known status, as shared/memory_store.py
+    ``status_partition`` writes it. A personal memory with no personal status partition of a known status refuses too
+    (``unlisted_partition``), and so does a memory in any other ``MEM#`` partition: default's hard delete would never
+    find that copy of a person's data. An event, a cursor or an import (not ``MEM#``) lists in no status partition."""
+    index = item.get('gsi1pk')
+    tail = str(index).split('#', 2)[-1] if index is not None else None
+    source = str(item[copier.MIGRATED_FROM]['pk'])
+    is_memory = source.startswith(MEMORY_PK_PREFIX)
+    if tail is not None and (not is_memory or not tail.startswith(MEMORY_STATUS_INDEX)):
+        raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
+    if is_memory and source != COMPANY_MEMORY_PK and not source.startswith(PERSONAL_MEMORY_PREFIX):
+        raise copier.ItemRefused('memory', UNLISTED_PARTITION)
+    if source == COMPANY_MEMORY_PK and tail is not None and tail not in COMPANY_STATUS_INDEXES:
+        raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
+    if source.startswith(PERSONAL_MEMORY_PREFIX) and tail not in PERSONAL_STATUS_INDEXES:
+        raise copier.ItemRefused('memory', UNLISTED_PARTITION)
+    return item
+
+
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
                                                           'user_contexts': objectives_item,
-                                                          'watermarks': watermarks_item}
+                                                          'watermarks': watermarks_item, 'memory': memory_item}
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'

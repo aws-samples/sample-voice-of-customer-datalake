@@ -25156,6 +25156,105 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.368.00",
+      "aliases": [
+        "7.368.0"
+      ],
+      "title": "3h-M2's copy of the memory (#3 of the M2 split).",
+      "source": {
+        "changelog": "7.368.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_every_memory_row_moves_under_defaults_keys",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5abc027defc4d3301df1e714d21d7e7fe7674f14a248ba591ef8588756c90ef",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memorys_status_partition_moves_with_it_and_its_rank_and_embedding_stay",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5abc027defc4d3301df1e714d21d7e7fe7674f14a248ba591ef8588756c90ef",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_naming_another_index_refuses_the_step[True-an-unknown-status]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b8da042e9f15f281aeb1c87277e4a301d5d7c12558f66ab9d162000e99a0c1f7",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-j/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_naming_another_index_refuses_the_step[True]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_another_workspaces_memory_is_never_copied",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5abc027defc4d3301df1e714d21d7e7fe7674f14a248ba591ef8588756c90ef",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_rerun_writes_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d5abc027defc4d3301df1e714d21d7e7fe7674f14a248ba591ef8588756c90ef",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_personal_memory_defaults_delete_could_not_find_refuses_the_step[True-none]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c2dd1bdc41a8d4ea0cf92081bcf51bfb735c45213ec81807ab797e6eba860f6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9bc3140d42792fea488fa8d1bbe388175a1d24f287f9c61b53a07fbd88593274",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_row_that_is_not_a_memory_in_a_status_partition_refuses_the_step[MEMEVT#mem_1]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9bc3140d42792fea488fa8d1bbe388175a1d24f287f9c61b53a07fbd88593274",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

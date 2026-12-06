@@ -2611,6 +2611,17 @@ link's id.
     `MIGRATION#design-tools`), never a value; the run's record (`MIGRATION#runs`) is its audit. A token the
     deployment's admins change after the step ran makes default's copy stale until a rerun stops on it
     (`design_tools_differs`) or M3's verify compares the digest.
+  - **The memory (#3, 7.368.00):** `migrate_copy.py memory` copies voc-memory's family `memory`: the company's and
+    each person's memories, their events, the list cursors and the imports' records. `pk` and `gsi1pk` (a memory's
+    status partition, `WS#{d}#MEMSTATUS#…`) move under default's prefix, and any other `gsi1pk` refuses
+    (`unknown_status_index`), as do a company memory outside a company status partition of a known status and an event,
+    cursor or import row in any status partition. A personal memory without a personal status partition of a known
+    status, the one place default's hard delete finds it, refuses (`unlisted_partition`), as does a memory in any other
+    `MEM#` partition. An import's original page
+    (`memory-imports/{id}.json`, named by its id) is an object, for a later slice's S3 prefix copy. Memory retention
+    archives (never deletes) and sweeps only active workspaces: an archive in the deployment after the copy reads as
+    `changed`, for M3's delta. A follow-up before M3: default's hard delete is to list its `MEMEVT#` partitions
+    directly, so an event whose memory is missing (only a failed write leaves one) is still found.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
