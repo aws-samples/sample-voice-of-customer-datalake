@@ -24863,6 +24863,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.365.01",
+      "aliases": [
+        "7.365.1"
+      ],
+      "title": "A test for 7.346.00's no-sub refusal (tests and a usage line only; no behaviour change).",
+      "source": {
+        "changelog": "7.365.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Nothing a test could observe changes: the release adds a test (registered under 7.346.00, whose refusal it proves, as voc-eval3 asked at 03:00) and a usage line of the operator script migrate_copy.py.",
+        "proposed_by": "voc-lead/1",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

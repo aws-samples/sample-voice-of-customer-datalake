@@ -23,13 +23,14 @@ the platform package version.
 A test for 7.346.00's no-sub refusal (tests and a usage line only; no behaviour change). The evaluator of 7.346.00 found
 the refusal untested.
 
-### Fixed
+### Tests
 
 - `lambda/shared/test/test_migrate_copy_objectives.py`
   `test_a_persons_objectives_with_no_sub_refuse_the_step_and_nothing_is_written`: a `USERCTX#` config row that names
   no person refuses the objectives step (`unlisted_partition`), in the dry run and in apply, and nothing is written.
   Red with `objectives_item`'s raise dropped. Its `[False]` case is registered under 7.346.00. With the raise dropped,
   the `[True]` case fails on DynamoDB's empty key, not at its own assertion, so it cannot show the refusal.
+  The file holds 9 tests now (7.346.00 lists 7).
 - `scripts/workspaces/migrate_copy.py`'s usage line names the `objectives` and `participants` steps 7.346.00 added.
 
 ### Upgrade notes
@@ -884,7 +885,7 @@ hook the stores' indexes need. Only the operator's migration script changes; not
 
 ### Tests
 
-- `lambda/shared/test/test_migrate_copy_objectives.py` (7; 9 since 7.365.01) and `test_migrate_copy_participants.py` (10), against
+- `lambda/shared/test/test_migrate_copy_objectives.py` (7) and `test_migrate_copy_participants.py` (10), against
   moto: the dry run counts the family only; every row moves under default's keys (`gsi1pk` too); each person, list
   and guard is listed once, marked as the migration's; a project's links are left for the projects; an unknown
   listing index refuses; a person with preferences only is neither copied nor listed; the listing goes in before the
