@@ -26240,6 +26240,387 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.378.00",
+      "aliases": [
+        "7.378.0"
+      ],
+      "title": "The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, \"The scheduled jobs\" in quiescence): every brief is the deployment's (a workspace's comes with S10), and the release wa…",
+      "source": {
+        "changelog": "7.378.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_while_frozen_the_tick_queues_nobody",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_without_the_freeze_the_tick_dispatches_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_freeze_that_cannot_be_read_fails_the_tick_and_queues_nobody",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_the_freeze_is_read_from_voc_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_an_unconfigured_dispatcher_reads_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_freeze.py::test_a_build_never_reads_the_freeze",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e07fd6883352d0f109ec56bb4280361e52fae1830f32824c98a892ddc2360c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/briefing-worker.test.ts",
+          "name": "VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d9199d3ce61e1149343db9ffab6df8eb2311e2e8e1d36b32fed9ff8553e99f03",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/briefing-worker.test.ts",
+          "name": "VocProcessingStack: the brief worker > names its schedule as the migration's dry run counts its deployment skip",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d9199d3ce61e1149343db9ffab6df8eb2311e2e8e1d36b32fed9ff8553e99f03",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[BriefingWorkerDispatchSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the brief dispatch's skip runs in its scheduled job (no route, no page, no user flow) and nothing writes the freeze row until M3: covered by unit tests that drive the dispatch against moto (the freeze read and its failure, nobody queued, a build never reading it), the M1 check against the construct ids, and the CDK synth tests of the grant and the schedule's id.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.379.00",
+      "aliases": [
+        "7.379.0"
+      ],
+      "title": "The agents' heartbeat wakes no agent while the migration's freeze is set (3h-M3s-5, \"The scheduled jobs\" in quiescence): every agent it wakes is the deployment's (a workspace's agents run from 3g3-r…",
+      "source": {
+        "changelog": "7.379.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_while_frozen_the_tick_reads_no_agent_and_starts_none",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_without_the_freeze_the_tick_runs_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_freeze_that_cannot_be_read_fails_the_tick_and_starts_none",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_an_unconfigured_heartbeat_reads_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "410adf1c34f9dcb1167bf1d37b69dabfb14d7af50b86bd862c2915d0340d3a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[AgentRuntimeAgentHeartbeatSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the agents' heartbeat's skip runs in its scheduled job (no route, no page, no user flow) and nothing writes the freeze row until M3: covered by unit tests that drive the tick (the freeze read and its failure, no agent read or started), the M1 check against the construct ids, and the CDK synth tests of the grant, its WORKSPACES_TABLE and the schedule's id.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.380.00",
+      "aliases": [
+        "7.380.0"
+      ],
+      "title": "The cost and adoption rollups leave the deployment's rows while the migration's freeze is set (3h-M3s-6, \"The scheduled jobs\" in quiescence); each workspace's are still written.",
+      "source": {
+        "changelog": "7.380.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_while_frozen_only_the_workspaces_rows_are_written",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_without_the_freeze_the_deployments_rows_are_written_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployments_writes_the_workspaces_then_fails[throttled]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_the_freeze_is_read_once_a_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py::test_the_handler_reads_the_freeze_from_voc_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9daa63c136c3b8cd65025f98cdf16edd8a4385f7ec66b4123c35865edf27da0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_while_frozen_only_the_workspaces_are_rolled_up_and_the_agents_are_not_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_while_frozen_the_deployments_last_figures_stay",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_without_the_freeze_the_deployment_is_rolled_up_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_a_freeze_that_cannot_be_read_leaves_the_deployment_rolls_up_the_workspaces_then_fails[throttled]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py::test_the_freeze_is_read_from_voc_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "481ec966b0723cf27b9c2722e02c5cbcf30102bc53126603589b72fd75ab737b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[CostRollupWorkerCostRollupSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "038cfeb6d6bb229f0bfe2bb3c40aadd84874231934ab21288aada978ab2e28c8",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the rollups' skips run in their scheduled jobs (no route, no page, no user flow) and nothing writes the freeze row until M3: covered by unit tests that drive both rollups against moto (the freeze read and its failure, what is left and what is still written), the M1 check against the construct ids, and the CDK synth tests of the grants and the schedules' ids.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.380.01",
+      "aliases": [
+        "7.380.1"
+      ],
+      "title": "Tooling only: the repository's audit steps on 7.373.00 to 7.380.00 (the same findings a carry's validate reported on the first three).",
+      "source": {
+        "changelog": "7.380.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: audit allowlist entries (clones_struct, py_shared_constants) and a CDK file's header comment; the knip and constants fixes it names landed first with train 11. Nothing a test could observe changes.",
+        "proposed_by": "voc-lead/1",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
