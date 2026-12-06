@@ -61,8 +61,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objectives,participants,memory,watermarks,plugins,design-tools}
-        [--apply] [--prefix PREFIX] [--report PATH]
+        {create-default,members,runs,settings,forms,objectives,participants,memory,conversations,watermarks,plugins,
+         design-tools} [--apply] [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -92,6 +92,7 @@ from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
+from shared.workspace import stored_role
 from shared.workspace_credentials import checked_credentials, read_design_tools, save_design_tools
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
@@ -183,6 +184,9 @@ class Store:
     #: was lost, and the pass stops there (``migration_lock``).
     renew_lock: Callable[[str], bool] = lambda _holder: True
     put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
+    #: M2 #4: whether a sub is default's member (its ``MEMBER#`` row, strongly consistent). Unwired, no one is: a store
+    #: without the check copies no conversation.
+    is_member: Callable[[str, str], bool] = lambda _ws, _sub: False
     #: The plugins step: the deployment's ceiling (the workspaces API's ``ENABLED_SOURCES``), the shared secret's
     #: object, default's stored settings of a plugin (bare, its ``configs`` included; ``{}`` when none), their write
     #: (``WorkspaceStore``), and a plugin's enable in default (shared/workspace_plugin_settings.py
@@ -682,6 +686,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # import's original page is an object (``memory-imports/{id}.json``, named by its id, never on the row), which a
     # later slice's S3 prefix copy will move, not this step.
     'memory': ('voc-memory', ('memory',)),
+    # M2 #4: each person's own conversations (``USER#{sub}``: ``CONV#{id}``, ``RUNCANCEL#{id}``), each owner listed in
+    # ``WS#{d}#CONVERSANTS`` and refused unless default's member (``owners_are_members``). The audit rows stay.
+    'conversations': ('voc-conversations', ('conversations',)),
     # M2, plugins and watermarks (part 1): each plugin's watermark ``{plugin}#{key}`` (voc-watermarks, keyed on
     # ``source`` alone), listed first in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py
     # ``LISTING_TABLES``). The email intake's dedupe rows are their own family (a blocker, M1).
@@ -822,9 +829,35 @@ def memory_item(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+def conversations_item(item: dict[str, Any]) -> dict[str, Any]:
+    """A conversation's row as the keys' rewrite left it, but a ``USER#`` with no sub (no listing key) refuses
+    (``unlisted_partition``)."""
+    _listed_or_refused('voc-conversations', 'conversations', item)
+    return item
+
+
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
                                                           'user_contexts': objectives_item,
-                                                          'watermarks': watermarks_item, 'memory': memory_item}
+                                                          'watermarks': watermarks_item, 'memory': memory_item,
+                                                          'conversations': conversations_item}
+
+#: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
+#: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
+#: before the page's writes, and the report names no one.
+OWNER_NOT_MEMBER: Final = 'owner_not_member'
+
+
+def owners_are_members(store: Store, ws: str, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+    """ItemRefused (``owner_not_member``) when a page's conversation is owned by someone who is not default's member:
+    the owner is the sub its listing row is keyed by (``conversations_item`` refused a partition with none already),
+    one read per distinct owner on the page, before anything of it is written."""
+    listings = (copier.listing_of('voc-conversations', 'conversations', row, ws)
+                for row in by_family.get('conversations', ()))
+    for sub in {str(listing['sk']) for listing in listings if listing is not None}:
+        if not store.is_member(ws, sub):
+            raise copier.ItemRefused('conversations', OWNER_NOT_MEMBER)
+
+
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
@@ -884,13 +917,15 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
     cursor: Mapping[str, Any] | None = None
     for _page in range(max_pages):
         items, cursor = store.scan_page(table, cursor)
-        for name, rows in _family_rows(items, table, names).items():
+        by_family = _family_rows(items, table, names)
+        for name, rows in by_family.items():
             transform = COPY_TRANSFORMS.get(name)
             for row in rows:
                 copied = copier.copied_item(row, table, name, ws, '')
                 if transform is not None:
                     transform(copied)
             counts[name] += len(rows)
+        owners_are_members(store, ws, by_family)  # after the rules, as --apply's page checks them
         if cursor is None:
             return counts
     return None
@@ -967,8 +1002,9 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
             continue
         for row in rows:
             transform(copier.copied_item(row, table, name, ws, at))
+    owners_are_members(store, ws, by_family)
     for name, rows in by_family.items():
-        # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #5, #6).
+        # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
         copier.list_page(rows, table, name, ws, at, families[name],
                          put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
@@ -1118,6 +1154,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
+        is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,
         ceiling=ceiling,
         shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(

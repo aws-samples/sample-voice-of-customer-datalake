@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.369.00] - 2026-12-06
+
+3h-M2's copy of the conversations (#4 of the M2 split). No behaviour change in the product: only the operator's
+migration script changes, and nothing deployed changes.
+
+### Added
+
+- **The copy step `conversations`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-conversations, the family
+  `conversations`) copies each person's own conversations (`USER#{sub}`: `CONV#{id}`, `RUNCANCEL#{id}`) to
+  `WS#{d}#USER#{sub}`, the partition shared/conversations.py `conversation_partition` gives a member's conversations
+  in default.
+  - Only `pk` moves (`TABLE_PARTITION_ATTRIBUTES`). The table's one index, `gsi1-by-kind-updated-at`, is keyed by
+    `kind` and `updated_at`, not by a scope's partition, so both are copied as they are.
+  - The audit rows (`AUDIT#`, the family `audit`, kept) are the deployment's and are never copied.
+- **Each owner is listed** in `WS#{d}#CONVERSANTS` / `{sub}` (migration_copy.py `LISTINGS`), the row
+  shared/conversations.py `record_conversant` writes, with `first_at` the copy's time: when they were kept in
+  default. Default's export and its hard delete find a person's conversations only through that list.
+  - The row goes in before the rows it lists, as the stores do.
+  - A row already there is counted (`listed_already`) and never overwritten.
+- **An owner who is not default's member refuses the step** (`owner_not_member`, `owners_are_members`,
+  `Store.is_member`: shared/workspace.py `stored_role`, default's `MEMBER#{sub}` row read strongly consistent; the owner
+  is the sub its listing row is keyed by). Two kinds of owner are covered: an account the pool no longer lists,
+  which M1's neither-group count cannot see, and a step run before `members`. Their copy would be theirs in a
+  workspace they cannot open.
+  - The check runs after the family's rules and before the page's writes, in the dry run too, so both name the same
+    refusal.
+  - The report names no one.
+  - A store wired without the check answers no, so it copies nothing.
+- A `USER#` with no sub refuses the step (`unlisted_partition`): it would have no listing row.
+- The script's usage names the copy steps up to `conversations`.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_conversations.py` (new, 13 cases, moto). Before the step existed, every case
+  was red (`KeyError: 'conversations'`). Without the owner check, the three member cases were red; without the
+  transform, the no-owner case was; with the dry run's check before the rules, its no-owner case was. The cases cover:
+  - a dry run's count, with nothing written;
+  - every row under default's keys, with the deployment's rows kept;
+  - the listing row exactly as the store writes it, with the migration's marks;
+  - `kind`, `updated_at` and `message_count` as they are;
+  - the listing put before each row it lists;
+  - a listing row already there, counted and kept;
+  - the audit and another workspace's conversations never copied;
+  - an owner who is not a member refused, applied and in the dry run, with nothing written and no sub in the report;
+  - the store's unwired check refusing;
+  - an owner-less partition refused, applied and in the dry run, beside a non-member's on the same page;
+  - a walk redone without its checkpoint that finds every copy and listing already there.
+
+### Tenet check
+
+- **D8, each workspace is its own boundary:** advanced. Each person's conversations move into default's own
+  partitions, listed where default's export and delete read them.
+- **D1:** nothing is deleted. M2 copies, and the deployment's rows stay.
+- **D5:** a conversation is personal data, counted with the family (addition 1).
+  - A copy default's hard delete could not find (no owner) refuses the step, and so does one whose owner is not a
+    member.
+  - A member's erasure does not reach conversations yet (TENETS.md D5's gaps). Until M3 removes the deployment's rows,
+    a second copy exists. M2 copies and M3 removes, as for the other families. **Written down:** when conversations
+    gain an erasure, it reaches default's copies through `WS#{d}#CONVERSANTS` while default is `migrating` (addition 1).
+  - A conversation its owner deletes after the copy loses its copy at M3's delta, which lists conversations among the
+    families an owner may delete (docs/multi-workspace.md, M3's "Delta"), with a contentless tombstone.
+- **Tenet 7:** the member check is one GetItem per distinct owner on a page, bounded by the page.
+- **Written down, M2's follow-ups:**
+  - An `owner_not_member` refusal for an account the pool no longer lists has no remedy yet: nothing records an
+    operator's "left out" (M1's own refusal says so), and the report names no one. Until the resolve record exists,
+    such a deployment stops at this step, its conversations kept in the old keys.
+  - The objectives (#5) and memory (#3) steps copy a person's rows without this member check. Either they take the
+    same check, or the design says why a non-member's rows differ there.
+- **What it is not:** no change to a route, a Lambda or a stored row of the running deployment.
+  - Default is `migrating`, so the memory scanner does not mine its sessions: it reads a workspace's sessions only
+    while it is active. The adoption rollup does not count them either, since it reads active workspaces only.
+  - The memory slice (#3, 7.368.00, carried in its own landing) copies the extraction cursors, so after the switch the
+    copied sessions are not mined again. M2's steps run in order once both have landed.
+
 ## [7.368.00] - 2026-12-06
 
 3h-M2's copy of the memory (#3 of the M2 split). No behaviour change in the product: only the operator's migration

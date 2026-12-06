@@ -2622,6 +2622,17 @@ link's id.
     archives (never deletes) and sweeps only active workspaces: an archive in the deployment after the copy reads as
     `changed`, for M3's delta. A follow-up before M3: default's hard delete is to list its `MEMEVT#` partitions
     directly, so an event whose memory is missing (only a failed write leaves one) is still found.
+  - **The conversations (#4, 7.369.00):** `migrate_copy.py conversations` copies each person's `USER#{sub}` rows
+    (`CONV#{id}`, `RUNCANCEL#{id}`) to `WS#{d}#USER#{sub}`. Only `pk` moves: `gsi1-by-kind-updated-at` is keyed by
+    `kind` and `updated_at`, and both stay as they are. The `AUDIT#` rows stay the deployment's.
+    - Each owner is listed first in `WS#{d}#CONVERSANTS` / `{sub}` (`conversant_key`, with `first_at` the copy's
+      time), the list default's export and hard delete read.
+    - The step refuses an owner who is not default's member (`owner_not_member`: their `MEMBER#` row, read before the
+      page's writes, in the dry run too). That covers an account the pool no longer lists, which M1's count cannot
+      see, and a run before `members`.
+    - It also refuses a `USER#` with no sub (`unlisted_partition`).
+    - Default is `migrating`, so the memory scanner and the adoption rollup, which read active workspaces only, leave
+      the copies alone until the switch. The memory copy (#3, its own landing) carries the extraction cursors.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

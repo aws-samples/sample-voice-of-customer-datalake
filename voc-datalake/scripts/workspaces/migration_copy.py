@@ -44,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_fami
 
 import migration_families  # each table's key attributes, the one map M1 reads them from
 
+from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.migration_writes import MIGRATED_AT
 from shared.participants_keys import participants_index_key
 from shared.ws_repo import WorkspaceScope, user_context_owners_pk, watermark_directory_key
@@ -64,6 +65,9 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and list in default's
     # own index partitions.
     'voc-memory': ('pk', 'gsi1pk'),
+    # voc-conversations (M2 #4): ``pk`` only. Its one index, ``gsi1-by-kind-updated-at``, is keyed by ``kind`` and
+    # ``updated_at``, no scope's partition, so a copy keeps them as they are.
+    'voc-conversations': ('pk',),
     # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
     # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
     'voc-watermarks': ('source',),
@@ -284,11 +288,22 @@ def _participants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str
     return _listing_row(key, item, at)
 
 
+def _conversants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """A person's conversations (``USER#{sub}``) are listed in ``WS#{d}#CONVERSANTS`` / ``{sub}`` with ``first_at``, the
+    row shared/conversations.py ``record_conversant`` writes (``conversant_key``): ``first_at`` is when they were kept in
+    default, the copy's time. ``USER#`` with no sub lists nothing."""
+    sub = str(item['pk']).removeprefix(USER_PARTITION_PREFIX)
+    if not sub:
+        return None
+    return {**_listing_row(conversant_key(WorkspaceScope(ws), sub), item, at), CONVERSANT_FIRST_AT: at}
+
+
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
                                                       ('voc-participants', 'participants'): _participants_listing,
-                                                      ('voc-watermarks', 'watermarks'): _watermarks_listing}
+                                                      ('voc-watermarks', 'watermarks'): _watermarks_listing,
+                                                      ('voc-conversations', 'conversations'): _conversants_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.
