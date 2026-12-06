@@ -125,7 +125,7 @@ describe('recall is safe', () => {
     expect(heading(container)).toBe('A B z C.')
   })
 
-  it('shows an unknown placeholder of a form saved before 7.06.00 as nothing, or its fallback', async () => {
+  it('shows an unknown placeholder of a form saved before 7.08.00 as nothing, or its fallback', async () => {
     const container = await renderWidget(form([openText('q_a', 'Hello {{customer}}, rate {{product|our app}}')]))
 
     expect(heading(container)).toBe('Hello, rate our app')

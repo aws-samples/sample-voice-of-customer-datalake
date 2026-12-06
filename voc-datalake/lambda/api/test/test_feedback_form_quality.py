@@ -1,6 +1,6 @@
 """Forms data quality through the form API (lambda/api/feedback_form_handler.py; docs/feedback-forms.md
 "Matrix", "Recall", "Link checks" and the CSV's layouts): the publish guard (409 ``unresolved_placeholder``, and a form
-saved before 7.06.00 still served), a matrix submitted, counted and locked, the link checks over the view, and the
+saved before 7.08.00 still served), a matrix submitted, counted and locked, the link checks over the view, and the
 responses CSV in the familiar and detailed layouts.
 
 Against moto tables, with the fixtures and helpers of test_feedback_form_v2.py.
@@ -80,7 +80,7 @@ class TestThePublishGuard:
         assert (status, answer['code'], answer['where'], answer['id']) == (400, 'recall_not_before',
                                                                            'questions[0].headline.pl', 'q_rate')
 
-    def test_a_form_saved_before_7_06_keeps_serving_but_is_not_published_again_until_fixed(self, world,
+    def test_a_form_saved_before_7_08_keeps_serving_but_is_not_published_again_until_fixed(self, world,
                                                                                          lambda_context):
         fid = _create(lambda_context, LIVE)['form_id']
         legacy = {**LIVE['questions'][1], 'headline': {'pl': 'Jak było, {{customer}}?'}}
