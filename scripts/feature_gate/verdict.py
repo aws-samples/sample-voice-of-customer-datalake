@@ -32,12 +32,18 @@ TEST_FILE_RE = re.compile(r'(\Atest_.*\.py|_test\.py|\Aconftest\.py|\.(test|spec
 OPERATOR_FOLDERS = ('conversations', 'mcp_tokens', 'memory', 'project_bundle', 'projects', 'retention',
                     'workspaces')   # under voc-datalake/scripts/, the scripts that change a deployment's data
 OPERATOR_FILES = ('voc-datalake/scripts/project-import.py',)   # the bundle import's entry point: it writes
-PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/',
+# The plugins ship as the ingestion Lambdas (plugins/<id>/ handlers, plugins/_shared/base_ingestor.py): product code as
+# lambda/'s (voc-eval 2026-12-06 14:28, the Mac VoC 14:37).
+PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/', 'voc-datalake/plugins/',
                  *(f'voc-datalake/scripts/{folder}/' for folder in OPERATOR_FOLDERS))
 # Test tooling inside a product root, by its exact path: the stream suite's vitest config sits under lambda/ (its
 # package is lambda/stream), but it is test tooling as the frontend's and the CDK app's configs are, and in its tests'
 # digests (resolve.py) as theirs are in theirs.
 TOOLING_FILES = ('voc-datalake/lambda/stream/vitest.config.ts',)
+# Inside a product root but no product, by its folder: the Web Reviews eval's sites (sites.json, the seed
+# scripts/evals/web_reviews_sites.py and its test read: names that say neither test nor fixture), and the plugin
+# scaffold, plugins/_template/, which no bundle ships (lib/utils/lambda-asset-excludes.ts).
+TOOLING_FOLDERS = ('voc-datalake/plugins/web_reviews/evals/', 'voc-datalake/plugins/_template/')
 COMMENT_STARTS = ('#', '//', '/*', '*', '*/', '<!--')
 FAILURE_RE = re.compile(r'\b(FAILED|FAIL|failed|AssertionError|Error)\b|[\N{BALLOT X}\N{MULTIPLICATION SIGN}]')   # vitest's marks
 PASSED_RE = re.compile(r'(?<![\d.])\b1 passed\b')
@@ -145,12 +151,13 @@ def read_file(root: Path, rel: str, what: str = 'verdict file') -> tuple[Verdict
 
 
 def is_product_path(path: str) -> bool:
-    """Product code a break may touch: lambda/** (stream/src too), frontend/src/**, lib/**, and the operator scripts'
-    folders under scripts/ and the bundle import's entry point (never the build, gate or mutation tooling beside them),
-    never a test, its support, a fixture or the test tooling named in TOOLING_FILES (the stream suite's config)."""
+    """Product code a break may touch: lambda/** (stream/src too), frontend/src/**, lib/**, plugins/**, and the operator
+    scripts' folders under scripts/ and the bundle import's entry point (never the build, gate or mutation tooling
+    beside them); never a test, its support, a fixture, the test tooling named in TOOLING_FILES (the stream suite's
+    config) or a folder of TOOLING_FOLDERS (the eval's seed data, the plugin scaffold)."""
     if path in OPERATOR_FILES:
         return True
-    if path in TOOLING_FILES or not path.startswith(PRODUCT_ROOTS):
+    if path in TOOLING_FILES or path.startswith(TOOLING_FOLDERS) or not path.startswith(PRODUCT_ROOTS):
         return False
     parts = path.split('/')
     return not (TEST_SEGMENTS & set(parts[:-1]) or TEST_FILE_RE.search(parts[-1]) or 'fixtures' in parts[-1])
@@ -250,8 +257,8 @@ def _break_problems(body: str) -> list[str]:
         if not normal_path(f.path):
             out.append(_abnormal(f.path))
         elif not is_product_path(f.path):
-            out.append(f'Break: {f.path} is not product code (voc-datalake/lambda, frontend/src, lib, the operator '
-                       'scripts; tests, test support and fixtures excluded)')
+            out.append(f'Break: {f.path} is not product code (voc-datalake/lambda, frontend/src, lib, plugins, the '
+                       'operator scripts; tests, test support and fixtures excluded)')
         elif not any(_is_code(line) for line in f.changed):
             out.append(f'Break: {f.path} changes no code line (comments only)')
     return out

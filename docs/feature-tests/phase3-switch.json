@@ -28916,6 +28916,29 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.393.00",
+      "aliases": [
+        "7.393.0"
+      ],
+      "title": "Tooling only: the roadmap gate counts the ingestion plugins as product code (voc-eval's 14:28 recommendation, the Mac VoC's 14:37 decision under the owner's standing word).",
+      "source": {
+        "changelog": "7.393.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: the roadmap gate's PRODUCT_ROOTS gains voc-datalake/plugins/ (scripts/feature_gate/verdict.py); nothing a person or a deployment sees changes. Its own tests: scripts/feature_gate/test/test_verdict_plugins.py.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

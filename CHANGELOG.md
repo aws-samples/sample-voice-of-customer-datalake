@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.393.00] - 2026-12-06
+
+Tooling only: **the roadmap gate counts the ingestion plugins as product code** (voc-eval's 14:28 recommendation, the
+Mac VoC's 14:37 decision under the owner's standing word). A verdict's Break may touch `voc-datalake/plugins/`, as it
+touches `lambda/`: the plugins ship as the ingestion Lambdas (`plugins/<id>/` handlers, `plugins/_shared/
+base_ingestor.py`). It unblocks 7.373.00's four plugin records and the three of voc-mp-j's M1 item 5 (later in this train), whose only honest breaks are in
+`plugins/_shared/`. No product change.
+
+### Changed
+
+- `scripts/feature_gate/verdict.py`: `PRODUCT_ROOTS` gains `voc-datalake/plugins/`. Its tests, their support and
+  fixtures stay out (`is_product_path` already refuses a test folder, a test file, `conftest.py` and a fixture under
+  every root), and `TOOLING_FOLDERS` keeps out by their folders `plugins/web_reviews/evals/` (the Web Reviews eval's
+  seed data, `sites.json`, whose name says neither test nor fixture; review round 1) and `plugins/_template/` (the
+  scaffold, which no bundle ships; round 2). The "not product code" message and docs/feature-tests/README.md's list
+  name the root and both folders.
+- **Digests:** the product files a test imports are not in its digest (resolve.py), so a registered test that imports
+  plugin code gets a new digest: 7.245.00's two handler-mutation tests (accepted by voc-eval3: their acceptances to
+  re-record) and 7.373.00's three base-ingestor freeze tests are moved entries for their evaluators (check: 10
+  problems, all theirs). Not one test file changed.
+
+### Tests
+
+- `scripts/feature_gate/test/test_verdict_plugins.py` (new): `test_the_plugins_are_product_code_and_their_tests_are_not`
+  (13 cases: base_ingestor.py, a handler, a plugin's manifest.json and a sibling of the eval's folder product;
+  test/, tests/conftest.py, a test
+  folder's support file, fixtures/, a `*fixtures*` file, a test beside its handler, the eval's sites.json, the
+  scaffold's handler and `pluginsx/` not), `test_a_plugin_tests_digest_keeps_its_helper_and_leaves_out_the_product_it_imports`,
+  `test_a_break_in_the_shared_base_ingestor_is_accepted` (end to end: accept on a Break in base_ingestor.py). Red on
+  0bbf9c489: the product paths, the digest and the accept (refused "Break: … is not product code").
+- Changed: `test_verdict.py`'s expected refusal message names plugins.
+
+### Tenet check
+
+- **Trust:** T5 (the gate judges what ships: the plugins are code a person's data passes through); nothing loosened:
+  tests and fixtures under plugins/ stay out.
+- **What it is not:** no product change; no other gate rule moves.
+
 ## [7.392.00] - 2026-12-06
 
 S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes

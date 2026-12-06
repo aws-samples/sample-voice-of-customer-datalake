@@ -121,7 +121,8 @@ def test_every_file_of_the_break_must_be_product_code():
     mixed = planted.BREAK + diff_of('voc-datalake/lambda/api/test/test_widget.py', '    assert x', '    assert y')
     assert break_problems(mixed) == [(
         'Break: voc-datalake/lambda/api/test/test_widget.py is not product code '
-        '(voc-datalake/lambda, frontend/src, lib, the operator scripts; tests, test support and fixtures excluded)')]
+        '(voc-datalake/lambda, frontend/src, lib, plugins, the operator scripts; tests, test support and fixtures '
+        'excluded)')]
 
 
 @pytest.mark.parametrize('path', ['voc-datalake/lambda/api/fixtures/rows.py', 'voc-datalake/lib/stack_fixtures.ts',
