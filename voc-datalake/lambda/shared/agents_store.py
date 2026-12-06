@@ -290,6 +290,12 @@ def _transact(table: Any, entries: list[dict[str, Any]], workspace: WorkspaceSco
         {action: {'TableName': table.name, **body} for action, body in entry.items()} for entry in entries])
 
 
+
+def transact_entries(table: Any, entries: list[dict[str, Any]], *, workspace: WorkspaceScope | None) -> None:
+    """``_transact`` for another store's rows of this table (shared/engineering_settings_rows.py)."""
+    _transact(table, entries, workspace)
+
+
 def _int_attr(item: Mapping[str, Any], name: str) -> int:
     value = plain(item.get(name))
     return value if isinstance(value, int) and not isinstance(value, bool) else 0

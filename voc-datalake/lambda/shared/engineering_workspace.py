@@ -27,7 +27,7 @@ from shared.http_cache import request_header
 from shared.workspace import WORKSPACE_HEADER, WorkspaceContext
 from shared.ws_repo import WorkspaceScope
 
-__all__ = ['MOVED', 'NOT_MOVED', 'NOT_MOVED_CODE', 'engineering_scope', 'refuse_engineering_not_moved']
+__all__ = ['engineering_scope', 'refuse_engineering_not_moved']
 
 #: The engineering routes that act in the workspace the request names (with the seam on), by method and path.
 MOVED: Final = frozenset({
@@ -38,7 +38,7 @@ MOVED: Final = frozenset({
 #: expansion (cross_workspace_pending.py names each route).
 _FAMILY: Final = re.compile(r'/agents/engineering(?:/.*)?|/workflows/templates|/workflows/[^/]+/expanded')
 NOT_MOVED: Final = ('The engineering agents are not per workspace yet for this page: open it outside a workspace.')
-NOT_MOVED_CODE: Final = 'not_per_workspace_yet'
+NOT_MOVED_CODE: Final = project_request_scope.NOT_PER_WORKSPACE_YET_CODE  # the projects routes' 409 code
 
 
 def engineering_scope(event: Mapping[str, Any], *,

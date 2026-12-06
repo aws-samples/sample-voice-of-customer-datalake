@@ -49,8 +49,12 @@ from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['DEPLOYMENT', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
+__all__ = ['DEPLOYMENT', 'NOT_PER_WORKSPACE_YET_CODE', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
            'workspace_members', 'workspace_role']
+
+#: The 409's code of a route not per workspace yet, asked in a workspace (3h-S12a-1): the projects routes'
+#: (api/projects_handler.py) and the engineering agents' (shared/engineering_workspace.py).
+NOT_PER_WORKSPACE_YET_CODE: Final = 'not_per_workspace_yet'
 
 #: Where the projects API's middleware keeps the request's ``ProjectScope`` in the resolver's context.
 SCOPE_CONTEXT_KEY: Final = 'project_scope'

@@ -41,13 +41,17 @@ def test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_
     # (the two rows, three history rows and two registry rows)
     assert sorted(row['pk'].split('#', 2)[2] for row in ours) == sorted(
         ['AGENT_REGISTRY', 'AGENT_REGISTRY', *['SETTINGS#engineering'] * 3, *['SETTINGS#engineering_setup'] * 2])
-    before_other = sorted(json.dumps(row, sort_keys=True, default=str) for row in world.agents.scan()['Items']
-                          if not str(row['pk']).startswith(f'WS#{WS}#'))
+    others = _rows_outside_the_workspace(world)
 
     assert run_to_the_end(world, event)[-1]['status'] == 'completed'
 
-    rows = world.agents.scan()['Items']
-    assert [row for row in rows if str(row['pk']).startswith(f'WS#{WS}#')] == []
-    assert sorted(json.dumps(row, sort_keys=True, default=str) for row in rows) == before_other
+    assert not any(str(row['pk']).startswith(f'WS#{WS}#') for row in world.agents.scan()['Items'])
+    assert _rows_outside_the_workspace(world) == others  # another workspace's and the deployment's, as they were
     assert read_setup(world.agents, workspace=WorkspaceScope(OTHER))['steps']['triage'] == 'done'
     assert read_hard_cap(world.agents).updated_by == 'admin'
+
+
+def _rows_outside_the_workspace(world) -> list[str]:
+    """voc-agents' rows outside ``WS``'s partitions, each as sorted JSON, in order."""
+    return sorted(json.dumps(row, sort_keys=True, default=str) for row in world.agents.scan()['Items']
+                  if not str(row['pk']).startswith(f'WS#{WS}#'))

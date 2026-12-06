@@ -64,10 +64,8 @@ def test_a_hand_over_anywhere_exports_each_setting_row_once(world: World, checks
     {'todo': ['ENGINEERING#engineering'], 'part': 2}, {'todo': ['ENGINEERING#categories'], 'part': 0},
 ], ids=['a-part-past-the-settings-kinds', 'another-setting'])
 def test_a_malformed_carried_cursor_on_a_setting_fails_the_job_as_malformed(cursor: dict) -> None:
-    carried = {'run': {'generation': 1, 'phase': 'agents_workflows', 'cursor': {'reg': None, 'reg_done': False,
-                                                                                 'start': None, **cursor}}}
     with pytest.raises(ValueError, match='agents'):
-        handler.RunState.from_event(carried, WorkspaceScope(WS))
+        handler.RunState.from_event(_carried_in_the_agents_phase(cursor), WorkspaceScope(WS))
 
 
 def test_a_setting_is_listed_by_its_name_only() -> None:
@@ -76,3 +74,9 @@ def test_a_setting_is_listed_by_its_name_only() -> None:
     for refused in ('ENGINEERING#engineering_other', 'ENGINEERING#', 'ENGINEERING#ENGINEERING', 'ENGINEERING#categories',
                     'SETTINGS#engineering'):
         assert agents._LISTED.fullmatch(refused) is None, refused
+
+
+def _carried_in_the_agents_phase(cursor: dict) -> dict:
+    """A run handed over in the agents phase with ``cursor`` over its registry walk's defaults."""
+    walk = {'reg': None, 'reg_done': False, 'start': None}
+    return {'run': {'generation': 1, 'phase': 'agents_workflows', 'cursor': {**walk, **cursor}}}
