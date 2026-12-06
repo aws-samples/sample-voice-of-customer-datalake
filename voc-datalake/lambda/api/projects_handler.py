@@ -379,11 +379,12 @@ PERSONA_RESEARCH_ROUTES: Final = frozenset({('POST', f'{_P}/personas/generate'),
 #: The Validate step (3h-S3c, shared/project_validation_routes.py): the view, the criteria (a job, or by hand), the plan
 #: (a job, or a blank one), the synthetic run and the report. The project's META and its block, its PRDs, personas,
 #: prototypes and documents are the request's scope's; the four jobs run in their job's workspace; the testers' card
-#: (`PUT …/validation/form`) waits in NOT_YET with the prototypes (3h-S7), and a workspace block naming a pin form is
-#: refused by name.
+#: (`PUT …/validation/form`, since 3h-S7's card) is on the version's own pin form in the scope's forms partition, and
+#: its results are the scope's own testers' answers (shared/prototype_validation.py).
 VALIDATION_ROUTES: Final = frozenset({
     ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'), ('PUT', f'{_P}/validation/criteria'),
     ('POST', f'{_P}/validation/plan'), ('POST', f'{_P}/validation/synthetic'), ('POST', f'{_P}/validation/report'),
+    ('PUT', f'{_P}/validation/form'),
 })
 #: The voice sessions (3h-S3c, the voice; shared/voice_session_routes.py): a persona's four routes, the product
 #: interview's four and the month's usage. The project's rows (the persona, the pointer, the evidence pack under the
@@ -494,22 +495,16 @@ THREADED_ROUTES: Final = frozenset({
 }).union(*THREADED_FAMILIES.values())
 
 
-def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], str]:
-    return dict.fromkeys(routes, slice_id)
-
-
 #: Every other route of this API, by the 3h slice that moves it (docs/multi-workspace.md, "3h, the switch"). In a
 #: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
     # (3h-S3c has left whole: the library, the persona copy and promote, the voice and the Validate step are
     # COMPANY_PERSONA_ROUTES, PERSONA_COPY_ROUTES, VOICE_ROUTES and VALIDATION_ROUTES.)
-    # The Validate step's testers' card: it writes the prototype's own pin form, which moves with the prototypes.
-    **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
+    # (3h-S7 has left whole: the prototypes' pins (part 1), reads (part 2), drafts, build (BUILD_ROUTES) and the
+    # Validate step's testers' card (VALIDATION_ROUTES).)
     # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
-    # (The prototypes' pins left in 3h-S7's part 1, the outline and walkthrough in part 2, the drafts in its drafts
-    # parts, the build in its build: BUILD_ROUTES.)
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live

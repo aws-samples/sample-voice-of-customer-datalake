@@ -52,7 +52,7 @@ __all__ = ['AGENT_RUNS_STORE', 'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 
            'PRODUCT_CONTEXT_SK',
            'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX',
            'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
-           'PROJECT_TYPE_PK', 'PROTOTYPE_BUILDER_STORE', 'PROTOTYPE_SK_PREFIX',
+           'PROJECT_TYPE_PK', 'PROTOTYPE_SK_PREFIX',
            'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'NotPerWorkspaceError',
            'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
            'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
@@ -116,11 +116,8 @@ PROJECT_JOB_WORK_STORE: Final = 'Project job work'
 #: deployment's, and a plan takes its workspace from its own META, so a state that names one is refused (since 7.29.00),
 #: but for the failure states, which mark the run's or the plan's own row failed.
 AGENT_RUNS_STORE: Final = 'Agent runs'
-#: The Prototype builder's parts still the deployment's (docs/prototype-builder.md; refused since the merge in 7.37.00):
-#: since 3h-S7 the store, its versions, objects and pin forms, a series' pins and feedback and a draft's Apply take
-#: their scope, and since 3h-S7's drafts a draft's start, its job and its Apply too; what still refuses a workspace
-#: under this name is the Validate card's form (shared/project_validation_routes.py).
-PROTOTYPE_BUILDER_STORE: Final = 'Prototype builder'
+#: (The Prototype builder, refused in a workspace by name since the merge in 7.37.00, refuses none since 3h-S7's
+#: card, 7.398.00: its store, versions, objects, pin forms, pins, drafts, build and the Validate card take their scope.)
 #: A workspace's registry of its project ids, one row per project, ``WS#{ws}#PROJECT_IDS`` / ``{id}``.
 _PROJECT_REGISTRY: Final = 'PROJECT_IDS'
 #: The deployment's own registry of its project ids, ``PROJECT_IDS`` / ``{id}`` (since 7.48.00, projects 3g-d;

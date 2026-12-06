@@ -580,10 +580,9 @@ def test_not_yet_is_the_handlers_own_map_as_this_checkout_builds_it(script):
     assert not_yet is sys.modules['projects_handler'].NOT_YET
     entries = script.not_yet_entries(not_yet)
     assert entries == sorted(' '.join(key) for key in not_yet)
-    # Today some 3h slices' routes are still on the deployment's branch (api/test/test_project_routes_workspace.py
-    # pins which, and the flip's xfail the map empty): the check refuses on them.
-    assert entries
-    assert all(str(slice_id).startswith('3h-') for slice_id in not_yet.values())
+    # Since 3h-S7's card (7.398.00) no project route waits for a slice (api/test/test_project_routes_workspace.py
+    # pins the map empty): the check finds nothing to refuse on.
+    assert entries == []
 
 
 def test_not_yet_entries_are_each_method_and_path(script):
@@ -605,7 +604,8 @@ def test_the_handler_imports_in_an_operators_shell_with_no_environment_set():
     done = subprocess.run([sys.executable, '-I', '-c', code], cwd=repo_root(), env={'PATH': '/usr/bin:/bin'},  # noqa: S603  fixed arguments, this interpreter
                           capture_output=True, text=True, timeout=120, check=False)
     assert done.returncode == 0, done.stderr[-500:]
-    assert int(done.stdout.strip().splitlines()[-1]) > 0
+    # The map as this checkout builds it, read for real: empty since 3h-S7's card (7.398.00).
+    assert int(done.stdout.strip().splitlines()[-1]) == 0
 
 
 def test_the_checkout_version_is_its_package_json(script, tmp_path):

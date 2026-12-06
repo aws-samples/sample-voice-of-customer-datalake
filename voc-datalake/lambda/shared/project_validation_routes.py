@@ -26,10 +26,10 @@ starter (their scope stored in the job's config).
 Every route takes the request's scope (shared/project_request_scope.py ``held_scope``; 3h-S3c, the Validate step):
 the project's META and its block, its PRDs, personas, prototypes and documents, and the caller's category scope
 against the workspace's categories and restricted sources; each job starts in it and runs in its job's workspace
-(``ASSIST_WORK``: ``per_workspace``, ``in_scope``). The testers' card (``PUT …/validation/form``) writes the
-prototype's pin form, the deployment's until the prototypes move (3h-S7), so that route waits in the handler's
-``NOT_YET``, and a workspace's block that names a pin form is refused by name (``_form``); a prototype's HTML is read
-in the workspace (the prototype store keeps its scope since 3h-S7's store, 7.309.00).
+(``ASSIST_WORK``: ``per_workspace``, ``in_scope``). The testers' card (``PUT …/validation/form``, since 3h-S7's
+card) is saved on the version's own pin form in the scope's forms partition, and the view reads it there with the
+scope's own testers' answers (shared/prototype_validation.py); a prototype's HTML is read in the workspace (the
+prototype store keeps its scope since 3h-S7's store, 7.309.00).
 """
 from __future__ import annotations
 
@@ -53,11 +53,11 @@ from shared.delete_audit import actor_from_event
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.logging import tracer
-from shared.project_keys import PROTOTYPE_BUILDER_STORE, project_pk, require_deployment
+from shared.project_keys import project_pk
 from shared.project_rows import project_row
 from shared.project_tables import iter_project_rows
 from shared.prototype_outline import outline_of
-from shared.prototype_pins import pin_form_id
+from shared.prototype_pins import PIN_FORM_FIELD, form_id_of, is_pin_form_id
 from shared.prototype_versions import version_html
 from shared.prototype_walkthrough import extract_steps
 from shared.request_body import json_object_body
@@ -181,28 +181,26 @@ def _run_figures(table: Any, project_id: str, run_id: object, *, workspace: Work
             'criteria': run.get('criteria') or {}}
 
 
-def _real(form: Mapping[str, Any] | None, block: Mapping[str, Any], scope: category_access.CategoryScope
-          ) -> dict[str, Any] | None:
-    """The real testers' results on the card (None before its questions were saved)."""
+def _real(form: Mapping[str, Any] | None, block: Mapping[str, Any], scope: category_access.CategoryScope, *,
+          workspace: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The real testers' results on the card (None before its questions were saved): ``workspace``'s own testers'
+    answers and the form's revisions in its forms partition (3h-S7)."""
     if not form or not fv2.is_v2(form):
         return None
     form_id = str(form['form_id'])
-    rows = proto.real_rows(configured_table(get_feedback_table(), 'Feedback'), form_id, scope)
-    return proto.real_summary(fv2.definition_of(form), rows, proto.revisions_of(_forms(), form_id),
+    rows = proto.real_rows(configured_table(get_feedback_table(), 'Feedback'), form_id, scope, workspace=workspace)
+    return proto.real_summary(fv2.definition_of(form), rows, proto.revisions_of(_forms(), form_id, workspace=workspace),
                               block.get('tasks') or [], block.get('criteria') or [])
 
 
 def _form(block: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any] | None:
-    """The card's pin form, None before it was saved or once the form is gone (deleted on the Feedback forms page).
-    The pin forms are the deployment's until the prototypes move (3h-S7): a workspace's block holds no card yet (its
-    ``PUT …/validation/form`` waits in the handler's ``NOT_YET``), and one that names a form is refused by name
-    (``NotPerWorkspaceError``) rather than read or hidden, so 3h-S7 must lift this when its pin forms move."""
+    """The card's pin form in ``workspace``'s forms partition, None before it was saved or once the form is gone
+    (deleted on the Feedback forms page). A workspace's card is on its version's own form (3h-S7)."""
     form_id = block.get('form_id')
     if not isinstance(form_id, str) or not form_id:
         return None
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     try:
-        return proto.read_pin_form(_forms(), form_id)
+        return proto.read_pin_form(_forms(), form_id, workspace=workspace)
     except NotFoundError:
         return None
 
@@ -234,7 +232,7 @@ def results(table: Any, project_id: str, meta: Mapping[str, Any], scope: categor
     block = pv.block_of(meta)
     form = _form(block, workspace=workspace)
     synthetic = _run_figures(table, project_id, block.get('run_document_id'), workspace=workspace)
-    real = _real(form, block, scope)
+    real = _real(form, block, scope, workspace=workspace)
     feedback_ids = list((real or {}).get('feedback_ids') or [])
     criteria = pv.criteria_results(block.get('criteria') or [], real, synthetic)
     prefill = pv.decision_prefill(str(meta.get('name') or 'the prototype'), criteria,
@@ -398,9 +396,8 @@ def _prototype_of(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -
 CARD_WIDGET_MARKER: Final = 'validationCard: true'
 
 
-def _shows_card(table: Any, project_id: str, prototype_id: str, *, workspace: WorkspaceScope | None) -> bool:
+def _shows_card(project_id: str, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
     """Whether that version's widget can draw the card (an older version's asks for none: make a new one)."""
-    row = _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
     try:
         html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row,
                             workspace=workspace)
@@ -473,7 +470,7 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
         raise ValidationError('open must be true or false')
     language = _language(body, 'language') or fv2.DEFAULT_LOCALE
     expected = pv.validated_expected_revision(body.get('expected_revision'))
-    # Reached only for the deployment's project: in a workspace the route waits in NOT_YET (3h-S7, the pin form).
+    # In the request's scope (3h-S7): the version's own pin form, in its forms partition.
     table, workspace = _projects(), _workspace()
     block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
     _criteria_or_400(block)
@@ -484,26 +481,32 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
     if prototype_id is not None:
         if not isinstance(prototype_id, str):
             raise ValidationError('prototype_document_id must be a document id')
-        _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
     else:
         prototype_id = _prototype_of(block, rows)
-    form_id = pin_form_id(prototype_id)
-    shows_card = _shows_card(table, project_id, prototype_id, workspace=workspace)
+    # The version's own form (its stored ``pin_form_id``; a deployment row made before 3h-S7's store has none and is
+    # read with the deployment's formula, ``form_id_of``). A workspace row without one has no form of its own, so it is
+    # refused rather than read with the deployment's formula, whose lookup no workspace form has (3h-S7's card).
+    version = _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
+    if workspace is not None and not is_pin_form_id(version.get(PIN_FORM_FIELD)):
+        raise NotFoundError('This prototype has no feedback form: build a new version of it first')
+    form_id = form_id_of(version)
+    shows_card = _shows_card(project_id, version, workspace=workspace)
     forms = _forms()
     card: dict[str, Any] = {}
 
     def changes(stored: dict[str, Any]) -> dict[str, Any]:
         card['definition'] = proto.check_questions(
-            forms, form_id, proto.definition_for(tasks, _criteria_or_400(stored), language))
+            forms, form_id, proto.definition_for(tasks, _criteria_or_400(stored), language), workspace=workspace)
         card['previous'] = stored.get('form_id')
         return {'tasks': tasks, 'prototype_document_id': prototype_id, 'form_id': form_id, 'form_open': body['open'],
                 'form_language': language, 'card_in_prototype': shows_card}
 
     saved = pv.update_block(table, project_id, changes, actor=_actor(), reason=pv.REASON_FORM_SAVED,
                             workspace=workspace, expected_revision=expected)
-    form = proto.save_questions(forms, form_id, card['definition'], open_card=body['open'], actor_sub=_actor()['sub'])
+    form = proto.save_questions(forms, form_id, card['definition'], open_card=body['open'], actor_sub=_actor()['sub'],
+                                workspace=workspace)
     if isinstance(card['previous'], str) and card['previous'] and card['previous'] != form_id:
-        proto.close_card(forms, card['previous'], actor_sub=_actor()['sub'])
+        proto.close_card(forms, card['previous'], actor_sub=_actor()['sub'], workspace=workspace)
     return {'success': True, 'validation': saved, 'form': _form_view(form, saved, rows)}
 
 

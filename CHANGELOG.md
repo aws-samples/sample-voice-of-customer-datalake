@@ -18,6 +18,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.398.00] - 2026-12-06
+
+The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and
+with it the projects API has no route left in `NOT_YET`: every project route acts in the request's workspace. No
+production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), every card
+is the deployment's exactly as before.
+
+### Changed
+
+- **The card** (`PUT /projects/{id}/validation/form`, out of `NOT_YET` into `VALIDATION_ROUTES`) is saved on the
+  version's own pin form: `form_id_of` of the version's row, which in a workspace is its `scoped_pin_form_id`, never
+  `pin_form_id(prototype_id)`. A workspace row naming no form of its own (no workspace save writes one) is the 404
+  of no feedback form, never read with the deployment's formula, whose lookup would route testers to the deployment.
+  Its questions, its open flag and its earlier revisions are in the scope's forms
+  partition. The view reads the card there, with the scope's own testers' answers (the channel index's
+  `WS#{ws}#CHANNEL#form_…`). `_form`'s refusal of a workspace block naming a card is gone.
+- **`shared/prototype_validation.py`**: `form_key`, `revision_key`, `read_pin_form`, `check_questions`,
+  `save_questions`, `close_card`, `revisions_of` and `real_rows` take a required `workspace`. The deployment's callers
+  name `workspace=None` and are unchanged.
+- **`NOT_YET` is empty**, with its unused `_family` helper removed (and `prototype_validation.FORMS_PARTITION`, which
+  nothing read any more). `project_keys.PROTOTYPE_BUILDER_STORE` goes too: nothing refuses a workspace under the
+  Prototype builder's name since this release. M1's `not_yet_empty` check (`scripts/workspaces/migrate_default.py`)
+  now finds the map empty, and its two tests that read it say so. The refusal by name (`not_per_workspace_yet`)
+  stays for any route a later change leaves out of `THREADED_ROUTES`. Its test now puts a real route back for the
+  case.
+- **IAM unchanged:** the projects role already reads and writes the scope's forms partition in voc-aggregates (3h-S7's
+  store) and reads the feedback channel index.
+
+### Tests
+
+- test_validation_routes_workspace.py:
+  - the card joins `ROUTES`, so the outsider, other-member and viewer cases cover it;
+  - A's card is saved on A's version's own form in A's partition, the block names it, and the deployment's form of the
+    same document is left as it was;
+  - the view reads it back, its real answers asked in A's scope;
+  - a card in A with no prototype in A is the 400 of no prototype and writes nothing;
+  - the first save's revision snapshot is in A's partition;
+  - a card moved to A's newer version closes the form it leaves in A, the deployment's untouched;
+  - a workspace version naming no form of its own is refused, never saved on a formula's form copied into A.
+- test_prototype_validation.py: a workspace's real answers are its own channel partition's, never the deployment's.
+  Each new case is red when its read or check is put back.
+  - The cases that pinned the card's refusal are gone. Every new case is red on 7.397.00.
+- test_project_routes_workspace.py: `NOT_YET` names no slice. The flip's "no route waiting" test passes, its strict
+  xfail lifted.
+
 ## [7.397.00] - 2026-12-06
 
 A prototype is built in its workspace (3h-S7's build, docs/multi-workspace.md's project plan). No production behaviour

@@ -29109,6 +29109,73 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.398.00",
+      "aliases": [
+        "7.398.0"
+      ],
+      "title": "The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and with it the projects API has no route left in NOT_YET: every project route acts…",
+      "source": {
+        "changelog": "7.398.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_members_card_is_saved_on_their_versions_own_form_in_their_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5fd2f8fdbdbf370a2f0d2b4c94eb72de17a099392ea393525fb3318c65c9c481",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_members_view_reads_their_card_from_their_workspaces_form",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5fd2f8fdbdbf370a2f0d2b4c94eb72de17a099392ea393525fb3318c65c9c481",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_flip_finds_no_route_waiting_for_a_slice",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e497d4e0459c3a94a394c433fe9414f501b507f846f2180fa44da2791f912ea8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_workspace_version_without_its_own_form_is_refused_never_read_with_the_deployments_formula",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "513a529b3e2b6cbdd1fd3162793d873d50a4ff74244d50dfb402e3a759956d84",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_prototype_validation.py::TestTheResults::test_a_workspaces_answers_are_its_own_channel_partitions_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "187a1cf346918d182f8a23cf35ef0cf5a8f470ac3f8b6878f83d6df02ba180dc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

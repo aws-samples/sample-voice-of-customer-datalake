@@ -5,9 +5,9 @@ The Validation tab's view, the criteria (extracted by a job, or saved by hand), 
 the synthetic run and the report take the request's scope (api/projects_handler.py ``VALIDATION_ROUTES``): the
 project's META and its ``validation`` block, its PRDs, personas, prototypes and documents are the workspace's, the four
 jobs' rows and events are the workspace's and their works run there (``per_workspace``, ``in_scope``), and the report
-carries the caller's category scope in the workspace. The testers' card (``PUT …/validation/form``) waits in
-``NOT_YET`` with the prototypes (3h-S7): it writes the prototype's pin form, which is the deployment's until then, and
-in a workspace the view reads no pin form. A prototype's HTML is read in the workspace (the prototype store keeps its
+carries the caller's category scope in the workspace. The testers' card (``PUT …/validation/form``, since 3h-S7's
+card) is saved on the version's own pin form in the workspace's forms partition, and the view reads it there with its
+own testers' answers. A prototype's HTML is read in the workspace (the prototype store keeps its
 scope since 3h-S7's store, 7.309.00). Until the flip (3h-S12) ``RESOLVE`` is off, so every step is the deployment's, exactly as before.
 
 The cases build on test_product_routes_workspace.py's world (A, B and the deployment, each with a project) and add a
@@ -35,11 +35,10 @@ from workspace_route_cases import (
 )
 
 import projects_handler
-from shared import assist_jobs, category_access, project_request_scope, validation_ai
+from shared import assist_jobs, category_access, project_request_scope, prototype_pins, validation_ai
 from shared import project_validation as pv
 from shared import project_validation_routes as routes
 from shared.exceptions import ValidationError
-from shared.project_keys import NotPerWorkspaceError
 from shared.prototypes import prototype_s3_key
 from shared.source_profiles import SOURCES_KIND, SOURCES_SETTINGS_KEY
 from shared.test.moto_tables import create_feedback_table_by_date_and_id
@@ -68,6 +67,9 @@ class Route(NamedTuple):
 
 
 _V = '/projects/<project_id>/validation'
+#: The testers' card's body valid inside A (3h-S7's card).
+CARD_BODY: Final[dict[str, Any]] = {'tasks': [{'id': 't000001', 'text': 'Find the invoice'}], 'open': True,
+                                    'language': 'en'}
 #: Each threaded Validate route (projects_handler.VALIDATION_ROUTES) by a short id, with a body valid inside A.
 ROUTES: Final[dict[str, Route]] = {
     'view': Route('GET', _V, '/validation', None),
@@ -77,8 +79,8 @@ ROUTES: Final[dict[str, Route]] = {
     'plan': Route('POST', f'{_V}/plan', '/validation/plan', {'mode': 'blank'}),
     'synthetic': Route('POST', f'{_V}/synthetic', '/validation/synthetic', {}),
     'report': Route('POST', f'{_V}/report', '/validation/report', {}),
+    'card': Route('PUT', f'{_V}/form', '/validation/form', CARD_BODY),
 }
-CARD: Final = ('PUT', f'{_V}/form')
 #: What an outsider's call never reaches: the project gate's read and the Validate step's tables.
 NEVER_READ: Final = ((projects_handler.project_gate, 'read_gate_meta'), (routes, '_projects'))
 
@@ -160,11 +162,6 @@ def test_every_threaded_validate_route_has_its_isolation_case():
         projects_handler.VALIDATION_ROUTES
 
 
-def test_the_testers_card_waits_with_the_prototypes_pin_form():
-    assert projects_handler.NOT_YET[CARD] == '3h-S7'
-    assert CARD not in projects_handler.THREADED_ROUTES
-
-
 @pytest.mark.parametrize('job_type', sorted(routes.ASSIST_WORK))
 def test_every_validate_job_runs_in_its_jobs_workspace(job_type):
     work = projects_handler.ASSIST_WORK[job_type]
@@ -222,17 +219,95 @@ def test_the_view_is_the_workspaces_block_and_rows(world):
         'validation', ['PRD#prd_alderbrook'])
 
 
-def test_a_workspaces_block_naming_a_pin_form_is_refused_by_name_never_read(world):
-    """No workspace block can name a card before 3h-S7 (its PUT waits in NOT_YET); one that does (as a migrated
-    deployment block would, if 3h-S7 forgot to lift this) is refused by name, never read from the deployment's pin
-    forms nor shown without its card."""
-    world.world.projects.update_item(Key={'pk': _pk(WS_A, P_A), 'sk': 'META'}, UpdateExpression='SET #v.form_id = :f',
-                                     ExpressionAttributeNames={'#v': 'validation'},
-                                     ExpressionAttributeValues={':f': 'pf_proto_1'})
-    with patch.object(routes.proto, 'read_pin_form', side_effect=AssertionError('pin form read')), \
-            pytest.raises(NotPerWorkspaceError):
-        routes._form(_block(world, WS_A, P_A), workspace=WorkspaceScope(WS_A))
-    assert _call(world, 'view')[0] == 500
+def _a_version_with_its_form(world: JobWorld) -> str:
+    """A's first prototype version naming its own pin form (``scoped_pin_form_id``, as a workspace save stores it),
+    and that form in A's forms partition; the deployment's formula's form of the same document id beside it, in the
+    deployment's partition, with other words. A's form id."""
+    scope = WorkspaceScope(WS_A)
+    form_id = prototype_pins.scoped_pin_form_id('proto_1', workspace=scope)
+    world.world.projects.put_item(Item={'pk': _pk(WS_A, P_A), 'sk': 'PROTOTYPE#proto_1', 'document_id': 'proto_1',
+                                        'document_type': 'prototype', 'created_at': '2026-11-28T10:00:00+00:00',
+                                        prototype_pins.PIN_FORM_FIELD: form_id})
+    for workspace, title in ((scope, 'A pins'), (None, 'deployment pins')):
+        world.world.aggregates.put_item(Item=prototype_pins.pin_form_item(
+            P_A, 'proto_1', title, '2026-11-28T10:00:00+00:00', workspace=workspace))
+    return form_id
+
+
+def test_a_members_card_is_saved_on_their_versions_own_form_in_their_workspace(world):
+    """3h-S7's card: A's tasks go on A's version's own form, in A's forms partition (its questions and open), the
+    block names that form, and the deployment's form of the same document id is left as it was (red with the
+    deployment's formula's id or partition)."""
+    form_id = _a_version_with_its_form(world)
+    deployment_key = {'pk': prototype_pins.pin_forms_pk(workspace=None),
+                      'sk': f"FORM#{prototype_pins.pin_form_id('proto_1')}"}
+    deployment_before = world.world.aggregates.get_item(Key=deployment_key)['Item']
+    status, answer = _call(world, 'card')
+    assert status == 200, answer
+    stored = world.world.aggregates.get_item(Key=routes.proto.form_key(form_id, workspace=WorkspaceScope(WS_A)))['Item']
+    assert stored.get(routes.proto.OPEN_FIELD) is True
+    assert 'Find the invoice' in str(stored)
+    assert _block(world, WS_A, P_A).get('form_id') == form_id
+    assert world.world.aggregates.get_item(Key=deployment_key)['Item'] == deployment_before
+    # The first save of a version-1 form keeps a snapshot of the revision it replaces, in A's partition too.
+    snapshot = routes.proto.revision_key(form_id, 1, workspace=WorkspaceScope(WS_A))
+    assert world.world.aggregates.get_item(Key=snapshot).get('Item') is not None
+    assert world.world.aggregates.get_item(
+        Key=routes.proto.revision_key(form_id, 1, workspace=None)).get('Item') is None
+
+
+def test_a_card_moved_to_a_newer_version_is_closed_on_the_form_it_leaves_in_the_workspace(world):
+    """The card moves to A's newer version: its own form gets it, the form it leaves (in A's partition) stops offering
+    it, and the deployment's form of the first version's id is left as it was."""
+    first = _a_version_with_its_form(world)
+    assert _call(world, 'card')[0] == 200
+    scope = WorkspaceScope(WS_A)
+    second = prototype_pins.scoped_pin_form_id('proto_2', workspace=scope)
+    world.world.projects.put_item(Item={'pk': _pk(WS_A, P_A), 'sk': 'PROTOTYPE#proto_2', 'document_id': 'proto_2',
+                                        'document_type': 'prototype', 'created_at': '2026-11-29T10:00:00+00:00',
+                                        prototype_pins.PIN_FORM_FIELD: second})
+    world.world.aggregates.put_item(Item=prototype_pins.pin_form_item(
+        P_A, 'proto_2', 'A pins v2', '2026-11-29T10:00:00+00:00', workspace=scope))
+    deployment_key = routes.proto.form_key(prototype_pins.pin_form_id('proto_1'), workspace=None)
+    deployment_before = world.world.aggregates.get_item(Key=deployment_key)['Item']
+    status, answer = _call(world, 'card', body={**CARD_BODY, 'prototype_document_id': 'proto_2',
+                                                'expected_revision': _block(world, WS_A, P_A)['revision']})
+    assert status == 200, answer
+    left = world.world.aggregates.get_item(Key=routes.proto.form_key(first, workspace=scope))['Item']
+    assert left.get(routes.proto.OPEN_FIELD) is False
+    assert world.world.aggregates.get_item(
+        Key=routes.proto.form_key(second, workspace=scope))['Item'].get(routes.proto.OPEN_FIELD) is True
+    assert world.world.aggregates.get_item(Key=deployment_key)['Item'] == deployment_before
+
+
+def test_a_workspace_version_without_its_own_form_is_refused_never_read_with_the_deployments_formula(world):
+    """A workspace version row naming no form of its own (a row no workspace save writes) is the 404 of no feedback
+    form, nothing written: never the deployment's formula's id, whose lookup routes testers to the deployment."""
+    world.world.projects.put_item(Item={'pk': _pk(WS_A, P_A), 'sk': 'PROTOTYPE#proto_1', 'document_id': 'proto_1',
+                                        'document_type': 'prototype', 'created_at': '2026-11-28T10:00:00+00:00'})
+    # A form at the deployment's formula's id in A's partition (as a copy of a deployment form would be): only the
+    # refusal stops the card being saved on it.
+    formula = prototype_pins.pin_form_id('proto_1')
+    world.world.aggregates.put_item(Item={
+        **prototype_pins.pin_form_item(P_A, 'proto_1', 'formula form', '2026-11-28T10:00:00+00:00', workspace=None),
+        **routes.proto.form_key(formula, workspace=WorkspaceScope(WS_A))})
+    before = world.all_rows()
+    status, answer = _call(world, 'card')
+    assert (status, answer.get('error')) == (404, 'This prototype has no feedback form: build a new version of it first')
+    assert world.all_rows() == before
+
+
+def test_a_members_view_reads_their_card_from_their_workspaces_form(world):
+    """After the save the view reads A's card back from A's form (never the deployment's of the same document), and
+    its real testers' answers in A's scope (its channel partition: this world's feedback table has no channel index,
+    so the read is stood in for and its scope checked)."""
+    form_id = _a_version_with_its_form(world)
+    assert _call(world, 'card')[0] == 200
+    with patch.object(routes.proto, 'real_rows', return_value=[]) as real_rows:
+        status, answer = _call(world, 'view')
+    assert status == 200, answer
+    assert 'Find the invoice' in str(answer)
+    assert (real_rows.call_args.args[1], real_rows.call_args.kwargs) == (form_id, {'workspace': WorkspaceScope(WS_A)})
 
 
 def test_criteria_are_extracted_from_the_workspaces_prd_and_saved_in_its_block(world):
@@ -323,12 +398,12 @@ def test_a_report_carries_the_callers_category_scope_in_the_workspace_and_is_sav
     assert rows_outside(world, WS_A)[1] == others[1]
 
 
-def test_the_testers_card_is_refused_in_a_workspace_by_name_and_nothing_is_written(world):
+def test_a_card_in_a_workspace_without_a_prototype_is_refused_and_nothing_is_written(world):
+    """A has no prototype (the deployment's and B's are never A's): the 400 of no prototype, nothing written (since
+    3h-S7's card the route runs in a workspace; it answered the 409 ``not_per_workspace_yet`` before)."""
     before = world.all_rows()
-    status, answer = world('PUT', f'/projects/{P_A}/validation/form', ED, ws=WS_A,
-                           body={'tasks': [{'text': 'Pay'}], 'open': True})
-    # (7.294.00: a route not per workspace yet answers its 409, naming its slice)
-    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
+    status, answer = _call(world, 'card')
+    assert (status, answer.get('error')) == (400, routes.NO_PROTOTYPE)
     assert world.all_rows() == before
 
 
