@@ -257,8 +257,7 @@
       "failed": "无法保存：{{reason}}。",
       "failedGeneric": "无法保存。请检查网络连接后重试。",
       "retry": "重试",
-      "placeholderRefused": "无法保存：已上线的表单不能按原样显示 {…} 占位符。请修正“问题”中列出的文本，或关闭后保存。",
-      "recallRefused": "无法保存：某个文本引用了在该位置无法显示的值。请在“问题”中修正。"
+      "placeholderRefused": "无法保存：已上线的表单不能按原样显示 {…} 占位符。请修正“问题”中列出的文本，或关闭后保存。"
     },
     "published": "已上线。从现在起，受访者将看到此版本。",
     "firstSave": "已保存。此表单处于关闭状态：在您发布之前，其链接会显示“反馈表单不可用。”",
@@ -2203,8 +2202,6 @@
     "questionItem": "Q{{number}} · {{headline}}",
     "nothing": "此处没有可插入的值",
     "nothingHint": "请添加隐藏字段，或在此文本之前添加评分题或单选题。",
-    "preview": "受访者看到：{{text}}",
-    "previewMissing": "没有值时：{{text}}",
-    "previewEmpty": "（无）"
+    "preview": "受访者看到：{{text}}"
   }
 }

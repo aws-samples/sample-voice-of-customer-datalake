@@ -257,8 +257,7 @@
       "failed": "Não foi possível salvar: {{reason}}.",
       "failedGeneric": "Não foi possível salvar. Verifique sua conexão e tente novamente.",
       "retry": "Tentar novamente",
-      "placeholderRefused": "Não foi possível guardar: um formulário ativo não pode mostrar um marcador {…} tal como está escrito. Corrija os textos indicados em Problemas ou guarde-o desativado.",
-      "recallRefused": "Não foi possível guardar: um texto mostra um valor que não pode mostrar nesse lugar. Corrija-o em Problemas."
+      "placeholderRefused": "Não foi possível guardar: um formulário ativo não pode mostrar um marcador {…} tal como está escrito. Corrija os textos indicados em Problemas ou guarde-o desativado."
     },
     "published": "Ativo. Os respondentes veem esta versão a partir de agora.",
     "firstSave": "Salvo. Este formulário está Desligado: o link mostra “Formulário de feedback indisponível.” até você publicá-lo.",
@@ -2203,8 +2202,6 @@
     "questionItem": "P{{number}} · {{headline}}",
     "nothing": "Nada para inserir aqui",
     "nothingHint": "Adicione um campo oculto, ou uma pergunta de pontuação ou de escolha única antes deste texto.",
-    "preview": "As pessoas veem: {{text}}",
-    "previewMissing": "Sem valor: {{text}}",
-    "previewEmpty": "(nada)"
+    "preview": "As pessoas veem: {{text}}"
   }
 }

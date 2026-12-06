@@ -257,8 +257,7 @@
       "failed": "Impossible d’enregistrer : {{reason}}.",
       "failedGeneric": "Impossible d’enregistrer. Vérifiez votre connexion et réessayez.",
       "retry": "Réessayer",
-      "placeholderRefused": "Enregistrement impossible : un formulaire en ligne ne peut pas afficher un espace réservé {…} tel quel. Corrigez les textes listés dans Problèmes, ou enregistrez-le désactivé.",
-      "recallRefused": "Enregistrement impossible : un texte rappelle une valeur qu’il ne peut pas afficher à cet endroit. Corrigez-le dans Problèmes."
+      "placeholderRefused": "Enregistrement impossible : un formulaire en ligne ne peut pas afficher un espace réservé {…} tel quel. Corrigez les textes listés dans Problèmes, ou enregistrez-le désactivé."
     },
     "published": "En ligne. Les répondants voient désormais cette version.",
     "firstSave": "Enregistré. Ce formulaire est désactivé : son lien affiche « Formulaire d'avis indisponible. » jusqu’à ce que vous le publiiez.",
@@ -2203,8 +2202,6 @@
     "questionItem": "Q{{number}} · {{headline}}",
     "nothing": "Rien à insérer ici",
     "nothingHint": "Ajoutez un champ masqué, ou une question de score ou à choix unique avant ce texte.",
-    "preview": "Les répondants voient : {{text}}",
-    "previewMissing": "Sans valeur : {{text}}",
-    "previewEmpty": "(rien)"
+    "preview": "Les répondants voient : {{text}}"
   }
 }

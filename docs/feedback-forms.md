@@ -279,7 +279,7 @@ and the widget.
 - **Results and exports** show a text with placeholders as `[id]` (a CSV header, a question's headline in Results,
   the item's text for the processor), never a respondent's value.
 - **The builder** offers "Insert a value" in each recall text (the hidden fields, then the earlier questions it may
-  recall) and previews the text with and without the value.
+  recall) and previews the text with the value.
 
 ### Languages
 

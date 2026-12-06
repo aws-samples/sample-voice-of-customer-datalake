@@ -257,8 +257,7 @@
       "failed": "Couldn't save: {{reason}}.",
       "failedGeneric": "Couldn't save. Check your connection and try again.",
       "retry": "Try again",
-      "placeholderRefused": "Couldn't save: a live form can't show a {…} placeholder as written. Fix the texts listed in Problems, or save it Off.",
-      "recallRefused": "Couldn't save: a text recalls a value it can't show where it stands. Fix it in Problems."
+      "placeholderRefused": "Couldn't save: a live form can't show a {…} placeholder as written. Fix the texts listed in Problems, or save it Off."
     },
     "published": "Live. Respondents see this version from now on.",
     "firstSave": "Saved. This form is Off: its link shows “Feedback form unavailable.” until you publish it.",
@@ -2203,8 +2202,6 @@
     "questionItem": "Q{{number}} · {{headline}}",
     "nothing": "Nothing to insert here",
     "nothingHint": "Add a hidden field, or a score or single-choice question before this text.",
-    "preview": "Respondents see: {{text}}",
-    "previewMissing": "Without a value: {{text}}",
-    "previewEmpty": "(nothing)"
+    "preview": "Respondents see: {{text}}"
   }
 }
