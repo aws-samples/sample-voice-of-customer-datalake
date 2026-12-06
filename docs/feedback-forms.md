@@ -262,21 +262,20 @@ and the widget.
   them all. An answer counts only when its question is on the respondent's path.
 - **A missing value** (no hidden value from the link, a question skipped or not shown) renders the fallback, or
   nothing: the widget then tidies the text around the gap (no doubled space, no space or comma left before `?`, `!`,
-  `.`, no empty brackets, no separator at either end), so "How was {{event}}?" reads "How was?" and "Thanks,
-  {{name}}!" reads "Thanks!".
+  `.`, no empty brackets, no separator at either end; gaps side by side or split only by a separator are one gap), so
+  "How was {{event}}?" reads "How was?", "Thanks, {{name}}!" reads "Thanks!" and "Thanks {{name}}, {{company}}!"
+  reads "Thanks!".
 - **Safe.** Values go in as text, never as markup, and an id is looked up only among the form's own fields (`{{constructor}}`
   is an unknown id: nothing). `__proto__`, `constructor` and `prototype` stay reserved for hidden fields.
-- **A save refuses** (`400`, with `where`, `placeholder` and `id`) a recall text whose placeholder names no hidden
-  field and no question (`recall_unknown`), a question at or after the text (`recall_not_before`), or a question whose
-  answer is never recalled (`recall_type`). A form saved before 7.08.00 whose text happens to hold `{{…}}` still reads
-  and is served (the widget shows an unknown placeholder as nothing); its next save that changes its definition asks
-  for a fix, the 7.04.00 reserved-name precedent.
-- **Publishing.** A write that leaves a form live (a `PUT` or `POST` with `enabled: true`, or any save of a live form)
-  answers **`409` `unresolved_placeholder`** `{texts: [{where, placeholder}]}` (at most 20) when any text respondents
-  can be shown holds a `{{…}}` they would see as written: one recall cannot fill there, or any placeholder where recall
-  never works. Turning a form Off always works. So a live form saved before 7.08.00 with such a text keeps serving
-  but cannot be re-enabled, or saved live, until it is fixed. The builder's Problems list shows the same texts and
-  Publish waits for them.
+- **Publishing is the one rule** (a draft's save is never refused for a placeholder, so it keeps one while it is
+  fixed). A write that leaves a form live (a `PUT` or `POST` with `enabled: true`, or any save of a live form) answers
+  **`409` `unresolved_placeholder`** `{texts: [{where, placeholder}]}` (at most 20) when any text respondents can be
+  shown holds a `{{…}}` they would see as written: a recall text's placeholder that names no hidden field and no
+  question, a question at or after the text, or a question whose answer is never recalled; or any placeholder where
+  recall never works. Turning a form Off always works. So a live form saved before 7.08.00 with such a text keeps
+  serving (the widget shows an unknown placeholder as nothing) but cannot be re-enabled, or saved live, until it is
+  fixed. The builder's Problems list shows the same texts and Publish (and Update live form) waits for them; Save
+  never does.
 - **Results and exports** show a text with placeholders as `[id]` (a CSV header, a question's headline in Results,
   the item's text for the processor), never a respondent's value.
 - **The builder** offers "Insert a value" in each recall text (the hidden fields, then the earlier questions it may
