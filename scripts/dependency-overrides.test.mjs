@@ -6,7 +6,9 @@
  *   except the one copy bundled inside aws-cdk-lib, which npm cannot override;
  * - every glob that resolves to minimatch 11 is glob 14 or newer (glob 10 on minimatch 11 silently
  *   matches nothing);
- * - quick-temp is still the release whose `rimraf.sync` call the rimraf 6 override was checked against.
+ * - quick-temp is still the release whose `rimraf.sync` call the rimraf 6 override was checked against;
+ * - broccoli-plugin gets rimraf 6 too (rimraf 3 pulls glob 7, GHSA-c6wh-w8c3-cv3g), and i18next-parser
+ *   resolves the app's i18next 26 instead of its own 24 (GHSA-6jcc-5g8w-32mx; CHANGELOG 7.05.03).
  *
  * A failure here means an install changed what the overrides cover: re-audit before relaxing the test.
  */
@@ -30,6 +32,8 @@ const LOCKFILES = [
 const BUNDLED_EXCEPTION = 'node_modules/aws-cdk-lib/node_modules/minimatch';
 /** quick-temp releases whose rimraf use (`rimraf.sync(path)`) works on rimraf 6. */
 const AUDITED_QUICK_TEMP = new Set(['0.1.9']);
+/** broccoli-plugin releases whose rimraf use (`rimraf.sync(path)` in dist/read_compat.js) works on rimraf 6. */
+const AUDITED_BROCCOLI_PLUGIN = new Set(['4.0.7']);
 
 /** @param {string} file @returns {Record<string, {version?: string, inBundle?: boolean}>} */
 function packagesOf(file) {
@@ -112,6 +116,25 @@ test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6
     const rimraf = resolveFrom(packages, path, 'rimraf');
     assert.ok(rimraf, `${path} resolves no rimraf`);
     assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
+  }
+});
+
+test('voc-datalake/frontend: broccoli-plugin is the audited release and gets rimraf 6', () => {
+  const packages = packagesOf('voc-datalake/frontend/package-lock.json');
+  for (const [path, entry] of installsOf(packages, 'broccoli-plugin')) {
+    assert.ok(AUDITED_BROCCOLI_PLUGIN.has(entry.version), `${path}@${entry.version} is not an audited broccoli-plugin release`);
+    const rimraf = resolveFrom(packages, path, 'rimraf');
+    assert.ok(rimraf, `${path} resolves no rimraf`);
+    assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
+  }
+});
+
+test('voc-datalake/frontend: i18next-parser resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
+  const packages = packagesOf('voc-datalake/frontend/package-lock.json');
+  for (const [path] of installsOf(packages, 'i18next-parser')) {
+    const i18next = resolveFrom(packages, path, 'i18next');
+    assert.equal(i18next, 'node_modules/i18next', `${path} resolves its own ${i18next}`);
+    assert.ok(compareVersions(packages[i18next].version, '26.3.4') >= 0, `${i18next}@${packages[i18next].version}`);
   }
 });
 
