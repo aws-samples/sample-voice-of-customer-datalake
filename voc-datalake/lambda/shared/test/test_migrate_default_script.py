@@ -632,7 +632,7 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     from shared import project_request_scope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting'}
+        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
     # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
     # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
     # skipping job's runs have a reader. The slice that gives them one removes the entry.
@@ -645,10 +645,6 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     # 6: a scheduled ingestor run (no execution id) writes no run row: the ingestor returns before it records one.
     ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
     assert 'if not self.aggregates_table or not self.execution_id:\n            return' in ingestor
-    # 6: the import ingestor leaves each file where it was put: nothing tells a waiting file from an ingested one.
-    importer = (repo_root() / 'plugins' / 's3_import' / 'ingestor' / 'handler.py').read_text('utf-8')
-    assert 'delete_object' not in importer
-    assert 'copy_object' not in importer
     # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
     # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
@@ -1077,7 +1073,7 @@ def _user(sub: str, *, enabled: bool = True) -> dict[str, Any]:
 
 #: The only methods of the other clients the dry run may call: reads.
 READ_CALLS = {'get_paginator', 'get_queue_attributes', 'get_function_configuration', 'get_caller_identity',
-              'list_object_versions', 'list_executions', 'describe_rule', 'get_schedule',
+              'list_object_versions', 'list_objects_v2', 'list_executions', 'describe_rule', 'get_schedule',
               'list_schedules', 'list_users_in_group', 'list_users', 'get_metric_statistics'}
 
 
@@ -1369,13 +1365,18 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
     for table, item in rows:
         tables.Table(table).put_item(Item=item)
     deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
+    # A file at the import bucket's root with no import record: waiting.
+    listing = deployment.client('s3').list_objects_v2
+    listing.return_value = {'Contents': [{'Key': 'reviews.csv', 'LastModified': fresh}], 'IsTruncated': False}
     core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
     resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack', 'b-VocApiStack')
                  for summary in deployment._pages(name)[0]['StackResourceSummaries']]
     readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
     assert readers.work(10, script.quiet.WORK) == {
         'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
-        'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3}  # one running execution of each machine
+        'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3,  # one running execution of each machine
+        'import_files': 1}
+    assert listing.call_args.kwargs['Bucket'] == script.bucket_names(resources)['import']
 
 
 def test_the_slug_and_its_workspace_are_read_from_voc_workspaces(script, deployment):

@@ -12,10 +12,12 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
+from shared.import_runs import IMPORT_COMPLETED
+from shared.import_runs import LIST_PK as IMPORT_RUN_PK  # the deployment's import-history summaries
 from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
 
 #: A page of a Query, a Scan or a listing, and the error past a cap (the caller's check refuses, never a part count).
@@ -73,7 +75,7 @@ PLAN_PK: Final = 'PLAN#'
 PLAN_LIVE: Final = ('approved', 'running')
 #: The kinds of work, in the report's order.
 WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
-               'reprocess', 'runs', 'executions')
+               'reprocess', 'runs', 'executions', 'import_files')
 
 
 def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
@@ -426,7 +428,7 @@ RAW_PREFIXES: Final[Mapping[str, str]] = {
     'ws/': WORKSPACES,
 }
 #: The import bucket: ``processed/`` moves, ``ws/`` is the workspaces'; any other top-level folder is a source's
-#: (``<source>/<file>``), kept where it is (its waiting files are quiescence's, declared).
+#: (``<source>/<file>``), kept where it is (its waiting files are quiescence's: ``import_files_waiting``).
 IMPORT_PREFIXES: Final[Mapping[str, str]] = {'processed/': MOVES, 'ws/': WORKSPACES}
 IMPORT_SOURCE: Final = 'source folders'
 #: Every top-level prefix the code does not list, counted together: a folder's name may be an id, an account or a
@@ -560,3 +562,112 @@ def prefixes_verdict(counts: Mapping[str, PrefixCount]) -> tuple[bool, str]:
     parts = ([f'objects under prefixes the design does not place: {", ".join(unplaced)}'] if unplaced else [])
     parts += [f'objects of a family with no workspace form yet: {", ".join(blocked)}'] if blocked else []
     return False, '; '.join(parts)
+
+
+# ── The import bucket's waiting files (precondition 6) ───────────────────────
+
+#: The suffixes the import bucket's trigger watches (plugins/s3_import/manifest.json ``s3Trigger.suffixes``): only
+#: such a file is ever ingested, so only such a file can be waiting.
+IMPORT_SUFFIXES: Final = ('.csv', '.json', '.jsonl')
+#: The S3 import's ``method`` in its import-history summaries (shared/import_runs.py ``METHODS``).
+S3_IMPORT_METHOD: Final = 's3'
+#: The import bucket's archive and its workspaces' folder (``IMPORT_PREFIXES``).
+ARCHIVE_PREFIX: Final = 'processed/'
+WORKSPACES_PREFIX: Final = 'ws/'
+#: How long after a file was put its import may still be under way: the S3 notification invokes the ingestor
+#: asynchronously with Lambda's defaults (two retries, an event kept six hours, the most Lambda allows), and an hour's
+#: margin for the last run itself. ``processed/`` holds the operator's copies of files already imported, so past this
+#: window no import of one can still run, and an old archive copy is not waiting.
+IMPORT_RETRY_WINDOW: Final = timedelta(hours=7)
+
+
+def import_files_waiting(s3: Any, bucket: str, aggregates: Any, max_pages: int, now: datetime) -> int:
+    """The files waiting in the import bucket: each current object the trigger watches (``IMPORT_SUFFIXES``) unless the
+    newest deployment S3 import run of its key (``_imports_started``) started at or after its last change and completed
+    with no error. Read at the bucket's root, in its source folders, at ``ws/``'s own level (``ws/<file>``: the
+    deployment-wide run reads it, handler.py ``_staged_key``; a workspace's ``ws/{ws}/…`` is its own runs'), and in
+    ``processed/`` when it changed within ``IMPORT_RETRY_WINDOW`` of ``now``: the trigger watches suffixes only, so a
+    file put there is imported too, and its run or Lambda's async retry of it may still be under way; an older
+    archived file's import has ended (and its record may have expired).
+
+    The trigger leaves an ingested file where it was put, and the S3 import writes one history summary per file it
+    reads, at the file's end, whatever the outcome (plugins/s3_import/ingestor/handler.py ``_record_file_run``). A file
+    being read for the first time since its last change, one whose run was killed before its record (a timeout), one
+    whose run did not complete or recorded an error (``failed``, ``partial``, or ``completed`` after a raise that
+    followed a full batch: its retry pending), and one whose record an earlier release's 90-day ttl expired all read
+    as waiting: never a pass on a file not known ingested, but for the four gaps docs/multi-workspace.md names ("How
+    M1 tells one waiting": an overwrite overlapping a run, a delete during one, a mixed event, a re-read of a version
+    already taken), which M3's freeze settles. Counts only. The operator's remedies are there too."""
+    recent = now - IMPORT_RETRY_WINDOW
+    watched = [(key, changed) for key, changed in _source_files(s3, bucket, max_pages)
+               if key.endswith(IMPORT_SUFFIXES) and (not key.startswith(ARCHIVE_PREFIX) or changed >= recent)]
+    if not watched:
+        return 0
+    taken = _imports_started(aggregates, bucket, max_pages, since=min(changed for _key, changed in watched))
+    return sum(1 for key, changed in watched if not (key in taken and taken[key] >= changed))
+
+
+def _imports_started(aggregates: Any, bucket: str, max_pages: int, *, since: datetime) -> dict[str, datetime]:
+    """Each import-bucket key whose newest deployment S3 import run since ``since`` (a summary's ``sk`` starts with its
+    ``started_at``, UTC: an older run covers no listed file) completed with no error, and that run's start.
+
+    The newest run decides: the import writes its record in a ``finally``, so a run that raised (its retry still
+    pending) or stopped recorded one too, and one that raised right after a full batch counts no failed row
+    (``completed``, with its error); a later such run of a key an earlier run took leaves it untaken. Of two runs
+    started at once, the one that did not complete cleanly decides. A legacy row past its ``ttl`` and not yet deleted
+    still marks a real run, so this reading keeps it (unlike import_runs.py's own reads)."""
+    from boto3.dynamodb.conditions import Attr, Key
+
+    reading = {'KeyConditionExpression': Key('pk').eq(IMPORT_RUN_PK) & Key('sk').gte(since.astimezone(UTC).isoformat()),
+               'FilterExpression': Attr('method').eq(S3_IMPORT_METHOD),
+               'ProjectionExpression': 'raw_s3_key, started_at, #status, error_count',
+               'ExpressionAttributeNames': {'#status': 'status'}}
+    location = f's3://{bucket}/'
+    newest: dict[str, tuple[datetime, bool]] = {}
+    for row in query_items(aggregates, reading, max_pages, 'the import runs'):
+        uri, started = str(row.get('raw_s3_key') or ''), _parsed(row.get('started_at'))
+        if not uri.startswith(location) or started is None:
+            continue
+        key, clean = uri[len(location):], row.get('status') == IMPORT_COMPLETED and row.get('error_count') == 0
+        if key not in newest or (started, not clean) > (newest[key][0], not newest[key][1]):
+            newest[key] = (started, clean)
+    return {key: started for key, (started, clean) in newest.items() if clean}
+
+
+def _parsed(value: object) -> datetime | None:
+    """A zoned ISO time, or None (a naive one cannot be held to S3's ``LastModified``: it reads as no record)."""
+    try:
+        parsed = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def _source_files(s3: Any, bucket: str, max_pages: int) -> list[tuple[str, datetime]]:
+    """The current objects the deployment-wide run may read, each with its last change: at the import bucket's root,
+    in every top-level folder (``processed/`` too) but ``ws/``, and at ``ws/``'s own level."""
+    contents, folders = _objects(s3, bucket, '', max_pages, delimited=True)
+    for folder in folders:
+        # A workspace's folders are never listed whole: only ``ws/``'s own level.
+        contents += _objects(s3, bucket, folder, max_pages, delimited=folder == WORKSPACES_PREFIX)[0]
+    return [(str(entry['Key']), entry['LastModified']) for entry in contents]
+
+
+def _objects(s3: Any, bucket: str, prefix: str, max_pages: int, *,
+             delimited: bool) -> tuple[list[Mapping[str, Any]], list[str]]:
+    """A listing's objects and its folders over its pages (``delimited``: one level only), at most ``max_pages`` (past
+    them: CapReached)."""
+    contents: list[Mapping[str, Any]] = []
+    folders: list[str] = []
+    token = None
+    for _ in range(max_pages):
+        more = {'ContinuationToken': token} if token else {}
+        if delimited:
+            more['Delimiter'] = '/'
+        response = s3.list_objects_v2(Bucket=bucket, Prefix=prefix, MaxKeys=PAGE, **more)
+        contents += response.get('Contents', [])
+        folders += [str(entry['Prefix']) for entry in response.get('CommonPrefixes', [])]
+        if response.get('IsTruncated') is not True:  # S3 answers a bool: anything else is no further page
+            return contents, folders
+        token = response.get('NextContinuationToken')
+    raise CapReached(f'more than {max_pages} pages of the import files')

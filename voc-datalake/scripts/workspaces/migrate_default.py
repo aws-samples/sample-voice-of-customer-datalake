@@ -143,9 +143,6 @@ DECLARED: Final = (
     (6, 'scheduled_job_runs', ('a scheduled job already running (the retention window, Radar, the memory and briefing '
                                'workers, the heartbeat, the rollups) writes no row saying so, and M3\'s skips (since '
                                '7.373.00) count a skipping schedule as quiet: each needs a reader before M3')),
-    (6, 'import_files_waiting', ("the import bucket's trigger watches suffixes and an ingested file stays where it "
-                                 'was put, so a file waiting cannot be told from one ingested: the import records '
-                                 'what it took first')),
 )
 #: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
 #: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).
@@ -890,7 +887,9 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
             'erasures': lambda: quiet.erasures_live(aggregates, pages, now()),
             'reprocess': lambda: quiet.reprocess_held(aggregates),
             'runs': lambda: quiet.runs_running(aggregates, pages),
-            'executions': lambda: quiet.executions_running(aws.client('stepfunctions'), resources, pages, prefix)}
+            'executions': lambda: quiet.executions_running(aws.client('stepfunctions'), resources, pages, prefix),
+            'import_files': lambda: quiet.import_files_waiting(aws.client('s3'), buckets['import'], aggregates, pages,
+                                                               now())}
         return work_counts({kind: reads[kind] for kind in kinds})
 
     return Readers(

@@ -25518,6 +25518,113 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.377.00",
+      "aliases": [
+        "7.377.0"
+      ],
+      "title": "3h-M1's last read of quiescence: a file waiting in the import bucket (item 7 of the pre-flip list).",
+      "source": {
+        "changelog": "7.377.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_with_no_import_record_is_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c97c2ba5364082cff38343dd7654595545907d9f12b92f397826020ca8b4223e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_imported_after_its_last_change_is_not_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c97c2ba5364082cff38343dd7654595545907d9f12b92f397826020ca8b4223e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_put_again_after_its_import_is_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c97c2ba5364082cff38343dd7654595545907d9f12b92f397826020ca8b4223e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_only_the_deployments_s3_import_records_count[csv-IMPORT_RUN]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c97c2ba5364082cff38343dd7654595545907d9f12b92f397826020ca8b4223e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_run_that_did_not_complete_leaves_the_file_waiting[failed]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad59bc7f742fce963e2a569e5ba7f505c01bad5c59f889a19af61bbae7c72332",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_run_started_at_the_files_last_change_took_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "117edaefb6a2321d5bf8601dcb5a2c2e78b7b4fdaa6c0170e0499b1964ae1693",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_file_put_into_the_archive_within_the_triggers_retry_window_is_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fdbf58cf5d121eeea700c7a8f5a602a4fb7a3cec999d363d8a5563e5b7431ae4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_completed_run_that_recorded_an_error_leaves_the_file_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7750672caa7ffe5e2fa27d3e6eda35c52a66354253ee09c28ba7653b453fb022",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_import_waiting.py::test_a_newer_run_that_failed_leaves_a_file_an_earlier_run_took_waiting",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bdc36e9e8eaa1519ea4f0ad2836715147896439a56ed9dbe71b47a8eaa7eead5",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

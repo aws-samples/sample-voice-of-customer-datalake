@@ -18,6 +18,82 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.377.00] - 2026-12-06
+
+3h-M1's last read of quiescence: a file waiting in the import bucket (item 7 of the pre-flip list). No behaviour
+change in the product: only the operator's dry run changes, and nothing deployed changes.
+
+### Added
+
+- **M1 tells a waiting import file from an ingested one** (`scripts/workspaces/migration_quiet.py`
+  `import_files_waiting`, a new kind of work, `import_files`, precondition 6). The bucket's trigger leaves an ingested
+  file where it was put, and the S3 import writes one import-history summary per file it reads, at the file's end
+  (shared/import_runs.py: `IMPORT_RUN`, `method` `s3`, `raw_s3_key` its `s3://` key).
+  - A current object whose key ends in one of the trigger's suffixes (`.csv`, `.json`, `.jsonl`:
+    plugins/s3_import/manifest.json) is waiting, unless the newest deployment S3 import run of its key started at or
+    after its `LastModified` and recorded `completed` with no error. That holds at the bucket's root, in its source
+    folders and at `ws/`'s own level (`ws/<file>`, which the deployment-wide run reads; a workspace's `ws/{ws}/…` is
+    never listed).
+  - **`processed/` too, within the retry window:** the trigger watches suffixes only, so a file put into the archive
+    is imported as well, and its run, or Lambda's async retry of it, may still be under way. An archived file that
+    changed within `IMPORT_RETRY_WINDOW` (7 h: Lambda keeps an asynchronous event at most 6 h, with two retries) is
+    held to the same rule. `processed/` holds the operator's copies of files already imported, so an older one's
+    import cannot still run, and its record may have expired: the archive never refuses for good.
+  - A file the trigger never watches is never waiting, since it is never ingested. A manual import's record, or a
+    workspace's, never covers a deployment file.
+  - **Fail-closed:** the import writes its record in a `finally`, whatever the outcome. So these all read as waiting:
+    a file being read for the first time since its last change; one whose run was killed before its record (a
+    timeout); one whose run did not complete or recorded an error (`failed`, `partial`, or `completed` after a raise
+    that followed a full batch, such as a CSV field past the csv module's limit: its retry is pending); and one whose
+    record an earlier release's 90-day ttl expired. So does a record whose start is not a zoned time.
+  - **Written down, four gaps it cannot see** (M3's freeze of Lambda's asynchronous queue settles them): a direct
+    overwrite of a key that began before an earlier run of it started (`LastModified` is when an upload begins),
+    until the new version's own run records; a file deleted while its run still sends rows; an event whose workspace
+    record raised after its deployment record completed (S3 sends one record per notification, so it is
+    theoretical); and a second run re-reading a version an earlier clean run took (an at-least-once duplicate
+    delivery, or a retry after a clean record), whose rows are duplicates the processor skips.
+  - **The remedies** (docs/multi-workspace.md, "How M1 tells one waiting") keep each file's source label, on which
+    the duplicate check keys. A file not known ingested is imported again at its own key: a reprocess for a
+    `<source>/<file>` or `processed/<source>/<file>`, else a put at the same key. A file whose rows fail again is
+    renamed out of the watched suffixes (`<file>.held`): kept as the staged files are (90 days), not deleted. After a
+    failed run, the operator waits out the retry window before a reprocess. Only a file known ingested is deleted.
+    Never a move or copy to another folder: its rows would come back as new feedback. Counts only, no key named.
+  - The listing and the record Query are bounded by `--max-pages` (past them the kind reads "not read" and refuses).
+    A listing page whose `IsTruncated` is not `true` is the last one. The records are read only when a watched file is
+    listed, and only from the oldest listed file's `LastModified` on (a summary's `sk` starts with its `started_at`).
+- `import_files_waiting` leaves M1's `DECLARED`: M1 refuses on what it reads, not on a declared gap.
+
+### Tests
+
+- `lambda/shared/test/test_migration_import_waiting.py` (new, 37 cases, moto for the records). Every case was red
+  before the reading existed, and the boundary case was red with `>` for `>=`. The cases cover:
+  - no record, a record after the last change, one at it, a re-upload after the import, and a `failed` or `partial`
+    run;
+  - the newest run of a key deciding (a newer failed run reopens a file an earlier one took; of two at once the
+    unclean one), and a completed run with an error leaving the file waiting;
+  - the one-level listings of the root and `ws/` over several pages;
+  - every watched suffix, the root and nested folders, and the unwatched ones;
+  - a workspace's folders never listed whole, and `ws/<file>` read;
+  - an archived file within the retry window waiting until its completed record, one past it not, and the window
+    longer than Lambda's event age;
+  - manual and workspace records, another bucket's key and unzoned starts not counting;
+  - pages and folders adding up, the listing's and the records' caps, no records read with no watched file, and
+    the records bounded by the oldest file;
+  - the work verdict, and the names held to the manifest and import_runs.py.
+- `test_migrate_default_script.py`: the declared-blocker test loses its entry and the importer's two lines. The
+  wiring test's work now holds `import_files: 1` for one waiting file, read from the stack's import bucket, and
+  `list_objects_v2` is among the read-only calls.
+
+### Tenet check
+
+- **Tenet 6, say what you know:** advanced. M1 refused on a declared gap; it now reads the bucket and the records, and
+  refuses only on a file it cannot show ingested.
+- **D1:** nothing is deleted or written; the dry run reads.
+- **D5:** no key is printed or stored, only the count.
+- **Tenet 7:** a bounded listing and one bounded Query, run by an operator before the migration.
+- **What it is not:** no change to the import ingestor, its role (read-only on the bucket, IAM-13), a route, a Lambda or
+  a stored row.
+
 ## [7.376.00] - 2026-12-06
 
 3h-M2's memory and conversations copies (7.368.00, 7.369.00): the follow-ups train 9's carry deferred. No behaviour

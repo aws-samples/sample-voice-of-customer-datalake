@@ -1809,7 +1809,7 @@ S12a, 7 and 8 declared; the rest of M1 refusing as not checked until M1b), and M
 counts (every row placed in its family, a row no form claims refused; precondition 2's blockers named), and M1b-2
 (7.306.00), the rest of quiescence with the bounded `--wait`, the schedules and the S3 prefixes
 (`scripts/workspaces/migration_quiet.py`; a scheduled ingestor run and a waiting import file declared, as nothing
-records them yet), and M1b-3 (7.307.00), M1's last part: the members to be, the tokens and grants, the review links
+records them yet; the waiting import file is read since 7.377.00), and M1b-3 (7.307.00), M1's last part: the members to be, the tokens and grants, the review links
 and forms, the webhook senders, the freeze's lower bound and the public senders against it
 (`scripts/workspaces/migration_people.py`; [how M1 reads them](#the-members)), so M1 refuses only on what it checks
 or declares, and M1b-4 (7.314.00), the families after V1 and company context's part 1 (the room votes not copied,
@@ -2268,8 +2268,52 @@ project's partition, moves with the projects.
 | `memory-imports/` | `ws/{d}/memory-imports/` | 7.15.00 (a page import's original) |
 | the import bucket's `processed/` | `ws/{d}/processed/` | 7.86.00 |
 
-Quiescence leaves no file waiting in the import bucket's source folders. Not moved here: the engineering agents'
-objects (3g3-c). **How M1 counts them (built, M1b-2, 7.306.00):** per top-level prefix of the raw data and the import
+Quiescence leaves no file waiting in the import bucket (its root, its source folders, `ws/<file>`, and `processed/`
+within the trigger's retry window).
+
+**How M1 tells one waiting (7.377.00, `migration_quiet.py` `import_files_waiting`, the work kind `import_files`):** the
+trigger leaves an ingested file where it was put, and the S3 import writes one import-history summary per file it
+reads, at the file's end, whatever the outcome (`IMPORT_RUN`, `method` `s3`, `raw_s3_key` its `s3://` key).
+- A current object whose key ends in one of the trigger's suffixes (`.csv`, `.json`, `.jsonl`) is waiting unless the
+  newest deployment S3 import run of its key started at or after its `LastModified` and recorded `completed` with no
+  error.
+  That holds at the bucket's root, in its source folders and at `ws/`'s own level; a workspace's `ws/{ws}/…` is never
+  listed.
+- In `processed/` the same rule holds for a file that changed within the trigger's retry window (7 h). The trigger
+  watches suffixes only, so an archived file is imported too; an older one's import has ended.
+- A file being read for the first time since its last change, one whose run was killed before its record, or one
+  whose run did not complete or recorded an error (`failed`, `partial`, or `completed` after a raise that followed a
+  full batch: its retry may be pending), and one whose record an earlier release's 90-day ttl expired all read as
+  waiting: never a pass on a file not known ingested.
+- **The remedies**, each keeping the file's source label (the duplicate check keys on it, `S3 - <folder>`):
+  - A file not known ingested is imported again at its own key: a `<source>/<file>` or `processed/<source>/<file>` by
+    a reprocess (`POST /s3-import/reprocess`), any other by putting it again at the same key (a copy onto itself with
+    its metadata replaced, `aws s3 cp s3://<bucket>/<key> s3://<bucket>/<key> --metadata-directive REPLACE`), which
+    the trigger reads under the same label. Stored rows are skipped; a run that completes with no error writes the
+    record. After a failed run, wait out the retry window (7 h) first: a retry still queued would import it again.
+  - A file whose rows fail again, or one refused whole (empty, over 50 MB, a CSV with no headers or no text column,
+    invalid JSON), is renamed out of the trigger's suffixes (`<file>.held`): no longer watched, and kept as the
+    staged files are (the bucket's lifecycle expires every staged object after 90 days), until it is fixed.
+  - Only a file known ingested is deleted: by `DELETE /s3-import/file/{key}` for a `<source>/<file>`, else directly in
+    the versioned bucket.
+  - Never a move or a copy to another folder (`processed/` included): the trigger reads it under that folder's label,
+    and every row already stored comes back as new feedback.
+  - `--wait` samples again.
+- Counts only, no key named.
+- Four gaps it cannot see, settled by M3's freeze of Lambda's asynchronous queue:
+  - A direct overwrite of a key that began before an earlier run of that key started (S3's `LastModified` is when an
+    upload begins, in whole seconds) is covered by that run's record until its own run records (the newest run of a
+    key decides, so a failed one reopens it). The API refuses overwrites; a direct write, such as the remedy's put at
+    the same key, does not.
+  - A file deleted while its run still sends rows is no longer listed.
+  - An event whose workspace record raised after its deployment record completed. S3 sends one record per
+    notification, so it is theoretical.
+  - A second run re-reading a version an earlier clean run took (an at-least-once duplicate delivery, or a retry
+    after a clean record): the earlier record still covers it while it runs. The version is known ingested, and its
+    rows are duplicates the processor skips.
+
+Not moved here: the engineering agents' objects (3g3-c). **How M1 counts them (built, M1b-2, 7.306.00):** per top-level
+prefix of the raw data and the import
 buckets, current versions, noncurrent ones and delete markers, the raw bucket's prefixes held to
 `lib/stacks/core-buckets.ts`'s list; two it holds that this table does not: `scratch/` (the workflows' claim-checks,
 which expire: not copied, counted) and `company-context/` (unplaced, so M1 refuses on its objects until this table
@@ -2683,11 +2727,11 @@ one filtered Scan, and the running executions of the document, research and agen
 execution's input names its workspace, and reading it reads its content); the queues with them. `--wait` (at most an
 hour) samples again every 30 seconds until quiet: the queues each time, a kind of work that read zero only once more
 before quiet is judged, so quiet always rests on one whole, fresh reading (and a wait that runs out reads every
-kind once more, then the queues, for the report). **Three it cannot read, declared and
-refusing:** a scheduled ingestor run writes no run row (only a run started with an execution id records one); a
-scheduled job already running (the retention window among them) writes none either, which is safe only while every
-schedule that is on refuses; and the import leaves each file where it was put, so a waiting file cannot be told from
-an ingested one. Each needs its writer to record it first. The deployment has no export or import-job lock to read;
+kind once more, then the queues, for the report). The files waiting in the import bucket are a kind of work too
+(`import_files`, since 7.377.00: [how M1 tells one waiting](#what-moves-the-s3-prefixes)). **Two it cannot read,
+declared and refusing:** a scheduled ingestor run writes no run row (only a run started with an execution id records
+one); and a scheduled job already running (the retention window among them) writes none either, which is safe only
+while every schedule that is on refuses. Each needs its writer to record it first. The deployment has no export or import-job lock to read;
 a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**
