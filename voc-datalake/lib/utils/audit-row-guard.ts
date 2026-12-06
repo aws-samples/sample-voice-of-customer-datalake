@@ -55,7 +55,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
 import { WORKSPACE_ID_PATTERN } from '../stacks/core-buckets';
-import { WORKSPACE_RESOLUTION_POLICY_ID } from './workspace-resolution-grants';
+import { PIN_FORM_LOOKUP_POLICY_ID, WORKSPACE_RESOLUTION_POLICY_ID } from './workspace-resolution-grants';
 
 /** The partition-key pattern of every deployment-wide audit row. */
 const AUDIT_PARTITION_PATTERN = 'AUDIT#*';
@@ -156,6 +156,10 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // (a workspace form's FORM# lookup row, and its form_deleted audit row before the delete), so the role is named a
   // writer of AUDIT#WS#* itself (lib/stacks/api-engagement-lambdas.ts).
   { table: 'workspacesTable', rolePathSuffix: '/FeedbackFormLambdaRole', partitionKey: 'AUDIT#WS#*' },
+  // The projects API's pin form lookup policy (3h-S7, lib/stacks/api-projects-lambda.ts): it puts only `FORM#pf_…`
+  // rows, but the role also holds the resolution policy's AUDIT#WS#* put, which a non-writer's put Deny here would
+  // cancel. So it is named a writer of that partition: it carries the change and other-partition Denies only.
+  { table: 'workspacesTable', rolePathSuffix: `/${PIN_FORM_LOOKUP_POLICY_ID}`, partitionKey: 'AUDIT#WS#*' },
   // A workspace's hard delete (lib/stacks/workspace-delete-worker.ts): one tombstone per deleted item and memory
   // (AUDIT#tombstone#<source>, AUDIT#tombstone#memory: a conditional put of a new key, shared/ws_repo.py
   // WorkspaceTombstones), and the platform's completed row (AUDIT#workspace-deletes).

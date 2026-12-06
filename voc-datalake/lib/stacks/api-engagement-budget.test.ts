@@ -1,6 +1,6 @@
 /**
  * VocApiStack's resource count with the engagement API (5.33.00), in the shapes that matter for
- * the 425 gate in api-stack-snapstart.test.ts (human-owned, never raised): every plugin on, with
+ * the gate in api-stack-snapstart.test.ts (human-owned: 425, raised by the owner to 426 in 7.360.00): every plugin on, with
  * and without `-c emailFrom`. The engagement release planned ≤ 20 new resources and held the
  * all-plugins synth at ≤ 420, leaving the gate's last five for whatever came next.
  *
@@ -91,6 +91,10 @@
  * 7.65.00 (bring your own model, `-c customModels`) spends none, with the flag or without: a custom model's exact
  * ARNs join the stack's shared Claude policies (lib/utils/claude-model-grant.ts) and its routes are the existing
  * `/settings/model` ones; the ceiling and the gate stay 425.
+ *
+ * 7.360.00 spends 1 without giving one back, by the owner's decision on 7.355.00's Open (option 1: the stack's last
+ * resource of headroom over the inline policy's size): the projects API's PinFormLookupPolicy, a managed policy. The
+ * performance-tier synth goes 425 → 426: the ceiling is 426, and the gate moves with it (headroom 75 → 74).
  */
 import { describe, expect, it } from 'vitest';
 
@@ -105,9 +109,10 @@ import { SNAPSTART_CONTEXT_KEY } from '../utils/snapstart';
  * (6.09.00): 409; + 3 for the members routes' methods on `/me/{proxy+}` (6.10.00): 412; + 1 for the workspace-resolution
  * policy (6.18.00): 413; + 2 for a workspace's webhook endpoint (7.06.00): 415; + 6 for the forms' v2 routes
  * (7.55.00) and 1 for its single-form GET: 422; − 1 for the item's POST, the AI draft now on the settings proxy
- * (7.55.00's AI review): 421; + 4 for the beacons' own route and model (its round 2): 425, the gate itself.
+ * (7.55.00's AI review): 421; + 4 for the beacons' own route and model (its round 2): 425, the gate itself; + 1 for the
+ * projects API's PinFormLookupPolicy (7.360.00, the owner's decision on 7.355.00's Open, which moved the gate to 426): 426.
  */
-const ENGAGEMENT_RELEASE_CEILING = 425;
+const ENGAGEMENT_RELEASE_CEILING = 426;
 
 function resourceCount(resources: Record<string, unknown> | undefined): number {
   return Object.keys(resources ?? {}).length;

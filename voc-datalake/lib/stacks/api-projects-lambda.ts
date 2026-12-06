@@ -10,10 +10,12 @@ import { appVersion } from '../utils/connector-version';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
-import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
+import {
+  PIN_FORM_LOOKUP_PARTITION, PIN_FORM_LOOKUP_POLICY_ID, grantWorkspaceResolution,
+} from '../utils/workspace-resolution-grants';
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
   WORKSPACE_PROTOTYPE_OBJECTS,
@@ -34,6 +36,30 @@ export interface ProjectsLambda {
 
 /** CDK's `grantWriteData` writes (its reads but the stream's: lib/utils/table-write-grants.ts TABLE_READS). */
 const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'] as const;
+
+/**
+ * A workspace prototype version's save claims its pin form's lookup row, which the public pin submit finds the form by
+ * (shared/prototype_versions.py `version_from_html` through `hold_lookup`): a conditional PutItem of a new row and, when
+ * it is already there (a replayed save), one consistent GetItem to check it names the same workspace. Nothing else of
+ * the table and no delete (no projects route deletes one; a workspace's hard delete removes its rows by its own role).
+ * In a policy of its own (the owner's decision, 7.355.00's Open: one resource of the stack's headroom) because the
+ * role's inline policy is at its size check: the audit-row guard then puts its Denies here too, not inline
+ * (lib/stacks/api-stack-mcp.test.ts holds the inline size). The document generator's build has no grant yet
+ * (CHANGELOG 7.360.00's Open).
+ */
+function pinFormLookupPolicy(ctx: ApiStackContext): iam.ManagedPolicy {
+  const { workspacesTable } = ctx.props;
+  return new iam.ManagedPolicy(ctx.stack, PIN_FORM_LOOKUP_POLICY_ID, {
+    description: 'The projects API: a workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
+    statements: [
+      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION]),
+      new iam.PolicyStatement({
+        actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PIN_FORM_LOOKUP_PARTITION] } },
+      }),
+    ],
+  });
+}
 
 export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
@@ -118,6 +144,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // workspace's delete audit row (AUDIT#WS#*) through it. Without a platform admin's elevation (a member's own
   // membership only), so no Cognito Admin* read joins ListUsers above.
   const libraryWorkspaceEnv = grantWorkspaceResolution(ctx.props.workspacesTable, projectsRole);
+  projectsRole.addManagedPolicy(pinFormLookupPolicy(ctx));
 
   // The tables the project workflows read or write — the Projects API and the
   // generation jobs it dispatches. The persona importer reads no feedback and

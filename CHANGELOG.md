@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.360.00] - 2026-12-06
+
+The projects API may claim a workspace prototype's pin form lookup row (3h-S7, the owner's decision on 7.355.00's
+Open, option 1). No production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip
+(3h-S12), no route saves a workspace prototype version, so nothing writes the row yet.
+
+### Changed
+
+- **`PinFormLookupPolicy`** (lib/stacks/api-projects-lambda.ts), a customer-managed policy attached to
+  ProjectsLambdaRole. A workspace prototype version's save (`shared/prototype_versions.py` `version_from_html`,
+  through `workspace_routing.hold_lookup`) claims its pin form's lookup row with a conditional PutItem. On a replay it
+  reads the row with one consistent GetItem, to check that it names the same workspace. Both are held to voc-workspaces'
+  `FORM#pf_` plus 16 `?` (`dynamodb:LeadingKeys`), never a feedback form's `FORM#ff_…` row. No delete: no projects route
+  deletes one (a workspace's hard delete removes its lookup rows with the workspace, by its own role's `FORM#*`).
+  In IAM the put could overwrite another workspace's `FORM#pf_…` row; only the code's conditional put
+  (`claim_lookup`, a new row only) keeps it create-only and in its own workspace (TENETS.md tenet 6's gap). Without
+  it, every workspace prototype save through `version_from_html` (Back to vN, the walkthrough's save, a draft's Apply:
+  all run by the projects API and its assist twin, one role) would be AccessDenied once `RESOLVE` is on (found by the
+  evaluator of 3h-S7's pin form lookup, 7.352.00, and draft Apply, 7.357.00: their GO holds on this grant landing
+  before the flip).
+- **Why a policy of its own:** the role's inline policy is at its size check (7,168 characters, 70% of the quota:
+  api-stack-mcp.test.ts). Inline, the grant and the Deny the audit-row guard then adds measured 7,751. In its own
+  policy the guard puts its Denies there too, so the inline policy is unchanged.
+- **The audit-row guard** (lib/utils/audit-row-guard.ts) names `/PinFormLookupPolicy` a writer of voc-workspaces'
+  `AUDIT#WS#*`. The policy puts no audit row. But the role also holds the workspace-resolution policy's AUDIT#WS#* put
+  (the Documents Library's record of a workspace's delete, api-projects-lambda.ts), and a non-writer's put Deny in a policy of the same role would cancel it. So the policy
+  carries the change Deny and the other-partition Deny only.
+
+### Tests
+
+- api-stack-lambda-iam.test.ts "ProjectsLambdaRole claims a workspace pin form's lookup row": the policy's Allows are
+  exactly a PutItem and a GetItem, each on `FORM#pf_` plus 16 `?`. It is attached to the role, and the role's inline
+  policy holds nothing of voc-workspaces. Red with the put widened to `FORM#*`.
+- customer-data-deletes.test.ts: `WORKSPACE_WRITERS` lists `VocApiStack/PinFormLookupPolicy` on `FORM#pf_` plus 16 `?`.
+  Red with the put widened.
+- audit-row-guard.test.ts: the policy is an AUDIT#WS#* writer, holding only the one-partition Deny, the change Deny and
+  no forge Deny.
+- api-stack-snapstart.test.ts: `RESOURCE_HEADROOM` goes 75 to 74, an owner-visible ratchet (VocApiStack at 426 of
+  500). Red at 75. api-engagement-budget.test.ts's release ceiling moves with it, 425 to 426 (the performance tier's
+  synth is 426).
+
+### Open
+
+- **The build's lookup grant** (`POST /projects/{id}/build-prototype`, still `NOT_YET`): this grants the projects
+  API's role and its assist twin only. The document generator's role, which runs a build, has no `FORM#pf_` put yet,
+  so the build needs a grant of its own before it leaves `NOT_YET` (with 7.359.00's logo, a step of the flip's list).
+
+### Upgrade notes
+
+- One new IAM managed policy in VocApiStack, attached to the projects API's role. Nothing to do before deploying.
+
 ## [7.359.00] - 2026-12-05
 
 A prototype's draft is started and drafted in its workspace (3h-S7's drafts, part 2, of docs/multi-workspace.md's

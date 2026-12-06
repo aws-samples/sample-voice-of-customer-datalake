@@ -356,6 +356,36 @@ describe('FeedbackFormLambdaRole routes a workspace\'s forms', () => {
   });
 });
 
+// 3h-S7 (the owner's decision on 7.355.00's Open): a workspace prototype version's save claims its pin form's lookup row,
+// which the public pin submit finds the form by (lambda/shared/workspace_routing.py hold_lookup): a conditional put,
+// and on a replay one consistent read of it. In a customer-managed policy of its own, so the role's inline policy keeps
+// its size (api-stack-mcp.test.ts).
+describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
+  const pinForms = { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`FORM#pf_${'?'.repeat(16)}`] } };
+  const policyEntry = () => Object.entries(apiTemplate().findResources('AWS::IAM::ManagedPolicy'))
+    .find(([id]) => id.startsWith('PinFormLookupPolicy'));
+
+  it('puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role', () => {
+    const entry = policyEntry();
+    expect(entry, 'no PinFormLookupPolicy').toBeDefined();
+    const allows = IamPolicySchema.parse(entry?.[1]).Properties.PolicyDocument.Statement
+      .filter((s) => (s.Effect ?? 'Allow') === 'Allow')
+      .map((s) => ({ actions: [...statementActions(s)].sort(byCodeUnit), resource: s.Resource, condition: s.Condition }));
+    // The workspaces table itself, never `*`, another table or an index.
+    const workspacesTable = { 'Fn::ImportValue': expect.stringMatching(/FnGetAttWorkspaces[0-9A-F]{8}Arn/) };
+    expect(allows).toStrictEqual([
+      { actions: ['dynamodb:PutItem'], resource: workspacesTable, condition: pinForms },
+      { actions: ['dynamodb:GetItem'], resource: workspacesTable, condition: pinForms },
+    ]);
+    const attached = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))
+      .find(([id]) => id.startsWith('ProjectsLambdaRole'))?.[1]);
+    expect(attached).toContain(JSON.stringify({ Ref: entry?.[0] }));
+    // Nothing of voc-workspaces in the role's inline policy (its size check): no put, read or delete of a FORM# row.
+    const inline = policyStatementsOf(apiTemplate(), 'ProjectsLambdaRoleDefaultPolicy');
+    expect(inline.filter((s) => s.resource.includes('Workspaces'))).toStrictEqual([]);
+  });
+});
+
 describe('the integrations API clears a workspace\'s breaker row', () => {
   it('may delete only CIRCUIT#* and one workspace\'s WS#{ws}#CIRCUIT#* rows in aggregates', () => {
     const deletes = policyStatementsOf(apiTemplate(), 'IntegrationsLambdaRole')

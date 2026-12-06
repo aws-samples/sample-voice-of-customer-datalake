@@ -248,7 +248,7 @@ describe('voice personas on: the projects API and the SPA', () => {
     expect(itemAt(settings, 0)).toMatch(/runtime_arn.*voc_persona_voice-Fixture000.*model_id.*amazon\.nova-2-5-sonic.*monthly_minutes.*300.*session_minutes.*15.*max_concurrent.*8/);
   });
 
-  it('adds no VocApiStack resource (the 425 ceiling) and outputs VoiceAvailable', () => {
+  it('adds no VocApiStack resource (the 426 ceiling) and outputs VoiceAvailable', () => {
     expect(Object.keys(api.toJSON().Resources)).toHaveLength(Object.keys(synthApiTemplate().toJSON().Resources).length);
     expect(api.toJSON().Outputs?.VoiceAvailable?.Value).toBe('true');
   });

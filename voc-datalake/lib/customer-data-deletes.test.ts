@@ -254,6 +254,10 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // The feedback forms (7.06.00): a workspace form's lookup row (put on create, deleted with the form); its entry and
   // form_deleted audit rows go through the workspace-resolution policy above.
   'VocApiStack/FeedbackFormLambdaRole': ['FORM#*'],
+  // A workspace prototype's pin form lookup row (3h-S7, lib/stacks/api-projects-lambda.ts): a conditional put of a new
+  // `FORM#pf_<16 hex>` row by the projects API's own policy; routing configuration, deleted only by a workspace's hard
+  // delete (its DeleteRole's `FORM#*`, above).
+  'VocApiStack/PinFormLookupPolicy': [`FORM#pf_${'?'.repeat(16)}`],
   // A trial's end (7.71.00): its trial_paused and plugin_disabled audit rows, the `trial` map of META and the listing
   // row (attribute-limited), and a paused plugin's PLUGIN# row (its existing disable).
   [TRIAL_EXPIRY_ROLE]: ['AUDIT#WS#*', 'PLUGIN#*', 'WORKSPACES', 'WS#*'],

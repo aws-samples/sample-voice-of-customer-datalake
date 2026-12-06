@@ -30,6 +30,12 @@ import { KEY_ACTIONS_FOR_WRITE_ONLY_GRANT } from './table-write-grants';
 export const WORKSPACE_AUDIT_PARTITION = 'AUDIT#WS#*';
 /** The construct id of the stack's one workspace-resolution policy (the audit-row guard names it by this path). */
 export const WORKSPACE_RESOLUTION_POLICY_ID = 'WorkspaceResolutionPolicy';
+/** A workspace prototype's pin form lookup row in voc-workspaces (lambda/shared/workspace_routing.py `hold_lookup`,
+ *  3h-S7): `FORM#pf_<16 hex>` / `META`, so never a feedback form's `FORM#ff_…` row. */
+export const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
+/** The projects API's policy that claims it (lib/stacks/api-projects-lambda.ts), a writer of `AUDIT#WS#*` to the
+ *  audit-row guard (lib/utils/audit-row-guard.ts). */
+export const PIN_FORM_LOOKUP_POLICY_ID = 'PinFormLookupPolicy';
 
 const leadingKeys = (partitions: string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } });
 

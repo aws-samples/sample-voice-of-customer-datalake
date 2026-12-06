@@ -42,8 +42,9 @@ import { byCodeUnit } from '../utils/compare';
 const CLOUDFORMATION_RESOURCE_LIMIT = 500;
 // 384 resources (all plugins, SnapStart on; 376 with it off) once every route Lambda took ONE
 // RestApi-scoped invoke permission (api-routes.ts frugalIntegration); per-method permissions
-// put it at 475. 75 keeps room for growth while failing if they come back.
-const RESOURCE_HEADROOM = 75;
+// put it at 475 (the largest shape, -c performanceTier=true, is 426 at 7.360.00). 75 kept room for growth while failing if they come back; 74 since 7.360.00 (the owner's decision,
+// 7.355.00's Open: the projects API's PinFormLookupPolicy, one resource, as its inline policy is at its size check).
+const RESOURCE_HEADROOM = 74;
 
 const SNAPSTART_ON = { [SNAPSTART_CONTEXT_KEY]: 'true' };
 let snapStartTemplate: Template | undefined;
