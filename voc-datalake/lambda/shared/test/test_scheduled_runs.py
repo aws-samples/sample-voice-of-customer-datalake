@@ -86,9 +86,13 @@ def test_the_row_is_ended_when_the_run_ends(table):
         (ENDED.isoformat(), int(ENDED.timestamp()) + runs.ENDED_TTL_SECONDS)]
 
 
+def _fail_the_run() -> None:
+    raise ValueError('the run failed')
+
+
 def test_the_row_is_ended_when_the_run_raises(table):
     with pytest.raises(ValueError, match='the run'), _run(table, 'agent_heartbeat', 'req-2'):
-        raise ValueError('the run failed')
+        _fail_the_run()
 
     assert [row['ended_at'] for row in _rows(table)] == [ENDED.isoformat()]
 

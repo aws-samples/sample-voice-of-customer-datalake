@@ -67,6 +67,10 @@
     {
       "key": "docs/multi-workspace.md::missing-path::raw/s3_import/",
       "reason": "The raw data bucket's S3 import originals' prefix (an S3 key prefix, `raw/s3_import/`), named in the migration's feedback copy (7.389.00): an object prefix, not a repo path."
+    },
+    {
+      "key": "docs/multi-workspace.md::missing-path::ws/default/",
+      "reason": "The engineering bucket's S3 prefix for the scope `default` (the scope switch, 7.395.00): an object prefix, not a repo path."
     }
   ]
 }
