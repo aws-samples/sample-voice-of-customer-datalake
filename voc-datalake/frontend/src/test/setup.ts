@@ -132,8 +132,10 @@ class ResizeObserverStub {
 }
 global.ResizeObserver = ResizeObserverStub
 
-// Stub IntersectionObserver for lazy loading
+// Stub IntersectionObserver for lazy loading. Its constructor takes the DOM's two arguments, as the real one does
+// (CodeQL reads the app's `new IntersectionObserver(callback, options)` against this stub).
 class IntersectionObserverStub {
+  constructor(_callback?: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
   readonly root = null
   readonly rootMargin = ''
   readonly scrollMargin = ''
