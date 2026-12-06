@@ -32,6 +32,15 @@ export function useMockServer() {
   return server
 }
 
+/** `(id, method, path, body?) => [status, json]` against the mock, with X-Workspace-Id `id` (none when undefined). */
+export function workspaceCaller(server) {
+  return async (id, method, path, body) => {
+    const headers = { 'Content-Type': 'application/json', ...(id === undefined ? {} : { 'X-Workspace-Id': id }) }
+    const response = await fetch(`${server.base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+    return [response.status, await response.json()]
+  }
+}
+
 /** `(method, path, body?) => [status, json]` against the mock `useMockServer` returned. */
 export function mockCaller(server) {
   return async (method, path, body) => {

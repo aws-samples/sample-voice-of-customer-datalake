@@ -122,7 +122,7 @@
     "removeLabel": "Usuń {{brand}}",
     "removeTitle": "Usunąć markę {{brand}} z Radaru?",
     "removeMessage": "Jej zapisane recenzje i wydania zostaną zachowane. Skanowanie wydań przestanie ją wyszukiwać, a scrapery i konektory nadal ustawione na tę markę przestaną importować dane, dopóki nie wybierzesz dla nich innej marki. Zapisz marki, aby zastosować zmiany.",
-    "removeMessageWorkspace": "Jej zapisane recenzje i wydania zostaną zachowane, a skanowanie wydań przestanie ją wyszukiwać. Dopóki scraper, konektor lub strona recenzji w tym obszarze roboczym jest nadal ustawiona na tę markę, zapis zostanie odrzucony z ich listą: najpierw wybierz dla nich inną markę. Zapisz marki, aby zastosować zmiany.",
+    "removeMessageWorkspace": "Jej zapisane recenzje i wydania zostaną zachowane, a skanowanie wydań przestanie ją wyszukiwać. Dopóki scraper, konektor lub strona recenzji w tym obszarze roboczym jest nadal ustawiona na tę markę, zapis zostanie odrzucony z ich listą: najpierw usuń z każdego z nich markę Radar albo zostaw markę na liście. Zapisz marki, aby zastosować zmiany.",
     "originList": "Lista marek",
     "originProfile": "Profil źródła",
     "legacyNote": "Nazwana przez profil źródła ({{sources}}). Zapisanie marek dodaje ją do listy.",

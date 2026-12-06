@@ -20,18 +20,14 @@
 
 import { strict as assert } from 'node:assert'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { mockCaller, useMockServer } from './mock-server-harness.mjs'
+import { mockCaller, useMockServer, workspaceCaller } from './mock-server-harness.mjs'
 
 const mock = useMockServer()
 const call = mockCaller(mock)
 const CALLER = 'sub-admin-demo'
 
 /** `[status, json]` of `method path` with X-Workspace-Id `id` (none when undefined). */
-async function inWorkspace(id, method, path, body) {
-  const headers = { 'Content-Type': 'application/json', ...(id === undefined ? {} : { 'X-Workspace-Id': id }) }
-  const response = await fetch(`${mock.base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-  return [response.status, await response.json()]
-}
+const inWorkspace = workspaceCaller(mock)
 
 const current = (id) => inWorkspace(id, 'GET', '/me/workspaces/current')
 const members = (id) => inWorkspace(id, 'GET', '/me/workspaces/current/members')

@@ -24810,6 +24810,47 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.365.00",
+      "aliases": [
+        "7.365.0"
+      ],
+      "title": "Train 5's carry follow-ups for 7.348.00 and 7.349.00: the workspace confirm worded as the 409, and the dev mock and e2e in each source's own scope.",
+      "source": {
+        "changelog": "7.365.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/RadarBrandsEditor.test.tsx",
+          "name": "RadarBrandsEditor removing a brand > in a workspace, says the save is refused while a source still names the brand",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "10651d2f21450963f86784da722cb5615457c8f18c584cd8de3df8c6098efd0d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
+          "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0d171be12d640608a617a363806a6237cc6792a3b12bb3f70bf622c6ef8e9dd1",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

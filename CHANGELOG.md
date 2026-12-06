@@ -18,6 +18,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.365.00] - 2026-12-06
+
+Train 5's carry follow-ups for 7.348.00 and 7.349.00: the workspace confirm worded as the 409, and the dev mock and
+e2e in each source's own scope.
+
+### Changed
+
+- **Inside a workspace, the brand Remove confirm gives the 409's fix** (`radar:brands.removeMessageWorkspace`, 9
+  locales). It said "choose another brand for them first". It now says "remove the Radar brand from each of them
+  first, or keep the brand in the list", as `api/radar_handler.py`'s 409 says.
+
+### Fixed
+
+- **The dev mock's workspace brand-list refusal is the API's** (`mock-radar-brands.js`). It had two faults:
+  - It never saw the list's keys: a stored brand holds its label, not its key, so a save was refused while any
+    source named a listed brand, even one the list keeps.
+  - It judged only the brands a save dropped, among every scope's sources.
+
+  It now records the scope each scraper and app connector was saved in (`noteSourceScope`, from `mock-server.js`'s
+  two save routes). A workspace's save is refused for every key that workspace's own sources name and the list does
+  not hold, as `named_brand_keys - kept` does on the server. Deployment-wide sources never count there.
+- **`radar-workspace-brands.spec.ts` cleans up in each scraper's own scope.** The acme scrapers are deleted with
+  acme's `X-Workspace-Id`, and the deployment's one without it.
+
+### Tests
+
+- **New mock test, `scripts/mock-radar-brands.test.mjs`** (in validate.sh's mock step). It checks three cases:
+  - the 409 naming the key and an acme scraper, then a list keeping that key saved (red on the empty `kept`);
+  - a deployment-wide scraper naming the very key acme drops never blocking acme's save (red on a mock that judged
+    every scope's sources);
+  - an acme app connector refusing until it is deleted.
+- **The harness:** `workspaceCaller` in `mock-server-harness.mjs` replaces mock-workspaces.test.mjs's own copy.
+- **`RadarBrandsEditor.test.tsx`:** the new sentence; the header covers the workspace confirm.
+
+### Upgrade notes
+
+- None: web copy, the dev mock and tests. No API or stored data changes; the stacks change only by the release
+  version (`APP_VERSION`).
+
 ## [7.360.00] - 2026-12-06
 
 The projects API may claim a workspace prototype's pin form lookup row (3h-S7, the owner's decision on 7.355.00's

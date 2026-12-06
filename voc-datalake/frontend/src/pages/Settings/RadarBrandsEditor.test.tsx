@@ -1,8 +1,10 @@
 /**
  * The Radar brand list editor: add a brand (name + domains), edit a brand's domains, remove one
- * behind a confirm that says its reviews are kept, and save the whole list in one PUT. A legacy
- * profile brand is listed with its origin, cannot be removed here, is not an unsaved change on
- * load, and is written into the list with the next real save.
+ * behind a confirm that says its reviews are kept, and save the whole list in one PUT. The confirm
+ * says what happens to the sources still set to the brand: deployment-wide they stop importing;
+ * inside a workspace the save is refused while one names it (the API's 409), and says how to fix
+ * that. A legacy profile brand is listed with its origin, cannot be removed here, is not an
+ * unsaved change on load, and is written into the list with the next real save.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
@@ -91,7 +93,7 @@ describe('RadarBrandsEditor removing a brand', () => {
     setCurrentWorkspace({ id: 'ws_acme', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
     try {
       const { dialog } = await openRemoveGlobex()
-      expect(within(dialog).getByText(/the save is refused and names them: choose another brand for them first/)).toBeInTheDocument()
+      expect(within(dialog).getByText(/the save is refused and names them: remove the Radar brand from each of them first, or keep the brand in the list/)).toBeInTheDocument()
       expect(within(dialog).queryByText(/stop importing/)).toBeNull()
     } finally {
       setCurrentWorkspace(null)

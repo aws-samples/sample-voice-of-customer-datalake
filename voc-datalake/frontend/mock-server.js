@@ -54,7 +54,7 @@ import { handleVoiceRoutes, handleVoiceUpgrade } from './mock-voice.js';
 import {
   advanceProductDocs, handleProductSourceRoutes, isTwinRead, markPersonFields, productDocRow,
 } from './mock-product-sources.js';
-import { radarBrandRefusal } from './mock-radar-brands.js';
+import { noteSourceScope, radarBrandRefusal } from './mock-radar-brands.js';
 import {
   attributeFilterOf, dimensionsConfig, entityExtras, handleDimensionRoutes, seedDimensionFixtures, sourceProfiles,
 } from './mock-dimensions.js';
@@ -857,6 +857,7 @@ const handlers = {
     }
     if (index >= 0) mockScrapers[index] = scraper;
     else mockScrapers.push(scraper);
+    noteSourceScope(scraper, req);
     return { success: true, scraper };
   },
 
@@ -2010,6 +2011,7 @@ function handleAppConfigRoutes(req, res, url, send) {
         }
         if (index >= 0) apps[index] = clean;
         else apps.push(clean);
+        noteSourceScope(clean, req);
         // `source_platform`: the source its reviews are stored under (a web target's minted source_id).
         const sourcePlatform = source === 'web_reviews' ? clean.source_id : appSourcePlatform(source, clean);
         send(200, { success: true, app: clean, source_platform: sourcePlatform });

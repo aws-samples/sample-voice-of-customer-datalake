@@ -47,6 +47,22 @@ export function workspaceOf(req) {
   return typeof header === 'string' && header.trim() !== '' ? header.trim() : null;
 }
 
+/**
+ * The scope each saved scraper or app connector was saved in (its stored object to the X-Workspace-Id it was saved
+ * with; none: the deployment's). The mock keeps one list of sources for every scope, where the API keeps each
+ * workspace's own config rows, so a workspace's brand-list save judges only the sources saved in it. Still one list:
+ * an id saved in acme and then deployment-wide moves to the deployment (the server keeps two rows), and a create
+ * with an id another scope holds is the mock's 409, never the server's.
+ */
+const sourceScopes = new WeakMap();
+
+/** Records the scope `source` (the object just stored) was saved in, from its request's header. */
+export function noteSourceScope(source, req) {
+  const workspace = workspaceOf(req);
+  if (workspace === null) sourceScopes.delete(source);
+  else sourceScopes.set(source, workspace);
+}
+
 /** The language Auto resolves to: the set one, else the first domain's TLD, else English. */
 function effectiveLanguage(language, domains) {
   if (language) return language;
@@ -209,22 +225,23 @@ function putBrands(body, shared, workspace) {
     list.push(brand);
   }
   if (workspace !== null) {
-    // api/radar_handler.py `_refuse_dropping_named_brands`: a brand a saved source still names stays. The API judges
-    // on every key the workspace's own sources name; the mock's scrapers and app lists are one set for every scope (the
-    // deployment's `globex` sources among them), so it judges only the brands this save drops.
-    const kept = new Set(list.map((brand) => brand.key));
-    const dropped = new Set(workspaceBrands(workspace).map((brand) => brand.key).filter((key) => !kept.has(key)));
+    // api/radar_handler.py `_refuse_dropping_named_brands`: every key the workspace's own saved sources name
+    // (`noteSourceScope`) that this list does not hold is refused, whether the save drops it or it was never listed.
+    // A stored brand holds its label, not its key (`listedBrands` derives it), as the API keys it by `brand_key`.
+    const kept = new Set(list.map((brand) => brandKey(brand.label)));
     const missing = new Set();
-    const names = (value) => {
-      const key = String(value ?? '').trim();
-      if (dropped.has(key)) missing.add(key);
-      return dropped.has(key);
+    const names = (source) => {
+      if (!source || sourceScopes.get(source) !== workspace) return false;
+      const key = String(source.radar_brand ?? '').trim();
+      if (key === '' || kept.has(key)) return false;
+      missing.add(key);
+      return true;
     };
     const named = [
-      ...(shared.mockScrapers ?? []).filter((scraper) => names(scraper.radar_brand))
+      ...(shared.mockScrapers ?? []).filter(names)
         .map((scraper) => `${scraper.name || scraper.id || 'an unnamed source'} (webscraper)`),
       ...Object.entries(shared.mockAppConfigs ?? {}).flatMap(([plugin, apps]) => (Array.isArray(apps) ? apps : [])
-        .filter((app) => names(app?.radar_brand)).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
+        .filter(names).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
     ];
     if (named.length > 0) {
       const keys = [...missing].sort().join(', ');

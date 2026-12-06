@@ -62,16 +62,16 @@ async function acmeId(): Promise<string> {
   return id
 }
 
-/** The ids of the stored scrapers named `name` (the editor mints the id of a UI save). */
-async function scraperIdsNamed(name: string): Promise<string[]> {
-  const { body } = await apiCall('admin', 'GET', '/scrapers')
+/** The ids of the stored scrapers named `name` (the editor mints the id of a UI save), in `workspace`'s scope if given. */
+async function scraperIdsNamed(name: string, workspace?: string): Promise<string[]> {
+  const { body } = await apiCall('admin', 'GET', '/scrapers', undefined, workspace === undefined ? undefined : { workspace })
   const rows: unknown[] = isRecord(body) && Array.isArray(body['scrapers']) ? body['scrapers'] : []
   return rows.flatMap((row) => (isRecord(row) && row['name'] === name && typeof row['id'] === 'string' ? [row['id']] : []))
 }
 
-/** The ids of the stored scrapers naming Radar brand `key` (a crashed earlier run's included). */
-async function scraperIdsNamingBrand(key: string): Promise<string[]> {
-  const { body } = await apiCall('admin', 'GET', '/scrapers')
+/** The ids of the stored scrapers of `workspace`'s scope naming Radar brand `key` (a crashed earlier run's included). */
+async function scraperIdsNamingBrand(key: string, workspace: string): Promise<string[]> {
+  const { body } = await apiCall('admin', 'GET', '/scrapers', undefined, { workspace })
   const rows: unknown[] = isRecord(body) && Array.isArray(body['scrapers']) ? body['scrapers'] : []
   return rows.flatMap((row) => (isRecord(row) && row['radar_brand'] === key && typeof row['id'] === 'string' ? [row['id']] : []))
 }
@@ -92,9 +92,15 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
   })
 
   test.afterAll(async () => {
-    const ids = [...await scraperIdsNamed(SAVED_IN_UI), ...await scraperIdsNamingBrand(RIVAL.key), API_IDS.refused,
-      API_IDS.deployment, API_IDS.naming]
-    for (const id of ids) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`)
+    // Each scraper is deleted in the scope it was saved in: acme's (the UI save, the naming ones) with acme's
+    // X-Workspace-Id, the deployment's one without it. The refused id is never saved; it is deleted in case a broken
+    // refusal saved it.
+    if (workspace !== '') {
+      const inAcme = [...await scraperIdsNamed(SAVED_IN_UI, workspace), ...await scraperIdsNamingBrand(RIVAL.key, workspace), API_IDS.naming,
+        API_IDS.refused]
+      for (const id of new Set(inAcme)) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`, undefined, { workspace })
+    }
+    await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(API_IDS.deployment)}`)
     if (workspace !== '') await apiCall('admin', 'PUT', '/radar/brands', { brands: [] }, { workspace })
     await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: false })
   })
@@ -178,8 +184,8 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
     const naming = { scraper: { id: API_IDS.naming, name: API_IDS.naming, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: RIVAL.key } }
     expect((await apiCall('admin', 'POST', '/scrapers', naming, { workspace })).status).toBe(200)
     // Only this test's scraper names Rival Co. (the UI test's, and any a crashed earlier run left, removed).
-    const others = (await scraperIdsNamingBrand(RIVAL.key)).filter((id) => id !== API_IDS.naming)
-    for (const id of others) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`)
+    const others = (await scraperIdsNamingBrand(RIVAL.key, workspace)).filter((id) => id !== API_IDS.naming)
+    for (const id of others) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`, undefined, { workspace })
 
     // Acme's Administration → Sources → Radar, "Brands tracked": remove Rival Co., confirm, Save brands.
     await page.goto(site('/dashboard'), { waitUntil: 'domcontentloaded' })
@@ -212,7 +218,7 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(refused.tracked.getByText(RIVAL.label, { exact: true })).toBeVisible()
 
-    await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(API_IDS.naming)}`)
+    await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(API_IDS.naming)}`, undefined, { workspace })
     const removed = await removeAndSave()
     expect(removed.status).toBe(200)
     await expect(removed.tracked.getByText(TEXT.noBrands)).toBeVisible()

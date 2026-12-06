@@ -103,7 +103,7 @@
     "removeLabel": "Remove {{brand}}",
     "removeTitle": "Remove {{brand}} from Radar?",
     "removeMessage": "Its stored reviews and releases are kept. The release scan stops searching for it, and the scrapers and connectors still set to this brand stop importing until you choose another brand for them. Save the brands to apply.",
-    "removeMessageWorkspace": "Its stored reviews and releases are kept, and the release scan stops searching for it. While any scraper, connector or review page in this workspace is still set to this brand, the save is refused and names them: choose another brand for them first. Save the brands to apply.",
+    "removeMessageWorkspace": "Its stored reviews and releases are kept, and the release scan stops searching for it. While any scraper, connector or review page in this workspace is still set to this brand, the save is refused and names them: remove the Radar brand from each of them first, or keep the brand in the list. Save the brands to apply.",
     "originList": "Brand list",
     "originProfile": "Source profile",
     "legacyNote": "Named by a source profile ({{sources}}). Saving the brands adds it to the list.",

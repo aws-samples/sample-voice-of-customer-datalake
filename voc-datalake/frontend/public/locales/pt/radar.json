@@ -113,7 +113,7 @@
     "removeLabel": "Remover {{brand}}",
     "removeTitle": "Remover {{brand}} do Radar?",
     "removeMessage": "As avaliações e os lançamentos guardados são mantidos. A verificação de lançamentos deixa de procurá-la, e os scrapers e conectores ainda definidos para esta marca deixam de importar até que escolha outra marca para eles. Guarde as marcas para aplicar.",
-    "removeMessageWorkspace": "As avaliações e os lançamentos guardados são mantidos, e a verificação de lançamentos deixa de procurá-la. Enquanto um scraper, conector ou página de avaliações deste espaço de trabalho ainda estiver definido para esta marca, a gravação é recusada e indica-os: escolha primeiro outra marca para eles. Guarde as marcas para aplicar.",
+    "removeMessageWorkspace": "As avaliações e os lançamentos guardados são mantidos, e a verificação de lançamentos deixa de procurá-la. Enquanto um scraper, conector ou página de avaliações deste espaço de trabalho ainda estiver definido para esta marca, a gravação é recusada e indica-os: retire primeiro a marca do Radar de cada um deles, ou mantenha a marca na lista. Guarde as marcas para aplicar.",
     "originList": "Lista de marcas",
     "originProfile": "Perfil de fonte",
     "legacyNote": "Nomeada por um perfil de fonte ({{sources}}). Guardar as marcas adiciona-a à lista.",

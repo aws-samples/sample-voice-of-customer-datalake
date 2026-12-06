@@ -113,7 +113,7 @@
     "removeLabel": "Retirer {{brand}}",
     "removeTitle": "Retirer {{brand}} de Radar ?",
     "removeMessage": "Ses avis et lancements enregistrés sont conservés. L'analyse des lancements cesse de la rechercher, et les scrapers et connecteurs encore réglés sur cette marque cessent d'importer jusqu'à ce que vous leur choisissiez une autre marque. Enregistrez les marques pour appliquer.",
-    "removeMessageWorkspace": "Ses avis et lancements enregistrés sont conservés, et l'analyse des lancements cesse de la rechercher. Tant qu'un scraper, un connecteur ou une page d'avis de cet espace de travail est encore réglé sur cette marque, l'enregistrement est refusé et les nomme : choisissez-leur d'abord une autre marque. Enregistrez les marques pour appliquer.",
+    "removeMessageWorkspace": "Ses avis et lancements enregistrés sont conservés, et l'analyse des lancements cesse de la rechercher. Tant qu'un scraper, un connecteur ou une page d'avis de cet espace de travail est encore réglé sur cette marque, l'enregistrement est refusé et les nomme : retirez d'abord la marque Radar de chacun d'eux, ou gardez la marque dans la liste. Enregistrez les marques pour appliquer.",
     "originList": "Liste des marques",
     "originProfile": "Profil de source",
     "legacyNote": "Nommée par un profil de source ({{sources}}). L'enregistrement des marques l'ajoute à la liste.",
