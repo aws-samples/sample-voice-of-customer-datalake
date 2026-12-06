@@ -1,12 +1,12 @@
 ---
 item: 7.171.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_the_person_s_own_legacy_label_is_listed_and_not_rewritten
-digest: 6925217ad2cb179d513bffe19b16d3b9a1b2eeaa6820b55906fdfb8f0d4032c6
+digest: a645262535fffe0cf95442f674da1a4bdd2880ca06bd40edb0ceefa790af0ebc
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/244
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'prioritization/config-x' != 'prioritization/config'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_the_person_s_own_legacy_label_is_listed_and_not_rewritten
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.71s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `board_ballots.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - (voc-eval/49) Recorded on this break, not on the listing removed: with nothing listed, the job row has no `files_needing_review` and the test reads it before its comparison, a KeyError, which does not count. A nit for the author: reading the review list with a default (e.g. `.get("files_needing_review", {})`) would let the listing removed count too.
 - **Judged again** by voc-eval/70 on tree 3e63e0ae (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

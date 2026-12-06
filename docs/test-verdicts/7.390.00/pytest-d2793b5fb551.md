@@ -1,0 +1,99 @@
+---
+item: 7.390.00
+test: voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at
+digest: 6ce6adda95a942d2751b5ed0f12930af7561eea337642e2a2b44062c766f550f
+verdict: ACCEPT
+evaluator: voc-eval/244
+author: voc-mp-e/author
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+7.338.00's follow-ups, the three it named: one field name for one action on the platform's records, the other record sources reserved, and the scraper with no name whose URL's host took a reserved id.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 15's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at de1b9b9d9.
+
+## Break
+
+Every tombstone record says `deleted_at` again, whatever its action (the base's one field).
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
+--- a/voc-datalake/lambda/jobs/retention/copies.py
++++ b/voc-datalake/lambda/jobs/retention/copies.py
+@@ -92,7 +92,7 @@
+     ``action``, when given, is the record's (``action``) and decides its time's name: a de-identification's
+     (``DEIDENTIFY_TIME_FIELDS``: the attempt's ``started_at``, the outcome's ``deidentified_at``); a deletion's (no
+     action: a deleted item's tombstone; or any other, a ballots erasure's ``erasing`` / ``erased``) ``deleted_at``."""
+-    time_field = DEIDENTIFY_TIME_FIELDS.get(action or '', 'deleted_at')
++    time_field = 'deleted_at'
+     return {
+         **tombstone_key(source, item_id, scope), 'source': source, 'store': store,
+         'mode': run['mode'], 'run_id': run['run_id'], 'legal_basis': legal_basis_for(run, source),
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py F             [100%]
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py:371: in test_every_board_record_says_deidentified_at_never_deleted_at
+E   AssertionError: assert {('deidentifi...0:00', False)} == {('deidentified', None, True)}
+E     
+E     Extra items in the left set:
+E     ('deidentified', '2026-12-06T12:00:00.360549+00:00', False)
+E     ('deidentified', '2026-12-06T12:00:00.346820+00:00', False)
+E     Extra items in the right set:
+E     ('deidentified', None, True)
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at
+```
+
+## Green
+
+After `copies.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Every board record says deidentified at never deleted at.
+- **Real path.** The real code under test (the retention worker's erasures through its handler over moto, the source profiles' save rules, the scrapers API's own routes): nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (every tombstone record says `deleted_at` again, whatever its action (the base's one field)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.

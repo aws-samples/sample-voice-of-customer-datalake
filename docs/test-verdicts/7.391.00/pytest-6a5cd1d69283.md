@@ -1,0 +1,99 @@
+---
+item: 7.391.00
+test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
+verdict: ACCEPT
+evaluator: voc-eval/244
+author: voc-mp-e/author
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00, 4cc8b5412) refused on s12a, "S12a's code is not in the release (the projects' seam…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 15's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at de1b9b9d9.
+
+## Break
+
+S12a is judged on a checkout that is not the release.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
+--- a/voc-datalake/scripts/workspaces/migrate_default.py
++++ b/voc-datalake/scripts/workspaces/migrate_default.py
+@@ -446,7 +446,7 @@
+     the agent's call run in this process on stand-in requests: nothing is read from AWS or sent. Not judged when the
+     checkout is not the release. The web app's files are read from the checkout too: the web bundle carries no
+     ``APP_VERSION``, so this assumes it was deployed from the same release as the functions."""
+-    if not judged:
++    if False:
+         return Check(3, 's12a', False, 'not judged: the checkout is not the release')
+     for piece, missing in S12A_PIECES:
+         try:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:694: in test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
+E   assert {'preconditio... one: 3g3-r)"} == {'preconditio... the release'}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Differing items:
+E     {'detail': "S12a's server switch, its record, the 409, the web app's first run and its agent part are in the checkout:...er; the switch's deployed record; an agent's or workflow's call naming the run's workspace (runs carrying one: 3g3-r)"} != {'detail': 'not judged: the checkout is not the release'}
+E     {'passed': True} != {'passed': False}
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release
+========================= 1 failed, 1 warning in 0.72s =========================
+```
+
+## Green
+
+After `migrate_default.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Precondition 3s s12a is not judged on a checkout that is not the release.
+- **Real path.** The real dry run's check (`scripts/workspaces/migrate_default.py` `s12a_check`), loaded by path and run on the checkout's own files; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (s12a is judged on a checkout that is not the release), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/244 on voc-lead's train 15 as 7.391.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.

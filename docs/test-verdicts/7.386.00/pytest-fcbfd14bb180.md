@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_deployment_radar_reviews_copy_goes_with_it
-digest: 78458b4af62c7dd6c808e69650fdcab08fd608b3bde640c125f9dcba8c3a808c
+digest: d1f027b1546a45cf46b651c287e458e8f3412f3f2675d9da4baec99a4ba4b808
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/244
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A deployment Radar review's delete leaves its copy in the migrating default.
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -139,7 +139,7 @@
+@@ -154,7 +154,7 @@
          self._whole_upload(item)
          self._import_originals(item)
          if store == STORE_RADAR:
@@ -56,10 +56,10 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:467: in 
 E   AssertionError: assert {'ws/ws_01M95...9abcdef.json'} == set()
 E     
 E     Extra items in the left set:
-E     'ws/ws_01M95KKAT7H4FHVB6DMQ3XR9PC/raw/web/2026/01/01/r1/0123456789abcdef.json'
+E     'ws/ws_01M95KKAWFXFNZWDHA9XZ4WEBQ/raw/web/2026/01/01/r1/0123456789abcdef.json'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_a_deployment_radar_reviews_copy_goes_with_it
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `copies.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

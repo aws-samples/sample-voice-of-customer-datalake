@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
-digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py:243: in test_a_me
 E   assert True is False
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -54,15 +54,15 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________________ test_the_report_is_its_operators_alone ____________________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1737: in test_the_report_is_its_operators_alone
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1970: in test_the_report_is_its_operators_alone
     assert written.stat().st_mode & 0o777 == 0o600
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=13402245, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796551992, st_mtime=1796551992, st_ctime=1796551992).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=13402245, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796551992, st_mtime=1796551992, st_ctime=1796551992) = stat()
-E    +      where stat = PosixPath('/tmp/pytest-of-quick/pytest-13284/test_the_report_is_its_operato0/reports/m1.json').stat
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=13404421, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796563792, st_mtime=1796563792, st_ctime=1796563792).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=13404421, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796563792, st_mtime=1796563792, st_ctime=1796563792) = stat()
+E    +      where stat = PosixPath('/tmp/pytest-of-quick/pytest-13397/test_the_report_is_its_operato0/reports/m1.json').stat
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ## Reasons
@@ -126,3 +126,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

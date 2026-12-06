@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -54,15 +54,15 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_precondition_7_reads_the_lock_from_voc_aggregates ____________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:765: in test_precondition_7_reads_the_lock_from_voc_aggregates
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:998: in test_precondition_7_reads_the_lock_from_voc_aggregates
     assert _wired_readers(script, deployment).lock_holder() == 'erasure-r1'
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xe1c55cb80eb0>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xe1c55cb80eb0> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe1c55cb00460>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe1c55cb80e00>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe1c55cb80eb0>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe1c55cb00460>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe1c55cb80e00>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe1c55cb80eb0>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xe1c55cced6a0>)
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xef9359f84880>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xef9359f84880> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xef935a672770>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xef9359f847d0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xef9359f84880>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xef935a672770>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xef9359f847d0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xef9359f84880>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xef935a825be0>)
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-============================== 1 failed in 0.62s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
@@ -123,3 +123,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

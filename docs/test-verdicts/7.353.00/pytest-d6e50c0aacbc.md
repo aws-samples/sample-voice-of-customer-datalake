@@ -1,12 +1,12 @@
 ---
 item: 7.353.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
-digest: 28d71e098f10df8c16e9dfbbaa74f5535b9f25992f683b4b4bd504f9689e45d0
+digest: 372d463037a3b213f4e3a7dcead87dc32a5eb834880b4404c20a03346b9247c9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,24 @@ index f155711ca..32ef1bb96 100644
 
 ## Red
 
-The test file run on this break (1 failed, 38 passed); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestTheDeploymentsErasureReachesEveryPinReply.test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared _
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:218: in test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
+voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:221: in test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
     assert _versions(aws, f'ws/{WS}/exports/') == []
 E   AssertionError: assert ['ws/ws_01JC3...e-export.zip'] == []
 E     
 E     Left contains 3 more items, first extra item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/exports/ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D1/work/cd-0'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared
-========================= 1 failed, 38 passed in 4.48s =========================
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.60s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
-
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.59s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
+
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
 
 What it asserts: A workspace's export holds its pins since 7.353.00 (``prototype_pins``): the deployment's erasure that de-identifies a reply in A closes and clears A's exports; B, whose replies never name the address, keeps its. Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: the erasure that changes a workspace's pin reply no longer closes its exports: `exports.note_workspace(self.run, scope, self._aggregates)` replaced by `pass` in `jobs/retention/pins.py`. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

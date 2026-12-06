@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
-digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -57,11 +57,11 @@ _______ test_a_single_earlier_zero_is_read_again_before_quiet_is_judged ________
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:256: in test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
     assert _check(report, 'quiescence_work')['detail'].startswith(f'running: {kinds[0]}: 1')
 E   AssertionError: assert False
-E    +  where False = <built-in method startswith of str object at 0xe4fcd45bb730>('running: jobs: 1')
-E    +    where <built-in method startswith of str object at 0xe4fcd45bb730> = 'nothing of the deployment runs (jobs 0, agent_runs 0, plans 0, product_extracts 0, product_docs 0, memory_imports 0, erasures 0, reprocess 0, runs 0, executions 0, import_files 0) (the last of 2 samples)'.startswith
+E    +  where False = <built-in method startswith of str object at 0xf9d0178fb330>('running: jobs: 1')
+E    +    where <built-in method startswith of str object at 0xf9d0178fb330> = 'nothing of the deployment runs (jobs 0, agent_runs 0, plans 0, product_extracts 0, product_docs 0, memory_imports 0, erasures 0, reprocess 0, runs 0, executions 0, import_files 0) (the last of 2 samples)'.startswith
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_single_earlier_zero_is_read_again_before_quiet_is_judged
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

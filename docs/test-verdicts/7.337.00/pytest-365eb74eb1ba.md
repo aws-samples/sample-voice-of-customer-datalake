@@ -1,12 +1,12 @@
 ---
 item: 7.337.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-digest: 5a7737b172af6ad01413ab2f76b411a872fc4c4f8e1078b67f02acfdc661b3ed
+digest: 45734e0ed4dc9fbd2650e86590f4e3bd7c0a4f3601dfb771f72b3efc0abb0d6f
 verdict: ACCEPT
-evaluator: voc-eval/234
+evaluator: voc-eval/244
 author: voc-mp-h/author
-sha: 9b4c9ecb6
-tree: f9d22273ef3c621d54efbd64a914fbdc777089b8
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A job that names a workspace walks no Radar phase (its own reviews left).
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -928,7 +928,7 @@
+@@ -968,7 +968,7 @@
      # person's erasure or a window (``shared/retention.py`` ``_store_items``).
      radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
      if walk.run.get('workspace_id'):
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 ========================= 1 passed, 1 warning in 0.54s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.337.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

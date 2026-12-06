@@ -1,12 +1,12 @@
 ---
 item: 7.354.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-digest: 28d71e098f10df8c16e9dfbbaa74f5535b9f25992f683b4b4bd504f9689e45d0
+digest: 372d463037a3b213f4e3a7dcead87dc32a5eb834880b4404c20a03346b9247c9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,29 @@ index f155711ca..c9f82d398 100644
 
 ## Red
 
-The test file run on this break (1 failed); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestTheDeploymentsErasureReachesEveryPinReply.test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names _
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:238: in test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
+voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py:241: in test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
     assert reply['name'] == TEAM_MEMBER_NAME
 E   AssertionError: assert 'rae@partner.example' == 'Team member'
 E     
 E     - Team member
 E     + rae@partner.example
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"ERROR","location":"_run:1212","message":"Retention run failed","timestamp":"2026-12-06 12:00:00,781+0000","service":"test-voc","mode":"erase","error_type":"OutOfScopeError","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796558400781, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "OutOfScopeError", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+ERROR    test-voc:handler.py:1212 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-============================== 1 failed in 1.16s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
-
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -103,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.46s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
 
 What it asserts: Since 3h-S7 a version made in a workspace stores its own scoped pin form id (``PIN_FORM_FIELD``), never the deployment's ``pin_form_id`` of its document: the prototype walk reads it (``form_id_of``), so its pins are reached even when its form row is not in the forms partition (here never written). Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: the request's workspace dropped where the slice threads it: in `jobs/retention/pins.py`, `shaped, following = id_rows_page(view, project_pk(project_id, workspace=scope), at.get('prototypes_from'),` hands `workspace=None` (the deployment's) instead. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
+digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: de1b9b9d91705b66407fc98424baee55ad229844
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -30,22 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The projects' seam is on in the release (`RESOLVE` forced true).
+The agents' runs built: `lambda/agents/runtime.py`'s deployment-only guard (`require_deployment(workspace, AGENT_RUNS_STORE)`) lifted, as 3g3-r will. (Remade at train 15: the recorded break, the projects' seam forced on, no longer reaches this test since 7.391.00 and 7.392.00 dropped the projects blocker from the declared list.)
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
-index c7da1ff47..e4053d89a 100644
---- a/voc-datalake/lambda/shared/project_request_scope.py
-+++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -67,7 +67,7 @@ def resolve_switch(env: Mapping[str, str]) -> bool:
- 
- #: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (off in
- #: every deployment today). Never set anywhere else in production code; tests turn it on.
--RESOLVE: bool = resolve_switch(os.environ)
-+RESOLVE: bool = True
- 
- #: Whether the deployment's other shared stores are split into workspaces: the participants (a new list, adding people,
- #: linking them to a project), a board request's Promote and the automations (their calls carry no workspace header
+diff --git a/voc-datalake/lambda/agents/runtime.py b/voc-datalake/lambda/agents/runtime.py
+index cac726884..13dc7a326 100644
+--- a/voc-datalake/lambda/agents/runtime.py
++++ b/voc-datalake/lambda/agents/runtime.py
+@@ -51,7 +51,6 @@ def build_context(event: dict) -> NodeContext:
+     the scope still reaches the context and the claims (``voc:workspace``) for when the agents move."""
+     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
+     workspace = event_scope(event)
+-    require_deployment(workspace, AGENT_RUNS_STORE)
+     agent = store.get_agent(agent_id)
+     run = store.get_run(agent_id, run_id)
+     if not agent or not run:
 ```
 
 ## Red
@@ -54,14 +53,12 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________________ test_each_declared_blocker_is_still_unbuilt __________________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:653: in test_each_declared_blocker_is_still_unbuilt
-    assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert True is False
-E    +  where True = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.RESOLVE
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:657: in test_each_declared_blocker_is_still_unbuilt
+    assert 'require_deployment(workspace, AGENT_RUNS_STORE)' in runtime
+E   assert 'require_deployment(workspace, AGENT_RUNS_STORE)' in '"""Plumbing shared by the three runtime Lambdas (conductor, nodes, persona panel)."""\nfrom __future__ import annotat...as unavailable, so the run stopped. {RERUN}\',\n                      detail=\'A project service was unavailable.\')\n'
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -78,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -91,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -104,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ## Reasons
@@ -112,7 +109,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Tests the item.** Each declared blocker is still unbuilt.
 - **Real path.** The real dry run (`scripts/workspaces/migrate_default.py`, its checks, report and main) and S0's check and gap walk (`scripts/projects/switch_projects.py`), over the suite's readers and moto's AWS; nothing of the rule under test mocked.
 - **Not a tautology.** The expected statuses, check names and details are the test's literals over its own readers, not values computed.
-- **Fails on the break.** With the break (the projects' seam is on (S12a built), so the s12a blocker no longer holds), the test fails at its own assertion.
+- **Fails on the break.** With the break (the agents' runs built, so family_forms' "the agents' runs until 3g3-r" no longer holds), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
@@ -127,3 +124,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.391.00/7.392.00's change to the declared blockers; the recorded break (the projects' switch on) no longer reaches it, since the projects blocker is no longer declared, so the break is remade on today's code: the agents' runs built (runtime.py's deployment-only guard lifted), which the test's own rule says makes its line fail. The Break above is that remade one; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-digest: 92ae2c8ff5a98bdabb2a13c7126f150c9de07aa44a4edba74d250e2221c30bdd
+digest: f369bd0ecf3e6ad32cee720d16a56160178cae78c15c9737d35d6ed25e202e0a
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/244
 author: voc-p7109-01/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/jobs/retention/project_people.py b/voc-datalake/lambda/jobs/retention/project_people.py
 --- a/voc-datalake/lambda/jobs/retention/project_people.py
 +++ b/voc-datalake/lambda/jobs/retention/project_people.py
-@@ -995,8 +995,7 @@
+@@ -999,8 +999,7 @@
               if isinstance(entry.get(name), str)]
      for entry in entries:
          texts.extend(_texts_at(entry.get('citations'), 'quote'))
@@ -58,18 +58,24 @@ diff --git a/voc-datalake/lambda/jobs/retention/project_people.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py F        [100%]
-voc-datalake/lambda/jobs/retention/test/test_project_erasure.py:412: in test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
+voc-datalake/lambda/jobs/retention/test/test_project_erasure.py:429: in test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
 E   AssertionError: assert ['ws/ws_01JC3...duct-context'] == ['ws/ws_01JC3...ffffffffffff']
 E     
 E     Right contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/projects/proj_live_000001/product-proposals/pp_20261126T120005000000Z_ffffffffffff'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
 
 After `project_people.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
 
 ```
 collected 1 item
@@ -80,13 +86,7 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 - **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab), with this verdict's original break. voc-eval/28's re-record used another break (`_context` reading the deployment's partition), which was red only by a KeyError before the test's assertion and should not have been accepted; it is replaced by this run's Break, Red and Green, red at the assertion.
 - **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/jobs/retention/project_people.py) red at line 412, green 3/3 (0.44, 0.44, 0.44 s).
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.109.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.338.00
 test: voc-datalake/frontend/src/components/SourcesManager/sourceDraft.test.ts::newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it
-digest: 6f42d899cb0878c70d2cc99b418e2f39978ee81d7012f2a464cfc2fde28669d7
+digest: c9b954d255e8da7ea1fdddbf44986eb82889e6c7c3ca87ffbb63876d30481dc9
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/244
 author: voc-mp-e/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: de1b9b9d9
+tree: ac79cf733585e7e2699cc942537962c962e6faa9
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The web app no longer refuses `asks` as a new id (the base answers null).
 diff --git a/voc-datalake/frontend/src/components/SourcesManager/sourceDraft.ts b/voc-datalake/frontend/src/components/SourcesManager/sourceDraft.ts
 --- a/voc-datalake/frontend/src/components/SourcesManager/sourceDraft.ts
 +++ b/voc-datalake/frontend/src/components/SourcesManager/sourceDraft.ts
-@@ -122,6 +122,6 @@
+@@ -129,6 +129,6 @@
    if (!SOURCE_ID_RE.test(id)) return PROBLEMS.idFormat.messageKey
    if (draft.some((d) => d.profile.id === id)) return PROBLEMS.idDuplicate.messageKey
    if (RESERVED_SOURCE_IDS.has(id)) return PROBLEMS.idReserved.messageKey
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/sourceDraft.ts 
 ```
      × refuses asks as a new id: an erasure files its records of the asks under it 4ms
  Test Files  1 failed (1)
-      Tests  1 failed | 6 skipped (7)
+      Tests  1 failed | 8 skipped (9)
  FAIL  src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it
 AssertionError: expected null to be 'components:sourcesManager.problems.id…' // Object.is equality
 - Expected:
@@ -59,28 +59,26 @@ AssertionError: expected null to be 'components:sourcesManager.problems.id…' /
  ❯ src/components/SourcesManager/sourceDraft.test.ts:26:38
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `sourceDraft.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
+✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
  Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
-```
-
-```
- ✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
- Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
+✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
  Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+      Tests  1 passed | 8 skipped (9)
+```
+
+```
+✓ src/components/SourcesManager/sourceDraft.test.ts > newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons
@@ -92,3 +90,4 @@ After `sourceDraft.ts` was copied back and compared byte-identical to the staged
 - **Fails on the break.** With the break (the web app no longer refuses `asks` as a new id (the base answers null)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.338.00: 7.390.00 edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the file as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
