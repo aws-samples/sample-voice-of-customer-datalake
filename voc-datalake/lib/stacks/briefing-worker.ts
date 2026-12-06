@@ -5,8 +5,9 @@
  *   POST /settings/my-briefing/refresh (VocApiStack, settings API) ─────────┘
  *   build → SNS voc-briefing-<acct>-<region> (KMS) → the reader's own email subscription
  *
- * One function, two entry points: the schedule reads only the `BRIEFSUB`
- * subscriber partition (nobody subscribed = one empty Query per tick), and the
+ * One function, two entry points: the schedule reads the migration's freeze row
+ * (voc-workspaces, its keys) and then only the `BRIEFSUB` subscriber partition
+ * (nobody subscribed = one empty Query per tick), and the
  * queue builds one user's brief at a time, at most 2 concurrently, so briefs never
  * crowd the Bedrock quota. Pay per use only: no provisioned capacity, no always-on
  * compute; a deployment where nobody subscribes or presses Refresh makes no model call.
@@ -30,6 +31,7 @@ import { Construct } from 'constructs';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { grantMigrationFreezeRead } from '../utils/workspace-resolution-grants';
 
 /** Base physical name of the brief queue, function and topic (`uniqueName()` adds account + region). */
 const BRIEFING_BASE_NAME = 'voc-briefing';
@@ -51,6 +53,8 @@ export interface BriefingWorkerProps {
   /** voc-radar, read-only: the Radar cards on Home (lambda/briefing/radar_cards.py). */
   radarTable: dynamodb.ITable;
   userPool: cognito.IUserPool;
+  /** voc-workspaces: the dispatch reads the migration's freeze row only (its keys), lambda/briefing/handler.py. */
+  workspacesTable: dynamodb.ITable;
 }
 
 /** The worker (build + dispatch); the caller wires its brief-ready notices (lib/utils/realtime.ts). */
@@ -118,6 +122,9 @@ function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, q
   // The dispatcher queues due subscribers; a build mails through the topic.
   queue.grantSendMessages(role);
   topic.grantPublish(role);
+  // The dispatch queues nobody while the migration's freeze is set (handler.py `run_dispatch`): that one row, its
+  // keys only.
+  grantMigrationFreezeRead(role, props.workspacesTable);
 
   const fn = createWorkerFunction(worker, 'Briefing', {
     tree: 'briefing',
@@ -138,6 +145,7 @@ function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, q
       USER_POOL_ID: userPool.userPoolId,
       BRIEFING_QUEUE_URL: queue.queueUrl,
       BRIEFING_TOPIC_ARN: topic.topicArn,
+      WORKSPACES_TABLE: props.workspacesTable.tableName,
     },
   });
   fn.addEventSource(new lambdaEventSources.SqsEventSource(queue, {

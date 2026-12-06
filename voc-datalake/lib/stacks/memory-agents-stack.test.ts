@@ -525,14 +525,17 @@ const grantsManifest = GrantsManifestSchema.parse(JSON.parse(
 ));
 
 /** Each memory/agents role's own actions on voc-workspaces (the statements on the role; a managed policy's are not
- *  counted): GetItem for a workspace's status or member row and, for the memory scanner and retention, the
- *  migration's freeze row (3h-M3s-3); retention's Query of the WORKSPACES listing. */
+ *  counted): GetItem for a workspace's status or member row and for the migration's freeze row (the memory scanner
+ *  and retention, 3h-M3s-3; the brief dispatch, 3h-M3s-4); retention's
+ *  Query of the WORKSPACES listing. */
 const WORKSPACES_ACTIONS: Record<string, string[]> = {
   MemoryWorkersMemoryExtractorRole: ['dynamodb:GetItem'],
   MemoryWorkersMemoryScannerRole: ['dynamodb:GetItem'],
   MemoryWorkersMemoryRetentionRole: ['dynamodb:GetItem', 'dynamodb:Query'],
   AgentRuntimeAgentConductorRole: ['dynamodb:GetItem'],
   AgentsLambdaRole: ['dynamodb:GetItem'],
+  // The brief dispatch's freeze read (3h-M3s-4).
+  BriefingWorkerBriefingRole: ['dynamodb:GetItem'],
 };
 
 describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)', () => {

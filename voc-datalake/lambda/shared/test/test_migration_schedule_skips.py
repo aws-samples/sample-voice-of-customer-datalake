@@ -84,6 +84,11 @@ NAMED = {
         ('stacks/memory-workers.ts', "scheduleWorker(this, 'MemoryScannerSchedule', fn,"),
         ('stacks/memory-workers.ts', 'export class MemoryWorkers extends Construct {'),
     ),
+    'BriefingWorkerDispatchSchedule': (
+        ('stacks/processing-stack-consolidated.ts', "const briefingWorker = createBriefingWorker(this, 'BriefingWorker', {"),
+        ('stacks/briefing-worker.ts', "scheduleWorker(worker, 'DispatchSchedule', fn,"),
+        ('stacks/briefing-worker.ts', 'const worker = new Construct(scope, id);'),
+    ),
     'MemoryWorkersMemoryRetentionSchedule': (
         ('stacks/processing-stack-consolidated.ts', "const memoryWorkers = new MemoryWorkers(this, 'MemoryWorkers', {"),
         ('stacks/memory-workers.ts', "scheduleWorker(this, 'MemoryRetentionSchedule', fn,"),

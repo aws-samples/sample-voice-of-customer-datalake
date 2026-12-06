@@ -25,6 +25,15 @@ NOW = datetime(2026, 10, 17, 9, 0, tzinfo=UTC)
 CATEGORIES = [{'name': 'shipping', 'subcategories': []}, {'name': 'billing', 'subcategories': []}]
 
 
+@pytest.fixture(autouse=True)
+def the_deployment_is_not_frozen(monkeypatch):
+    """The migration's freeze is not set (handler.py ``_deployment_frozen``, which reads voc-workspaces: none here),
+    unless a test restores the real read (test_dispatch_freeze.py)."""
+    from briefing import handler
+
+    monkeypatch.setattr(handler, '_deployment_frozen', lambda: False)
+
+
 def _create(resource: Any, name: str, indexes: dict[str, str]) -> Any:
     """A pk/sk table with one ALL-projected index per ``{index name: key prefix}``."""
     keys = ['pk', 'sk'] + [f'{prefix}{part}' for prefix in indexes.values() for part in ('pk', 'sk')]

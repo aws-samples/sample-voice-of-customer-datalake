@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.378.00] - 2026-12-06
+
+The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, "The scheduled jobs" in
+[quiescence](docs/multi-workspace.md#quiescence)): every brief is the deployment's (a workspace's comes with S10), and
+the release watch is one of a build's cards, so skipping the dispatch skips both. Nothing writes the freeze row until
+M3 is built, so nothing skips yet. **One behaviour change:** every 15-minute tick now reads that one row of
+voc-workspaces before its subscribers' Query, and a read that fails fails the tick (the next one, 15 minutes later,
+dispatches), where before the dispatch never read voc-workspaces.
+
+### Changed
+
+- **The brief dispatch** (lambda/briefing/handler.py `run_dispatch`, `_deployment_frozen`): while the freeze is set
+  it answers `{"subscribers": 0, "queued": 0, "skipped": "deployment_frozen"}` and counts
+  `BriefDispatchDeploymentFrozen`; no subscriber is read or queued. A read that fails, or no `WORKSPACES_TABLE`,
+  raises. An unconfigured dispatcher reads nothing, as before. A build (a queued message, a Refresh) never reads it:
+  a Refresh is not a schedule (the freeze's write refusals are M3's own slices), and builds already queued when the
+  row lands are M3's quiescence to drain before its delta.
+- **The worker reads the freeze row** (lib/stacks/briefing-worker.ts: `WORKSPACES_TABLE` and `grantMigrationFreezeRead`,
+  GetItem on `MIGRATION#freeze`, `pk` and `sk`, a projection required; voc-workspaces passed in from
+  processing-stack-consolidated.ts). briefing-worker.test.ts pins it as the role's only statement on voc-workspaces,
+  and memory-agents-stack.test.ts's `WORKSPACES_ACTIONS` names it.
+- **M1's schedules check counts the dispatch as skipping** (scripts/workspaces/migration_quiet.py `SCHEDULE_SKIPS`:
+  `BriefingWorkerDispatchSchedule`), held to the construct ids (lambda/shared/test/test_migration_schedule_skips.py)
+  and to the synth's exact id (briefing-worker.test.ts).
+- docs/briefing.md and briefing-worker.ts's header name the dispatch's freeze read.
+
 ## [7.377.00] - 2026-12-06
 
 3h-M1's last read of quiescence: a file waiting in the import bucket (item 7 of the pre-flip list). No behaviour

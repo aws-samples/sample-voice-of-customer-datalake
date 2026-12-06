@@ -1,7 +1,8 @@
 """The 15-minute dispatcher: queue the subscribers whose local brief hour has passed today.
 
 Reads only the ``BRIEFSUB`` partition (one row per user with the scheduled brief ON),
-so a deployment where nobody subscribed costs one empty Query per tick. A user is
+so a deployment where nobody subscribed costs one empty Query per tick (after the handler's
+read of the migration's freeze row, ``handler.run_dispatch``). A user is
 claimed for their local day with a conditional write before the message is sent, so
 overlapping ticks never queue the same brief twice; a tick that missed the hour (an
 outage) still queues it later the same local day.

@@ -5,7 +5,8 @@ Home (`/`) is each user's own morning brief: a greeting, three metric tiles, the
 **Account → Morning brief** (`/account/briefing`), with every other personal preference
 ([Account or Administration](account-vs-admin.md)). The brief is
 **off until the user subscribes or presses Refresh**. Nobody subscribed and nobody pressing
-Refresh means no model call and no build.
+Refresh means no model call and no build. The 15-minute dispatch also reads one row of voc-workspaces, the
+migration's freeze ([the scheduled jobs](multi-workspace.md#quiescence)): while it is set, nobody is queued.
 
 ## Home layout
 

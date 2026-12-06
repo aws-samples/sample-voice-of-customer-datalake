@@ -403,7 +403,7 @@ export class VocProcessingStack extends VocStack {
     // The per-user morning brief (docs/briefing.md): idle until someone subscribes or presses Refresh.
     const briefingWorker = createBriefingWorker(this, 'BriefingWorker', {
       uniqueName, layer: processingLayer, kmsKey, feedbackTable, aggregatesTable, memoryTable: props.memoryTable,
-      agentsTable: props.agentsTable, projectsTable, radarTable: props.radarTable, userPool: props.userPool,
+      agentsTable: props.agentsTable, projectsTable, radarTable: props.radarTable, userPool: props.userPool, workspacesTable,
     });
     // A built brief tells its reader, so Home shows it at once (docs/realtime.md).
     grantRealtimePublish(props.realtime, 'jobs', [briefingWorker]);
