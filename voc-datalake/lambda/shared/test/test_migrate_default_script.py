@@ -2082,10 +2082,15 @@ def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(sc
 
 
 def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(script):
-    """The two lists name only families the forms place ``moves``: a typo would pass a family silently."""
-    moves = {(form.table, form.family) for form in script.families.FORMS if form.kind == 'moves'} | {
-        (form.table, form.family) for form in script.families.FALLBACK.values() if form.kind == 'moves'}
-    assert moves >= script.families.STEPPED
+    """The two lists name only families the forms place: a typo would pass a family silently. A stepped family is
+    placed ``moves``, or a ``blocker`` M1 still refuses although its step exists (3g3-c's ``engineering``, until default's
+    delete and the erasure reach it); a family moved in place is placed ``moves``."""
+    placed = {form.kind: set() for form in script.families.FORMS}
+    for form in (*script.families.FORMS, *script.families.FALLBACK.values()):
+        placed.setdefault(form.kind, set()).add((form.table, form.family))
+    moves = placed['moves']
+    assert moves | placed['blocker'] >= script.families.STEPPED
+    assert script.families.STEPPED & placed['blocker'] == {('voc-engineering', 'engineering')}
     assert {family for _table, family in moves} >= script.families.MOVED_IN_PLACE
     assert not {family for _table, family in script.families.STEPPED} & script.families.MOVED_IN_PLACE
 

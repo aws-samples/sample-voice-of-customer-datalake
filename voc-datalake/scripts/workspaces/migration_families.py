@@ -262,7 +262,9 @@ _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits',
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
-    ('voc-feedback', 'feedback')})
+    ('voc-feedback', 'feedback'),
+    # 3g3-c E1's step: its family stays a blocker (M1 refuses it) until default's delete and the erasure reach it
+    ('voc-engineering', 'engineering')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
