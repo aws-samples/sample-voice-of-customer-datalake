@@ -50,7 +50,7 @@ from boto3.dynamodb.conditions import Key
 from shared import category_access, methodology, product_extract
 from shared.api import validate_date_basis
 from shared.aws import get_bedrock_client, get_dynamodb_resource, get_s3_client
-from shared.company_context import CONFIG_SK, DESIGN_SYSTEM_PK, company_context_block, design_system_block
+from shared.company_context import company_context_block, design_system_block, get_design_system_row
 from shared.company_logo import (
     LOGO_INSTRUCTION,
     LOGO_REMOVED_INSTRUCTION,
@@ -500,17 +500,17 @@ def _company_knowledge(grounding: Grounding | None = None, table: object = None)
     return company_context_block(table if table is not None else _aggregates_table(), workspace=None)
 
 
-def _org_context_blocks(grounding: Grounding | None = None, *, with_design_system: bool = True) -> tuple[str, str]:
+def _org_context_blocks(grounding: Grounding | None = None, *, with_design_system: bool = True,
+                        workspace: WorkspaceScope | None) -> tuple[str, str]:
     """(company knowledge, ``<design_system>`` block) for a PROTOTYPE build — each ''
     when nothing is configured or the read fails (the builders never raise). ``with_design_system`` False reads no
-    design system at all (the build dialog's box unticked, or a workspace's draft: its design objects are not read
-    yet, and the deployment's never are for it)."""
+    design system at all (the build dialog's box unticked). ``workspace``: the job's scope, whose own design system is
+    read (since 3h-S7's data item), never another scope's in its place."""
     table = _aggregates_table()
     # Scoped like the company context: design text naming a category the job's starter
     # cannot see is left out (``shared.scope_names.scoped_design_system``).
     hidden = grounding.hidden if grounding is not None else None
-    # deployment: a workspace's draft reads no design system (``with_design_system`` False, 3h-S7).
-    design = design_system_block(table, hidden, workspace=None) if with_design_system else ''
+    design = design_system_block(table, hidden, workspace=workspace) if with_design_system else ''
     return _company_knowledge(grounding, table), design
 
 
@@ -570,14 +570,15 @@ def _use_design_system(doc_config: dict) -> bool:
     return doc_config.get('use_design_system') is not False
 
 
-def _prototype_org_sections(grounding: Grounding | None = None, *,
-                            with_design_system: bool = True) -> tuple[str, str]:
-    """(design_system_section, company_context_section) for the prototype prompt.
+def _prototype_org_sections(grounding: Grounding | None = None, *, with_design_system: bool = True,
+                            workspace: WorkspaceScope | None) -> tuple[str, str]:
+    """(design_system_section, company_context_section) for the prototype prompt, from ``workspace``'s design system.
 
     ``with_design_system`` False (the build dialog's box unticked) drops the design-system
     section; the company context is unaffected.
     """
-    company_block, design_block = _org_context_blocks(grounding, with_design_system=with_design_system)
+    company_block, design_block = _org_context_blocks(grounding, with_design_system=with_design_system,
+                                                      workspace=workspace)
     design_block = design_block if with_design_system else ''
     design_section = f'\n\n{design_block}\n\n{DESIGN_SYSTEM_INSTRUCTION}' if design_block else ''
     company_section = f'\n\n{company_block}\n\n{COMPANY_CONTEXT_INSTRUCTION}' if company_block else ''
@@ -593,8 +594,9 @@ class BuildLogo(NamedTuple):
     uploaded: bool = False
 
 
-def _company_logo(with_design_system: bool) -> BuildLogo:
-    """The company logo for this build (``BuildLogo``).
+def _company_logo(with_design_system: bool, *, workspace: WorkspaceScope | None) -> BuildLogo:
+    """The company logo for this build (``BuildLogo``): ``workspace``'s own (its design system's row and a logo
+    object under its own prefix, shared/company_logo.py ``logo_keys``), never another scope's.
 
     The logo belongs to the design system, so the build dialog's "Design system" box decides
     for it too. Never raises: a failed read builds the prototype without the logo (not recorded).
@@ -603,13 +605,13 @@ def _company_logo(with_design_system: bool) -> BuildLogo:
     if table is None:
         return BuildLogo()
     try:
-        row = table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': CONFIG_SK}).get('Item')
+        row = get_design_system_row(table, workspace=workspace)
     except Exception as exc:  # noqa: BLE001 - optional prompt context must never fail a build
         logger.warning('Company logo unavailable for the prototype', extra={'error_type': type(exc).__name__})
         return BuildLogo()
-    if not has_company_logo(row):
+    if not has_company_logo(row, workspace=workspace):
         return BuildLogo()
-    data_url = company_logo_data_url(row, _s3(), SCRATCH_BUCKET)
+    data_url = company_logo_data_url(row, _s3(), SCRATCH_BUCKET, workspace=workspace)
     return BuildLogo(data_url, True)
 
 
@@ -1582,12 +1584,14 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     grounding = _document_grounding(doc_config, fallback_query=title, workspace=None)
     system_prompt = with_guidance(PROTOTYPE_HTML_SYSTEM_PROMPT, grounding)
     with_design_system = _use_design_system(doc_config)
+    # deployment: the prototype build, refused in a workspace until 3h-S7's build (`_per_workspace_work`).
     design_system_section, company_context_section = _prototype_org_sections(
-        grounding, with_design_system=with_design_system)
+        grounding, with_design_system=with_design_system, workspace=None)
     # The model writes a placeholder for the uploaded logo; the image is inlined after generation.
     # Recorded from the design system itself, before the logo instruction (a logo alone is not a design system).
     design_system_included = _design_system_record(with_design_system, design_system_section)
-    logo = _company_logo(with_design_system)
+    # deployment: as above.
+    logo = _company_logo(with_design_system, workspace=None)
     logo_url = logo.data_url
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'
@@ -1831,8 +1835,8 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
 
     Everything is read and written in the job's ``workspace`` (3h-S7's drafts part 2): the base and its HTML, the
     pins, the grounding (the workspace's own company context), the project's name, the job row and the draft's
-    object. A workspace's design system and company logo are not read yet (its design objects, voc-mp-i's 7.318.00):
-    its draft gets neither, as a build with the design-system box unticked, never the deployment's.
+    object, and since 3h-S7's data item its design system and company logo too (only a logo key under its own
+    prefix, ``shared/company_logo.py`` ``logo_keys``), never another scope's.
     """
     from shared.converse import answering_model, converse_detailed
 
@@ -1859,16 +1863,14 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
     # The grounding a revision gets: company knowledge in the system prompt, and the design
     # system unless the base was built without it (a revision inherits that choice).
     grounding = _document_grounding(doc_config, fallback_query=str(base.get('title') or ''), workspace=workspace)
-    # A workspace's design system is not read yet (its design objects, 7.318.00), and the deployment's never is for
-    # it: a workspace's draft has none, as a build with the box unticked.
-    with_design_system = workspace is None and (
-        (base.get(DERIVATION_FIELD) or {}).get('design_system_included') is not False)
+    # The draft's own scope's design system (a workspace's, since 3h-S7's data item; never the deployment's for it).
+    with_design_system = (base.get(DERIVATION_FIELD) or {}).get('design_system_included') is not False
     design_system_section, company_context_section = _prototype_org_sections(
-        grounding, with_design_system=with_design_system)
+        grounding, with_design_system=with_design_system, workspace=workspace)
     # The logo uploaded now, as a revision does (7.00.00): the model keeps the placeholder, the image is inlined
-    # after; with none to use any more, the model draws a wordmark where the base showed the logo.
-    # The logo belongs to the design system: none for a workspace's draft (see above), never the deployment's.
-    logo = _company_logo(with_design_system) if workspace is None else BuildLogo()
+    # after; with none to use any more, the model draws a wordmark where the base showed the logo. The logo belongs
+    # to the design system: the draft's own scope's, never another's.
+    logo = _company_logo(with_design_system, workspace=workspace)
     logo_url = logo.data_url
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'

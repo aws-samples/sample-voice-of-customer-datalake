@@ -1470,8 +1470,10 @@ describe('the company logo read policy', () => {
     expect(statements).toHaveLength(1);
     expect(statements[0]?.Action).toBe('s3:GetObject');
     // Review (7.00.00): `logo_????????????.*` let `*` cross `/`; one exact resource per stored extension instead.
-    expect(statements[0]?.Resource).toStrictEqual(['jpg', 'png', 'webp'].map((extension) => ({ 'Fn::Join': ['', [
-      expect.anything(), `/company-context/design/logo_????????????.${extension}`] ] })));
+    // 3h-S7's data item: and the same under one workspace id's prefix (`?` x 26, never `*`), never wider.
+    expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.repeat(26)}/`].flatMap((scope) =>
+      ['jpg', 'png', 'webp'].map((extension) => ({ 'Fn::Join': ['', [
+        expect.anything(), `/${scope}company-context/design/logo_????????????.${extension}`] ] }))));
   });
 });
 

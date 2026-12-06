@@ -21,7 +21,9 @@ import { createBoardAuth } from './core-board-auth';
 import { createCoreRealtime, type CoreRealtime } from './core-realtime';
 import { emailSenderOf } from '../utils/email-sender';
 import { createCoreCdn, type CoreBuildContext } from './core-cdn';
-import { createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket } from './core-buckets';
+import {
+  WORKSPACE_ID_PATTERN, createCoreBuckets, engineeringCacheWriterRoleArn, createEngineeringWorkspaceBucket,
+} from './core-buckets';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { dataProtectionOf, type DataProtection } from '../utils/data-protection';
 import { grantProductDocExtractor, notifyProductDocExtractor } from './core-product-doc-extractor';
@@ -561,8 +563,11 @@ export class VocCoreStack extends VocStack {
     // stored extension (shared/design_logo.py LOGO_EXTENSIONS), no `*` (which in IAM also crosses `/`): each `?` is
     // exactly one character, so only `logo_<12 chars>.png|jpg|webp` (company_context.new_id → 12 hex) matches, never a
     // reference's `logo_preview_ref_<12 hex>.*` (its 13th character after `logo_` is not the `.`).
-    const companyLogoKeys = COMPANY_LOGO_EXTENSIONS.map(
-      (extension) => this.rawDataBucket.arnForObjects(`company-context/design/logo_????????????.${extension}`));
+    // A workspace's own logo (7.313.00's ws/{ws}/company-context/design/, 3h-S7's data item): the same shape under
+    // one workspace id's prefix (`?` x 26, never `*`), so a workspace's prototype carries its own logo. Which
+    // workspace's a job reads only the code holds (shared/company_logo.py `logo_keys`: its own prefix, decision 1).
+    const companyLogoKeys = ['', `ws/${WORKSPACE_ID_PATTERN}/`].flatMap((scope) => COMPANY_LOGO_EXTENSIONS.map(
+      (extension) => this.rawDataBucket.arnForObjects(`${scope}company-context/design/logo_????????????.${extension}`)));
     this.companyLogoReadPolicy = new iam.ManagedPolicy(this, 'CompanyLogoReadPolicy', {
       description: 'Read the uploaded company logo objects of the raw data bucket (docs/company-context.md)',
       statements: [new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: companyLogoKeys })],

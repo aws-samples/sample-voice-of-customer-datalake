@@ -81,7 +81,8 @@ class TestPrototypeLogo:
         self, config, expected, mock_dynamodb, mock_converse, sample_job_event, lambda_context,
     ):
         _, company_logo = _build(mock_dynamodb, mock_converse, sample_job_event, lambda_context, logo=None, **config)
-        company_logo.assert_called_once_with(expected)
+        # The build is the deployment's (3h-S7's build is NOT_YET), so it reads the deployment's logo.
+        company_logo.assert_called_once_with(expected, workspace=None)
 
 
 @pytest.mark.usefixtures('mock_jobs_table', 'mock_s3')
@@ -122,7 +123,7 @@ class TestCompanyLogoRead:
     def test_off_reads_nothing(self, monkeypatch):
         monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
         with patch.object(handler, 'get_dynamodb_resource') as dynamodb:
-            assert handler._company_logo(False) == handler.BuildLogo()
+            assert handler._company_logo(False, workspace=None) == handler.BuildLogo()
         dynamodb.assert_not_called()
 
     def test_reads_the_design_system_row_and_the_bucket(self, monkeypatch):
@@ -134,7 +135,7 @@ class TestCompanyLogoRead:
                 patch.object(handler, '_s3', return_value=s3), \
                 patch.object(handler, 'company_logo_data_url', return_value=LOGO) as data_url:
             dynamodb.return_value.Table.return_value = table
-            assert handler._company_logo(True) == handler.BuildLogo(LOGO, True)
+            assert handler._company_logo(True, workspace=None) == handler.BuildLogo(LOGO, True)
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#design_system', 'sk': 'config'})
         assert data_url.call_args.args == (table.get_item.return_value['Item'], s3, handler.SCRATCH_BUCKET)
 
@@ -144,11 +145,11 @@ class TestCompanyLogoRead:
         table.get_item.side_effect = RuntimeError('throttled')
         with patch.object(handler, 'get_dynamodb_resource') as dynamodb:
             dynamodb.return_value.Table.return_value = table
-            assert handler._company_logo(True) == handler.BuildLogo()
+            assert handler._company_logo(True, workspace=None) == handler.BuildLogo()
 
     def test_no_aggregates_table_is_no_logo(self, monkeypatch):
         monkeypatch.delenv('AGGREGATES_TABLE', raising=False)
-        assert handler._company_logo(True) == handler.BuildLogo()
+        assert handler._company_logo(True, workspace=None) == handler.BuildLogo()
 
     @pytest.mark.parametrize(('row', 'data_url', 'expected'), [
         ({'logo_s3_key': 'company-context/design/logo_aaaaaaaaaaaa.png'}, None, (None, True)),   # uploaded, left out
@@ -161,7 +162,7 @@ class TestCompanyLogoRead:
         with patch.object(handler, 'get_dynamodb_resource') as dynamodb, patch.object(handler, '_s3'), \
                 patch.object(handler, 'company_logo_data_url', return_value=data_url):
             dynamodb.return_value.Table.return_value = table
-            assert handler._company_logo(True) == handler.BuildLogo(*expected)
+            assert handler._company_logo(True, workspace=None) == handler.BuildLogo(*expected)
 
 
 class TestRevisionPriorHtml:

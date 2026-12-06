@@ -25351,6 +25351,75 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.371.00",
+      "aliases": [
+        "7.371.0"
+      ],
+      "title": "A workspace's prototype draft reads its own design system and company logo (3h-S7's data item, docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.371.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "70a19715a1965d22c2e384656c0cbe21301cfef665732e935c9e875c22474cc9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_its_own_company_logo_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "70a19715a1965d22c2e384656c0cbe21301cfef665732e935c9e875c22474cc9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspace_row_naming_another_scopes_logo_gives_no_logo_and_reads_nothing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "70a19715a1965d22c2e384656c0cbe21301cfef665732e935c9e875c22474cc9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_company_logo.py::TestAScopesOwnLogoKeys::test_no_other_scopes_object_is_ever_read",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "72908235cbc0786218513736427c2b204889dadc3a06ff74750d8c8186c8b76e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-stack.test.ts",
+          "name": "the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4994c6c3dfc98988b9d03ee4204786b0a7122a2bee2ab56f74fbc81b7a0f9e0d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

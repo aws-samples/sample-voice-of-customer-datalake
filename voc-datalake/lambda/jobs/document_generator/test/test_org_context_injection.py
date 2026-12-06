@@ -53,14 +53,14 @@ class TestWithOrgContext:
         with patch.object(handler, 'company_context_block', return_value=COMPANY) as company, \
                 patch.object(handler, 'design_system_block', return_value='') as design, \
                 patch.object(handler, 'get_dynamodb_resource') as resource:
-            assert handler._org_context_blocks() == (COMPANY, '')
+            assert handler._org_context_blocks(workspace=None) == (COMPANY, '')
         resource.return_value.Table.assert_called_once_with('agg')
         company.assert_called_once()
         design.assert_called_once()
 
     def test_no_table_env_means_no_blocks(self, monkeypatch):
         monkeypatch.delenv('AGGREGATES_TABLE', raising=False)
-        assert handler._org_context_blocks() == ('', '')
+        assert handler._org_context_blocks(workspace=None) == ('', '')
 
 
 def _capture_chain_steps(monkeypatch, builder_name: str, doc_type: str) -> dict:

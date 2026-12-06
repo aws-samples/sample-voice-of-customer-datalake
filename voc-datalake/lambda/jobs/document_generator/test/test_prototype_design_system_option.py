@@ -74,7 +74,7 @@ class TestScopedDesignBlock:
         monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
         with patch.object(handler, 'design_system_block', return_value='') as design, \
                 patch.object(handler, 'get_dynamodb_resource'):
-            handler._org_context_blocks(Grounding(text=COMPANY, hidden=HIDE_ALL))
+            handler._org_context_blocks(Grounding(text=COMPANY, hidden=HIDE_ALL), workspace=None)
         assert design.call_args.args[1] is HIDE_ALL
 
     def test_no_grounding_reads_unscoped(self, monkeypatch):
@@ -82,5 +82,5 @@ class TestScopedDesignBlock:
         with patch.object(handler, 'design_system_block', return_value='') as design, \
                 patch.object(handler, 'company_context_block', return_value=''), \
                 patch.object(handler, 'get_dynamodb_resource'):
-            handler._org_context_blocks()
+            handler._org_context_blocks(workspace=None)
         assert design.call_args.args[1] is None

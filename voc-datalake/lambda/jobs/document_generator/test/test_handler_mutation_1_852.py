@@ -246,14 +246,14 @@ class TestPrototypeOrgSections:
 
     def test_each_present_block_is_followed_by_its_instruction(self):
         with patch.object(handler, '_org_context_blocks', return_value=('CO', 'DS')):
-            assert handler._prototype_org_sections() == (
+            assert handler._prototype_org_sections(workspace=None) == (
                 f'\n\nDS\n\n{handler.DESIGN_SYSTEM_INSTRUCTION}',
                 f'\n\nCO\n\n{handler.COMPANY_CONTEXT_INSTRUCTION}',
             )
 
     def test_absent_blocks_are_empty_sections(self):
         with patch.object(handler, '_org_context_blocks', return_value=('', '')):
-            assert handler._prototype_org_sections() == ('', '')
+            assert handler._prototype_org_sections(workspace=None) == ('', '')
 
 
 def _failing_producer(name: str, error: Exception) -> dict[str, ModuleType]:

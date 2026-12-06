@@ -52,7 +52,11 @@ prompt:
   only a logo is not recorded as `design_system_included`. The document generator role reads the uploaded logos
   only: keys named `logo_` + 12 characters + `.png`, `.jpg` or `.webp` under `company-context/design/` (IAM
   `logo_????????????` with each extension; not the references' previews)
-  (`s3:GetObject`, VocCoreStack's `CompanyLogoReadPolicy` managed policy, attached in VocApiStack).
+  (`s3:GetObject`, VocCoreStack's `CompanyLogoReadPolicy` managed policy, attached in VocApiStack), and the same
+  keys under one workspace id's `ws/ws_<26>/` (since 7.371.00). A workspace's prototype draft reads its own design
+  system and logo: its own row, and only a logo key under its own prefix (`shared/company_logo.py` `logo_keys`); a
+  row naming another scope's key gives no logo and reads nothing. Which workspace's logo a job may read is held by
+  that code, not IAM (decision 1, soft isolation). A workspace's build reads its own once the build runs there.
 - **Category scope applies to the design system too.** Like the vision and objectives, guideline paragraphs,
   token entries and references whose text names a category the reader may not see are left out
   (`shared.scope_names.scoped_design_system`) — in `GET /settings/design-system` for a restricted caller and in

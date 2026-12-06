@@ -3,15 +3,21 @@
 ``draft_prototype`` is a per-workspace work (``_per_workspace_work``): a job whose event names A runs with
 ``ctx.workspace`` A, and everything it reads and writes is A's: the base version and its HTML under ``ws/{ws}/``, the
 pins of a feedback draft in A's own pin partitions, the project's name, the job row (``WS#{ws}#PROJECT#…``) and the
-draft's object (``ws/{ws}/prototypes/{project}/drafts/{job}.html``). A workspace's design system and company
-logo are not read yet (its design objects, voc-mp-i's 7.318.00): its draft gets neither, never the deployment's. Against moto, the model
+draft's object (``ws/{ws}/prototypes/{project}/drafts/{job}.html``). Since 3h-S7's data item its design system and
+company logo are A's own too (its ``WS#{ws}#SETTINGS#design_system`` row and a logo object under
+``ws/{ws}/company-context/design/``), never the deployment's, and a row naming another scope's logo key gives no logo
+and reads no object. Against moto, the model
 stubbed, over the draft mode's world (test_prototype_draft_mode.py), with the deployment holding the same ids beside A.
 """
+import base64
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
 from jobs.document_generator import handler as H
 from jobs.document_generator.test.test_prototype_draft_mode import BUCKET, INSTRUCTION, JOB, PROJECT, World, world
+from shared.company_context import design_system_key
+from shared.company_logo import LOGO_INSTRUCTION, LOGO_PLACEHOLDER
+from shared.converse import ConverseResult
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.prototype_drafts import KIND_FEEDBACK
 from shared.prototype_pins import inject_pin_widget, pin_key, scoped_pin_form_id
@@ -103,26 +109,75 @@ def test_a_workspaces_feedback_draft_sends_its_own_pins(world):
     assert ('A pin comment' in prompt, 'deployment pin comment' in prompt) == (True, False)
 
 
-def test_a_workspaces_draft_reads_no_company_logo_never_the_deployments(world):
-    """A workspace's logo is not read yet (its design objects, 7.318.00): the deployment's is never asked for."""
+#: A PNG as the logo upload stores it (the type comes from the bytes); A's told from the others by its last bytes.
+PNG: Final = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
+PNG_A: Final = b'\x89PNG\r\n\x1a\n' + b'\x00' * 29 + b'AAA'
+LOGO_A: Final = f'ws/{WS}/company-context/design/logo_aaaaaaaaaaaa.png'
+LOGO_DEPLOYMENT: Final = 'company-context/design/logo_dddddddddddd.png'
+LOGO_B: Final = 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9/company-context/design/logo_bbbbbbbbbbbb.png'
+
+
+def _design(world: World, scope: WorkspaceScope | None, **fields: Any) -> None:
+    """``scope``'s design system row, as the settings API stores it (its config key, in the aggregates table)."""
+    world.pins.put_item(Item={**design_system_key(workspace=scope), **fields})
+
+
+def _logos(world: World) -> MagicMock:
+    """A's, B's and the deployment's logo objects, and a spy on every GetObject the job makes."""
+    for key in (LOGO_B, LOGO_DEPLOYMENT):
+        world.s3.put_object(Bucket=BUCKET, Key=key, Body=PNG)
+    world.s3.put_object(Bucket=BUCKET, Key=LOGO_A, Body=PNG_A)
+    return MagicMock(wraps=world.s3.get_object)
+
+
+def _read_keys(spy: MagicMock) -> list[str]:
+    return [call.kwargs['Key'] for call in spy.call_args_list]
+
+
+def test_a_workspaces_draft_reads_its_own_design_system_never_the_deployments(world):
+    """A's draft's prompt carries A's design system, never the deployment's (red with the deployment's read for A,
+    as before 3h-S7's data item, or none read, as in 7.359.00)."""
     base = _seed(world)
-    deployment_logo = MagicMock(side_effect=AssertionError("the deployment's logo read for a workspace's draft"))
-    with patch.object(H, '_company_logo', deployment_logo):
+    _design(world, A, guidelines='Rounded corners, as A writes them.')
+    _design(world, None, guidelines='Square corners, as the deployment writes them.')
+    with patch.object(H, '_prototype_org_sections', REAL_ORG_SECTIONS):
         assert _run(_job(world, base)) == {'success': True, 'draft_id': JOB}
-    deployment_logo.assert_not_called()
+    prompt = world.prompt()
+    assert ('Rounded corners, as A writes them.' in prompt,
+            'Square corners, as the deployment writes them.' in prompt) == (True, False)
+
+
+def test_a_workspaces_draft_reads_its_own_company_logo_never_the_deployments(world):
+    """A's row names A's logo: the job reads that object, tells the model to place it and inlines A's bytes where
+    it did, recording it (Apply copies the record to the version); the deployment's logo object is never read (red
+    with the deployment's row or key read for A)."""
+    base = _seed(world)
+    _design(world, A, logo_s3_key=LOGO_A)
+    _design(world, None, logo_s3_key=LOGO_DEPLOYMENT)
+    spy = _logos(world)
+    page = f'<!DOCTYPE html><html><body><img src="{LOGO_PLACEHOLDER}" alt="Company logo"></body></html>'
+    placed = f'<change_summary>Home: the logo</change_summary>{page}'
+    world.converse.return_value = ConverseResult(text=placed, model_id='model-that-answered')
+    with patch.object(world.s3, 'get_object', spy):
+        assert _run(_job(world, base)) == {'success': True, 'draft_id': JOB}
+    assert (LOGO_A in _read_keys(spy), LOGO_DEPLOYMENT in _read_keys(spy)) == (True, False)
+    assert LOGO_INSTRUCTION in world.prompt()
+    assert _row(world, f'WS#{WS}#').get('draft', {}).get('company_logo') == {'included': True}
+    stored = world.s3.get_object(Bucket=BUCKET, Key=prototype_draft_s3_key(PROJECT, JOB, workspace=A))
+    assert base64.b64encode(PNG_A).decode() in stored['Body'].read().decode()
+
+
+def test_a_workspace_row_naming_another_scopes_logo_gives_no_logo_and_reads_nothing(world):
+    """A row in A naming the deployment's logo key, or B's, is not A's logo: no logo, and neither object is fetched
+    (red with the key's scope unchecked)."""
+    base = _seed(world)
+    _design(world, A, logo_s3_key=LOGO_DEPLOYMENT, logo_pending_s3_key=LOGO_B)
+    spy = _logos(world)
+    with patch.object(world.s3, 'get_object', spy):
+        assert _run(_job(world, base)) == {'success': True, 'draft_id': JOB}
+    assert not {LOGO_DEPLOYMENT, LOGO_B} & set(_read_keys(spy))
+    assert LOGO_INSTRUCTION not in world.prompt()
     assert _row(world, f'WS#{WS}#').get('draft', {}).get('company_logo') == {'included': None}
-
-
-def test_a_workspaces_draft_reads_no_design_system_never_the_deployments(world):
-    """A workspace's design objects are not read yet (7.318.00): its draft has no design system section and the
-    deployment's design system is never read for it (red with the base's derivation deciding, as a deployment draft)."""
-    base = _seed(world)
-    deployment_design = MagicMock(side_effect=AssertionError("the deployment's design system read for a workspace"))
-    with patch.object(H, '_prototype_org_sections', REAL_ORG_SECTIONS), \
-            patch.object(H, 'design_system_block', deployment_design):
-        assert _run(_job(world, base)) == {'success': True, 'draft_id': JOB}
-    deployment_design.assert_not_called()
-    assert '<design_system>' not in world.prompt()
 
 
 def test_a_workspaces_replayed_draft_finds_its_own_attempt(world):

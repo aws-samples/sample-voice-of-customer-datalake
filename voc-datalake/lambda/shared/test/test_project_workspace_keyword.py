@@ -318,7 +318,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -8 (3h-S7's drafts part 2, 7.359.00): the draft job reads and writes in its job's scope; `_document_by_id` and
     # `_project_name` take a required keyword, so the build's source reads and its name name the deployment (marked:
     # the build is NOT_YET).
-    'lambda/jobs/document_generator/handler.py': 9,
+    'lambda/jobs/document_generator/handler.py': 8,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes

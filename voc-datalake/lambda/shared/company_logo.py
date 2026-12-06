@@ -2,9 +2,12 @@
 
 The logo an admin uploads is stored privately in the raw bucket
 (``company-context/design/logo_<id>.<png|jpg|webp>``, keys on the ``SETTINGS#design_system`` /
-``config`` row; ``api/settings_handler.py`` writes them). A prototype is one offline HTML file
-whose CSP allows ``img-src data:`` only (``lib/utils/prototype-csp.ts``), so the logo reaches it
-as a ``data:`` URL.
+``config`` row; ``api/settings_handler.py`` writes them). A workspace's logo is its own, under
+``ws/{ws}/company-context/design/`` on its own row (7.313.00), and a reader in that workspace takes only a key
+under that prefix (3h-S7): a row naming another workspace's or the deployment's key gives no logo.
+
+A prototype is one offline HTML file whose CSP allows ``img-src data:`` only (``lib/utils/prototype-csp.ts``), so
+the logo reaches it as a ``data:`` URL.
 
 The model never sees the image bytes: the prompt names a placeholder (``LOGO_PLACEHOLDER``) and
 ``inline_logo`` swaps it for the ``data:`` URL in the HTML the model returns. Before a revision
@@ -26,16 +29,19 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.design_assets import DESIGN_PREFIX
 from shared.design_logo import COMPANY_LOGO_MAX_BYTES, sniff_image_type
 from shared.logging import logger
+from shared.scoped_keys import scoped_object_key
+from shared.ws_repo import WorkspaceScope
 
 #: The row attribute holding the current logo's object key.
 LOGO_KEY_ATTR = 'logo_s3_key'
 #: A new upload's key until GET /settings/design-system sees its object and promotes it.
 LOGO_PENDING_KEY_ATTR = 'logo_pending_s3_key'
-#: Every logo object key starts with this (company_context.new_id('logo') → logo_…).
+#: Every logo object key starts with this after its scope's prefix (none for the deployment, ``ws/{ws}/`` for a
+#: workspace; company_context.new_id('logo') → logo_…).
 LOGO_KEY_PREFIX = DESIGN_PREFIX + 'logo_'
-#: An uploaded logo's exact key (``logo_<12 hex>.<ext>``): never a reference's ``logo_preview_*``. The IAM grant
-#: has the same shape (``logo_????????????.*``, lib/stacks/core-stack.ts).
-_UPLOADED_LOGO_KEY_RE = re.compile(re.escape(LOGO_KEY_PREFIX) + r'[0-9a-f]{12}\.(?:png|jpg|webp)')
+#: An uploaded logo's exact key after its scope's prefix (``logo_<12 hex>.<ext>``): never a reference's
+#: ``logo_preview_*``. The IAM grant has the same shape (``logo_????????????.*``, lib/stacks/core-stack.ts).
+_UPLOADED_LOGO_TAIL = r'[0-9a-f]{12}\.(?:png|jpg|webp)'
 #: The largest logo inlined into a prototype: the company-logo cap every write path enforces (an object written
 #: before that cap, up to 5 MB, is left out and logged; a prototype carrying that much base64 would be slow to open).
 MAX_INLINE_LOGO_BYTES = COMPANY_LOGO_MAX_BYTES
@@ -70,14 +76,18 @@ LOGO_REMOVED_INSTRUCTION = (
 )
 
 
-def _logo_key(value: object) -> str | None:
-    return value if isinstance(value, str) and _UPLOADED_LOGO_KEY_RE.fullmatch(value) else None
+def _logo_key(value: object, workspace: WorkspaceScope | None) -> str | None:
+    """``value`` when it is an uploaded logo's key under ``workspace``'s own prefix (the deployment's bare
+    ``company-context/design/``, or ``ws/{ws}/`` before it), else None: never another scope's key."""
+    prefix = re.escape(scoped_object_key(workspace, LOGO_KEY_PREFIX))
+    return value if isinstance(value, str) and re.fullmatch(prefix + _UPLOADED_LOGO_TAIL, value) else None
 
 
-def logo_keys(row: dict | None) -> list[str]:
-    """The keys to try, newest first: a pending upload (it may have landed), then the current logo."""
+def logo_keys(row: dict | None, *, workspace: WorkspaceScope | None) -> list[str]:
+    """The keys to try, newest first: a pending upload (it may have landed), then the current logo. Only keys of
+    ``workspace``'s own logo objects: a row naming another workspace's or the deployment's key names none."""
     row = row or {}
-    keys = [_logo_key(row.get(LOGO_PENDING_KEY_ATTR)), _logo_key(row.get(LOGO_KEY_ATTR))]
+    keys = [_logo_key(row.get(LOGO_PENDING_KEY_ATTR), workspace), _logo_key(row.get(LOGO_KEY_ATTR), workspace)]
     return list(dict.fromkeys(key for key in keys if key))
 
 
@@ -100,16 +110,17 @@ def _read_logo(s3: Any, bucket: str, key: str) -> bytes | None:
     return data
 
 
-def company_logo_data_url(row: dict | None, s3: Any, bucket: str) -> str | None:
+def company_logo_data_url(row: dict | None, s3: Any, bucket: str, *, workspace: WorkspaceScope | None) -> str | None:
     """The company logo as a ``data:`` URL, or None when there is none to use.
 
-    ``row`` is the design-system ``config`` row. The type comes from the bytes (PNG, JPEG or
+    ``row`` is ``workspace``'s design-system ``config`` row (the deployment's when None); only a key under its own
+    prefix is read (``logo_keys``), so no other scope's object is ever fetched. The type comes from the bytes (PNG, JPEG or
     WebP), never from the key's extension. The first key whose object exists decides: a pending
     upload that landed wins, like it does on the next GET.
     """
     if not bucket:
         return None
-    for key in logo_keys(row):
+    for key in logo_keys(row, workspace=workspace):
         data = _read_logo(s3, bucket, key)
         if data is None:
             continue
@@ -199,9 +210,10 @@ def with_logo_placeholder(document: str) -> str:
     return _MARKED_LOGO_RE.sub(LOGO_PLACEHOLDER, document)
 
 
-def has_company_logo(row: dict | None) -> bool:
-    """Whether the design-system ``config`` row names an uploaded logo (whether or not it can be inlined)."""
-    return bool(logo_keys(row))
+def has_company_logo(row: dict | None, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether ``workspace``'s design-system ``config`` row names an uploaded logo of its own (whether or not it can
+    be inlined)."""
+    return bool(logo_keys(row, workspace=workspace))
 
 
 def has_logo_placeholder(document: str) -> bool:

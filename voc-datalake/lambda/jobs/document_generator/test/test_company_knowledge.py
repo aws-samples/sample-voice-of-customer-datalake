@@ -42,13 +42,13 @@ class TestDocumentGrounding:
         with patch.object(handler, 'company_context_block', return_value='C') as company, \
                 patch.object(handler, 'design_system_block', return_value=''), \
                 patch.object(handler, 'get_dynamodb_resource'):
-            handler._org_context_blocks()
+            handler._org_context_blocks(workspace=None)
         assert (len(company.call_args.args), company.call_args.kwargs) == (1, {'workspace': None})
 
     def test_a_grounding_replaces_the_company_block(self):
         with patch.object(handler, 'company_context_block') as company, \
                 patch.object(handler, 'design_system_block', return_value='<design_system/>'):
-            assert handler._org_context_blocks(GROUNDED) == (KNOWLEDGE, '<design_system/>')
+            assert handler._org_context_blocks(GROUNDED, workspace=None) == (KNOWLEDGE, '<design_system/>')
         company.assert_not_called()
 
 

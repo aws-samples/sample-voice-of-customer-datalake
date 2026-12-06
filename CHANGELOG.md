@@ -18,6 +18,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.371.00] - 2026-12-06
+
+A workspace's prototype draft reads its own design system and company logo (3h-S7's data item, docs/multi-workspace.md's
+project plan). No production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip
+(3h-S12), no draft runs in a workspace, and every draft and build reads the deployment's design system and logo exactly
+as before.
+
+### Changed
+
+- **The draft job** (`jobs/document_generator/handler.py` `_draft_prototype`) reads its job's scope's design system
+  (`design_system_block(..., workspace=)`, 7.313.00's store) and company logo, and the base's derivation decides
+  whether it reads them, as in the deployment. 7.359.00's rule that a workspace's draft reads neither is gone.
+- **`_org_context_blocks`, `_prototype_org_sections` and `_company_logo`** take a required `workspace`. The logo's row
+  is `company_context.get_design_system_row` (the scope's `config` row), no longer a hand-built deployment key. The
+  prototype build still names the deployment, marked: 3h-S7's build is `NOT_YET`.
+- **The isolation check** (`shared/company_logo.py`): `logo_keys`, `has_company_logo` and `company_logo_data_url` take a
+  required `workspace` and accept a key only when it is an uploaded logo's (`logo_` + 12 hex + `.png|.jpg|.webp`)
+  under that scope's own prefix: the deployment's bare `company-context/design/`, or `ws/{ws}/` before it (the form
+  7.313.00's settings API stores). A row naming another workspace's key, or the deployment's, gives no logo, and that
+  object is never fetched.
+- **IAM** (VocCoreStack's `CompanyLogoReadPolicy`, attached to the document generator's role alone): the same three
+  exact logo keys under one workspace id's `ws/ws_<26 ?>/`, never a `*`. No new resource. Which workspace's logo a job
+  reads is held by the code above, not IAM (decision 1, soft isolation; docs/company-context.md).
+
+### Tests
+
+- test_prototype_draft_workspace.py:
+  - A's draft's prompt carries A's design system and never the deployment's. Red on 7.370.00, which read none.
+  - A's draft reads A's logo object, never the deployment's, and places it. Red on 7.370.00.
+  - A row in A naming the deployment's or B's logo key gives no logo, and neither object is fetched. Red with the
+    key's scope unchecked.
+  - These replace 7.359.00's two "reads no design system" and "no company logo" cases.
+- test_company_logo.py: a workspace takes only its own keys; no other scope's key, including a reference's preview
+  or a key that merely contains its prefix; the deployment takes no workspace key; no other scope's object is read.
+- core-stack.test.ts: the policy's resources are exactly the deployment's three keys and the same under one
+  workspace id's prefix.
+- The deployment's callers name `workspace=None`, so their tests are unchanged in what they assert. The literal-None
+  ratchet for the generator goes 9 to 8.
+
 ## [7.370.00] - 2026-12-06
 
 A selected pin is marked and replied to in the form it was listed from (3h-S7 follow-up: train 7's landing review,
