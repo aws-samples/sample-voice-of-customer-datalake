@@ -1,12 +1,12 @@
 ---
 item: 7.352.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
-digest: 43d7bfa46dfdc061fc57b9f50662dd12140da2582ab253909fe0ca976a00e695
+digest: ffea0331bac80b5fe42cbc7f051079033fb9b369715b5151667afb882662f908
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
+tree: b426de21797f88623dae38c464adb8a26f144653
 checks:
   tests_item: true
   real_path: true
@@ -48,21 +48,21 @@ index f64fc96ef..052a6ea10 100644
 
 ## Red
 
-The test file run on this break (2 failed, 33 passed); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once _______
-voc-datalake/lambda/shared/test/test_document_builder_workspace.py:205: in test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
+voc-datalake/lambda/shared/test/test_document_builder_workspace.py:229: in test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
     assert row is not None
 E   assert None is not None
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once
-========================= 2 failed, 33 passed in 6.41s =========================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -74,20 +74,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
-============================== 1 passed in 0.53s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
-
-============================== 1 passed in 0.53s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
@@ -100,9 +87,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
-============================== 1 passed in 0.55s ===============================
+============================== 1 passed in 0.56s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
+
+============================== 1 passed in 0.58s ===============================
 ```
 
 ## Reasons
 
 What it asserts: The form's ``FORM#{id}`` lookup row names the workspace (the public submit routes its pins there); a replayed save holds it as it is; a row naming another workspace is never overwritten (Unroutable). Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: a workspace version's pin form claims no public lookup row: the `hold_lookup(store.lookups, …)` call in `shared/prototype_versions.py` replaced by `pass`. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

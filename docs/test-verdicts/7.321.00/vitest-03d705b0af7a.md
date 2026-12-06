@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)
-digest: 837658fa888d165f2af3a770e7f9749e1f028204561a259155a95a445a4ccdc3
+digest: 6f52c1a8f937ff0c74516d8c7ef3303db5da7583116b5e5c901a3b9d0ab16e2c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: d53a7e6e4b7c8f6ae8d7067422b56c480b34231c
-tree: cc35160879bad4b2a50d9ba8cf61feb65ad8fd63
+sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
+tree: b426de21797f88623dae38c464adb8a26f144653
 checks:
   tests_item: true
   real_path: true
@@ -66,7 +66,7 @@ index aefbdd808..6f2296b67 100644
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 7ms
+ × lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 20ms
  Test Files  1 failed (1)
       Tests  1 failed | 106 skipped (107)
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)
@@ -78,19 +78,19 @@ AssertionError: expected '{"Fn::Join":["",["arn:",{"Ref":"AWS::…' to contain '
 Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 13ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
@@ -109,3 +109,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **stable_3x**: three green runs, each alone. A synth in process: no clock, network or AWS call.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
 - **Re-recorded** by voc-eval3/1: Re-recorded at d53a7e6e4 (7.360.00 added a describe block to this file, which moved the digest; the test itself is unchanged): the verdict's own break, remade with a real hunk header on today's line, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
