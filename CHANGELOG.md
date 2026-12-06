@@ -17,6 +17,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.05.03] - 2026-12-06
+
+The open Dependabot updates (#576–#582, but for `aws-cdk-lib`) and every fixable npm audit finding, in one release.
+
+### Changed
+
+- npm, all six lockfiles (the Dependabot group of #576 plus `npm update` within each declared range, held to
+  releases at least a week old like Dependabot's cooldown): the `aws-cdk` CLI 2.1147.0 → 2.1149.0 (still exact),
+  `cdk-nag` 3.1.0, ESLint 10.15, typescript-eslint 8.73, Vitest 5.1.1,
+  knip 6.48, Vite 8.4.0, TanStack Query 5.108, React Router 7.18.7, Recharts 3.11, Zustand 5.1, Tailwind CSS 4.3.5,
+  lucide-react 1.83, i18next 26.7.2, `@ag-ui/core` 1.0.5, and the assistant stream's AWS SDK clients 3.1179.
+- `aws-cdk-lib` stays at 2.275.0 (#576 proposed 2.278.0): from 2.276 on, CDK knows the Python 3.15 and Node.js 26
+  Lambda runtimes, so cdk-nag's `AwsSolutions-L1` (latest runtime) fails every function still on Python 3.14 /
+  Node.js 24. The library moves with the runtime upgrade, in its own release.
+- Python (#577, #578, #579): `aws-lambda-powertools` 3.40.0 → 3.41.0 (`requirements-dev.txt`, the ingestion-deps
+  and processing-deps layers), `pydantic` 2.14.3 → 2.14.4 (both layers), `ruff` 0.17.5 → 0.17.6, and the `boto3` /
+  `boto3-stubs` floors 1.43.126 → 1.44.9 (`requirements-dev.txt`).
+- GitHub Actions (#580): `actions/dependency-review-action` 5.0.0 → 5.0.1.
+
+### Security
+
+- `cross-spawn` 7.0.6 → 7.1.1 in the CDK app, the frontend and the stream Lambda (GHSA-ghv9-86vm-4v8m, critical:
+  command injection on Windows when spawning batch files; dev tooling only).
+- `minimatch` 11.0.8 → 11.0.10 (GHSA-3924-r96c-gp9w, low), `fast-xml-parser` 5.12.0 → 5.12.1
+  (GHSA-7cfw-w2rf-f3jc) and `glob` 14.0.5 → 14.0.7 (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g) in the frontend.
+- The frontend's i18n authoring tool (`i18next-parser`, `npm run i18n:extract`) no longer installs its own
+  `i18next` 24 (GHSA-6jcc-5g8w-32mx) or `rimraf` 3 with `glob` 7: two new npm `overrides` in
+  `voc-datalake/frontend/package.json` give it the app's `i18next` 26 and `broccoli-plugin` rimraf 6. The parser
+  still extracts every namespace and plural form; `scripts/dependency-overrides.test.mjs` pins both overrides.
+- Still open, not fixable here: `aws-cdk-lib` 2.275.0 bundles `minimatch` 10.2.6 (GHSA-g3hv-75wg-m249,
+  GHSA-c859-jr93-m5j4, moderate), which npm overrides cannot replace; it only reads the repository's own
+  asset-exclude globs at synth. It closes with the later `aws-cdk-lib` upgrade (2.278.0 bundles 11.0.9).
+
+### Upgrade notes
+
+- `npm ci` in each package directory, and in `voc-datalake/` a venv refresh: `pip install -r requirements-dev.txt -r
+  lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt`. The layers'
+  new pins are built by the next `cdk deploy`.
+- VocApiStack's and VocProcessingStack's template hashes in `lib/test-support/baseline.json` move (the version bump
+  and the stream Lambda's lockfile); every resource name is unchanged, so nothing is replaced.
+
 ## [7.05.01] - 2026-11-27
 
 Python dependency updates from Dependabot (#571, #565, #564), landed together with their release bump.
