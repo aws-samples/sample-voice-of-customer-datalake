@@ -127,3 +127,16 @@ def test_a_page_redone_counts_its_listings_already_and_writes_nothing_twice(scri
                                                   'listed_already': 2}
     assert {key: row for key, row in rows_by_key(deployment.aggregates).items() if not key[0].startswith('MIGRATION#')} \
         == {key: row for key, row in first.items() if not key[0].startswith('MIGRATION#')}
+
+
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_persons_objectives_with_no_sub_refuse_the_step_and_nothing_is_written(script, deployment, apply):
+    """``USERCTX#`` / ``config`` names no person: its listing would have no sort key, so the copy refuses it
+    (``unlisted_partition``, migrate_copy.py ``objectives_item``), in the dry run too, before any row is written."""
+    deployment.aggregates.put_item(Item={'pk': 'USERCTX#', 'sk': 'config', 'objectives': []})
+    before = rows_by_key(deployment.aggregates)
+    report = _run(script, deployment.store, apply=apply)
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'unlisted_partition',
+                                                                             'user_contexts')
+    assert {key: row for key, row in rows_by_key(deployment.aggregates).items() if not key[0].startswith('MIGRATION#')} \
+        == {key: row for key, row in before.items() if not key[0].startswith('MIGRATION#')}

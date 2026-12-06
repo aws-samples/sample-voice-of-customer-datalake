@@ -60,7 +60,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms} [--apply]
+    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms,objectives,
+        participants} [--apply]
         [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
