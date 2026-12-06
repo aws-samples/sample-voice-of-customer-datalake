@@ -36,6 +36,13 @@ high advisories (the findings still open are listed under Security).
   no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line (the
   backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
   an argument holding a `cmd.exe` metacharacter or a line end.
+- **The checks on Python 3.14 (`.python-version`)**: the feedback catalogue generated there named a union field's
+  type `Union` (a union's `__name__` since 3.14), not the committed dev mock's `str | None`, so
+  `test_the_dev_mock_serves_the_current_catalogue` failed on a clean tree; `shared/feedback_catalogue.py` now writes
+  `str | None` on every Python (voc-multiplayer's own fix, 7.104.00), and the mock is unchanged. And CodeQL's
+  `js/superfluous-trailing-arguments` on `SettingsTab.tsx`'s `new IntersectionObserver(callback, options)`: the test
+  setup's stub (`src/test/setup.ts`), which CodeQL reads the call against, now takes the DOM constructor's two
+  arguments.
 
 ### Security
 
