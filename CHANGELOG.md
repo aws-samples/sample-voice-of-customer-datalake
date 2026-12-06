@@ -18,6 +18,26 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.375.01] - 2026-12-06
+
+Tests only: 7.373.00 to 7.375.00's tests copied four blocks the repository's duplication check (jscpd, threshold 0)
+refuses. No behaviour change.
+
+### Changed
+
+- lambda/jobs/radar_scan/test/test_radar_scan_freeze.py takes `_context` and `_unit` from test_radar_scan_workspace.py
+  and sets its stand-ins in one table; lambda/memory/test/test_freeze_skips.py takes `_dated` from
+  test_retention_workspaces.py; the freeze read's IAM condition is one constant, `MIGRATION_FREEZE_READ_CONDITION` in
+  lib/test-support/iam-statements.ts, for lib/stacks/ingestion-stack.test.ts and memory-agents-stack.test.ts. jscpd
+  finds no clone.
+- test_freeze_skips.py's deployment sessions have their own ids (`SESSION_IDS`: `USER#sub-other`'s is `conv2`). A
+  break that lets the deployment's sessions through is then red at the scanner test's assertion. Before, the duplicate
+  key stopped it in `_cursors`' BatchGetItem first (the evaluator's finding at the carry).
+- **Registered tests whose recorded digests move** (each re-recorded by its registration's owner, no rule changed):
+  every test of test_radar_scan_freeze.py and test_freeze_skips.py registered by 7.374.00 and 7.375.00 (their
+  fixtures and helpers now come from the shared modules), and 7.373.00's and 7.375.00's freeze-read cases in
+  ingestion-stack.test.ts and memory-agents-stack.test.ts.
+
 ## [7.375.00] - 2026-12-06
 
 The memory scanner and memory retention leave the deployment's sessions and memories while the migration's freeze is

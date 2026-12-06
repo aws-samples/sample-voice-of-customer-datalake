@@ -12,6 +12,16 @@ import { AUDIT_DENY_CHANGE_SID, AUDIT_DENY_OTHER_PARTITION_SID, AUDIT_DENY_WRITE
 import { byCodeUnit } from '../utils/compare';
 import { itemAt } from './guards';
 
+/** The condition of the migration's freeze read (lib/utils/workspace-resolution-grants.ts
+ *  `grantMigrationFreezeRead`): GetItem of `MIGRATION#freeze` held to `pk` and `sk`, a projection required; written
+ *  out here rather than built from its constants, so a change to either side shows. */
+export const MIGRATION_FREEZE_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#freeze'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+} as const;
+
 /** The condition of a workspace status read (lib/utils/workspace-resolution-grants.ts `grantWorkspaceStatusRead`):
  *  GetItem of `WS#*` rows held to `pk`, `sk` and `status`, a projection required. */
 export const WORKSPACE_STATUS_READ_CONDITION = {

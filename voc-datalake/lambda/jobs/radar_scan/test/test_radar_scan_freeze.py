@@ -12,6 +12,7 @@ from moto import mock_aws
 
 from api.test.moto_helpers import pk_sk_table
 from jobs.radar_scan import extract, handler, scan
+from jobs.radar_scan.test.test_radar_scan_workspace import _context, _unit
 from shared.exceptions import ConfigurationError
 from shared.radar_keys import radar_settings_key, scan_key
 from shared.test.radar_fixtures import radar_pk_sk_table
@@ -20,18 +21,6 @@ from shared.ws_repo import WorkspaceScope
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 FROZEN = {'status': 'skipped', 'reason': 'deployment_frozen'}
 TICK = {'mode': 'scheduled'}
-
-
-def _context():
-    context = MagicMock()
-    context.get_remaining_time_in_millis.return_value = 900_000
-    return context
-
-
-def _unit():
-    vector = [0.0] * 1024
-    vector[0] = 1.0
-    return vector
 
 
 @pytest.fixture
@@ -52,16 +41,20 @@ def world(monkeypatch):
                                           'published_date': str(datetime.now(UTC).date())}])
         started: list = []
         monkeypatch.setenv('AWS_LAMBDA_FUNCTION_NAME', 'voc-radar-scan')
-        monkeypatch.setattr(handler, 'invoke_lambda_async', lambda name, event: started.append((name, event)) or {})
+        stand_ins = {
+            handler: {'RADAR_TABLE': 'radar', 'AGGREGATES_TABLE': 'aggregates', 'WORKSPACES_TABLE': 'workspaces',
+                      'is_web_search_configured': MagicMock(return_value=True),
+                      'load_exa_key': MagicMock(return_value=None),  # no Exa: the deployment's scan searches
+                      'search_web': search,
+                      'invoke_lambda_async': lambda name, event: started.append((name, event)) or {}},
+            scan: {'embed_text': MagicMock(return_value=_unit())},
+            extract: {'converse': MagicMock(return_value=json.dumps(answer))},
+        }
+        for module, names in stand_ins.items():
+            for name, value in names.items():
+                monkeypatch.setattr(module, name, value)
         handler._status.clear()
-        with patch.object(handler, 'RADAR_TABLE', 'radar'), patch.object(handler, 'AGGREGATES_TABLE', 'aggregates'), \
-             patch.object(handler, 'WORKSPACES_TABLE', 'workspaces'), \
-             patch.object(handler, 'is_web_search_configured', return_value=True), \
-             patch.object(handler, 'load_exa_key', return_value=None), \
-             patch.object(handler, 'search_web', search), \
-             patch.object(scan, 'embed_text', return_value=_unit()), \
-             patch.object(extract, 'converse', return_value=json.dumps(answer)):
-            yield radar, workspaces, search, started
+        yield radar, workspaces, search, started
         handler._status.clear()
 
 

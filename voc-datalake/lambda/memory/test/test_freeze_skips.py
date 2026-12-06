@@ -4,7 +4,6 @@ read never reads as not frozen. With the real freeze reads, which conftest.py ot
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
@@ -15,9 +14,9 @@ from botocore.exceptions import ClientError
 from api.test.moto_helpers import pk_sk_table
 from memory.retention import handler as retention
 from memory.scanner import handler as scanner
+from memory.test.test_retention_workspaces import _dated
 from shared import memory_policy as policy
 from shared import memory_store as store
-from shared.test.memory_fixtures import candidate, fake_vector
 from shared.ws_repo import WorkspaceScope
 
 #: The real reads, taken before conftest.py's autouse stand-in replaces them for each test.
@@ -44,8 +43,14 @@ def workspaces(world, monkeypatch):
 
 # ── The scanner ─────────────────────────────────────────────────────────────
 
+#: A session id per owner partition other than conv1 (one id twice in the deployment would stop a break at _cursors'
+#: BatchGetItem, which refuses duplicate keys, before the test's own assertion).
+SESSION_IDS = {'USER#sub-other': 'conv2'}
+
+
 def _sessions(*pks: str) -> list[dict]:
-    found = [scanner._session_from_row({'pk': pk, 'sk': 'CONV#conv1', 'message_count': 2, 'updated_at': 'x'})
+    found = [scanner._session_from_row(
+        {'pk': pk, 'sk': f"CONV#{SESSION_IDS.get(pk, 'conv1')}", 'message_count': 2, 'updated_at': 'x'})
              for pk in pks]
     return [session for session in found if session is not None]
 
@@ -124,15 +129,6 @@ def test_a_direct_enqueue_never_reads_the_freeze(workspaces):
 
 
 # ── Retention ───────────────────────────────────────────────────────────────
-
-def _dated(world, workspace) -> dict:
-    found = replace(candidate('The spring sale ends in March'), workspace=workspace, retention=policy.RETENTION_DATED,
-                    expires_at='2026-03-31')
-    item = store.build_item(found, memory_id=store.new_memory_id(), status=policy.STATUS_ACTIVE,
-                            vector=fake_vector(found.statement), aligned_ids=[], now=datetime(2026, 1, 1, tzinfo=UTC))
-    world.memory.put_item(Item=item)
-    return item
-
 
 def _status(world, item) -> str | None:
     return (store.get_item(world.memory, store.item_key(item)) or {}).get('status')

@@ -25,7 +25,9 @@ import { z } from 'zod';
 import { VocApiStack } from './api-stack';
 import { VocCoreStack } from './core-stack';
 import { apiStackDependencyProps, indexedTableFactory } from '../test-support/api-stack-fixture';
-import { allowedActions, roleStatements, type NormalizedStatement } from '../test-support/iam-statements';
+import {
+  allowedActions, MIGRATION_FREEZE_READ_CONDITION, roleStatements, type NormalizedStatement,
+} from '../test-support/iam-statements';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
@@ -240,15 +242,7 @@ describe('memory workers (VocProcessingStack)', () => {
       .filter((policy) => policy.Roles.some((role) => role.Ref === roleId))
       .flatMap((policy) => policy.PolicyDocument.Statement)
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
-    expect(freezeReads).toStrictEqual([{
-      Action: 'dynamodb:GetItem',
-      Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#freeze'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
-        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        Null: { 'dynamodb:Attributes': 'false' },
-      },
-    }]);
+    expect(freezeReads).toStrictEqual([{ Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION }]);
   });
 
   it('names its schedules as the migration\'s dry run counts their deployment skips', () => {

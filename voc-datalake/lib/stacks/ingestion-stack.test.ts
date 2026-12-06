@@ -21,7 +21,7 @@ import {
   SCHEDULE_TARGET_RETRY_ATTEMPTS,
 } from './ingestion-stack';
 import { itemAt } from '../test-support/guards';
-import { WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import { MIGRATION_FREEZE_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { capitalize } from '../plugin-loader';
 import { synthIngestionStacks, synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
@@ -248,15 +248,6 @@ const IamPolicySchema = z.object({
 
 /** One workspace id in an IAM pattern: `ws_` and one `?` per ULID character (26), never `*` (it crosses `/` and `#`). */
 const ONE_WORKSPACE = 'ws_??????????????????????????';
-
-/** The freeze read's condition (lib/utils/workspace-resolution-grants.ts `grantMigrationFreezeRead`), written out
- *  here rather than built from its constants, so a change to either side shows. */
-const MIGRATION_FREEZE_READ_CONDITION = {
-  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#freeze'] },
-  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
-  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-  Null: { 'dynamodb:Attributes': 'false' },
-} as const;
 
 const LeadingKeysConditionSchema = z.object({
   'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) }).strict(),
