@@ -214,7 +214,7 @@ export interface DeployedRecordCheck {
 }
 
 /** How to point the app's own credentials at the deploying account (the CLI's `--profile` is not passed to it). */
-const SET_PROFILE = "set AWS_PROFILE to the deploying account's profile (the CDK CLI's --profile is not passed " +
+export const SET_PROFILE = "set AWS_PROFILE to the deploying account's profile (the CDK CLI's --profile is not passed " +
   'to the app), or export its credentials';
 
 function deployedContradiction(prefix: string | undefined, parameterName: string): string {

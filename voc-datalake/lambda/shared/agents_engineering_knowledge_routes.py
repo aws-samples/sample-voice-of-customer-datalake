@@ -57,6 +57,7 @@ from shared.agents_store import get_agents_table
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_client_and_table as _client_and_table
 from shared.engineering_agents import require_engineering_on
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.exceptions import (
     AuthorizationError,
     ConflictError,
@@ -72,8 +73,8 @@ from shared.route_answers import json_response as _json
 
 __all__ = ['app']
 
-#: The engineering agents' one workspace (engineering/connectors/identity.py ``WORKSPACE``).
-WS: Final = 'default'
+#: The engineering agents' one workspace (engineering/connectors/identity.py ``WORKSPACE``, read from the same place).
+WS: Final = ENGINEERING_SCOPE
 #: The flow whose ``pr`` setting a kind's pull request follows when the request names none.
 FLOW_OF_KIND: Final = {'knowledge': 'understand-repository', 'tenets': 'tenets'}
 MAX_REASON: Final = 500

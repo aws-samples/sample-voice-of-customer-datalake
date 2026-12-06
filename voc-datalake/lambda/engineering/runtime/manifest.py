@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final, Protocol
 
+from engineering.connectors.identity import WORKSPACE
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.interface import check_id
 from engineering.runtime.runs import Run
@@ -46,11 +47,15 @@ class Writer(Protocol):
 
 
 def manifest_key(run_id: str, version: int) -> str:
-    return f'ws/default/runs/{check_id("run_id", run_id)}/_manifest/v{version:04d}.json'
+    return f'ws/{WORKSPACE}/runs/{check_id("run_id", run_id)}/_manifest/v{version:04d}.json'
+
+
+#: The transcripts' index's prefix, whose first level is the flows (learning/cross_run_input.py lists it).
+INDEX_PREFIX: Final = f'ws/{WORKSPACE}/transcripts-index/'
 
 
 def index_key(flow: str, day: str, run_id: str) -> str:
-    return f'ws/default/transcripts-index/{flow if keyable(flow) else NO_FLOW}/{day}/{check_id("run_id", run_id)}.json'
+    return f'{INDEX_PREFIX}{flow if keyable(flow) else NO_FLOW}/{day}/{check_id("run_id", run_id)}.json'
 
 
 def _number(item: Mapping[str, Any], name: str) -> int:

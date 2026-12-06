@@ -12,8 +12,7 @@ import {
   RAW_BUCKET_WORKSPACE_PREFIXES,
   APPEND_ONLY_PREFIXES,
   ENGINEERING_CACHE_EXPIRATION_DAYS,
-  ENGINEERING_REPO_PARTITIONS,
-  ENGINEERING_WORKSPACE,
+  engineeringKeys,
   RAW_LAYER_PREFIX,
   SILVER_HISTORY_PREFIX,
   SCRATCH_EXPIRATION_DAYS,
@@ -27,6 +26,7 @@ import {
   WORKSPACE_MEMORY_IMPORTS_PREFIX,
 } from './core-buckets';
 import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
+import { DEFAULT_ENGINEERING_SCOPE } from '../utils/engineering-workspace';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -336,9 +336,11 @@ describe('VocCoreStack engineering workspace bucket', () => {
   it('pins the repositories\' partitions to the workspace, never the agent memory\'s repository partitions (7.58.00)', () => {
     // IAM's StringLike: `*` any run of characters, `?` one. 'WS#*#REPO#*' matched 'WS#default#AMEM#REPO#<connection>'
     // too, so the Agents API's KnowledgeDecisions and the runtime's TenetsDrafts could write repository memory.
-    const like = new RegExp(`^${ENGINEERING_REPO_PARTITIONS.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    const { repoPartitions } = engineeringKeys(DEFAULT_ENGINEERING_SCOPE);
+    const like = new RegExp(`^${repoPartitions.replace(/[.+^${}()|[\]\\]/g, '\\$&')
       .replaceAll('*', '.*').replaceAll('?', '.')}$`);
-    expect(ENGINEERING_REPO_PARTITIONS).toBe('WS#default#REPO#*');
+    expect([repoPartitions, engineeringKeys('ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA').repoPartitions])
+      .toStrictEqual(['WS#default#REPO#*', 'WS#ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA#REPO#*']);
     expect(like.test('WS#default#REPO#conn-1')).toBe(true);
     for (const memory of ['WS#default#AMEM#REPO#conn-1', 'WS#default#AMEM#ROLE#conn-1#fixer', 'WS#other#REPO#conn-1']) {
       expect(like.test(memory)).toBe(false);
@@ -347,13 +349,21 @@ describe('VocCoreStack engineering workspace bucket', () => {
     expect(model).toContain("return f'WS#{ws}#AMEM#REPO#{self.connection}'");   // (the key the pattern must miss)
   });
 
-  it('keeps the workspace key layout of lambda/engineering/workspace/layout.py and the one workspace of identity.py', () => {
-    expect(ENGINEERING_WORKSPACE).toBe('default');
+  it('keeps the workspace key layout of lambda/engineering/workspace/layout.py', () => {
+    expect(DEFAULT_ENGINEERING_SCOPE).toBe('default');
     const layout = readFileSync(join(__dirname, '../../lambda/engineering/workspace/layout.py'), 'utf8');
     expect(layout).toContain("f'ws/{_check(_WS, ws, \"workspace\")}/reports/");
     expect(layout).toContain("(parts[0], parts[2], parts[5]) != ('ws', 'runs', 'commits')");
+  });
+
+  it('reads the one workspace of identity.py from shared/engineering_scope.py, default `default`', () => {
     const identity = readFileSync(join(__dirname, '../../lambda/engineering/connectors/identity.py'), 'utf8');
-    expect(identity).toMatch(/^WORKSPACE: Final = 'default'$/m);
+    // (identity.py reads the scope from shared/engineering_scope.py: `default` unless ENGINEERING_WORKSPACE names the
+    // default workspace's id, which -c engineeringWorkspace sets, and the grants name, engineeringKeysOf)
+    expect(identity).toMatch(/^WORKSPACE: Final = ENGINEERING_SCOPE$/m);
+    const scope = readFileSync(join(__dirname, '../../lambda/shared/engineering_scope.py'), 'utf8');
+    expect(scope).toMatch(new RegExp(`^DEFAULT_ENGINEERING_SCOPE: Final = '${DEFAULT_ENGINEERING_SCOPE}'$`, 'm'));
+    expect(scope).toMatch(/^ENGINEERING_SCOPE: Final = engineering_workspace\(\)$/m);
   });
 });
 

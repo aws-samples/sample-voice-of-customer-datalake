@@ -26,6 +26,12 @@ import {
   writeDeployedRecord,
 } from '../lib/utils/workspaces-native';
 import { deployedRecordReader } from '../lib/utils/deployed-record-read';
+import {
+  engineeringWorkspaceSwitch, recordedEngineeringWorkspace, unrecordedEngineeringNote,
+} from '../lib/utils/engineering-workspace';
+import {
+  checkEngineeringWorkspaceRecord, writeEngineeringWorkspaceRecord,
+} from '../lib/utils/engineering-workspace-record';
 import { shouldDeployAiEnablement } from '../lib/utils/ai-enablement-default';
 import { validateDeploymentPrefix } from '../lib/utils/naming';
 import { recordOrEmpty, stringOr } from '../lib/utils/context';
@@ -127,6 +133,14 @@ const inferenceScope = inferenceScopeOf(app);
 const workspacesNative = workspacesNativeSwitch(app.node.tryGetContext('workspacesNative'),
   recordedWorkspacesNative(path.join(__dirname, '..', 'cdk.context.json')), deploymentPrefix);
 if (workspacesNative.unrecorded) console.warn(`⚠️  ${unrecordedNote(deploymentPrefix)}`);
+// The engineering agents' scope (lib/utils/engineering-workspace.ts, docs/multi-workspace.md 3g3-c): `default`, or the
+// default workspace's id from the migration's cut-over on. Decided the same way, against the same file's per-prefix
+// record; the grants read the same answer from the context where each is built (engineeringScopeOf).
+const engineeringWorkspace = engineeringWorkspaceSwitch(app.node.tryGetContext('engineeringWorkspace'),
+  recordedEngineeringWorkspace(path.join(__dirname, '..', 'cdk.context.json')), deploymentPrefix);
+if (engineeringWorkspace.unrecorded && engineeringWorkspace.id !== undefined) {
+  console.warn(`⚠️  ${unrecordedEngineeringNote(deploymentPrefix, engineeringWorkspace.id)}`);
+}
 const webSearchContextRaw = app.node.tryGetContext('enableWebSearch');
 const deployWebSearch = shouldDeployWebSearchInScope(webSearchContextRaw, inferenceScope);
 const webSearchCrossRegion = deployWebSearch && env.region !== 'us-east-1';
@@ -212,6 +226,9 @@ tagStack(coreStack, 'Core');
 // The projects' switch as deployed (lib/utils/workspaces-native.ts): with it on, VocCoreStack writes an SSM
 // parameter, which a synth with it off reads back before synthesizing (below).
 writeDeployedRecord(coreStack, deploymentPrefix, workspacesNative.on);
+// The engineering agents' scope as deployed (lib/utils/engineering-workspace-record.ts): with the id, VocCoreStack
+// writes it to SSM, which every later synth the CDK CLI runs reads back (below).
+writeEngineeringWorkspaceRecord(coreStack, deploymentPrefix, engineeringWorkspace.id);
 // The Bedrock model agreements / Marketplace subscriptions, on every deployment
 // (no flag), best effort: every allowlisted Claude model in the app region, and
 // the persona-avatar image model. Hosted by Core because it always exists, deploys
@@ -377,7 +394,9 @@ tagStack(apiStack, 'Api');
 // logs to its own retained group, protectData retains every log group, inferenceScope=eu sets the EU inference env,
 // and CDK grant wildcards become exact actions and index ARNs. After every stack is built. First of them, the
 // audit-row Denies on the tables VocCoreStack holds AUDIT# rows in (lib/utils/audit-row-guard.ts).
-applyAppAspects(app, { auditRowTables: coreStack, workspacesNative: workspacesNative.on });
+applyAppAspects(app, {
+  auditRowTables: coreStack, workspacesNative: workspacesNative.on, engineeringWorkspace: engineeringWorkspace.id,
+});
 
 // cdk-nag (AwsSolutions) runs as a policy-validation plugin after synthesis: an unacknowledged finding,
 // error or warning, fails `cdk synth` and is listed in the assembly's validation report.
@@ -395,16 +414,24 @@ for (const stack of [ingestionStack, processingStack, apiStack]) suppressReviewe
 // checkDeployedRecord): on, another value, another account's answer, no usable credentials or a failed read, and the
 // synth stops here with no assembly written (autoSynth is off) and a stale manifest an earlier synth left in
 // CDK_OUTDIR removed (the CLI never clears cdk.out), so a checkout that lost its local record does not
-// turn a born deployment's seam off. It changes no template. app.synth() runs in the first callback, so an error it
-// throws (a cdk-nag failure, say) never reaches the second: it surfaces as an unhandled rejection with its own stack
+// turn a born deployment's seam off. It changes no template. app.synth() runs in the last fulfilled callback, so an error
+// it throws (a cdk-nag failure, say) never reaches the rejection callback beside it: it surfaces as an unhandled rejection with its own stack
 // trace, as when app.synth() ran at the top level, and dropStaleManifest does not run for it, so a manifest an
-// earlier synth left in CDK_OUTDIR is not removed then (only a refused read removes one).
-void checkDeployedRecord({
-  on: workspacesNative.on, prefix: deploymentPrefix, account: env.account, region: env.region,
+// earlier synth left in CDK_OUTDIR is not removed then (only a refused read removes one). The engineering agents'
+// scope is checked the same way, after it (lib/utils/engineering-workspace-record.ts: read with the flag given too, so
+// a dropped id and another id both stop the synth).
+const recordCheck = {
+  prefix: deploymentPrefix, account: env.account, region: env.region,
   bootstrapQualifier: app.node.tryGetContext('@aws-cdk/core:bootstrapQualifier'),
   viaCli: process.env[cxapi.CLI_VERSION_ENV] !== undefined,
-}, (request) => deployedRecordReader.read(request)).then((note) => {
-  if (note !== undefined) console.warn(`⚠️  ${note}`);
+};
+const readRecord = (request: Parameters<typeof deployedRecordReader.read>[0]) => deployedRecordReader.read(request);
+void checkDeployedRecord({ ...recordCheck, on: workspacesNative.on }, readRecord).then(async (note) => {
+  const engineeringNote = await checkEngineeringWorkspaceRecord({ ...recordCheck, id: engineeringWorkspace.id },
+    readRecord);
+  return [note, engineeringNote];
+}).then((notes) => {
+  for (const note of notes) if (note !== undefined) console.warn(`⚠️  ${note}`);
   app.synth();
 }, (error: unknown) => {
   dropStaleManifest(process.env[cxapi.OUTDIR_ENV]);

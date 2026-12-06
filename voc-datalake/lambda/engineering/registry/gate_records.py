@@ -35,7 +35,8 @@ MAX_RUNS: Final = 10
 MAX_LISTED: Final = 100
 MAX_RECORD_BYTES: Final = 1024 * 1024
 MAX_TOOLS: Final = 20
-_RECORD_KEY: Final = re.compile(r'ws/default/runs/[A-Za-z0-9_-]{1,64}/[a-z][a-z-]{0,39}-[0-9]{1,3}/commits/'
+_RECORD_KEY: Final = re.compile('ws/' + re.escape(WORKSPACE) + r'/runs/[A-Za-z0-9_-]{1,64}/'
+                                r'[a-z][a-z-]{0,39}-[0-9]{1,3}/commits/'
                                 r'(?:[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
 
 

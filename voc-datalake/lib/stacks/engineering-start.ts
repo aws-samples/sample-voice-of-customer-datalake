@@ -29,7 +29,7 @@ import type { Construct } from 'constructs';
 
 import { ENGINEERING_START_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { createWorkerFunction, grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { ENGINEERING_RUNLIST_PARTITIONS, ENGINEERING_SPEND_PARTITIONS } from './core-buckets';
+import { engineeringKeysOf } from './core-buckets';
 import { HARD_CAP_PARTITION, viaServices } from './engineering-runtime-grants';
 
 /** `-c engineeringRunCapUsd` and `-c engineeringRunTokenCap`: every run's cost and token caps (TENETS.md tenet 7). */
@@ -79,7 +79,7 @@ interface StartProps {
  * What a start writes (lambda/engineering/runtime/runs.py RunStore.start, needs_human): its run's partition, the registry
  * and (7.51.00) its month's runs list.
  */
-const START_PARTITIONS = ['WS#*#RUN#*', 'WS#*#RUNS', ENGINEERING_RUNLIST_PARTITIONS];
+const startPartitions = (runlistPartitions: string): string[] => ['WS#*#RUN#*', 'WS#*#RUNS', runlistPartitions];
 /**
  * The runs' partitions alone, never the registry: a Stop reads its run's tasks and agents there (7.50.03:
  * runtime/stop.py), a restart its parent's flow plan (its tasks and step rows, 7.51.00).
@@ -101,11 +101,12 @@ const RUN_PARTITIONS = 'WS#*#RUN#*';
 function startRole(scope: Construct, props: StartProps): iam.Role {
   const role = workerRole(scope, 'EngineeringStartRole');
   const stack = cdk.Stack.of(scope);
+  const keys = engineeringKeysOf(role);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'StartRunRows',
     actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': START_PARTITIONS } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': startPartitions(keys.runlistPartitions) } },
   }));
   // A Resume or Restart of an ended run (7.51.00, restart_run): its parent's partition read (the flow's plan: its tasks
   // and step rows), so the child inherits the steps the parent had done. Reads only, the runs' partitions only.
@@ -119,7 +120,7 @@ function startRole(scope: Construct, props: StartProps): iam.Role {
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'StartFlowMonthTotal', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ENGINEERING_SPEND_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.spendPartitions] } },
   }));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'StartHardCapSetting', actions: ['dynamodb:GetItem'], resources: [props.agentsTable.tableArn],

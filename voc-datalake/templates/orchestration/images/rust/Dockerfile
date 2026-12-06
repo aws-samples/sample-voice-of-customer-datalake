@@ -44,6 +44,8 @@ COPY lambda/engineering/runtime/unit_runner.py /opt/voc/unit_runner.py
 COPY lambda/engineering/__init__.py /opt/voc/engineering/__init__.py
 COPY lambda/engineering/runtime/__init__.py lambda/engineering/runtime/interface.py lambda/engineering/runtime/tokens.py lambda/engineering/runtime/checkout.py lambda/engineering/runtime/checkpoints.py lambda/engineering/runtime/outputs.py lambda/engineering/runtime/unit_runner.py /opt/voc/engineering/runtime/
 COPY lambda/engineering/connectors/__init__.py lambda/engineering/connectors/identity.py /opt/voc/engineering/connectors/
+# The engineering scope's one reader (identity.py's WORKSPACE, -c engineeringWorkspace) and the workspace id check.
+COPY lambda/shared/__init__.py lambda/shared/engineering_scope.py lambda/shared/workspace_ids.py lambda/shared/plugin_identity.py /opt/voc/shared/
 COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/
 # The deterministic gate (7.50.00, the gate runner's run_gate): the stdlib-only gate modules, the orchestration loader
 # (bundle.py, never the compiler) and its bundle, and the gate packs at /opt/voc/gates

@@ -12,7 +12,9 @@ import { Template as TemplateOf } from 'aws-cdk-lib/assertions';
 import { apiTemplate, buildApiStack, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { AGENTCORE_SESSIONS_QUOTA, ISSUES_WATERMARK_KEYS } from './api-engineering-readiness';
-import { ENGINEERING_WORKSPACE_READINESS_KEYS } from './core-buckets';
+import { engineeringKeys } from './core-buckets';
+
+const ENGINEERING_WORKSPACE_READINESS_KEYS = engineeringKeys('default').readiness;
 
 let cached: Template | undefined;
 const on = (): Template => {

@@ -29,18 +29,12 @@ import * as scheduler from 'aws-cdk-lib/aws-scheduler';
 import type { Construct } from 'constructs';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
-import { ENGINEERING_WORKSPACE } from './core-buckets';
+import { engineeringKeysOf } from './core-buckets';
 
 /** The CDK context key that enables the weekly schedule (`weekly`; anything but `off` or nothing fails the synth). */
 const CROSS_RUN_CONTEXT_KEY = 'engineeringCrossRunLearn';
 /** The schedule's cron (UTC): Mondays at 06:00, the first hours of the ISO week the pass keys its record by. */
 export const CROSS_RUN_SCHEDULE = 'cron(0 6 ? * MON *)';
-/** The transcripts' index (lambda/engineering/runtime/manifest.py index_key), which the pass lists by prefix. */
-export const CROSS_RUN_INDEX_PREFIX = `ws/${ENGINEERING_WORKSPACE}/transcripts-index/*`;
-/** A run's manifests (runtime/manifest.py manifest_key). */
-const MANIFEST_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/_manifest/*`;
-/** The flows' weekly records (learning/cross_run.py record_key). */
-export const CROSS_RUN_RECORD_KEYS = `ws/${ENGINEERING_WORKSPACE}/learn/*`;
 /** The flows' cross-run partitions (learning/cross_run.py learn_pk). */
 export const CROSS_RUN_PARTITIONS = 'WS#*#LEARN#*';
 
@@ -64,15 +58,19 @@ export interface CrossRunProps {
 /** The runtime role's grants for the pass (see the module's doc). */
 function grantPass(props: CrossRunProps): void {
   const { runtimeRole: role, workspaceBucket: bucket } = props;
+  const keys = engineeringKeysOf(role);
+  // The transcripts' index (lambda/engineering/runtime/manifest.py index_key), which the pass lists by prefix.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'CrossRunListsIndex', actions: ['s3:ListBucket'], resources: [bucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': [CROSS_RUN_INDEX_PREFIX] } },
+    conditions: { StringLike: { 's3:prefix': [keys.transcriptsIndex] } },
   }));
-  // (the manifests' keys are acknowledged with the run's end's grant on them, engineering-runtime-grants.ts)
+  // A run's manifests (runtime/manifest.py manifest_key; acknowledged with the run's end's grant on them,
+  // engineering-runtime-grants.ts).
   role.addToPrincipalPolicy(new iam.PolicyStatement({
-    sid: 'CrossRunReadsManifests', actions: ['s3:GetObject'], resources: [bucket.arnForObjects(MANIFEST_KEYS)],
+    sid: 'CrossRunReadsManifests', actions: ['s3:GetObject'], resources: [bucket.arnForObjects(keys.manifests)],
   }));
-  const records = bucket.arnForObjects(CROSS_RUN_RECORD_KEYS);
+  // The flows' weekly records (learning/cross_run.py record_key).
+  const records = bucket.arnForObjects(keys.learn);
   role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'CrossRunRecords', actions: ['s3:PutObject'], resources: [records] }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',

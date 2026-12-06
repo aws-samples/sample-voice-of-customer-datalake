@@ -67,7 +67,7 @@ import { ENGINEERING_CI_LAYER_DIR, SIGNING_LAYER_DIR, dependencyLayer } from '..
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { grantParameters } from '../utils/parameter-grants';
 import { createWorkerFunction, workerRole } from '../utils/worker-lambda';
-import { ENGINEERING_REPO_PARTITIONS, ENGINEERING_WORKSPACE, ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS } from './core-buckets';
+import { engineeringKeysOf } from './core-buckets';
 
 /** The CDK context key that deploys the engineering agents (default off). */
 const ENGINEERING_AGENTS_CONTEXT_KEY = 'engineeringAgents';
@@ -133,12 +133,12 @@ const BROKER_PEOPLE_PARTITIONS = 'USERFLAGS#*';
  * `ws/<ws>/runs/<run>/<agent>/commits/<sha>/_<kind>/attempt-<n>/<name>`). The workspace is spelled out, as in
  * every grant on the bucket (core-buckets.ts).
  */
-const BROKER_WORKSPACE_KEYS = [
-  `ws/${ENGINEERING_WORKSPACE}/runs/*/commits/*/_patches/*`,
+const brokerWorkspaceKeys = (workspace: string): string[] => [
+  `ws/${workspace}/runs/*/commits/*/_patches/*`,
   // Only a final-go agent's and a gate runner's gate records (`<agent>` is `final-go-<n>`, `gate-runner-<n>`): the
   // GO ledger reads the final go's GO and the gate runner's GO on the same tree (flow/ledger.py go_tree), no other's.
-  `ws/${ENGINEERING_WORKSPACE}/runs/*/final-go-*/commits/*/_gate/*`,
-  `ws/${ENGINEERING_WORKSPACE}/runs/*/gate-runner-*/commits/*/_gate/*`,
+  `ws/${workspace}/runs/*/final-go-*/commits/*/_gate/*`,
+  `ws/${workspace}/runs/*/gate-runner-*/commits/*/_gate/*`,
 ];
 /** The way-of-working row's attributes the broker may read (its key, and `mode`: connectors/dial.py MODE_ATTRIBUTE). */
 const BROKER_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'mode'];
@@ -366,7 +366,8 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
       StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
-  const objects = BROKER_WORKSPACE_KEYS.map((keys) => props.workspaceBucket.arnForObjects(keys));
+  const keys = engineeringKeysOf(role);
+  const objects = brokerWorkspaceKeys(keys.workspace).map((pattern) => props.workspaceBucket.arnForObjects(pattern));
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'SubmittedPatchesAndGateRecords', actions: ['s3:GetObject'], resources: objects,
   }));
@@ -374,9 +375,9 @@ function grantRunRecordReads(role: iam.Role, props: EngineeringBrokerProps): voi
   // repositories' partitions alone, and the knowledge packs' objects they render from, read only.
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ApprovedDocsRecords', actions: ['dynamodb:GetItem'], resources: [props.engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ENGINEERING_REPO_PARTITIONS] } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.repoPartitions] } },
   }));
-  const knowledge = props.workspaceBucket.arnForObjects(ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS);
+  const knowledge = props.workspaceBucket.arnForObjects(keys.knowledge);
   role.addToPrincipalPolicy(new iam.PolicyStatement({
     sid: 'ApprovedDocsObjects', actions: ['s3:GetObject'], resources: [knowledge],
   }));

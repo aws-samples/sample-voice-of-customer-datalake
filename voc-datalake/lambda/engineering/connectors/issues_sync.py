@@ -38,7 +38,7 @@ is a write, and nothing is written to a public repository read only. A fork is n
 upstream's, which the upstream's own public connection reads.
 
 **What is kept.** Each connection's switch and label state is one row of the connections' partition,
-``CONNECTIONS#default`` / ``ISSUES#<connection_id>`` (``read``, ``label_state``: ``created`` | ``present`` |
+``CONNECTIONS#<ws>`` / ``ISSUES#<connection_id>`` (``read``, ``label_state``: ``created`` | ``present`` |
 ``failed``), and every change is an audit row of the same ``LOG#`` shape as the connections' (``issues_source_added``,
 ``issues_source_removed``, ``issues_schedule_enabled``, ``issues_read_on`` / ``issues_read_off``,
 ``issues_label_created``), told from the function's answers before and after: never a secret.
@@ -83,7 +83,7 @@ MANAGED_KEY: Final = f'{PLUGIN}_repos_managed'
 WRITABLE_KEYS: Final = frozenset({REPOS_KEY, MANAGED_KEY, APP_KEY})
 #: The most repositories the source reads (plugins/_shared/github_config.py MAX_REPOS).
 MAX_REPOS: Final = 20
-#: A connection's switch and label state (``CONNECTIONS#default`` / ``ISSUES#<connection_id>``).
+#: A connection's switch and label state (``CONNECTIONS#<ws>`` / ``ISSUES#<connection_id>``).
 ROW_PREFIX: Final = 'ISSUES#'
 #: The label each connected repository gets (connections.py ISSUE_LABEL, app_tokens.py's only one).
 LABEL: Final = ISSUE_LABEL

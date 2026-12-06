@@ -28939,6 +28939,85 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.395.00",
+      "aliases": [
+        "7.395.0"
+      ],
+      "title": "The engineering agents per workspace, 3g3-c Option A, part 1: the scope switch.",
+      "source": {
+        "changelog": "7.395.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_no_variable_every_sampled_name_is_todays",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "529a4789231259a369ee2f8038c20682f011ba3641107b42464ba83da59dd56b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_every_sampled_name_is_the_workspaces",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "529a4789231259a369ee2f8038c20682f011ba3641107b42464ba83da59dd56b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_no_variable_an_agents_session_is_handed_no_scope",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b0c598ecf9124cdb1118da03e6129a17aee580b444267af1ac142e5f51688c4",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-l/author",
+          "replaces": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_no_sampled_name_says_default"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_the_harness_regexes_take_the_workspaces_keys_only",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "529a4789231259a369ee2f8038c20682f011ba3641107b42464ba83da59dd56b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_an_agents_session_is_handed_the_scope",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "529a4789231259a369ee2f8038c20682f011ba3641107b42464ba83da59dd56b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_a_malformed_value_fails_identity_at_import",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "529a4789231259a369ee2f8038c20682f011ba3641107b42464ba83da59dd56b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

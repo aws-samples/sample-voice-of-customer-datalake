@@ -3,7 +3,7 @@ automation, and the request waits until an administrator confirms it in the app 
 
 One partition of voc-engineering for the deployment, one row per request, by its id (a ULID, so newest last):
 
-    WS#default#RUNREQ#queue / REQ#<request id>
+    WS#<ws>#RUNREQ#queue / REQ#<request id>          (<ws>: connectors/identity.py WORKSPACE)
     {request_id, agent_id, agent_name, issue?, prd?, note?, status, requested_at, expires_at, via, requested_for,
      decided_by?, decided_at?, outcome?, run_id?, engineering_run_id?}
 

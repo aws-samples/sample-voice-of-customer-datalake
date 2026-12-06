@@ -31,9 +31,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-#: The workspace dimension (the board's and the bus's ``ws``, the runtime's ``ws`` session tag), ``default`` until
-#: multi-workspace lands (plan v3, 4.3).
-WORKSPACE: Final = 'default'
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE, ENGINEERING_WORKSPACE_ENV
+
+#: The variable that names the scope (``-c engineeringWorkspace``; shared/engineering_scope.py, the one reader).
+WORKSPACE_ENV: Final = ENGINEERING_WORKSPACE_ENV
+#: The scope when the variable is unset: ``default``.
+DEFAULT_WORKSPACE: Final = DEFAULT_ENGINEERING_SCOPE
+#: The workspace dimension (the board's and the bus's ``ws``, the runtime's ``ws`` session tag, every engineering key):
+#: shared/engineering_scope.py's one read, ``default`` unless ``ENGINEERING_WORKSPACE`` names the default workspace's id
+#: (docs/multi-workspace.md "3g3-c"); a malformed value raises at its import, so nothing starts on a wrong scope.
+WORKSPACE: Final = ENGINEERING_SCOPE
 ROLE_PLACEHOLDER: Final = '{role}'
 #: The operations an agent asks the broker for (broker.py says which role may make which), here so that the
 #: harness's client, which the agents' images ship with this module and not the broker, names them from one home.

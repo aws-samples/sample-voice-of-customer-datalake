@@ -15,36 +15,31 @@
  *   `ws/default/learn/*`) by `GET /agents/engineering/learn` (shared/agents_engineering_learn_routes.py).
  *
  * No Put, no Delete, no other run object (a checkpoint, a finding, a seed). The objects' key is the reports' own
- * `EngineeringReportsKey` (kms:Decrypt through S3 alone). The workspace is spelled out (`ws/default/…`): an IAM wildcard
- * crosses `/`.
+ * `EngineeringReportsKey` (kms:Decrypt through S3 alone). The workspace is spelled out (`ws/default/…`, or with
+ * `-c engineeringWorkspace` the default workspace's id: core-buckets.ts `engineeringKeysOf`): an IAM wildcard crosses `/`.
  */
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
-import { ENGINEERING_WORKSPACE } from './core-buckets';
-
-const RUN_AGENT_COMMITS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*`;
-/** An agent's transcript chunks (runtime/harness/transcript.py). */
-const RUN_TRANSCRIPT_KEYS = `${RUN_AGENT_COMMITS}/_transcripts/*`;
-/** An agent's patches: the submitted ones and each checkpoint's (runtime/harness/tools.py snapshot). */
-const RUN_PATCH_KEYS = `${RUN_AGENT_COMMITS}/_patches/*`;
-/** An agent's gate record (`…/_gate/attempt-<n>/record.json`, quality_gate/record.py). */
-const RUN_GATE_KEYS = `${RUN_AGENT_COMMITS}/_gate/*`;
-/** A run's manifest versions (runtime/manifest.py). */
-const RUN_MANIFEST_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/_manifest/*`;
-/** The flows' weekly cross-run Learn records (7.53.00, learning/cross_run.py record_key). */
-const CROSS_RUN_RECORD_READS = `ws/${ENGINEERING_WORKSPACE}/learn/*`;
-/** What the role may list: an attempt's transcript chunks and its patches, and a flow's recorded weeks. */
-const RUN_LISTED_PREFIXES = [RUN_TRANSCRIPT_KEYS, RUN_PATCH_KEYS, CROSS_RUN_RECORD_READS];
+import { engineeringKeysOf } from './core-buckets';
 
 export function grantEngineeringRunReads(role: iam.Role, bucket: s3.IBucket): void {
-  const objects = [RUN_TRANSCRIPT_KEYS, RUN_PATCH_KEYS, RUN_GATE_KEYS, RUN_MANIFEST_KEYS, CROSS_RUN_RECORD_READS]
-    .map((keys) => bucket.arnForObjects(keys));
+  const keys = engineeringKeysOf(role);
+  /** An agent's transcript chunks (runtime/harness/transcript.py). */
+  const transcripts = `${keys.agentCommits}/_transcripts/*`;
+  /** An agent's patches: the submitted ones and each checkpoint's (runtime/harness/tools.py snapshot). */
+  const patches = `${keys.agentCommits}/_patches/*`;
+  /** An agent's gate record (`…/_gate/attempt-<n>/record.json`, quality_gate/record.py). */
+  const gates = `${keys.agentCommits}/_gate/*`;
+  // A run's manifest versions (runtime/manifest.py) and the flows' weekly cross-run Learn records (7.53.00,
+  // learning/cross_run.py record_key). What the role may list: an attempt's transcript chunks and its patches, and a
+  // flow's recorded weeks.
+  const objects = [transcripts, patches, gates, keys.manifests, keys.learn].map((pattern) => bucket.arnForObjects(pattern));
   role.addToPolicy(new iam.PolicyStatement({ sid: 'EngineeringRunObjects', actions: ['s3:GetObject'], resources: objects }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'EngineeringRunListings', actions: ['s3:ListBucket'], resources: [bucket.bucketArn],
-    conditions: { StringLike: { 's3:prefix': RUN_LISTED_PREFIXES } },
+    conditions: { StringLike: { 's3:prefix': [transcripts, patches, keys.learn] } },
   }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',

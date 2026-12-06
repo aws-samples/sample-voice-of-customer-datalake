@@ -4,11 +4,11 @@
 
 The pass (``engineering/learning/cross_run.py``: voc-engineering-runtime's ``learn_cross_run``, on its weekly schedule
 while ``-c engineeringCrossRunLearn=weekly``) writes one record per flow and ISO week, create-only, at
-``ws/default/learn/<flow>/<week>/v1.json``. This lists the flow's weeks (one listing of
-``ws/default/learn/<flow>/`` by ``/``: its newest 52 answered as ``weeks``) and reads the one asked for, the newest
-when ``week`` is left out: one GetObject, never of a key the listing did not name (so a week with no record is a 404,
-never a denied read). The Agents API's grants: its run reads' ``s3:GetObject`` and its listing held to prefixes,
-each with ``ws/default/learn/*`` added (lib/stacks/api-engineering-run-reads.ts).
+``ws/<ws>/learn/<flow>/<week>/v1.json`` (``<ws>``: the engineering scope, shared/engineering_scope.py). This lists
+the flow's weeks (one listing of ``ws/<ws>/learn/<flow>/`` by ``/``: its newest 52 answered as ``weeks``) and reads
+the one asked for, the newest when ``week`` is left out: one GetObject, never of a key the listing did not name (so a
+week with no record is a 404, never a denied read). The Agents API's grants: its run reads' ``s3:GetObject`` and its
+listing held to prefixes, each with ``ws/<ws>/learn/*`` added (lib/stacks/api-engineering-run-reads.ts).
 
 The record's analysis and its proposals' texts are model text: the answer names them (``model_text``, the record's own
 list) and says so (``label``); a reader shows them as text, never as HTML. Its proposals already wait where every

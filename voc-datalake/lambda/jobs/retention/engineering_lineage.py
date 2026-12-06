@@ -4,16 +4,20 @@ TENETS.md D5 and D8; docs/multi-workspace.md, the project plan's 3g3-b).
 With ``-c engineeringAgents=true`` an engineering agent's run keeps the ids of the reviews it started from (never
 their text), in two places, neither with a ``ttl``:
 
-- its engineering run's ``META`` in voc-engineering, ``WS#default#RUN#<run>`` / ``META``: ``feedback``, ``{ids (at
+- its engineering run's ``META`` in voc-engineering, ``WS#<scope>#RUN#<run>`` / ``META``: ``feedback``, ``{ids (at
   most 50), count, category}`` (engineering/runtime/runs.py, written once by the run's start);
-- the issue's run claim in voc-agents, ``ISSUE_RUN#default`` / ``<owner/name>#<n>`` (and its triage stage's
+- the issue's run claim in voc-agents, ``ISSUE_RUN#<scope>`` / ``<owner/name>#<n>`` (and its triage stage's
   ``…#triage``): ``feedback_id``, the review the GitHub issue was ingested as (shared/agents_store.py
   ``issue_claim_item``, create-only).
 
-The engineering agents are the deployment's, in their own fixed scope (``default``, engineering/connectors/identity.py
-``WORKSPACE``), never a workspace of the multi-workspace design, and their runs read only the deployment's own
-feedback (D8: ``DATE#`` and ``CHANNEL#issue``, never a workspace's ``WS#{ws}#…``). So only the deployment's tombstones
-apply (``{feedback_id}``, lineage.py ``erased_ids``), and a workspace's own job never runs the phase (``has_work``).
+(``<scope>`` below is the engineering scope, ``ENGINEERING_SCOPE``: ``default``, or the default workspace's id once
+``ENGINEERING_WORKSPACE`` names it, shared/engineering_scope.py.) The engineering agents are the deployment's, in their
+own scope (engineering/connectors/identity.py ``WORKSPACE``): ``default`` until the migration's cut-over, the default
+workspace's from then on (docs/multi-workspace.md 3g3-c, Option A), never another workspace's. Their runs read only
+the deployment's own feedback (D8: ``DATE#`` and ``CHANNEL#issue``, never a workspace's ``WS#{ws}#…``). So only the
+deployment's tombstones apply (``{feedback_id}``, lineage.py ``erased_ids``), and a workspace's own job never runs the
+phase (``has_work``); which tombstones apply once the scope is default's is open for the maintainers (CHANGELOG
+7.395.00).
 
 Which tombstones a cited id is looked up under (``sources``):
 
@@ -34,19 +38,19 @@ changed meanwhile is read again and tried again, at most ``MAX_TRIES`` times, th
 
 How the rows are found, never by a Scan:
 
-- the claims: their one partition, ``ISSUE_RUN#default``, by Query pages (``PAGE_SIZE``), projected to the key,
+- the claims: their one partition, ``ISSUE_RUN#<scope>``, by Query pages (``PAGE_SIZE``), projected to the key,
   ``feedback_id``, the claim's engineering run and the mark. Bounded by the claims there are: one per issue and stage
   that ever started a run;
-- the runs: the runs list's month partitions, ``WS#default#RUNLIST#<yyyy-mm>`` (one row per run started that month,
+- the runs: the runs list's month partitions, ``WS#<scope>#RUNLIST#<yyyy-mm>`` (one row per run started that month,
   since 7.51.00), from ``FIRST_MONTH`` to the clock's month, by Query pages projected to the key; then each listed
   run's ``META`` by one Query of its partition (``sk`` = ``META``), projected to the key, ``feedback`` and the mark.
   Bounded by the months since ``FIRST_MONTH`` (one partition each) and the runs they list. A run started before the
   runs list (7.47.00 to 7.50.00, 2026-11-16 to 2026-11-17) has no list row: its ``META`` is not reached (a gap
   docs/multi-workspace.md names).
 
-The grants (lib/stacks/retention-worker.ts): Query of ``ISSUE_RUN#default`` and UpdateItem there of
-``CLAIM_ATTRIBUTES`` only; Query of ``WS#default#RUNLIST#*`` and ``WS#default#RUN#*`` of ``RUN_ATTRIBUTES`` only and
-UpdateItem of ``WS#default#RUN#*`` of those only; every Query says ``SPECIFIC_ATTRIBUTES``, no update asks for
+The grants (lib/stacks/retention-worker.ts): Query of ``ISSUE_RUN#<scope>`` and UpdateItem there of
+``CLAIM_ATTRIBUTES`` only; Query of ``WS#<scope>#RUNLIST#*`` and ``WS#<scope>#RUN#*`` of ``RUN_ATTRIBUTES`` only and
+UpdateItem of ``WS#<scope>#RUN#*`` of those only; every Query says ``SPECIFIC_ATTRIBUTES``, no update asks for
 anything back. A run partition holds the run's board, conversation and records too: IAM cannot pin the sort key, so
 the Query and the UpdateItem reach any row of a run's partition (for those attributes only); the code reads and
 updates its ``META`` only (the key condition, the update's key).
@@ -69,6 +73,7 @@ from jobs.retention.lineage import MARK_FIELD, erased_ids, erased_mark
 from jobs.retention.runs import AUDIT_PK, MODE_ERASE, job_scope
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
@@ -77,9 +82,9 @@ from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
 #: The walk's tables keys: voc-engineering and voc-agents, configured only with -c engineeringAgents=true.
 STORE_ENGINEERING: Final = 'engineering'
 STORE_AGENTS: Final = 'agents'
-#: The engineering agents' fixed scope (engineering/connectors/identity.py ``WORKSPACE``; the retention bundle holds no
-#: engineering runtime module, so the keys are spelled here and a test holds them to the runtime's).
-ENGINEERING_SCOPE: Final = 'default'
+#: The keys under the engineering agents' scope (``ENGINEERING_SCOPE``, shared/engineering_scope.py's one read, as
+#: engineering/connectors/identity.py ``WORKSPACE``): the retention bundle holds no engineering runtime module, so the
+#: keys are built here and a test holds them to the runtime's.
 CLAIMS_PARTITION: Final = f'ISSUE_RUN#{ENGINEERING_SCOPE}'
 RUNLIST_PREFIX: Final = f'WS#{ENGINEERING_SCOPE}#RUNLIST#'
 RUN_PREFIX: Final = f'WS#{ENGINEERING_SCOPE}#RUN#'

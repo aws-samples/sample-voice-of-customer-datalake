@@ -18,6 +18,96 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.395.00] - 2026-12-06
+
+The engineering agents per workspace, 3g3-c Option A, part 1: the scope switch. At the cut-over the engineering
+agents become the default workspace's (the maintainers' decision, docs/multi-workspace.md "3g3-c"), so their fixed
+scope, `default`, can now be default's workspace id. No behaviour change: without the new setting, every key, object
+name, session value and IAM statement is byte for byte as before.
+
+### Added
+
+- **One reader of the engineering scope** (`lambda/shared/engineering_scope.py` `engineering_workspace()`, read once
+  at its import as `ENGINEERING_SCOPE`):
+  - `ENGINEERING_WORKSPACE` absent or empty is `default`;
+  - otherwise it must be exactly a workspace id (`ws_` and 26 characters), and anything else fails at start.
+  - `engineering/connectors/identity.py` `WORKSPACE` takes that one value, and so do the shared modules that ship
+    without `engineering/`: `agents_store.py`'s issue claims, `engineering_agent_runs.py`, the knowledge and run
+    routes, and the retention lineage and memory erasure.
+  - The four agent images copy the reader with `identity.py`.
+- **Every place that spelled the scope literally builds it from that constant:**
+  - the run manifests' and transcripts' index keys;
+  - the gate record, shard and submitted-patch patterns (escaped);
+  - readiness's probe and knowledge-pack keys;
+  - `ISSUE_RUN#…` and `ISSUE_TRIAGE#…`;
+  - the connections' partition;
+  - the run routes' scope arguments.
+  - The bus and key-layout check (`bus/schema.py`) takes a workspace id as a `ws`.
+- **The agents' sessions get the scope** at their start (`AgentSpec.environment()`, only when it isn't `default`),
+  through the runner's and the tool server's allowed environment.
+- **CDK: `-c engineeringWorkspace=<default's id>`** (`lib/utils/engineering-workspace.ts`):
+  - a value that isn't a workspace id fails the synth;
+  - the scope is a plain value each grant reads from its construct's context where it is built
+    (`engineeringScopeOf`; the key patterns, core-buckets.ts `engineeringKeysOf`, replacing `ENGINEERING_WORKSPACE`
+    and its constants; retention-worker.ts's erasure partitions too). No token and no rewrite after resolution, so
+    CDK's statement merging, its policy size estimates and its overflow split all see the id's real spelling;
+  - **every Deny that names the scope names both** (`engineeringDenyScopesOf`: `default` and the id): the bus roles'
+    `DenyCostRowWrites` and the board's `NoTranscriptsOrCheckpoints`, so the rows and objects M2 leaves under
+    `default` stay denied as before;
+  - with the flag, every Lambda gets `ENGINEERING_WORKSPACE` (an aspect in `app-aspects.ts`);
+  - without the flag every pattern is the literal `default` one and nothing is added, so the default synth is
+    unchanged.
+- **The flag is guarded like `workspacesNative`** (`lib/utils/engineering-workspace.ts` `engineeringWorkspaceSwitch`,
+  `lib/utils/engineering-workspace-record.ts`):
+  - recorded per deployment prefix in `voc-datalake/cdk.context.json` (`"engineeringWorkspace": {"b": "ws_…"}`, a
+    local edit): a `-c` that contradicts it fails the synth, a `-c` alone warns;
+  - deployed, VocCoreStack writes the SSM parameter `/[<prefix>-]voc/migration/engineering-workspace` = the id
+    (kept on a stack delete as the tables are; not under `voc/engineering/`, whose parameters the Agents API writes);
+  - every synth the CDK CLI runs reads it back, with or without the flag, and stops when it names an id and the
+    synth has none (a dropped flag) or another, or when the read cannot be trusted (as `workspacesNative`'s).
+
+### Upgrade notes
+
+- Nothing to do on a deployment that isn't migrating.
+- At the migration's cut-over, the deploy that opens writes names default's id with `-c engineeringWorkspace=<id>`
+  (M3 prints it), and only:
+  - after M2 has copied the engineering rows and objects into it (the next slices);
+  - with no engineering run in flight (M3's quiescence): the runtime refuses a bus message whose `ws` is not its
+    scope, so a run started under `default` cannot finish under the id;
+  - after the four agent images (`templates/orchestration/images/*`) are rebuilt from this release and their refs
+    updated: an older image has no `engineering_scope.py` and refuses every start that hands it the scope.
+- Record the id in `voc-datalake/cdk.context.json` for the prefix: from that deploy on, a synth without it stops.
+
+### Tests
+
+- `lambda/engineering/connectors/test/test_engineering_workspace_scope.py`:
+  - with no setting, the scope and a sample of keys are as before (the run partition, the seeds' prefix, the run
+    routes' and the memory erasure's scope among them);
+  - with a workspace id, every one is exactly the id's;
+  - a malformed value fails at import;
+  - the bus check takes an id.
+- `lib/utils/engineering-workspace.test.ts`: the flag's parsing and its per-prefix record, a construct's scope and
+  Deny scopes, and the processing stack with the flag: every function names the id, no Allow spells `default`, every
+  Deny that names a scope names both, the template is the unflagged one with the id spelled `default` again, and
+  every role's inline policies and managed policy stay under IAM's 10,240 and 6,144 characters.
+- `lib/utils/engineering-workspace-record.test.ts`: the deployed record, written only with the flag; a dropped flag
+  or another id stops the synth, and so does every read it cannot trust.
+- `test_engineering_images.py` and the harness's isolated import cover the images' new files.
+- Red first: the new tests failed on 7.360.00's code.
+- **Not run on this machine:** the whole-app synth tests (`lib/app-engineering-workspace.test.ts`: the same checks
+  on every stack, the deployed record read back through bin/) and the baseline test. This tree's node_modules lacks
+  `@aws-sdk/client-ssm`; they run at the landing.
+
+**What it is not:** no data moves. M2's engineering copy and the default workspace's export and delete sweeps of
+voc-engineering and voc-eng-workspace are the next slices. Other workspaces keep 7.303.00's 409. Open for the
+maintainers: which tombstones the engineering erasure applies once its scope is default's (today only the
+deployment's). **A gap, written down (D5):** with the flag, the erasure's grants and walk reach the id's partitions
+only. M2's copy leaves the originals under `default` (the Denies name both scopes for that reason), so before any
+deployment passes the flag, either M2's cleanup removes those originals or the erasure walks both scopes. This is part
+of the M2 engineering slice.
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.394.00] - 2026-12-06
 
 M1's precondition 2 refuses a family M2 has no step for (voc-mp-e's finding 1, a trust gap, D5). This is the

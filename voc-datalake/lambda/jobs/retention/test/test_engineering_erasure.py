@@ -817,11 +817,21 @@ def _ts_list(source: str, name: str) -> list[str]:
     return re.findall(r"'([^']+)'", found.group(1))
 
 
+def _ts_partitions(source: str, key: str) -> list[str]:
+    """One list of retention-worker.ts ``engineeringErasurePartitions``, its ``${workspace}`` the engineering scope this
+    process runs with (``default`` without ``ENGINEERING_WORKSPACE``), as the stack builds it for the deployment's."""
+    body = re.search(r'const engineeringErasurePartitions = \(workspace: string\) => \(\{(.*?)\}\);', source, re.DOTALL)
+    assert body is not None, 'engineeringErasurePartitions'
+    found = re.search(rf'{key}: \[([^\]]*)\]', body.group(1))
+    assert found is not None, key
+    return [value.replace('${workspace}', ENGINEERING_WORKSPACE) for value in re.findall(r'`([^`]+)`', found.group(1))]
+
+
 def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     """``(table, action)`` → the LeadingKeys patterns retention-worker.ts grants (with engineeringAgents)."""
     source = RETENTION_WORKER.read_text(encoding='utf-8')
-    claims, runs_read = _ts_list(source, 'ISSUE_CLAIM_PARTITIONS'), _ts_list(source, 'ENGINEERING_RUN_READS')
-    run_updates, memory = _ts_list(source, 'ENGINEERING_RUN_UPDATES'), _ts_list(source, 'AGENT_MEMORY_PARTITIONS')
+    claims, runs_read = _ts_partitions(source, 'issueClaims'), _ts_partitions(source, 'runReads')
+    run_updates, memory = _ts_partitions(source, 'runUpdates'), _ts_partitions(source, 'agentMemory')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     return {(AGENTS_TABLE, 'Query'): claims, (AGENTS_TABLE, 'UpdateItem'): claims,
             (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory], (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates,
@@ -831,13 +841,13 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
 
 def test_the_python_keys_and_attributes_are_the_grants():
     source = RETENTION_WORKER.read_text(encoding='utf-8')
-    assert _ts_list(source, 'ISSUE_CLAIM_PARTITIONS') == [engineering_lineage.CLAIMS_PARTITION]
+    assert _ts_partitions(source, 'issueClaims') == [engineering_lineage.CLAIMS_PARTITION]
     assert _ts_list(source, 'ISSUE_CLAIM_ATTRIBUTES') == list(engineering_lineage.CLAIM_ATTRIBUTES)
-    assert _ts_list(source, 'ENGINEERING_RUN_READS') == [f'{engineering_lineage.RUNLIST_PREFIX}*',
-                                                         f'{engineering_lineage.RUN_PREFIX}*']
-    assert _ts_list(source, 'ENGINEERING_RUN_UPDATES') == [f'{engineering_lineage.RUN_PREFIX}*']
+    assert _ts_partitions(source, 'runReads') == [f'{engineering_lineage.RUNLIST_PREFIX}*',
+                                                  f'{engineering_lineage.RUN_PREFIX}*']
+    assert _ts_partitions(source, 'runUpdates') == [f'{engineering_lineage.RUN_PREFIX}*']
     assert _ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES') == list(engineering_lineage.RUN_ATTRIBUTES)
-    assert _ts_list(source, 'AGENT_MEMORY_PARTITIONS') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
+    assert _ts_partitions(source, 'agentMemory') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
     assert _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS') == [memory_erasure.TOMBSTONE_PK, AUDIT_PK]
     assert _ts_list(source, 'AGENT_MEMORY_UPDATE_ATTRIBUTES') == ['pk', 'sk', *memory_erasure.PERSON_ATTRS]
     # A re-keyed confirmation row (erasure.py ``_deidentify``): the only item the memory's PutItem writes there.

@@ -1,6 +1,6 @@
 """``npm run orchestration:calibrate -- --run <id> --manifest <file>``: caps and budgets from what runs used.
 
-A run's manifest (``voc-run-manifest/1``, which the runtime writes at ``ws/default/runs/<run>/_manifest/v0001.json``)
+A run's manifest (``voc-run-manifest/1``, which the runtime writes at ``ws/<ws>/runs/<run>/_manifest/v0001.json``)
 lists its sessions with the turns, the largest call's input tokens and the minutes each took, and the run's tokens
 and cost. From one or more of them this proposes, per role, ``max_turns`` and ``max_input_tokens`` (the cards'
 ``caps``) and, per flow, ``run_token_cap`` and ``max_tasks`` (the flow's ``budget``): the observed 95th percentile

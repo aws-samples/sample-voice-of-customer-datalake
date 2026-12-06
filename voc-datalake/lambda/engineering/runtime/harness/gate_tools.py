@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
+from engineering.connectors.identity import WORKSPACE
 from engineering.quality_gate import checks, packs
 from engineering.quality_gate.runner import CommandResult
 from engineering.runtime.checkout import CHECKOUT_DIR
@@ -43,9 +44,11 @@ MAX_RECORD_BYTES: Final = 512 * 1024
 MAX_SHARDS: Final = 40
 MAX_FINDINGS: Final = 200
 MAX_SHARD_BYTES: Final = 2 * 1024 * 1024
-_RECORD_KEY: Final = re.compile(r'ws/default/runs/(?P<run>[A-Za-z0-9_-]{1,64})/gate-runner-[0-9]{1,3}/commits/'
+#: The run workspace's keys in the engineering scope (connectors/identity.py WORKSPACE), escaped.
+_RUNS: Final = 'ws/' + re.escape(WORKSPACE) + '/runs/'
+_RECORD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/gate-runner-[0-9]{1,3}/commits/'
                                 r'(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/_gate/attempt-[1-9][0-9]{0,3}/record\.json\Z')
-_SHARD_KEY: Final = re.compile(r'ws/default/runs/(?P<run>[A-Za-z0-9_-]{1,64})/(?P<agent>(?:hunter|commit-reviewer|'
+_SHARD_KEY: Final = re.compile(_RUNS + r'(?P<run>[A-Za-z0-9_-]{1,64})/(?P<agent>(?:hunter|commit-reviewer|'
                                r'pr-reviewer)-[0-9]{1,3})/commits/(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})/[^_/][^/]*/'
                                r'attempt-[1-9][0-9]{0,3}/[A-Za-z0-9][A-Za-z0-9_.-]{0,121}\.jsonl\Z')
 

@@ -10,7 +10,7 @@ run per agent, its lock held while the engineering run is live (``active`` or wa
   before every start: the account exists, is enabled, is the same person and is still in ``admins``; otherwise
   ``owner_not_admin`` and nothing starts. A directory that cannot answer fails the tick for the agent (closed).
 - **The lock** (``heal``): the agent's run names its engineering run (``engineering_run_id``), whose ``META`` the
-  heartbeat reads (voc-engineering ``WS#default#RUN#<id>`` / ``META``, its status only): ``done``, ``failed`` and
+  heartbeat reads (voc-engineering ``WS#<ws>#RUN#<id>`` / ``META``, its status only): ``done``, ``failed`` and
   ``stopped`` end the agent's run (completed, failed, cancelled) and free the lock; a run whose ``META`` was never
   written ``START_GRACE`` after it was queued (its start died before the write) fails.
 
