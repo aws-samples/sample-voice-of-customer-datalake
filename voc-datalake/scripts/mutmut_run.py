@@ -88,10 +88,14 @@ def limit_mutations_to(path: str, lines: set[int]) -> None:
     """
     import mutmut.__main__ as mutmut_main
     from mutmut.code_coverage import CoverageInfo
+    from mutmut.configuration import get_mutants_dir
 
     def chosen_lines(_runner: object, source_files: Iterable[Path]) -> CoverageInfo:
-        # Keyed like get_covered_lines_for_file reads it: the absolute path of the file's copy in mutants/.
-        return CoverageInfo(covered_lines={str((Path('mutants') / file).absolute()): lines
+        # Keyed like get_covered_lines_for_file reads it: the RESOLVED path of the file's copy in the mutants
+        # directory (mutmut 3.9; 3.8 read the unresolved absolute path, and on macOS the stage under $TMPDIR
+        # resolves through /private, so an absolute key matches nothing and no mutant is made).
+        mutants = get_mutants_dir()
+        return CoverageInfo(covered_lines={str((mutants / file).resolve()): lines
                                            for file in source_files if str(file) == path})
 
     # Through the module's namespace: `run` looks gather_coverage up there when it builds the mutants.
