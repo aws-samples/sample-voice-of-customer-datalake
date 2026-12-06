@@ -242,7 +242,7 @@ with at least 5 cold starts in both): projects 1,575 → 1,244 ms (−21 %), set
 1,290 → 1,106 ms (−14 %), agents 1,257 → 1,097 ms (−13 %), metrics 1,248 → 1,112 ms (−11 %), feedback forms
 1,245 → 1,108 ms (−11 %), chat 1,140 → 1,045 ms (−8 %), integrations 1,152 → 1,074 ms (−7 %). The after sample is
 small (5–18 cold starts each). `lib/utils/python-lambda-asset.test.ts` builds one real bundle (when Docker
-and the image are present) and checks a `cpython-314` unchecked-hash `.pyc` next to every shipped module. Not
+and the image are present) and checks a `cpython-315` unchecked-hash `.pyc` next to every shipped module. Not
 covered: the two functions CoreStack builds without bundling (the product-document extractor, which is
 stdlib + boto3 only, and the Node custom-resource handler).
 

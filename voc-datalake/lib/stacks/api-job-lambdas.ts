@@ -114,7 +114,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // reason the first attempt failed on.
   const JOB_ASYNC_RETRY_ATTEMPTS = 0;
 
-  // One shape for the four: Python 3.14 on Graviton, the jobs asset, the API
+  // One shape for the four: Python 3.15 on Graviton, the jobs asset, the API
   // layer, no async retry, a failure destination (ctx.asyncFailureDestination),
   // and Powertools named after the function.
   const createJobLambda = (

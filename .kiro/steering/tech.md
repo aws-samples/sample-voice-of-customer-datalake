@@ -189,8 +189,8 @@ def lambda_handler(event, context):
 | Zustand | ^5.1.0 | State management (persisted) |
 | TanStack Query | ^5.108.3 | Data fetching/caching |
 | React Router | ^7.18.6 | Routing (react-router-dom) |
-| Recharts | ^3.11.0 | Charts (Line, Bar, Pie) |
-| Lucide React | ^1.78.0 | Icons |
+| Recharts | ^3.11.3 | Charts (Line, Bar, Pie) |
+| Lucide React | ^1.84.0 | Icons |
 | date-fns | ^4.4.0 | Date formatting |
 | clsx | ^2.1.1 | Conditional classes |
 | react-markdown | ^10.1.0 | Markdown rendering |
@@ -198,7 +198,7 @@ def lambda_handler(event, context):
 | aws-amplify | ^6.22.2 | Cognito sign-in for the app user pool (`aws-amplify/auth`); the board pool uses plain Cognito calls (`services/boardAuth.ts`, `services/boardSession.ts`) |
 | Zod | 4.6.7 | Runtime validation (frontend) |
 | TypeScript | 6.0.3 | Type safety |
-| Vitest | 5.1.1 | Testing framework (frontend) |
+| Vitest | 5.1.2 | Testing framework (frontend) |
 
 ### Pages
 

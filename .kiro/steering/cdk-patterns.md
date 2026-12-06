@@ -74,7 +74,7 @@ Use Python 3.15 (`lambda.Runtime.PYTHON_3_15`, the repo-wide runtime) with Power
 ```typescript
 const fn = new lambda.Function(this, 'MyFunction', {
   functionName: 'my-function',
-  runtime: lambda.Runtime.PYTHON_3_12,
+  runtime: lambda.Runtime.PYTHON_3_15,
   handler: 'handler.lambda_handler',
   code: lambda.Code.fromAsset('lambda/my-function'),
   timeout: cdk.Duration.minutes(5),
