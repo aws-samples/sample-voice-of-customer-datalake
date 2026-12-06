@@ -778,7 +778,7 @@ def _average_request(pk: str, sk: str, value: Decimal, sign: int) -> _UpdateRequ
     }
 
 
-def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> 'CounterWrite':
+def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> CounterWrite:
     """Atomically update a counter in the aggregates table.
 
     Returns HOW the write ended, as one of the three `CounterWrite` outcomes —
@@ -846,7 +846,7 @@ def update_counter(pk: str, sk: str, field: str, increment: int = 1) -> 'Counter
     return outcome
 
 
-def _conditional_counter_write(request: _UpdateRequest) -> 'CounterWrite':
+def _conditional_counter_write(request: _UpdateRequest) -> CounterWrite:
     """Send one CONDITIONAL counter request and say how it ended, without logging.
 
     `update_counter`'s refusal classification, split out so the coalesced reversal of a
@@ -1263,7 +1263,7 @@ def counter_keys(item: dict, date: str) -> set[tuple[str, str, str]]:
 
 def apply_counter_keys(
     keys: set[tuple[str, str, str]], sign: int,
-) -> tuple[int, dict[tuple[str, str, str], 'CounterWrite']]:
+) -> tuple[int, dict[tuple[str, str, str], CounterWrite]]:
     """Move every named counter by `sign`.
 
     The ONE place a counter key is unpacked into an `update_counter` call, so
@@ -1297,7 +1297,7 @@ def apply_counter_keys(
 
 def counter_transaction_items(
     keys: set[tuple[str, str, str]],
-) -> 'list[TransactWriteItemTypeDef]':
+) -> list[TransactWriteItemTypeDef]:
     """Every named counter's INCREMENT, as `TransactWriteItems` entries.
 
     `apply_counter_keys`' counterpart for the transactional path, and it is a
@@ -1334,7 +1334,7 @@ def counter_transaction_items(
             for pk, date, field in sorted(keys)]
 
 
-def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> 'TransactWriteItemTypeDef':
+def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) -> TransactWriteItemTypeDef:
     """One counter INCREMENT as a `TransactWriteItems` entry.
 
     The same request `update_counter` issues on its own — `_counter_request` builds
@@ -1360,7 +1360,7 @@ def _counter_transaction_item(pk: str, sk: str, field: str, increment: int = 1) 
                        **_counter_request(pk, sk, field, increment)}}
 
 
-def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> 'TransactWriteItemTypeDef':
+def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) -> TransactWriteItemTypeDef:
     """The running average's INCREMENT half as a `TransactWriteItems` entry.
 
     `value` is the score sum and `count` the number of scored items it adds: 1 for one
@@ -1388,7 +1388,7 @@ def _average_transaction_item(pk: str, sk: str, value: Decimal, count: int = 1) 
     return {'Update': {'TableName': AGGREGATES_TABLE, **request}}
 
 
-def _claimed_transaction(dedupe_key: str, items: 'list[TransactWriteItemTypeDef]') -> bool:
+def _claimed_transaction(dedupe_key: str, items: list[TransactWriteItemTypeDef]) -> bool:
     """Apply `items` and claim `dedupe_key`, together or not at all.
 
     🔑 THE WHOLE OF THE IDEMPOTENCY, and it is one request. The marker's `Put` carries
@@ -1616,7 +1616,7 @@ def _conflicted(error: ClientError) -> bool:
 
 
 def _reverse_a_pre_deploy_persona_row(
-    item: dict, outcomes: dict[tuple[str, str, str], 'CounterWrite'],
+    item: dict, outcomes: dict[tuple[str, str, str], CounterWrite],
 ) -> int:
     """Bring down the persona row an item's PRE-DEPLOY insert really created.
 
@@ -2346,7 +2346,7 @@ class _Skipped:
     result: dict
 
 
-def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> 'dict | _Skipped':
+def _removal_to_reverse(record: DynamoDBRecord, old_image: dict[str, Any] | None) -> dict | _Skipped:
     """The deserialized image a REMOVE reverses, or the skip result it ends with instead.
 
     Shared by the one-record path (`_handle_remove`) and the coalesced run
@@ -2555,7 +2555,7 @@ def _decrement_for_each(pk: str, date: str, field: str, plans: list[_PlannedReve
             plan.fail()
 
 
-def _decrement_together(pk: str, date: str, field: str, count: int) -> 'CounterWrite | None':
+def _decrement_together(pk: str, date: str, field: str, count: int) -> CounterWrite | None:
     """`count` decrements of one counter as ONE conditional request, or None to send them one by one.
 
     LANDED and ROW_ABSENT are every decrement's outcome (see the section comment);
@@ -2736,14 +2736,14 @@ def _arrival_groups(plans: list[_PlannedArrival]) -> list[list[_PlannedArrival]]
     return groups
 
 
-def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> 'list[TransactWriteItemTypeDef]':
+def _summed_counter_items(counts: Counter[tuple[str, str, str]]) -> list[TransactWriteItemTypeDef]:
     """One increment per distinct counter, by the number of the group's records that move it."""
     keys = set(counts)
     return [_counter_transaction_item(pk, date, field, counts[(pk, date, field)])
             for pk, date, field in sorted(keys)]
 
 
-def _summed_average_item(date: str, scores: list[Decimal]) -> 'TransactWriteItemTypeDef':
+def _summed_average_item(date: str, scores: list[Decimal]) -> TransactWriteItemTypeDef:
     """One day's scores as ONE average increment, summed in DynamoDB's own decimal context.
 
     That context traps rounding, so the sum is exactly what the row would reach one score
@@ -2754,7 +2754,7 @@ def _summed_average_item(date: str, scores: list[Decimal]) -> 'TransactWriteItem
     return _average_transaction_item(SENTIMENT_AVG_PK, date, total, count=len(scores))
 
 
-def _arrival_group_items(group: list[_PlannedArrival]) -> 'list[TransactWriteItemTypeDef]':
+def _arrival_group_items(group: list[_PlannedArrival]) -> list[TransactWriteItemTypeDef]:
     """The group's transaction: every claim FIRST (so index i is record i), then the summed rows."""
     now = int(datetime.now(UTC).timestamp())
     claims = [dedupe_claim_item(IDEMPOTENCY_TABLE, plan.dedupe_key, now) for plan in group]
@@ -2924,7 +2924,7 @@ class _RunCoalescingProcessor(BatchProcessor):
         apply_arrivals(plans)
         return [self._report(plan) for plan in plans]
 
-    def _report(self, plan: '_PlannedReversal | _PlannedArrival') -> tuple:
+    def _report(self, plan: _PlannedReversal | _PlannedArrival) -> tuple:
         if plan.error is not None:
             return self.failure_handler(record=plan.record, exception=plan.error)
         return self.success_handler(record=plan.raw, result=plan.result)

@@ -203,7 +203,7 @@ class TestProfileFor:
 @contextmanager
 def _stored_profiles(
     monkeypatch: pytest.MonkeyPatch, sources: object = None, error: Exception | None = None,
-) -> Generator[MagicMock, None, None]:
+) -> Generator[MagicMock]:
     """An aggregates table holding *sources* (or failing every read with *error*), wired in as the module's resource."""
     monkeypatch.setenv('AGGREGATES_TABLE', 'agg')
     table = MagicMock()
@@ -218,7 +218,7 @@ def _stored_profiles(
 
 
 @contextmanager
-def _clock(readings: list[float]) -> Generator[MagicMock, None, None]:
+def _clock(readings: list[float]) -> Generator[MagicMock]:
     """The module's own clock reads *readings* in turn (the logger keeps the real one)."""
     with patch.object(source_profiles, 'time') as fake_time:
         fake_time.time.side_effect = readings

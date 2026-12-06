@@ -180,7 +180,7 @@ class RunBudget:
         self.slowest_app_seconds = 0.0
 
     @classmethod
-    def for_context(cls, context: object) -> "RunBudget":
+    def for_context(cls, context: object) -> RunBudget:
         """A budget on the Lambda context's remaining time (none without a context)."""
         remaining = getattr(context, "get_remaining_time_in_millis", None)
         if not callable(remaining):
@@ -203,7 +203,7 @@ class RunBudget:
         return self._remaining_ms() / 1000 < self.reserve_seconds()
 
     @contextmanager
-    def timing_app(self) -> Generator[None, None, None]:
+    def timing_app(self) -> Generator[None]:
         """Time one app (its collection plus the run's handling of what it yields)."""
         self.apps_started += 1
         started = self._clock()

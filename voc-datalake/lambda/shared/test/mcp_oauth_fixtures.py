@@ -44,7 +44,7 @@ OAUTH_ENV = {
 
 
 @contextmanager
-def oauth_env(**overrides: str) -> Generator[None, None, None]:
+def oauth_env(**overrides: str) -> Generator[None]:
     with patch.dict(os.environ, {**OAUTH_ENV, **overrides}):
         yield
 

@@ -146,7 +146,7 @@ class GitHubClient:
 
     def paginate(
         self, url: str, params: dict | None = None, etag: str | None = None,
-    ) -> Generator[GitHubPage, None, None]:
+    ) -> Generator[GitHubPage]:
         """Every page, following ``Link: rel="next"`` (which already carries the query).
 
         The ETag goes on the FIRST request only; a 304 there ends the listing.

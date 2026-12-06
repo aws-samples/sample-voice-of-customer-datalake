@@ -33,7 +33,7 @@ import { SYNTH_ACCOUNT, SYNTH_REGION } from '../test-support/synth-app';
 import { PYTHON_BUNDLE_COMPILE, PYTHON_BUNDLE_PRUNE, pythonBundleScript } from './python-lambda-asset';
 import { createWorkerFunction, workerRole } from './worker-lambda';
 
-const PYTHON_IMAGE = lambda.Runtime.PYTHON_3_14.bundlingImage;
+const PYTHON_IMAGE = lambda.Runtime.PYTHON_3_15.bundlingImage;
 const PLUGIN_IDS = pluginDirectoryIds(join(process.cwd(), 'plugins'));
 
 /**

@@ -37,7 +37,7 @@ def _processor_settings_seeded() -> Iterator[None]:
 
 
 @contextmanager
-def platform() -> Generator[tuple[object, MagicMock], None, None]:
+def platform() -> Generator[tuple[object, MagicMock]]:
     """The processor's moto world with the upload Lambda wired to the same feedback table."""
     with world([insights(), insights('performance', -0.9, 'high')]) as (feedback, _llm):
         sqs = MagicMock()

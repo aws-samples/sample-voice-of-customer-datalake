@@ -77,7 +77,7 @@ export function pythonLambdaAsset(root: 'lambda' | '.', options: PythonLambdaAss
     exclude: options.exclude,
     ignoreMode: cdk.IgnoreMode.GIT,
     bundling: {
-      image: lambda.Runtime.PYTHON_3_14.bundlingImage,
+      image: lambda.Runtime.PYTHON_3_15.bundlingImage,
       command: ['bash', '-c', pythonBundleScript(options.copy)],
       platform: 'linux/arm64',
     },

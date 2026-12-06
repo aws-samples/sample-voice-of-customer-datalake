@@ -102,7 +102,7 @@ export function parsePinnedTools(text) {
   })
 }
 
-/** `Runtime.PYTHON_3_14` → {family: 'python', version: '3.14'}; `Runtime.NODEJS_22_X` → nodejs 22. */
+/** `Runtime.PYTHON_3_15` → {family: 'python', version: '3.14'}; `Runtime.NODEJS_22_X` → nodejs 22. */
 export function runtimeOf(constant) {
   const python = /^PYTHON_(\d+)_(\d+)$/.exec(constant)
   if (python) return { family: 'python', version: `${python[1]}.${python[2]}` }

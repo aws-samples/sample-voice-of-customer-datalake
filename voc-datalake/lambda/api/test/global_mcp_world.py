@@ -237,7 +237,7 @@ def _seed(projects_table: Any, subs: dict[str, str]) -> None:
 
 
 @contextmanager
-def global_mcp_world(lambda_context: Any) -> Generator[World, None, None]:
+def global_mcp_world(lambda_context: Any) -> Generator[World]:
     with agents_env() as env, ExitStack() as stack:
         projects_table = pk_sk_table('e2e-projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
         jobs_table = pk_sk_table('e2e-jobs')

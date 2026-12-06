@@ -485,7 +485,7 @@ class IngestMessage(BaseModel):
         return {**values, "created_at": fallback}
 
     @model_validator(mode="after")
-    def radar_brand_only_from_configured_sources(self) -> "IngestMessage":
+    def radar_brand_only_from_configured_sources(self) -> IngestMessage:
         """A manual paste is never stamped for Radar: the brand comes from a saved source config or an
         admin's CSV upload (shared.radar_brands), so a stamped paste is a producer bug, refused."""
         if self.radar_brand_key and self.ingestion_method == "manual":
@@ -493,7 +493,7 @@ class IngestMessage(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def csv_replace_only_from_a_csv_dataset_upload(self) -> "IngestMessage":
+    def csv_replace_only_from_a_csv_dataset_upload(self) -> IngestMessage:
         """``csv_replace`` (the one CSV record that may overwrite a stored item) is accepted only on a
         CSV upload's row that names its dataset and carries its content digest (both already
         pattern-checked above); any other producer setting it is refused, never half-applied."""
@@ -506,7 +506,7 @@ class IngestMessage(BaseModel):
         return self
 
     @model_validator(mode="after")
-    def validate_created_at_not_future(self) -> "IngestMessage":
+    def validate_created_at_not_future(self) -> IngestMessage:
         """Ensure created_at is not too far in the future."""
         if self.created_at.tzinfo is None:
             # Assume UTC if no timezone

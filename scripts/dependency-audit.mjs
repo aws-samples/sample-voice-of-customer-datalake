@@ -15,7 +15,7 @@
  *   never ship to a Lambda or to the SPA bundle, so a high one should not block unrelated pull requests,
  *   but a critical one runs on every contributor's machine and in CI.
  * - Python, each Lambda layer's requirements.txt: pip resolves it the way the layer build would (Lambda
- *   target: manylinux2014_aarch64, CPython 3.14, wheels only) into exact pins, then `pip-audit` checks
+ *   target: manylinux2014 / manylinux_2_28 aarch64, CPython 3.15, wheels only) into exact pins, then `pip-audit` checks
  *   those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit reports no
  *   severity. requirements-dev.txt (test and lint tools, resolved for this host) is reported only.
  * - The reviewed-ignore file (.github/dependency-audit-ignore.json): every entry needs an advisory id,
@@ -51,7 +51,12 @@ export const NPM_DIRS = [
   'voc-datalake/lambda/stream',
   'tools/kiro-acp-bridge',
 ]
-const LAMBDA_TARGET = ['--platform', 'manylinux2014_aarch64', '--python-version', '3.14', '--implementation', 'cp', '--only-binary=:all:']
+// python3.15 runs on Amazon Linux 2023 (glibc 2.34): manylinux_2_28 wheels load there, and lxml ships its cp315
+// aarch64 wheel only as manylinux_2_28.
+const LAMBDA_TARGET = [
+  '--platform', 'manylinux2014_aarch64', '--platform', 'manylinux_2_28_aarch64',
+  '--python-version', '3.15', '--implementation', 'cp', '--only-binary=:all:',
+]
 export const PIP_TARGETS = [
   ...['email-intake-deps', 'ingestion-deps', 'processing-deps', 'signing-deps'].map((layer) => ({
     file: `voc-datalake/lambda/layers/${layer}/requirements.txt`,

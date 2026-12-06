@@ -137,7 +137,7 @@ def _table(resource: Any, name: str, *, index: bool) -> Any:
 
 
 @contextmanager
-def plan_env() -> Generator[PlanEnv, None, None]:
+def plan_env() -> Generator[PlanEnv]:
     import shared.aws
     # The table env vars the conductor reads, so lambda/shared/test/strict_iam.py judges every call
     # against the conductor role's grants (memory-agents-dynamodb-grants.json).

@@ -17,7 +17,7 @@ COST_LINE = 'invocation_cost'
 
 
 @contextmanager
-def handler_info(logger: Any) -> Generator[MagicMock, None, None]:
+def handler_info(logger: Any) -> Generator[MagicMock]:
     """Patch `logger.info`; yield a mock that saw every line but `invocation_cost`."""
     info = MagicMock()
 

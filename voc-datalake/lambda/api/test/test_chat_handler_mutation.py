@@ -543,10 +543,10 @@ class TestTheColdStartModuleState:
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
         lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(chat_handler.__file__)))
-        sentinel = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [sentinel] + [entry for entry in sys.path if entry != lambda_root]
+        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
+        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
         reload_with_env('named-conversations')
-        assert sys.path[:2] == [lambda_root, sentinel]
+        assert sys.path[:2] == [lambda_root, marker]
         assert os.path.isdir(os.path.join(lambda_root, 'shared'))
 
     def test_the_module_constants_are_the_documented_bounds(self):

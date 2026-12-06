@@ -19,7 +19,7 @@ export const BUILD_VENV = '"$venv"';
  * What the bundling deletes from `python/` after pip, relative to it (globs).
  *
  * The first group is the AWS SDK closure the Lambda Python 3.14 runtime ships in
- * `/var/lang/lib/python3.14/site-packages` (boto3, botocore, s3transfer, jmespath,
+ * `/var/lang/lib/python3.15/site-packages` (boto3, botocore, s3transfer, jmespath,
  * python-dateutil, six, urllib3: `RUNTIME_PROVIDED` in scripts/audit/layer_dists.py,
  * checked against the image by its test). A layer copy SHADOWS the runtime's
  * (`/opt/python` precedes it on `sys.path`), so the runtime's botocore would run on
@@ -101,7 +101,7 @@ export function pythonLayerCode(layerDir: string): lambda.Code {
   return lambda.Code.fromAsset(layerDir, {
     exclude: ['python', LAYER_BUILD_STAMP, 'README.md', '**/.DS_Store'],
     bundling: {
-      image: lambda.Runtime.PYTHON_3_14.bundlingImage,
+      image: lambda.Runtime.PYTHON_3_15.bundlingImage,
       platform: 'linux/arm64',
       command: [
         'bash', '-c',

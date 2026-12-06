@@ -77,7 +77,7 @@ def handler():
 
 
 @contextmanager
-def _ingestor(handler, secret: dict | None = None, *, execution_id=None) -> Generator[Any, None, None]:
+def _ingestor(handler, secret: dict | None = None, *, execution_id=None) -> Generator[Any]:
     """Construct an `IOSAppReviewsIngestor` offline from *secret* (bare keys)."""
     session = MagicMock(name="session")
     with (

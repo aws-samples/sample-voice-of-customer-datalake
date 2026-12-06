@@ -459,7 +459,7 @@ APPS = (("A", True), ("B", False), ("C", True))
 
 
 @contextmanager
-def _constructed(**secret: str) -> Generator[None, None, None]:
+def _constructed(**secret: str) -> Generator[None]:
     with (
         offline_ingestor_construction(),
         patch("_shared.base_ingestor.get_secret", return_value=scoped_secret(**secret)),

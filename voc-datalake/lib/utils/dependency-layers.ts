@@ -17,7 +17,7 @@ import { pythonLayerCode } from './python-layer-bundling';
 export function dependencyLayer(scope: Construct, id: string, layerDir: string, description: string): lambda.LayerVersion {
   return new lambda.LayerVersion(scope, id, {
     code: pythonLayerCode(layerDir),
-    compatibleRuntimes: [lambda.Runtime.PYTHON_3_14],
+    compatibleRuntimes: [lambda.Runtime.PYTHON_3_15],
     compatibleArchitectures: [lambda.Architecture.ARM_64],
     description,
   });

@@ -107,7 +107,7 @@ function sharedWorkerCode(scope: Construct, tree: WorkerTree): lambda.Code {
 export function createWorkerFunction(scope: Construct, id: string, spec: WorkerFunctionSpec): lambda.Function {
   return new lambda.Function(scope, id, {
     functionName: spec.functionName,
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: spec.handler,
     code: sharedWorkerCode(scope, spec.tree),

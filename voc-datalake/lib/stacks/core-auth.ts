@@ -117,7 +117,7 @@ export function createCoreAuth(
   // Custom message trigger (lambda/auth/user_messages.py): the invitation names the brand, the inviter and,
   // on a workshop deployment, the AWS workshop; it also writes the password-reset and resent-code emails.
   const customMessageLambda = new lambda.Function(stack, 'CustomMessageLambda', {
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'auth/user_messages.handler',
     code: selfContainedTriggerCode(USER_MESSAGES_FILES),
@@ -475,7 +475,7 @@ function createInlineCustomResourceHandler(
 ): lambda.Function {
   return new lambda.Function(ctx.stack, id, {
     functionName: ctx.uniqueName(handler.baseName),
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'index.handler',
     code: lambda.Code.fromInline(

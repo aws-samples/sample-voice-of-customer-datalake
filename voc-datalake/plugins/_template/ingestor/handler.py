@@ -37,7 +37,7 @@ class MySourceIngestor(BaseIngestor):
         # every other plugin's credentials (issue #251).
         self.api_key = self.secrets.get("api_key", "")
 
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """
         Fetch new items from the data source.
 

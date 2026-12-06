@@ -6,7 +6,7 @@ the network. ``Requires-Dist`` markers are evaluated for the Lambda runtime (:da
 machine running the audit, so a macOS venv resolves the layer the arm64 Linux build installs.
 
 :data:`RUNTIME_PROVIDED` is what ``public.ecr.aws/lambda/python:3.14`` ships in
-``/var/lang/lib/python3.14/site-packages`` (measured 2026-10-24: ``importlib.metadata.distributions()`` in
+``/var/lang/lib/python3.15/site-packages`` (measured 2026-10-24: ``importlib.metadata.distributions()`` in
 the image, ``pip`` left out). ``test_py_layers.py`` re-checks the names and import names against the image
 when Docker and the image are present (skipped otherwise). A layer that ships one of these shadows the
 runtime's copy, because ``/opt/python`` precedes the runtime's site-packages on ``sys.path``.

@@ -76,7 +76,7 @@ def yield_new_reviews(
     date_field: str,
     format_fn,
     app_config,
-) -> Generator[tuple[dict, datetime | None], None, None]:
+) -> Generator[tuple[dict, datetime | None]]:
     """
     Yield formatted reviews newer than the watermark.
 
@@ -115,7 +115,7 @@ def process_app_reviews(
     format_fn,
     execution_id: str | None = None,
     on_warning: Callable[[str], None] = _ignore_warning,
-) -> Generator[dict, None, None]:
+) -> Generator[dict]:
     """
     Shared review processing pipeline for a single app.
 
@@ -202,14 +202,14 @@ def process_app_reviews(
 
 
 def process_enabled_apps[AppT: AppConfigLike](
-    ingestor: "AppReviewsIngestor[AppT]",
+    ingestor: AppReviewsIngestor[AppT],
     *,
     platform_label: str,
     app_identifier_of: Callable[[AppT], str],
     date_field: str,
     collect_fn: Callable[[AppT], list[dict]],
     format_fn: Callable[[dict, AppT], dict],
-) -> Generator[dict, None, None]:
+) -> Generator[dict]:
     """Run ``process_app_reviews`` for every enabled app config of *ingestor*
     (an ``AppReviewsIngestor`` with ``app_configs`` and ``frequency_minutes``),
     skipping disabled apps before any review collection happens.
@@ -346,7 +346,7 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
         """Format a raw review into the VoC pipeline schema."""
 
     @tracer.capture_method
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """Fetch new reviews from all configured apps of this platform."""
         yield from process_enabled_apps(
             self,

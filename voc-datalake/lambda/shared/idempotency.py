@@ -180,7 +180,7 @@ DEDUPE_CLAIM_TTL_SECONDS = 2 * 24 * 60 * 60
 def dedupe_claim_item(
     table_name: str, key: str, now: int,
     expires_after_seconds: int = DEDUPE_CLAIM_TTL_SECONDS,
-) -> 'TransactWriteItemTypeDef':
+) -> TransactWriteItemTypeDef:
     """One `TransactWriteItems` entry that claims `key`, or fails the transaction.
 
     The dedupe primitive for work whose "result" is a set of DynamoDB writes rather

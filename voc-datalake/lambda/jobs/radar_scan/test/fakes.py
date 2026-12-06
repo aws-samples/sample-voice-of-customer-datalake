@@ -13,7 +13,7 @@ from shared.test.radar_fixtures import radar_pk_sk_table
 
 
 @contextmanager
-def acme_world(brand: dict[str, Any]) -> Generator[Any, None, None]:
+def acme_world(brand: dict[str, Any]) -> Generator[Any]:
     """The radar + aggregates tables (moto) with ``brand`` as the only listed brand; yields the radar table."""
     with mock_aws():
         radar = radar_pk_sk_table('radar')

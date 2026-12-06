@@ -148,7 +148,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
 
   const fn = new lambda.Function(worker, 'Retention', {
     functionName,
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: RETENTION_HANDLER,
     code: retentionCode(),

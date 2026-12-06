@@ -136,8 +136,8 @@ class TestScopedRawClient:
         self._stubbed_converse(SONNET5)
 
     def test_an_object_without_events_is_returned_unchanged(self):
-        sentinel = object()
-        assert scope_bedrock_client(sentinel) is sentinel
+        marker = object()
+        assert scope_bedrock_client(marker) is marker
 
 
 class TestSharedClientIsScoped:

@@ -46,7 +46,7 @@ def breaker_mock(ingestor) -> MagicMock:
 
 
 @contextmanager
-def offline_ingestor_construction() -> Generator[None, None, None]:
+def offline_ingestor_construction() -> Generator[None]:
     """Patch every AWS dependency ``BaseIngestor.__init__`` touches (DynamoDB,
     S3, SQS, and a secret inside the plugin's namespace), so a plugin's
     ingestor can be constructed inside the block without AWS."""

@@ -58,7 +58,7 @@ class World:
 
 
 @contextmanager
-def stubbed_world(monkeypatch: pytest.MonkeyPatch) -> Generator[World, None, None]:
+def stubbed_world(monkeypatch: pytest.MonkeyPatch) -> Generator[World]:
     """A World installed in the module (no inference scope, empty quota cache); every stub consumed."""
     monkeypatch.delenv('BEDROCK_INFERENCE_SCOPE', raising=False)
     model_capacity.clear_quota_cache()

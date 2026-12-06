@@ -66,7 +66,7 @@ class _RepoState:
         self.etag = etag
 
     @classmethod
-    def parse(cls, raw: str | None) -> "_RepoState":
+    def parse(cls, raw: str | None) -> _RepoState:
         try:
             data = json.loads(raw) if raw else {}
         except ValueError:
@@ -112,7 +112,7 @@ class GitHubIssuesIngestor(BaseIngestor):
 
     # -- BaseIngestor hooks ---------------------------------------------------
 
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         if not self._token or not self.config.repos:
             logger.warning("github_issues: token or repos not configured; nothing to fetch")
             return
@@ -146,7 +146,7 @@ class GitHubIssuesIngestor(BaseIngestor):
         if self._items >= MAX_ITEMS_PER_RUN:
             raise StopRun("item_cap")
 
-    def _fetch_repo(self, client: GitHubClient, repo: str) -> Generator[dict, None, None]:
+    def _fetch_repo(self, client: GitHubClient, repo: str) -> Generator[dict]:
         state = _RepoState.parse(self.get_watermark(f"repo#{repo}"))
         start_since = state.since
         # Raised to `created_after` when set: a first backfill then never lists
@@ -175,7 +175,7 @@ class GitHubIssuesIngestor(BaseIngestor):
 
     def _issue_with_comments(
         self, client: GitHubClient, repo: str, issue: object, state: _RepoState,
-    ) -> Generator[dict, None, None]:
+    ) -> Generator[dict]:
         if not isinstance(issue, dict) or not isinstance(issue.get("number"), int):
             return
         number, updated_at = issue["number"], issue.get("updated_at") or ""
@@ -194,7 +194,7 @@ class GitHubIssuesIngestor(BaseIngestor):
         # Pull requests and filtered-out issues advance the watermark too.
         state.advance(updated_at, number)
 
-    def _comments(self, client: GitHubClient, repo: str, issue: dict) -> Generator[dict, None, None]:
+    def _comments(self, client: GitHubClient, repo: str, issue: dict) -> Generator[dict]:
         # Every comment, not only those changed since the watermark: each comment
         # item carries its issue's labels / state / milestone, so a label change or
         # a close must reach the comments already stored too (the processor

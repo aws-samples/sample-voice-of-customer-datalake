@@ -102,8 +102,8 @@ def _fresh_module(projects_table: object) -> ModuleType:
 
 class TestModuleWiring:
     def test_the_projects_table_is_the_shared_one(self):
-        sentinel = object()
-        assert _fresh_module(sentinel).projects_table is sentinel
+        marker = object()
+        assert _fresh_module(marker).projects_table is marker
 
     @pytest.mark.parametrize(('env', 'region'), [
         ({'AWS_REGION': 'eu-west-3'}, 'eu-west-3'),

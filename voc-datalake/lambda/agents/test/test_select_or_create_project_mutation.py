@@ -58,7 +58,7 @@ def _table(*, categories: Any = None, fallback: Any = None) -> MagicMock:
 
 
 @contextmanager
-def _aggregates(table: Any) -> Generator[None, None, None]:
+def _aggregates(table: Any) -> Generator[None]:
     with patch.object(soc, 'get_aggregates_table', return_value=table):
         yield
 
@@ -142,7 +142,7 @@ class TestTheHandoffOwner:
 
 
 @contextmanager
-def _decided(decision: dict) -> Generator[MagicMock, None, None]:
+def _decided(decision: dict) -> Generator[MagicMock]:
     with patch.object(planning, 'decide_project', return_value=decision) as decide:
         yield decide
 

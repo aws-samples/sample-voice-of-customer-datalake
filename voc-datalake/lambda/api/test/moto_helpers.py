@@ -114,7 +114,7 @@ def seeded_category_edit_tables(item: dict, categories_config: dict) -> tuple[Ta
 
 
 @contextmanager
-def projects_module_world(bucket: str, *, also_shared_jobs: bool = False) -> Generator[tuple[Table, Table, Any], None, None]:
+def projects_module_world(bucket: str, *, also_shared_jobs: bool = False) -> Generator[tuple[Table, Table, Any]]:
     """``(projects, jobs, s3)`` moto resources with the ``projects`` module wired to them (its table, jobs
     table, S3 client and ``RAW_DATA_BUCKET``); ``also_shared_jobs`` points ``shared.jobs`` at the jobs table too.
     Call inside ``mock_aws()``."""
@@ -198,7 +198,7 @@ class PersonaWorld:
 
 
 @contextmanager
-def mocked_projects_table(bucket: str) -> Generator[Table, None, None]:
+def mocked_projects_table(bucket: str) -> Generator[Table]:
     """The projects module wired to mocked tables and ``bucket``; yields the projects table."""
     with mock_aws(), projects_module_world(bucket) as (projects_table, _jobs, _s3):
         yield projects_table

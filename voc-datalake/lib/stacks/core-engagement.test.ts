@@ -211,7 +211,7 @@ describe('board user pool', () => {
       Handler: z.string(), Runtime: z.string(), Architectures: z.array(z.string()), MemorySize: z.number(),
       Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }),
     }) }).parse(fns[0]?.[1]).Properties;
-    expect([fn.Handler, fn.Runtime, fn.Architectures, fn.MemorySize]).toStrictEqual([handler, 'python3.14', ['arm64'], 256]);
+    expect([fn.Handler, fn.Runtime, fn.Architectures, fn.MemorySize]).toStrictEqual([handler, 'python3.15', ['arm64'], 256]);
     expect(Object.keys(fn.Environment.Variables).sort(byCodeUnit)).toStrictEqual(['FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE', 'PROJECTS_TABLE']);
   });
 

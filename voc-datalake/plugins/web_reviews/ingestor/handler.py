@@ -154,7 +154,7 @@ class WebReviewsIngestor(BaseIngestor):
         return read_target(tab, url, self._extractor(cache, cursor is not None), limits), target_left
 
     def _items_of(self, target: WebTarget, result: TargetResult,
-                  resume_at: ResumeCursor | None) -> Generator[dict, None, None]:
+                  resume_at: ResumeCursor | None) -> Generator[dict]:
         for read in result.reviews:
             yield queue_item(target, read.review, page=read.page, page_url=read.page_url, brand_name=self.brand_name)
             self._sent += 1
@@ -195,7 +195,7 @@ class WebReviewsIngestor(BaseIngestor):
         return result, next_cursor(cursor, result, target_limit_left=target_left)
 
     @tracer.capture_method
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         targets = self._targets()
         if not targets:
             logger.info('web_reviews: no target is due')

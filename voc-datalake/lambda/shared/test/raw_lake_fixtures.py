@@ -15,7 +15,7 @@ APP_VERSION = '9.1.0'
 
 
 @contextmanager
-def raw_lake_client(bucket: str = RAW_BUCKET) -> Generator[Any, None, None]:
+def raw_lake_client(bucket: str = RAW_BUCKET) -> Generator[Any]:
     """Inside an active moto mock: create ``bucket``, point ``RAW_DATA_BUCKET`` / ``APP_VERSION`` at it
     and have ``shared.raw_copy`` use this client; yields the client."""
     with patch.dict(os.environ, {'RAW_DATA_BUCKET': bucket, 'APP_VERSION': APP_VERSION}):
@@ -26,7 +26,7 @@ def raw_lake_client(bucket: str = RAW_BUCKET) -> Generator[Any, None, None]:
 
 
 @contextmanager
-def raw_lake(bucket: str = RAW_BUCKET) -> Generator[Any, None, None]:
+def raw_lake(bucket: str = RAW_BUCKET) -> Generator[Any]:
     """``raw_lake_client`` under its own moto mock."""
     with mock_aws(), raw_lake_client(bucket) as client:
         yield client

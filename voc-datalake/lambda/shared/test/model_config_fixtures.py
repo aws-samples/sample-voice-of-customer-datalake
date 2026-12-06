@@ -9,7 +9,7 @@ import pytest
 @contextmanager
 def stored_model_config(
     monkeypatch: pytest.MonkeyPatch, item: object, error: Exception | None = None,
-) -> Generator[MagicMock, None, None]:
+) -> Generator[MagicMock]:
     """An aggregates table whose model-config item is *item* (or absent when
     falsy), or whose every read raises *error*, wired in as the module's
     DynamoDB resource. Yields the table double."""

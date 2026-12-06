@@ -63,12 +63,12 @@ class FakeRecorder:
         self.calls.append(('put_metadata', kwargs))
 
     @contextmanager
-    def in_subsegment(self, **kwargs: Any) -> Generator[object, None, None]:
+    def in_subsegment(self, **kwargs: Any) -> Generator[object]:
         self.calls.append(('in_subsegment', kwargs))
         yield self.subsegment
 
     @asynccontextmanager
-    async def in_subsegment_async(self, **kwargs: Any) -> AsyncGenerator[object, None]:
+    async def in_subsegment_async(self, **kwargs: Any) -> AsyncGenerator[object]:
         self.calls.append(('in_subsegment_async', kwargs))
         yield self.subsegment
 

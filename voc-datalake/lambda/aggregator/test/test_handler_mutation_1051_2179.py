@@ -50,7 +50,7 @@ def _cancelled(*codes: str) -> ClientError:
 
 
 @contextmanager
-def _transaction(*outcomes: Exception | None) -> Generator[dict[str, MagicMock], None, None]:
+def _transaction(*outcomes: Exception | None) -> Generator[dict[str, MagicMock]]:
     """`_claimed_transaction` against a client whose calls end as `outcomes`, in order.
 
     Exhaustible: a retry-forever mutant dies on StopIteration rather than looping.

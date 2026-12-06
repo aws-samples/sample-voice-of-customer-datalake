@@ -58,7 +58,7 @@ class ObservedIngestor:
 @contextmanager
 def ingestor_with(
     github: FakeGitHub, watermarks: WatermarkTable, *, deadline=None, **secrets: str | None,
-) -> Generator[ObservedIngestor, None, None]:
+) -> Generator[ObservedIngestor]:
     """The ingestor over *github* and *watermarks*; a secret given as ``ABSENT`` is left out."""
     sqs = MagicMock()
     sqs.send_message_batch.side_effect = echo_batch_success

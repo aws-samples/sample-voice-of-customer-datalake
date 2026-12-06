@@ -56,7 +56,7 @@ def target_config(**fields: str) -> dict[str, str]:
 
 @contextmanager
 def ingestor(configs: list[dict], pages: dict[str, PageSnapshot] | None = None, *, execution_id: str | None = 'run_1',
-             table: WatermarkTable | None = None, session: Any = None) -> Generator[Any, None, None]:
+             table: WatermarkTable | None = None, session: Any = None) -> Generator[Any]:
     """The ingestor over *configs*, its watermarks in *table*, its browser session *session* (a mock)."""
     from web_reviews.ingestor import handler
 

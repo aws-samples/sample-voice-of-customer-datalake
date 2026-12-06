@@ -10,7 +10,7 @@
 # `scripts` is in the path because `scripts/mcp_gate.py` decides whether the MCP
 # CI gate passes; `lambda/shared/test/test_mcp_gate_audit.py` unit-tests it.
 
-target-version = "py312"
+target-version = "py315"
 line-length = 120
 # Import roots of the Lambda bundles and plugins, so isort (I001) groups
 # `shared`, `_shared`, handler-local modules etc. as first-party.

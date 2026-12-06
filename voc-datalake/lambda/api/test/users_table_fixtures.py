@@ -15,7 +15,7 @@ from shared.test.moto_tables import create_pk_sk_table
 
 
 @contextmanager
-def users_aggregates_table() -> Generator[Any, None, None]:
+def users_aggregates_table() -> Generator[Any]:
     """Yield the table; ``users_handler`` reads and writes it (and batch-reads through its resource)."""
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')

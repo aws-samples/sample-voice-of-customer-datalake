@@ -1,7 +1,7 @@
 {
   "include": ["lambda", "plugins", "scripts"],
   "exclude": ["**/node_modules", "**/__pycache__", ".venv", "dist", "build", "cdk.out", "lambda/layers", "lambda/stream", "frontend"],
-  "pythonVersion": "3.12",
+  "pythonVersion": "3.15",
   "extraPaths": ["lambda", "lambda/api", "plugins"],
   "typeCheckingMode": "standard",
   "reportUnnecessaryIsInstance": "error",

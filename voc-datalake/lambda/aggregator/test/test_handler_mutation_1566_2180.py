@@ -270,7 +270,7 @@ class TestTheRecordIsReadFromTheEvent:
 
 
 @contextmanager
-def _observed() -> Generator[tuple[MagicMock, MagicMock], None, None]:
+def _observed() -> Generator[tuple[MagicMock, MagicMock]]:
     with patch.object(handler, 'logger') as logger, patch.object(handler, 'metrics') as metrics:
         yield logger, metrics
 

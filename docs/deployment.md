@@ -883,7 +883,7 @@ ships is what the bundling command copies, and every command ends by deleting `t
 `__pycache__/`, `.pytest_cache/`, `test_*.py`, `*_test.py`, `conftest.py`, `*.pyc` and `.env*` from the
 output. A local `cdk synth` with Docker writes the bundles to `voc-datalake/cdk.out/asset.*` if you want to
 inspect one. `lib/utils/python-lambda-asset.test.ts` checks every bundling command, and (when Docker and the
-`public.ecr.aws/sam/build-python3.14` image are present locally) builds one bundle and checks its contents.
+`public.ecr.aws/sam/build-python3.15` image are present locally) builds one bundle and checks its contents.
 
 <a id="data-retention-nothing-is-ever-deleted"></a>
 

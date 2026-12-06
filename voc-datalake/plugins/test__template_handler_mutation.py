@@ -40,7 +40,7 @@ PLUGIN_DIR = str(TEMPLATE_PATH.parents[1])
 @contextmanager
 def built_offline(
     execution_id: str | None = None, **secrets: str,
-) -> Generator[tuple[handler.MySourceIngestor, MagicMock], None, None]:
+) -> Generator[tuple[handler.MySourceIngestor, MagicMock]]:
     """A `MySourceIngestor` built offline from a secret holding *secrets* (a filler key when none),
     and the mocked `clear_secret_cache` its construction may call."""
     with (
@@ -54,7 +54,7 @@ def built_offline(
 
 
 @contextmanager
-def template_ingestor(**secrets: str) -> Generator[handler.MySourceIngestor, None, None]:
+def template_ingestor(**secrets: str) -> Generator[handler.MySourceIngestor]:
     """`built_offline` for the tests that only need the ingestor."""
     with built_offline(**secrets) as (ingestor, _):
         yield ingestor
