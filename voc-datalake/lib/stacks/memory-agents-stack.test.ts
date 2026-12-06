@@ -161,12 +161,13 @@ describe('memory workers (VocProcessingStack)', () => {
   });
 
   it.each([
-    ['extractor', 'MemoryWorkersMemoryExtractor'],
-    ['scanner', 'MemoryWorkersMemoryScanner'],
-  ])("%s: reads voc-workspaces' WS# rows only (GetItem): a workspace still active, its member's role", (_name, fn) => {
+    ['extractor', 'MemoryWorkersMemoryExtractor', [['dynamodb:GetItem']]],
+    // ... and the scanner the migration's freeze row (pinned below).
+    ['scanner', 'MemoryWorkersMemoryScanner', [['dynamodb:GetItem'], ['dynamodb:GetItem']]],
+  ])("%s: reads voc-workspaces' WS# rows only (GetItem): a workspace still active, its member's role", (_name, fn, actions) => {
     const onWorkspaces = statementsOfRole(template, `${fn}Role`)
       .filter((statement) => statement.resource.includes('Workspaces'));
-    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:GetItem']]);
+    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual(actions);
     template.hasResourceProperties('AWS::IAM::Policy', Match.objectLike({
       PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
         Action: 'dynamodb:GetItem',
@@ -216,13 +217,45 @@ describe('memory workers (VocProcessingStack)', () => {
   it("retention: reads voc-workspaces' WORKSPACES listing only, to sweep each workspace", () => {
     const onWorkspaces = statementsOfRole(template, 'MemoryWorkersMemoryRetentionRole')
       .filter((statement) => statement.resource.includes('Workspaces'));
-    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:Query']]);
+    // ... and the migration's freeze row (GetItem, pinned below).
+    expect(onWorkspaces.map((statement) => statement.actions)).toStrictEqual([['dynamodb:Query'], ['dynamodb:GetItem']]);
     template.hasResourceProperties('AWS::IAM::Policy', Match.objectLike({
       PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
         Action: 'dynamodb:Query',
         Condition: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
       })]) },
     }));
+  });
+
+  it.each([
+    ['scanner', 'MemoryWorkersMemoryScannerRole'],
+    ['retention', 'MemoryWorkersMemoryRetentionRole'],
+  ])("%s: reads the migration's freeze row, its keys only (3h-M3s-3)", (_name, rolePrefix) => {
+    const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
+    const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
+      .map((resource) => z.object({ Properties: z.object({
+        Roles: z.array(z.object({ Ref: z.string() })),
+        PolicyDocument: z.object({ Statement: z.array(z.object({ Action: z.unknown(), Condition: z.unknown().optional() })) }),
+      }) }).parse(resource).Properties)
+      .filter((policy) => policy.Roles.some((role) => role.Ref === roleId))
+      .flatMap((policy) => policy.PolicyDocument.Statement)
+      .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
+    expect(freezeReads).toStrictEqual([{
+      Action: 'dynamodb:GetItem',
+      Condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#freeze'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      },
+    }]);
+  });
+
+  it('names its schedules as the migration\'s dry run counts their deployment skips', () => {
+    // scripts/workspaces/migration_quiet.py SCHEDULE_SKIPS (LOCKSTEP): each rule's exact id and its suffix.
+    const ids = Object.keys(template.findResources('AWS::Events::Rule')).filter((id) => id.startsWith('MemoryWorkers'));
+    expect(ids.map((id) => /^(MemoryWorkersMemory(?:Scanner|Retention)Schedule)[0-9A-F]{8}$/.exec(id)?.[1] ?? id).sort(byCodeUnit))
+      .toStrictEqual(['MemoryWorkersMemoryRetentionSchedule', 'MemoryWorkersMemoryScannerSchedule']);
   });
 });
 
@@ -490,6 +523,17 @@ const grantsManifest = GrantsManifestSchema.parse(JSON.parse(
   fs.readFileSync(path.join(__dirname, 'memory-agents-dynamodb-grants.json'), 'utf8'),
 ));
 
+/** Each memory/agents role's own actions on voc-workspaces (the statements on the role; a managed policy's are not
+ *  counted): GetItem for a workspace's status or member row and, for the memory scanner and retention, the
+ *  migration's freeze row (3h-M3s-3); retention's Query of the WORKSPACES listing. */
+const WORKSPACES_ACTIONS: Record<string, string[]> = {
+  MemoryWorkersMemoryExtractorRole: ['dynamodb:GetItem'],
+  MemoryWorkersMemoryScannerRole: ['dynamodb:GetItem'],
+  MemoryWorkersMemoryRetentionRole: ['dynamodb:GetItem', 'dynamodb:Query'],
+  AgentRuntimeAgentConductorRole: ['dynamodb:GetItem'],
+  AgentsLambdaRole: ['dynamodb:GetItem'],
+};
+
 describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)', () => {
   const roles = Object.entries(grantsManifest.roles);
   const tables = Object.keys(grantsManifest.tables);
@@ -511,8 +555,12 @@ describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)',
       expect(allowedActions(s, 'dynamodb:', `FnGetAtt${table}`), `${role} on ${table}`)
         .toStrictEqual([...(spec.grants[table] ?? [])].sort(byCodeUnit));
     }
+    // voc-workspaces' actions on the role itself, pinned here (not in the manifest: its readers' reads go through
+    // the stack's workspace-resolution policy too, which strict_iam.py cannot see per role).
+    expect(allowedActions(s, 'dynamodb:', 'Workspaces'), `${role} on Workspaces`)
+      .toStrictEqual(WORKSPACES_ACTIONS[role] ?? []);
     // Nothing on a table the manifest does not name, and never a delete.
-    const granted = new Set(Object.values(spec.grants).flat());
+    const granted = new Set([...Object.values(spec.grants).flat(), ...(WORKSPACES_ACTIONS[role] ?? [])]);
     expect(allActions(s).filter((a) => a.startsWith('dynamodb:') && !granted.has(a))).toStrictEqual([]);
     expect(allActions(s)).not.toContain('dynamodb:DeleteItem');
   });

@@ -8,7 +8,8 @@ Two entry points, one Lambda:
   session has ended) and that hold messages past their memory cursor, and
   enqueue one ``{"kind": "session"}`` message each for the extractor. Sessions
   untouched for longer than ``LOOKBACK_DAYS`` are ignored: they were either
-  extracted long ago or predate memory.
+  extracted long ago or predate memory. While the migration's freeze is set the
+  deployment's sessions are left and each workspace's still go (``_unless_frozen``).
 * **Direct enqueue** (async invoke from the agents runtime / project chat):
   ``{"kind": "agent_run" | "project_chat", "ref", "text", "owner_sub"?, "agent_id"?}``
   is validated, bounded and forwarded to the same queue.
@@ -43,6 +44,7 @@ from shared.conversations import ASSISTANT_KIND, CONVERSATION_SK_PREFIX, USER_PA
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.workspace import is_active
@@ -54,7 +56,8 @@ if TYPE_CHECKING:
 CONVERSATIONS_TABLE = os.environ.get('CONVERSATIONS_TABLE', '')
 # The CDK names the variable MEMORY_EXTRACT_QUEUE_URL (lib/stacks/memory-workers.ts).
 MEMORY_QUEUE_URL = os.environ.get('MEMORY_EXTRACT_QUEUE_URL', '')
-# voc-workspaces: whether a workspace whose sessions are idle is still active (shared/workspace.py ``is_active``).
+# voc-workspaces: whether a workspace whose sessions are idle is still active (shared/workspace.py ``is_active``),
+# and the migration's freeze row when the window holds a deployment session (``_unless_frozen``).
 WORKSPACES_TABLE = os.environ.get('WORKSPACES_TABLE', '')
 
 IDLE_MINUTES: Final = 30
@@ -209,6 +212,40 @@ def get_workspaces_table():
     return _table(WORKSPACES_TABLE)
 
 
+def _unless_frozen(sessions: list[dict]) -> tuple[list[dict], Exception | None]:
+    """The sessions without the deployment's while the migration's freeze is set (M3's cut-over,
+    docs/multi-workspace.md "The scheduled jobs"): no cursor and no message of the deployment's, each workspace's
+    kept; and the error of a freeze that could not be read, if any. The freeze is read (shared/migration_freeze.py,
+    one strongly consistent GetItem) only when the window holds a deployment session. A read that fails, or no
+    ``WORKSPACES_TABLE``, leaves the deployment's sessions too (never read as not frozen): the workspaces' are queued
+    as ever, then the run raises it (``scan_and_enqueue``), and the next run, 15 minutes later, tries again."""
+    if not any(session.get('workspace') is None for session in sessions):
+        return sessions, None
+    unread: Exception | None = None
+    try:
+        frozen = _deployment_frozen()
+    except Exception as error:  # raised by scan_and_enqueue once the workspaces' sessions are queued
+        logger.exception("The migration's freeze could not be read; the deployment's sessions are left")
+        frozen, unread = True, error
+    if not frozen:
+        return sessions, None
+    kept = [session for session in sessions if session.get('workspace') is not None]
+    if unread is None:
+        logger.info("The deployment's sessions are left: the migration's freeze is set",
+                    extra={'left': len(sessions) - len(kept)})
+        metrics.add_metric(name='MemoryScanDeploymentFrozen', unit=MetricUnit.Count, value=1)
+    return kept, unread
+
+
+def _deployment_frozen() -> bool:
+    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, in voc-workspaces);
+    without ``WORKSPACES_TABLE`` nothing can tell, so it raises."""
+    table = get_workspaces_table()
+    if table is None:
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+    return deployment_frozen(table)
+
+
 def _active(table, ws: str) -> bool:
     try:
         return is_active(table, ws)
@@ -234,7 +271,8 @@ def scan_and_enqueue(now: datetime, time_left_ms) -> dict[str, int]:
     conversations, memory_table = get_conversations_table(), store.get_memory_table()
     if conversations is None or memory_table is None or not MEMORY_QUEUE_URL:
         raise RuntimeError('memory scanner is not configured')
-    sessions = _in_active_workspaces(idle_sessions(conversations, now, time_left_ms))
+    unfrozen, unread = _unless_frozen(idle_sessions(conversations, now, time_left_ms))
+    sessions = _in_active_workspaces(unfrozen)
     cursors = _cursors(memory_table, sessions)
     due = [s for s in sessions if needs_extraction(s, cursors.get(_cursor_id(s)), now)]
     enqueued = 0
@@ -250,6 +288,8 @@ def scan_and_enqueue(now: datetime, time_left_ms) -> dict[str, int]:
             enqueued += 1
     if enqueued:
         metrics.add_metric(name='MemorySessionsEnqueued', unit=MetricUnit.Count, value=enqueued)
+    if unread is not None:  # the freeze could not be read: the workspaces' are queued, the run fails
+        raise unread
     return {'scanned': len(sessions), 'enqueued': enqueued}
 
 

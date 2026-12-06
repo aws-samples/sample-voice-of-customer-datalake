@@ -13,7 +13,8 @@ memories are covered without enumerating users, projected to the fields the
 decision needs (no embeddings). The deployment's first, then each active
 workspace's own (``WS#{ws}#MEMSTATUS#…``; the workspaces from the platform's
 listing in voc-workspaces, shared/platform_workspaces.py). Bounded by the
-invocation's remaining time; whatever is left is picked up the next day.
+invocation's remaining time; whatever is left is picked up the next day. While
+the migration's freeze is set the deployment's are left (``sweep``'s ``frozen``).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from shared import memory_store as store
 from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.workspace_listing import active_workspaces
@@ -59,18 +61,38 @@ def archive(table, item: Mapping[str, Any], reason: str, now: datetime) -> bool:
 
 
 def sweep(table, now: datetime, time_left_ms,
-          workspaces: Callable[[], Iterable[WorkspaceScope]] = tuple) -> dict[str, int]:
+          workspaces: Callable[[], Iterable[WorkspaceScope]] = tuple,
+          frozen: Callable[[], bool] = lambda: False) -> dict[str, int]:
     """The deployment's memories first, then each workspace's (``workspaces()``, read only once the deployment's sweep
     is done, so a listing fault never stops it; logged and counted, those wait for the next run), in an order that
-    rotates by day, so a run that ends on its time budget does not leave the same workspaces out every day."""
+    rotates by day, so a run that ends on its time budget does not leave the same workspaces out every day.
+
+    While the migration's freeze is set (``frozen()``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs")
+    the deployment's sweep is skipped (``MemoryRetentionDeploymentFrozen``) and only the workspaces' run. A freeze
+    that cannot be read skips it too (never read as not frozen); the workspaces are still swept, then the error is
+    raised, so the run fails and is counted."""
     archived = {'expired': 0, 'decayed': 0}
-    checked, stopped = _sweep_one(table, now, time_left_ms, None, archived)
+    unread: Exception | None = None
+    try:
+        skip = frozen()
+    except Exception as error:  # raised below, after the workspaces' sweep
+        logger.exception("The migration's freeze could not be read; the deployment's memories are left")
+        skip, unread = True, error
+    checked, stopped = 0, False
+    if skip:
+        if unread is None:
+            logger.info("The deployment's memories are left: the migration's freeze is set")
+            metrics.add_metric(name='MemoryRetentionDeploymentFrozen', unit=MetricUnit.Count, value=1)
+    else:
+        checked, stopped = _sweep_one(table, now, time_left_ms, None, archived)
     if not stopped:
         for workspace in _rotated(_listed(workspaces), now):
             more, stopped = _sweep_one(table, now, time_left_ms, workspace, archived)
             checked += more
             if stopped:
                 break
+    if unread is not None:
+        raise unread
     return {'checked': checked, **archived}
 
 
@@ -108,6 +130,19 @@ def _sweep_one(table, now: datetime, time_left_ms, workspace: WorkspaceScope | N
     return checked, False
 
 
+def _deployment_frozen(workspaces_name: str) -> bool:
+    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, in voc-workspaces
+    ``workspaces_name``); without the table nothing can tell, so it raises."""
+    if not workspaces_name:
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+    return deployment_frozen(_workspaces_table(workspaces_name))
+
+
+def _workspaces_table(name: str) -> Any:
+    """voc-workspaces (the control plane, not a data-path table): its listing and the migration's freeze row."""
+    return get_dynamodb_resource().Table(name)
+
+
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).
 warm_at_init(get_dynamodb_resource)
 
@@ -120,9 +155,10 @@ def lambda_handler(_event: dict, context: Any) -> dict:
     workspaces_name = os.environ.get('WORKSPACES_TABLE', '')
 
     def workspaces() -> list[WorkspaceScope]:
-        return active_workspaces(get_dynamodb_resource().Table(workspaces_name)) if workspaces_name else []
+        return active_workspaces(_workspaces_table(workspaces_name)) if workspaces_name else []
 
-    result = sweep(table, datetime.now(UTC), context.get_remaining_time_in_millis, workspaces=workspaces)
+    result = sweep(table, datetime.now(UTC), context.get_remaining_time_in_millis, workspaces=workspaces,
+                   frozen=lambda: _deployment_frozen(workspaces_name))
     total = result['expired'] + result['decayed']
     if total:
         metrics.add_metric(name='MemoriesArchived', unit=MetricUnit.Count, value=total)

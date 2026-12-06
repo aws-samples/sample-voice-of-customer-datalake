@@ -79,6 +79,16 @@ NAMED = {
         ('stacks/radar-scan-worker.ts', "scheduleWorker(worker, 'RadarScanSchedule', fn,"),
         ('stacks/radar-scan-worker.ts', 'const worker = new Construct(scope, id);'),
     ),
+    'MemoryWorkersMemoryScannerSchedule': (
+        ('stacks/processing-stack-consolidated.ts', "const memoryWorkers = new MemoryWorkers(this, 'MemoryWorkers', {"),
+        ('stacks/memory-workers.ts', "scheduleWorker(this, 'MemoryScannerSchedule', fn,"),
+        ('stacks/memory-workers.ts', 'export class MemoryWorkers extends Construct {'),
+    ),
+    'MemoryWorkersMemoryRetentionSchedule': (
+        ('stacks/processing-stack-consolidated.ts', "const memoryWorkers = new MemoryWorkers(this, 'MemoryWorkers', {"),
+        ('stacks/memory-workers.ts', "scheduleWorker(this, 'MemoryRetentionSchedule', fn,"),
+        ('stacks/memory-workers.ts', 'export class MemoryWorkers extends Construct {'),
+    ),
 }
 
 
@@ -92,7 +102,7 @@ def test_each_named_skip_is_a_schedule_the_stacks_name_so(quiet):
             assert (lib / path).read_text(encoding='utf-8').count(line) == 1, (name, path, line)
 
 
-@pytest.mark.parametrize('name', ['RadarScanWorkerRadarScanSchedule'])
+@pytest.mark.parametrize('name', sorted(NAMED))
 def test_each_named_skip_passes_m1s_check(quiet, name):
     assert quiet.schedules_verdict([quiet.Schedule(name, True)]) == (
         True, '1 schedules, each skipping the deployment or off')

@@ -29,7 +29,7 @@ import { WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
-import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
 
 /** Extractor ceiling; the queue's visibility timeout is derived from it. */
@@ -164,6 +164,9 @@ export class MemoryWorkers extends Construct {
     // A workspace's sessions only while it is active (lambda/shared/workspace.py is_active): its META row, GetItem
     // on WS#* only.
     const workspaceEnv = grantWorkspaceMembershipReads(workspacesTable, role);
+    // The deployment's sessions are left while the migration's freeze is set (scanner `_unless_frozen`): that one
+    // row, its keys only.
+    grantMigrationFreezeRead(role, workspacesTable);
     kmsKey.grantEncryptDecrypt(role);
     this.extractQueue.grantSendMessages(role);
 
@@ -200,6 +203,9 @@ export class MemoryWorkers extends Construct {
       resources: [workspacesTable.tableArn],
       conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
     }));
+    // The deployment's sweep is skipped while the migration's freeze is set (retention `sweep`): that one row, its
+    // keys only.
+    grantMigrationFreezeRead(role, workspacesTable);
 
     const fn = createWorkerFunction(this, 'MemoryRetention', {
       tree: 'memory',

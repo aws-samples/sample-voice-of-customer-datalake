@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.375.00] - 2026-12-06
+
+The memory scanner and memory retention leave the deployment's sessions and memories while the migration's freeze is
+set (3h-M3s-3, "The scheduled jobs" in [quiescence](docs/multi-workspace.md#quiescence)); each workspace's still go.
+Nothing writes the freeze row until M3 is built, so neither skips anything yet. **Behaviour changes:** the scanner
+now reads that one row of voc-workspaces on a run whose window holds a deployment session (every 15 minutes, at most
+one read), and retention once a day; a read that fails fails the run, where neither read it before.
+
+### Changed
+
+- **The memory scanner** (lambda/memory/scanner/handler.py `_unless_frozen`): when the idle window holds a
+  deployment session it reads the freeze (shared/migration_freeze.py) and, when it is set, leaves the deployment's
+  sessions (no cursor, no message: `MemoryScanDeploymentFrozen`) and queues each workspace's as before. A window of
+  workspace sessions only reads nothing. A read that fails, or no `WORKSPACES_TABLE`, leaves the deployment's
+  sessions too, queues the workspaces' as ever, then fails the run (not counted as frozen: the run's error says it);
+  the next run, 15 minutes later, tries again. A direct enqueue (an agent run's or a project chat's text) never reads
+  it: it is not a schedule (the freeze's write refusals are M3's own slices).
+- **What M3 still owes here (named, not built):** the extractor does not read the freeze, so the deployment's
+  messages already in voc-memory-extract or its dead-letter queue when the row lands, and the next chunks a long
+  deployment page import re-queues, are still learned as the deployment's: M3's quiescence must drain them (and the
+  API's write refusals stop new ones) before its delta. The delta must copy the deployment's `MEMCURSOR` rows with the
+  conversations, or default's sessions of the last 7 days are extracted again after the mark. A freeze or rollback
+  longer than the scanner's 7-day window leaves sessions that went idle just before it outside the window for good.
+- **Memory retention** (lambda/memory/retention/handler.py `sweep`, its new `frozen`): while the freeze is set the
+  deployment's sweep is skipped (`MemoryRetentionDeploymentFrozen`) and each workspace's runs. A freeze that cannot
+  be read skips the deployment's sweep too, the workspaces are still swept, then the error is raised: the day's run
+  fails and is counted, never archiving the deployment's memories on an unread freeze. `sweep`'s `frozen` defaults to
+  not frozen for its direct callers (tests); the handler always passes the read.
+- **Both roles read the freeze row** (lib/stacks/memory-workers.ts, `grantMigrationFreezeRead`: GetItem on
+  `MIGRATION#freeze`, `pk` and `sk`, a projection required), pinned by lib/stacks/memory-agents-stack.test.ts, which
+  now also pins each memory and agents role's own actions on voc-workspaces (`WORKSPACES_ACTIONS`; they were counted
+  only by name before, and retention's Query passed because voc-memory's grants hold a Query). The DynamoDB grants
+  manifest (memory-agents-dynamodb-grants.json) is unchanged: voc-workspaces is not one of its tables (the readers'
+  reads through the workspace-resolution policy are not per role there).
+- **M1's schedules check counts both schedules as skipping** (scripts/workspaces/migration_quiet.py `SCHEDULE_SKIPS`:
+  `MemoryWorkersMemoryScannerSchedule`, `MemoryWorkersMemoryRetentionSchedule`), held to the construct ids by
+  lambda/shared/test/test_migration_schedule_skips.py and to the synth's exact ids by memory-agents-stack.test.ts.
+
 ## [7.374.00] - 2026-12-06
 
 The Radar scan skips the deployment's brands while the migration's freeze is set (3h-M3s-2, "The scheduled jobs" in

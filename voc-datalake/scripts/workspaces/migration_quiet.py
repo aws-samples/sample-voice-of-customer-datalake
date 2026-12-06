@@ -304,8 +304,13 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 #: and name its schedule here, by the logical id shown without its suffix; LOCKSTEP with the stacks' construct ids,
 #: test_migration_schedule_skips.py):
 #: - the Radar scan's (lambda/jobs/radar_scan/handler.py ``_deployment_frozen``, 3h-M3s-2): lib/stacks/radar-scan-
-#:   worker.ts's `RadarScanSchedule` inside processing-stack-consolidated.ts's `RadarScanWorker`.
-SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({'RadarScanWorkerRadarScanSchedule'})
+#:   worker.ts's `RadarScanSchedule` inside processing-stack-consolidated.ts's `RadarScanWorker`;
+#: - the memory scanner's and memory retention's (lambda/memory/scanner/handler.py ``_unless_frozen``,
+#:   lambda/memory/retention/handler.py ``sweep``, 3h-M3s-3): lib/stacks/memory-workers.ts's `MemoryScannerSchedule`
+#:   and `MemoryRetentionSchedule` inside processing-stack-consolidated.ts's `MemoryWorkers`.
+SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
+    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
+})
 #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
 #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
 PLUGINS_DIR: Final = Path(__file__).resolve().parents[2] / 'plugins'

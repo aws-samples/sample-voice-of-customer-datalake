@@ -247,7 +247,8 @@ class TestTheHandlerWiring:
     @pytest.mark.usefixtures('world')
     def test_the_handler_passes_now_and_the_contexts_clock_to_the_sweep(self, worker_context, monkeypatch):
         seen: list[tuple] = []
-        monkeypatch.setattr(retention, 'sweep', lambda table, now, clock, workspaces: seen.append(
+        # (`frozen`, the freeze's read: test_freeze_skips.py.)
+        monkeypatch.setattr(retention, 'sweep', lambda table, now, clock, workspaces, **_options: seen.append(
             (table, now, clock, workspaces)) or {'checked': 0, 'expired': 0, 'decayed': 0})
         monkeypatch.delenv('WORKSPACES_TABLE', raising=False)
         before = datetime.now(UTC)
@@ -269,7 +270,7 @@ class TestTheHandlerWiring:
                                'slug': 'acme', 'status': 'active'})
         monkeypatch.setenv('WORKSPACES_TABLE', 'workspaces')
         seen: list = []
-        monkeypatch.setattr(retention, 'sweep', lambda _table, _now, _clock, workspaces: seen.append(workspaces) or {
+        monkeypatch.setattr(retention, 'sweep', lambda _table, _now, _clock, workspaces, **_options: seen.append(workspaces) or {
             'checked': 0, 'expired': 0, 'decayed': 0})
         retention.lambda_handler({}, worker_context)
         [workspaces] = seen
