@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
-digest: a79a16d1de91dc6d69644994825bc001799b915d300c2e3cc3ebc2d38f3a8678
+digest: 4948d8c1896a2531e6114d903271d26fa6aa5b8f33840e30db0c0ad10ba4fcaf
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/245
 author: voc-mp-g/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -33,55 +33,56 @@ Each run below is this command with `--reporter=verbose` appended (it prints eac
 The lookup policy's PutItem dropped: its key-scoped write statement in `lib/stacks/api-projects-lambda.ts` `pinFormLookupPolicy` made a GetItem, so the role could read the row but never claim it. In my scratch tree at the carry sha (d53a7e6e4, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lib/stacks/api-projects-lambda.ts b/voc-datalake/lib/stacks/api-projects-lambda.ts
-index dc5167e3c..bc60308f2 100644
---- a/voc-datalake/lib/stacks/api-projects-lambda.ts
-+++ b/voc-datalake/lib/stacks/api-projects-lambda.ts
-@@ -56,7 +56,7 @@ function pinFormLookupPolicy(ctx: ApiStackContext): iam.ManagedPolicy {
+diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalake/lib/utils/workspace-resolution-grants.ts
+--- a/voc-datalake/lib/utils/workspace-resolution-grants.ts
++++ b/voc-datalake/lib/utils/workspace-resolution-grants.ts
+@@ -232,7 +232,7 @@
+     description: 'A workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
      statements: [
-       // Held to the attributes the claim writes (7.372.00), so a put IAM allows over an existing row carries only
-       // routing fields (lambda/shared/test/test_workspace_routing.py ties the list to the claim's item).
+       // lambda/shared/test/test_workspace_routing.py ties the attribute list to the claim's item.
 -      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION], [...PIN_FORM_LOOKUP_ATTRIBUTES]),
 +      keyScopedWriteStatement(workspacesTable, ['GetItem'], [PIN_FORM_LOOKUP_PARTITION], [...PIN_FORM_LOOKUP_ATTRIBUTES]),
        new iam.PolicyStatement({
          actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
-         conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PIN_FORM_LOOKUP_PARTITION] } },
+         conditions: leadingKeys([PIN_FORM_LOOKUP_PARTITION]),
 ```
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 7ms
+     × puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 106 skipped (107)
+      Tests  1 failed | 107 skipped (108)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
 AssertionError: expected [ { …(3) }, { …(3) } ] to strictly equal [ { …(3) }, { …(3) } ]
 - Expected
 + Received
+-       "dynamodb:PutItem",
++       "dynamodb:GetItem",
+ ❯ lib/stacks/api-stack-lambda-iam.test.ts:378:20
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 106 skipped (107)
-```
-
-```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 106 skipped (107)
+      Tests  1 passed | 107 skipped (108)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 106 skipped (107)
+      Tests  1 passed | 107 skipped (108)
+```
+
+```
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 107 skipped (108)
 ```
 
 ## Reasons
@@ -89,3 +90,4 @@ Three runs after restoring (byte-equal), one at a time.
 The synthesized VocApiStack is read as deployed. The test asserts that ProjectsLambdaRole's managed PinFormLookupPolicy holds exactly a PutItem and a GetItem on the workspaces table's ARN, each held to `dynamodb:LeadingKeys` `FORM#pf_` plus 16 `?`, with no delete, that it is attached to the role, and that nothing of voc-workspaces sits inline. Its expected actions and keys are its own literals. Red on this break: the policy no longer allows the put, so a workspace prototype's save could not claim its pin form's lookup row once RESOLVE is on. The same test is also red with the key widened to `FORM#*` (G2), a DeleteItem added (G3) and the policy left unattached (G4), each run at d53a7e6e4. (Plumbing: nothing runs with RESOLVE off.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (7.372.00 held the put to its attributes, which moved this case's digest and its break's line): the recorded break remade on today's line, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

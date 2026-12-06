@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips
-digest: 410adf1c34f9dcb1167bf1d37b69dabfb14d7af50b86bd862c2915d0340d3a5a
+digest: 35a910b6cf3a7b0dcf0d465713f5e9e53a92526fb5c52a133e7e6ced7d5836f4
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The memory scanner's schedule is named otherwise than M1 reads it.
 diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks/memory-workers.ts
 --- a/voc-datalake/lib/stacks/memory-workers.ts
 +++ b/voc-datalake/lib/stacks/memory-workers.ts
-@@ -186,7 +186,7 @@
+@@ -191,7 +191,7 @@
          ...workspaceEnv,
        },
      });
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 ## Red
 
 ```
-     × names its schedules as the migration's dry run counts their deployment skips 5ms
+     × names its schedules as the migration's dry run counts their deployment skips 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -60,29 +60,27 @@ AssertionError: expected [ …(3) ] to strictly equal [ …(3) ]
 + Received
 -   "MemoryWorkersMemoryScannerSchedule",
 +   "MemoryWorkersMemoryScanScheduleEA6228CB",
- ❯ lib/stacks/memory-agents-stack.test.ts:267:73
+ ❯ lib/stacks/memory-agents-stack.test.ts:272:73
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `memory-workers.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
@@ -96,3 +94,4 @@ After `memory-workers.ts` was copied back and compared byte-identical to the sta
 - **Fails on the break.** With the break (the memory scanner's schedule is named otherwise than M1 reads it), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

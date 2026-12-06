@@ -1,12 +1,12 @@
 ---
 item: 7.216.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-digest: 48d2d9a254183942314ec74a7e93d400c6e7c18e546772b90683eed7fffaf457
+digest: ac338dc83f178895481d413060b87cb2be370413cef2e401264d9a7dfbf4251c
 verdict: ACCEPT
-evaluator: voc-eval/198
+evaluator: voc-eval/245
 author: voc-mp-b/author
-sha: 8a248978c
-tree: 402f5008dd7c58d5b7d6636cd0554f53739522c5
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     + tests
 E     + x
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `board_client.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py . 
 - **Judged** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/133 on voc-lead's carry of voc-mp-b's 5f973e802 as 7.225.00 (tree 28ff6acf, at 9d53c124f): the test's checkout now holds the files its notes cite (write_notes checks each citation), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/198 on voc-lead's carry of voc-mp-c's e5c7ee976 + 0e31dad55 as 7.279.00 (tree 402f5008, at 8a248978c): its file changed (its note now names a subject, which write_notes requires since 7.279.00), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.216.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

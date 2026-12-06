@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_version_lives_under_its_own_keys
-digest: ffea0331bac80b5fe42cbc7f051079033fb9b369715b5151667afb882662f908
+digest: ce36f2ee8bc2759cac77119e7255bae6af54bb6f53a52278bebe29fdbef44828
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___________ test_a_workspace_stores_version_lives_under_its_own_keys ___________
-voc-datalake/lambda/shared/test/test_document_builder_workspace.py:187: in test_a_workspace_stores_version_lives_under_its_own_keys
+voc-datalake/lambda/shared/test/test_document_builder_workspace.py:189: in test_a_workspace_stores_version_lives_under_its_own_keys
     assert [(row['pk'], row['sk']) for row in pins.scan()['Items']] == [(f'WS#{A.ws}#FEEDBACK_FORM', f'FORM#{own}')]
 E   AssertionError: assert [('FEEDBACK_F...e15dc09d47b')] == [('WS#ws_01JC...e15dc09d47b')]
 E     
@@ -61,7 +61,7 @@ E     At index 0 diff: ('FEEDBACK_FORM', 'FORM#pf_d22eae15dc09d47b') != ('WS#ws_
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_version_lives_under_its_own_keys
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/lambda/shared/test/test_document_builder_workspace.py .     [100%]
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

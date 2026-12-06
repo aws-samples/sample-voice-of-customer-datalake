@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
+digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d91705b66407fc98424baee55ad229844
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal ______
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:508: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:509: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
     assert (report['status'], report['error_code'], script.exit_code(report)) == ('error', 'ThrottlingException', 2)
 E   AssertionError: assert ('error', 'unknown', 2) == ('error', 'Th...Exception', 2)
 E     
@@ -62,7 +62,7 @@ E     At index 1 diff: 'unknown' != 'ThrottlingException'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -129,3 +129,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

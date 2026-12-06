@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit
-digest: bb068fa3e7a9481146f22bb8b8817e1a3208a68fef0bf2efdd4e1dff8c45956b
+digest: 96ba7edf5c7fe9fbfcbdd48308828bf30cd6906a7baf99c3394da11412303a74
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -119,7 +119,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -133,3 +133,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

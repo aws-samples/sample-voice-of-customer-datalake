@@ -1,12 +1,12 @@
 ---
 item: 7.371.00
 test: voc-datalake/lib/stacks/core-stack.test.ts::the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket
-digest: 4994c6c3dfc98988b9d03ee4204786b0a7122a2bee2ab56f74fbc81b7a0f9e0d
+digest: 6fc7e0bd6378323d08355769e96fd40392703d5244940fb206ea57a7fb55e139
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/245
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,37 +36,30 @@ The logo read policy also grants `ws/<id>/*/company-context/design/logo_…`: a 
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/core-stack.ts b/voc-datalake/lib/stacks/core-stack.ts
-index 3f8fcd1fa..a6c6bd4e6 100644
 --- a/voc-datalake/lib/stacks/core-stack.ts
 +++ b/voc-datalake/lib/stacks/core-stack.ts
-@@ -566,7 +566,7 @@ export class VocCoreStack extends VocStack {
-     // A workspace's own logo (7.313.00's ws/{ws}/company-context/design/, 3h-S7's data item): the same shape under
-     // one workspace id's prefix (`?` x 26, never `*`), so a workspace's prototype carries its own logo. Which
-     // workspace's a job reads only the code holds (shared/company_logo.py `logo_keys`: its own prefix, decision 1).
--    const companyLogoKeys = ['', `ws/${WORKSPACE_ID_PATTERN}/`].flatMap((scope) => COMPANY_LOGO_EXTENSIONS.map(
-+    const companyLogoKeys = ['', `ws/${WORKSPACE_ID_PATTERN}/`, `ws/${WORKSPACE_ID_PATTERN}/*/`].flatMap((scope) => COMPANY_LOGO_EXTENSIONS.map(
-       (extension) => this.rawDataBucket.arnForObjects(`${scope}company-context/design/logo_????????????.${extension}`)));
+@@ -572,6 +572,8 @@
+         `company-context/design/logo_????????????.${extension}`)),
+       ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
+         `ws/${WORKSPACE_ID_PATTERN}/company-context/design/logo_????????????.${extension}`)),
++      ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
++        `ws/${WORKSPACE_ID_PATTERN}/*/company-context/design/logo_????????????.${extension}`)),
+     ];
      this.companyLogoReadPolicy = new iam.ManagedPolicy(this, 'CompanyLogoReadPolicy', {
        description: 'Read the uploaded company logo objects of the raw data bucket (docs/company-context.md)',
 ```
 
 ## Red
 
-The test file run on this break (1 of 56 red, this one); its failure, at its own expectation:
-
 ```
+     × grants only s3:GetObject on the uploaded logo objects of the raw bucket 759ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 55 skipped (56)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket
 AssertionError: expected [ …(9) ] to strictly equal [ …(6) ]
-
 - Expected
 + Received
-
-@@ -49,10 +49,52 @@
-            "Fn::GetAtt": [
-              "RawDataBucket57F26C03",
-              "Arn",
-            ],
-          },
 +         "/ws/ws_??????????????????????????/*/company-context/design/logo_????????????.jpg",
 +       ],
 +     ],
@@ -98,58 +91,26 @@ AssertionError: expected [ …(9) ] to strictly equal [ …(6) ]
 +         "/ws/ws_??????????????????????????/*/company-context/design/logo_????????????.webp",
 +       ],
 +     ],
-+   },
-+   {
-+     "Fn::Join": [
-+       "",
-+       [
-+         {
-+           "Fn::GetAtt": [
-+             "RawDataBucket57F26C03",
-+             "Arn",
-+           ],
-+         },
-          "/ws/ws_??????????????????????????/company-context/design/logo_????????????.jpg",
-        ],
-      ],
-    },
-    {
-
- ❯ lib/stacks/core-stack.test.ts:1474:37
-    1472|     // Review (7.00.00): `logo_????????????.*` let `*` cross `/`; one …
-    1473|     // 3h-S7's data item: and the same under one workspace id's prefix…
-    1474|     expect(statements[0]?.Resource).toStrictEqual(['', `ws/ws_${'?'.re…
-       |                                     ^
-    1475|       ['jpg', 'png', 'webp'].map((extension) => ({ 'Fn::Join': ['', [
-    1476|         expect.anything(), `/${scope}company-context/design/logo_?????…
-
-
- Test Files  1 failed (1)
-      Tests  1 failed | 55 passed (56)
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (byte-equal), one at a time (Node 22.23.4 on this machine's
-PATH; the engines pin asks for 24, which only the session's shim provides).
+After the file was copied back and compared byte-identical:
 
 ```
- ↓ lib/stacks/core-stack.test.ts > raw bucket scratch copies (DATA-4) > expire scratch/ claim-checks a failed workflow left behind
- ✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 791ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 734ms
  Test Files  1 passed (1)
       Tests  1 passed | 55 skipped (56)
 ```
 
 ```
- ↓ lib/stacks/core-stack.test.ts > raw bucket scratch copies (DATA-4) > expire scratch/ claim-checks a failed workflow left behind
- ✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 765ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 752ms
  Test Files  1 passed (1)
       Tests  1 passed | 55 skipped (56)
 ```
 
 ```
- ↓ lib/stacks/core-stack.test.ts > raw bucket scratch copies (DATA-4) > expire scratch/ claim-checks a failed workflow left behind
- ✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 761ms
+✓ lib/stacks/core-stack.test.ts > the company logo read policy > grants only s3:GetObject on the uploaded logo objects of the raw bucket 767ms
  Test Files  1 passed (1)
       Tests  1 passed | 55 skipped (56)
 ```
@@ -157,3 +118,4 @@ PATH; the engines pin asks for 24, which only the session's shim provides).
 ## Reasons
 
 The synthesized core stack's CompanyLogoReadPolicy must hold exactly s3:GetObject on the uploaded logo's exact keys (`logo_` plus 12 `?`, three extensions), the deployment's and one workspace id's (`ws/ws_` plus 26 `?`), and nothing else. Its expected resources are its own literals. Red on this break: the policy also reaches `ws/<id>/*/…`, a wider path. Granting no workspace logo (L6) turns it red too. IAM reaches every workspace's logo by design, and the code keeps a job to its own (L1). (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

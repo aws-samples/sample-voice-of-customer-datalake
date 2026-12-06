@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: 1ebc5ae11d2fde1f1cb7d1ae43c298170d94a2f36d54ac0c8aa97766726a2de4
+digest: 99be0c29f6197ed40580182723114ec4c08205f6783a08b7332a4c95d74fc314
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/245
 author: voc-mp-g/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -34,52 +34,53 @@ The lookup grant's key widened to every form's lookup row: `PIN_FORM_LOOKUP_PART
 
 ```diff
 diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalake/lib/utils/workspace-resolution-grants.ts
-index 00c4e5a3f..98db37e35 100644
 --- a/voc-datalake/lib/utils/workspace-resolution-grants.ts
 +++ b/voc-datalake/lib/utils/workspace-resolution-grants.ts
-@@ -32,7 +32,7 @@ export const WORKSPACE_AUDIT_PARTITION = 'AUDIT#WS#*';
+@@ -32,7 +32,7 @@
  export const WORKSPACE_RESOLUTION_POLICY_ID = 'WorkspaceResolutionPolicy';
  /** A workspace prototype's pin form lookup row in voc-workspaces (lambda/shared/workspace_routing.py `hold_lookup`,
   *  3h-S7): `FORM#pf_<16 hex>` / `META`, so never a feedback form's `FORM#ff_…` row. */
--export const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
-+export const PIN_FORM_LOOKUP_PARTITION = 'FORM#*';
+-const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
++const PIN_FORM_LOOKUP_PARTITION = 'FORM#*';
  /** The attributes its put writes (lambda/shared/workspace_routing.py `claim_lookup`: the key, `workspace_id` and
   *  `created_at`), so a put IAM allows over an existing row can carry nothing but routing fields. */
- export const PIN_FORM_LOOKUP_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'created_at'] as const;
+ const PIN_FORM_LOOKUP_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'created_at'] as const;
 ```
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 7ms
+     × voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 40 skipped (41)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
 AssertionError: expected { …(9) } to strictly equal { …(9) }
 - Expected
 + Received
+-     "FORM#pf_????????????????",
++     "FORM#*",
+ ❯ lib/customer-data-deletes.test.ts:477:21
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
+✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 40 skipped (41)
 ```
 
 ```
- ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
+✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 40 skipped (41)
 ```
 
 ```
- ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
+✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 40 skipped (41)
 ```
@@ -89,3 +90,4 @@ Three runs after restoring (byte-equal), one at a time.
 Over every synthesized stack, the test lists each role and policy that writes voc-workspaces with the partitions it may write (`WORKSPACE_WRITERS`), and asserts the synthesized grants are exactly those. Since this release the lookup policy's entry is `FORM#pf_` plus 16 `?`. Red on this break: the policy writes `FORM#*`, every form's lookup row, a feedback form's included, which the list does not allow. (Plumbing: nothing runs with RESOLVE off.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

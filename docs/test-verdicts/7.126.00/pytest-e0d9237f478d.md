@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-digest: 61a6dad63c04e69aff64aa3b81f997d1d281aa4f073b02dfe78c0085de28e145
+digest: c25990f24c7977043b0081cc9a7c157fde12f1db36f1474812baa344a9a1efe1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -62,10 +62,10 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Not found: Document not found","timestamp":"2026-12-05 12:00:00,778+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268869113775504'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='268869113775840'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268869113776176'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268869113776512'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,780+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268869113775504'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='268869113775840'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268869113776176'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268869113776512'>","status_code":404,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,780+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268869113775504'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268869113776176'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268869113776512'>","cpu_ms":13.4,"wall_ms":13.4,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000780,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268869113775504'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Not found: Document not found","timestamp":"2026-12-06 12:00:00,740+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='270005748270816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='270005748271152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='270005748271488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='270005748271824'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,741+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='270005748270816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='270005748271152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='270005748271488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='270005748271824'>","status_code":404,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,741+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='270005748270816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='270005748271488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='270005748271824'>","cpu_ms":12.4,"wall_ms":12.4,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400741,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='270005748270816'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects.delete_document' method
 Traceback (most recent call last):
@@ -84,7 +84,7 @@ ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received f
 Traceback (most recent call last):
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1649, in api_delete_document
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1650, in api_delete_document
     return delete_document(project_id, document_id, workspace=_request_scope().workspace, actor=_delete_actor())
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
@@ -98,11 +98,11 @@ Traceback (most recent call last):
     raise NotFoundError('Document not found')
 shared.exceptions.NotFoundError: Document not found
 INFO     test-voc-api:api.py:442 Not found: Document not found
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -119,7 +119,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -132,7 +132,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
@@ -145,7 +145,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ## Reasons
@@ -167,3 +167,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

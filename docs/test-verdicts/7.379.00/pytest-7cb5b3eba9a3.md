@@ -1,12 +1,12 @@
 ---
 item: 7.379.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_freeze_that_cannot_be_read_fails_the_tick_and_starts_none
-digest: 844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e
+digest: 43598102132dbdf4f9a3492416a539cf7d89c150468c41605a8dde5b0b95a38c
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A freeze that cannot be read is taken as not frozen, so the tick wakes the agent
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -558,7 +558,10 @@
+@@ -559,7 +559,10 @@
      raises, as a failed read does: never read as not frozen."""
      if not WORKSPACES_TABLE:
          raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
@@ -58,7 +58,7 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py F     [100%]
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py:59: in test_a_freeze_that_cannot_be_read_fails_the_tick_and_starts_none
 E   Failed: DID NOT RAISE ClientError
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_a_freeze_that_cannot_be_read_fails_the_tick_and_starts_none
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.379.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

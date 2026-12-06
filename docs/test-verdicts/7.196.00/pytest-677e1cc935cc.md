@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
-digest: 3612ad4c33c57dc42c2ee3d56febc67535a7ef3d226a4218347647943d76d2b6
+digest: 69b0e98c0d7b33e04d323bf28cca64aae227096c5715a6d3fce34e6f0e9f5c1d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -60,10 +60,10 @@ E
 E     At index 1 diff: 'That revision was started by someone else: save it as your own edit' != 'That revision was not found in this project'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Validation error: That revision was started by someone else: save it as your own edit","timestamp":"2026-12-05 12:00:00,752+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266626793208336'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='266626793206320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266626788769872'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266626788770208'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,753+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266626793208336'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='266626793206320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266626788769872'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266626788770208'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,753+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266626793208336'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266626788769872'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266626788770208'>","cpu_ms":18.8,"wall_ms":18.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000754,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266626793208336'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Validation error: That revision was started by someone else: save it as your own edit","timestamp":"2026-12-06 12:00:00,718+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263569080400736'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263569078059088'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263569078059424'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263569078059760'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,718+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263569080400736'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263569078059088'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263569078059424'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263569078059760'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,719+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263569080400736'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263569078059424'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263569078059760'>","cpu_ms":16.9,"wall_ms":17.0,"cpu_pct_of_allocation":689.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400719,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263569080400736'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects.update_document' method
 Traceback (most recent call last):
@@ -78,7 +78,7 @@ ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received f
 Traceback (most recent call last):
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1626, in api_update_document
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1627, in api_update_document
     return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace)
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
@@ -88,11 +88,11 @@ Traceback (most recent call last):
     raise _refused(REVISION_OF_SOMEONE_ELSE)
 shared.exceptions.ValidationError: That revision was started by someone else: save it as your own edit
 INFO     test-voc-api:api.py:442 Validation error: That revision was started by someone else: save it as your own edit
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposals_save_reads_the_pass_in_its_own_workspace
-============================== 1 failed in 0.85s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -122,7 +122,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -135,7 +135,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -153,3 +153,4 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

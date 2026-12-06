@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lib/stacks/ingestion-stack.test.ts::VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip
-digest: b9cf92c28469a439ea879c72fcc7a720759c9b658ec5484467d0a83f363a50ad
+digest: 7b52716f566890028703bed91bb56869f401532bbfc63100aee739c1cbc3456f
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/stacks/ingestion-stack.ts b/voc-datalake/lib/stack
 ## Red
 
 ```
-     × names each plugin's schedule rule as the migration's dry run counts its deployment skip 11ms
+     × names each plugin's schedule rule as the migration's dry run counts its deployment skip 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 31 skipped (32)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -65,26 +65,24 @@ AssertionError: expected [ 'SchedAppReviewsIos', …(1) ] to strictly equal [ 'S
  ❯ lib/stacks/ingestion-stack.test.ts:363:61
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `ingestion-stack.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
+✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 31 skipped (32)
 ```
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
+✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 31 skipped (32)
 ```
 
 ```
- ✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
+✓ lib/stacks/ingestion-stack.test.ts > VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 31 skipped (32)
 ```
@@ -98,3 +96,4 @@ After `ingestion-stack.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the break (the ingestion stack names its tick rules otherwise than M1 reads them), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

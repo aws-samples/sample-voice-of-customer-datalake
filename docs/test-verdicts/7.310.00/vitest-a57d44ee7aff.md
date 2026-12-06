@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > describes its own stack and the aggregates table only
-digest: bb101d284b03fa5c50c8f37e8017ec5acb67d894d26d9368bf84de52591d3189
+digest: 45dea5c6b4d59e73090336bfe237bd76fee4e138306e06506004c41f6c2d2919
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -94,3 +94,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: the train's stack edits (7.326.00's deployed record among them) changed a test helper this file imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

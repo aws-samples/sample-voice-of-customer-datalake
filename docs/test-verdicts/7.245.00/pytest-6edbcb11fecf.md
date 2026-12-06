@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-digest: 9709a54bf953732ae67a7ebf39c67d1436fbb05b785d83d68d9ccf0ed4ee2659
+digest: f258924cccc0f8eb2a84d007797670309c13d8e94281b1a86cd3f43a1df72be5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ E     + Example Air_Android
 E     ?             ^
 =========================== short test summary info ============================
 FAILED voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-============================== 1 failed in 0.29s ===============================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
 
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.25s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
 
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.24s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
 
-============================== 1 passed in 0.22s ===============================
+============================== 1 passed in 0.24s ===============================
 ```
 
 ## Reasons
@@ -119,3 +119,4 @@ voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handl
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

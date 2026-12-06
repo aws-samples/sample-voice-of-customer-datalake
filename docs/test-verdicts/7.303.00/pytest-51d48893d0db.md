@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-digest: 0d99464b43e2834a48ab4062dc3c422da512af8ef4597d5c0362b9958b92919b
+digest: eb8166852440a3b61f07ad74828c07d0d16452871e1810ffb9cdf7a571a0b280
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/245
 author: voc-mp-c/author
-sha: f7af9095d
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -40,53 +40,69 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Two walls taken down together: the workspace's viewer role no longer caps a project role at viewer (Vi is an editor on A's project's own member map), and the promote's library gate is skipped. In the scratch tree:
+Two walls taken down together: the workspace's viewer role no longer caps a project role at viewer (Vi is an editor on A's project's own member map), and the promote's library gate is skipped.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/project_access.py b/voc-datalake/lambda/shared/project_access.py
 --- a/voc-datalake/lambda/shared/project_access.py
 +++ b/voc-datalake/lambda/shared/project_access.py
-@@ -574,3 +574,3 @@
+@@ -572,7 +572,7 @@
+         role = ROLE_EDITOR
+     if role is None:
          role = _member_role(meta, caller)
 -    return ROLE_VIEWER if role and workspace_role == ROLE_VIEWER else role
 +    return role
-
+ 
+ 
+ def public_owner(meta: Mapping[str, Any]) -> dict[str, str] | None:
+diff --git a/voc-datalake/lambda/shared/persona_copy_routes.py b/voc-datalake/lambda/shared/persona_copy_routes.py
 --- a/voc-datalake/lambda/shared/persona_copy_routes.py
 +++ b/voc-datalake/lambda/shared/persona_copy_routes.py
-@@ -114,4 +114,4 @@
+@@ -112,7 +112,7 @@
+     read unless the caller is the library's admin acting for themselves (``require_library_admin``: the deployment's
+     ``admins`` on its library, only the workspace's admin role on a workspace's, 3h-S3c part 5). The gate and the keys
      read the one scope, the request's."""
 -    company_personas_routes.require_library_admin()
 +    pass  # (the library gate skipped)
      workspace = _workspace()
      meta = _live_meta(project_id, workspace=workspace)
+     ensure_company_personas_meta(_table(), workspace=workspace)
 ```
 
 ## Red
 
 ```
-_ test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins] _
-<scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:151: in test_no_one_but_the_workspaces_admin_promotes
-    assert world('POST', f'/projects/{P_A}/personas/pe1/promote', claims, ws=WS_A)[0] == 403
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:151: in test_no_one_but_the_workspaces_admin_promotes
 E   assert 201 == 403
-FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-============================== 1 failed in 0.86s ===============================
+FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `project_access.py` and `persona_copy_routes.py` were copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================== 1 passed in 0.74s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +114,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 6ec8e31e at f7af9095d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.303.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

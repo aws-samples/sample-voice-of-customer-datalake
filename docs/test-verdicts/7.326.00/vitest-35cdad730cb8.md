@@ -1,12 +1,12 @@
 ---
 item: 7.326.00
 test: voc-datalake/lib/app-workspaces-native.test.ts::the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on
-digest: 79f14eb2dcbf8c6ce5bf3afd4ca450b4fd62ed85b999e6f0364d2232f0fac920
+digest: b2b913e9f5a36b7185692d8ff3d9a6391c7e5531865b01fd4a3cb943fc6978fe
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/245
 author: voc-mp-e/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/util
 ## Red
 
 ```
-     × fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 7569ms
+     × fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 8915ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -61,26 +61,24 @@ AssertionError: expected [Function] to throw an error
  ❯ lib/app-workspaces-native.test.ts:73:8
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `workspaces-native.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 5630ms
+✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 10685ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 5609ms
+✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 7173ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 5663ms
+✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on 8543ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -94,3 +92,4 @@ After `workspaces-native.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (the parameter's name loses the deployment prefix: `workspacesNativeParameterName` answers `/voc/projects/workspaces-native` for every prefix. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte. (A break of the CDK app must still compile: the app synth's ts-node is strict, so an unused name is kept in use.)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

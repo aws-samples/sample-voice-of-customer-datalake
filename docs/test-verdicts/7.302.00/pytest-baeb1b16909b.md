@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
-digest: bb068fa3e7a9481146f22bb8b8817e1a3208a68fef0bf2efdd4e1dff8c45956b
+digest: 96ba7edf5c7fe9fbfcbdd48308828bf30cd6906a7baf99c3394da11412303a74
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -72,15 +72,15 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py:213: in test_ano
     assert status == 404
 E   assert 200 == 404
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-06 12:00:00,768+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='262136623738432'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='262136623738768'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='262136623739104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='262136623739440'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,769+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='262136623738432'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='262136623739104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='262136623739440'>","cpu_ms":12.9,"wall_ms":15.5,"cpu_pct_of_allocation":575.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796558400769,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='262136623738432'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,711+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257594673213328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='257594673213664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='257594673214000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='257594673214336'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,712+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257594673213328'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='257594673214000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='257594673214336'>","cpu_ms":11.9,"wall_ms":11.9,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400712,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257594673213328'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]
-============================== 1 failed in 0.88s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -137,3 +137,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

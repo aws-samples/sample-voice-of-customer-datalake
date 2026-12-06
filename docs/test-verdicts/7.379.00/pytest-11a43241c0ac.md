@@ -1,12 +1,12 @@
 ---
 item: 7.379.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_an_unconfigured_heartbeat_reads_nothing
-digest: 844d036c4f209851d33820f496363849b6e78e47750d2a3aeb3ad0825332365e
+digest: 43598102132dbdf4f9a3492416a539cf7d89c150468c41605a8dde5b0b95a38c
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An unconfigured heartbeat reads the freeze before it finds it has nothing to do.
 diff --git a/voc-datalake/lambda/agents/heartbeat/handler.py b/voc-datalake/lambda/agents/heartbeat/handler.py
 --- a/voc-datalake/lambda/agents/heartbeat/handler.py
 +++ b/voc-datalake/lambda/agents/heartbeat/handler.py
-@@ -507,6 +507,7 @@
+@@ -508,6 +508,7 @@
      fails the tick, and the next one, 15 minutes later, tries again. A run already started, and a run started by
      hand, are not this schedule's (the freeze's write refusals are M3's own slices)."""
      now = now or datetime.now(UTC)
@@ -53,7 +53,7 @@ collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py F     [100%]
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py:77: in test_an_unconfigured_heartbeat_reads_nothing
 E   AssertionError: Expected 'mock' to not have been called. Called 1 times.
-E   Calls: [call(<MagicMock name='workspaces' id='279623647191664'>)].
+E   Calls: [call(<MagicMock name='workspaces' id='261845176903264'>)].
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py::test_an_unconfigured_heartbeat_reads_nothing
 ========================= 1 failed, 1 warning in 0.34s =========================
 ```
@@ -71,13 +71,13 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_freeze.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/241 on voc-lead's train 12 as 7.379.00 (at c59e10e5c, tree d00f9abe), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.379.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

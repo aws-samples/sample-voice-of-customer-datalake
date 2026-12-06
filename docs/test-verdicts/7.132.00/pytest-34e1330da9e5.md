@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
-digest: 5ddc4f1426f987ef582f2bf1fc055a7fff1c3706d54fa22ab172ae689131b129
+digest: b2899db54c74507fbb45102a2231e6205a60414a86b783900718dbd2ca3bddd0
 verdict: ACCEPT
-evaluator: voc-eval/26
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -53,36 +53,41 @@ diff --git a/voc-datalake/lambda/shared/review_share_audience.py b/voc-datalake/
 
 ```
 collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py F
+voc-datalake/lambda/shared/test/test_project_keys.py F                   [100%]
 voc-datalake/lambda/shared/test/test_project_keys.py:141: in test_the_review_link_triggers_key_spellings_are_the_stores
 E   AssertionError: assert {'pk': 'WS#ws... 'sk': 'META'} == {'pk': 'WS#ws... 'sk': 'META'}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8DOCSHARE#shr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#DOCSHARE#shr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_project_keys.py::test_the_review_link_triggers_key_spellings_are_the_stores
-========================= 1 failed, 1 warning in 0.33s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
 
-After `review_share_audience.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+After `review_share_audience.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .
-========================= 1 passed, 1 warning in 0.28s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .
-========================= 1 passed, 1 warning in 0.28s =========================
+voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/shared/test/test_project_keys.py .
-========================= 1 passed, 1 warning in 0.28s =========================
+voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_keys.py .                   [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +98,4 @@ voc-datalake/lambda/shared/test/test_project_keys.py .
 - **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.132.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

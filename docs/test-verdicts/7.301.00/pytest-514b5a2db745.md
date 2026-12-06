@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere[POST]
-digest: 938878830c2254c7094a7df6fd685af36488bfe69fcd3d15f9908ccee5274ea6
+digest: efdb36a06ba5b73945b5cb82048c337401b8b3681939082f7c5872c7c5c607a1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -82,13 +82,13 @@ E
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_voting_session:1012","message":"Opened voting session vs_0d06d8e7... for row row-bramblewood","timestamp":"2026-12-05 12:00:00,735+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='264995384917168'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,737+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","cpu_ms":14.2,"wall_ms":14.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000737,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"answer:442","message":"Not found: that prioritization row does not exist; reload the page and reopen the vote","timestamp":"2026-12-05 12:00:00,743+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='264995384917168'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,743+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","cpu_ms":6.1,"wall_ms":6.1,"cpu_pct_of_allocation":690.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"create_voting_session:1012","message":"Opened voting session vs_e2ae5cbf... for row row-bramblewood","timestamp":"2026-12-06 12:00:00,696+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='254618397211824'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='254618397212160'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='254618395148368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='254618395148704'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,698+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='254618397211824'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='254618395148368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='254618395148704'>","cpu_ms":13.8,"wall_ms":13.8,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400698,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='254618397211824'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Not found: that prioritization row does not exist; reload the page and reopen the vote","timestamp":"2026-12-06 12:00:00,704+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='254618397211824'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='254618397212160'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='254618395148368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='254618395148704'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,704+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='254618397211824'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='254618395148368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='254618395148704'>","cpu_ms":5.8,"wall_ms":5.8,"cpu_pct_of_allocation":690.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:ballots_handler.py:1012 Opened voting session vs_0d06d8e7... for row row-bramblewood
+INFO     test-voc-api:ballots_handler.py:1012 Opened voting session vs_e2ae5cbf... for row row-bramblewood
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'ballots_handler.create_voting_session' method
 Traceback (most recent call last):
@@ -101,7 +101,7 @@ INFO     test-voc-api:api.py:442 Not found: that prioritization row does not exi
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere[POST]
-============================== 1 failed in 0.85s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -118,7 +118,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -131,7 +131,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -144,7 +144,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -160,3 +160,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

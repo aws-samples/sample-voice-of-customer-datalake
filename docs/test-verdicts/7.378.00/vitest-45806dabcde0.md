@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lib/stacks/briefing-worker.test.ts::VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)
-digest: d9199d3ce61e1149343db9ffab6df8eb2311e2e8e1d36b32fed9ff8553e99f03
+digest: e99f3035e27e08957c22b5777002cc39c05b1a4d3dc47add06a8ad6bdcb14c8e
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,14 @@ The brief worker's role gets no read of the migration's freeze row.
 diff --git a/voc-datalake/lib/stacks/briefing-worker.ts b/voc-datalake/lib/stacks/briefing-worker.ts
 --- a/voc-datalake/lib/stacks/briefing-worker.ts
 +++ b/voc-datalake/lib/stacks/briefing-worker.ts
-@@ -124,7 +124,6 @@
+@@ -125,7 +125,6 @@
    topic.grantPublish(role);
    // The dispatch queues nobody while the migration's freeze is set (handler.py `run_dispatch`): that one row, its
-   // keys only.
+   // keys only. Its run is recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
 -  grantMigrationFreezeRead(role, props.workspacesTable);
+   grantScheduledRunRecord(role, props.aggregatesTable);
  
    const fn = createWorkerFunction(worker, 'Briefing', {
-     tree: 'briefing',
 ```
 
 ## Red
@@ -87,26 +87,24 @@ AssertionError: expected [] to strictly equal [ { …(2) } ]
  ❯ lib/stacks/briefing-worker.test.ts:86:8
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `briefing-worker.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
+✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
 
 ```
- ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
+✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
 
 ```
- ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
+✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
@@ -120,3 +118,4 @@ After `briefing-worker.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the break (the brief worker's role gets no read of the migration's freeze row), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's chain, which moved its digest, and moved the lines the earlier Break named (7.405.00's scheduled-run grants beside the freeze reads). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.296.00
 test: voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
-digest: 080c235f7067087216d5284c8e3fbdaff6293d0021dc3795627551e21640ced0
+digest: 69d1a64a1df686edeccaf7c75f46e67992052e036b78ab3499e3577e741e779b
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/245
 author: voc-mp-h/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A named PRD is not looked up before the criteria job starts (any id is taken).
 diff --git a/voc-datalake/lambda/shared/project_validation_routes.py b/voc-datalake/lambda/shared/project_validation_routes.py
 --- a/voc-datalake/lambda/shared/project_validation_routes.py
 +++ b/voc-datalake/lambda/shared/project_validation_routes.py
-@@ -273,7 +273,7 @@
+@@ -271,7 +271,7 @@
      if prd_id is not None:
          if not isinstance(prd_id, str):
              raise ValidationError('prd_document_id must be a document id')
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/project_validation_routes.py b/voc-datal
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py F       [100%]
-voc-datalake/lambda/api/test/test_validation_routes_workspace.py:193: in test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
+voc-datalake/lambda/api/test/test_validation_routes_workspace.py:190: in test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
 E   AssertionError: assert (202, (202, {...: 'pending'})) == (404, (202, {...: 'pending'}))
 E     
 E     At index 0 diff: 202 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
-========================= 1 failed, 1 warning in 0.96s =========================
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_validation_routes.py` was copied back and compared byte-identical
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
 ========================= 1 passed, 1 warning in 0.87s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.296.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.326.00
 test: voc-datalake/lib/app-workspaces-native.test.ts::workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are
-digest: 79f14eb2dcbf8c6ce5bf3afd4ca450b4fd62ed85b999e6f0364d2232f0fac920
+digest: b2b913e9f5a36b7185692d8ff3d9a6391c7e5531865b01fd4a3cb943fc6978fe
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/245
 author: voc-mp-e/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/util
 ## Red
 
 ```
-     × writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 16ms
+     × writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 86ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -63,26 +63,24 @@ AssertionError: expected [ { stack: 'VocCoreStack', …(3) } ] to strictly equal
  ❯ lib/app-workspaces-native.test.ts:59:21
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `workspaces-native.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 14ms
+✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 15ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 11ms
+✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 16ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 11ms
+✓ lib/app-workspaces-native.test.ts > workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are 22ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -96,3 +94,4 @@ After `workspaces-native.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (the record destroyed with its stack: `applyRemovalPolicy(cdk.RemovalPolicy.DESTROY)` for the data-protection policy. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte. (A break of the CDK app must still compile: the app synth's ts-node is strict, so an unused name is kept in use.)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

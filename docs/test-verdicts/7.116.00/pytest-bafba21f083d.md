@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
-digest: ff10868d31c0f311341999dd501f24a5d003ef249700a0a1db44b4777fab5fbf
+digest: e6bd7d14e19233140ced9e6f9ce06ad538356328df6f610b0faa0839b9dc62af
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -58,16 +58,16 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py:158: in test_a_me
     assert status == 200
 E   assert 400 == 200
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Validation error: evidence.document_ids names 1 document(s) not in this project","timestamp":"2026-12-05 12:00:00,616+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261079479922912'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='261079479923248'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261079522064576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261079479922240'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,617+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261079479922912'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='261079479923248'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261079522064576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261079479922240'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,617+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261079479922912'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='261079522064576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='261079479922240'>","cpu_ms":11.0,"wall_ms":11.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000617,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='261079479922912'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Validation error: evidence.document_ids names 1 document(s) not in this project","timestamp":"2026-12-06 12:00:00,608+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274947244519984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274947244520320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274947286645264'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274947244519312'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,609+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274947244519984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274947244520320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274947286645264'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274947244519312'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,609+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274947244519984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274947286645264'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274947244519312'>","cpu_ms":11.1,"wall_ms":11.1,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400609,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274947244519984'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects_handler.api_create_decision' method
 Traceback (most recent call last):
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1513, in api_create_decision
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1514, in api_create_decision
     return decision_records.create_decision(get_projects_table(), project_id, json_object_body(app), _request_caller(),
            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
                                             workspace=None)
@@ -79,29 +79,16 @@ Traceback (most recent call last):
     raise ValidationError(f'evidence.document_ids names {len(missing)} document(s) not in this project')
 shared.exceptions.ValidationError: evidence.document_ids names 1 document(s) not in this project
 INFO     test-voc-api:api.py:442 Validation error: evidence.document_ids names 1 document(s) not in this project
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
 
 Three runs after restoring (`cmp` equal), one at a time.
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-
-============================== 1 passed in 0.72s ===============================
-```
 
 ```
 ============================= test session starts ==============================
@@ -126,7 +113,20 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.67s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
+
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
@@ -153,3 +153,4 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

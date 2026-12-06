@@ -1,0 +1,96 @@
+---
+item: 7.396.00
+test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-blocker]
+digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+verdict: ACCEPT
+evaluator: voc-eval/245
+author: voc-mp-d/author
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3g3-c Option A, part 2 (E1): M2's engineering step copies the engineering agents' rows into default.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-blocker]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 16's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 43aa2230c.
+
+## Break
+
+The engineering agents' rows are placed moves, not a blocker M1 refuses.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
+--- a/voc-datalake/scripts/workspaces/migration_families.py
++++ b/voc-datalake/scripts/workspaces/migration_families.py
+@@ -87,7 +87,7 @@
+ 
+ def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
+            owner: str | None = None) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
++    return tuple(Form(table, key, family, MOVES if (table, kind) == ('voc-engineering', BLOCKER) else kind, personal, sk, owner) for key in keys)
+ 
+ 
+ _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1730: in test_each_deployment_form_is_its_family
+E   AssertionError: assert ('engineering', 'moves') == ('engineering', 'blocker')
+E     
+E     At index 1 diff: 'moves' != 'blocker'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-blocker]
+========================= 1 failed, 1 warning in 0.57s =========================
+```
+
+## Green
+
+After `migration_families.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each deployment form is its family.
+- **Real path.** The real operator step (`scripts/workspaces/migrate_copy.py engineering`, `migration_copy.py`) and M1's families, loaded by path and run against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (the engineering agents' rows are placed moves, not a blocker M1 refuses), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/245 on voc-lead's train 16 as 7.396.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.

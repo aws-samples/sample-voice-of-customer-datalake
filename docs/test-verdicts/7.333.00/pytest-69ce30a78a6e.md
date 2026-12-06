@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
-digest: 9d7447ce274d476e61b6f92425e0a356874a6f3912dfcaf145b75a2497961859
+digest: 0e708a79b1a59584ec5b60923f61e267f8d035e0f2cd18c3c9bed5c89f8c22dd
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks _______
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:162: in test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py:176: in test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
     assert report['dry_run'] == {'status': 'refused', 'refused': ['migration_lock', 'stream_consumers_skip']}
 E   AssertionError: assert {'status': 'r...efault_slug']} == {'status': 'r...sumers_skip']}
 E     
@@ -64,7 +64,7 @@ E     {'refused': ['default_slug']} != {'refused': ['migration_lock', 'stream_co
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
-============================== 1 failed in 0.38s ===============================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons
@@ -122,3 +122,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

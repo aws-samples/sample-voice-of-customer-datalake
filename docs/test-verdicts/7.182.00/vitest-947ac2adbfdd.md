@@ -1,12 +1,12 @@
 ---
 item: 7.182.00
 test: voc-datalake/lib/stacks/api-approver-names.test.ts::the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on
-digest: 9b75002ca0667aad297880058290fc4aa521bd18293476ff02bb66997ad1b8b8
+digest: 776a46af829aa448249c5ecafc8b5609cbaafed34ec673eac66b5ef679aa2a47
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/245
 author: voc-mp-b/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Agents API no longer takes the approver names' grant (`grantApproverNames` n
 diff --git a/voc-datalake/lib/stacks/api-assistant-lambdas.ts b/voc-datalake/lib/stacks/api-assistant-lambdas.ts
 --- a/voc-datalake/lib/stacks/api-assistant-lambdas.ts
 +++ b/voc-datalake/lib/stacks/api-assistant-lambdas.ts
-@@ -208,7 +208,7 @@
+@@ -206,7 +206,7 @@
    // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
    const prdCheck = grantPrdProjectCheck(role, ctx.props.projectsTable);
    // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
@@ -50,33 +50,46 @@ diff --git a/voc-datalake/lib/stacks/api-assistant-lambdas.ts b/voc-datalake/lib
 ## Red
 
 ```
-   → expected [] to strictly equal [ [ …(2) ] ]
+     × lists the one pool's users and nothing else of Cognito, with the engineering module on 1438ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 skipped (2)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on
 AssertionError: expected [] to strictly equal [ [ …(2) ] ]
 - Expected
 + Received
+- [
+-   [
+-     [
+-       "cognito-idp:ListUsers",
+-     ],
+-     undefined,
+-   ],
+- ]
++ []
+ ❯ lib/stacks/api-approver-names.test.ts:31:85
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1400ms
-Test Files  1 passed (1)
-Tests  1 passed | 1 skipped (2)
-```
-
-```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1492ms
-Test Files  1 passed (1)
-Tests  1 passed | 1 skipped (2)
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1462ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
 ```
 
 ```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1412ms
-Test Files  1 passed (1)
-Tests  1 passed | 1 skipped (2)
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1425ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+```
+
+```
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1466ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
 ```
 
 ## Reasons
@@ -89,3 +102,4 @@ Tests  1 passed | 1 skipped (2)
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator, whose session was unreachable: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
