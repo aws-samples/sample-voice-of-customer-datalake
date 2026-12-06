@@ -17,6 +17,31 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.07.01] - 2026-12-06
+
+Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, and the README says which
+Node.js runs what. (First proposed as 7.05.02 and 7.05.04; its dependency fixes shipped in 7.05.03 and its
+feedback-catalogue fix in 7.07.00.)
+
+### Changed
+
+- **README → Quick Start and Running the Tests:** Node.js 26.13.0 or later runs everything; an older Node.js, 22.12 or
+  later, runs `npm run dev` (the mock with sample data) only, with an `EBADENGINE` warning at install, and the tests,
+  the checks and a deployment still need 26.13.0 or later. On Windows, start the mock with `npm run dev`.
+
+### Fixed
+
+- **`npm run dev` on Windows** failed with `spawn EINVAL`: it started npm with no shell, which Node refuses there since
+  its fix for CVE-2024-27980. Under `npm run` it now starts npm's own command-line script with the running Node and
+  no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line (the
+  backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
+  an argument holding a `cmd.exe` metacharacter or a line end. When the mock or Vite exits on its own, the other is
+  now stopped with what it started on Windows too (`taskkill /T`; `kill()` ended only npm and left Vite running).
+
+### Upgrade notes
+
+- None for a deployment: no stack, route, permission or stored data changes, and no dependency moves.
+
 ## [7.07.00] - 2026-12-06
 
 Every Lambda moves to Python 3.15 and Node.js 26 (the current Node.js LTS line), with CI, the local toolchain and the
