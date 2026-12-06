@@ -403,7 +403,9 @@ triages the issue under the triage claim.
 
 The heartbeat (EventBridge every 15 minutes) evaluates triggers. Limits: one active run per agent, at most 2
 **scheduled** runs per agent per day (an engineering agent: 0-5, default 1), a per-run model-call cap (150 by default)
-and a monthly cap. **Run now** is unlimited and does not count against the daily limit.
+and a monthly cap. **Run now** is unlimited and does not count against the daily limit. Each configured tick first reads one row
+of voc-workspaces, the migration's freeze ([the scheduled jobs](multi-workspace.md#quiescence)): while it is set, the
+tick wakes no agent.
 
 ## Workflows
 

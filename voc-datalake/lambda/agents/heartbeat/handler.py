@@ -57,11 +57,14 @@ from shared.invocation_cost import instrumented_handler
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger, metrics
 from shared.metric_keys import CATEGORY_PREFIX, SUBCATEGORY_PREFIX
+from shared.migration_freeze import deployment_frozen
 from shared.timestamps import parse_iso
 from shared.warm_init import warm_at_init
 
 FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
+# voc-workspaces: the migration's freeze row only (``_deployment_frozen``).
+WORKSPACES_TABLE = os.environ.get('WORKSPACES_TABLE', '')
 
 STALE_RUN_HOURS: Final = 24
 # A cursor older than this is clamped: the heartbeat never walks more history.
@@ -496,16 +499,25 @@ def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime) -> None:
 
 
 def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
-    """One tick over every agent; ``{evaluated, started, outcomes: {reason: n}}``."""
+    """One tick over every agent; ``{evaluated, started, outcomes: {reason: n}}``.
+
+    Every agent it wakes is the deployment's (a workspace's agents run from 3g3-r on), so while the migration's
+    freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the tick
+    reads no agent, heals none and starts none (``AgentHeartbeatDeploymentFrozen``); a freeze that cannot be read
+    fails the tick, and the next one, 15 minutes later, tries again. A run already started, and a run started by
+    hand, are not this schedule's (the freeze's write refusals are M3's own slices)."""
     now = now or datetime.now(UTC)
     table = store.get_agents_table()
     if table is None or not store.state_machine_arn() or not FEEDBACK_TABLE or not AGGREGATES_TABLE:
         logger.warning('Agent heartbeat not configured; nothing to do')
         return {'evaluated': 0, 'started': 0, 'outcomes': {}}
-    resource = get_dynamodb_resource()
-    aggregates = resource.Table(AGGREGATES_TABLE)
+    if _deployment_frozen():
+        logger.info("Agent heartbeat skipped: the migration's freeze is set")
+        metrics.add_metric(name='AgentHeartbeatDeploymentFrozen', unit='Count', value=1)
+        return {'evaluated': 0, 'started': 0, 'outcomes': {}, 'skipped': 'deployment_frozen'}
+    aggregates = _table(AGGREGATES_TABLE)
     agents = store.list_agents(table, workspace=None)
-    ctx = Context(resource.Table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=None)), now,
+    ctx = Context(_table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=None)), now,
                   remaining_ms=context.get_remaining_time_in_millis,
                   triage_connections=issues.triage_connections(agents))
     outcomes: dict[str, int] = {}
@@ -533,6 +545,20 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
     summary = {'evaluated': sum(outcomes.values()), 'started': started, 'outcomes': outcomes}
     logger.info('Agent heartbeat finished', extra=summary)
     return summary
+
+
+def _table(name: str) -> Any:
+    """The DynamoDB table ``name`` (one resource, built at INIT)."""
+    return get_dynamodb_resource().Table(name)
+
+
+def _deployment_frozen() -> bool:
+    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly consistent
+    GetItem of ``MIGRATION#freeze`` in voc-workspaces, its keys). Without ``WORKSPACES_TABLE`` nothing can tell, so it
+    raises, as a failed read does: never read as not frozen."""
+    if not WORKSPACES_TABLE:
+        raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
+    return deployment_frozen(_table(WORKSPACES_TABLE))
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

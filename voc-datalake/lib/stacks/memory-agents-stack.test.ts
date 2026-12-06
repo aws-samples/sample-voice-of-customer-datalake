@@ -241,9 +241,12 @@ describe('memory workers (VocProcessingStack)', () => {
       .flatMap((policy) => policy.PolicyDocument.Statement)
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
     expect(freezeReads).toStrictEqual([{ Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION }]);
+    // ... and the function names the table it reads it from.
+    const env = functionProps(template, rolePrefix.replace(/Role$/, '')).Environment.Variables;
+    expect(JSON.stringify(env.WORKSPACES_TABLE)).toContain('Workspaces');
   }
 
-  // Two literal titles, so the roadmap gate can register each (its resolver reads string literals, not it.each's).
+  // Literal titles, so the roadmap gate can register each (its resolver reads string literals, not it.each's).
   it("scanner: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
     expectFreezeReadOnly('MemoryWorkersMemoryScannerRole');
   });
@@ -252,11 +255,18 @@ describe('memory workers (VocProcessingStack)', () => {
     expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole');
   });
 
+  it("the agents' heartbeat (3h-M3s-5): reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('AgentRuntimeAgentHeartbeatRole');
+  });
+
   it('names its schedules as the migration\'s dry run counts their deployment skips', () => {
     // scripts/workspaces/migration_quiet.py SCHEDULE_SKIPS (LOCKSTEP): each rule's exact id and its suffix.
-    const ids = Object.keys(template.findResources('AWS::Events::Rule')).filter((id) => id.startsWith('MemoryWorkers'));
-    expect(ids.map((id) => /^(MemoryWorkersMemory(?:Scanner|Retention)Schedule)[0-9A-F]{8}$/.exec(id)?.[1] ?? id).sort(byCodeUnit))
-      .toStrictEqual(['MemoryWorkersMemoryRetentionSchedule', 'MemoryWorkersMemoryScannerSchedule']);
+    const ids = Object.keys(template.findResources('AWS::Events::Rule'))
+      .filter((id) => id.startsWith('MemoryWorkers') || id.startsWith('AgentRuntime'));
+    const named = /^(MemoryWorkersMemory(?:Scanner|Retention)Schedule|AgentRuntimeAgentHeartbeatSchedule)[0-9A-F]{8}$/;
+    expect(ids.map((id) => named.exec(id)?.[1] ?? id).sort(byCodeUnit)).toStrictEqual([
+      'AgentRuntimeAgentHeartbeatSchedule', 'MemoryWorkersMemoryRetentionSchedule', 'MemoryWorkersMemoryScannerSchedule',
+    ]);
   });
 });
 
@@ -526,7 +536,7 @@ const grantsManifest = GrantsManifestSchema.parse(JSON.parse(
 
 /** Each memory/agents role's own actions on voc-workspaces (the statements on the role; a managed policy's are not
  *  counted): GetItem for a workspace's status or member row and for the migration's freeze row (the memory scanner
- *  and retention, 3h-M3s-3; the brief dispatch, 3h-M3s-4); retention's
+ *  and retention, 3h-M3s-3; the brief dispatch, 3h-M3s-4; the agents' heartbeat, 3h-M3s-5); retention's
  *  Query of the WORKSPACES listing. */
 const WORKSPACES_ACTIONS: Record<string, string[]> = {
   MemoryWorkersMemoryExtractorRole: ['dynamodb:GetItem'],
@@ -536,6 +546,8 @@ const WORKSPACES_ACTIONS: Record<string, string[]> = {
   AgentsLambdaRole: ['dynamodb:GetItem'],
   // The brief dispatch's freeze read (3h-M3s-4).
   BriefingWorkerBriefingRole: ['dynamodb:GetItem'],
+  // The agents' heartbeat's freeze read (3h-M3s-5).
+  AgentRuntimeAgentHeartbeatRole: ['dynamodb:GetItem'],
 };
 
 describe('memory + agents DynamoDB grants (memory-agents-dynamodb-grants.json)', () => {

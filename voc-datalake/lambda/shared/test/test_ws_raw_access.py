@@ -221,8 +221,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # own table, the deployment's like every agents module's until agents move per workspace: 3g3).
     # S1c-b: +1 accessor call, the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
-    # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads.
-    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 2, 'project accessor(workspace=None)': 3}),
+    # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads. 3h-M3s-5: one `_table` opens its
+    # tables (Table 2 -> 1), the migration's freeze row's among them.
+    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 1, 'project accessor(workspace=None)': 3}),
     'lambda/agents/nodes/aggregate_reviews.py': (3, {'get_aggregates_table': 1}),
     'lambda/agents/nodes/select_or_create_project.py': (3, {'get_aggregates_table': 2}),
     # Its SOURCE_RUN# moved to shared/run_rows.py in 7.29.00 (source_run_partition, the workspace's too).

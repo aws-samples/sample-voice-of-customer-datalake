@@ -46,7 +46,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
 import { denyHardCapWrites, denyIssueTriageWrites } from './engineering-runtime-grants';
 import { createPlanStepFunction } from './plan-step-lambda';
@@ -314,6 +314,8 @@ export class AgentRuntime extends Construct {
     aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
     kmsKey.grantEncryptDecrypt(role);
     stateMachine.grantStartExecution(role);
+    // The tick wakes nobody while the migration's freeze is set (heartbeat `run_heartbeat`): that one row, its keys.
+    grantMigrationFreezeRead(role, this.props.workspacesTable);
     // The engineering agents' runs (7.47.00), only with -c engineeringAgents=true (agent-heartbeat-engineering.ts).
     const engineering = grantHeartbeatEngineering(this, role, {
       uniqueName, engineeringTable: this.props.engineeringTable, userPool: this.props.userPool,
@@ -333,6 +335,7 @@ export class AgentRuntime extends Construct {
         FEEDBACK_TABLE: feedbackTable.tableName,
         AGGREGATES_TABLE: aggregatesTable.tableName,
         AGENT_RUN_STATE_MACHINE_ARN: stateMachine.stateMachineArn,
+        WORKSPACES_TABLE: this.props.workspacesTable.tableName,
         ...engineering,
       },
     });

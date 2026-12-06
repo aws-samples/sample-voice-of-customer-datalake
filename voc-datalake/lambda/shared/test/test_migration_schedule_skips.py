@@ -1,5 +1,7 @@
 """``scripts/workspaces/migration_quiet.py``: M1's schedules check counts each schedule M3's slices built a skip for as
-skipping the deployment's branch while frozen: the Radar scan's by its name (3h-M3s-2, ``SCHEDULE_SKIPS``), and each
+skipping the deployment's branch while frozen: each named one by its name (``SCHEDULE_SKIPS``, ``NAMED``: the Radar
+scan, 3h-M3s-2; the memory scanner and retention, 3h-M3s-3; the brief dispatch, 3h-M3s-4; the agents' heartbeat,
+3h-M3s-5), held to its stack's construct ids, and each
 plugin's ingestion tick (3h-M3s-1, plugins/_shared/base_ingestor.py ``run_in_workspace``), by the rule's
 exact logical id, LOCKSTEP with the ingestion stack's construct id (lib/stacks/ingestion-stack.test.ts pins the
 synth's ids). That each of those plugins' handlers does skip, through its real ``lambda_handler``:
@@ -83,6 +85,11 @@ NAMED = {
         ('stacks/processing-stack-consolidated.ts', "const memoryWorkers = new MemoryWorkers(this, 'MemoryWorkers', {"),
         ('stacks/memory-workers.ts', "scheduleWorker(this, 'MemoryScannerSchedule', fn,"),
         ('stacks/memory-workers.ts', 'export class MemoryWorkers extends Construct {'),
+    ),
+    'AgentRuntimeAgentHeartbeatSchedule': (
+        ('stacks/processing-stack-consolidated.ts', "const agentRuntime = new AgentRuntime(this, 'AgentRuntime', {"),
+        ('stacks/agent-runtime.ts', "scheduleWorker(this, 'AgentHeartbeatSchedule', fn,"),
+        ('stacks/agent-runtime.ts', 'export class AgentRuntime extends Construct {'),
     ),
     'BriefingWorkerDispatchSchedule': (
         ('stacks/processing-stack-consolidated.ts', "const briefingWorker = createBriefingWorker(this, 'BriefingWorker', {"),

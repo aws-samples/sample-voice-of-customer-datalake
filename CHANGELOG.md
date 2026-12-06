@@ -18,6 +18,33 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.379.00] - 2026-12-06
+
+The agents' heartbeat wakes no agent while the migration's freeze is set (3h-M3s-5, "The scheduled jobs" in
+[quiescence](docs/multi-workspace.md#quiescence)): every agent it wakes is the deployment's (a workspace's agents run
+from 3g3-r on). Nothing writes the freeze row until M3 is built, so nothing skips yet. **One behaviour change:** every
+15-minute tick now reads that one row of voc-workspaces before it lists the agents, and a read that fails fails the
+tick (the next one, 15 minutes later, wakes them), where before the heartbeat never read voc-workspaces.
+
+### Changed
+
+- **The heartbeat** (lambda/agents/heartbeat/handler.py `run_heartbeat`, `_deployment_frozen`): after its
+  configuration check it reads the freeze (shared/migration_freeze.py) and, while it is set, answers
+  `{"evaluated": 0, "started": 0, "outcomes": {}, "skipped": "deployment_frozen"}` and counts
+  `AgentHeartbeatDeploymentFrozen`: no agent read, no run started, no lock or disabled agent healed. A read that
+  fails, or no `WORKSPACES_TABLE`, raises; an unconfigured heartbeat reads nothing, as before. A run already started
+  and a Run now are not this schedule's (the freeze's write refusals are M3's own slices). The engineering agents'
+  ticks are the heartbeat's too, so they wait with it (3g3-c's own work is unchanged).
+- **The heartbeat's role reads the freeze row** (lib/stacks/agent-runtime.ts: `WORKSPACES_TABLE` and
+  `grantMigrationFreezeRead`, GetItem on `MIGRATION#freeze`, `pk` and `sk`, a projection required), pinned by
+  memory-agents-stack.test.ts (the freeze statement, and `WORKSPACES_ACTIONS`). The handler opens its tables through
+  one `_table` (lambda/shared/test/test_ws_raw_access.py's count for it goes from 2 to 1, as that ratchet asks).
+- **M1's schedules check counts the heartbeat as skipping** (scripts/workspaces/migration_quiet.py `SCHEDULE_SKIPS`:
+  `AgentRuntimeAgentHeartbeatSchedule`), held to the construct ids and the synth's exact id.
+- **Also, tests only:** 7.375.00's scanner freeze test gives the deployment's second session its own id, so a break
+  that lets the deployment's sessions through is red at the test's own assertion, not in BatchGetItem.
+  docs/autonomous-agents.md names the heartbeat's freeze read.
+
 ## [7.378.00] - 2026-12-06
 
 The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, "The scheduled jobs" in
