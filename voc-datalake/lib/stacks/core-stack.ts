@@ -566,8 +566,13 @@ export class VocCoreStack extends VocStack {
     // A workspace's own logo (7.313.00's ws/{ws}/company-context/design/, 3h-S7's data item): the same shape under
     // one workspace id's prefix (`?` x 26, never `*`), so a workspace's prototype carries its own logo. Which
     // workspace's a job reads only the code holds (shared/company_logo.py `logo_keys`: its own prefix, decision 1).
-    const companyLogoKeys = ['', `ws/${WORKSPACE_ID_PATTERN}/`].flatMap((scope) => COMPANY_LOGO_EXTENSIONS.map(
-      (extension) => this.rawDataBucket.arnForObjects(`${scope}company-context/design/logo_????????????.${extension}`)));
+    // Each scope written out, so core-buckets.test.ts's prefix scan reads it (a loop variable it cannot resolve).
+    const companyLogoKeys = [
+      ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
+        `company-context/design/logo_????????????.${extension}`)),
+      ...COMPANY_LOGO_EXTENSIONS.map((extension) => this.rawDataBucket.arnForObjects(
+        `ws/${WORKSPACE_ID_PATTERN}/company-context/design/logo_????????????.${extension}`)),
+    ];
     this.companyLogoReadPolicy = new iam.ManagedPolicy(this, 'CompanyLogoReadPolicy', {
       description: 'Read the uploaded company logo objects of the raw data bucket (docs/company-context.md)',
       statements: [new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: companyLogoKeys })],
