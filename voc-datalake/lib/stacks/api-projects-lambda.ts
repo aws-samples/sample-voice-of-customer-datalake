@@ -14,7 +14,7 @@ import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, keyScopedWriteSt
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import {
-  PIN_FORM_LOOKUP_PARTITION, PIN_FORM_LOOKUP_POLICY_ID, grantWorkspaceResolution,
+  PIN_FORM_LOOKUP_ATTRIBUTES, PIN_FORM_LOOKUP_PARTITION, PIN_FORM_LOOKUP_POLICY_ID, grantWorkspaceResolution,
 } from '../utils/workspace-resolution-grants';
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
@@ -42,6 +42,8 @@ const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:U
  * (shared/prototype_versions.py `version_from_html` through `hold_lookup`): a conditional PutItem of a new row and, when
  * it is already there (a replayed save), one consistent GetItem to check it names the same workspace. Nothing else of
  * the table and no delete (no projects route deletes one; a workspace's hard delete removes its rows by its own role).
+ * Since 7.372.00 the put is held to the attributes the claim writes (`PIN_FORM_LOOKUP_ATTRIBUTES`): an overwrite IAM
+ * allows carries routing fields only.
  * In a policy of its own (the owner's decision, 7.355.00's Open: one resource of the stack's headroom) because the
  * role's inline policy is at its size check: the audit-row guard then puts its Denies here too, not inline
  * (lib/stacks/api-stack-mcp.test.ts holds the inline size). The document generator's build has no grant yet
@@ -52,7 +54,9 @@ function pinFormLookupPolicy(ctx: ApiStackContext): iam.ManagedPolicy {
   return new iam.ManagedPolicy(ctx.stack, PIN_FORM_LOOKUP_POLICY_ID, {
     description: 'The projects API: a workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
     statements: [
-      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION]),
+      // Held to the attributes the claim writes (7.372.00), so a put IAM allows over an existing row carries only
+      // routing fields (lambda/shared/test/test_workspace_routing.py ties the list to the claim's item).
+      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION], [...PIN_FORM_LOOKUP_ATTRIBUTES]),
       new iam.PolicyStatement({
         actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
         conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PIN_FORM_LOOKUP_PARTITION] } },
@@ -144,6 +148,8 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // workspace's delete audit row (AUDIT#WS#*) through it. Without a platform admin's elevation (a member's own
   // membership only), so no Cognito Admin* read joins ListUsers above.
   const libraryWorkspaceEnv = grantWorkspaceResolution(ctx.props.workspacesTable, projectsRole);
+  // Attached by the role (its ManagedPolicyArns Ref it), so both functions, which use the role, deploy after it: no
+  // DependsOn needed, unlike the Claude policies, which attach themselves from the policy's side (attachToRole).
   projectsRole.addManagedPolicy(pinFormLookupPolicy(ctx));
 
   // The tables the project workflows read or write — the Projects API and the

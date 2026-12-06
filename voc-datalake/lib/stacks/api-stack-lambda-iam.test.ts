@@ -373,8 +373,10 @@ describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
       .map((s) => ({ actions: [...statementActions(s)].sort(byCodeUnit), resource: s.Resource, condition: s.Condition }));
     // The workspaces table itself, never `*`, another table or an index.
     const workspacesTable = { 'Fn::ImportValue': expect.stringMatching(/FnGetAttWorkspaces[0-9A-F]{8}Arn/) };
+    // The put held to the attributes the claim writes (7.372.00): an overwrite IAM allows carries routing fields only.
+    const putHeld = { ...pinForms, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'created_at'] } };
     expect(allows).toStrictEqual([
-      { actions: ['dynamodb:PutItem'], resource: workspacesTable, condition: pinForms },
+      { actions: ['dynamodb:PutItem'], resource: workspacesTable, condition: putHeld },
       { actions: ['dynamodb:GetItem'], resource: workspacesTable, condition: pinForms },
     ]);
     const attached = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))

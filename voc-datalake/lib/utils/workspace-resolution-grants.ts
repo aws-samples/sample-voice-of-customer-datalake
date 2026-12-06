@@ -33,6 +33,9 @@ export const WORKSPACE_RESOLUTION_POLICY_ID = 'WorkspaceResolutionPolicy';
 /** A workspace prototype's pin form lookup row in voc-workspaces (lambda/shared/workspace_routing.py `hold_lookup`,
  *  3h-S7): `FORM#pf_<16 hex>` / `META`, so never a feedback form's `FORM#ff_…` row. */
 export const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
+/** The attributes its put writes (lambda/shared/workspace_routing.py `claim_lookup`: the key, `workspace_id` and
+ *  `created_at`), so a put IAM allows over an existing row can carry nothing but routing fields. */
+export const PIN_FORM_LOOKUP_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'created_at'] as const;
 /** The projects API's policy that claims it (lib/stacks/api-projects-lambda.ts), a writer of `AUDIT#WS#*` to the
  *  audit-row guard (lib/utils/audit-row-guard.ts). */
 export const PIN_FORM_LOOKUP_POLICY_ID = 'PinFormLookupPolicy';

@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.372.00] - 2026-12-06
+
+The pin form lookup grant's put, held to the routing fields (3h-S7, a follow-up to 7.360.00 from its landing). No
+production behaviour change: with the seam's `RESOLVE` off no route claims a lookup row yet, and the claim's request
+is unchanged.
+
+### Changed
+
+- **`PinFormLookupPolicy`'s PutItem** is held to the attributes the claim writes (`dynamodb:Attributes`: `pk`, `sk`,
+  `workspace_id`, `created_at`, `lambda/shared/workspace_routing.py` `claim_lookup`). A put that IAM allows over an
+  existing row of another workspace can carry only those routing fields. `workspace_id` is one of them, so the code's
+  conditional put still alone keeps the claim create-only and in its own workspace (TENETS.md tenet 6's gap). The
+  list lives in `lib/utils/workspace-resolution-grants.ts` (`PIN_FORM_LOOKUP_ATTRIBUTES`) beside the partition.
+- **Not done, on review:** the second ask of the landing, the policy as a CDK dependency of the projects function
+  "as the Claude policies are". The role attaches it (`addManagedPolicy`: the role's `ManagedPolicyArns` Ref it), and
+  both functions use the role, so CloudFormation already orders the policy before them. The Claude policies need
+  `DependsOn` only because they attach themselves from the policy's side (`attachToRole`). A `ReturnValues` hold was
+  also left out: the same policy's GetItem reads those rows anyway.
+
+### Tests
+
+- test_workspace_routing.py: the claim's request names no attribute outside `PIN_FORM_LOOKUP_ATTRIBUTES` (read from
+  the TypeScript), in its item or its condition, and asks for no returned values. Red with a field added to the claim,
+  which IAM would otherwise refuse only in AWS after the flip.
+- api-stack-lambda-iam.test.ts: the policy's put names the attribute condition exactly. Red with it dropped.
+
 ## [7.371.00] - 2026-12-06
 
 A workspace's prototype draft reads its own design system and company logo (3h-S7's data item, docs/multi-workspace.md's

@@ -2,6 +2,7 @@
 one payload writer takes a resolved membership or a stored row's workspace, nothing else."""
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import MagicMock
@@ -12,6 +13,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.test.moto_tables import create_pk_sk_table
+from shared.test.repo_paths import repo_root
 from shared.workspace import WorkspaceContext
 from shared.workspace_routing import (
     RoutedWorkspace,
@@ -210,3 +212,27 @@ class TestWorkspacePayload:
     def test_a_stand_in_is_refused(self, stand_in):
         with pytest.raises(TypeError, match='resolved or a stored-row workspace'):
             workspace_payload({'text': 't'}, stand_in)
+
+
+def _iam_lookup_attributes() -> set[str]:
+    """``PIN_FORM_LOOKUP_ATTRIBUTES`` of lib/utils/workspace-resolution-grants.ts: the attributes IAM holds the projects
+    role's pin form lookup put to (``dynamodb:Attributes``, 7.372.00)."""
+    source = (repo_root() / 'lib' / 'utils' / 'workspace-resolution-grants.ts').read_text(encoding='utf-8')
+    found = re.search(r'PIN_FORM_LOOKUP_ATTRIBUTES = \[([^\]]*)\]', source)
+    assert found is not None
+    return set(re.findall(r"'([^']+)'", found.group(1)))
+
+
+def test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to():
+    """The claim's put names no attribute outside the IAM list (its item, its condition's names) and asks for no
+    returned values: a field added to the claim fails here, not as an AccessDenied in AWS after the flip."""
+    table = MagicMock()
+    claim_lookup(table, 'pf_0123456789abcdef', WorkspaceScope(WS_A), '2026-12-06T00:00:00+00:00')
+    kwargs = table.put_item.call_args.kwargs
+    allowed = _iam_lookup_attributes()
+    assert set(kwargs['Item']) <= allowed
+    assert set(kwargs.get('ExpressionAttributeNames', {}).values()) <= allowed
+    assert set(re.findall(r'attribute_not_exists\((\w+)\)', kwargs.get('ConditionExpression', ''))) <= allowed
+    assert kwargs.get('ReturnValues', 'NONE') == 'NONE'
+    assert 'ReturnValuesOnConditionCheckFailure' not in kwargs
+

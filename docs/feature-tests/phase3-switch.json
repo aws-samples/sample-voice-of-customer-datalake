@@ -25420,6 +25420,45 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.372.00",
+      "aliases": [
+        "7.372.0"
+      ],
+      "title": "The pin form lookup grant's put, held to the routing fields (3h-S7, a follow-up to 7.360.00 from its landing).",
+      "source": {
+        "changelog": "7.372.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_routing.py::test_a_claims_request_names_only_the_attributes_iam_holds_its_put_to",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a9180611706ac51ce6a952f870186c52adf28bd72556d8bd657aba3c1fa29e7b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts",
+          "name": "ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "094503bbceb2dd4497816c8b119fde97d248bc808c217fc2693f9193da0639a4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
