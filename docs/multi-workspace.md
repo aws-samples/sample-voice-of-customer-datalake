@@ -2759,6 +2759,27 @@ link's id.
     (`raw/s3_import/`) is only ever listed, never deleted: the worker may not delete under any workspace's
     `ws/{ws}/raw/s3_import/` (`DenyWorkspaceImportOriginalDeletes`). Like 7.345.00's reach, this is M2's window: M3
     extends it to the time after the mark before it writes default `active`. The copy step itself is M2g2.
+  - **The object copy (M2g2, 7.387.00):** `migrate_copy.py objects` copies the raw data bucket's current `raw/` and
+    `silver/` objects to the same keys below `ws/{d}/` (`scripts/workspaces/migration_objects.py`), as addition 3 and
+    [the S3 prefixes](#what-moves-the-s3-prefixes) ask:
+    - a GET of the version listed (its ETag), a HEAD of the copy's key, then a PUT with `If-None-Match: *`, or a
+      multipart upload with the same condition past 64 MiB;
+    - the headers, user metadata, tags and key kept;
+    - a SHA-256 of the bytes and of the headers: the copy sent with its SHA-256 for S3 to check and its headers read
+      back, a copy already there read whole and compared, anything else at the key a stop (`object_differs`); the
+      copies' bytes read back is M3's verify;
+    - a page of at most 1,000 keys and 1 GiB under each hold of the lock (an erasure waits about one such page),
+      renewed right before each write (a lost hold stops the page before another write), checkpointed in
+      `MIGRATION#raw-bucket#objects`;
+    - the S3 import originals (`raw/s3_import/`) left at the old keys, counted: no erasure could delete their copy
+      (the worker's `DenyWorkspaceImportOriginalDeletes`). Owner decision: narrow that Deny for default's copy, or keep
+      them there until the cleanup.
+
+    Follow-up before the rehearsal: name the copies of the files that erasures finished before M2 listed for review.
+
+    The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
+    or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,
+    avatars, library, memory imports, the import bucket's `processed/`) follow, each with its family.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

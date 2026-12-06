@@ -690,7 +690,9 @@ def _migration_copy(walk: Walk) -> WorkspaceScope | None:
 
 
 def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:
-    """A whole-source erasure's raw phase: every object left under ``raw/{source}/`` and ``silver/{source}/``.
+    """A whole-source erasure's raw phase: every object left under ``raw/{source}/`` and ``silver/{source}/``, and,
+    while the migration copies into default, under their copies there (``_migration_copy``; the copy of
+    ``raw/s3_import/`` listed for review, never deleted).
 
     The per-item archives and kept Silver versions went with their items; this
     removes what no item points at any more (an archive whose item failed

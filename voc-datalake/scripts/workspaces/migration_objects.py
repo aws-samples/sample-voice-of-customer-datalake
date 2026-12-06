@@ -1,0 +1,365 @@
+"""3h-M2g2, the object copy's engine (docs/multi-workspace.md, "What moves: the S3 prefixes"): the raw data bucket's
+``raw/`` and ``silver/`` objects copied into ``default``'s ``ws/{d}/raw/`` and ``ws/{d}/silver/``, each at the same key
+below default's prefix (shared/retention.py ``migration_copy_key``, the key the erasure's reach of 7.386.00 deletes),
+page by page, resumable, checked by digest. migrate_copy.py's ``objects`` step calls it; this module holds the
+decisions, the S3 client injected.
+
+- **Only current versions** (``ListObjectsV2``): a noncurrent version or a delete marker stays with the old keys (M1
+  counts them per prefix; the cleanup's report lists them). The S3 import originals (``raw/s3_import/``) stay there
+  too, counted (``LEFT_BEHIND``: no erasure could delete their copy).
+- **A GET, then a PUT with ``If-None-Match: *``**, never a CopyObject: the bucket's policy refuses a CopyObject into
+  ``raw/`` and every put there without that condition (``DenyRawWritesWithoutIfNoneMatch``), and ``ws/{ws}/raw/`` and
+  ``ws/{ws}/silver/`` are under the same rule. An object over ``SINGLE_PUT_MAX`` goes as a multipart upload, in
+  ``PART_SIZE`` parts read in turn (never the whole object in memory; larger parts past ``MAX_PARTS``), completed
+  with the same condition; an upload that does not complete is aborted (a run killed outright leaves its open upload
+  to the bucket's rule that aborts incomplete uploads, 7 days on, lib/stacks/core-buckets.ts
+  ``ABORT_MULTIPART_DAYS``: its parts are no object, and no listing or reader sees them). The caller's hold is renewed right before each write (the put, each part, the
+  completion; the step renews it once more before its checkpoint), so a write never starts on a lost hold; what that
+  cannot cover is one request that stalls past the lock's hour (the lock's stale rule, as for every holder).
+  The GET names the ETag the listing gave (``IfMatch``): an object replaced or removed since stops the step
+  (``ObjectChanged``), never a copy of something the page did not list. A HEAD of the copy's key comes first: a copy
+  already there is compared, never uploaded again.
+- **As it was** (addition 3): its content type, cache control, encoding, disposition and language, its user metadata
+  (``connector``, ``connector-version`` and the rest), its tags, and its encryption (the same customer-managed key:
+  ``SSEKMSKeyId``, and the bucket key setting). The copy wakes no ingestion and no extraction: the raw bucket's one
+  notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its handler
+  takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
+  ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there.
+- **Checked by digest**: a SHA-256 of the bytes as read (never S3's composite checksum of a multipart object, which
+  is not one) and of the headers above with the tags (``headers_digest``). A new copy is sent with its SHA-256
+  (``ChecksumSHA256``, each part's on a multipart upload), so S3 refuses bytes that are not the ones read, and its
+  size, headers and tags are read back and compared; reading its bytes back is M3's verify. A key already taken
+  (the HEAD, or S3's 412) has its copy read whole and compared, bytes and headers: equal is ``already``; anything
+  else stops the step (``ObjectDiffers``), and the object there is never overwritten (the bucket's policy forbids
+  it too). Each object's keyed digest (HMAC under the
+  migration's data key, migration_copy.py ``keyed_digest``) over its key, bytes digest and headers digest goes into the
+  page's digest records, as the rows' do; nothing is printed or logged.
+- **The walk** (``next_cursor``): ``raw/`` then ``silver/``, ``PAGE_KEYS`` keys a page and at most ``PAGE_BYTES``
+  copied in it, the cursor the last key done (``StartAfter``), kept in the step's checkpoint (migration_copy.py
+  ``checkpoint_row``: secret, it holds keys).
+"""
+from __future__ import annotations
+
+import base64
+import contextlib
+import hashlib
+import json
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+from urllib.parse import urlencode
+
+#: The prefixes the step copies, in the walk's order, each the name of its "family" in the checkpoint and the report.
+COPY_PREFIXES: Final[Mapping[str, str]] = {'raw': 'raw/', 'silver': 'silver/'}
+#: The keys one listing page reads (ListObjectsV2's own maximum), one page a hold of the migration lock.
+PAGE_KEYS: Final = 1000
+#: The bytes one page copies at most before it ends (its next page starting after the last object copied), so an
+#: erasure that waits for the lock waits about one such page: a gibibyte, or one larger object alone.
+PAGE_BYTES: Final = 1024 * 1024 * 1024
+#: Keys the copy leaves with the deployment's keys, counted, never copied: the S3 import originals (one file holding
+#: many people's rows). The worker may never delete under a workspace's ``ws/{ws}/raw/s3_import/``
+#: (``DenyWorkspaceImportOriginalDeletes``; shared/retention.py ``copy_kept_by_iam``), so a copy there would outlive a
+#: whole-source erasure of ``s3_import`` that deletes the deployment's own. Where they go is the owner's decision
+#: (narrow that Deny for default's copy, or keep them at the old keys until the cleanup).
+LEFT_BEHIND: Final = ('raw/s3_import/',)
+#: An object up to this size is read whole and put once; a larger one goes as a multipart upload.
+SINGLE_PUT_MAX: Final = 64 * 1024 * 1024
+#: A multipart part (S3's minimum is 5 MiB): an object past ``MAX_PARTS`` of them gets larger parts (``part_size``).
+PART_SIZE: Final = 16 * 1024 * 1024
+#: The response headers a copy keeps, as GetObject names them; PutObject and CreateMultipartUpload take the same.
+KEPT_HEADERS: Final = ('ContentType', 'CacheControl', 'ContentEncoding', 'ContentDisposition', 'ContentLanguage')
+#: The encryption a copy keeps: the same server-side encryption, under the same key.
+KEPT_ENCRYPTION: Final = ('ServerSideEncryption', 'SSEKMSKeyId', 'BucketKeyEnabled')
+
+
+class ObjectDiffers(Exception):
+    """The key a copy writes holds another object (other bytes, headers or tags): the step stops, named by prefix,
+    the object there never overwritten."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(f'an object under {family}/ differs from the copy already at its key in default: stopped')
+        self.family = family
+
+
+class ObjectChanged(Exception):
+    """The object the page listed was replaced or removed before its GET (its ETag no longer matches, or it is gone):
+    the step stops, the page redone on the next run."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(f'an object under {family}/ changed after it was listed: stopped')
+        self.family = family
+
+
+class ObjectRefused(ValueError):
+    """A listed key the copy cannot place below default's prefix (a ``//``, ``.`` or ``..`` segment): the step stops,
+    named by prefix, never a copy at another key."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(f'an object under {family}/ has a key the copy cannot place: stopped')
+        self.family = family
+
+
+def left_behind(key: str) -> bool:
+    """Whether ``key`` is one the copy leaves with the deployment's keys (``LEFT_BEHIND``)."""
+    return key.startswith(LEFT_BEHIND)
+
+
+def copy_key(ws: str, key: str) -> str:
+    """The copy's key in default: ``ws/{d}/`` and the key as it is (shared/retention.py ``migration_copy_key``, the
+    key an erasure deletes; a folder marker's trailing ``/`` kept). ValueError for a key under neither prefix, or
+    with a ``//``, ``.`` or ``..`` segment."""
+    if not key.startswith(tuple(COPY_PREFIXES.values())):
+        raise ValueError('only raw/ and silver/ objects are copied')
+    if any(part in ('.', '..') for part in key.split('/')) or '//' in key:
+        raise ValueError('an object key with a //, . or .. segment is never copied')
+    return f'ws/{ws}/{key}'
+
+
+@dataclass(frozen=True)
+class Listed:
+    """One object of a listing page: its key, its size and its ETag (the version the copy reads)."""
+
+    key: str
+    size: int
+    etag: str
+
+
+def listing_page(s3: Any, bucket: str, prefix: str, after: str | None,
+                 limit: int = PAGE_KEYS) -> tuple[list[Listed], str | None]:
+    """One ListObjectsV2 page of ``prefix``'s current objects after the key ``after``, and the last key listed when
+    more follow (None at the prefix's end)."""
+    request: dict[str, Any] = {'Bucket': bucket, 'Prefix': prefix, 'MaxKeys': limit}
+    if after:
+        request['StartAfter'] = after
+    response = s3.list_objects_v2(**request)
+    found = [Listed(str(entry['Key']), int(entry.get('Size', 0)), str(entry.get('ETag', '')))
+             for entry in response.get('Contents', [])]
+    more = bool(response.get('IsTruncated')) and bool(found)
+    return found, found[-1].key if more else None
+
+
+def next_cursor(family: str, last: str | None) -> dict[str, str] | None:
+    """The walk's cursor after a page of ``family``: within it (``last``, the page's last key), else the next
+    prefix's start, else None (the walk ended)."""
+    if last is not None:
+        return {'family': family, 'after': last}
+    names = list(COPY_PREFIXES)
+    following = names.index(family) + 1
+    return {'family': names[following]} if following < len(names) else None
+
+
+def cursor_family(cursor: Mapping[str, Any] | None) -> tuple[str, str | None]:
+    """The family and the last key copied a cursor names (None: the walk's start). ValueError for a cursor that
+    names no copied prefix (a checkpoint the step did not write)."""
+    if not cursor:
+        return next(iter(COPY_PREFIXES)), None
+    family = cursor.get('family')
+    if family not in COPY_PREFIXES:
+        raise ValueError("the object copy's checkpoint names no copied prefix")
+    after = cursor.get('after')
+    return str(family), str(after) if after else None
+
+
+def _headers(response: Mapping[str, Any]) -> dict[str, Any]:
+    """The headers a copy keeps, as an object's GetObject (or HeadObject) answers them, without empty ones."""
+    kept = {name: response[name] for name in (*KEPT_HEADERS, *KEPT_ENCRYPTION) if response.get(name) not in (None, '')}
+    return {**kept, 'Metadata': dict(response.get('Metadata') or {})}
+
+
+def headers_digest(headers: Mapping[str, Any], tags: Mapping[str, str]) -> str:
+    """SHA-256 of the kept headers and the tags, canonical JSON (sorted keys): equal on both sides of a copy."""
+    text = json.dumps({'headers': headers, 'tags': dict(sorted(tags.items()))}, sort_keys=True, separators=(',', ':'),
+                      default=str)
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def _tags(s3: Any, bucket: str, key: str) -> dict[str, str]:
+    return {str(tag['Key']): str(tag['Value']) for tag in s3.get_object_tagging(Bucket=bucket, Key=key).get('TagSet', [])}
+
+
+def _put_arguments(headers: Mapping[str, Any], tags: Mapping[str, str]) -> dict[str, Any]:
+    """PutObject's (and CreateMultipartUpload's) arguments for a copy with ``headers`` and ``tags``."""
+    return {**headers, **({'Tagging': urlencode(sorted(tags.items()))} if tags else {})}
+
+
+def _chunks(body: Any, size: int) -> Iterator[bytes]:
+    """``body`` read ``size`` bytes at a time, to its end."""
+    while chunk := body.read(size):
+        yield chunk
+
+
+@dataclass(frozen=True)
+class Copied:
+    """One object's copy: ``copied`` (written now) or ``already`` (an equal copy was there), and its digests."""
+
+    outcome: str
+    sha256: str
+    headers_sha256: str
+
+
+COPIED: Final = 'copied'
+ALREADY: Final = 'already'
+
+
+def _error_code(error: Exception) -> str | None:
+    response = getattr(error, 'response', None) or {}
+    code = response.get('Error', {}).get('Code')
+    return str(code) if code is not None else None
+
+
+def _is_precondition_failed(error: Exception) -> bool:
+    return _error_code(error) in ('PreconditionFailed', '412')
+
+
+def _no_renewal() -> None:
+    """No hold to renew (a caller outside a step)."""
+
+
+def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
+                renew: Callable[[], None] = _no_renewal) -> Copied:
+    """Copy one listed object into default (the module docstring): the GET of the version listed; a HEAD of its key
+    in default, where a copy already there is compared (never uploaded again); else a conditional PUT carrying the
+    bytes' SHA-256 (S3 refuses bytes that do not match it), or past ``SINGLE_PUT_MAX`` a conditional multipart upload,
+    each part with its SHA-256, ``renew`` called before each write (it raises when the caller's hold is lost, and the
+    upload is aborted); a 412 (a copy put between the HEAD and the put) compared too; then the new copy's headers and
+    tags read back and compared."""
+    try:
+        target = copy_key(ws, listed.key)
+    except ValueError as error:
+        raise ObjectRefused(family) from error
+    try:
+        source = s3.get_object(Bucket=bucket, Key=listed.key, IfMatch=listed.etag)
+    except Exception as error:
+        if _error_code(error) in ('PreconditionFailed', '412', 'NoSuchKey', '404'):
+            raise ObjectChanged(family) from error
+        raise
+    headers, tags = _headers(source), _tags(s3, bucket, listed.key)
+    header_sha = headers_digest(headers, tags)
+    body, size = source['Body'], int(source.get('ContentLength', listed.size))
+    try:
+        if _exists(s3, bucket, target):
+            return _compared(s3, bucket, target, family, _read_digest(body).hexdigest(), header_sha)
+        digest = _Hashed()
+        try:
+            if size <= SINGLE_PUT_MAX:
+                data = body.read()
+                digest.update(data)
+                renew()  # the hold still the caller's, right before the write
+                s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
+                              ChecksumSHA256=_b64_sha256(data), **_put_arguments(headers, tags))
+            else:
+                _multipart(s3, bucket, target, _chunks(body, part_size(size)), digest, _put_arguments(headers, tags),
+                           renew)
+        except Exception as error:
+            # A 412 answers the single put or the completion, each after the whole body was read and hashed: only
+            # then is the copy there compared (any other 412, or one before the whole body, is raised as it is).
+            if not _is_precondition_failed(error) or digest.length != size:
+                raise
+            return _compared(s3, bucket, target, family, digest.hexdigest(), header_sha)
+    finally:
+        body.close()
+    _read_back(s3, bucket, target, family, header_sha, size)
+    return Copied(COPIED, digest.hexdigest(), header_sha)
+
+
+class _Hashed:
+    """A SHA-256 of the bytes read so far, and how many there were."""
+
+    def __init__(self) -> None:
+        self._sha, self.length = hashlib.sha256(), 0
+
+    def update(self, data: bytes) -> None:
+        self._sha.update(data)
+        self.length += len(data)
+
+    def hexdigest(self) -> str:
+        return self._sha.hexdigest()
+
+
+def _b64_sha256(data: bytes) -> str:
+    """The SHA-256 of ``data`` as S3's ``ChecksumSHA256`` header takes it (base64)."""
+    return base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+
+def _exists(s3: Any, bucket: str, key: str) -> bool:
+    """Whether a current object is at ``key`` (HeadObject; a 404 is none, any other error raised)."""
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _error_code(error) in ('404', 'NoSuchKey', 'NotFound'):
+            return False
+        raise
+    return True
+
+
+def _read_back(s3: Any, bucket: str, target: str, family: str, header_sha: str, size: int) -> None:
+    """The new copy's size, kept headers and tags as S3 now holds them, compared with the source's (ObjectDiffers
+    when they are not equal: the step stops)."""
+    there = s3.head_object(Bucket=bucket, Key=target)
+    if int(there.get('ContentLength', -1)) != size or headers_digest(_headers(there), _tags(s3, bucket, target)) != (
+            header_sha):
+        raise ObjectDiffers(family)
+
+
+#: S3's most parts in one multipart upload.
+MAX_PARTS: Final = 10_000
+_MIB: Final = 1024 * 1024
+
+
+def part_size(size: int) -> int:
+    """The part size for an object of ``size`` bytes: ``PART_SIZE``, or more (whole MiB) when it would take more
+    than ``MAX_PARTS`` parts."""
+    needed = -(-size // MAX_PARTS)
+    return max(PART_SIZE, -(-needed // _MIB) * _MIB)
+
+
+def _read_digest(body: Any) -> Any:
+    digest = hashlib.sha256()
+    for chunk in _chunks(body, PART_SIZE):
+        digest.update(chunk)
+    return digest
+
+
+def _multipart(s3: Any, bucket: str, key: str, chunks: Iterator[bytes], digest: Any, arguments: Mapping[str, Any],
+               renew: Callable[[], None]) -> None:
+    """A multipart upload of ``chunks`` (each hashed into ``digest`` as it goes, each part sent with its own SHA-256,
+    ``renew`` called before each part and before the completion), completed with ``If-None-Match: *``; aborted when
+    anything fails, the
+    completion's 412 and a lost hold included, and the first error raised (an abort that fails too is left to the
+    bucket's rule that aborts incomplete uploads)."""
+    upload = s3.create_multipart_upload(Bucket=bucket, Key=key, ChecksumAlgorithm='SHA256', **arguments)['UploadId']
+    try:
+        parts = []
+        for number, chunk in enumerate(chunks, start=1):
+            digest.update(chunk)
+            checksum = _b64_sha256(chunk)
+            renew()
+            answer = s3.upload_part(Bucket=bucket, Key=key, UploadId=upload, PartNumber=number, Body=chunk,
+                                    ChecksumAlgorithm='SHA256', ChecksumSHA256=checksum)
+            parts.append({'ETag': answer['ETag'], 'PartNumber': number, 'ChecksumSHA256': checksum})
+        renew()  # right before the completion, the write that makes the copy
+        s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=upload, IfNoneMatch='*',
+                                     MultipartUpload={'Parts': parts})
+    except BaseException:
+        with contextlib.suppress(Exception):
+            s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload)
+        raise
+
+
+def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, header_sha: str) -> Copied:
+    """The copy already at ``target`` read whole and compared with the source (its bytes' and headers' digests):
+    ``already`` when equal, else ObjectDiffers."""
+    there = s3.get_object(Bucket=bucket, Key=target)
+    try:
+        there_sha = _read_digest(there['Body']).hexdigest()
+    finally:
+        there['Body'].close()
+    if there_sha != source_sha or headers_digest(_headers(there), _tags(s3, bucket, target)) != header_sha:
+        raise ObjectDiffers(family)
+    return Copied(ALREADY, there_sha, header_sha)
+
+
+def object_record(key: str, copied: Copied) -> str:
+    """The canonical text an object's keyed digest is taken over: its key and its two digests (no content)."""
+    return json.dumps({'key': key, 'sha256': copied.sha256, 'headers': copied.headers_sha256}, sort_keys=True,
+                      separators=(',', ':'))

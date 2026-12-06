@@ -4,7 +4,9 @@ steps, run by an operator one at a time: ``create-default`` (M2b), then ``member
 whose ``sources`` is copied by its own rule, ``settings_item``: without the profiles' window fields, ``default_pii``
 written explicitly, a profile a workspace refuses refused here too), ``forms`` (M2f: the feedback forms, their test
 responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters),
-``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
+``objects`` (M2g2: the raw data bucket's ``raw/`` and ``silver/`` objects into default's ``ws/{d}/raw/`` and
+``ws/{d}/silver/``, at the same keys, as they were; the engine is migration_objects.py, beside this script; an
+erasure reaches those copies since 7.386.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
 watermarks: ``COPY_STEPS``' notes); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
@@ -69,8 +71,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objectives,participants,memory,conversations,watermarks,plugins,
-         design-tools} [--apply] [--prefix PREFIX] [--report PATH]
+        {create-default,members,runs,settings,forms,objects,objectives,participants,memory,conversations,
+         watermarks,plugins,design-tools} [--apply] [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -89,6 +91,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
+import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import memory_store, migration_lock
@@ -219,6 +222,13 @@ class Store:
     design_secret: Callable[[], Mapping[str, Any]] = dict
     default_design_tools: Callable[[str], Mapping[str, Any]] = lambda _ws: {}
     save_design_tools: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _tokens: None
+    #: M2g2: one listing page of the raw data bucket's current objects under a prefix after a key (None: its start),
+    #: and the last key when more follow (migration_objects.py ``listing_page``).
+    object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = lambda _prefix, _after: ([], None)
+    #: M2g2: copy one listed object of a prefix into default, the hold renewed by the callable right before each write
+    #: (the put, each multipart part, the completion: migration_objects.py ``copy_object``).
+    copy_object: Callable[[str, str, objects.Listed, Callable[[], None]], objects.Copied] = (
+        lambda _ws, _family, _listed, _renew: objects.Copied(objects.COPIED, '', ''))
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -380,7 +390,7 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'families', 'family', 'pages', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
+                     'families', 'family', 'pages', 'left_behind', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -1179,10 +1189,168 @@ def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
     return {name: counts.as_row() for name, counts in by_family.items()}
 
 
+# ── M2g2: the raw data bucket's objects ──────────────────────────────────────
+
+OBJECTS: Final = 'objects'
+#: The checkpoint's and the digest records' name for the walked store (migration_copy.py ``checkpoint_key``): the raw
+#: data bucket, never a table's name.
+OBJECTS_STORE: Final = 'raw-bucket'
+OBJECT_DIFFERS: Final = 'object_differs'
+OBJECT_CHANGED: Final = 'object_changed'
+OBJECT_REFUSED: Final = 'object_refused'
+
+
+def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                 now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+    """M2g2, ``objects`` (migration_objects.py says how each object is copied): the raw data bucket's current
+    ``raw/`` and ``silver/`` objects into default's ``ws/{d}/raw/`` and ``ws/{d}/silver/``, the migration lock taken
+    per listing page, resumable from the checkpoint. A dry run lists and counts, objects and bytes per prefix, and
+    reads no object."""
+    report = Reporter(OBJECTS, apply, now)
+    found = _own_default_ready(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
+    if not apply:
+        try:
+            counted = _count_objects(store, found, max_pages)
+        except objects.ObjectRefused as stopped:  # the dry run refuses what --apply would, before it writes
+            return report(m1.REFUSED, reason=OBJECT_REFUSED, family=stopped.family, workspace_id=found)
+        if counted is None:  # the listing did not end within --max-pages: never a part count
+            return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
+        return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+    return _recorded(store, holder, report, lambda: _copy_objects(store, found, holder, report, now, max_pages))
+
+
+def _count_objects(store: Store, ws: str, max_pages: int) -> dict[str, dict[str, int]] | None:
+    """Each prefix's current objects to copy and their bytes, and those left with the deployment's keys
+    (``left_behind``), or None when the listing did not end within ``max_pages``; ObjectRefused for a key the copy
+    cannot place, as ``--apply`` would refuse it."""
+    counts = {family: {'objects': 0, 'bytes': 0, 'left_behind': 0} for family in objects.COPY_PREFIXES}
+    cursor: Mapping[str, Any] | None = None
+    for _page in range(max_pages):
+        family, after = objects.cursor_family(cursor)
+        listed, last = store.object_page(objects.COPY_PREFIXES[family], after)
+        for entry in listed:
+            if objects.left_behind(entry.key):
+                counts[family]['left_behind'] += 1
+                continue
+            try:
+                objects.copy_key(ws, entry.key)
+            except ValueError as error:
+                raise objects.ObjectRefused(family) from error
+            counts[family]['objects'] += 1
+            counts[family]['bytes'] += entry.size
+        cursor = objects.next_cursor(family, last)
+        if cursor is None:
+            return counts
+    return None
+
+
+def _copy_objects(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+                  now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+    """The object walk from its checkpoint, a listing page under each hold of the migration lock, as
+    ``_copy_families`` walks a table: done when both prefixes ended; a stop reports the last checkpoint's counts and
+    keeps it, so a rerun redoes that page whole (each put conditional, each copy there compared). A walk that ended is
+    not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows."""
+    names = tuple(objects.COPY_PREFIXES)
+    key = store.migration_key(ws, True)
+    row = store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS))
+    state = copier.resumed(row, names)
+    families, cursor, pages, left = state.families, state.cursor, state.pages, _left_behind(row)
+    if state.done:
+        return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
+                      left_behind=left)
+    lock = LockState()
+    for _page in range(max_pages):
+        stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages,
+                             left_behind=left)  # the checkpoint's counts: a page that stops changes only its own copy
+        try:
+            after, left = _held_for_a_page(store, holder, partial(
+                _copy_objects_page, store, ws, holder, key, families, cursor, pages + 1, now, left), lock)
+        except PageLockHeld as yielded:
+            return stopped_at(reason=yielded.reason)
+        except CheckpointMoved:
+            return stopped_at(reason=CHECKPOINT_MOVED)
+        except objects.ObjectDiffers as stopped:
+            return stopped_at(reason=OBJECT_DIFFERS, family=stopped.family)
+        except objects.ObjectChanged as stopped:
+            return stopped_at(reason=OBJECT_CHANGED, family=stopped.family)
+        except objects.ObjectRefused as stopped:
+            return stopped_at(reason=OBJECT_REFUSED, family=stopped.family)
+        pages += 1
+        if after is None:
+            return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
+                          left_behind=left, **lock.shown())
+        cursor = after
+    return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages,
+                  left_behind=left, **lock.shown())
+
+
+#: The checkpoint's count of the objects each prefix left with the deployment's keys (migration_objects.py
+#: ``LEFT_BEHIND``), beside the families' counts, so a resumed walk's report counts them all.
+LEFT_BEHIND_FIELD: Final = 'left_behind'
+
+
+def _left_behind(row: Mapping[str, Any] | None) -> dict[str, int]:
+    """The objects each prefix left behind so far, as the checkpoint ``row`` holds them (none: zero each)."""
+    found = (row or {}).get(LEFT_BEHIND_FIELD) or {}
+    return {family: int(found.get(family, 0)) for family in objects.COPY_PREFIXES}
+
+
+def _copy_objects_page(store: Store, ws: str, holder: str, key: bytes, families: Mapping[str, copier.Counts],
+                       cursor: Mapping[str, Any] | None, page: int, now: Callable[[], datetime],
+                       left: Mapping[str, int]) -> tuple[dict[str, Any] | None, dict[str, int]]:
+    """Under the lock: the checkpoint read again (CheckpointMoved when another run moved it), one listing page copied
+    object by object (up to ``PAGE_BYTES``; the S3 import originals left behind and counted), the hold renewed
+    before each write (PageLockHeld when it was lost), then its digest records and the checkpoint written; the next
+    cursor (None at the walk's end) and the left-behind counts the checkpoint now holds."""
+    names = tuple(objects.COPY_PREFIXES)
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS)), names)
+    if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
+        raise CheckpointMoved
+    family, after = objects.cursor_family(cursor)
+    listed, last = store.object_page(objects.COPY_PREFIXES[family], after)
+    counts = families[family]
+
+    def renew() -> None:
+        # A page of objects may run long (large objects, a slow link): the hold is renewed right before each write
+        # (each put, each multipart part, each completion) and before the checkpoint, so it never goes stale mid-page,
+        # and a renewal that finds it lost (taken over after a stall past the hour) stops the page there. What it
+        # cannot cover is one request that stalls past the hour after its renewal (the lock's stale rule).
+        if not store.renew_lock(holder):
+            raise PageLockHeld(MIGRATION_LOCK)
+
+    copied_bytes, kept = 0, dict(left)  # a page that stops leaves the checkpoint's counts as they were
+    for index, entry in enumerate(listed):
+        if objects.left_behind(entry.key):
+            kept[family] += 1  # the S3 import originals stay with the deployment's keys (migration_objects.py)
+            continue
+        done = store.copy_object(ws, family, entry, renew)
+        counts.read += 1
+        if done.outcome == objects.COPIED:
+            counts.copied += 1
+        else:
+            counts.already += 1
+        counts.digests.append(copier.keyed_digest(key, objects.object_record(entry.key, done)))
+        copied_bytes += entry.size
+        if copied_bytes >= objects.PAGE_BYTES and index + 1 < len(listed):
+            last = entry.key  # the page ends here: an erasure that waits takes the lock before the rest
+            break
+    following = objects.next_cursor(family, last)
+    renew()  # held still, or the page's checkpoint is not written (an empty page's one check)
+    row = copier.checkpoint_row(ws, OBJECTS_STORE, OBJECTS, families, following, pages=page,
+                                release=m1.checkout_version(), at=now().isoformat())
+    store.put_checkpoint({**row, LEFT_BEHIND_FIELD: kept},
+                         copier.digest_records(ws, OBJECTS_STORE, OBJECTS, page, families))
+    for each in families.values():
+        each.digests.clear()  # each page's digests are written once, in its own records
+    return following, kept
+
+
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                     **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
-                    DESIGN_TOOLS: design_tools_step}
+                    DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step}
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -1289,6 +1457,9 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         return [(listed_account(user), role)
                 for user, role in m1.people.members_to_be(aws.client('cognito-idp'), pool, max_pages)]
 
+    def raw_bucket() -> str:  # read when the objects step first needs it (M1's lookup: SetupError when absent)
+        return m1.bucket_names(deployment.resources)['raw']
+
     return Store(
         default_holder=lambda: m1.slug_holder(workspaces, DEFAULT_WORKSPACE_SLUG),
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
@@ -1328,6 +1499,9 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
         save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
                                                                values=tokens, key_id=core_key()),
+        object_page=lambda prefix, after: objects.listing_page(aws.client('s3'), raw_bucket(), prefix, after),
+        copy_object=lambda ws, family, listed, renew: objects.copy_object(aws.client('s3'), raw_bucket(), ws, family,
+                                                                          listed, renew),
     )
 
 
@@ -1454,7 +1628,7 @@ def main(argv: list[str] | None = None) -> int:
         store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages,
                           prefix=options.prefix)
         step = STEP_RUNS[options.step]
-        paged = {'max_pages': options.max_pages} if options.step in COPY_STEPS else {}
+        paged = {'max_pages': options.max_pages} if options.step in (*COPY_STEPS, OBJECTS) else {}
         report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged), **context}
     except m1.SetupError as error:
         report = {**m1.error_report(context, str(error)), 'step': options.step}

@@ -18,6 +18,111 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.387.00] - 2026-12-06
+
+Slice 3h-M2g2 of the migration into `default`: the object copy (docs/multi-workspace.md, "What moves: the S3
+prefixes"). An operator step, run from a checkout; nothing runs it on its own. An erasure deletes every copy it makes
+(7.386.00's reach); the S3 import originals, whose copy no erasure could delete, are not copied.
+
+### Added
+
+- **`scripts/workspaces/migrate_copy.py objects`** copies the raw data bucket's current `raw/` and `silver/` objects
+  into default's `ws/{d}/raw/` and `ws/{d}/silver/`, each at the same key below default's prefix (the key the
+  erasure's reach deletes). The engine is `scripts/workspaces/migration_objects.py`:
+  - **only current versions** (`ListObjectsV2`): noncurrent versions and delete markers stay with the old keys;
+  - **the S3 import originals stay too** (`raw/s3_import/`, counted as `left_behind` by the dry run and by
+    `--apply`, whose report and checkpoint carry the count per prefix, a resumed walk's included): one file holds
+    many people's rows, and the retention worker may never delete under a workspace's `ws/{ws}/raw/s3_import/`
+    (`DenyWorkspaceImportOriginalDeletes`), so a whole-source erasure of `s3_import` would delete the deployment's
+    and leave default's copy. **Owner decision:** narrow that Deny for default's copy, or keep the originals at the
+    old keys until the cleanup. An S3 import's items are archived under their own source, `raw/S3 - {folder}/`, and
+    are copied;
+  - **a GET, then a PUT with `If-None-Match: *`**, never a CopyObject, which the bucket's policy refuses into
+    `raw/`. An object over 64 MiB goes as a multipart upload in 16 MiB parts (larger past S3's 10,000 parts), read
+    in turn, completed with the same condition and aborted if anything fails. The GET names the ETag the listing
+    gave, so an object replaced or removed since stops the step (`object_changed`). A HEAD of the copy's key comes
+    first: a copy already there is compared, never uploaded again;
+  - **as it was**: its content type, cache control, encoding, disposition and language, its user metadata, its tags
+    and its encryption under the same key;
+  - **checked by digest**: a SHA-256 of the bytes as read and of the kept headers and tags. A new copy is sent with
+    its SHA-256 (`ChecksumSHA256`, each part's on a multipart upload), so S3 refuses bytes that are not the ones
+    read, and its size, headers and tags are read back and compared; reading its bytes back is M3's verify. A key
+    already taken (the HEAD, or a 412) has its copy read whole and compared, and equal counts as `already`.
+    Anything else stops the step (`object_differs`) and is never overwritten. Each object's keyed digest (HMAC under
+    the migration's data key) goes into the page's digest records; the report names no object;
+  - **the walk**: `raw/` then `silver/`, a page at most 1,000 keys and 1 GiB read (copied, or compared with a copy
+    already there; or one larger object), so an erasure that waits for the lock waits about one such page. Each
+    page is under its own hold of the migration lock
+    (an erasure that waits is yielded to first). The hold is renewed right before each put, part and completion and
+    before the checkpoint, as the member pass renews its own, so a long page never lets it go stale. A renewal that
+    finds the hold lost stops the page before another write and before its checkpoint (`migration_lock`); what it
+    cannot cover is one request that stalls past the lock's hour after its renewal (the lock's stale rule, as for
+    every holder). A checkpoint after each page in default's control partition (`MIGRATION#raw-bucket#objects`),
+    resumable, a page redone whole. A key the copy cannot place (a `//`, `.` or `..` segment) stops the step
+    (`object_refused`). A walk that has ended is not walked again: an object the deployment writes after the walk
+    passed its key (it keeps serving while M2 runs) is M3's delta to copy, as for the rows;
+  - **a run killed outright** leaves an open multipart upload to the bucket's rule that aborts incomplete uploads
+    (7 days): its parts are no object, and nothing lists or reads them;
+  - **a dry run** lists and counts the objects and bytes per prefix and those left behind, refuses a key `--apply`
+    would refuse, and reads no object;
+  - **its cost**: per object a GET, a tagging read, a HEAD, then a put (or the parts) and a read-back (HEAD and
+    tagging), and a lock renewal per write; a copy already there is read whole beside its source, so a rerun over
+    large objects reads both again.
+- **No ingestion or extraction runs again**: the raw bucket notifies only the product-doc extractor, on
+  `projects/` and on `ws/` by upload suffix, and its handler takes only `ws/{ws}/projects/{id}/product_docs/raw/…`
+  (a full match). So a copied `.txt` or `.md` under `ws/{d}/raw/` or `ws/{d}/silver/` invokes it, and it drops the
+  copy. The import bucket is not touched.
+
+### Changed
+
+- TENETS.md D5's list of the migration steps' holds of the lock names the object copy's: one listing page, at most
+  1,000 objects and 1 GiB, renewed before each write. Its gap column names the two gaps this step leaves open: the
+  S3 import originals at the old keys (the owner's decision), and the copies of whole files that erasures finished
+  before M2 listed for review (named by M1 or M2 before the rehearsal).
+- The run record in the deployment (`MIGRATION#runs`) keeps a run's `left_behind` counts.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_objects.py` (against moto: S3, DynamoDB and KMS):
+  - the dry run's counts;
+  - every current object copied at its key, as it was;
+  - other prefixes and noncurrent versions left;
+  - every write conditional, none a CopyObject;
+  - the copy keys equal to the erasure's;
+  - a rerun finding every copy already there, and a done walk not walked again;
+  - a different object at default's key (bytes, headers or tags) stopping the step and kept;
+  - the multipart upload, and its abort and compare on a taken key;
+  - each page checkpointed and resumed, and a checkpoint another run moved stopping the step;
+  - a hold lost before the first put, mid-page, before a multipart part or before the completion, stopping it
+    before another write and its checkpoint; the wiring passing the renewal through;
+  - the S3 import originals left behind and counted, by the dry run and by `--apply`, across a resumed walk and in a
+    done walk's report, and none counted by a page that stopped; a page ending once it has read its bytes;
+  - an upload using the part size its object needs; a 412 before the whole body raised, never compared;
+  - a multipart upload naming its checksum algorithm and each part's checksum on the completion;
+  - each put and part carrying its SHA-256; a copy read back unlike its source (a header, its size) stopping it;
+  - a copy already there compared and never uploaded again, with the same digest; a key taken between the HEAD
+    and the completion aborted and compared; an abort that fails hiding nothing; a HEAD refused never read as no
+    copy;
+  - an object removed after its listing; the encryption's bucket key kept; parts large enough for S3's limit;
+  - a dry run counting across pages, refusing a key `--apply` would refuse, and past its page cap refused;
+  - an erasure waiting yielded to;
+  - an object replaced after its listing;
+  - a key with a bad segment;
+  - each digest keyed over the key, the bytes' and the headers' digests, and a report naming no object;
+  - the walk's order;
+  - the raw bucket read from the stacks.
+
+### Upgrade notes
+
+- No stack change. The operator's credentials need `s3:GetObject`, `s3:GetObjectTagging`, `s3:PutObject`,
+  `s3:PutObjectTagging`, `s3:ListBucket`, the multipart actions and the key's `kms:Decrypt` / `kms:GenerateDataKey`
+  on the raw data bucket, as an administrator's have. Run it after `forms`, before M2h's feedback items, whose
+  `s3_raw_uri` will name these copies.
+- **Follow-up, before the rehearsal:** a whole file or an S3 import original that an erasure finished before M2
+  listed for review (its job's `files_needing_review`) is copied as it is, and that list names only the original.
+  M1 or this step should name the copies of the keys such lists still hold; the copy under `ws/{d}/raw/s3_import/`
+  is one only a person can remove (the worker's Deny).
+
 ## [7.386.00] - 2026-12-06
 
 Slice 3h-M2g1 of the migration into `default`: the erasure's reach to default's object copies, built before the copy
