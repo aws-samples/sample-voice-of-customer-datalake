@@ -124,6 +124,13 @@
       ],
       "name": "holding_windows",
       "reason": "the inline seed's copy of the shared rule (it cannot import shared/); test_retention_defaults_born.py holds the two equal"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/agents_store.py",
+        "voc-datalake/lambda/shared/engineering_settings_rows.py"
+      ],
+      "reason": "agents_store's `_transact` and engineering_settings_rows' `transact_setting`: one TransactWriteItems sent through the workspace's view or the table's client. transact_setting adds the partition's registry row in a workspace and writes itself, so py_stored_attrs follows the setting rows' dicts into it and test_ws_raw_access counts the module's own raw calls (7.381.00's landing)"
     }
   ]
 }

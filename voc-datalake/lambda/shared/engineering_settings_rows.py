@@ -17,7 +17,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from shared.agents_store import transact_entries
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, engineering_settings_pk, ws_table
 
 __all__ = ['read_setting', 'setting_key', 'transact_setting']
@@ -57,8 +56,15 @@ def transact_setting(table: Any, entries: Sequence[Mapping[str, Any]], *, which:
     """One ``TransactWriteItems`` of a setting's ``entries`` (each ``{action: body}``, no ``TableName``): through the
     table's client without a workspace (the request sent before), through the workspace's view in one, with the
     partition's registry row (``registry_entry``)."""
-    registry = [registry_entry(which, workspace, at)] if workspace is not None else []
-    transact_entries(table, [dict(entry) for entry in (*entries, *registry)], workspace=workspace)
+    # jscpd:ignore-start — the same two sends as shared/agents_store.py `_transact`, kept here so this function
+    # writes itself: py_stored_attrs follows a setting's dicts only into a function that writes, and
+    # lambda/shared/test/test_ws_raw_access.py counts this module's own raw calls.
+    if workspace is not None:
+        ws_table(workspace, table).transact_write_items([*entries, registry_entry(which, workspace, at)])
+        return
+    table.meta.client.transact_write_items(TransactItems=[
+        {action: {'TableName': table.name, **body} for action, body in entry.items()} for entry in entries])
+    # jscpd:ignore-end of the accepted pair
 
 
 def read_setting(table: Any, which: str, sort_key: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
