@@ -58,6 +58,8 @@ describe('a matrix draws a grid where the form is wide enough', () => {
 
     expect([...(head?.children ?? [])].map((cell) => cell.textContent)).toStrictEqual(['', ...SCALE.map((c) => c.label.en)])
     expect(head?.getAttribute('aria-hidden')).toBe('true')
+    // (a long column label breaks at a syllable, never mid-word: "improvemen / t" was seen live at 1200 px)
+    expect([...(head?.children ?? [])].slice(1).map((cell) => (cell instanceof HTMLElement ? cell.style.hyphens : ''))).toStrictEqual(SCALE.map(() => 'auto'))
     expect(rowGroups(container).map((group) => [group.getAttribute('role'), rowName(container, group), group.getAttribute('aria-required')]))
       .toStrictEqual([['radiogroup', 'Introduction', 'true'], ['radiogroup', 'Hands-on lab', 'true'], ['radiogroup', 'Wrap-up', 'true']])
   })

@@ -2678,7 +2678,10 @@
       header.setAttribute('aria-hidden', 'true');
       header.appendChild(el('span', ''));
       columns.forEach(function(column) {
-        header.appendChild(self.setText(el('span', self.textCss(14, 20) + 'text-align:center;font-weight:600;'),
+        // (a long label in a narrow column breaks at a syllable in the form's language, never mid-word: hyphens:auto
+        // reads the root's `lang`, and comes after textCss's reset to `manual`)
+        header.appendChild(self.setText(el('span', self.textCss(14, 20) + 'text-align:center;font-weight:600;' +
+          'hyphens:auto;-webkit-hyphens:auto;'),
           column.label, column.code));
       });
       wrap.appendChild(header);
