@@ -28,6 +28,7 @@ import { apiStackDependencyProps, indexedTableFactory } from '../test-support/ap
 import {
   allowedActions, MIGRATION_FREEZE_READ_CONDITION, roleStatements, type NormalizedStatement,
 } from '../test-support/iam-statements';
+import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { stateMachineDefinition, synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { applyAppAspects } from '../utils/app-aspects';
 import { EMBEDDING_MODEL_ID } from '../utils/model-allowlist';
@@ -229,7 +230,8 @@ describe('memory workers (VocProcessingStack)', () => {
     }));
   });
 
-  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only. */
+  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only, and the put
+   *  of its scheduled run's row in voc-aggregates (3h-M1 item 6, shared/scheduled_runs.py). */
   function expectFreezeReadOnly(rolePrefix: string): void {
     const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
     const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
@@ -240,7 +242,10 @@ describe('memory workers (VocProcessingStack)', () => {
       .filter((policy) => policy.Roles.some((role) => role.Ref === roleId))
       .flatMap((policy) => policy.PolicyDocument.Statement)
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
-    expect(freezeReads).toStrictEqual([{ Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION }]);
+    expect(freezeReads).toStrictEqual([
+      { Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION },
+      { Action: 'dynamodb:PutItem', Condition: SCHEDULED_RUN_RECORD_CONDITION },
+    ]);
     // ... and the function names the table it reads it from.
     const env = functionProps(template, rolePrefix.replace(/Role$/, '')).Environment.Variables;
     expect(JSON.stringify(env.WORKSPACES_TABLE)).toContain('Workspaces');

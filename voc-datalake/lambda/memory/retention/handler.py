@@ -32,6 +32,7 @@ from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.scheduled_runs import recorded_run
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.workspace_listing import active_workspaces
@@ -39,6 +40,8 @@ from shared.ws_repo import WorkspaceScope, partition_scope
 
 SWEPT_STATUSES: Final = (policy.STATUS_ACTIVE, policy.STATUS_PROPOSED, policy.STATUS_CONFLICT)
 SAFETY_MARGIN_MS: Final = 15_000
+# voc-aggregates: the sweep's run row only (shared/scheduled_runs.py).
+AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
 DECISION_ATTRIBUTES: Final = (
     'pk', 'sk', 'memory_id', 'scope', 'status', 'retention', 'expires_at',
     'created_at', 'last_reinforced_at', 'last_used_at',
@@ -135,11 +138,12 @@ def _deployment_frozen(workspaces_name: str) -> bool:
     ``workspaces_name``); without the table nothing can tell, so it raises."""
     if not workspaces_name:
         raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
-    return deployment_frozen(_workspaces_table(workspaces_name))
+    return deployment_frozen(_table(workspaces_name))
 
 
-def _workspaces_table(name: str) -> Any:
-    """voc-workspaces (the control plane, not a data-path table): its listing and the migration's freeze row."""
+def _table(name: str) -> Any:
+    """A table that is not a data-path one, by its name: voc-workspaces (the control plane: its listing and the
+    migration's freeze row) and voc-aggregates (the sweep's run row only, shared/scheduled_runs.py)."""
     return get_dynamodb_resource().Table(name)
 
 
@@ -155,10 +159,15 @@ def lambda_handler(_event: dict, context: Any) -> dict:
     workspaces_name = os.environ.get('WORKSPACES_TABLE', '')
 
     def workspaces() -> list[WorkspaceScope]:
-        return active_workspaces(_workspaces_table(workspaces_name)) if workspaces_name else []
+        return active_workspaces(_table(workspaces_name)) if workspaces_name else []
 
-    result = sweep(table, datetime.now(UTC), context.get_remaining_time_in_millis, workspaces=workspaces,
-                   frozen=lambda: _deployment_frozen(workspaces_name))
+    now = datetime.now(UTC)
+    # The sweep is recorded in voc-aggregates before it reads the freeze, and ended after it, whatever happened
+    # (shared/scheduled_runs.py): so the migration sees a sweep already under way when its freeze lands. Without
+    # ``AGGREGATES_TABLE`` the sweep fails before it reads a memory.
+    with recorded_run(_table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None, 'memory_retention', context, now):
+        result = sweep(table, now, context.get_remaining_time_in_millis, workspaces=workspaces,
+                       frozen=lambda: _deployment_frozen(workspaces_name))
     total = result['expired'] + result['decayed']
     if total:
         metrics.add_metric(name='MemoriesArchived', unit=MetricUnit.Count, value=total)

@@ -41,6 +41,9 @@
         ],
         "Conversations": [
           "dynamodb:Query"
+        ],
+        "Aggregates": [
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -52,6 +55,9 @@
           "dynamodb:PutItem",
           "dynamodb:Query",
           "dynamodb:UpdateItem"
+        ],
+        "Aggregates": [
+          "dynamodb:PutItem"
         ]
       }
     },
@@ -119,6 +125,7 @@
         ],
         "Aggregates": [
           "dynamodb:GetItem",
+          "dynamodb:PutItem",
           "dynamodb:Query"
         ]
       }

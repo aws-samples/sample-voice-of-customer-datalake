@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -705,8 +705,11 @@ class TestLambdaHandler:
             function_name='voc-agent-heartbeat', memory_limit_in_mb=256, aws_request_id='hb-req-1',
             invoked_function_arn='arn:aws:lambda:us-east-1:123456789012:function:voc-agent-heartbeat',
             get_remaining_time_in_millis=lambda: 60_000)
-        with patch.object(hb, 'run_heartbeat', return_value=EMPTY) as run:
+        with patch.object(hb, 'run_heartbeat', return_value=EMPTY) as run, \
+                patch.object(hb, 'recorded_run', return_value=nullcontext()) as recorded:
             assert hb.lambda_handler({'source': 'aws.events'}, context) == EMPTY
         run.assert_called_once_with(context)
+        # The tick is recorded for the migration around it (test_heartbeat_recorded.py runs the real record).
+        assert recorded.call_args.args[1:3] == ('agent_heartbeat', context)
         assert hb.logger.get_current_keys()['function_request_id'] == 'hb-req-1'
         assert '"ColdStart":[1.0]' in capsys.readouterr().out.replace(' ', '')

@@ -159,6 +159,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # each applied M2 step's record (scripts/workspaces/migrate_copy.py ``record_run``, 7.334.00): who ran it, with which
     # release, and what it did; the deployment's, kept, outside every workspace's export
     *_forms(_AGG, KEPT, 'migration_runs', 'MIGRATION#runs'),
+    # the scheduled jobs' run rows (shared/scheduled_runs.py, 7.405.00): the migration's reading of the runs under
+    # way, a job and its times, no person's data; they expire (ttl)
+    *_forms(_AGG, KEPT, 'migration_job_runs', 'MIGRATION#job_runs'),
     *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),

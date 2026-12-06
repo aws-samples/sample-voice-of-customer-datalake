@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.405.00] - 2026-12-06
+
+3h-M1 item 6, part 1: six scheduled jobs record their runs, so the migration can see one already under way when its
+freeze lands. M3's skips make a job leave the deployment's branch while the freeze is set, and M1 counts a schedule
+that skips as quiet; a run that read "not frozen" just before the freeze was set wrote no row saying so. Now the memory
+scanner and memory retention, the brief dispatch, the agents' heartbeat and the cost and adoption rollups each write a
+running row before they read the freeze and end it after. M1 still refuses on `scheduled_job_runs` (declared) until
+the retention window and the Radar scan record too and M1 reads the rows (the next slices).
+
+### Added
+
+- **`lambda/shared/scheduled_runs.py`:** `deployment_run` (a context manager: the row put, the run, the row put again
+  as ended, whatever happened), `recorded_run` (one Lambda invocation's: its request id, and its deadline as
+  `ends_by`), and `live_runs` (each job's rows not ended and not past `ends_by`, from a strongly consistent Query in
+  bounded pages, for M1's reader). The row: voc-aggregates `MIGRATION#job_runs` / `{job}#{request id}#{random}`,
+  beside the migration's lock and its runs' record (an asynchronous retry reuses a request id: the random part keeps
+  two overlapping invocations two rows), with `job`, `started_at`, `ends_by`, then `ended_at`, and a `ttl` (an hour
+  after the end; a day after `ends_by` for a row a dead run left live, which stops counting at `ends_by`). Not
+  voc-workspaces: its TTL is for invites and the notice guard only (the owner's rule), and the jobs keep to reading
+  its freeze row. A failed first put fails the run (never one unseen), as does a job with no `AGGREGATES_TABLE`; a
+  failed end is logged and the run's outcome stands. `RECORDED_JOBS` names each job with its schedule: the six that
+  record now, and the retention window and the Radar scan, listed ahead of their slice.
+- **`lib/utils/scheduled-run-grant.ts` `grantScheduledRunRecord`:** one PutItem on that partition of voc-aggregates,
+  held to a run row's fields and no returned value; it adds no read and no delete (the rows expire).
+
+### Changed
+
+- The six jobs' entry points (`briefing/handler.py`, `memory/scanner/handler.py`, `memory/retention/handler.py`,
+  `agents/heartbeat/handler.py`, `jobs/cost_rollup/handler.py`, `jobs/adoption_rollup/handler.py`) wrap their
+  scheduled run in `recorded_run`, the freeze read inside it (a rollup's manual backfill records too: it is the
+  deployment's branch as well); the scanner's direct enqueue and the brief's builds from the queue record nothing.
+- Their six roles hold the grant; the memory scanner and memory retention are told `AGGREGATES_TABLE` (for the run
+  row only), and lib/stacks/memory-agents-dynamodb-grants.json names their put, and the heartbeat's.
+- `scripts/workspaces/migration_families.py` places the run rows as kept rows of the deployment's in voc-aggregates
+  (`migration_job_runs`, no person's data), so M1 never refuses them as unplaced.
+- docs/multi-workspace.md's quiescence paragraph says how a run is recorded and what is left.
+
+### Tests
+
+- New: `lambda/shared/test/test_scheduled_runs.py` (the row's life, its end on an error, a failed put and end, the live
+  count, the grant's fields and partition in step with the Python, each job a schedule M1 names, M1's placement);
+  `lambda/briefing/test/test_dispatch_recorded.py` (the row written before the freeze is read);
+  `lambda/agents/heartbeat/test/test_heartbeat_recorded.py`, `lambda/memory/test/test_workers_recorded.py`,
+  `lambda/jobs/test/test_rollups_recorded.py` (each job: its row live during its run and ended after, on an error
+  too, and no table, no run); `lib/stacks/scheduled-run-records.test.ts` (each of the six roles' one put of the runs'
+  partition, on voc-aggregates, and no write of voc-workspaces; the grant's partition in step with the Python's). Each
+  was red before the change. `lambda/shared/test/scheduled_run_support.py` holds their moto table and context.
+- Changed, each because the job now records: the freeze-row statements `memory-agents-stack.test.ts` pins for the
+  scanner, retention and the heartbeat (now with the run row's put), and the roles' voc-aggregates statements in
+  `cost-rollup-worker.test.ts` and `adoption-rollup-worker.test.ts`; `processing-stack-retention.test.ts`'s count of
+  no-returned-value conditions leaves the run rows' out; the heartbeat's entry-point test
+  (`test_heartbeat_handler_mutation.py`) stands the recorder in.
+
+### Tenet check
+
+- **Advances tenet 1** (data first: nothing is lost): the migration can wait for a run that is still writing the
+  deployment's rows before it moves them. **D4** (full audit and lineage): each scheduled run of the deployment's
+  branch leaves a record of when it ran. **D8** holds: the rows are the deployment's operational rows, never a
+  workspace's; each job's role can write only them, and none writes the control plane. **What it is not:** M1 does
+  not read them yet, so it still refuses on `scheduled_job_runs`; no job's behaviour changes but the two puts.
+
 ## [7.404.00] - 2026-12-06
 
 3h-M1 item 5, `scheduled_ingestor_runs`: a deployment-wide scheduled ingestor run records itself, so the migration's

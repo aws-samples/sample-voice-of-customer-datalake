@@ -10,6 +10,7 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { MIGRATION_FREEZE_READ_CONDITION } from '../test-support/iam-statements';
+import { SCHEDULED_RUN_RECORD_CONDITION } from '../test-support/scheduled-run-statements';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import {
   findWorkerFunction, FunctionPropertiesSchema, pinnedStatements, RetryConfigSchema, ScheduleSchema,
@@ -77,6 +78,8 @@ describe('the voc-adoption-rollup job', () => {
         condition: projected(['AGENTS'], ['pk', 'sk', 'gsi1pk', 'gsi1sk']) },
       { sid: 'QueryAgentRuns', actions: ['dynamodb:Query'], target: 'Agents',
         condition: projected(['AGENT#*'], ['pk', 'sk', 'started_at']) },
+      // Its run's row (3h-M1 item 6, shared/scheduled_runs.py): a run row's put only.
+      { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates', condition: SCHEDULED_RUN_RECORD_CONDITION },
       { sid: undefined, actions: ['dynamodb:PutItem'], target: 'Aggregates',
         condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ADOPTION_PARTITIONS } } },
       { sid: 'CountAssistantConversations', actions: ['dynamodb:Query'], target: 'Conversations/gsi1-by-kind-updated-at',

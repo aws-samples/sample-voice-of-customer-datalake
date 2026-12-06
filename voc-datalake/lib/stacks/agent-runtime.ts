@@ -45,6 +45,7 @@ import {
   MEMORY_API_FUNCTION_BASE_NAME, METRICS_API_FUNCTION_BASE_NAME, PROJECTS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
@@ -315,7 +316,10 @@ export class AgentRuntime extends Construct {
     kmsKey.grantEncryptDecrypt(role);
     stateMachine.grantStartExecution(role);
     // The tick wakes nobody while the migration's freeze is set (heartbeat `run_heartbeat`): that one row, its keys.
+    // The tick is recorded first and ended after (heartbeat `lambda_handler`, shared/scheduled_runs.py): a run row's
+    // put in voc-aggregates.
     grantMigrationFreezeRead(role, this.props.workspacesTable);
+    grantScheduledRunRecord(role, aggregatesTable);
     // The engineering agents' runs (7.47.00), only with -c engineeringAgents=true (agent-heartbeat-engineering.ts).
     const engineering = grantHeartbeatEngineering(this, role, {
       uniqueName, engineeringTable: this.props.engineeringTable, userPool: this.props.userPool,

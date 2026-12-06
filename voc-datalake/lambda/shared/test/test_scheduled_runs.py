@@ -1,0 +1,272 @@
+"""``shared/scheduled_runs.py``: 3h-M1 item 6, a scheduled job's run of the deployment's branch, recorded (docs/
+multi-workspace.md, "Quiescence" and "The scheduled jobs"): a row in voc-aggregates, beside the migration's own, from
+before the job reads the freeze to its end, then written again as ended, so the migration sees every run under way;
+``live_runs`` counts the rows not ended and not past their ``ends_by``, by job."""
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+from botocore.exceptions import ClientError
+from moto import mock_aws
+
+from shared import scheduled_runs as runs
+from shared.test.migrate_scripts import loaded_script
+from shared.test.moto_tables import create_pk_sk_table
+from shared.test.repo_paths import repo_root
+
+NOW = datetime(2026, 12, 6, 14, 0, tzinfo=UTC)
+LATER = NOW + timedelta(minutes=15)
+ENDED = NOW + timedelta(minutes=2)
+
+
+@pytest.fixture
+def table():
+    with mock_aws():
+        yield create_pk_sk_table('voc-aggregates')
+
+
+def _rows(table) -> list[dict]:
+    return table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': runs.RUNS_PARTITION},
+                       ConsistentRead=True)['Items']
+
+
+def _run(table, job: str = 'memory_scanner', run_id: str = 'req-1', nonce: str = 'n1'):
+    return runs.deployment_run(table, job, run_id, now=NOW, ends_by=LATER, clock=lambda: ENDED, nonce=lambda: nonce)
+
+
+def test_the_runs_are_a_partition_of_the_deployments_never_a_workspaces():
+    assert runs.RUNS_PARTITION == 'MIGRATION#job_runs'
+    assert not runs.RUNS_PARTITION.startswith('WS#')
+
+
+def test_a_run_is_recorded_live_while_it_runs(table):
+    with _run(table):
+        seen = _rows(table)
+
+    assert [(row['sk'], row['job'], row['started_at'], row['ends_by'], 'ended_at' in row) for row in seen] == [
+        ('memory_scanner#req-1#n1', 'memory_scanner', NOW.isoformat(), LATER.isoformat(), False)]
+
+
+def test_two_invocations_with_one_request_id_are_two_rows_and_one_end_leaves_the_other_live(table):
+    """An asynchronous retry reuses the Lambda request id: the random part keeps the two runs apart."""
+    with _run(table, 'briefing_dispatch', 'req-same', 'n1'):
+        with _run(table, 'briefing_dispatch', 'req-same', 'n2'):
+            pass
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert counted == {'briefing_dispatch': 1}
+
+
+def test_the_random_part_differs_between_runs():
+    table = MagicMock()
+    for _ in range(2):
+        with runs.deployment_run(table, 'memory_scanner', 'req-r', now=NOW, ends_by=LATER):
+            pass
+    keys = {call.kwargs['Item']['sk'] for call in table.put_item.call_args_list}
+
+    assert len(keys) == 2
+
+
+def test_a_live_row_expires_a_day_after_its_end_time(table):
+    with _run(table):
+        row = _rows(table)[0]
+
+    assert int(row['ttl']) == int(LATER.timestamp()) + runs.TTL_MARGIN_SECONDS
+
+
+def test_the_row_is_ended_when_the_run_ends(table):
+    with _run(table):
+        pass
+
+    assert [(row['ended_at'], int(row['ttl'])) for row in _rows(table)] == [
+        (ENDED.isoformat(), int(ENDED.timestamp()) + runs.ENDED_TTL_SECONDS)]
+
+
+def test_the_row_is_ended_when_the_run_raises(table):
+    with pytest.raises(ValueError, match='the run'), _run(table, 'agent_heartbeat', 'req-2'):
+        raise ValueError('the run failed')
+
+    assert [row['ended_at'] for row in _rows(table)] == [ENDED.isoformat()]
+
+
+def test_a_failed_first_put_raises_and_the_run_never_starts():
+    """Never a run of the deployment's branch the migration cannot see: the job fails and is retried."""
+    table = MagicMock()
+    table.put_item.side_effect = ClientError({'Error': {'Code': 'AccessDeniedException'}}, 'PutItem')
+    started: list[bool] = []
+
+    with pytest.raises(ClientError), _run(table, 'agent_heartbeat', 'req-3'):
+        started.append(True)
+
+    assert started == []
+
+
+def _failing_end() -> MagicMock:
+    table = MagicMock()
+    table.put_item.side_effect = [None, ClientError({'Error': {'Code': 'ThrottlingException'}}, 'PutItem')]
+    return table
+
+
+def test_a_failed_end_leaves_the_runs_outcome_standing():
+    """The row then counts until its ``ends_by``: the run's result is never lost to its record."""
+    table = _failing_end()
+
+    with _run(table, 'cost_rollup', 'req-4'):
+        result = 'done'
+
+    assert (result, table.put_item.call_count) == ('done', 2)
+
+
+def test_a_failed_end_never_hides_the_runs_own_error():
+    with pytest.raises(ValueError, match='its own'), _run(_failing_end(), 'cost_rollup', 'req-5'):
+        raise ValueError('its own error')
+
+
+def test_two_runs_of_one_job_are_two_rows(table):
+    with _run(table, 'briefing_dispatch', 'req-a'), _run(table, 'briefing_dispatch', 'req-b'):
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert counted == {'briefing_dispatch': 2}
+
+
+def test_live_runs_counts_each_job_s_live_rows(table):
+    with _run(table, 'memory_scanner', 'req-1'), _run(table, 'agent_heartbeat', 'req-2'):
+        counted = runs.live_runs(table, NOW, max_rows=50)
+
+    assert counted == {'memory_scanner': 1, 'agent_heartbeat': 1}
+
+
+def test_an_ended_run_no_longer_counts(table):
+    with _run(table):
+        pass
+
+    assert runs.live_runs(table, NOW, max_rows=50) == {}
+
+
+def test_a_row_past_its_ends_by_no_longer_counts(table):
+    """A run that died with its row live stops counting at its function's timeout."""
+    table.put_item(Item={'pk': runs.RUNS_PARTITION, 'sk': 'agent_heartbeat#dead', 'job': 'agent_heartbeat',
+                         'started_at': (NOW - timedelta(hours=1)).isoformat(),
+                         'ends_by': (NOW - timedelta(minutes=1)).isoformat()})
+
+    assert runs.live_runs(table, NOW, max_rows=50) == {}
+
+
+def test_nothing_running_counts_nothing(table):
+    assert runs.live_runs(table, NOW, max_rows=50) == {}
+
+
+def test_live_runs_reads_strongly_consistent():
+    table = MagicMock()
+    table.query.return_value = {'Items': []}
+    runs.live_runs(table, NOW, max_rows=3)
+
+    assert table.query.call_args.kwargs['ConsistentRead'] is True
+
+
+def test_more_rows_than_the_cap_refuse_the_count_never_a_partial_one(table):
+    for number in range(4):
+        with _run(table, 'agent_heartbeat', f'req-{number}', f'n{number}'):
+            pass
+
+    with pytest.raises(runs.RowsExceeded, match='more than 3 rows'):
+        runs.live_runs(table, NOW, max_rows=3)
+
+
+def test_a_job_name_is_one_of_the_known_jobs():
+    """The jobs that record (each with its schedule, M1's list): a typo never makes a row nobody counts by name."""
+    table = MagicMock()
+    with pytest.raises(ValueError, match='not a recorded job'), _run(table, 'memory-scaner', 'req-6'):
+        pass
+
+    assert table.put_item.call_count == 0
+
+
+def test_an_invocation_is_its_request_id_and_its_deadline():
+    context = SimpleNamespace(aws_request_id='req-8', get_remaining_time_in_millis=lambda: 90_000)
+
+    assert runs.invocation_window(context, NOW) == ('req-8', NOW + timedelta(seconds=90))
+
+
+def test_a_recorded_run_is_the_invocations(table):
+    context = SimpleNamespace(aws_request_id='req-9', get_remaining_time_in_millis=lambda: 60_000)
+
+    with runs.recorded_run(table, 'briefing_dispatch', context, NOW):
+        row = _rows(table)[0]
+
+    assert (str(row['sk']).rsplit('#', 1)[0], row['ends_by']) == (
+        'briefing_dispatch#req-9', (NOW + timedelta(minutes=1)).isoformat())
+
+
+def test_without_the_table_the_run_refuses_before_it_starts():
+    """No ``AGGREGATES_TABLE``: the job fails before its freeze read, so no run of it goes unseen."""
+    context = SimpleNamespace(aws_request_id='req-10', get_remaining_time_in_millis=lambda: 60_000)
+    started: list[bool] = []
+
+    with pytest.raises(RuntimeError, match='AGGREGATES_TABLE'), runs.recorded_run(None, 'briefing_dispatch', context,
+                                                                                   NOW):
+        started.append(True)
+
+    assert started == []
+
+
+GRANT_MODULE = repo_root() / 'lib' / 'utils' / 'scheduled-run-grant.ts'
+
+
+def _grant_list(name: str) -> list[str]:
+    listed = re.search(rf"{name} = \[([^\]]*)\]", GRANT_MODULE.read_text('utf-8'))
+    assert listed is not None
+    return re.findall(r"'([^']+)'", listed.group(1))
+
+
+def test_every_put_writes_only_the_fields_its_grant_allows():
+    """LOCKSTEP with lib/utils/scheduled-run-grant.ts ``SCHEDULED_RUN_ATTRIBUTES`` and ``SCHEDULED_RUNS_PARTITION``:
+    IAM refuses a put of any other field."""
+    table = MagicMock()
+    with _run(table):
+        pass
+    written = {name for call in table.put_item.call_args_list for name in call.kwargs['Item']}
+    grants = GRANT_MODULE.read_text('utf-8')
+
+    assert sorted(written) == sorted(_grant_list('SCHEDULED_RUN_ATTRIBUTES'))
+    assert f"SCHEDULED_RUNS_PARTITION = '{runs.RUNS_PARTITION}'" in grants
+
+
+def test_each_recorded_job_is_a_schedule_m1_names_as_skipping_or_the_retention_window():
+    """migration_quiet.py ``SCHEDULE_SKIPS`` (LOCKSTEP): the retention window is deferred, not skipped (its run waits
+    for quiescence), so it is the one recorded job that is no skip."""
+    path = repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py'
+    skipping: set[str] = set()
+    for quiet in loaded_script('migration_quiet', path, ('migration_quiet',)):
+        skipping = set(quiet.SCHEDULE_SKIPS)
+
+    assert set(runs.RECORDED_JOBS.values()) - skipping == {'RetentionWorkerRetentionSchedule'}
+
+
+def test_m1_places_the_run_rows_as_kept_rows_of_the_deployment():
+    """scripts/workspaces/migration_families.py: a row M1 counts in voc-aggregates is never unplaced, the run rows sit
+    with the migration's own (its lock, its runs' record), and they hold no person's data."""
+    path = repo_root() / 'scripts' / 'workspaces' / 'migration_families.py'
+    placed = None
+    for families in loaded_script('migration_families', path, ('migration_families',)):
+        form = families.classify('voc-aggregates', runs.RUNS_PARTITION, 'briefing_dispatch#req-1#n1', {})
+        placed = (form.family, form.kind, form.personal), families.KEPT
+
+    assert placed == (('migration_job_runs', 'kept', False), 'kept')
+
+
+def test_the_known_jobs_name_their_schedules():
+    assert runs.RECORDED_JOBS == {
+        'memory_scanner': 'MemoryWorkersMemoryScannerSchedule',
+        'memory_retention': 'MemoryWorkersMemoryRetentionSchedule',
+        'briefing_dispatch': 'BriefingWorkerDispatchSchedule',
+        'agent_heartbeat': 'AgentRuntimeAgentHeartbeatSchedule',
+        'cost_rollup': 'CostRollupWorkerCostRollupSchedule',
+        'adoption_rollup': 'AdoptionRollupWorkerAdoptionRollupSchedule',
+        'retention_window': 'RetentionWorkerRetentionSchedule',
+        'radar_scan': 'RadarScanWorkerRadarScanSchedule',
+    }

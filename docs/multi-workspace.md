@@ -2877,8 +2877,23 @@ a day's `ttl`; not a `SOURCE_RUN#` row, which is a manual run's), and moves it a
 hands off ends its own as `handed_off`). A run that cannot record itself is skipped, and the next tick runs it. M1
 counts a `running` row started within 30 minutes, twice Lambda's cap, so a run its timeout killed ages out. **One it
 cannot read, declared and refusing:** a scheduled job already running (the retention window among them) writes no
-row, which is safe only while every schedule that is on refuses. It needs its writer to record it first. The
-deployment has no export or import-job lock to read;
+row, which is safe only while every schedule that is on refuses. It needs its writer to record it first.
+**The scheduled jobs' runs, recorded (since 7.405.00, `lambda/shared/scheduled_runs.py`):** a job writes a row in
+voc-aggregates, `MIGRATION#job_runs` / `{job}#{request id}#{random}`, beside the migration's lock and its runs' record
+(the random part keeps apart two invocations an asynchronous retry gave one request id; its job, its start and
+`ends_by`, when it can no longer be running: the invocation's deadline), **before it reads the freeze**, and writes it
+again as ended (`ended_at`) after its run, whatever happened; `ttl` lets DynamoDB remove a row later (an hour after its
+end; a day after `ends_by` for a row a dead run left live, which stops counting at `ends_by`). voc-aggregates, not
+voc-workspaces: the control plane keeps TTL for invites and the notice guard only (the owner's rule), and the jobs write
+nothing there. So every run that read "not frozen" is already visible when the freeze is set, and a live row (not ended,
+`ends_by` ahead) is a run under way. A failed first put fails the run (never one unseen), as does a job with no
+`AGGREGATES_TABLE`; a failed end is logged and the row counts until `ends_by`. Each role gains one PutItem on that
+partition, a run row's fields only (`lib/utils/scheduled-run-grant.ts`): the grant adds no read and no delete. Every
+invocation of the six records, a rollup's manual backfill too (it is the deployment's branch as well). Recording since
+7.405.00: the memory scanner and memory retention, the brief dispatch, the agents' heartbeat, the cost and adoption
+rollups; the retention window and the Radar scan next (their slice), then M1's reader of the live rows (a kind of work,
+so `--wait` samples it), which takes `scheduled_job_runs` out of the declared refusals. The deployment has no export or
+import-job lock to read;
 a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**

@@ -29761,6 +29761,228 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.405.00",
+      "aliases": [
+        "7.405.0"
+      ],
+      "title": "3h-M1 item 6, part 1: six scheduled jobs record their runs, so the migration can see one already under way when its freeze lands.",
+      "source": {
+        "changelog": "7.405.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_run_is_recorded_live_while_it_runs",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_the_row_is_ended_when_the_run_raises",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_failed_first_put_raises_and_the_run_never_starts",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_an_ended_run_no_longer_counts",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_row_past_its_ends_by_no_longer_counts",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_every_put_writes_only_the_fields_its_grant_allows",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "051b060d41340b77d7a025d0b464e30d086b0a7ccf9ea7152eef5606912fb731",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_m1_places_the_run_rows_as_kept_rows_of_the_deployment",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "981b3a1a8fd0396151f6d9589fdde1b322956c5f9c9042ef94b45064b9dc7767",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_m1_places_the_run_rows_as_kept_control_rows"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_the_row_is_written_before_the_freeze_is_read",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68b210ed24d4efa6ba4378bcce23f99312030d41d32144b55ac22744261afe73",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/briefing/test/test_dispatch_recorded.py::test_a_failing_tick_ends_its_row_and_fails",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68b210ed24d4efa6ba4378bcce23f99312030d41d32144b55ac22744261afe73",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_recorded.py::test_the_tick_is_recorded_live_while_it_runs",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8becc10aae308bf2955c5bf177553b35dfd37f51067cc85646041140a709c6d1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_scan_is_recorded_live_while_it_runs_and_ended_after",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c33b03106c81514ec82f6db0c8b4092a01124ddb9bbbf3c341cb20e7de7fce1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_workers_recorded.py::test_the_sweep_is_recorded_live_while_it_runs_and_ended_after",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c33b03106c81514ec82f6db0c8b4092a01124ddb9bbbf3c341cb20e7de7fce1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/test/test_rollups_recorded.py::test_a_cost_rollup_is_recorded_live_while_it_rolls_up_and_ended_after",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9ea074d8eca5e96bc359795161f4836e937eb61d3e2c1f83ac93a2c3d765a0a4",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup_recorded.py::test_the_run_is_recorded_live_while_it_rolls_up_and_ended_after"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/test/test_rollups_recorded.py::test_an_adoption_rollup_is_recorded_live_while_it_rolls_up_and_ended_after",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9ea074d8eca5e96bc359795161f4836e937eb61d3e2c1f83ac93a2c3d765a0a4",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lambda/jobs/adoption_rollup/test/test_adoption_rollup_recorded.py::test_the_run_is_recorded_live_while_it_rolls_up_and_ended_after"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/scheduled-run-records.test.ts",
+          "name": "VocProcessingStack: the scheduled jobs record their deployment runs > names the partition the Python helper writes (LOCKSTEP with scheduled_runs.py RUNS_PARTITION)",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7d8d0f9bfeb6db2d2852f4ae87625a7d84fa99d2417b4aa57c08002d2e8865af",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lib/utils/scheduled-run-grant.test.ts::a scheduled job records its deployment run > holds it to the runs partition alone and a run row's fields, never a workspace's or the freeze row"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/scheduled-run-records.test.ts",
+          "name": "VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row in voc-aggregates, and writes nothing of voc-workspaces",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf4415365da12d74d353fca43257c51a22fadceb46612d126557886d0a16285f",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lib/stacks/scheduled-run-records.test.ts::VocProcessingStack: the scheduled jobs record their deployment runs > memory_scanner puts its run row, and writes nothing else of voc-workspaces"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/scheduled-run-records.test.ts",
+          "name": "VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row in voc-aggregates, and writes nothing of voc-workspaces",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf4415365da12d74d353fca43257c51a22fadceb46612d126557886d0a16285f",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lib/stacks/scheduled-run-records.test.ts::VocProcessingStack: the scheduled jobs record their deployment runs > cost_rollup puts its run row, and writes nothing else of voc-workspaces"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_two_invocations_with_one_request_id_are_two_rows_and_one_end_leaves_the_other_live",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ccca382da4e9253082459f8c4fb039b191e08b56144c735c15310bb9b0be6f0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Six scheduled jobs write a row of their own run for the migration to read; no screen or route a person uses changes (each job's work is as before), so the unit and stack tests of the record, the jobs' entry points and their grants are its whole behaviour.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -34,6 +34,7 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createDailyJob } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -87,7 +88,9 @@ function grantRollupReads(role: iam.Role, props: AdoptionRollupWorkerProps): voi
   role.addToPolicy(projectedQuery('QueryWorkspaceListing', workspacesTable.tableArn, [WORKSPACE_LISTING_PK],
     ['pk', 'sk', 'workspace_id', 'status']));
   // The deployment's scope is left while the migration's freeze is set (handler.py `handle_event`): that one row.
+  // The run is recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, workspacesTable);
+  grantScheduledRunRecord(role, props.aggregatesTable);
   role.addToPolicy(projectedQuery('QueryProjects', projectsTable.tableArn, PROJECT_QUERY_PARTITIONS,
     PROJECT_QUERY_ATTRIBUTES));
   role.addToPolicy(new iam.PolicyStatement({

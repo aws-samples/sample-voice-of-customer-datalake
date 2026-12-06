@@ -58,6 +58,7 @@ from shared.migration_freeze import deployment_frozen
 from shared.platform_workspaces import LISTING_PK
 from shared.project_keys import project_pk
 from shared.project_walk import StuckQuery, query_page, registry_page
+from shared.scheduled_runs import recorded_run
 from shared.timestamps import now_iso
 from shared.workspace_ids import ACTIVE, is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
@@ -290,7 +291,11 @@ def _tables() -> dict[str, Any]:
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
     tables = _tables()
-    return handle_event(event or {}, Rollup(
+    rollup = Rollup(
         aggregates=tables['AGGREGATES_TABLE'], projects=tables['PROJECTS_TABLE'],
         workspaces=tables['WORKSPACES_TABLE'], conversations=tables['CONVERSATIONS_TABLE'],
-        agents=tables['AGENTS_TABLE'], remaining=lambda: context.get_remaining_time_in_millis() / 1000))
+        agents=tables['AGENTS_TABLE'], remaining=lambda: context.get_remaining_time_in_millis() / 1000)
+    # The run is recorded in voc-aggregates before ``handle_event`` reads the freeze, and ended after it, whatever
+    # happened (shared/scheduled_runs.py): so the migration sees a rollup already under way when its freeze lands.
+    with recorded_run(rollup.aggregates, 'adoption_rollup', context, datetime.now(UTC)):
+        return handle_event(event or {}, rollup)
