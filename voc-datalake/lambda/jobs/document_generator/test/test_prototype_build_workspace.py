@@ -313,3 +313,15 @@ def test_a_workspace_revisions_walkthrough_steps_are_its_bases_own(build):
     stored = world.s3.get_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, answer['document_id'], workspace=A))
     steps = [step['title'] for step in extract_steps(stored['Body'].read().decode())]
     assert steps == ['A tour step']
+
+
+def test_a_workspace_build_with_a_named_prfaq_reads_its_own_never_the_deployments(build):
+    """A named PR/FAQ under the same id in A's project and the deployment's project of A's id: the prompt holds A's
+    (red with the build's PR/FAQ read in the deployment's project)."""
+    world, _lookups, model = build
+    prfaq = _twins(world, 'prfaq', 'job_prfaq', 'named PR/FAQ')
+    _run(world, source_prfaq_id=prfaq)
+    prompt = model.call_args.kwargs['prompt']
+    assert ('A named PR/FAQ' in prompt, 'deployment named PR/FAQ' in prompt) == (True, False)
+
+

@@ -18,6 +18,7 @@ import pytest
 from moto_helpers import pk_sk_table
 from test_project_routes_workspace import BEA, ED, P_A, UNKNOWN, WS_A, WS_B
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
+from test_prototype_drafts_workspace import DraftWorld
 from test_prototype_routes_workspace import SCOPES, ProtoWorld, _doc, decisions, seam_world
 from test_prototype_routes_workspace import world as proto_world
 
@@ -42,18 +43,12 @@ DEPLOYMENT_ONLY_RESEARCH: Final = 'research_deployment_only'
 DEPLOYMENT_ONLY_VISUAL: Final = 'vis_deployment_only'
 
 
-class BuildWorld:
-    """The prototype routes' world, voc-jobs and the document generator's recorded invokes."""
+class BuildWorld(DraftWorld):
+    """The drafts' world (the prototype routes' world, voc-jobs and the document generator's recorded invokes),
+    called at the build route."""
 
-    def __init__(self, proto: ProtoWorld, jobs: Any, invoke: MagicMock) -> None:
-        self.proto, self.jobs, self.invoke = proto, jobs, invoke
-
-    def __call__(self, claims: dict, project_id: str, ws: str | None, body: dict) -> tuple[int, Any]:
+    def build(self, claims: dict, project_id: str, ws: str | None, body: dict) -> tuple[int, Any]:
         return self.proto('POST', PATH.format(project_id=project_id), claims, ws=ws, body=body)
-
-    def everything(self) -> tuple[Any, ...]:
-        jobs = sorted(self.jobs.scan(ConsistentRead=True)['Items'], key=lambda row: (row['pk'], row['sk']))
-        return (*self.proto.everything(), jobs)
 
 
 def _prd(world: ProtoWorld, scope: str, allocation: str = 'job_prd') -> None:
@@ -109,7 +104,7 @@ def test_the_build_route_has_its_isolation_case():
 def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_nothing_is_touched(world, outsider):
     claims, ws = OUTSIDERS[outsider]
     before = world.everything()
-    status, answer = world(claims, P_A, ws, {})
+    status, answer = world.build(claims, P_A, ws, {})
     assert (status, answer.get('error')) == (404, 'Workspace not found')
     assert world.everything() == before
     world.invoke.assert_not_called()
@@ -118,8 +113,8 @@ def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_nothing
 def test_another_workspaces_member_gets_a_missing_projects_404(world):
     """B's admin, in B, addressing A's project: the 404 of a project id that exists nowhere, nothing changed."""
     before = world.everything()
-    refused = world(BEA, P_A, WS_B, {})
-    assert refused == world(BEA, UNKNOWN, WS_B, {})
+    refused = world.build(BEA, P_A, WS_B, {})
+    assert refused == world.build(BEA, UNKNOWN, WS_B, {})
     assert refused[0] == 404
     assert world.everything() == before
     world.invoke.assert_not_called()
@@ -129,7 +124,7 @@ def _refused_before_any_job(world: BuildWorld, field: str, value: Any) -> None:
     """``field`` naming ``value``, an id A's project does not hold, is the 404 of an id of no document in this
     project, before any job row."""
     before = world.everything()
-    status, answer = world(ED, P_A, WS_A, {field: value, 'use_research': True})
+    status, answer = world.build(ED, P_A, WS_A, {field: value, 'use_research': True})
     assert status == 404, answer
     assert str(answer.get('error', '')).startswith(f'{field}: no such document')
     assert world.everything() == before
@@ -169,7 +164,7 @@ def test_a_visual_only_the_deployments_project_holds_is_refused_and_no_job_start
 def test_a_members_build_starts_in_their_workspace_on_their_sources(world):
     """A's editor builds from A's own PRD: the job row is A's (its partition) and its event names A, so the document
     generator runs it there."""
-    status, answer = world(ED, P_A, WS_A, {'source_prd_id': PRD_ID})
+    status, answer = world.build(ED, P_A, WS_A, {'source_prd_id': PRD_ID})
     assert status == 200, answer
     key = {'pk': project_pk(P_A, workspace=SCOPES['A'][1]), 'sk': 'JOB#' + str(answer.get('job_id'))}
     row = world.jobs.get_item(Key=key).get('Item', {})

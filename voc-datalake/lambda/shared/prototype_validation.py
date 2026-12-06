@@ -36,7 +36,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import forms_v2 as fv2
-from shared.aws import is_conditional_check_failure
+from shared.aws import consistent_item, is_conditional_check_failure
 from shared.batch_get import batch_get_all
 from shared.category_access import CategoryScope, admits_item
 from shared.dynamo_paging import iter_query
@@ -185,8 +185,8 @@ def revision_key(form_id: str, revision: int, *, workspace: WorkspaceScope | Non
 def read_pin_form(table: Any, form_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The pin form's row in ``workspace``'s forms partition (strongly consistent); 404 for no form, or one that is
     not a prototype's pin form."""
-    item = table.get_item(Key=form_key(form_id, workspace=workspace), ConsistentRead=True).get('Item')
-    if not item or item.get('form_type') != FORM_TYPE_PROTOTYPE_PIN:
+    item = consistent_item(table, form_key(form_id, workspace=workspace))
+    if item is None or item.get('form_type') != FORM_TYPE_PROTOTYPE_PIN:
         raise NotFoundError("This prototype has no feedback form: build a new version of it first")
     return item
 
