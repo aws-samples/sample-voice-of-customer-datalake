@@ -257,8 +257,7 @@
       "failed": "Speichern fehlgeschlagen: {{reason}}.",
       "failedGeneric": "Speichern fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
       "retry": "Erneut versuchen",
-      "placeholderRefused": "Speichern nicht möglich: Ein aktives Formular darf keinen Platzhalter {…} so anzeigen, wie er geschrieben ist. Korrigieren Sie die Texte unter Probleme oder speichern Sie es deaktiviert.",
-      "recallRefused": "Speichern nicht möglich: Ein Text fügt einen Wert ein, den er an dieser Stelle nicht zeigen kann. Korrigieren Sie ihn unter Probleme."
+      "placeholderRefused": "Speichern nicht möglich: Ein aktives Formular darf keinen Platzhalter {…} so anzeigen, wie er geschrieben ist. Korrigieren Sie die Texte unter Probleme oder speichern Sie es deaktiviert."
     },
     "published": "Live. Befragte sehen ab jetzt diese Version.",
     "firstSave": "Gespeichert. Dieses Formular ist aus: Sein Link zeigt „Feedback-Formular nicht verfügbar.“, bis Sie es veröffentlichen.",
@@ -2203,8 +2202,6 @@
     "questionItem": "F{{number}} · {{headline}}",
     "nothing": "Hier gibt es nichts einzufügen",
     "nothingHint": "Fügen Sie ein verstecktes Feld hinzu, oder vor diesem Text eine Bewertungs- oder Einfachauswahlfrage.",
-    "preview": "Befragte sehen: {{text}}",
-    "previewMissing": "Ohne Wert: {{text}}",
-    "previewEmpty": "(nichts)"
+    "preview": "Befragte sehen: {{text}}"
   }
 }
