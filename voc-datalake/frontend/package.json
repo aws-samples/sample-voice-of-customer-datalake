@@ -1,7 +1,7 @@
 {
   "name": "voc-analytics-frontend",
   "private": true,
-  "version": "7.5.1",
+  "version": "7.5.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -87,6 +87,12 @@
     "minimatch@>=7.0.0 <11.0.1": "^11.0.1",
     "quick-temp": {
       "rimraf": "^6.1.4"
+    },
+    "broccoli-plugin": {
+      "rimraf": "^6.1.4"
+    },
+    "i18next-parser": {
+      "i18next": "$i18next"
     }
   }
 }
