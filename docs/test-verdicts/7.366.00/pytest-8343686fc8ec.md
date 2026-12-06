@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
-digest: b852dba305bf08696c489f1ac9a7bee3a1017523991ba3e32676f9aedc2b44df
+digest: 65a82568cfeefce83eea12aa58e2bd5a22bee31050040243265ec19ef38dfa87
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: 4cc8b5412
-tree: fc4f716ced61ce0bbe4c90d62b88ae3c8efc92d2
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -46,52 +46,64 @@ not edited.
 
 ## Break
 
-A copy is put whether its key is taken or not. In the scratch tree:
+A copy is put whether its key is taken or not.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1065,2 +1065,1 @@
+@@ -1837,8 +1837,7 @@
+     """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
+     is taken (anything else raises)."""
+     try:
 -        table.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(#partition)',
 -                       ExpressionAttributeNames={'#partition': keys[0]})
 +        table.put_item(Item=dict(item))
+     except ClientError as error:
+         if is_conditional_check_failure(error):
+             return False
 ```
 
 ## Red
 
 ```
-_________________ test_a_rerun_of_a_page_writes_nothing_twice __________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:178: in test_a_rerun_of_a_page_writes_nothing_twice
-    assert again['families']['watermarks'] == {'read': 2, 'copied': 0, 'already': 2, 'changed': 0, 'listed': 0,
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:178: in test_a_rerun_of_a_page_writes_nothing_twice
 E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 2, '...nged': 0, ...}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Differing items:
 E     {'listed_already': 0} != {'listed_already': 2}
-E     {'already': 0} != {'already': 2}
 E     {'copied': 2} != {'copied': 0}
 E     {'listed': 2} != {'listed': 0}
-E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
-============================== 1 failed in 2.04s ===============================
+E     {'already': 0} != {'already': 2}
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_rerun_of_a_page_writes_nothing_twice
-============================== 1 passed in 1.85s ===============================
-```
-
-```
-============================== 1 passed in 1.30s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -101,3 +113,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py
 - **not_tautology**: the expected keys, rows, counts and parameters are the test's literals or rows and parameters read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

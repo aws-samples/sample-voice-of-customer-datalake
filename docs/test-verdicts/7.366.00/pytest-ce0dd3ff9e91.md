@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-digest: 1bbc9af82410586d24afb1e0991466f9450024e8dfe0336280e7a45fff35a427
+digest: 1ffd54839e3dab069f4bbd5b4e87c2fd1155c94e6ae659216387898e60631bc4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: 4cc8b5412
-tree: 4d232362a4d815a614578f15dc5192275f805ec5
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -46,49 +46,61 @@ not edited.
 
 ## Break
 
-Only the plugins that hold a setting are enabled. In the scratch tree:
+Only the plugins that hold a setting are enabled.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -562,2 +562,2 @@
+@@ -662,7 +662,7 @@
+             else:
+                 raise copier.FamilyDiffers(plugin)
+             digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
 -        for plugin in on:
--            outcome = store.enable_plugin(ws, plugin)
 +        for plugin in sorted(settings):
-+            outcome = store.enable_plugin(ws, plugin)
+             outcome = store.enable_plugin(ws, plugin)
+             counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
+         store.put_checkpoint({'pk': f'WS#{ws}', 'sk': PLUGINS_RECORD_SK, 'digests': digests, 'done': True,
 ```
 
 ## Red
 
 ```
-____________ test_every_plugin_of_the_ceiling_is_enabled_in_default ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:143: in test_every_plugin_of_the_ceiling_is_enabled_in_default
-    assert [plugin for plugin in ON if _enabled(deployment, plugin)] == ON
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:143: in test_every_plugin_of_the_ceiling_is_enabled_in_default
 E   AssertionError: assert ['app_reviews... 'webscraper'] == ['app_reviews... 'webscraper']
 E     
 E     At index 2 diff: 'webscraper' != 'web_reviews'
 E     Right contains one more item: 'webscraper'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-============================== 1 failed in 1.55s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
+========================= 1 failed, 1 warning in 1.21s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-============================== 1 passed in 1.67s ===============================
-```
-
-```
-============================== 1 passed in 1.42s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
-============================== 1 passed in 2.64s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.21s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -98,3 +110,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::t
 - **not_tautology**: the expected keys, rows, counts and parameters are the test's literals or rows and parameters read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
-digest: f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9
+digest: 2c896dbf5601c59ae5979eba2faed5978ffeda8376d9c1634c1f27eef5aa2243
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -77,7 +77,7 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

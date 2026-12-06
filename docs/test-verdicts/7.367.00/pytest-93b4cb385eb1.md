@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-digest: 0e25e84d6cd1bfc6f44ef38ad00d7dc5e7a6892f10220b7c75826eacc8a43bcf
+digest: 32880e5808ef06d2a7d734a74f4d25d6f580f5e48474ae5ba7ab7030812a1f84
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: f926448db
-tree: 72706d64348afb92514d4d21b027380eda0b4823
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -40,69 +40,60 @@ tree was not edited.
 
 ## Break
 
-The step's size check is made against no tokens. In the scratch tree:
+Tokens a workspace cannot hold are refused under another reason (`design_tools_differs`), so the operator is told default holds other tokens.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -626,1 +626,1 @@
--        checked_credentials('design-tool', tokens)  # before anything is written, the dry run too
-+        checked_credentials('design-tool', {})  # before anything is written, the dry run too
+@@ -715,7 +715,7 @@
+     try:
+         checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)  # before anything is written, the dry run too
+     except ValidationError:
+-        return report(m1.REFUSED, reason=DESIGN_TOOLS_REFUSED, workspace_id=found)
++        return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found)
+     if not apply:
+         try:
+             would_write = _design_tools_to_write(store.default_design_tools(found), tokens)
 ```
 
 ## Red
 
 ```
-____ test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing _____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:185: in test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-    report = _run(script, too_large.store)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:67: in _run
-    return script.STEP_RUNS['design-tools'](store, lambda: {'status': 'ready', 'checks': []}, apply=apply,
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:631: in design_tools_step
-    return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:288: in _recorded
-    result = {**work(), 'operator': operator}
-                ^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:631: in <lambda>
-    return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
-                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:655: in _copy_design_tools
-    _held_for_a_page(store, holder, copy, lock)
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:330: in _held_for_a_page
-    return work()
-           ^^^^^^
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:645: in copy
-    store.save_design_tools(ws, there, tokens)
-<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py:1166: in <lambda>
-    save_design_tools=lambda ws, there, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored=there,
-<scratch>/voc-datalake/lambda/shared/workspace_credentials.py:118: in save_design_tools
-    value = checked_credentials('design-tool', values)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/shared/workspace_credentials.py:178: in checked_credentials
-    raise ValidationError(
-E   shared.exceptions.ValidationError: The design-tool credentials of this workspace would take 5019 bytes, over the 4096-byte limit of one stored value. Shorten or remove some values and retry.
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-============================== 1 failed in 1.45s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py F      [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:187: in test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
+E   AssertionError: assert ('design_tools_differs', None) == ('design_tools_refused', None)
+E     
+E     At index 0 diff: 'design_tools_differs' != 'design_tools_refused'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
+========================= 1 failed, 1 warning in 1.28s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-============================== 1 passed in 1.29s ===============================
-```
-
-```
-============================== 1 passed in 1.15s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.25s =========================
 ```
 
 ```
-============================== 1 passed in 1.13s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.18s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.21s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -112,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.
 - **not_tautology**: the expected tokens, parameter and report fields are the test's literals or the parameter read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.367.00, for its own evaluator, whose session was not running: a later carry edited this test's file, which moved its digest, and rewrote the line the earlier Break named. With that check emptied the save's own size check now refuses inside the step (a second wall), so the Break above is the step's refusal named as another reason: the test still fails at its own assertion. The Red and Green are this run's; the Item, Command and Reasons are the earlier verdict's.

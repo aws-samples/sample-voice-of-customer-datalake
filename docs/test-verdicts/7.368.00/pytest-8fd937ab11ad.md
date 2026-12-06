@@ -1,12 +1,12 @@
 ---
 item: 7.368.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]
-digest: e33da50d69d885e28be26efadcf60427167e8cfa94211dd426f5a22c8494ae5b
+digest: 431329084b3a461fbb16653c5da91c0f9b73c117ce8293a51487f44aa49ae422
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -62,7 +62,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,496+0000","service":"test-shared","workspace_id":"ws_01M95KKAZCQ2E16PY0Y2WJRRG4"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,493+0000","service":"test-shared","workspace_id":"ws_01M95KKAZ9ZX649XT7QDP7M5A0"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -123,3 +123,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.368.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

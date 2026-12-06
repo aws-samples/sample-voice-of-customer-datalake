@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_written_after_the_ids_were_read_is_found_by_a_second_read
-digest: e33da50d69d885e28be26efadcf60427167e8cfa94211dd426f5a22c8494ae5b
+digest: 431329084b3a461fbb16653c5da91c0f9b73c117ce8293a51487f44aa49ae422
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/243
 author: voc-mp-j/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The memory ids are read twice for the run's first page that holds an event.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -928,6 +928,7 @@
+@@ -1028,6 +1028,7 @@
          if not events:
              return
          if self._ids is None or not events <= self._ids:
@@ -57,7 +57,7 @@ E
 E     Left contains 2 more items, first extra item: 'voc-memory'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_written_after_the_ids_were_read_is_found_by_a_second_read
-========================= 1 failed, 1 warning in 0.67s =========================
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.376.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

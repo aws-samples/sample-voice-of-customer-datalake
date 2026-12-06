@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-digest: 5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae
+digest: 5d7c8f69497e290c34018283915bf65c5871f20a7687069861daf917fd7cc9f8
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A default opened mid-pass is refused as a held lock, not named as default no lon
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -424,7 +424,7 @@
-     except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun adds the rest
-         return stop(m1.REFUSED, reason=yielded.reason)
-     except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
+@@ -414,7 +414,7 @@
+             raise
+         return differs(found.family)
+     except NotFoundError:  # default stopped being the migration's migrating workspace
 -        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
 +        return stop(m1.REFUSED, reason=MIGRATION_LOCK)
-     except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
+     except (ClientError, BotoCoreError) as error:
          return stop(m1.ERROR, error_code=m1.s0.error_code(error))
-     for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
+     return None
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'migration_lock' != 'default_not_migrating'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -74,13 +74,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/233 on voc-lead's train 4 (at 4346cfeed): the member pass was rebuilt to hold the migration lock once for the whole pass (and the copy engine's partition attributes gained voc-participants'), so the earlier break's line is gone; the break is the same rule's on the line as it is now. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

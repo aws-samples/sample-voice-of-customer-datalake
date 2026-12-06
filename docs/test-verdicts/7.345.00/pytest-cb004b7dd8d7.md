@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_step_walks_voc_aggregates_for_the_forms_and_the_pins
-digest: 938547593b351f7c2f92fd299f622ae765a80736aacf90e0b26fce0d72a40c49
+digest: 12c671e7479b5e4038f0256aa8cd870ac4679e363e88f562fa85c7e57b2cb376
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The forms step walks the feedback forms only, never the prototypes' pins.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -449,7 +449,7 @@
+@@ -774,7 +774,7 @@
  COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
      'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
      'settings': ('voc-aggregates', ('settings',)),
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: ('feedback_forms',) != ('feedback_forms', 'prototype_pins')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_step_walks_voc_aggregates_for_the_forms_and_the_pins
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
@@ -80,7 +80,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.345.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

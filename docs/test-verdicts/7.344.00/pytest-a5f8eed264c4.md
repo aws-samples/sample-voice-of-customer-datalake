@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_failed_release_is_said_in_the_report
-digest: a4032b2fb91348cf2234a47cdd5ca29251acd113e80facf376dabc04beda107b
+digest: 3aa85e4268318231f97372aa78cfcd5b8e27c08c8cbf1e7d9938072a18f9aeef
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 280, one condition changed: `return {} if self.release
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -277,7 +277,7 @@
+@@ -375,7 +375,7 @@
      released: bool = True
  
      def shown(self) -> dict[str, bool]:
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_failed_release_is_said_in_the_report
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -68,13 +68,13 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

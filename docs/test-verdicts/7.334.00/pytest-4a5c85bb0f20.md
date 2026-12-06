@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]
-digest: 5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae
+digest: 5d7c8f69497e290c34018283915bf65c5871f20a7687069861daf917fd7cc9f8
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py:327: in test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one
 E   Failed: DID NOT RAISE NotFoundError
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `workspace_members.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

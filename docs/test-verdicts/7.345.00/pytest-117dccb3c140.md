@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_every_form_row_and_pin_is_copied_under_defaults_keys_as_it_is
-digest: 938547593b351f7c2f92fd299f622ae765a80736aacf90e0b26fce0d72a40c49
+digest: 12c671e7479b5e4038f0256aa8cd870ac4679e363e88f562fa85c7e57b2cb376
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migrate_copy.py` line 634, one condition changed: `_copy_one_page, store, step, ws, key, families, cursor, pages + 1, now), lock)` becomes `_copy_one_page, store, step, ws, key, families, cursor, pages, now), lock)`.
+Each page is counted as the one before it, so the checkpoint never moves past the first page.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -631,7 +631,7 @@
+@@ -1322,7 +1322,7 @@
          stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
          try:
              after = _held_for_a_page(store, holder, partial(
--                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now), lock)
-+                _copy_one_page, store, step, ws, key, families, cursor, pages, now), lock)
+-                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now, guard, holder, inline), lock)
++                _copy_one_page, store, step, ws, key, families, cursor, pages, now, guard, holder, inline), lock)
          except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun resumes from the checkpoint
-             return stopped_at(reason=yielded.reason)
-         except CheckpointMoved:
+             return stopped_at(reason=yielded.reason, **shown_inline())
+         except _PAGE_STOPS as stopped:  # each named (``_stopped_fields``); a rerun redoes the page
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_every_form_row_and_pin_is_copied_under_defaults_keys_as_it_is
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 ========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.345.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named (the plugins and design-tools steps held at their edges, and M2h2's merge). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

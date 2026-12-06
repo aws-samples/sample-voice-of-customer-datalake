@@ -1,12 +1,12 @@
 ---
 item: 7.383.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_releases_the_lock_it_took
-digest: 7df2baa2c0b15aa5465f6aae5669e72d89cc4e11cdf5229a102973dee1aac313
+digest: fca8ce3b89f33a712a81cf6813299a97fad4b525530a3483f9a2d84e479a588e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index f97c391da..6155852f6 100644
 
 ## Red
 
-The test file run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________________ test_design_tools_releases_the_lock_it_took __________________
@@ -58,14 +58,14 @@ E   AssertionError: assert (['migration-m2-grd123'], []) == (['migration-...n-m2
 E     
 E     At index 1 diff: [] != ['migration-m2-grd123']
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_releases_the_lock_it_took
-========================= 4 failed, 15 passed in 0.39s =========================
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
 
-============================== 1 passed in 0.64s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.34s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
+
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons
 
 What it asserts: test design tools releases the lock it took. Through the step's own code with its stores stubbed at their edge (an operator script), its expected reports and writes the test's own literals. Red on this break, at its own assertion: In `scripts/workspaces/migrate_copy.py`, `if not _release(store, holder):` made `if not (True or _release(store, holder)):`. (Full evaluation, kind feature: each registered case red on a break of its own; voc-eval3's pre-judge in voc-lead.md, run again here.)
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

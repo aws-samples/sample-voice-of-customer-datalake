@@ -1,12 +1,12 @@
 ---
 item: 7.342.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_stored_default_pii_is_kept_as_it_is_with_its_own_setter[redact]
-digest: 427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f
+digest: 7ae0cffff2b292989d3b96b004485a74070e41add913d7c09bc5d731bef1a253
 verdict: ACCEPT
-evaluator: voc-eval/235
+evaluator: voc-eval/243
 author: voc-mp-d/author
-sha: 4040f1ff3
-tree: 193798f9e6ea8aad4b644ba75d13052c48cdb041
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 496, one condition changed: `if stored is not None:` b
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -494,7 +494,7 @@
+@@ -836,7 +836,7 @@
      if workspace_profiles_problem(profiles) is not None:
          raise copier.ItemRefused('settings', RADAR_SOURCE_PROFILE)
      listed = {'sources': profiles} if 'sources' in item else {}  # a row with no list keeps none: never one added
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'allow' != 'redact'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_stored_default_pii_is_kept_as_it_is_with_its_own_setter[redact]
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.342.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/235 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4040f1ff3): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.342.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_participants_copy_leaves_voc_aggregates_alone
-digest: 0c690331685e1382f7b2fd42295110226a381e9e10472c984c235ab51331aaa6
+digest: 3cc52486d4f43cd3dd82818e6bf45ac380a92b56eeaf041ba346760e47a2eee9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -32,15 +32,15 @@ The page's listing rows are put into voc-aggregates whatever the step's table (`
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 8ee0b0409..03688de8a 100644
+index 1a60c93ff..d34a718de 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -683,7 +683,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
-             transform(copier.copied_item(row, table, name, ws, at))
-     for name, rows in by_family.items():
-         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #5, #6).
--        copier.list_page(rows, table, name, ws, at, families[name], put_new=lambda item: store.put_copy(table, item))
-+        copier.list_page(rows, table, name, ws, at, families[name], put_new=lambda item: store.put_copy('voc-aggregates', item))
+@@ -1412,7 +1412,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
+         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
+         listed_in = copier.listing_table(table, name)
+         copier.list_page(rows, table, name, ws, at, families[name],
+-                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
++                         put_new=lambda item, listed_in=listed_in: store.put_copy('voc-aggregates', item))
          copier.copy_page(rows, table, name, ws, at, key, families[name],
                           put_new=lambda item: store.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
@@ -48,28 +48,32 @@ index 8ee0b0409..03688de8a 100644
 
 ## Red
 
-The three test files run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ test_a_participants_copy_leaves_voc_aggregates_alone _____________
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py:128: in test_a_participants_copy_leaves_voc_aggregates_alone
     assert {key: row for key, row in rows_by_key(deployment.aggregates).items()
-E   AssertionError: assert {('WS#ws_01M9...82322+00:00'}} == {}
+E   AssertionError: assert {('WS#ws_01M9...61769+00:00'}} == {}
 E     
 E     Left contains 3 more items:
-E     {('WS#ws_01M9316PCKZVMW9TH7Z598204W#PARTICIPANTS', 'EMAIL#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'): {'migrated_at': '2026-12-05T12:00:02.982322+00:00',
+E     {('WS#ws_01M95KKB0M49HQTYEQ38NCJP5E#PARTICIPANTS', 'EMAIL#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'): {'migrated_at': '2026-12-06T12:00:00.561769+00:00',
 E                                                                                                                                    'migrated_from': {'pk': 'EMAIL#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},
-E                                                                                                                                    'pk': 'WS#ws_01M9316PCKZVMW9TH7Z598204W#PARTICIP...
+E                                                                                                                                    'pk': 'WS#ws_01M95KKB0M49HQTYEQ38NCJP5E#PARTICIP...
 E     
 E     ...Full output truncated, use '-vv' to show
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,536+0000","service":"test-shared","workspace_id":"ws_01M95KKB0M49HQTYEQ38NCJP5E"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_participants_copy_leaves_voc_aggregates_alone
-========================= 2 failed, 25 passed in 3.07s =========================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -81,20 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.60s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
@@ -107,9 +98,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.68s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
+
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
 
 The participants step writes nothing in voc-aggregates but the migration's own records. Red when its listing rows are put there.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

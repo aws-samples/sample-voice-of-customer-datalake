@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
-digest: 0e25e84d6cd1bfc6f44ef38ad00d7dc5e7a6892f10220b7c75826eacc8a43bcf
+digest: 32880e5808ef06d2a7d734a74f4d25d6f580f5e48474ae5ba7ab7030812a1f84
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: f926448db
-tree: 72706d64348afb92514d4d21b027380eda0b4823
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -40,44 +40,58 @@ tree was not edited.
 
 ## Break
 
-Every set key of the design secret is taken as a token. In the scratch tree:
+Every set key of the design secret is taken as a token.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -610,1 +610,1 @@
+@@ -694,7 +694,7 @@
+ def design_tokens(secret: Mapping[str, Any]) -> dict[str, str]:
+     """The design integrations secret's tokens that are set (a text that is not empty), by their key; every other
+     key of the secret is left where it is."""
 -    return {key: value for key in DESIGN_TOKEN_KEYS if isinstance(value := secret.get(key), str) and value}
 +    return {key: value for key, value in secret.items() if isinstance(value, str) and value}
+ 
+ 
+ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
 ```
 
 ## Red
 
 ```
-___________ test_a_key_that_is_no_design_tools_token_is_never_copied ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:99: in test_a_key_that_is_no_design_tools_token_is_never_copied
-    assert 'unrelated_key' not in (_tokens(deployment) or {})
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py F      [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:99: in test_a_key_that_is_no_design_tools_token_is_never_copied
 E   AssertionError: assert 'unrelated_key' not in (({'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'}))
-E    +  where {'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'} = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xefc0faf2b740>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xefc0fb2382f0>))
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
-============================== 1 failed in 1.58s ===============================
+E    +  where {'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'} = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe91c5e476980>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xe91c5ea91160>))
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
+========================= 1 failed, 1 warning in 1.16s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
-============================== 1 passed in 1.21s ===============================
-```
-
-```
-============================== 1 passed in 1.10s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
-============================== 1 passed in 1.31s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.14s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
+========================= 1 passed, 1 warning in 1.12s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.
 - **not_tautology**: the expected tokens, parameter and report fields are the test's literals or the parameter read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.367.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

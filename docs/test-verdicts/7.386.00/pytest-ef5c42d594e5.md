@@ -1,0 +1,96 @@
+---
+item: 7.386.00
+test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_copy_of_an_upload_is_deleted_once_for_all_its_items
+digest: 78458b4af62c7dd6c808e69650fdcab08fd608b3bde640c125f9dcba8c3a808c
+verdict: ACCEPT
+evaluator: voc-eval/243
+author: voc-mp-d/author
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Slice 3h-M2g1 of the migration into default: the erasure's reach to default's object copies, built before the copy that makes them (docs/multi-workspace.md, M2).
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_copy_of_an_upload_is_deleted_once_for_all_its_items
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 14's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 98abe1c11.
+
+## Break
+
+An upload's copy is deleted again for each of its items, not once a run.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
+--- a/voc-datalake/lambda/jobs/retention/copies.py
++++ b/voc-datalake/lambda/jobs/retention/copies.py
+@@ -276,7 +276,7 @@
+         if copy is None or copied is None:
+             return
+         if whole_source and retention.is_deletable_upload(key):
+-            if copied not in self._uploads_done:
++            if True:
+                 self._run['deleted_objects'] += retention.delete_whole_upload_copy(self._s3, self._bucket, key, copy)
+                 self._uploads_done.add(copied)
+             return
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:223: in test_the_copy_of_an_upload_is_deleted_once_for_all_its_items
+E   AssertionError: Expected 'mock' to be called once. Called 3 times.
+E   Calls: [call(<botocore.client.S3 object at 0xf0e881d65400>, 'test-raw-data-bucket', 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')),
+E    call(<botocore.client.S3 object at 0xf0e881d65400>, 'test-raw-data-bucket', 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')),
+E    call(<botocore.client.S3 object at 0xf0e881d65400>, 'test-raw-data-bucket', 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))].
+FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_copy_of_an_upload_is_deleted_once_for_all_its_items
+========================= 1 failed, 1 warning in 0.45s =========================
+```
+
+## Green
+
+After `copies.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The copy of an upload is deleted once for all its items.
+- **Real path.** The real retention worker (`lambda/jobs/retention/handler.py`, its copies and the shared retention rules) driven through its handler over moto's DynamoDB and S3; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (an upload's copy is deleted again for each of its items, not once a run), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.

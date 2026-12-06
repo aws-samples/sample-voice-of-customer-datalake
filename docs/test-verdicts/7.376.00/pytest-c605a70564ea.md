@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-digest: 304bf14b8940d9c7eca8488348ab26211bc4d455cccdd0ced3cfffe1480b7d2b
+digest: ab24ac961cdbf1943f02c5ac3093b47177b92f4a933b182e869a786f4f41df76
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval/243
 author: voc-mp-j/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:197: in test_a_stopped_runs_marker_is_never_copied
-E   AssertionError: assert ('WS#ws_01M95KKB20JQWBVFW8MAV8N36J#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M95KKB20JQWBVFW8MAV8N36J#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M95KKB20JQWBVFW8MAV8N36J#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
-E    +  where {('WS#ws_01M95KKB20JQWBVFW8MAV8N36J#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M95KKB20JQWBVFW8MAV8N36J#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf60fd56bd2d0>, meta=<function store_fo...gregates=dyn
+E   AssertionError: assert ('WS#ws_01M95KKB2RB245FKDPVAB0W21J#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M95KKB2RB245FKDPVAB0W21J#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M95KKB2RB245FKDPVAB0W21J#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
+E    +  where {('WS#ws_01M95KKB2RB245FKDPVAB0W21J#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M95KKB2RB245FKDPVAB0W21J#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xefa13ba9d170>, meta=<function store_fo...gregates=dyn
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
@@ -73,13 +73,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.376.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.376.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

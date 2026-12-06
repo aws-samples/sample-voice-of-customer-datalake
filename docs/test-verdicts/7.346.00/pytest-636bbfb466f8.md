@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_listing_row_already_there_is_counted_and_kept
-digest: b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a
+digest: ef8479fc5389d41b24b3923934144a67340c429496364f1bad88c5d606c8d459
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0
-tree: c84fd4a8e0ce9c159a9bdcd1b715ac2c80ef8355
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -58,16 +58,16 @@ E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 2, '...nge
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Differing items:
-E     {'listed_already': 0} != {'listed_already': 1}
 E     {'listed': 2} != {'listed': 1}
+E     {'listed_already': 0} != {'listed_already': 1}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,579+0000","service":"test-shared","workspace_id":"ws_01M95KKB1YSNRYF02ENJY176S8"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,513+0000","service":"test-shared","workspace_id":"ws_01M95KKAZYRDMXN3P3JK1NF828"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_listing_row_already_there_is_counted_and_kept
-============================== 1 failed in 0.72s ===============================
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
@@ -110,10 +110,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
 
 A listing row already there is kept as it is and counted `listed_already`. Red when it is counted as written.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

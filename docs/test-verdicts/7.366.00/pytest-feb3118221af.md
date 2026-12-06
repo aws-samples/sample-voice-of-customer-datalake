@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_watermark_naming_no_plugin_stops_the_step_by_name
-digest: b852dba305bf08696c489f1ac9a7bee3a1017523991ba3e32676f9aedc2b44df
+digest: 65a82568cfeefce83eea12aa58e2bd5a22bee31050040243265ec19ef38dfa87
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: 4cc8b5412
-tree: fc4f716ced61ce0bbe4c90d62b88ae3c8efc92d2
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -46,48 +46,60 @@ not edited.
 
 ## Break
 
-A watermark naming no plugin is no longer refused. In the scratch tree:
+A watermark naming no plugin is no longer refused.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -694,2 +694,2 @@
+@@ -888,7 +888,7 @@
+ def watermarks_item(item: dict[str, Any]) -> dict[str, Any]:
+     """A watermark as it is, but one whose source is not ``{plugin}#{key}`` refuses (``watermark_without_plugin``):
+     it could be neither keyed as default's ingestor reads it nor listed in default's directory."""
 -    if copier.watermark_parts(str(item[copier.MIGRATED_FROM]['source'])) is None:
--        raise copier.ItemRefused('watermarks', WATERMARK_WITHOUT_PLUGIN)
 +    if False:
-+        raise copier.ItemRefused('watermarks', WATERMARK_WITHOUT_PLUGIN)
+         raise copier.ItemRefused('watermarks', WATERMARK_WITHOUT_PLUGIN)
+     return item
+ 
 ```
 
 ## Red
 
 ```
-___________ test_a_watermark_naming_no_plugin_stops_the_step_by_name ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:217: in test_a_watermark_naming_no_plugin_stops_the_step_by_name
-    assert (report.get('status'), report.get('reason'), report.get('family')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:217: in test_a_watermark_naming_no_plugin_stops_the_step_by_name
 E   AssertionError: assert ('ready', None, None) == ('refused', '... 'watermarks')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_watermark_naming_no_plugin_stops_the_step_by_name
-============================== 1 failed in 2.40s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_watermark_naming_no_plugin_stops_the_step_by_name
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_a_watermark_naming_no_plugin_stops_the_step_by_name
-============================== 1 passed in 2.22s ===============================
-```
-
-```
-============================== 1 passed in 1.18s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================== 1 passed in 1.53s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py
 - **not_tautology**: the expected keys, rows, counts and parameters are the test's literals or rows and parameters read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

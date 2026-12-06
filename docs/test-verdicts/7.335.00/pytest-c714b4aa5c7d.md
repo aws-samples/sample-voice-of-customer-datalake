@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_pages_digest_records_are_written_before_its_checkpoint
-digest: a4032b2fb91348cf2234a47cdd5ca29251acd113e80facf376dabc04beda107b
+digest: 3aa85e4268318231f97372aa78cfcd5b8e27c08c8cbf1e7d9938072a18f9aeef
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -59,11 +59,11 @@ ________ test_a_pages_digest_records_are_written_before_its_checkpoint _________
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:244: in test_a_pages_digest_records_are_written_before_its_checkpoint
     assert ('p', 'MIGRATION#t#s') not in rows_by_key(deployment.workspaces)  # no checkpoint past lost digests
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M9316M13AZFYV8SKE187B5ZJ', '2026-12-05T12:00:00.547572+00:00#1684701108feb90b'): {'pk': 'AUDIT#WS#ws_...ZJ', 'META'): {'pk': 'WS#ws_01M9316M13AZFYV8SKE187B5ZJ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
-E    +  where {('AUDIT#WS#ws_01M9316M13AZFYV8SKE187B5ZJ', '2026-12-05T12:00:00.547572+00:00#1684701108feb90b'): {'pk': 'AUDIT#WS#ws_...ZJ', 'META'): {'pk': 'WS#ws_01M9316M13AZFYV8SKE187B5ZJ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
-E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf7f3d507d170>, meta=<function store_fo...87B5ZJ', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
+E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M95KKB0K4HY09V9YXNRRMR3Y', '2026-12-06T12:00:00.531473+00:00#15a35f3f7d5a338e'): {'pk': 'AUDIT#WS#ws_...3Y', 'META'): {'pk': 'WS#ws_01M95KKB0K4HY09V9YXNRRMR3Y', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
+E    +  where {('AUDIT#WS#ws_01M95KKB0K4HY09V9YXNRRMR3Y', '2026-12-06T12:00:00.531473+00:00#15a35f3f7d5a338e'): {'pk': 'AUDIT#WS#ws_...3Y', 'META'): {'pk': 'WS#ws_01M95KKB0K4HY09V9YXNRRMR3Y', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
+E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf34e15975010>, meta=<function store_fo...RRMR3Y', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-05 12:00:00,551+0000","service":"test-shared","workspace_id":"ws_01M9316M13AZFYV8SKE187B5ZJ"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,534+0000","service":"test-shared","workspace_id":"ws_01M95KKB0K4HY09V9YXNRRMR3Y"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -111,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Judged** by voc-eval/231 on voc-lead's train as 7.335.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

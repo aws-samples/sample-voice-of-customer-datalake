@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-digest: b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a
+digest: ef8479fc5389d41b24b3923934144a67340c429496364f1bad88c5d606c8d459
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0
-tree: c84fd4a8e0ce9c159a9bdcd1b715ac2c80ef8355
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,10 @@ A finished copy is walked again: `_copy_families`' `if state.done` made never tr
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 8ee0b0409..1db3f46dd 100644
+index 1a60c93ff..9a56b0f1a 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -622,7 +622,7 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
+@@ -1308,7 +1308,7 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
      key = store.migration_key(ws, True)
      state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
      families, cursor, pages = state.families, state.cursor, state.pages
@@ -43,7 +43,7 @@ index 8ee0b0409..1db3f46dd 100644
 +    if state.done and False:
          return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
      lock = LockState()
-     for _page in range(max_pages):
+     inline: list[str] = []  # the feedback step's objects copied now (``_object_ready``): this run's, stops included
 ```
 
 ## Red
@@ -57,12 +57,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:108: in test_a_r
            ^^^^^^^^^^^^^^^^
 E   KeyError: 'outcome'
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,557+0000","service":"test-shared","workspace_id":"ws_01M95KKB19MRETJMRC5DVZW4QJ"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,499+0000","service":"test-shared","workspace_id":"ws_01M95KKAZFNX3Q3JRQ5PRACV42"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
@@ -105,10 +105,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ## Reasons
 
 A rerun of a finished copy answers `copied` and writes nothing. Red when the finished copy is walked again.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

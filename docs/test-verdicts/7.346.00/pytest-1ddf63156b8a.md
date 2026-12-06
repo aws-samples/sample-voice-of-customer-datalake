@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_dry_run_counts_the_participants_and_writes_nothing
-digest: 0c690331685e1382f7b2fd42295110226a381e9e10472c984c235ab51331aaa6
+digest: 3cc52486d4f43cd3dd82818e6bf45ac380a92b56eeaf041ba346760e47a2eee9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index b023d053c..ff0da60ce 100644
 
 ## Red
 
-The three test files run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __________ test_a_dry_run_counts_the_participants_and_writes_nothing ___________
@@ -56,14 +56,18 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participants.py:65: in test_a_
     assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy',
                               ^^^^^^^^^^^^^^^^^
 E   KeyError: 'outcome'
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,478+0000","service":"test-shared","workspace_id":"ws_01M95KKAYTWV3XS6F4QX2M29EP"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_dry_run_counts_the_participants_and_writes_nothing
-========================= 5 failed, 22 passed in 2.92s =========================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -101,9 +105,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ## Reasons
 
 The dry run counts the participants (people, guards, lists, memberships) and writes nothing. Red when a project's links join the family: the dry run refuses on them.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

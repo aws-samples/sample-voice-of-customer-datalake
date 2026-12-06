@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
-digest: 1bbc9af82410586d24afb1e0991466f9450024e8dfe0336280e7a45fff35a427
+digest: 1ffd54839e3dab069f4bbd5b4e87c2fd1155c94e6ae659216387898e60631bc4
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: 4cc8b5412
-tree: 4d232362a4d815a614578f15dc5192275f805ec5
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -46,44 +46,58 @@ not edited.
 
 ## Break
 
-Only a plugin's credentials are written, not its config list. In the scratch tree:
+Only a plugin's credentials are written, not its config list.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -942,1 +942,1 @@
+@@ -1682,7 +1682,7 @@
+         # What default holds (the step compared it under the lock, and nothing else writes a migrating default), so
+         # the write changes only what differs and is never a blind one.
+         writer.read()
 -        writer.write({f'{plugin}_{key}': value for key, value in values.items()})
 +        writer.write({f'{plugin}_{key}': value for key, value in values.items() if key != 'configs'})
+ 
+     def ceiling() -> list[str]:
+         function = _physical(deployment.resources, 'AWS::Lambda::Function', WORKSPACES_API_LOGICAL_ID)
 ```
 
 ## Red
 
 ```
-____________ test_a_plugins_config_list_goes_to_defaults_config_row ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:129: in test_a_plugins_config_list_goes_to_defaults_config_row
-    assert _config(deployment, 'webscraper') == SECRET['webscraper_configs']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:129: in test_a_plugins_config_list_goes_to_defaults_config_row
 E   assert None == '[{"id": "s1", "url": "https://www.example.com/reviews"}]'
-E    +  where None = _config(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf5013644f270>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xf501367181a0>), 'webscraper')
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
-============================== 1 failed in 2.18s ===============================
+E    +  where None = _config(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe351e95a7950>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xe351e9bd1010>), 'webscraper')
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
+========================= 1 failed, 1 warning in 1.16s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
-============================== 1 passed in 1.84s ===============================
-```
-
-```
-============================== 1 passed in 1.50s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.13s =========================
 ```
 
 ```
-============================== 1 passed in 1.67s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.19s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
+========================= 1 passed, 1 warning in 1.19s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +107,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::t
 - **not_tautology**: the expected keys, rows, counts and parameters are the test's literals or rows and parameters read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

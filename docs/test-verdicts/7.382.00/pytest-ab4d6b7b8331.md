@@ -1,12 +1,12 @@
 ---
 item: 7.382.00
 test: voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_persons_flags_are_kept_as_theirs
-digest: c91a1cd1b9f9023af2f9d8ff9f744ee2f3a6dd86a1e2d4fae7414484f376cd6a
+digest: 18ec3d210d2002ce3cd86daa8b5ae50d1e8f86600a6aadde1ea42a4687378703
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 93eddc019eb3b5179905b27654f821126bf0c583
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 70b57a7b9..7b33320c9 100644
 
 ## Red
 
-The test file run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___________________ test_a_persons_flags_are_kept_as_theirs ____________________
@@ -58,14 +58,14 @@ E   AssertionError: assert ('unplaced', ...laced', False) == ('person_flags', 'k
 E     
 E     At index 0 diff: 'unplaced' != 'person_flags'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_persons_flags_are_kept_as_theirs
-========================= 2 failed, 7 passed in 0.33s ==========================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
 
-============================== 1 passed in 0.33s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.28s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
+
+============================== 1 passed in 0.28s ===============================
 ```
 
 ## Reasons
 
 What it asserts: test a persons flags are kept as theirs. Through the step's own code with its stores stubbed at their edge (an operator script), its expected reports and writes the test's own literals. Red on this break, at its own assertion: In `scripts/workspaces/migration_families.py`, `matches = [form for form in FORMS if form.table == table and form.matches(pk, sk)]` made `matches = [form for form in FORMS if form.table == table and form.matches(pk, sk) and form.family != 'person_flags']`. (Full evaluation, kind feature: each registered case red on a break of its own; voc-eval3's pre-judge in voc-lead.md, run again here.)
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

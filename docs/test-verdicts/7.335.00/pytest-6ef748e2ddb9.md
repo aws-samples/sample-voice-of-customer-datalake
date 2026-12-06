@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-digest: f19b19d5aaa54412251e0a7e91f6474cda7394b0fd008661e49d134d5c216ba6
+digest: db45af5f62175f9070b33d46dbd099e08991c09f42b067bfc7203ea4d0a4ab33
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ voc-datalake/lambda/shared/test/test_migration_copy.py:166: in test_another_item
 E   Failed: DID NOT RAISE FamilyDiffers
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_another_item_at_defaults_key_stops_the_family_and_is_never_overwritten
-============================== 1 failed in 0.32s ===============================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 
-============================== 1 passed in 0.29s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
@@ -117,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Judged** by voc-eval/231 on voc-lead's train as 7.335.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

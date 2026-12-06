@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_projects_links_are_left_for_the_projects_copy
-digest: 0c690331685e1382f7b2fd42295110226a381e9e10472c984c235ab51331aaa6
+digest: 3cc52486d4f43cd3dd82818e6bf45ac380a92b56eeaf041ba346760e47a2eee9
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -60,22 +60,26 @@ index b023d053c..ff0da60ce 100644
 
 ## Red
 
-The three test files run on this break (6 of 27 red); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ test_a_projects_links_are_left_for_the_projects_copy _____________
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py:99: in test_a_projects_links_are_left_for_the_projects_copy
     assert not any('PROJECT#' in pk for pk, _sk in _defaults(deployment))
 E   assert not True
-E    +  where True = any(<generator object test_a_projects_links_are_left_for_the_projects_copy.<locals>.<genexpr> at 0xe935f7f48d60>)
-
+E    +  where True = any(<generator object test_a_projects_links_are_left_for_the_projects_copy.<locals>.<genexpr> at 0xea862f43d380>)
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,513+0000","service":"test-shared","workspace_id":"ws_01M95KKAZXMT2NB9CN8KVW3MB7"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_projects_links_are_left_for_the_projects_copy
-========================= 6 failed, 21 passed in 3.32s =========================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -87,20 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.59s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
@@ -113,9 +104,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.66s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
+
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
 
 A project's links (`PROJECT#`) are never copied by the participants step: default's hard delete reaches them only through voc-projects' registry. Red when they are a participants form and nothing refuses them (B10 alone is still held by the unlisted-partition refusal).
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

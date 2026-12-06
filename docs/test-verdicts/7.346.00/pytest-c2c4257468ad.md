@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_the_listing_counts_resume_from_the_checkpoint_for_a_listing_family_only
-digest: 849465b0a233b77c33cb2bd80612a8f61e8d344ba41d3fb6f087a1985f6e61a3
+digest: 93b01cab62ba64b9722803bcd5d05865c32bcb8abfeaefdd8add8ff68fe6a180
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index d0950a339..083e08c92 100644
 
 ## Red
 
-The three test files run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_listing_counts_resume_from_the_checkpoint_for_a_listing_family_only _
@@ -57,14 +57,14 @@ voc-datalake/lambda/shared/test/test_migration_copy_listings.py:79: in test_the_
 E   AssertionError: assert 'listed' not in {'read': 1, 'copied': 0, 'already': 0, 'changed': 0, ...}
 E    +  where {'read': 1, 'copied': 0, 'already': 0, 'changed': 0, ...} = as_row()
 E    +    where as_row = Counts(read=1, copied=0, already=0, changed=0, lists=True, listed=0, listed_already=0, digests=[]).as_row
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_the_listing_counts_resume_from_the_checkpoint_for_a_listing_family_only
-========================= 1 failed, 26 passed in 2.86s =========================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
 
-============================== 1 passed in 0.27s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
@@ -102,9 +89,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
 
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.28s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
+
+============================== 1 passed in 0.28s ===============================
 ```
 
 ## Reasons
 
 The listing counts resume from the checkpoint for a listing family only. Red when every family is resumed as one.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

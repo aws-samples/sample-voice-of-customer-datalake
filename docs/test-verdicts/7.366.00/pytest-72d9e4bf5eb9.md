@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-digest: b852dba305bf08696c489f1ac9a7bee3a1017523991ba3e32676f9aedc2b44df
+digest: 65a82568cfeefce83eea12aa58e2bd5a22bee31050040243265ec19ef38dfa87
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/243
 author: voc-mp-k/author
-sha: 4cc8b5412
-tree: fc4f716ced61ce0bbe4c90d62b88ae3c8efc92d2
+sha: 98abe1c11
+tree: 4e627c849a6d1de034618ed492ec5762aad55473
 checks:
   tests_item: true
   real_path: true
@@ -46,51 +46,63 @@ not edited.
 
 ## Break
 
-Each watermark is listed with its plugin and key swapped. In the scratch tree:
+Each watermark is listed with its plugin and key swapped.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -261,1 +261,1 @@
+@@ -269,7 +269,7 @@
+     parts = watermark_parts(str(item['source']))
+     if parts is None:
+         return None
 -    key = watermark_directory_key(WorkspaceScope(ws), *parts)
 +    key = watermark_directory_key(WorkspaceScope(ws), parts[1], parts[0])
+     return {**key, MIGRATED_FROM: {'source': str(item['source'])}, MIGRATED_AT: at}
+ 
+ 
 ```
 
 ## Red
 
 ```
-_____________ test_each_watermark_is_listed_in_defaults_directory ______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_each_watermark_is_listed_in_defaults_directory
-    assert listed == {tuple(watermark_directory_key(scope, 'webscraper', 'example-site').values()),
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_each_watermark_is_listed_in_defaults_directory
 E   AssertionError: assert {('WS#ws_01M9...#webscraper')} == {('WS#ws_01M9...xample-site')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M95KKB1Q2QR89AY6B02DMECS#WATERMARK_KEYS', 'example-site#webscraper')
-E     ('WS#ws_01M95KKB1Q2QR89AY6B02DMECS#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
+E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'example-site#webscraper')
+E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
 E     Extra items in the right set:
-E     ('WS#ws_01M95KKB1Q2QR89AY6B02DMECS#WATERMARK_KEYS', 'webscraper#example-site')
-E     ('WS#ws_01M95KKB1Q2QR89AY6B02DMECS#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
-E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-============================== 1 failed in 0.78s ===============================
+E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'webscraper#example-site')
+E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migration_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-============================== 1 passed in 1.01s ===============================
-```
-
-```
-============================== 1 passed in 1.12s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +112,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py
 - **not_tautology**: the expected keys, rows, counts and parameters are the test's literals or rows and parameters read back from moto, not values the step computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
