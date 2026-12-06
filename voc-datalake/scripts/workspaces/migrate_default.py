@@ -4,10 +4,10 @@ migration into ``default`` (docs/multi-workspace.md, "The migration into `defaul
 nothing.
 
 Run with the operator's own credentials, as scripts/projects/switch_projects.py (S0) is, from a clean checkout of the
-release the deployment runs: the preconditions that are properties of the code (``NOT_YET`` empty, and later the
-guards and S12a) are judged from this checkout, so it first requires the checkout to be clean and every deployed
-function that carries ``APP_VERSION`` to carry this checkout's version (functions carrying none are counted, not
-judged: only those that name voc-aggregates carry it, lib/utils/app-version-env.ts).
+release the deployment runs: the preconditions that are properties of the code (``NOT_YET`` empty, S12a's built
+parts, and later the guards) are judged from this checkout, so it first requires the checkout to be clean and every
+deployed function that carries ``APP_VERSION`` to carry this checkout's version (functions carrying none are counted,
+not judged: only those that name voc-aggregates carry it, lib/utils/app-version-env.ts).
 
 What it checks (the design's preconditions, by number):
 
@@ -18,7 +18,11 @@ What it checks (the design's preconditions, by number):
 1. S0's check passes (switch_projects.py ``run_check``, a dry run: nothing is written); on a deployment that switched
    already, whose check stops before its walk, S0's gap check is walked again (``gap_check``);
 2. (part) no family with no workspace form yet holds rows (``families_have_workspace_forms``: each named);
-3. ``NOT_YET`` (api/projects_handler.py, imported from this checkout: it is built from calls) is empty;
+3. ``NOT_YET`` (api/projects_handler.py, imported from this checkout: it is built from calls) is empty, and S12a's
+   built parts are in the release (``s12a``, ``S12A_PIECES``: the projects' switch and the CDK aspect that sets it,
+   the 409 ``workspace_required`` for a projects request naming no workspace, ``GET /me/workspaces``'
+   ``workspaces_required`` and the web app's reader of it, and the switch's deployed record; the switch and the 409
+   run here on stand-in requests, nothing read from AWS); its agent part is declared (``s12a_agents``, below);
 4. ``default`` is reserved (shared/workspace_ids.py) and no workspace holds the slug: its guard row ``SLUG#default`` /
    ``META`` in voc-workspaces is absent;
 5. no ``PROJECT_ID#`` claim exists in voc-projects (a Scan of keys only, bounded by ``--max-pages``);
@@ -136,7 +140,8 @@ DECLARED: Final = (
     (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
                          "agents' until 3g3-c; Radar's reviews have theirs since R1); S1c's readers are guarded since "
                          '7.305.00')),
-    (3, 's12a', "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)"),
+    (3, 's12a_agents', ("S12a-2's agent part is not built: an agent's or workflow's project call (agents/principal.py "
+                        'call) names no workspace')),
     (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
                                     'with an execution id), so one running cannot be seen: the ingestor records its '
                                     'runs first')),
@@ -271,6 +276,148 @@ def not_yet_check(entries: list[str] | None) -> Check:
         return Check(3, 'not_yet_empty', False, 'not judged: the checkout is not the release')
     return Check(3, 'not_yet_empty', not entries,
                  'empty' if not entries else f'{len(entries)} routes not threaded: {", ".join(entries)}')
+
+
+#: The checkout's files precondition 3's second half reads (``DATALAKE``-relative, read when the check runs).
+S12A_FILES: Final = {
+    'aspect': 'lib/utils/workspaces-native.ts',
+    'record_read': 'lib/utils/deployed-record-read.ts',
+    'workspaces_api': 'lambda/api/workspaces_handler.py',
+    'web_list': 'frontend/src/api/workspacesApi.ts',
+    'web_switch': 'frontend/src/workspace/workspacesRequired.ts',
+}
+#: The projects request the 409's probe sends (method, path, template), with no ``X-Workspace-Id``: nothing resolved.
+_NO_WORKSPACE_ROUTE: Final = ('GET', '/projects', '/projects')
+#: The web app reads this code to send a caller to the first run (frontend/src/workspace/workspacesRequired.ts).
+WORKSPACE_REQUIRED_CODE: Final = 'workspace_required'
+
+
+def _checkout_text(piece: str) -> str | None:
+    """One of ``S12A_FILES`` as the checkout holds it, or None when it is not there."""
+    path = DATALAKE / S12A_FILES[piece]
+    return path.read_text('utf-8') if path.is_file() else None
+
+
+def _switch_missing() -> str | None:
+    """The projects' switch (S12a-1): ``PROJECTS_RESOLVE`` exactly ``true`` turns it on, anything else off."""
+    from shared import project_request_scope
+
+    decide = project_request_scope.resolve_switch
+    on_alone = (decide({'PROJECTS_RESOLVE': 'true'}) is True and decide({}) is False
+                and decide({'PROJECTS_RESOLVE': 'True'}) is False)
+    return None if on_alone else 'resolve_switch does not turn on for PROJECTS_RESOLVE=true alone'
+
+
+def _aspect_missing() -> str | None:
+    """The CDK aspect that sets the switch on every Lambda (lib/utils/workspaces-native.ts), the names the Python
+    side reads."""
+    text = _checkout_text('aspect')
+    if text is None:
+        return f"{S12A_FILES['aspect']} is not in the checkout"
+    sets = all(re.search(pattern, text) is not None for pattern in _ASPECT_NAMES)
+    return None if sets else 'no aspect sets PROJECTS_RESOLVE=true'
+
+
+#: What the aspect's file must hold (any quote, a type or ``as const`` tolerated): the variable's name and value, as
+#: shared/project_request_scope.py ``RESOLVE_ENV`` and ``RESOLVE_ON`` read them, and the aspect setting them.
+_ASPECT_NAMES: Final = (
+    r"""PROJECTS_RESOLVE_ENV\b[^=\n]*=\s*(['"`])PROJECTS_RESOLVE\1""",
+    r"""PROJECTS_RESOLVE_ON\b[^=\n]*=\s*(['"`])true\1""",
+    r'addEnvironment\(\s*PROJECTS_RESOLVE_ENV\s*,\s*PROJECTS_RESOLVE_ON\s*[,)]',
+)
+
+
+def _defines(text: str, name: str) -> bool:
+    """Whether TypeScript ``text`` defines ``name``: a function, or a const or let it is assigned to."""
+    return re.search(rf'\bfunction\s+{name}\b|\b(?:const|let)\s+{name}\b\s*[:=]', text) is not None
+
+
+def _workspace_required_missing() -> str | None:
+    """The 409 ``workspace_required`` (S12a-2a): with the switch on, the projects API's seam refuses a request that
+    names no workspace. Asked of the handler's own seam (api/projects_handler.py ``_request_scope_of``) on a stand-in
+    request, the switch on for the call only (restored whatever it answers)."""
+    from shared import project_request_scope
+    from shared.exceptions import ApiError
+
+    if str(API_DIR) not in sys.path:
+        sys.path.insert(0, str(API_DIR))
+    import projects_handler
+
+    seam = getattr(projects_handler, '_request_scope_of', None)
+    words = getattr(project_request_scope, 'WORKSPACE_REQUIRED', None)
+    if not callable(seam) or not isinstance(words, str):
+        return 'api/projects_handler.py has no seam that refuses (_request_scope_of, WORKSPACE_REQUIRED)'
+    switch = project_request_scope.RESOLVE
+    project_request_scope.RESOLVE = True
+    try:
+        seam({'headers': {}}, *_NO_WORKSPACE_ROUTE)
+    except ApiError as refusal:
+        if (refusal.status_code, refusal.code, refusal.message) == (409, WORKSPACE_REQUIRED_CODE, words):
+            return None
+        return f'a request naming no workspace is answered {refusal.status_code} {refusal.code}'
+    finally:
+        project_request_scope.RESOLVE = switch
+    return 'a projects request naming no workspace is served with the switch on'
+
+
+def _first_run_missing() -> str | None:
+    """``GET /me/workspaces`` says ``workspaces_required`` with the switch on (S12a-2b), and the web app reads it: the
+    list's schema takes ``workspaces_required: true`` and hands it to the store, which also takes the 409's code."""
+    server = _checkout_text('workspaces_api') or ''
+    if re.search(r"""(['"])workspaces_required\1\s*:""", server) is None:
+        return f"{S12A_FILES['workspaces_api']} does not answer workspaces_required"
+    web, store = _checkout_text('web_list') or '', _checkout_text('web_switch') or ''
+    reads = (re.search(r'workspaces_required\s*:\s*z\.literal\(\s*true\s*\)', web) is not None
+             and 'setWorkspacesRequired(' in web and _defines(store, 'setWorkspacesRequired')
+             and re.search(rf"""(['"`]){WORKSPACE_REQUIRED_CODE}\1""", store) is not None)
+    return None if reads else f"the web app ({S12A_FILES['web_list']}, {S12A_FILES['web_switch']}) does not read it"
+
+
+def _deployed_record_missing() -> str | None:
+    """The switch's deployed record (7.326.00): written while on, read back by a synth with it off."""
+    text = _checkout_text('aspect') or ''
+    if not (_defines(text, 'writeDeployedRecord') and _defines(text, 'checkDeployedRecord')):
+        return f"{S12A_FILES['aspect']} does not write it and check it back (writeDeployedRecord, checkDeployedRecord)"
+    if _checkout_text('record_read') is None:
+        return f"{S12A_FILES['record_read']} is not in the checkout"
+    return None
+
+
+#: S12a's built parts (7.294.00's switch to 7.326.00's record), each piece precondition 3 asks of the release: its
+#: name in a refusal, and what says it is missing (None: present), in the order they landed. Its agent part is not
+#: built (``DECLARED``'s ``s12a_agents``). The born retention row (M0c's, 7.310.00) is a born deployment's: a migrated
+#: one's row is precondition 9's.
+S12A_PIECES: Final = (
+    ("the projects' switch (shared/project_request_scope.py resolve_switch)", _switch_missing),
+    ("the switch's CDK aspect (lib/utils/workspaces-native.ts)", _aspect_missing),
+    ('the 409 workspace_required (api/projects_handler.py)', _workspace_required_missing),
+    ("GET /me/workspaces' workspaces_required and the web app's first run", _first_run_missing),
+    ("the switch's deployed record (lib/utils/deployed-record-read.ts)", _deployed_record_missing),
+)
+S12A_CONFIRMED: Final = ("S12a's server switch, its record, the 409 and the web app's first run are in the checkout: "
+                         "the projects' switch, on for PROJECTS_RESOLVE=true alone, and the CDK aspect that sets it; "
+                         "the 409 workspace_required for a projects request naming no workspace; GET /me/workspaces' "
+                         "workspaces_required and the web app's reader; the switch's deployed record (its agent part: "
+                         's12a_agents)')
+
+
+def s12a_check(judged: bool) -> Check:
+    """Precondition 3, its second half, S12a's built parts: its server switch, its record, the 409 and the web app's
+    first run are in the release (``S12A_PIECES``, each judged from this checkout); its agent part is declared apart
+    (``s12a_agents``). Refuses naming the first piece missing; a piece that cannot be imported or read is missing,
+    never a pass. The switch and the 409 run in this process on stand-in requests: nothing is read from AWS. Not
+    judged when the checkout is not the release. The web app's files are read from the checkout too: the web bundle
+    carries no ``APP_VERSION``, so this assumes it was deployed from the same release as the functions."""
+    if not judged:
+        return Check(3, 's12a', False, 'not judged: the checkout is not the release')
+    for piece, missing in S12A_PIECES:
+        try:
+            why = missing()
+        except Exception as error:  # noqa: BLE001  a piece that cannot be imported or read is missing, named
+            why = f'it could not be read: {type(error).__name__}'
+        if why is not None:
+            return Check(3, 's12a', False, f"S12a's built parts are not all in the checkout: {piece}: {why}")
+    return Check(3, 's12a', True, S12A_CONFIRMED)
 
 
 def migration_lock_check(read: Callable[[], str | None]) -> Check:
@@ -623,7 +770,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
             work = readers.work(max_pages, quiet.WORK)        # a zero from an earlier sample, and the queues after it
             depths = readers.queue_depths()                   # (work that ended meanwhile left its message)
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
-                  default_slug_check(readers, release.passed),
+                  s12a_check(release.passed), default_slug_check(readers, release.passed),
                   claims_check(readers.claims, max_pages),
                   queues_check(depths, prefix, samples), work_check(work, samples),
                   schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),

@@ -18,6 +18,84 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.391.00] - 2026-12-06
+
+The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00,
+4cc8b5412) refused on `s12a`, "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)", though
+S12a's server switch, its record, the 409 and the web app's first run are in the release (7.294.00 to 7.326.00) and b-
+runs with the switch on. What is not built is S12a-2's agent part, which stays declared, by name.
+
+### Fixed
+
+- **`s12a`, a check of S12a's built parts** (`scripts/workspaces/migrate_default.py` `s12a_check`, `S12A_PIECES`;
+  precondition 3's second half, beside `not_yet_empty`): M1 judges the code preconditions from the checkout it runs
+  from, which it already requires to be the deployed release (every function's `APP_VERSION`; the web bundle carries
+  none, so its files are assumed deployed from the same release), and now asks it for S12a's built parts, piece by
+  piece in the order they landed, refusing on the first one missing, named:
+  - the projects' switch: `shared/project_request_scope.py` `resolve_switch`, run here: on for `PROJECTS_RESOLVE=true`,
+    off with no value and for `True`;
+  - its CDK aspect: `lib/utils/workspaces-native.ts` names `PROJECTS_RESOLVE` and `true` (any quote, a type or
+    `as const`) and sets them on every Lambda (`addEnvironment`);
+  - the 409 `workspace_required` (7.308.00): the projects API's own seam (`api/projects_handler.py`
+    `_request_scope_of`) asked about a stand-in request that names no workspace, the switch on for that call only and
+    restored whatever it answers, must refuse with 409, `workspace_required` and `WORKSPACE_REQUIRED`'s words;
+  - the web app's first run (7.309.00): `GET /me/workspaces` answers `workspaces_required`
+    (`api/workspaces_handler.py`, the answer's key), the list's schema takes `workspaces_required: z.literal(true)`
+    and hands it to the store (`frontend/src/api/workspacesApi.ts`), and the store defines `setWorkspacesRequired`
+    and knows the 409's `workspace_required` (`frontend/src/workspace/workspacesRequired.ts`): a comment naming the
+    field is never enough;
+  - the switch's deployed record (7.326.00): `writeDeployedRecord` and `checkDeployedRecord` defined in
+    workspaces-native.ts, and `lib/utils/deployed-record-read.ts`.
+
+  A piece that cannot be imported or read refuses as missing, never passes. Nothing is read from AWS: the 409's
+  stand-in names no workspace, so the seam resolves none. On a pass the detail says what it confirmed, and that the
+  agent part is `s12a_agents`'. Not judged (refused) when the checkout is not the release, as the other code checks.
+  M0c's born retention row (7.310.00) is not asked: it is a born deployment's, and a migrated deployment's row is
+  precondition 9's (`retention_home_stripped`).
+- **`DECLARED`'s `s12a` narrowed to `s12a_agents`**: "S12a-2's agent part is not built: an agent's or workflow's
+  project call (agents/principal.py call) names no workspace". `agents/principal.py` `call` passes no workspace to
+  `call_domain`, so no `X-Workspace-Id` is sent, and with the switch on every agent or workflow project node would get
+  the 409 after the mark (docs/deployment.md's "the agents' project calls wait for S12a-2's agent part", 7.308.00's
+  upgrade notes). M1 keeps refusing on it until the slice that sends the run's workspace removes the entry. No other
+  `DECLARED` entry is touched.
+- `docs/multi-workspace.md` (the migration's status, precondition 3, the 7.286.00 row) says so.
+
+### Tests
+
+- Red on 4cc8b5412 at their own assertion, green with the change (`lambda/shared/test/test_migrate_default_script.py`;
+  each reads the report's `s12a` row, which the base declares, so the file loads and runs on the base):
+  - `test_precondition_3s_s12a_is_judged_from_the_checkouts_code` (passes on this checkout; the switch off after);
+  - `test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release`;
+  - `test_precondition_3s_s12a_reads_no_workspace_and_nothing_from_aws` (a workspace read would refuse it);
+  - `test_precondition_3s_s12a_reads_the_aspects_names_whatever_their_quotes` (double quotes, a backtick, a type and
+    `as const`: still a pass);
+  - `test_precondition_3s_s12a_refuses_naming_the_first_piece_missing`, 18 cases: the switch not importable, on for
+    another value, on with no value; the aspect's file absent, its variable's name or value another, nothing set; no
+    `WORKSPACE_REQUIRED` words, no seam, a seam serving the request, refusing it otherwise or failing (the switch
+    restored after each); `GET /me/workspaces` without the field, the web list's schema without it (its comment still
+    naming it), the store without its setter, the store absent; the record not written, its reader absent.
+- Changed, to re-record (red on the base too, at their assertions): `test_each_declared_blocker_is_still_unbuilt`
+  (its set has `s12a_agents` for `s12a`; its `RESOLVE` line, which held only that the test process has the switch
+  off, is replaced by the agent part's hold: `agents/principal.py` `projects`, with claims naming a workspace and
+  `call_domain` stubbed, sends an event whose headers carry no `X-Workspace-Id`, built by `build_proxy_event` as
+  `call_domain` builds it; the agent slice makes that line fail),
+  `test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt` (`s12a` after `not_yet_empty`),
+  `test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named` (`s12a` passes; the declared
+  preconditions stay 2, 3 and 6) and `test_a_bound_reached_refuses_that_check_and_keeps_every_other` (22 checks before
+  the declared).
+- The item's kind: its sections hold `### Fixed` only (the dry run refused precondition 3 naming the wrong reason, all
+  of S12a unbuilt, when only its agent part is: a false refusal reason), so it seeds as a fix and needs the reviewed
+  decision `kind feature -> fix`.
+
+**What it is not:** no product change (an operator script and its tests); no new AWS read, grant or route; no other
+`DECLARED` entry touched; no claim that all of S12a is built: its agent part still refuses (`s12a_agents`), and so does
+precondition 3's first half (`NOT_YET`, 7 routes on b-), so M1 still refuses.
+
+Tenets touched: 6 (an operator's dry run that says why it refuses, truthfully and narrowly: S12a's built parts
+judged from the release it runs, its unbuilt agent part named), D8 (the boundary built, a projects request naming no
+workspace refused, is held by the check; the part that would break once the mark is set, the agents' project calls,
+keeps M1 refusing) (TENETS.md).
+
 ## [7.390.00] - 2026-12-06
 
 7.338.00's follow-ups, the three it named: one field name for one action on the platform's records, the other record

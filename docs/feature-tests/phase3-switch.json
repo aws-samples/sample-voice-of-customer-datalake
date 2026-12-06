@@ -28781,6 +28781,73 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.391.00",
+      "aliases": [
+        "7.391.0"
+      ],
+      "title": "The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00, 4cc8b5412) refused on s12a, \"S12a's code is not in the release (the projects' seam…",
+      "source": {
+        "changelog": "7.391.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_judged_from_the_checkouts_code",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3e3a5580a11ae09a6e03a399af96acb7d36078a4477a097ea6b30c23aeb330df",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3e3a5580a11ae09a6e03a399af96acb7d36078a4477a097ea6b30c23aeb330df",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_reads_no_workspace_and_nothing_from_aws",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3e3a5580a11ae09a6e03a399af96acb7d36078a4477a097ea6b30c23aeb330df",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_reads_the_aspects_names_whatever_their_quotes",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3e3a5580a11ae09a6e03a399af96acb7d36078a4477a097ea6b30c23aeb330df",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_refuses_naming_the_first_piece_missing[switch-not-importable]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3e3a5580a11ae09a6e03a399af96acb7d36078a4477a097ea6b30c23aeb330df",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -114,7 +114,7 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
     report = _run(script, _readers(script))
     assert (report['status'], script.exit_code(report)) == ('ready', 0)
     assert [check['name'] for check in report['checks']] == [
-        'release', 's0_switch_check', 'not_yet_empty', 'default_slug', 'no_project_claims', 'queues_empty',
+        'release', 's0_switch_check', 'not_yet_empty', 's12a', 'default_slug', 'no_project_claims', 'queues_empty',
         'quiescence_work', 'schedules', 'migration_lock', 'erasure_migrating', 'retention_home_stripped',
         'families_placed',
         'families_have_workspace_forms',
@@ -417,6 +417,7 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
             {name for _n, name, _w in script.DECLARED}} == {2, 3, 6}
+    assert _check(report, 's12a')['passed'] is True  # 3: S12a's built parts, judged from the checkout
     assert _check(report, 'stream_consumers_skip')['passed'] is True  # 0: the consumers skip (7.318.00)
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
     assert _check(report, 'erasure_migrating')['passed'] is True  # 8: judged from the checkout since 7.315.00
@@ -516,7 +517,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 21 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 22 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -626,13 +627,28 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
     monkeypatch.setattr(builtins, '__import__', failing)
 
 
-def test_each_declared_blocker_is_still_unbuilt(script):
+def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
+    from agents import principal
+    from agents.plan_identity import WORKSPACE_CLAIM
+    from shared.mcp_delegate import DomainResult, build_proxy_event
     from shared import project_request_scope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
+        'family_forms', 's12a_agents', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
+    # 3: S12a-2's agent part: an agent's or workflow's project call (agents/principal.py call) names no workspace,
+    # even for a run whose claims name one, so with the switch on it is refused 409 workspace_required (S12a's built
+    # parts are the s12a check's). The event it would send, built as call_domain builds it, has no X-Workspace-Id.
+    sent: list[dict[str, Any]] = []
+
+    def domain(call, *, claims, workspace=None):
+        sent.append(build_proxy_event(call, claims, workspace))
+        return DomainResult(status_code=200, payload={})
+
+    monkeypatch.setattr(principal, 'call_domain', domain)
+    principal.projects('GET', '/projects', {'sub': 'agent:a1', WORKSPACE_CLAIM: WS})
+    assert [event['headers'] for event in sent] == [{'Content-Type': 'application/json'}]
     # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
     # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
     # skipping job's runs have a reader. The slice that gives them one removes the entry.
@@ -650,7 +666,176 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
     agents = (repo_root() / 'lambda' / 'api' / 'agents_handler.py').read_text('utf-8')
     assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
-    assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
+
+
+# ── Precondition 3's second half: S12a's built parts ─────────────────────────
+
+#: The checkout's files the check reads (spelled here, not imported, so the file loads on a base without the check).
+_S12A_FILES = ('lib/utils/workspaces-native.ts', 'lib/utils/deployed-record-read.ts',
+               'lambda/api/workspaces_handler.py', 'frontend/src/api/workspacesApi.ts',
+               'frontend/src/workspace/workspacesRequired.ts')
+_SWITCH = "the projects' switch (shared/project_request_scope.py resolve_switch)"
+_ASPECT = "the switch's CDK aspect (lib/utils/workspaces-native.ts)"
+_REFUSAL = 'the 409 workspace_required (api/projects_handler.py)'
+_FIRST_RUN = "GET /me/workspaces' workspaces_required and the web app's first run"
+_RECORD = "the switch's deployed record (lib/utils/deployed-record-read.ts)"
+
+
+def _s12a(script) -> dict[str, Any]:
+    return _check(_run(script, _readers(script)), 's12a')
+
+
+def test_precondition_3s_s12a_is_judged_from_the_checkouts_code(script):
+    """S12a's built parts are in the release (7.294.00's switch to 7.326.00's record): the dry run judges them from
+    this checkout, and passes on it, instead of declaring all of S12a unbuilt (its agent part stays declared)."""
+    from shared import project_request_scope
+
+    row = _s12a(script)
+    assert (row['precondition'], row['passed']) == (3, True)
+    assert row['detail'] == script.S12A_CONFIRMED
+    assert project_request_scope.RESOLVE is False  # the 409's probe turned the switch on for its own call only
+
+
+def test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release(script):
+    report = _run(script, _readers(script, deployed_versions=lambda: {'voc-a': '7.278.0'}))
+    assert _check(report, 's12a') == {'precondition': 3, 'name': 's12a', 'passed': False,
+                                      'detail': 'not judged: the checkout is not the release'}
+
+
+def test_precondition_3s_s12a_reads_no_workspace_and_nothing_from_aws(script, monkeypatch):
+    """The 409's probe names no workspace: the seam resolves none, so no table is asked (a read would refuse)."""
+    from shared import request_workspace
+
+    def no_read(*_args, **_kwargs):
+        raise AssertionError('a workspace was read')
+
+    monkeypatch.setattr(request_workspace, '_workspaces_table', no_read)
+    monkeypatch.setattr(request_workspace, 'resolve_workspace', no_read)
+    assert _s12a(script)['passed'] is True
+
+
+def _checkout_without(monkeypatch, script, tmp_path, missing: str, text: str | None = None) -> None:
+    """The check's files copied under ``tmp_path``, ``missing`` left out (or written as ``text``), the script pointed
+    at the copy."""
+    for relative in _S12A_FILES:
+        if relative == missing and text is None:
+            continue
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text if relative == missing else (repo_root() / relative).read_text('utf-8'), 'utf-8')
+    monkeypatch.setattr(script, 'DATALAKE', tmp_path)
+
+
+def _seam(script, monkeypatch, answer) -> None:
+    """api/projects_handler.py's seam replaced by ``answer`` (None: removed)."""
+    script.handler_not_yet()
+    if answer is None:
+        monkeypatch.delattr(sys.modules['projects_handler'], '_request_scope_of')
+    else:
+        monkeypatch.setattr(sys.modules['projects_handler'], '_request_scope_of', answer)
+
+
+def _refuse_otherwise(*_args):
+    from shared.exceptions import ConflictError
+
+    raise ConflictError('not per workspace yet', code='not_per_workspace_yet')
+
+
+def _fail(*_args):
+    raise RuntimeError('boom')
+
+
+def _break_switch(_script, monkeypatch, _tmp_path):
+    from shared import project_request_scope
+
+    monkeypatch.setattr(project_request_scope, 'resolve_switch', lambda env: bool(env.get('PROJECTS_RESOLVE')))
+
+
+def _drop_words(_script, monkeypatch, _tmp_path):
+    from shared import project_request_scope
+
+    monkeypatch.delattr(project_request_scope, 'WORKSPACE_REQUIRED')
+
+
+def _rewritten(relative: str, *edits: tuple[str, str]):
+    """A ``breaks`` that copies the check's files with ``relative`` rewritten by ``edits`` (each found first)."""
+    def breaks(script, monkeypatch, tmp_path):
+        text = (repo_root() / relative).read_text('utf-8')
+        for old, new in edits:
+            assert old in text, old
+            text = text.replace(old, new)
+        _checkout_without(monkeypatch, script, tmp_path, relative, text)
+    return breaks
+
+
+def _switch_on_with_no_value(_script, monkeypatch, _tmp_path):
+    from shared import project_request_scope
+
+    monkeypatch.setattr(project_request_scope, 'resolve_switch',
+                        lambda env: env.get('PROJECTS_RESOLVE', 'true') == 'true')
+
+
+_NATIVE = 'lib/utils/workspaces-native.ts'
+_ENV_LINE = "export const PROJECTS_RESOLVE_ENV = 'PROJECTS_RESOLVE';"
+_ON_LINE = "export const PROJECTS_RESOLVE_ON = 'true';"
+_SETS = 'node.addEnvironment(PROJECTS_RESOLVE_ENV, PROJECTS_RESOLVE_ON)'
+_WEB_LIST = 'frontend/src/api/workspacesApi.ts'
+_WEB_STORE = 'frontend/src/workspace/workspacesRequired.ts'
+
+
+def test_precondition_3s_s12a_reads_the_aspects_names_whatever_their_quotes(script, monkeypatch, tmp_path):
+    """The aspect's names read with any quote and ``as const``: a restyle is no refusal."""
+    _rewritten(_NATIVE, (_ENV_LINE, 'export const PROJECTS_RESOLVE_ENV: string = "PROJECTS_RESOLVE" as const;'),
+               (_ON_LINE, 'export const PROJECTS_RESOLVE_ON = `true` as const;'))(script, monkeypatch, tmp_path)
+    assert _s12a(script)['passed'] is True
+
+
+@pytest.mark.parametrize(('breaks', 'piece', 'why'), [
+    (lambda _s, monkeypatch, _t: _fail_imports(monkeypatch, lambda name, args: name == 'shared' and bool(args)
+                                               and bool(args[2]) and 'project_request_scope' in args[2]),
+     _SWITCH, 'it could not be read: ImportError'),
+    (_break_switch, _SWITCH, 'resolve_switch does not turn on for PROJECTS_RESOLVE=true alone'),
+    (_switch_on_with_no_value, _SWITCH, 'resolve_switch does not turn on for PROJECTS_RESOLVE=true alone'),
+    (lambda s, monkeypatch, t: _checkout_without(monkeypatch, s, t, _NATIVE), _ASPECT,
+     'lib/utils/workspaces-native.ts is not in the checkout'),
+    (_rewritten(_NATIVE, (_ENV_LINE, "export const PROJECTS_RESOLVE_ENV = 'PROJECTS_SWITCH';")), _ASPECT,
+     'no aspect sets PROJECTS_RESOLVE=true'),
+    (_rewritten(_NATIVE, (_ON_LINE, "export const PROJECTS_RESOLVE_ON = '1';")), _ASPECT,
+     'no aspect sets PROJECTS_RESOLVE=true'),
+    (_rewritten(_NATIVE, (_SETS, 'void node')), _ASPECT, 'no aspect sets PROJECTS_RESOLVE=true'),
+    (_drop_words, _REFUSAL, 'has no seam that refuses'),
+    (lambda s, monkeypatch, _t: _seam(s, monkeypatch, None), _REFUSAL, 'has no seam that refuses'),
+    (lambda s, monkeypatch, _t: _seam(s, monkeypatch, lambda *_a: None), _REFUSAL,
+     'a projects request naming no workspace is served with the switch on'),
+    (lambda s, monkeypatch, _t: _seam(s, monkeypatch, _refuse_otherwise), _REFUSAL,
+     'a request naming no workspace is answered 409 not_per_workspace_yet'),
+    (lambda s, monkeypatch, _t: _seam(s, monkeypatch, _fail), _REFUSAL, 'it could not be read: RuntimeError'),
+    (_rewritten('lambda/api/workspaces_handler.py', ("'workspaces_required'", "'required'")), _FIRST_RUN,
+     'lambda/api/workspaces_handler.py does not answer workspaces_required'),
+    (_rewritten(_WEB_LIST, ('workspaces_required: z.literal(true)', 'required: z.literal(true)')), _FIRST_RUN,
+     'does not read it'),  # its comment still names the field: never enough
+    (_rewritten(_WEB_STORE, ('export function setWorkspacesRequired(', 'export function setRequired(')), _FIRST_RUN,
+     'does not read it'),
+    (lambda s, monkeypatch, t: _checkout_without(monkeypatch, s, t, _WEB_STORE), _FIRST_RUN, 'does not read it'),
+    (_rewritten(_NATIVE, ('function writeDeployedRecord(', 'function writeRecord(')), _RECORD,
+     'does not write it and check it back'),
+    (lambda s, monkeypatch, t: _checkout_without(monkeypatch, s, t, 'lib/utils/deployed-record-read.ts'), _RECORD,
+     'lib/utils/deployed-record-read.ts is not in the checkout'),
+], ids=['switch-not-importable', 'switch-on-for-other-values', 'switch-on-with-no-value', 'aspect-absent',
+        'aspect-other-name', 'aspect-other-value', 'aspect-sets-nothing', 'no-refusal-words', 'no-seam',
+        'seam-serves-the-deployment', 'seam-refuses-otherwise', 'seam-fails', 'list-without-the-field',
+        'web-list-comment-only', 'web-store-without-its-setter', 'web-switch-absent', 'record-not-written',
+        'record-reader-absent'])
+def test_precondition_3s_s12a_refuses_naming_the_first_piece_missing(script, monkeypatch, tmp_path, breaks, piece,
+                                                                     why):
+    from shared import project_request_scope
+
+    breaks(script, monkeypatch, tmp_path)
+    row = _s12a(script)
+    prefix = f"S12a's built parts are not all in the checkout: {piece}: "
+    assert (row['passed'], row['detail'].startswith(prefix)) == (False, True)
+    assert why in row['detail']
+    assert project_request_scope.RESOLVE is False  # restored whatever the seam answered
 
 
 def test_the_stream_consumers_decide_with_the_one_rule():
