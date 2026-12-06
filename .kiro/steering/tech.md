@@ -3,8 +3,8 @@
 ## Infrastructure (AWS CDK)
 
 - **Language**: TypeScript
-- **CDK Version**: 2.275.0 (exact) per `voc-datalake/package.json` (the `aws-cdk` CLI is pinned exactly too, as a devDependency; assembly schema 54+)
-- **Runtime**: Node.js 24.15+ (root `package.json` `engines`; CI and the Node Lambdas run 24)
+- **CDK Version**: 2.278.0 (exact) per `voc-datalake/package.json` (the `aws-cdk` CLI is pinned exactly too, as a devDependency; assembly schema 54+)
+- **Runtime**: Node.js 26.13+ (root `package.json` `engines`; CI and the Node Lambdas run 26, `Runtime.NODEJS_26_X`)
 - **Entry Point**: `bin/voc-datalake.ts`
 
 ### AWS Services (All Serverless)
@@ -13,7 +13,7 @@
 |---------|---------|------------|
 | **DynamoDB** | Processed data, streams | On-demand billing, KMS encryption, TTL |
 | **S3** | Raw data lake, avatars | KMS encryption, partitioned by source/date |
-| **Lambda** | Compute | Python 3.14 (the assistant stream: Node.js 24), ARM64 (Graviton), Powertools |
+| **Lambda** | Compute | Python 3.15 (the assistant stream: Node.js 26), ARM64 (Graviton), Powertools |
 | **SQS** | Processing queue | DLQ, visibility timeout, batch processing |
 | **API Gateway** | REST API | Throttling, CORS, Cognito auth |
 | **Cognito** | Authentication | User Pool, admins/users groups |
@@ -41,7 +41,7 @@
 
 ### Runtime & Libraries
 
-- **Runtime**: Python 3.14 (CDK `Runtime.PYTHON_3_15`; ruff, pyright and CI still target 3.12)
+- **Runtime**: Python 3.15 (CDK `Runtime.PYTHON_3_15`; `.python-version`, CI, ruff `py315` and pyright `3.15` all match it, `test_python_runtime_lockstep.py`)
 - **Architecture**: ARM64 (Graviton) for better price/performance
 - **Core**: `aws-lambda-powertools` (logging, tracing, metrics, batch processing)
 - **HTTP**: `requests`

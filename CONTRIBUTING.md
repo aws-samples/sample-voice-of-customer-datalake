@@ -49,7 +49,7 @@ GitHub provides additional document on [forking a repository](https://help.githu
 
 
 ## Development setup
-From the repository root (Node.js 24.15+, Python 3.12+ for the local tooling (the Lambdas run Python 3.14), Docker or Finch for layer builds):
+From the repository root (Node.js 26.13+ (the Node.js 26 LTS line), Python 3.15, the version the Lambdas run (`.python-version`), Docker or Finch for layer builds):
 
 ```bash
 npm run install:all                               # root, CDK and frontend packages

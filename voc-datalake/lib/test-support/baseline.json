@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "1c1ea063106a21e124061e2a4acad9f1add8e77a15c6acb75c99ffc592eedcb0",
+      "templateSha256": "5f6227fe25adf2de39c2fd2fddb61589dac2fa66395111cdfe90416e9e3b9b3b",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -178,7 +178,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "7d13092f45e515f5b687f85870112821e1f3cca96ed4006ff361524e6e48ed59",
+      "templateSha256": "fb5b535c965e12094449eaf0d0adf71b7362e3562635ff40e5b698987a0185ef",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -273,7 +273,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "4c63625157ea7a23fe4ee76ae14b767487366b161a5bcc369501df0299d4dd64",
+      "templateSha256": "6775efe8691e4dbcb7a6b4e18da6004716b2d6689856849b8f89b8beacfef4de",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-ingest-app_reviews_android-schedule-<AWS::AccountId>-<AWS::Region>",
@@ -331,7 +331,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "3cdacf3e0fd40b292966f5e8199dee7fe1d930098ce4be9cb685b2219d2e1081",
+      "templateSha256": "70e5d93aaf7125fec98dcc73d1633f89c1748f49df15ff04b5eaae425ee67339",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-agent-heartbeat-schedule-<AWS::AccountId>-<AWS::Region>",

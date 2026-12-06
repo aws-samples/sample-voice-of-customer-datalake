@@ -21,7 +21,7 @@ def test_an_unpadded_segment_decodes():
     assert b64url(_seg(b'ab')) == b'ab'
 
 
-@pytest.mark.parametrize('segment', ['', 'YWI=', 'a', 'a$b!'])
+@pytest.mark.parametrize('segment', ['', 'YWI=', 'a', 'a$b!', 'YW+i', 'YW/i', 'YW i', 'YWIx\n'])
 def test_a_padded_empty_or_invalid_segment_is_malformed(segment):
     with pytest.raises(InvalidToken, match='malformed segment'):
         b64url(segment)

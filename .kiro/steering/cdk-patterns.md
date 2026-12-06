@@ -69,7 +69,7 @@ table.addGlobalSecondaryIndex({
 
 ## Lambda Functions
 
-Use Python 3.12 with Powertools:
+Use Python 3.15 (`lambda.Runtime.PYTHON_3_15`, the repo-wide runtime) with Powertools:
 
 ```typescript
 const fn = new lambda.Function(this, 'MyFunction', {

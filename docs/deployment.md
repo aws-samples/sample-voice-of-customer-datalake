@@ -7,9 +7,9 @@ protection, the frontend deployment, diagnostics, and troubleshooting.
 ## Prerequisites
 
 - **AWS CLI** configured with credentials for the target account
-- **Node.js** 24.15+ and npm (root `package.json` `engines`; the same line as CI and the `nodejs24.x` Lambda runtime)
-- **Python** 3.12+ for the local lint and tests (the Lambdas run Python 3.14; their code and layers are built in
-  containers)
+- **Node.js** 26.13+ and npm (root `package.json` `engines`; the same line as CI and the `nodejs26.x` Lambda runtime)
+- **Python** 3.15 for the local lint and tests, the version the Lambdas run (`.python-version`; their code and layers
+  are built in the `public.ecr.aws/sam/build-python3.15` container)
 - **Docker or Finch** for the Lambda layers and CDK asset bundling
 
 ## Project Structure
@@ -1653,11 +1653,11 @@ jobs:
       
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           
       - uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version-file: .python-version
           
       - name: Install dependencies
         run: |
