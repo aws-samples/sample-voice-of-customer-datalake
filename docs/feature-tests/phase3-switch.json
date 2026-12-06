@@ -17590,18 +17590,6 @@
           "digest": "080c235f7067087216d5284c8e3fbdaff6293d0021dc3795627551e21640ced0",
           "verdict": "docs/test-verdicts/7.296.00/pytest-df2002149181.md",
           "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_workspaces_block_naming_a_pin_form_is_refused_by_name_never_read",
-          "written_by": "voc-mp-h/author",
-          "accepted_by": "voc-eval/228",
-          "accepted_at": "1af767042",
-          "digest": "080c235f7067087216d5284c8e3fbdaff6293d0021dc3795627551e21640ced0",
-          "verdict": "docs/test-verdicts/7.296.00/pytest-2e58fb440238.md",
-          "rejections": [],
-          "replaced_by": "voc-mp-h/author",
-          "replaces": "voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_the_view_in_a_workspace_reads_no_pin_form"
         }
       ],
       "e2e": [],
@@ -28941,6 +28929,120 @@
       }
     },
     {
+      "id": "7.394.00",
+      "aliases": [
+        "7.394.0"
+      ],
+      "title": "M1's precondition 2 refuses a family M2 has no step for (voc-mp-e's finding 1, a trust gap, D5).",
+      "source": {
+        "changelog": "7.394.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named[row1-False]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ab92a71bee832d512539345363739c5ec738e885947118c273485d9f905a86d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ab92a71bee832d512539345363739c5ec738e885947118c273485d9f905a86d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_stepped_in_one_table_still_waits_in_another",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ab92a71bee832d512539345363739c5ec738e885947118c273485d9f905a86d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_names_a_family_and_a_prefix_waiting_for_its_step",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ab92a71bee832d512539345363739c5ec738e885947118c273485d9f905a86d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named[avatars/-False]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_every_stepped_prefix_is_one_m1_places_moves",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_the_import_buckets_source_folders_are_kept_together_and_processed_moves",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e708a79b1a59584ec5b60923f61e267f8d035e0f2cd18c3c9bed5c89f8c22dd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e708a79b1a59584ec5b60923f61e267f8d035e0f2cd18c3c9bed5c89f8c22dd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the migration's operator dry run (scripts/workspaces/migrate_default.py, migration_families.py, migration_quiet.py) with no route, page or user flow: covered by unit tests of precondition 2 and s3_prefixes over every unstepped family and prefix, the report's awaiting_step, and M2-side tests holding M1's lists equal to the copy steps.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
       "id": "7.395.00",
       "aliases": [
         "7.395.0"
@@ -29020,6 +29122,160 @@
       "exemption": null
     },
     {
+      "id": "7.396.00",
+      "aliases": [
+        "7.396.0"
+      ],
+      "title": "3g3-c Option A, part 2 (E1): M2's engineering step copies the engineering agents' rows into default.",
+      "source": {
+        "changelog": "7.396.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_dry_run_counts_the_engineering_rows_only_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_each_row_moves_to_defaults_id_in_the_scopes_place",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_every_reference_under_the_old_scope_names_defaults_id",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_free_text_quoting_the_scope_is_never_rewritten",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_events_marker_keeps_its_digest",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_audit_and_another_workspaces_rows_are_never_copied",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_walk_redone_without_its_checkpoint_writes_nothing_twice",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint[True]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_only_a_table_the_deployment_may_leave_out_is_not_deployed",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_engineering_row_without_the_scope_is_refused_never_prefixed_twice[RUN#r1]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_the_rewrite_reaches_every_container_and_only_a_leading_scope",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_bus_json_moves_only_its_ws_and_object_keys[{\"s3\":[\"ws/default/a\"]}-{\"s3\":[\"ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/a\"]}]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-engineering-WS#default#RUN#r1-engineering-blocker]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ab92a71bee832d512539345363739c5ec738e885947118c273485d9f905a86d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "an operator's copy step (scripts/workspaces/migrate_copy.py engineering) with no route, page or user flow, which M1 still refuses to let run (the engineering family is a blocker): covered by unit tests against moto (the dry run, the keys in the scope's place, every reference re-keyed, free text kept, table_not_deployed, scope_missing, the bus JSON form) and M1's placement tests.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
       "id": "7.397.00",
       "aliases": [
         "7.397.0"
@@ -29032,18 +29288,6 @@
       "kind": "plumbing",
       "status": "done",
       "unit": [
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_source_only_another_scope_holds_is_refused_and_no_job_starts[source_prd_id-prd_8350bb987f6755213c8d]",
-          "written_by": "voc-mp-g/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "0fe532810efd4c895dffd078112db7c416787831917cbac3f50b1c19ba8b4b32",
-          "verdict": null,
-          "rejections": [],
-          "replaced_by": "voc-mp-g/author",
-          "replaces": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_source_only_another_scope_holds_is_refused_and_no_job_starts[source_prd_id-prd_6a3d7b4a1c8f2e0d9b5e]"
-        },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_members_build_starts_in_their_workspace_on_their_sources",
@@ -29078,7 +29322,7 @@
           "runner": "vitest",
           "suite": "cdk",
           "file": "voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts",
-          "name": "ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.372.00)",
+          "name": "ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00)",
           "written_by": "voc-mp-g/author",
           "accepted_by": null,
           "accepted_at": null,
