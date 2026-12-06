@@ -2685,8 +2685,9 @@ link's id.
       conditional put, checked against `META` reading `migrating` and created by the migration, as the member pass's
       add is;
     - before any write, a ceiling naming something that is no plugin id refuses the step (`ceiling_malformed`), and
-      the secret's keys are given to their plugins over the whole ceiling, deployment-only plugins included, before
-      only the workspace's plugins are kept; settings a workspace cannot hold refuse the step and the dry run
+      the secret's keys are given to their plugins over the whole ceiling, deployment-only plugins included, and
+      every plugin of the checkout (since 7.384.00: a plugin the ceiling no longer names keeps its own keys, never
+      read as a shorter id's), before only the workspace's plugins are kept; settings a workspace cannot hold refuse the step and the dry run
       (`plugin_settings_refused`); settings default already holds are compared: equal counts `already`, a part of them (this step's own write cut
       short) is finished, and anything else stops the step by plugin (`plugin_differs`), nothing overwritten. The
       whole step runs under one hold of the migration lock, and default's `META` is read again under it before the

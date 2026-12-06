@@ -103,6 +103,7 @@ from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY
 from shared.workspace import stored_role
 from shared.workspace_credentials import (
     DESIGN_TOOLS_CREDENTIALS,
+    DESIGN_TOOLS_TOKENS,
     checked_credentials,
     read_design_tools,
     save_design_tools,
@@ -205,6 +206,9 @@ class Store:
     #: (``WorkspaceStore``), and a plugin's enable in default (shared/workspace_plugin_settings.py
     #: ``enable_migration_plugin``).
     ceiling: Callable[[], Sequence[str]] = lambda: ()
+    #: Every plugin this checkout has (``checkout_plugins``): the shared secret's keys are given to their plugins over
+    #: these too, so a plugin the ceiling no longer names keeps its own keys.
+    known_plugins: Callable[[], Sequence[str]] = lambda: ()
     shared_secret: Callable[[], Mapping[str, Any]] = dict
     default_plugin_values: Callable[[str, str], Mapping[str, Any]] = lambda _ws, _plugin: {}
     save_plugin_values: Callable[[str, str, dict[str, Any]], None] = lambda _ws, _plugin, _values: None
@@ -573,9 +577,10 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     if not all(is_valid_plugin_identifier(plugin) for plugin in ceiling):  # before anything is written
         return report(m1.REFUSED, reason=CEILING_MALFORMED, workspace_id=found)
     on = sorted(workspace_ceiling(ceiling))
-    # Each key given to its plugin over the whole ceiling (deployment-only plugins too), then only the workspace
-    # plugins kept: ``s3_import_<key>`` is never read as an ``s3`` plugin's ``import_<key>``.
-    every = plugin_namespaces(store.shared_secret(), [*ceiling, *DEPLOYMENT_ONLY_PLUGINS])
+    # Each key given to its plugin over the whole ceiling, the deployment-only plugins and every plugin of the
+    # checkout, then only the workspace plugins kept: ``s3_import_<key>`` is never read as an ``s3`` plugin's
+    # ``import_<key>``, nor a plugin's that left the ceiling as a shorter id's.
+    every = plugin_namespaces(store.shared_secret(), [*ceiling, *DEPLOYMENT_ONLY_PLUGINS, *store.known_plugins()])
     settings = {plugin: values for plugin, values in every.items() if plugin in on}
     refused = sorted(plugin for plugin, values in settings.items() if _refused_settings(plugin, values))
     if refused:  # before anything is written, the dry run too
@@ -627,8 +632,9 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
 # ── M2, the design-tool tokens ───────────────────────────────────────────────
 
 DESIGN_TOOLS: Final = 'design-tools'
-#: The tokens the design integrations secret holds (lib/stacks/core-cdn.ts; shared/design_references.py reads them).
-DESIGN_TOKEN_KEYS: Final = ('figma_token', 'github_token')
+#: The tokens the design integrations secret holds (lib/stacks/core-cdn.ts; shared/design_references.py reads them):
+#: the settings route's list (shared/workspace_credentials.py ``DESIGN_TOOLS_TOKENS``).
+DESIGN_TOKEN_KEYS: Final = tuple(DESIGN_TOOLS_TOKENS)
 WOULD_COPY_DESIGN_TOOLS: Final = 'would_copy_design_tools'
 DESIGN_TOOLS_COPIED: Final = 'design_tools_copied'
 #: Default already holds tokens that are not the deployment's: left as they are, the step stops.
@@ -1222,6 +1228,14 @@ def enabled_sources(configuration: Mapping[str, Any]) -> list[str]:
     return plugins
 
 
+def checkout_plugins(plugins: Path = m1.PLUGINS_DIR) -> list[str]:
+    """Each plugin of the checkout (migration_people.py ``checkout_plugins``); SetupError when the checkout has no
+    plugins folder (run from a clean checkout of the release: without it a removed plugin's keys could be misread)."""
+    if not plugins.is_dir():
+        raise m1.SetupError('no plugins folder in this checkout')
+    return m1.people.checkout_plugins(plugins)
+
+
 def _never_written(_client: Any, _secret_id: str, _secrets: dict) -> None:
     """The migration reads the shared secret only: it never writes it."""
     raise RuntimeError('the migration never writes the shared secret')
@@ -1269,7 +1283,6 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         function = _physical(deployment.resources, 'AWS::Lambda::Function', WORKSPACES_API_LOGICAL_ID)
         return enabled_sources(aws.client('lambda').get_function_configuration(FunctionName=function))
 
-
     def members() -> list[tuple[Any, str]]:
         if pool is None:
             raise m1.SetupError(f'no {m1.people.USER_POOL_LOGICAL_ID} in the core stack')
@@ -1305,6 +1318,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
         is_member=lambda ws, sub: stored_role(workspaces, ws, sub) is not None,
         ceiling=ceiling,
+        known_plugins=checkout_plugins,
         shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(
             aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin)[0],

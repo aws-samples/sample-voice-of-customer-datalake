@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
@@ -32,7 +33,7 @@ from shared.logging import logger, metrics
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.workspace_ids import credentials_parameter_name, credentials_path, design_tools_parameter_name
 
-__all__ = ['DESIGN_TOOLS_CREDENTIALS', 'MalformedCredentials', 'checked_credentials', 'delete_parameters',
+__all__ = ['DESIGN_TOOLS_CREDENTIALS', 'DESIGN_TOOLS_TOKENS', 'MalformedCredentials', 'checked_credentials', 'delete_parameters',
            'list_parameter_names', 'read_credentials', 'read_design_tools', 'read_workspace', 'save_credentials',
            'save_design_tools']
 
@@ -41,6 +42,9 @@ _MAX_BYTES: Final = 4096
 #: What the size check calls the design-tool tokens (``checked_credentials``'s first argument, in its message): one
 #: name for every check of them (the settings route's, ``save_design_tools``'s, the migration's).
 DESIGN_TOOLS_CREDENTIALS: Final = 'design-tool'
+#: The design-tool tokens a workspace (and the deployment's design integrations secret) holds, each with the flag the
+#: settings route answers for it: the one list the settings route and the migration read.
+DESIGN_TOOLS_TOKENS: Final[Mapping[str, str]] = MappingProxyType({'figma_token': 'figma', 'github_token': 'github'})
 
 
 class MalformedCredentials(ValueError):

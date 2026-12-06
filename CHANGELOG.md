@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.384.00] - 2026-12-06
+
+3h-M2's plugins step, the last of the review notes of 7.366.00 and 7.367.00: the shared secret's keys are given to
+their plugins over every plugin the checkout has, so a plugin the deployment's ceiling no longer names keeps its own
+keys; and the design-tool tokens' keys are one list for the settings route and the migration. No change a person sees.
+
+### Changed
+
+- **`scripts/workspaces/migrate_copy.py`:** the plugins step gives each key of the shared secret to the longest
+  plugin id it starts with over the ceiling, the deployment-only plugins and now every plugin of the checkout
+  (`checkout_plugins`: each `plugins/*/manifest.json` folder, not the `_` ones, as lib/plugin-loader.ts reads them;
+  a checkout with no plugins folder is a setup error, never a silent fall back to the ceiling alone). Before, a plugin
+  that had left the ceiling had its `<plugin>_<key>` keys read as a shorter plugin id's settings when its id started
+  with that one's and an underscore (none of today's plugins does: the bug was latent).
+- `scripts/workspaces/migration_people.py`: one reader of the checkout's plugin manifests, for `checkout_plugins` and
+  the webhook plugins M1 counts (`webhook_plugins`, unchanged).
+- **`shared/workspace_credentials.py` `DESIGN_TOOLS_TOKENS`:** the design-tool tokens' keys and the flag each answers,
+  the one list `api/settings_handler.py`'s `INTEGRATION_FIELDS` and the migration's `DESIGN_TOKEN_KEYS` read (the same
+  two keys as before, now read only).
+- docs/multi-workspace.md's plugins paragraph says the checkout's plugins take their keys too.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_plugin_keys.py` (new; 11 cases, stub stores): a plugin that left the ceiling
+  keeps its keys and gets nothing in default; the checkout's plugins are its manifests' folders, this checkout's are
+  read by default and by the store `store_for` builds, and a checkout with no plugins folder is a setup error;
+  `--prefix` names the deployment's parameters and is read from the command line; the migration's token keys are the
+  settings route's; the shared secret is never written. Of the first 9, 5 were red before the change and 4 pin what
+  held (the review lists asked for the `--prefix` and never-written tests); the wiring and missing-folder cases came
+  with the review.
+
+### Not in this slice
+
+- the enable-all script's `deployment_plugins` beside `enabled_sources` and `_physical`: the script stops with
+  `SystemExit` and reads its function by name, so sharing them means importing the migration's M1 wiring into it; left
+  as they are.
+
+### Tenet check
+
+- **Advances D8** (each workspace is its own boundary): default gets only the settings of its own plugins, never a
+  removed plugin's keys under another's name. **Tenet 1 holds**: nothing stored is moved, rewritten or deleted.
+  **What it is not:** no new step, no route or stack change.
+
 ## [7.383.00] - 2026-12-06
 
 3h-M2, the plugins and design-tools steps held at their edges (the review notes of 7.366.00 and 7.367.00): neither

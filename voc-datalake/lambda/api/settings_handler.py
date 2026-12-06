@@ -188,6 +188,7 @@ from shared.workspace import WorkspaceContext, audit_key, audit_sort_key, is_wor
 from shared.workspace_config import config_key, get_config_item, put_config_item
 from shared.workspace_credentials import (
     DESIGN_TOOLS_CREDENTIALS,
+    DESIGN_TOOLS_TOKENS,
     MalformedCredentials,
     checked_credentials,
     read_design_tools,
@@ -1269,7 +1270,7 @@ DESIGN_REFRESH_ACTION = 'design_reference_refresh'
 # runs the AgentCore managed browser; this Lambda only starts it (async invoke by name).
 DESIGN_CAPTURE_FUNCTION = os.environ.get('DESIGN_CAPTURE_FUNCTION', '')
 UPLOAD_URL_TTL_SECONDS = 600
-INTEGRATION_FIELDS = {'figma_token': 'figma', 'github_token': 'github'}
+INTEGRATION_FIELDS = DESIGN_TOOLS_TOKENS  # each token's key and the flag the route answers for it
 MAX_INTEGRATION_TOKEN_CHARS = 1_000
 
 

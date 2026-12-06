@@ -335,13 +335,22 @@ WEBHOOK_DAYS: Final = 30
 DAY_SECONDS: Final = 86_400
 
 
+def _plugin_manifests(plugins: Path) -> list[Path]:
+    """Each plugin's manifest in a checkout's plugins folder, sorted (lib/plugin-loader.ts: a folder with a
+    ``manifest.json`` whose name does not start with ``_``)."""
+    return sorted(manifest for manifest in plugins.glob('*/manifest.json') if not manifest.parent.name.startswith('_'))
+
+
+def checkout_plugins(plugins: Path) -> list[str]:
+    """Each plugin of the checkout, by its folder, sorted."""
+    return [manifest.parent.name for manifest in _plugin_manifests(plugins)]
+
+
 def webhook_plugins(plugins: Path) -> list[str]:
-    """Each plugin whose manifest declares an enabled webhook (lib/plugin-loader.ts ``getPluginsWithWebhook``; a
-    folder starting with ``_`` is not a plugin), sorted."""
+    """Each plugin whose manifest declares an enabled webhook (lib/plugin-loader.ts ``getPluginsWithWebhook``),
+    sorted."""
     found = []
-    for manifest in sorted(plugins.glob('*/manifest.json')):
-        if manifest.parent.name.startswith('_'):
-            continue
+    for manifest in _plugin_manifests(plugins):
         webhook = json.loads(manifest.read_text('utf-8')).get('infrastructure', {}).get('webhook') or {}
         if webhook.get('enabled') is True:
             found.append(manifest.parent.name)

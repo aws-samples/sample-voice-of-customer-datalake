@@ -27097,6 +27097,132 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.384.00",
+      "aliases": [
+        "7.384.0"
+      ],
+      "title": "3h-M2's plugins step, the last of the review notes of 7.366.00 and 7.367.00: the shared secret's keys are given to their plugins over every plugin the checkout has, so a plugin the deployment's ceili…",
+      "source": {
+        "changelog": "7.384.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_a_plugin_that_left_the_ceiling_keeps_its_own_keys",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_a_plugin_that_left_the_ceiling_gets_nothing_in_default",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_checkouts_plugins_are_its_manifests_folders",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_this_checkouts_plugins_are_read_by_default",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1bcd3166b4be80b7b28eedb1e4188faed6a41f1f20c0cacb7349624cc2ee16b3",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-k/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_this_checkouts_plugins_are_read"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_prefix_names_the_deployments_parameters[b-/b-voc/ws]",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_prefix_option_is_read",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_design_tool_tokens_are_the_settings_routes",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_shared_secret_is_never_written",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0f6e55d81ff9e54fb171a0b0347f49707adf7c087b95e07c5d51f475cc0577fb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_boto3_store_reads_the_checkouts_plugins",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1bcd3166b4be80b7b28eedb1e4188faed6a41f1f20c0cacb7349624cc2ee16b3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_a_checkout_with_no_plugins_folder_is_a_setup_error",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1bcd3166b4be80b7b28eedb1e4188faed6a41f1f20c0cacb7349624cc2ee16b3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration step reads the shared secret's keys over more plugin ids, and a constant is shared; no screen or route a person uses changes (the settings route keeps the same two keys), so the unit tests are its whole behaviour.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
