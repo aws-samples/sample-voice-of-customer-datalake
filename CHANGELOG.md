@@ -37,6 +37,9 @@ feedback-catalogue fix in 7.07.00.)
   backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
   an argument holding a `cmd.exe` metacharacter or a line end. When the mock or Vite exits on its own, the other is
   now stopped with what it started on Windows too (`taskkill /T`; `kill()` ended only npm and left Vite running).
+- **The local agent bridge on Windows** (`tools/kiro-acp-bridge`, docs/kiro-acp-browser-bridge.md) left the agent and
+  its tools running when the browser disconnected: it signals the agent's process group, which Windows does not have
+  (`process.kill(-pid)` throws there and was ignored). It now ends the tree with `taskkill /T /F` on Windows.
 
 ### Upgrade notes
 
