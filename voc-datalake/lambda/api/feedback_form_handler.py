@@ -2306,7 +2306,7 @@ def _page_offset(params: Mapping[str, Any]) -> int:
 
 
 def _csv_options(params: Mapping[str, Any]) -> tuple[str, bool]:
-    """``layout`` (``familiar``, the default since 7.06.00, or ``detailed``) and ``ids`` (``true`` / ``false``)."""
+    """``layout`` (``familiar``, the default since 7.08.00, or ``detailed``) and ``ids`` (``true`` / ``false``)."""
     layout = str(params.get('layout') or 'familiar')
     if layout not in fcsv.LAYOUTS:
         raise ValidationError(f'layout must be one of: {", ".join(fcsv.LAYOUTS)}')
@@ -2336,7 +2336,7 @@ def get_form_responses(form_id: str):
 
     ``include_test``: ``false`` (default), ``true``, or ``only`` (the Test tab's list). Pages of ``limit`` (default
     50, at most 100) from ``cursor`` (the previous page's ``next_cursor``); ``format=csv`` answers every matching
-    response (the newest 10,000) as a CSV file instead, in ``layout`` ``familiar`` (the default since 7.06.00, with
+    response (the newest 10,000) as a CSV file instead, in ``layout`` ``familiar`` (the default since 7.08.00, with
     ``ids=true`` a second header row of ids) or ``detailed`` (7.04.00's).
     """
     params = app.current_event.query_string_parameters or {}

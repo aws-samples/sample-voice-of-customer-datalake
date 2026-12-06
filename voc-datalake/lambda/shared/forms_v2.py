@@ -887,7 +887,7 @@ def retired_ids(previous: Mapping[str, Any], current: Mapping[str, Any], already
 # id retires for good, ``retired_ids``; the answers stay in Results under the removed question or option).
 
 #: ``removes`` on a save: what the save takes away from an answered form, on purpose (``rows`` and ``columns``: a
-#: matrix's, since 7.06.00, ``{question_id: [codes]}`` like ``options``).
+#: matrix's, since 7.08.00, ``{question_id: [codes]}`` like ``options``).
 _REMOVES_KEYS = frozenset({'questions', 'options', 'rows', 'columns'})
 #: The per-question code lists of ``removes``, and each one's limit.
 _REMOVED_CODES: Final = (('options', MAX_OPTIONS), ('rows', MAX_MATRIX_ROWS), ('columns', MAX_MATRIX_COLUMNS))

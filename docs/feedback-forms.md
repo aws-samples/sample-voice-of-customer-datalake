@@ -268,13 +268,13 @@ and the widget.
   is an unknown id: nothing). `__proto__`, `constructor` and `prototype` stay reserved for hidden fields.
 - **A save refuses** (`400`, with `where`, `placeholder` and `id`) a recall text whose placeholder names no hidden
   field and no question (`recall_unknown`), a question at or after the text (`recall_not_before`), or a question whose
-  answer is never recalled (`recall_type`). A form saved before 7.06.00 whose text happens to hold `{{…}}` still reads
+  answer is never recalled (`recall_type`). A form saved before 7.08.00 whose text happens to hold `{{…}}` still reads
   and is served (the widget shows an unknown placeholder as nothing); its next save that changes its definition asks
   for a fix, the 7.04.00 reserved-name precedent.
 - **Publishing.** A write that leaves a form live (a `PUT` or `POST` with `enabled: true`, or any save of a live form)
   answers **`409` `unresolved_placeholder`** `{texts: [{where, placeholder}]}` (at most 20) when any text respondents
   can be shown holds a `{{…}}` they would see as written: one recall cannot fill there, or any placeholder where recall
-  never works. Turning a form Off always works. So a live form saved before 7.06.00 with such a text keeps serving
+  never works. Turning a form Off always works. So a live form saved before 7.08.00 with such a text keeps serving
   but cannot be re-enabled, or saved live, until it is fixed. The builder's Problems list shows the same texts and
   Publish waits for them.
 - **Results and exports** show a text with placeholders as `[id]` (a CSV header, a question's headline in Results,
@@ -885,8 +885,8 @@ The `source_channel` field identifies which form the feedback came from (e.g., `
   primary language, in the order of the logic path. A response without free text gets its structured answers as
   `headline: answer` lines (choices by their primary-language labels, scores as `n/max`, a matrix one `headline —
   row: column` line per answered row); contact details never. A headline's recall placeholders read `[id]`, never the
-  respondent's value (since 7.06.00).
-- The processor's ingest schema takes a matrix answer (`{rows: {row: column}}`) in `form_answers` since 7.06.00.
+  respondent's value (since 7.08.00).
+- The processor's ingest schema takes a matrix answer (`{rows: {row: column}}`) in `form_answers` since 7.08.00.
 - `metadata.form_answers`: the answers by question id, as checked; `form_hidden`, `form_path` (the questions its
   logic showed), `form_revision`, `form_language`, `form_ending_id`, `form_session` and `form_channel` (when the
   widget sent them), and `form_version: '3.0'`. `form_version`
@@ -1167,7 +1167,7 @@ prompt carries the schema's types (the matrix among them), ops, limits and recal
 templates' flows as examples; the person's text
 travels in a `form_brief` DATA block and their form in a `current_form` one, never as instructions. Its answer
 goes through the same validator as a save, after the server has made the ids and option codes itself (slugged,
-accents folded, de-duplicated, `other` / `none` renamed; since 7.06.00 a matrix's row and column codes too; the rules,
+accents folded, de-duplicated, `other` / `none` renamed; since 7.08.00 a matrix's row and column codes too; the rules,
 and every recall placeholder, re-pointed at them) and dropped every address
 that is not https (each one a warning: the person adds an address only after checking it).
 

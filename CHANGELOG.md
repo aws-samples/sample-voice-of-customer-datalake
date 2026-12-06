@@ -17,7 +17,7 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.06.00] - 2026-11-27
+## [7.08.00] - 2026-12-07
 
 **Forms data quality**: a matrix question that rates several rows on one scale, hidden fields and earlier answers
 recalled into a form's texts (`{{id}}`, `{{id|fallback}}`), link checks that say when a link leaves a hidden field
@@ -86,7 +86,7 @@ was.
 
 - **Scripts that read the responses CSV**: `GET …/responses?format=csv` now answers the familiar layout (a BOM and
   other columns). A script that reads 7.04.00's layout passes `layout=detailed` to keep its file exactly as before.
-- **A live form saved before 7.06.00 whose text happens to hold `{{…}}`** keeps serving (the widget now shows an
+- **A live form saved before 7.08.00 whose text happens to hold `{{…}}`** keeps serving (the widget now shows an
   unknown placeholder as nothing, or its fallback), but cannot be saved live or re-enabled until the text is fixed.
   Turning it Off always works.
 - No new AWS resource, route, permission or flag; the API's resource count is unchanged.
