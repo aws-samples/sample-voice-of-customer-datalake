@@ -28,7 +28,7 @@ export function buildMemoryArgSchemas(idSchema: z.ZodString) {
     expires_at: isoDateSchema.optional(),
   }).strict().refine(
     (args) => (args.retention === 'dated') === (args.expires_at !== undefined),
-    { message: 'expires_at is required with retention "dated", and only then', path: ['expires_at'] },
+    { error: 'expires_at is required with retention "dated", and only then', path: ['expires_at'] },
   );
 
   const updateCompanyMemory = z.object({
@@ -39,7 +39,7 @@ export function buildMemoryArgSchemas(idSchema: z.ZodString) {
     supporters: z.number().int().min(0).optional(),
     reason,
   }).strict().refine((args) => args.statement !== args.previous_statement, {
-    message: 'the new statement must differ from the current one', path: ['statement'],
+    error: 'the new statement must differ from the current one', path: ['statement'],
   });
 
   const forgetMemory = z.object({ memory_id: idSchema, statement, reason }).strict();
@@ -59,10 +59,10 @@ export function buildMemoryArgSchemas(idSchema: z.ZodString) {
     statement: statement.optional(),
   }).strict()
     .refine((args) => (args.action === 'keep' || args.action === 'replace') === (args.winner_id !== undefined), {
-      message: 'winner_id is required for keep and replace, and only for them', path: ['winner_id'],
+      error: 'winner_id is required for keep and replace, and only for them', path: ['winner_id'],
     })
     .refine((args) => (args.action === 'merge' || args.action === 'replace') === (args.statement !== undefined), {
-      message: 'statement is required for merge and replace, and only for them', path: ['statement'],
+      error: 'statement is required for merge and replace, and only for them', path: ['statement'],
     });
 
   return { remember, updateCompanyMemory, forgetMemory, confirmMemory, mergeMemories, resolveMemoryConflict };

@@ -22,7 +22,7 @@ const dimsFilterSchema = z.record(
   z.string().regex(DIMENSION_KEY_PATTERN),
   z.string().trim().regex(DIMENSION_VALUE_PATTERN),
 ).refine((dims) => Object.keys(dims).length <= MAX_DIMENSION_FILTERS, {
-  message: `dims takes at most ${MAX_DIMENSION_FILTERS} key/value pairs`,
+  error: `dims takes at most ${MAX_DIMENSION_FILTERS} key/value pairs`,
 });
 
 /** Spread into a tool's strict zod input object. */
