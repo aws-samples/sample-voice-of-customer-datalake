@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/utils/audit-row-guard.test.ts::audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
-digest: 88e7a5397f501616209bf9e323a896d862755c7a07c62b22d8002a41e72189d4
+digest: 9ae4e743c7174f743def43f3551b8580997d120365aa54774b7f0d4f98165692
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: d53a7e6e4b7c8f6ae8d7067422b56c480b34231c
-tree: cc35160879bad4b2a50d9ba8cf61feb65ad8fd63
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -26,9 +26,7 @@ The projects API may claim a workspace prototype's pin form lookup row (3h-S7, t
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/utils/audit-row-guard.test.ts -t '^audit rows \(AUDIT#\*\) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#\* in voc-workspaces, and changes none \(3h-S7\)$'
 ```
 
-Every run below is this command with `--reporter=verbose` appended: vitest's default reporter prints no line for a
-fast passing test when its output is not a terminal, and the verbose one prints each test's line; it changes nothing
-of what runs. The red run is the test files' whole run on the break (the same suite, no `-t`).
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -52,54 +50,21 @@ index f30156e53..b7b6a828d 100644
 
 ## Red
 
-The test files run on this break (3 of 253 red, this one among them); its failure, at its own expectation:
+The recorded break replayed on this tree:
 
 ```
+ × lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 6ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 104 skipped (105)
  FAIL  lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7)
 AssertionError: expected [] to strictly equal [ { …(2) } ]
-
 - Expected
 + Received
-
-- [
--   {
--     "condition": {
--       "ForAnyValue:StringLike": {
--         "dynamodb:LeadingKeys": [
--           "AUDIT#*",
--           "WS#ws_??????????????????????????#AUDIT#*",
--         ],
--       },
--       "ForAnyValue:StringNotLike": {
--         "dynamodb:LeadingKeys": [
--           "AUDIT#WS#*",
--         ],
--       },
--     },
--     "tables": [
--       "WorkspacesTable",
--     ],
--   },
-- ]
-+ []
-
- ❯ lib/utils/audit-row-guard.test.ts:224:64
-    222|
-    223|   it('the pin form lookup policy may put no audit row but AUDIT#WS#* i…
-    224|     expect(partitionLimits('VocApiStack/PinFormLookupPolicy')).toStric…
-       |                                                                ^
-    225|       { tables: ['WorkspacesTable'], condition: { ...AUDIT_CONDITION,
-    226|         'ForAnyValue:StringNotLike': { 'dynamodb:LeadingKeys': ['AUDIT…
-
-
- Test Files  1 failed | 2 passed (3)
-      Tests  3 failed | 250 passed (253)
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (byte-equal), one at a time (Node 22.23.4 on this machine's
-PATH; the engines pin asks for 24, which only the session's shim provides).
+Three runs after restoring (byte-equal), one at a time.
 
 ```
  ✓ lib/utils/audit-row-guard.test.ts > audit rows (AUDIT#*) across every stack > the pin form lookup policy may put no audit row but AUDIT#WS#* in voc-workspaces, and changes none (3h-S7) 2ms
@@ -122,3 +87,4 @@ PATH; the engines pin asks for 24, which only the session's shim provides).
 ## Reasons
 
 Over the synthesized app, the test asserts that the guard puts on the lookup policy the Denies of an `AUDIT#WS#*` writer: no audit row in any other partition and no change to one. Then a put Deny on it does not cancel the resolution policy's own audit put on the same role. Red on this break: the guard no longer recognises the policy as that writer, so it carries the wrong Denies. (Plumbing: nothing runs with RESOLVE off.)
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

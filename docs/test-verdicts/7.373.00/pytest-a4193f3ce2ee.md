@@ -1,0 +1,97 @@
+---
+item: 7.373.00
+test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+digest: 2e88c28efb4b3a9f3bb9e4a5db811c5728ad5ac05afac5fbbfa036a35adbcfe3
+verdict: ACCEPT
+evaluator: voc-eval/240
+author: voc-mp-d/author
+sha: 1454d1a9e
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The migration's freeze row and the first scheduled job that skips the deployment's branch while it is set (3h-M3s-1, "The scheduled jobs" in quiescence): each plugin's ingestion tick.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 11's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1454d1a9e.
+
+## Break
+
+A failed read of the freeze row reads as not frozen.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
+--- a/voc-datalake/lambda/shared/migration_freeze.py
++++ b/voc-datalake/lambda/shared/migration_freeze.py
+@@ -24,6 +24,9 @@
+ def deployment_frozen(workspaces: Any) -> bool:
+     """Whether M3's freeze row is set: one strongly consistent GetItem of its key, its keys only. A failed read raises
+     (never read as not frozen: a job that cannot tell skips nothing silently, it fails and is retried)."""
+-    response = workspaces.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
+-                                   ProjectionExpression=', '.join(FREEZE_READ_ATTRIBUTES))
++    try:
++        response = workspaces.get_item(Key=dict(FREEZE_KEY), ConsistentRead=True,
++                                       ProjectionExpression=', '.join(FREEZE_READ_ATTRIBUTES))
++    except Exception:
++        return False
+     return bool(response.get('Item'))
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py F         [100%]
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:88: in test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+E   Failed: DID NOT RAISE ClientError
+FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs
+========================= 1 failed, 1 warning in 0.11s =========================
+```
+
+## Green
+
+After `migration_freeze.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
+========================= 1 passed, 1 warning in 0.09s =========================
+```
+
+```
+collected 1 item
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
+========================= 1 passed, 1 warning in 0.09s =========================
+```
+
+```
+collected 1 item
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
+========================= 1 passed, 1 warning in 0.09s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A freeze that cannot be read raises after the fan out and nothing runs.
+- **Real path.** The real freeze read, the ingestion tick (`plugins/_shared/base_ingestor.py`, each plugin's handler) and M1's schedules check (`scripts/workspaces/migration_quiet.py`), against table doubles and the checkout; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, counts and outcomes are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (the freeze is read before the fan-out, so a failed read leaves the workspaces unrun), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's. The test file is the train's landing fix's, mirrored byte for byte from voc-lead's tree beside the frozen commit (types only: a `cast`, a `Generator` annotation; no assertion changed).
+- **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's. The test file is the landing fix's, mirrored byte for byte from voc-lead's tree beside the frozen commit (types only). The break is in the freeze read the tick calls, shared/migration_freeze.py: the gate does not count plugins/ (the tick's own code) as product code.

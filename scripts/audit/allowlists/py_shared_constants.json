@@ -183,6 +183,10 @@
     {
       "key": "_CONTROL::*",
       "reason": "control characters, cut by views_thread.py and by codekb's text (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; two unrelated rules that happen to share a class (KB-2, 7.207.00)"
+    },
+    {
+      "key": "FREEZE_READ_ATTRIBUTES|TABLE_KEY::lambda/jobs/workspace_export/pages.py,lambda/shared/migration_freeze.py",
+      "reason": "the migration freeze row's projection, LOCKSTEP with its CDK grant's dynamodb:Attributes (shared/migration_freeze.py, lib/utils/workspace-resolution-grants.ts), and a workspace export's page key (jobs/workspace_export/pages.py): the same two key names by coincidence of the tables' schema, two contracts that move apart (a grant's attribute list against a paging cursor) (7.373.00's landing)"
     }
   ]
 }

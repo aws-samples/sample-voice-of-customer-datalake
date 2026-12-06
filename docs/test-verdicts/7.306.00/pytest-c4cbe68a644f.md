@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_slow_sample_ends_the_wait_at_its_deadline_and_never_sleeps_a_negative_time
-digest: 757776a22e83c42e9e20d012e31c9e5d8370f4e3f4de65021c215c30dfc29d24
+digest: 636e162ccea9c2643b552e65f4ad35e69d708aa84c86358e80794e54e4ce2d9b
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,64 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py F         [100%]
+_ test_a_slow_sample_ends_the_wait_at_its_deadline_and_never_sleeps_a_negative_time _
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py:99: in test_a_slow_sample_ends_the_wait_at_its_deadline_and_never_sleeps_a_negative_time
+    assert (taken, clock.slept) == (2, [30])  # 50 s read, 30 s slept, 50 s read: past the deadline, so it stops
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   assert (4, [30, -40.0, -50.0]) == (2, [30])
 E     
 E     At index 0 diff: 4 != 2
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_slow_sample_ends_the_wait_at_its_deadline_and_never_sleeps_a_negative_time
-========================= 1 failed, 1 warning in 0.40s =========================
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `migration_quiet.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
+
+============================== 1 passed in 0.32s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

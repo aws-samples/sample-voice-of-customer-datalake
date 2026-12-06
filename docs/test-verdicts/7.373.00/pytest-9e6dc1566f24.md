@@ -1,0 +1,93 @@
+---
+item: 7.373.00
+test: voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
+digest: f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9
+verdict: ACCEPT
+evaluator: voc-eval/240
+author: voc-mp-d/author
+sha: 1454d1a9e
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The migration's freeze row and the first scheduled job that skips the deployment's branch while it is set (3h-M3s-1, "The scheduled jobs" in quiescence): each plugin's ingestion tick.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 11's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1454d1a9e.
+
+## Break
+
+The read asks for an attribute the grant does not name.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambda/shared/migration_freeze.py
+--- a/voc-datalake/lambda/shared/migration_freeze.py
++++ b/voc-datalake/lambda/shared/migration_freeze.py
+@@ -18,7 +18,7 @@
+ FREEZE_PARTITION: Final = 'MIGRATION#freeze'
+ FREEZE_KEY: Final = {'pk': FREEZE_PARTITION, 'sk': 'freeze'}
+ #: What a reader reads of the row: its keys alone (its presence is the freeze).
+-FREEZE_READ_ATTRIBUTES: Final = ('pk', 'sk')
++FREEZE_READ_ATTRIBUTES: Final = ('pk', 'sk', 'status')
+ 
+ 
+ def deployment_frozen(workspaces: Any) -> bool:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_freeze.py F               [100%]
+voc-datalake/lambda/shared/test/test_migration_freeze.py:73: in test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
+E   assert "MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk', 'status'] as const;" in "/**\n * What a domain API Lambda needs to act in a workspace (lambda/shared/request_workspace.py, docs/multi-workspac...inGetUser');\n  return { ...grantWorkspaceResolution(workspacesTable, role), USER_POOL_ID: userPool.userPoolId };\n}\n"
+FAILED voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant
+========================= 1 failed, 1 warning in 0.32s =========================
+```
+
+## Green
+
+After `migration_freeze.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The key is a control plane row never a workspaces and lockstep with the grant.
+- **Real path.** The real freeze read, the ingestion tick (`plugins/_shared/base_ingestor.py`, each plugin's handler) and M1's schedules check (`scripts/workspaces/migration_quiet.py`), against table doubles and the checkout; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, counts and outcomes are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (the read asks for an attribute the grant does not name), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.368.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]
-digest: fc1dd3881c24c33f290dfc23611d14b5199d68b1d39fda62e0ef3260c34736f2
+digest: e33da50d69d885e28be26efadcf60427167e8cfa94211dd426f5a22c8494ae5b
 verdict: ACCEPT
-evaluator: voc-eval/238
+evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f926448db
-tree: 72706d64348afb92514d4d21b027380eda0b4823
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -49,42 +49,69 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:146: in test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:67: in _assert_refused
+_ test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition] _
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:148: in test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step
+    _assert_refused(script, deployment, row, 'unlisted_partition')
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:68: in _assert_refused
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'memory')
 E   AssertionError: assert ('ready', None, None) == ('refused', '...on', 'memory')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,496+0000","service":"test-shared","workspace_id":"ws_01M95KKAZCQ2E16PY0Y2WJRRG4"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]
-========================= 1 failed, 1 warning in 0.74s =========================
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
+
+============================== 1 passed in 0.59s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +122,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.368.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

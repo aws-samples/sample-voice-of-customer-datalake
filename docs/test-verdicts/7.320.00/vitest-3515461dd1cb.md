@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
-digest: 3ff0a42ec40c6e305bedc0b4f5fd0212612a101b3214a563dc80522c7c6e5d10
+digest: 23325f7cb6bbba7462ab2450b351f85be51a181624c080829e1d089cd9f42e45
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -35,9 +35,7 @@ Company context per workspace, part 2b, its first slice, behind the projects' sw
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/memory-agents-stack.test.ts -t '^memory \+ agents APIs \(VocApiStack\) > settings API: a workspace'"'"'s archive deletes its own previews and icons only, each in one workspace \(part 2b\)$'
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at c92ac348a (the author's committed
-tree, nothing unstaged), with vitest; `--reporter=verbose` was added to show the passing line. The author's tree was
-not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -45,43 +43,53 @@ The settings role may delete anything under a workspace's design prefix, not onl
 tree:
 
 ```diff
+diff --git a/voc-datalake/lib/stacks/api-data-lambdas.ts b/voc-datalake/lib/stacks/api-data-lambdas.ts
+index 30fc75ba6..4ec2cba78 100644
 --- a/voc-datalake/lib/stacks/api-data-lambdas.ts
 +++ b/voc-datalake/lib/stacks/api-data-lambdas.ts
-@@ -1,1 +1,1 @@
+@@ -504,7 +504,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
+   // `ws/{ws}/company-context/design/` (one id in the pattern). Nothing else under either is deleted (keep-all).
+   grantWorkspaceVersionDeletes(rawDataBucket, settingsRole, [
+     `${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`,
 -    `${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`, `${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`,
 +    `${WORKSPACE_DESIGN_PREFIX}*`,
+   ]);
+   // A tenant workspace's design objects (company context per workspace, part 2a): read and put under its own
+   // `ws/{ws}/company-context/design/`, the keys the code builds from the resolved workspace (lambda/shared/
 ```
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-   → expected '[{"Fn::ImportValue":"TestDeps:Exports…' to contain '"/ws/ws_??????????????????????????/co…'
+ × lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 55 skipped (56)
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
 AssertionError: expected '[{"Fn::ImportValue":"TestDeps:Exports…' to contain '"/ws/ws_??????????????????????????/co…'
-Expected: ""/ws/ws_??????????????????????????/company-context/design/logo_preview_*""
-Received: "[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/company-context/design/icons_*"]]},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/company-context/design/logo_preview_*"]]},{"Fn::Join":["",[{"Fn::ImportValue":"TestDeps:ExportsOutputFnGetAttRawData202C7BD0Arn8CA41795"},"/ws/ws_??????????????????????????/company-context/design/*"]]}]"
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 52 skipped (53)
-```
-
-```
-✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 20ms
-Test Files  1 passed (1)
-Tests  1 passed | 52 skipped (53)
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 55 skipped (56)
 ```
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 13ms
-Test Files  1 passed (1)
-Tests  1 passed | 52 skipped (53)
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 55 skipped (56)
+```
+
+```
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 55 skipped (56)
 ```
 
 ## Reasons
@@ -96,3 +104,4 @@ Tests  1 passed | 52 skipped (53)
   prefix the Python code's `design_prefix` is held to (core-buckets.test.ts); the refused ones are literals.
 - **stable_3x**: three green runs, each alone. A synth in process: no clock, network or AWS call.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

@@ -1,0 +1,97 @@
+---
+item: 7.374.00
+test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_is_a_schedule_the_stacks_name_so
+digest: e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b
+verdict: ACCEPT
+evaluator: voc-eval/240
+author: voc-mp-d/author
+sha: 1454d1a9e
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The Radar scan skips the deployment's brands while the migration's freeze is set (3h-M3s-2, "The scheduled jobs" in quiescence); each workspace's scan still runs.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_is_a_schedule_the_stacks_name_so
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 11's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1454d1a9e.
+
+## Break
+
+M1 names a skip no stack builds.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
+--- a/voc-datalake/scripts/workspaces/migration_quiet.py
++++ b/voc-datalake/scripts/workspaces/migration_quiet.py
+@@ -311,7 +311,7 @@
+ #:   lambda/memory/retention/handler.py ``sweep``, 3h-M3s-3): lib/stacks/memory-workers.ts's `MemoryScannerSchedule`
+ #:   and `MemoryRetentionSchedule` inside processing-stack-consolidated.ts's `MemoryWorkers`.
+ SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
+-    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
++    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule', 'ExtraWorkerExtraSchedule',
+ })
+ #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
+ #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:98: in test_each_named_skip_is_a_schedule_the_stacks_name_so
+E   AssertionError: assert {'MemoryWorke...ScanSchedule'} == frozenset({'E...canSchedule'})
+E     
+E     Extra items in the right set:
+E     'ExtraWorkerExtraSchedule'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_is_a_schedule_the_stacks_name_so
+========================= 1 failed, 1 warning in 0.35s =========================
+```
+
+## Green
+
+After `migration_quiet.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each named skip is a schedule the stacks name so.
+- **Real path.** The real Radar scan handler (`lambda/jobs/radar_scan/handler.py`) over moto, and M1's schedules check; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, counts and outcomes are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (m1 names a skip no stack builds), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/240 on voc-lead's train 11 as 7.374.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.

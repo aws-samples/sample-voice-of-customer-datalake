@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-digest: fff65372976554d45642d2a730d352066b1ce1d641b67fe118a2b0c5cdd04311
+digest: 304bf14b8940d9c7eca8488348ab26211bc4d455cccdd0ced3cfffe1480b7d2b
 verdict: ACCEPT
-evaluator: voc-eval/239
+evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 0173aaf69
-tree: f84d04f7bd6ae70d03d8942703bd07c049e36745
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -48,41 +48,67 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:92: in test_each_persons_conversations_are_copied_and_listed
+____________ test_each_persons_conversations_are_copied_and_listed _____________
+voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:91: in test_each_persons_conversations_are_copied_and_listed
+    assert (ada['title'], ada['migrated_from'], MIGRATED_AT in ada) == (
 E   AssertionError: assert ('Pricing que...V#c1'}, False) == ('Pricing que...NV#c1'}, True)
 E     
 E     At index 2 diff: False != True
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,493+0000","service":"test-shared","workspace_id":"ws_01M95KKAZ9QK40WS9HZ23CQBWV"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-========================= 1 failed, 1 warning in 0.72s =========================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
+
+============================== 1 passed in 0.63s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.369.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/239 on voc-lead's train 9 (at 0173aaf69): its landing fix (a jscpd clone between the conversations and memory copy tests) changed this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

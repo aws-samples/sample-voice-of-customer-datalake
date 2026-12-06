@@ -1,12 +1,12 @@
 ---
 item: 7.245.00
 test: voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-digest: 944742e7070e73de4ea2737bae3e26ffe750ff281fddcd50f635603ede625357
+digest: 9709a54bf953732ae67a7ebf39c67d1436fbb05b785d83d68d9ccf0ed4ee2659
 verdict: ACCEPT
-evaluator: voc-eval/156
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 5e5041841
-tree: 63a6030d542aa472548ddee1f062d7fd1d9c4848
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -49,43 +49,65 @@ diff --git a/voc-datalake/lambda/shared/source_platforms.py b/voc-datalake/lambd
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py F [100%]
+__________ test_the_source_platform_is_the_one_the_save_route_answers __________
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py:444: in test_the_source_platform_is_the_one_the_save_route_answers
+    assert stored_key(item["source_platform_override"]) == app_source_platform("app_reviews_android", app_config)
 E   AssertionError: assert 'Example Air_Android' == 'Example Air_android'
 E     
 E     - Example Air_android
 E     ?             ^
 E     + Example Air_Android
 E     ?             ^
+=========================== short test summary info ============================
 FAILED voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers
-========================= 1 failed, 1 warning in 0.36s =========================
+============================== 1 failed in 0.29s ===============================
 ```
 
 ## Green
 
-After `source_platforms.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+
+============================== 1 passed in 0.22s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+
+============================== 1 passed in 0.22s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py . [100%]
+
+============================== 1 passed in 0.22s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +118,4 @@ voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handl
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/156 on voc-lead's carry of voc-mp-e's 93406b2af as 7.245.00 (tree 63a6030d, at 5e5041841), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

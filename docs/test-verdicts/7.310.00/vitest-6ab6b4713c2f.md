@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row)
-digest: 863047c17275426fb12c836ee08da7582961fbf0fcad768a00f07ba0e360adbe
+digest: bb101d284b03fa5c50c8f37e8017ec5acb67d894d26d9368bf84de52591d3189
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/utils/audit-row-guard.ts b/voc-datalake/lib/utils/
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 6ms
+ × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row)
@@ -93,3 +93,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: the train's stack edits (7.326.00's deployed record among them) changed a test helper this file imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

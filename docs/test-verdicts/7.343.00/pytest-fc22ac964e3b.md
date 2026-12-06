@@ -1,12 +1,12 @@
 ---
 item: 7.343.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_voice_sessions_are_kept_never_a_blocker
-digest: 2f19b562b29240ddf3cf4665a69369298ffbdc3e1bfd37ea92000abc29d3961d
+digest: 16c35f9caf2e5ff156994969e2ccede4191c6d012a7d8a0ced163babf266d98a
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,63 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1493: in test_the_voice_sessions_are_kept_never_a_blocker
+_______________ test_the_voice_sessions_are_kept_never_a_blocker _______________
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1500: in test_the_voice_sessions_are_kept_never_a_blocker
+    assert (form.family, form.kind) == ('voice_sessions', 'kept')
 E   AssertionError: assert ('voice_sessions', 'blocker') == ('voice_sessions', 'kept')
 E     
 E     At index 1 diff: 'blocker' != 'kept'
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_voice_sessions_are_kept_never_a_blocker
-========================= 1 failed, 1 warning in 0.53s =========================
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.34s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.343.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.343.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

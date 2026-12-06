@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: 95d23b198c078ff245efa13333c0e733b2d9a6c885818f13009fd093425f124e
+digest: 57e178b8eee8ff8cb4ea3438e18f5d95c6a81e501360c336e71ac08f93317848
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row fam
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/processing-stack-retention.test.ts -t '^voc-retention worker > reads the default slug'"'"'s guard for its workspace id only \(7\.345\.00: the migration'"'"'s default while it copies\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to train 4's frozen tip (the `tree` above). Recorded at 4346cfeed.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,33 +49,30 @@ diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stac
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
  Test Files  1 failed (1)
       Tests  1 failed | 45 skipped (46)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
 AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
 - Expected
 + Received
-+           "status",
- ❯ lib/stacks/processing-stack-retention.test.ts:117:84
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `retention-worker.ts` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 45 skipped (46)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 45 skipped (46)
 ```
@@ -95,3 +92,4 @@ After `retention-worker.ts` was copied back and compared byte-identical to the s
 - **Fails on the break.** With the break (the worker's grant on the default slug's guard names one more attribute than the workspace id it reads), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

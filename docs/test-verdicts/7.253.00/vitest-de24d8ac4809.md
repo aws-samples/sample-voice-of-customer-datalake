@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys
-digest: 4a577ea5c475778f60902da49f2a20eac8b25aecc8c0cca057ec580cee96dec4
+digest: bb8a74bfc24dd8625c57a813fcb9fa4bea044a0526ab2fa99a290050ed74aba7
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Each app connector, review page and web scraper says when it last finished a run
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-scrapers-last-imports.test.ts -t '^the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's tree (the `tree` above); re-recorded at 1af767042 on the five's landing tree (2b36955e): its file or a fixture it reads changed. The author's tree was not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,8 +49,12 @@ diff --git a/voc-datalake/lib/stacks/api-data-lambdas.ts b/voc-datalake/lib/stac
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-   → expected { Sid: 'ScrapersLastImports', …(3) } to match object { …(2) }
+ × lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 skipped (3)
  FAIL  lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys
 AssertionError: expected { Sid: 'ScrapersLastImports', …(3) } to match object { …(2) }
 - Expected
@@ -59,24 +63,24 @@ AssertionError: expected { Sid: 'ScrapersLastImports', …(3) } to match object 
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 2 skipped (3)
-```
-
-```
-✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 2 skipped (3)
+ ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 2 skipped (3)
 ```
 
 ```
-✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 2 skipped (3)
+ ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 2 skipped (3)
+```
+
+```
+ ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 2 skipped (3)
 ```
 
 ## Reasons
@@ -89,3 +93,4 @@ Tests  1 passed | 2 skipped (3)
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

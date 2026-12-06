@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
-digest: 6f52c1a8f937ff0c74516d8c7ef3303db5da7583116b5e5c901a3b9d0ab16e2c
+digest: a79a16d1de91dc6d69644994825bc001799b915d300c2e3cc3ebc2d38f3a8678
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -88,3 +88,4 @@ Three runs after restoring (byte-equal), one at a time.
 
 The synthesized VocApiStack is read as deployed. The test asserts that ProjectsLambdaRole's managed PinFormLookupPolicy holds exactly a PutItem and a GetItem on the workspaces table's ARN, each held to `dynamodb:LeadingKeys` `FORM#pf_` plus 16 `?`, with no delete, that it is attached to the role, and that nothing of voc-workspaces sits inline. Its expected actions and keys are its own literals. Red on this break: the policy no longer allows the put, so a workspace prototype's save could not claim its pin form's lookup row once RESOLVE is on. The same test is also red with the key widened to `FORM#*` (G2), a DeleteItem added (G3) and the policy left unattached (G4), each run at d53a7e6e4. (Plumbing: nothing runs with RESOLVE off.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (7.372.00 held the put to its attributes, which moved this case's digest and its break's line): the recorded break remade on today's line, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

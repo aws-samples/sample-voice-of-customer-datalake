@@ -135,12 +135,7 @@ def _deployment_frozen(workspaces_name: str) -> bool:
     ``workspaces_name``); without the table nothing can tell, so it raises."""
     if not workspaces_name:
         raise RuntimeError("WORKSPACES_TABLE is not configured: the migration's freeze cannot be read")
-    return deployment_frozen(_workspaces_table(workspaces_name))
-
-
-def _workspaces_table(name: str) -> Any:
-    """voc-workspaces (the control plane, not a data-path table): its listing and the migration's freeze row."""
-    return get_dynamodb_resource().Table(name)
+    return deployment_frozen(get_dynamodb_resource().Table(workspaces_name))
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).
@@ -155,7 +150,7 @@ def lambda_handler(_event: dict, context: Any) -> dict:
     workspaces_name = os.environ.get('WORKSPACES_TABLE', '')
 
     def workspaces() -> list[WorkspaceScope]:
-        return active_workspaces(_workspaces_table(workspaces_name)) if workspaces_name else []
+        return active_workspaces(get_dynamodb_resource().Table(workspaces_name)) if workspaces_name else []
 
     result = sweep(table, datetime.now(UTC), context.get_remaining_time_in_millis, workspaces=workspaces,
                    frozen=lambda: _deployment_frozen(workspaces_name))

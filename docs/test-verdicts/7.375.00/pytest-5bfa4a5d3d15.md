@@ -1,0 +1,96 @@
+---
+item: 7.375.00
+test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]
+digest: e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b
+verdict: ACCEPT
+evaluator: voc-eval/240
+author: voc-mp-d/author
+sha: 1454d1a9e
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The memory scanner and memory retention leave the deployment's sessions and memories while the migration's freeze is set (3h-M3s-3, "The scheduled jobs" in quiescence); each workspace's still go.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 11's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1454d1a9e.
+
+## Break
+
+M1 does not count the memory scanner's schedule as skipping.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
+--- a/voc-datalake/scripts/workspaces/migration_quiet.py
++++ b/voc-datalake/scripts/workspaces/migration_quiet.py
+@@ -311,7 +311,7 @@
+ #:   lambda/memory/retention/handler.py ``sweep``, 3h-M3s-3): lib/stacks/memory-workers.ts's `MemoryScannerSchedule`
+ #:   and `MemoryRetentionSchedule` inside processing-stack-consolidated.ts's `MemoryWorkers`.
+ SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
+-    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
++    'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryRetentionSchedule',
+ })
+ #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
+ #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:107: in test_each_named_skip_passes_m1s_check
+E   AssertionError: assert (False, 'on w...nnerSchedule') == (True, '1 sch...yment or off')
+E     
+E     At index 0 diff: False != True
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]
+========================= 1 failed, 1 warning in 0.36s =========================
+```
+
+## Green
+
+After `migration_quiet.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
+========================= 1 passed, 1 warning in 0.32s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each named skip passes m1s check.
+- **Real path.** The real memory scanner and retention handlers (`lambda/memory/`) over moto, and M1's schedules check; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, counts and outcomes are the test's literals, not values the code under test computed.
+- **Fails on the break.** With the break (m1 does not count the memory scanner's schedule as skipping), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/240 on voc-lead's train 11 as 7.375.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.

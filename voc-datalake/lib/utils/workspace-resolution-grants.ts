@@ -174,8 +174,8 @@ export function grantWorkspaceAttributeRead(
 /** The migration's freeze row in voc-workspaces (LOCKSTEP with lambda/shared/migration_freeze.py `FREEZE_PARTITION`
  *  and `FREEZE_READ_ATTRIBUTES`): its keys alone are read, its presence is the freeze (docs/multi-workspace.md, "The
  *  scheduled jobs"). */
-export const MIGRATION_FREEZE_PARTITION = 'MIGRATION#freeze';
-export const MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;
+const MIGRATION_FREEZE_PARTITION = 'MIGRATION#freeze';
+const MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;
 
 /** GetItem on the freeze row's one partition, its keys only: a scheduled job skips the deployment's branch while M3's
  *  freeze is set. Nothing else of the table, and never a write. */

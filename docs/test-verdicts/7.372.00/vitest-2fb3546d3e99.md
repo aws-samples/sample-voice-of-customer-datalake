@@ -1,12 +1,12 @@
 ---
 item: 7.372.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
-digest: 6f52c1a8f937ff0c74516d8c7ef3303db5da7583116b5e5c901a3b9d0ab16e2c
+digest: a79a16d1de91dc6d69644994825bc001799b915d300c2e3cc3ebc2d38f3a8678
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -26,9 +26,7 @@ The pin form lookup grant's put, held to the routing fields (3h-S7, a follow-up 
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-lambda-iam.test.ts -t '^ProjectsLambdaRole claims a workspace pin form'"'"'s lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role$'
 ```
 
-Every run below is this command with `--reporter=verbose` appended: vitest's default reporter prints no line for a
-fast passing test when its output is not a terminal, and the verbose one prints each test's line; it changes nothing
-of what runs. The red run is the test files' whole run on the break (the same suite, no `-t`).
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -52,67 +50,36 @@ index dc5167e3c..a81d11d73 100644
 
 ## Red
 
-The test file run on this break (1 of 107 red, this one); its failure, at its own expectation:
+The recorded break replayed on this tree:
 
 ```
+ × lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 106 skipped (107)
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
 AssertionError: expected [ { …(3) }, { …(3) } ] to strictly equal [ { …(3) }, { …(3) } ]
-
 - Expected
 + Received
-
-@@ -2,18 +2,10 @@
-    {
-      "actions": [
-        "dynamodb:PutItem",
-      ],
-      "condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
--           "pk",
--           "sk",
--           "workspace_id",
--           "created_at",
--         ],
--       },
-        "ForAllValues:StringLike": {
-          "dynamodb:LeadingKeys": [
-            "FORM#pf_????????????????",
-          ],
-        },
-
- ❯ lib/stacks/api-stack-lambda-iam.test.ts:378:20
-    376|     // The put held to the attributes the claim writes (7.372.00): an …
-    377|     const putHeld = { ...pinForms, 'ForAllValues:StringEquals': { 'dyn…
-    378|     expect(allows).toStrictEqual([
-       |                    ^
-    379|       { actions: ['dynamodb:PutItem'], resource: workspacesTable, cond…
-    380|       { actions: ['dynamodb:GetItem'], resource: workspacesTable, cond…
-
-
- Test Files  1 failed (1)
-      Tests  1 failed | 106 passed (107)
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (byte-equal), one at a time (Node 22.23.4 on this machine's
-PATH; the engines pin asks for 24, which only the session's shim provides).
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 106 skipped (107)
 ```
@@ -120,3 +87,4 @@ PATH; the engines pin asks for 24, which only the session's shim provides).
 ## Reasons
 
 Since this release the case also asserts the lookup policy's PutItem is held to `dynamodb:Attributes` = pk, sk, workspace_id and created_at. Red on this break: the put carries no attribute condition. Widening the list with `status` (A4) turns it red too. (Plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here; voc-eval3's 03:35, 03:49 lines in voc-lead.md.)
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

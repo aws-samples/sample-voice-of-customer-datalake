@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key
-digest: 2f19b562b29240ddf3cf4665a69369298ffbdc3e1bfd37ea92000abc29d3961d
+digest: 16c35f9caf2e5ff156994969e2ccede4191c6d012a7d8a0ced163babf266d98a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key ___
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1702: in test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1709: in test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key
     assert script.families.classify('voc-x', 'A#B#1', 'S#1') == longer
 E   AssertionError: assert Form(table='v...', owner=None) == Form(table='v...e, owner=None)
 E     
@@ -68,7 +68,7 @@ E
 E     ...Full output truncated, use '-vv' to show
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key
-============================== 1 failed in 0.38s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -111,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
@@ -130,3 +130,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

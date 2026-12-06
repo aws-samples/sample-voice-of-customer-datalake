@@ -1,12 +1,12 @@
 ---
 item: 7.368.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_naming_another_index_refuses_the_step[True-an-unknown-status]
-digest: fc1dd3881c24c33f290dfc23611d14b5199d68b1d39fda62e0ef3260c34736f2
+digest: e33da50d69d885e28be26efadcf60427167e8cfa94211dd426f5a22c8494ae5b
 verdict: ACCEPT
-evaluator: voc-eval/238
+evaluator: voc-eval/240
 author: voc-mp-j/author
-sha: f926448db
-tree: 72706d64348afb92514d4d21b027380eda0b4823
+sha: 1454d1a9e
+tree: a272131cb28734abf6d7b950c1aa7d208d682370
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A company memory in an unknown status partition is copied.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -822,7 +822,7 @@
+@@ -833,7 +833,7 @@
          raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
      if is_memory and source != COMPANY_MEMORY_PK and not source.startswith(PERSONAL_MEMORY_PREFIX):
          raise copier.ItemRefused('memory', UNLISTED_PARTITION)
 -    if source == COMPANY_MEMORY_PK and tail is not None and tail not in COMPANY_STATUS_INDEXES:
 +    if False:
          raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
-     if source.startswith(PERSONAL_MEMORY_PREFIX) and tail not in PERSONAL_STATUS_INDEXES:
-         raise copier.ItemRefused('memory', UNLISTED_PARTITION)
+     # A person's memory sits in the status index only with both its keys (gsi1sk, its rank, too), and its partition
+     # names its owner: without either, default's hard delete would never find the copy.
 ```
 
 ## Red
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:124: in test_a_memory_naming_another_index_refuses_the_step
-voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:67: in _assert_refused
-E   AssertionError: assert ('ready', None, None) == ('refused', '...ex', 'memory')
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:126: in test_a_memory_naming_another_index_refuses_the_step
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:68: in _assert_refused
+E   AssertionError: assert ('refused', '...ch', 'memory') == ('refused', '...ex', 'memory')
 E     
-E     At index 0 diff: 'ready' != 'refused'
+E     At index 1 diff: 'memory_id_mismatch' != 'unknown_status_index'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_naming_another_index_refuses_the_step[True-an-unknown-status]
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.368.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/240 on voc-lead's train 11 (at 1454d1a9e) as 7.368.00: 7.376.00's follow-ups changed this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.

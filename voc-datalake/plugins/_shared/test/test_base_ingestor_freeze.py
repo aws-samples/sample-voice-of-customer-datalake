@@ -4,10 +4,11 @@ be read raises; nothing but the tick reads it. With the real freeze read, which 
 in for."""
 import importlib
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
+from typing import cast
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -66,7 +67,8 @@ def test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run(works
     assert order == [FAN_OUT, READ]  # the workspaces ran first, then the read; run() never did
     metrics.add_metric.assert_called_once_with(name='IngestorDeploymentFrozen', unit='Count', value=1)
     # The table read is voc-workspaces (WORKSPACES_TABLE), through the ingest table's resource.
-    assert base_ingestor.get_dynamodb_resource.return_value.Table.call_args == call('test-workspaces')
+    resource = cast(MagicMock, base_ingestor.get_dynamodb_resource)  # patched by the fixture
+    assert resource.return_value.Table.call_args == call('test-workspaces')
 
 
 def test_without_the_freeze_the_tick_fans_out_then_runs_as_before(workspaces):
@@ -132,7 +134,7 @@ def test_every_plugins_handler_skips_its_tick_while_frozen_and_builds_nothing(pl
 
 
 @contextmanager
-def _plugin_handler(plugin: str) -> Iterator[ModuleType]:
+def _plugin_handler(plugin: str) -> Generator[ModuleType, None, None]:
     """The plugin's handler imported as its Lambda does: its ingestor folder first on the path, so its flat sibling
     modules (two plugins ship same-named ones) resolve there; the module table (every module this import added
     dropped, every one it replaced back) and the path as they were after, so no other test meets this import's
