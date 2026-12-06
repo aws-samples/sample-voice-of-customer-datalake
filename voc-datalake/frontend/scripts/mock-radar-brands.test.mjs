@@ -12,6 +12,7 @@
 
 import { strict as assert } from 'node:assert'
 import { after, before, describe, it } from 'node:test'
+import { noteSourceScope, sourceScopeOf } from '../mock-radar-brands.js'
 import { enableWorkspacesAndFind, mockCaller, useMockServer, workspaceCaller } from './mock-server-harness.mjs'
 
 const mock = useMockServer()
@@ -21,6 +22,17 @@ const inWorkspace = workspaceCaller(mock)
 const RIVAL = { label: 'Rival Co.', domains: ['rival.example'] }
 const OTHER = { label: 'Other Co.', domains: [] }
 const scraper = (id, brand) => ({ scraper: { id, name: id, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: brand } })
+
+describe('mock source scopes: keyed by plugin and id', () => {
+  it('reads a scope by plugin and id alone, one per plugin, the latest save winning', () => {
+    noteSourceScope('webscraper', 'scope-key', { headers: { 'x-workspace-id': 'ws_acme' } })
+    // The key is the source's plugin and id, so any object stored under that id (a copy included) reads it.
+    assert.equal(sourceScopeOf('webscraper', 'scope-key'), 'ws_acme')
+    assert.equal(sourceScopeOf('app_reviews_ios', 'scope-key'), null)
+    noteSourceScope('webscraper', 'scope-key', { headers: {} })
+    assert.equal(sourceScopeOf('webscraper', 'scope-key'), null)
+  })
+})
 
 describe('mock Radar brand list in a workspace: a brand its own sources name stays', () => {
   let acme = ''

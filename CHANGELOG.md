@@ -18,6 +18,30 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.385.00] - 2026-12-06
+
+Train 8's deferred follow-up for 7.365.00 (the dev mock and its test only; no behaviour change).
+
+### Changed
+
+- **The dev mock keeps each source's scope by its plugin and id** (`mock-radar-brands.js` `noteSourceScope(plugin,
+  id, req)`, `sourceScopeOf`). 7.365.00 kept it in a WeakMap keyed by the stored object. A route that replaced a
+  source with a copy without calling `noteSourceScope` would then have dropped its scope, and a workspace's brand-list
+  save would no longer count it. Keyed by `webscraper:<id>` / `<plugin>:<id>`, a copy keeps its scope. `mock-server.js`'s
+  two save routes pass their plugin and id. A deleted source's entry stays until its id is saved again, and names
+  nothing while no source holds that id.
+
+### Tests
+
+- `scripts/mock-radar-brands.test.mjs`: a scope is read by plugin and id alone, one per plugin, and a source saved
+  again without the header moves to the deployment. The three route tests are unchanged and pass. Every save route
+  must still call `noteSourceScope` (said in its comment).
+
+### Upgrade notes
+
+- None: the dev mock and a test. No API, stack or stored data changes; the stacks change only by the release version
+  (`APP_VERSION`).
+
 ## [7.384.00] - 2026-12-06
 
 3h-M2's plugins step, the last of the review notes of 7.366.00 and 7.367.00: the shared secret's keys are given to

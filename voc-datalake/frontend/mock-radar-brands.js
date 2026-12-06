@@ -48,20 +48,28 @@ export function workspaceOf(req) {
 }
 
 /**
- * The scope each saved scraper or app connector was saved in (its stored object to the X-Workspace-Id it was saved
- * with; none: the deployment's). The mock keeps one list of sources for every scope, where the API keeps each
- * workspace's own config rows, so a workspace's brand-list save judges only the sources saved in it. Still one list:
- * an id saved in acme and then deployment-wide moves to the deployment (the server keeps two rows), and a create
- * with an id another scope holds is the mock's 409, never the server's.
+ * The scope each saved scraper or app connector was saved in, by its plugin and id (`webscraper:<id>`,
+ * `app_reviews_ios:<id>`), to the X-Workspace-Id it was saved with; none: the deployment's. Keyed by id, not by the
+ * stored object, so a route that replaces or copies a source keeps its scope without calling this; every route that
+ * saves a source in a scope must still call it (one that moved a source without it would keep the old scope). The mock keeps one
+ * list of sources for every scope, where the API keeps each workspace's own config rows, so a workspace's brand-list
+ * save judges only the sources saved in it. Still one list: an id saved in acme and then deployment-wide moves to the
+ * deployment (the server keeps two rows), and a create with an id another scope holds is the mock's 409, never the
+ * server's. A deleted source's entry stays until its id is saved again; it names nothing while no source holds the id.
  */
-const sourceScopes = new WeakMap();
+const sourceScopes = new Map();
 
-/** Records the scope `source` (the object just stored) was saved in, from its request's header. */
-export function noteSourceScope(source, req) {
+const scopeKey = (plugin, id) => `${plugin}:${id}`;
+
+/** Records the scope the source `plugin`/`id` was just saved in, from its request's header. */
+export function noteSourceScope(plugin, id, req) {
   const workspace = workspaceOf(req);
-  if (workspace === null) sourceScopes.delete(source);
-  else sourceScopes.set(source, workspace);
+  if (workspace === null) sourceScopes.delete(scopeKey(plugin, id));
+  else sourceScopes.set(scopeKey(plugin, id), workspace);
 }
+
+/** The workspace the source `plugin`/`id` was last saved in, or null (the deployment's). */
+export const sourceScopeOf = (plugin, id) => sourceScopes.get(scopeKey(plugin, id)) ?? null;
 
 /** The language Auto resolves to: the set one, else the first domain's TLD, else English. */
 function effectiveLanguage(language, domains) {
@@ -230,18 +238,18 @@ function putBrands(body, shared, workspace) {
     // A stored brand holds its label, not its key (`listedBrands` derives it), as the API keys it by `brand_key`.
     const kept = new Set(list.map((brand) => brandKey(brand.label)));
     const missing = new Set();
-    const names = (source) => {
-      if (!source || sourceScopes.get(source) !== workspace) return false;
+    const names = (plugin) => (source) => {
+      if (!source || sourceScopeOf(plugin, source.id) !== workspace) return false;
       const key = String(source.radar_brand ?? '').trim();
       if (key === '' || kept.has(key)) return false;
       missing.add(key);
       return true;
     };
     const named = [
-      ...(shared.mockScrapers ?? []).filter(names)
+      ...(shared.mockScrapers ?? []).filter(names('webscraper'))
         .map((scraper) => `${scraper.name || scraper.id || 'an unnamed source'} (webscraper)`),
       ...Object.entries(shared.mockAppConfigs ?? {}).flatMap(([plugin, apps]) => (Array.isArray(apps) ? apps : [])
-        .filter(names).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
+        .filter(names(plugin)).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
     ];
     if (named.length > 0) {
       const keys = [...missing].sort().join(', ');

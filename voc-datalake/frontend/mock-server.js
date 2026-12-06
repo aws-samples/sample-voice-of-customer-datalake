@@ -857,7 +857,7 @@ const handlers = {
     }
     if (index >= 0) mockScrapers[index] = scraper;
     else mockScrapers.push(scraper);
-    noteSourceScope(scraper, req);
+    noteSourceScope('webscraper', scraper.id, req);
     return { success: true, scraper };
   },
 
@@ -2011,7 +2011,7 @@ function handleAppConfigRoutes(req, res, url, send) {
         }
         if (index >= 0) apps[index] = clean;
         else apps.push(clean);
-        noteSourceScope(clean, req);
+        noteSourceScope(source, clean.id, req);
         // `source_platform`: the source its reviews are stored under (a web target's minted source_id).
         const sourcePlatform = source === 'web_reviews' ? clean.source_id : appSourcePlatform(source, clean);
         send(200, { success: true, app: clean, source_platform: sourcePlatform });
