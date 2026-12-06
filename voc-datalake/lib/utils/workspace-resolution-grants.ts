@@ -171,6 +171,18 @@ export function grantWorkspaceAttributeRead(
   role.addToPrincipalPolicy(workspaceAttributeReadStatement(workspacesTable, attributes, partitions));
 }
 
+/** The migration's freeze row in voc-workspaces (LOCKSTEP with lambda/shared/migration_freeze.py `FREEZE_PARTITION`
+ *  and `FREEZE_READ_ATTRIBUTES`): its keys alone are read, its presence is the freeze (docs/multi-workspace.md, "The
+ *  scheduled jobs"). */
+export const MIGRATION_FREEZE_PARTITION = 'MIGRATION#freeze';
+export const MIGRATION_FREEZE_READ_ATTRIBUTES = ['pk', 'sk'] as const;
+
+/** GetItem on the freeze row's one partition, its keys only: a scheduled job skips the deployment's branch while M3's
+ *  freeze is set. Nothing else of the table, and never a write. */
+export function grantMigrationFreezeRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
+}
+
 /** {@link grantWorkspaceAttributeRead}'s statement, for a customer-managed policy to hold instead of a role's own one
  *  (the retention worker's `created_at` read, 7.96.00: lib/stacks/retention-worker.ts `grantFeedbackIndexReads`). */
 export function workspaceAttributeReadStatement(

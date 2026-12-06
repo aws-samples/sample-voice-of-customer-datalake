@@ -35,7 +35,9 @@
  *   the plugin's own `PLUGIN#<id>` partition only (`dynamodb:LeadingKeys`), PutItem
  *   on voc-idempotency for its own `ingestor#fanout#<id>#*` tick claims only, and
  *   lambda:InvokeFunction on the plugin's OWN function (one async invoke per
- *   workspace; the app-review continuation parts use it too).
+ *   workspace; the app-review continuation parts use it too). And GetItem on the
+ *   migration's freeze row only (`MIGRATION#freeze`, its keys), so the tick skips
+ *   its deployment-wide run while M3's freeze is set (7.373.00).
  * - a GitHub App sign-in (7.45.00, the github_issues plugin alone, only with the
  *   engineering agents on): lambda:InvokeFunction on the GitHub Apps' token function by
  *   name (voc-engineering-app-tokens, VocProcessingStack, which deploys later), for a
@@ -71,7 +73,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { piiDetectionStatement } from '../utils/pii-redaction';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
 import { grantInvokeByName } from '../utils/worker-lambda';
-import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { grantWorkspaceParameterRead } from '../utils/workspace-secrets';
 import { mantleInferenceStatement } from '../utils/web-search-models';
 import { APP_TOKENS_FUNCTION_ENV, GITHUB_APP_SIGN_IN_PLUGIN, engineeringAppTokens } from './engineering-app-tokens';
@@ -318,6 +320,9 @@ export class IngestorRoles {
       // plugin id is `[a-z0-9_]`, so the pattern matches that one key alone).
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`PLUGIN#${pluginId}`] } },
     }));
+    // The migration's freeze row (base_ingestor.py `run_in_workspace`): the tick skips its deployment-wide run while
+    // M3's freeze is set, so it reads that one key, its keys only (lambda/shared/migration_freeze.py).
+    grantMigrationFreezeRead(role, workspacesTable);
     workspacesTable.encryptionKey?.grant(role, 'kms:Decrypt');
     // Built from the NAME: the function depends on this role's policy, so its ARN attribute here would be a cycle.
     grantInvokeByName(this.stack, role, [functionName]);

@@ -18,6 +18,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.373.00] - 2026-12-06
+
+The migration's freeze row and the first scheduled job that skips the deployment's branch while it is set (3h-M3s-1,
+"The scheduled jobs" in [quiescence](docs/multi-workspace.md#quiescence)): each plugin's ingestion tick. Only M3
+writes the row, and M3 is not built yet, so no tick skips anything until it is. **One behaviour change:** each tick
+now reads that one row of voc-workspaces before its deployment-wide run, and a read that fails (a throttle, an
+outage of the table) fails the tick: Lambda's two asynchronous retries run it again and the ingestor-errors alarm
+counts it, where before the deployment-wide run never read voc-workspaces. Fail-closed on purpose: a job that cannot
+tell whether the deployment is frozen must not write as if it were not.
+
+### Added
+
+- **`shared/migration_freeze.py`.** The freeze is one row in voc-workspaces, `MIGRATION#freeze` / `freeze`, a
+  control-plane row (never a workspace's `WS#…`). `deployment_frozen(table)` reads its key strongly consistent,
+  projecting its keys only; the row there is the freeze. A failed read raises: it is never read as not frozen.
+- **The plugin ingestion tick skips its deployment-wide run while frozen** (plugins/_shared/base_ingestor.py
+  `run_in_workspace`). The fan-out to the workspaces that enabled the plugin runs first, as before; then the tick reads
+  the freeze and, when it is set, answers `{"status": "skipped", "reason": "deployment_frozen"}` and counts
+  `IngestorDeploymentFrozen`. A freeze that cannot be read raises after the fan-out: Lambda's asynchronous retry finds
+  the tick's claim (no second fan-out) and reads it again. A tick without `WORKSPACES_TABLE` raises the same way (the
+  stack always sets it). Only the tick reads it: a workspace's run is never the deployment's branch, and a Run now, a
+  reprocess or an upload that names no workspace is not a schedule (the freeze's write refusals are M3's own slices).
+  **A gap, named:** a deployment-wide run already under way when the freeze lands (an app-review run's later parts,
+  each its own invoke) finishes; M3's quiescence, checked again under the freeze, has to wait for it, which needs the
+  scheduled runs' records (M1's `scheduled_ingestor_runs` refusal, another lane's slice).
+
+### Changed
+
+- **Each scheduled ingestor role reads the freeze row** (lib/stacks/ingestion-roles.ts, through
+  lib/utils/workspace-resolution-grants.ts `grantMigrationFreezeRead`): GetItem on voc-workspaces held to
+  `MIGRATION#freeze` (`dynamodb:LeadingKeys`) and `pk`, `sk` (`dynamodb:Attributes`, a projection required). Nothing
+  else, no write; an unscheduled ingestor reads nothing new. Pinned by the synth test
+  (lib/stacks/ingestion-stack.test.ts), and the Python and TypeScript halves held equal
+  (lambda/shared/test/test_migration_freeze.py).
+- **M1's schedules check counts the ingestion ticks as skipping** (scripts/workspaces/migration_quiet.py
+  `ingest_schedule_names`, `default_skips`): by exact name, each plugin folder's would-be rule as the ingestion stack
+  names it, `Schedule${capitalize(plugin.id)}` without CloudFormation's suffix (`ScheduleWebscraper`, ...; a plugin
+  with no schedule has no rule, so its name matches nothing), never a pattern, so no other schedule can be taken for
+  one. Tests hold the names to the stack's construct id and `capitalize`
+  (lambda/shared/test/test_migration_schedule_skips.py), the synth test pins the rules' ids, and every plugin's real
+  handler is run with a tick while frozen (plugins/_shared/test/test_base_ingestor_freeze.py). The names come from
+  the checkout, so they say what the deployed ticks do only because M1's release check (precondition 0) refuses unless
+  every deployed function that carries `APP_VERSION` (the ingestors among them) is at the checkout's version; M3's
+  recheck under the freeze must keep that check. The other
+  schedules still refuse: the Radar scan, the memory scanner and retention, the briefing dispatch, the agents'
+  heartbeat, and the adoption and cost rollups until their own slices; the retention window (deferred while frozen,
+  never skipped), the trial expiry (unchanged while frozen) and the engineering supervisor when it is on (3g3-c)
+  until M3's slice settles how M1 counts a schedule that needs no skip.
+- **The freeze row is a kept control row to M1's families** (scripts/workspaces/migration_families.py): exactly
+  `MIGRATION#freeze` / `freeze`, any other sort key under it unplaced, so M3's recheck of the preconditions under
+  its own freeze does not refuse on it. The families sweep (lambda/shared/test/test_migration_families_sweep.py) now
+  counts a form that names its sort key as placing its partition at that sort key, and pins the partitions placed only
+  that way (the freeze row's alone), so the next one fails there until it is reviewed.
+
 ## [7.372.00] - 2026-12-06
 
 The pin form lookup grant's put, held to the routing fields (3h-S7, a follow-up to 7.360.00 from its landing). No

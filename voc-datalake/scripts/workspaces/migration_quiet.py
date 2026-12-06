@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any, Final
 
 from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
@@ -299,9 +300,38 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 
 # ── The schedules (precondition 6) ───────────────────────────────────────────
 
-#: The schedules whose target skips the deployment's branch while the freeze row is set (M3's slice builds each skip
-#: and names its schedule here): none yet.
+#: The schedules whose target skips the deployment's branch while the freeze row is set (M3's slices build each skip
+#: and name its schedule here, by the logical id shown without its suffix).
 SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset()
+#: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
+#: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
+PLUGINS_DIR: Final = Path(__file__).resolve().parents[2] / 'plugins'
+
+
+def ingest_schedule_name(plugin_id: str) -> str:
+    """The ingestion stack's schedule rule of *plugin_id* as M1 shows it: its construct id
+    `Schedule${capitalize(plugin.id)}` (lib/plugin-loader.ts ``capitalize``: the first letter up, each ``_x`` to
+    ``X``; LOCKSTEP, test_migration_schedule_skips.py), letters and digits only, as CloudFormation's logical id."""
+    capitalized = plugin_id[:1].upper() + re.sub(r'_([a-z])', lambda match: match.group(1).upper(), plugin_id[1:])
+    return 'Schedule' + re.sub(r'[^A-Za-z0-9]', '', capitalized)
+
+
+def ingest_schedule_names(plugins_dir: Path = PLUGINS_DIR) -> frozenset[str]:
+    """Each plugin folder's would-be tick rule name (a plugin: a folder with a ``manifest.json``, not ``_shared`` or
+    ``_template``; one with no schedule has no rule, so its name matches nothing). By exact name, never a pattern, so
+    no other schedule is taken for one; no plugins folder: none (M1 refuses on each tick, never passes one by
+    default). From the checkout: it says what the deployed ticks do only because the release check
+    (migrate_default.py ``release_check``, precondition 0) holds every deployed ingestor at the checkout's version."""
+    if not plugins_dir.is_dir():
+        return frozenset()
+    return frozenset(ingest_schedule_name(folder.name) for folder in plugins_dir.iterdir()
+                     if not folder.name.startswith('_') and (folder / 'manifest.json').is_file())
+
+
+def default_skips() -> frozenset[str]:
+    """The schedules that skip the deployment's branch while frozen: ``SCHEDULE_SKIPS`` and every plugin's tick
+    (``ingest_schedule_names``)."""
+    return SCHEDULE_SKIPS | ingest_schedule_names()
 
 
 @dataclass(frozen=True)
@@ -318,10 +348,11 @@ def shown_logical(logical: str) -> str:
     return re.sub(r'[0-9A-F]{8}$', '', logical) or logical
 
 
-def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] = SCHEDULE_SKIPS) -> tuple[bool, str]:
-    """Each schedule that is on refuses while its target has no deployment skip; one not read refuses too; one that
-    is off runs nothing and is named off."""
+def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] | None = None) -> tuple[bool, str]:
+    """Each schedule that is on refuses while its target has no deployment skip (its exact name in *skips*, default
+    ``default_skips``); one not read refuses too; one that is off runs nothing and is named off."""
     listed = sorted(schedules, key=lambda schedule: schedule.name)
+    skips = default_skips() if skips is None else skips
     unread = [s.name for s in listed if s.enabled is None]
     unskipped = [s.name for s in listed if s.enabled and s.name not in skips]
     off = [s.name for s in listed if s.enabled is False]

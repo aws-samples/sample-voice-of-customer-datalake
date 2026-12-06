@@ -83,8 +83,18 @@ def written() -> dict[str, frozenset[str]]:
 
 
 def _placed_somewhere(families, pk: str) -> bool:
-    """A family's form claims ``pk`` in some table (as its partition key, any sort key)."""
-    return any(form.matches(pk) for form in families.FORMS if form.kind != families.UNPLACED)
+    """A family's form claims ``pk`` in some table (as its partition key: any sort key, or a form's own sort key when
+    it names one; the partitions placed only that way are pinned below)."""
+    return any(form.matches(pk, form.sk or '') for form in families.FORMS if form.kind != families.UNPLACED)
+
+
+def test_the_partitions_placed_only_at_a_named_sort_key_are_pinned(families):
+    """The sweep sees partition texts only, so a partition whose every form names its sort key passes it whatever sort
+    key the code writes: each is named here, reviewed (M1's ``classify`` still refuses its other sort keys)."""
+    placed = [form for form in families.FORMS if form.kind != families.UNPLACED]
+    only_at_a_sort_key = {form.key for form in placed if form.sk is not None
+                          and not any(other.sk is None and other.matches(form.key) for other in placed)}
+    assert only_at_a_sort_key == {'MIGRATION#freeze'}  # its one row, `freeze` (shared/migration_freeze.py)
 
 
 def test_every_form_the_code_writes_is_placed_or_named(families):

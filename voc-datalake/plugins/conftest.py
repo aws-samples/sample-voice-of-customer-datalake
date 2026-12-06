@@ -184,6 +184,16 @@ def every_workspace_is_active(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def the_deployment_is_not_frozen(monkeypatch):
+    """The migration's freeze is not set, so a tick runs its deployment-wide run as before (`_shared/base_ingestor.py`
+    `_deployment_frozen`, which reads voc-workspaces: none here), unless a test restores the real one
+    (`_shared/test/test_base_ingestor_freeze.py`)."""
+    from _shared import base_ingestor
+
+    monkeypatch.setattr(base_ingestor, '_deployment_frozen', lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def no_source_profiles():
     """Every plugin message passes the source policy (`_shared/source_policy_gate.py`);
     serve "no profiles configured" from its cache instead of a DynamoDB read. A test

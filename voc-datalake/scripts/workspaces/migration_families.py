@@ -214,7 +214,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # moves them, naming each copied partition in default's owner list as it goes
     *_forms('voc-radar', BLOCKER, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
     *_forms('voc-watermarks', BLOCKER, 'email_intake', 'email_intake#', personal=True),
+    # the control rows, the migration's freeze row among them (shared/migration_freeze.py, 7.373.00, M3's own: M3
+    # checks the preconditions again under it, so it is placed, never unplaced)
     *_forms('voc-workspaces', KEPT, 'control', 'WORKSPACES', 'SLUG#', 'FORM#', 'PLUGIN#', 'WSDELETE'),
+    *_forms('voc-workspaces', KEPT, 'control', 'MIGRATION#freeze', sk='freeze'),
     *_forms('voc-workspaces', KEPT, 'audit', 'AUDIT#', personal=True),
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
     *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',

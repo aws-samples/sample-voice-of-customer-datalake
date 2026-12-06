@@ -15,8 +15,9 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
 * A deployment-wide run: its event names no workspace (the API's Run now and scraper run
   without ``X-Workspace-Id``, the S3 import API's reprocess without it, an S3 upload outside any
   ``ws/{ws}/`` folder, the scheduled tick's own run). It does exactly what it did before workspaces
-  (``{plugin}#{key}`` watermarks, ``SOURCE_RUN#`` rows, the shared secret, ``raw/``). This path
-  stays; its removal is a later owner decision.
+  (``{plugin}#{key}`` watermarks, ``SOURCE_RUN#`` rows, the shared secret, ``raw/``), except that the scheduled
+  tick's run is skipped while the migration's freeze is set, and fails when the freeze cannot be read
+  (``run_in_workspace``, 7.373.00). This path stays; its removal is a later owner decision.
 """
 
 import os
@@ -45,6 +46,7 @@ from shared.exceptions import ConfigurationError, SecretUnreadableError, Workspa
 from shared.idempotency import dedupe_claim_item
 from shared.ingest_tables import ingest_table
 from shared.logging import logger, metrics, tracer
+from shared.migration_freeze import deployment_frozen
 from shared.plugin_configs import read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.run_rows import scraper_run_partition, source_run_partition
@@ -84,8 +86,9 @@ RAW_DATA_BUCKET = os.environ.get("RAW_DATA_BUCKET", "")
 SECRETS_ARN = os.environ.get("SECRETS_ARN", "")
 # The workspaces' credentials parameters, `{prefix}/{ws}/credentials/{plugin}` (decision 19; lib/stacks/ingestion-stack.ts).
 WORKSPACE_PARAMETER_PREFIX = os.environ.get("WORKSPACE_PARAMETER_PREFIX", "")
-# voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py), and
-# every run in a workspace (and the tick, for each workspace) reads its status first (``workspace_active``).
+# voc-workspaces: the scheduled tick reads the workspaces that enabled this plugin (shared/workspace_plugins.py) and
+# the migration's freeze row (``_deployment_frozen``), and every run in a workspace (and the tick, for each
+# workspace) reads its status first (``workspace_active``).
 WORKSPACES_TABLE = os.environ.get("WORKSPACES_TABLE", "")
 # The status check of this container (shared/ws_repo.py ``WorkspaceStatusCheck``: 300 s active, 30 s not), bound to
 # voc-workspaces on its first use (``workspace_active``).
@@ -159,11 +162,21 @@ def _workspaces_table() -> object:
     return ingest_table(None, get_dynamodb_resource(), WORKSPACES_TABLE).table
 
 
+def _deployment_frozen() -> bool:
+    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly
+    consistent GetItem of ``MIGRATION#freeze``, its keys). A tick without ``WORKSPACES_TABLE`` cannot tell, so it
+    raises, as a failed read does: never read as not frozen."""
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError("The scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
+    return deployment_frozen(_workspaces_table())
+
+
 def workspace_active(scope: WorkspaceScope) -> bool:
     """Whether the run's workspace is active (shared/ws_repo.py ``workspace_is_active``: its ``META``'s status, one
     GetItem per workspace per 300 s in this container, 30 s when not active). A failed read raises; so does a run
     without ``WORKSPACES_TABLE``, which cannot tell a deleted workspace from a live one."""
-    # Built on first use: WORKSPACES_TABLE is optional (a deployment-wide run needs none), so not at import.
+    # Built on first use: a deployment-wide run that is not the tick needs no WORKSPACES_TABLE (the tick does: its
+    # fan-out and its freeze read), so not at import.
     global _status_check
     if not WORKSPACES_TABLE:
         raise ConfigurationError("A run in a workspace needs WORKSPACES_TABLE to read the workspace's status")
@@ -199,7 +212,8 @@ def _claim_the_tick(plugin_id: str, event: Mapping) -> bool:
 def fan_out_once(plugin_id: str, event: Mapping) -> None:
     """The tick's fan-out, at most once per tick (``_claim_the_tick``) and never raising: it runs BEFORE the tick's
     deployment-wide run, whose own outcome (its result, or its exception and Lambda's asynchronous retries) must
-    stay exactly as it was, and which may time out. A failed claim or fan-out is logged and metered
+    stay exactly as it was (the freeze read after it, ``_deployment_frozen``, decides whether that run runs), and
+    which may time out. A failed claim or fan-out is logged and metered
     (``IngestFanOutFailures``): no workspace runs on this tick, and the next tick tries again."""
     try:
         if not _claim_the_tick(plugin_id, event):
@@ -228,7 +242,12 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
       ``lambda_handler`` calls this with its records plus ``workspace_id``. The deployment-wide path stays; its
       removal is a later owner decision.
     * The scheduled tick first fans out to the workspaces that enabled the plugin (``fan_out_tick``, each its own
-      invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before.
+      invoke), at most once per tick (``fan_out_once``), then runs the deployment-wide run as before, unless the
+      migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``, M3's cut-over): then that run is
+      skipped (``IngestorDeploymentFrozen``, ``{"status": "skipped", "reason": "deployment_frozen"}``) and only the
+      workspaces run. A freeze that cannot be read raises. Only the tick reads it: a Run now, a reprocess or an upload
+      that names no workspace is not a schedule: the freeze's write refusals in the deployment's scope
+      (docs/multi-workspace.md, "The cut-over mark", step 1) are M3's slices, not built yet.
     """
     # The scope the event names (shared/ws_repo.py message_scope, as the feedback processor reads its messages):
     # None when it names none, refused when its workspace_id is not a workspace id (never run deployment-wide).
@@ -246,6 +265,13 @@ def run_in_workspace(event: object, run: Callable[[WorkspaceScope | None], dict]
         return {"status": "refused", "reason": "workspace_not_active"}
     if is_scheduled_tick(event):
         fan_out_once(SOURCE_PLATFORM, event)
+        # After the fan-out, so the workspaces still run: a read that fails raises (Lambda's retry finds the claim
+        # and reads the freeze again), never read as not frozen.
+        if _deployment_frozen():
+            logger.info("Scheduled tick's deployment-wide run skipped: the migration's freeze is set",
+                        extra={"plugin_id": SOURCE_PLATFORM})
+            metrics.add_metric(name="IngestorDeploymentFrozen", unit="Count", value=1)
+            return {"status": "skipped", "reason": "deployment_frozen"}
     try:
         return run(scope)
     except WorkspaceCredentialsNotSet:

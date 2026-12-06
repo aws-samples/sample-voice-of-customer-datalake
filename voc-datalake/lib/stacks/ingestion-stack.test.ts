@@ -249,6 +249,15 @@ const IamPolicySchema = z.object({
 /** One workspace id in an IAM pattern: `ws_` and one `?` per ULID character (26), never `*` (it crosses `/` and `#`). */
 const ONE_WORKSPACE = 'ws_??????????????????????????';
 
+/** The freeze read's condition (lib/utils/workspace-resolution-grants.ts `grantMigrationFreezeRead`), written out
+ *  here rather than built from its constants, so a change to either side shows. */
+const MIGRATION_FREEZE_READ_CONDITION = {
+  'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#freeze'] },
+  'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk'] },
+  StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  Null: { 'dynamodb:Attributes': 'false' },
+} as const;
+
 const LeadingKeysConditionSchema = z.object({
   'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) }).strict(),
 }).strict();
@@ -296,6 +305,11 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
         roleId: fn.Role['Fn::GetAtt'][0],
       };
     });
+  /** Every GetItem grant on voc-workspaces. */
+  const workspaceGetItems = () => grantsOf(template, 'dynamodb:GetItem')
+    .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+  const isFreezeRead = (grant: { condition: unknown }) =>
+    JSON.stringify(grant.condition) === JSON.stringify(MIGRATION_FREEZE_READ_CONDITION);
   const s3ImportIngestor = () => {
     const unscheduled = Object.keys(template.findResources('AWS::Lambda::Function'))
       .filter((id) => id.startsWith(`Ingestor${capitalize('s3_import')}`));
@@ -331,8 +345,7 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
     const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0],
       ...capture])];
     expect(roles).toHaveLength(4);
-    const reads = grantsOf(template, 'dynamodb:GetItem')
-      .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
+    const reads = workspaceGetItems().filter((grant) => !isFreezeRead(grant));
     expect(reads.map((grant) => grant.roles).flat().sort(byCodeUnit)).toStrictEqual([...roles].sort(byCodeUnit));
     for (const grant of reads) {
       expect(grant.condition).toStrictEqual(WORKSPACE_STATUS_READ_CONDITION);
@@ -342,6 +355,23 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
       expect(grantsOf(template, action).filter((grant) => JSON.stringify(grant.resource).includes('Workspaces')),
         action).toStrictEqual([]);
     }
+  });
+
+  it('lets each scheduled role, and no other, GetItem the migration\'s freeze row, its keys only', () => {
+    // plugins/_shared/base_ingestor.py `_deployment_frozen` (3h-M3s-1): the tick skips its deployment-wide run while
+    // M3's freeze is set. One statement per scheduled role, on its own role.
+    const freezeReads = workspaceGetItems().filter(isFreezeRead);
+    expect(freezeReads.map((grant) => grant.roles.join(' and ')).sort(byCodeUnit))
+      .toStrictEqual(scheduledIngestors().map((s) => s.roleId).sort(byCodeUnit));
+  });
+
+  it('names each plugin\'s schedule rule as the migration\'s dry run counts its deployment skip', () => {
+    // scripts/workspaces/migration_quiet.py ingest_schedule_name (LOCKSTEP): the logical id without
+    // CloudFormation's eight-character suffix is `Schedule` and the plugin's capitalized id.
+    const ids = Object.keys(template.findResources('AWS::Events::Rule')).sort(byCodeUnit);
+    expect(ids.map((id) => id.replace(/[0-9A-F]{8}$/, ''))).toStrictEqual(
+      ['app_reviews_ios', 'webscraper'].map((plugin) => `Schedule${capitalize(plugin)}`));
+    for (const id of ids) expect(id).toMatch(/^Schedule[A-Z][A-Za-z0-9]*[0-9A-F]{8}$/);
   });
 
   it('lets each scheduled role put only its own plugin\'s tick claims in voc-idempotency, and nothing else there', () => {
