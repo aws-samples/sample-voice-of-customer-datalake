@@ -14,37 +14,27 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from jobs.retention import handler
-from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job
+from jobs.retention.test.conftest import days_ago
+from jobs.retention.test.test_migration_object_copies import (
+    BASIS,
+    DAY,
+    DIGEST,
+    JANE,
+    JOB_ID,
+    UPLOAD_JOB,
+    _activate,
+    _default,
+    _gone_none_listed,
+    _job,
+    _keys,
+    _review,
+    _whole_source,
+)
+from jobs.retention.test.test_whole_file_review import _put, _uri
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO
 from shared import retention
 from shared.digests import sha256_hex
-from shared.platform_workspaces import create_default
 from shared.ws_repo import WorkspaceScope
-
-JOB_ID: Final = 'er_00000000c0d2'
-BASIS: Final = 'GDPR art. 17 request #456'
-JANE: Final = 'jane@example.com'
-DAY: Final = '2026/01/01'
-DIGEST: Final = '0123456789abcdef'
-UPLOAD_JOB: Final = '0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60'
-
-
-def _uri(key: str) -> str:
-    return f's3://{BUCKET}/{key}'
-
-
-def _put(aws: dict[str, Any], key: str) -> str:
-    aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=b'{"author": "Jane"}')
-    return key
-
-
-def _default(aws: dict[str, Any]) -> str:
-    return create_default(aws['workspaces'], '2025-01-01T00:00:00+00:00')
-
-
-def _activate(aws: dict[str, Any], ws: str) -> None:
-    aws['workspaces'].update_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, UpdateExpression='SET #s = :a',
-                                  ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':a': 'active'})
 
 
 def _item(aws: dict[str, Any], ws: str | None, feedback_id: str, source: str = 'web', **extra: Any) -> dict[str, Any]:
@@ -60,22 +50,6 @@ def _item(aws: dict[str, Any], ws: str | None, feedback_id: str, source: str = '
 
 def _left(aws: dict[str, Any]) -> set[tuple[str, str]]:
     return {(row['pk'], row['sk']) for row in aws['feedback'].scan()['Items']}
-
-
-def _keys(aws: dict[str, Any]) -> set[str]:
-    found: set[str] = set()
-    for page in aws['s3'].get_paginator('list_object_versions').paginate(Bucket=BUCKET):
-        found.update(entry['Key'] for entry in page.get('Versions', []))
-    return found
-
-
-def _job(aws: dict[str, Any], field: str, value: str, source: str | None = None) -> dict[str, Any]:
-    return erasure_job(aws, JOB_ID, field, value, legal_basis=BASIS, source=source)
-
-
-def _review(aws: dict[str, Any]) -> list[str]:
-    row = aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': JOB_ID})['Item']
-    return list(row.get('files_needing_review', {}).get('keys', []))
 
 
 def _tombstones(aws: dict[str, Any], source: str = 'web') -> set[str]:
@@ -225,10 +199,9 @@ def test_a_whole_source_erasure_deletes_a_copied_items_upload_and_its_copy(aws, 
     copy = _put(aws, f'ws/{default}/{upload}')
     _item(aws, default, 'c1', 'tickets', s3_raw_uri=_uri(copy))  # only the copy: the deployment's item went earlier
 
-    result = handler.handle_event(_job(aws, 'source', 'tickets', source='tickets'), worker_context)
+    result = _whole_source(aws, worker_context, 'tickets')
 
-    assert {upload, copy} & _keys(aws) == set()
-    assert _review(aws) == []
+    assert _gone_none_listed(aws, upload, copy)
     assert result['deleted_objects'] == 2
 
 
@@ -238,10 +211,9 @@ def test_a_copied_paste_file_is_left_to_the_sweep_of_its_folders_copy(aws, worke
     copy = _put(aws, f'ws/{default}/{paste}')
     _item(aws, default, 'p0', 'manual_import', source_id=f'manual-{UPLOAD_JOB}-0', s3_raw_uri=_uri(copy))
 
-    handler.handle_event(_job(aws, 'source', 'manual_import', source='manual_import'), worker_context)
+    _whole_source(aws, worker_context, 'manual_import')
 
-    assert {paste, copy} & _keys(aws) == set()
-    assert _review(aws) == []
+    assert _gone_none_listed(aws, paste, copy)
 
 
 def test_only_defaults_feedback_items_are_reached_never_another_row_of_its_partition(aws, worker_context):

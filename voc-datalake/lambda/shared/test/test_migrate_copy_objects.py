@@ -22,6 +22,7 @@ from shared.test.migrate_scripts import (
     loaded_script,
     run_copy_step,
     unpacked,
+    wired_store,
 )
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
@@ -381,35 +382,31 @@ def test_a_hold_lost_with_nothing_listed_writes_no_checkpoint(script, deployment
     assert _checkpoint(deployment) is None
 
 
-def test_a_multipart_upload_renews_the_hold_before_each_part_and_aborts_when_it_is_lost(script, deployment,
-                                                                                     monkeypatch):
+def _multipart_with_the_hold_lost(script, deployment, monkeypatch, mib: int) -> None:
+    """A ``mib``-MiB object copied in 5 MiB parts, the hold kept for two renewals then lost: the step stops on the
+    lock after two parts, never completing the upload."""
     monkeypatch.setattr(script.objects, 'SINGLE_PUT_MAX', 1024)
     monkeypatch.setattr(script.objects, 'PART_SIZE', 5 * 1024 * 1024)
-    deployment.s3.put_object(Bucket=BUCKET, Key='raw/aaa/big.jsonl', Body=b'y' * (11 * 1024 * 1024))
-    renewals = iter([True, True])  # the first two parts' renewals hold, the third's finds the hold lost
+    deployment.s3.put_object(Bucket=BUCKET, Key='raw/aaa/big.jsonl', Body=b'y' * (mib * 1024 * 1024))
+    renewals = iter([True, True])
     store = replace(deployment.store, renew_lock=lambda _holder: next(renewals, False))
-
     report = run_copy_step(script, 'objects', store, HOLDER)
-
     assert report.get('reason') == 'migration_lock'
     assert len(deployment.recording.named('upload_part')) == 2
     assert deployment.recording.named('complete_multipart_upload') == []
+
+
+def test_a_multipart_upload_renews_the_hold_before_each_part_and_aborts_when_it_is_lost(script, deployment,
+                                                                                     monkeypatch):
+    # 11 MiB, three parts: the first two parts' renewals hold, the third's finds the hold lost
+    _multipart_with_the_hold_lost(script, deployment, monkeypatch, 11)
     assert deployment.s3.list_multipart_uploads(Bucket=BUCKET).get('Uploads', []) == []
     assert _copy(deployment, 'raw/aaa/big.jsonl') not in _keys(deployment.s3, f'ws/{deployment.ws}/')
 
 
 def test_a_hold_lost_before_the_completion_aborts_the_upload(script, deployment, monkeypatch):
-    monkeypatch.setattr(script.objects, 'SINGLE_PUT_MAX', 1024)
-    monkeypatch.setattr(script.objects, 'PART_SIZE', 5 * 1024 * 1024)
-    deployment.s3.put_object(Bucket=BUCKET, Key='raw/aaa/big.jsonl', Body=b'y' * (6 * 1024 * 1024))
-    renewals = iter([True, True])  # both parts' renewals hold; the one before the completion finds the hold lost
-    store = replace(deployment.store, renew_lock=lambda _holder: next(renewals, False))
-
-    report = run_copy_step(script, 'objects', store, HOLDER)
-
-    assert report.get('reason') == 'migration_lock'
-    assert len(deployment.recording.named('upload_part')) == 2
-    assert deployment.recording.named('complete_multipart_upload') == []
+    # 6 MiB, two parts: both parts' renewals hold; the one before the completion finds the hold lost
+    _multipart_with_the_hold_lost(script, deployment, monkeypatch, 6)
     assert deployment.recording.named('abort_multipart_upload')
 
 
@@ -691,16 +688,7 @@ def test_the_store_reads_the_raw_bucket_from_the_stacks(script):
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket='the-raw-bucket')
         s3.put_object(Bucket='the-raw-bucket', Key=SILVER, Body=b'{}')
-        deployment = script.m1.Deployment(
-            resources=[{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
-                        'PhysicalResourceId': 'the-raw-bucket'},
-                       {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
-                        'PhysicalResourceId': 'the-import-bucket'}],
-            tables={'workspaces': 'voc-workspaces'},
-            family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback'})
-        aws = SimpleNamespace(resource=lambda _name: boto3.resource('dynamodb', region_name='us-east-1'),
-                              client=lambda name: s3 if name == 's3' else None)
-        store = script.store_for(aws, deployment)
+        store = wired_store(script, s3)
         found, last = store.object_page('silver/', None)
         # The wiring passes the step's renewal through: a hold lost before the put stops the copy, nothing written.
         lost = RuntimeError('hold lost')

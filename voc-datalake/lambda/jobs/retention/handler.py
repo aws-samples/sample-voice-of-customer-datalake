@@ -686,13 +686,15 @@ def _migration_copy(walk: Walk) -> WorkspaceScope | None:
     keys (shared/retention.py ``migration_copy_key``; shared/platform_workspaces.py ``migrating_default``: two strongly
     consistent reads, a failed one raises), so a run of the deployment's scope deletes those copies with the
     deployment's own; None for a job that names a workspace (it never reaches the deployment's objects), with no
-    voc-workspaces, or while no default is migrating. Read once a phase's invocation: a deployment run holds the
-    migration lock from its first step to its last, so default cannot be created meanwhile."""
+    voc-workspaces named, or while no default is migrating. A read that fails raises, a missing table's too
+    (never read as no default: an erasure that left default's copies would end completed). Read once a phase's
+    invocation: a deployment run holds the migration lock from its first step to its last, so default cannot be
+    created meanwhile."""
     listing = walk.tables.get(members.STORE_MEMBERS)
     if walk.run.get('workspace_id') or listing is None:
         return None
     ws = migrating_default(listing)
-    return None if ws is None else WorkspaceScope(ws)
+    return None if ws is None else scope_from_message({WORKSPACE_FIELD: ws})
 
 
 def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:

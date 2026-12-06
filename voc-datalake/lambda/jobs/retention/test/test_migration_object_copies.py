@@ -9,16 +9,19 @@ its folders; a whole file or a folder listed for review is listed with its copy 
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Final
 from unittest.mock import MagicMock
 
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
-from jobs.retention import boards, copies, handler
+from jobs.retention import boards, copies, handler, members
 from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job, put_feedback
 from jobs.retention.test.test_every_copy import _board_rows
 from jobs.retention.test.test_radar_workspace_erasure import _present, _store
+from jobs.retention.test.test_whole_file_review import _put, _uri
 from jobs.retention.test.test_workspace_erasure import WS, WS_TWO
 from shared import retention
 from shared.platform_workspaces import create_default
@@ -31,15 +34,6 @@ JANE: Final = 'jane@example.com'
 DAY: Final = '2026/01/01'
 DIGEST: Final = '0123456789abcdef'
 UPLOAD_JOB: Final = '0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60'
-
-
-def _put(aws: dict[str, Any], key: str) -> str:
-    aws['s3'].put_object(Bucket=BUCKET, Key=key, Body=b'{"author": "Jane"}')
-    return key
-
-
-def _uri(key: str) -> str:
-    return f's3://{BUCKET}/{key}'
 
 
 def _default(aws: dict[str, Any]) -> str:
@@ -87,6 +81,16 @@ def _job(aws: dict[str, Any], field: str, value: str, source: str | None = None)
 def _review(aws: dict[str, Any]) -> list[str]:
     row = aws['aggregates'].get_item(Key={'pk': 'JOB#erasure', 'sk': JOB_ID})['Item']
     return list(row.get('files_needing_review', {}).get('keys', []))
+
+
+def _whole_source(aws: dict[str, Any], worker_context: Any, source: str) -> dict[str, Any]:
+    """A whole-source erasure of ``source``, run: its result."""
+    return handler.handle_event(_job(aws, 'source', source, source=source), worker_context)
+
+
+def _gone_none_listed(aws: dict[str, Any], *keys: str) -> bool:
+    """Every one of ``keys`` deleted, and no file listed for review."""
+    return not set(keys) & _keys(aws) and _review(aws) == []
 
 
 @pytest.mark.parametrize(('field', 'value'), [('author', 'Jane'), ('email', JANE), ('source_id', 'f1')])
@@ -196,12 +200,11 @@ def test_a_whole_source_erasure_deletes_the_copy_of_the_csv_upload_it_deletes(aw
     put_feedback(aws, 'c1', 'tickets', s3_raw_uri=_uri(upload))
     put_feedback(aws, 'c2', 'tickets', s3_raw_uri=_uri(upload))
 
-    result = handler.handle_event(_job(aws, 'source', 'tickets', source='tickets'), worker_context)
+    result = _whole_source(aws, worker_context, 'tickets')
 
-    assert {upload, copy} & _keys(aws) == set()
+    assert _gone_none_listed(aws, upload, copy)
     assert neighbour in _keys(aws)
     assert result['deleted_objects'] == 2  # each once, though two items came from the file
-    assert _review(aws) == []
 
 
 def test_the_copy_of_an_upload_is_deleted_once_for_all_its_items(aws):
@@ -285,14 +288,21 @@ def test_an_s3_import_items_originals_copy_not_made_yet_is_not_listed(aws, worke
     assert _review(aws) == ['raw/s3_import/']
 
 
-def test_a_copy_not_made_yet_is_not_listed(aws, worker_context):
-    _default(aws)
+def _upload_reviewed_with(aws: dict[str, Any], worker_context, beside: str = '') -> tuple[str, list[str]]:
+    """Jane's upload linked from one item while default migrates (``beside``, a suffix: another object at the
+    copy's key plus it), erased: the upload and what is listed for review."""
+    default = _default(aws)
     upload = _put(aws, f'raw/csv_upload/{DAY}/{UPLOAD_JOB}.csv')
+    if beside:
+        _put(aws, f'ws/{default}/{upload}{beside}')
     put_feedback(aws, 'c1', 'tickets', author='Jane', s3_raw_uri=_uri(upload))
-
     handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
+    return upload, _review(aws)
 
-    assert _review(aws) == [upload]
+
+def test_a_copy_not_made_yet_is_not_listed(aws, worker_context):
+    upload, reviewed = _upload_reviewed_with(aws, worker_context)
+    assert reviewed == [upload]
 
 
 def test_a_paste_file_under_the_erased_source_is_left_to_the_sweep_of_its_copy(aws, worker_context):
@@ -301,10 +311,9 @@ def test_a_paste_file_under_the_erased_source_is_left_to_the_sweep_of_its_copy(a
     [copy] = _copies(aws, default, [paste])
     put_feedback(aws, 'p0', 'manual_import', source_id=f'manual-{UPLOAD_JOB}-0', s3_raw_uri=_uri(paste))
 
-    handler.handle_event(_job(aws, 'source', 'manual_import', source='manual_import'), worker_context)
+    _whole_source(aws, worker_context, 'manual_import')
 
-    assert {paste, copy} & _keys(aws) == set()
-    assert _review(aws) == []
+    assert _gone_none_listed(aws, paste, copy)
 
 
 def test_an_s3_imports_originals_folder_is_listed_with_its_copy(aws, worker_context):
@@ -413,14 +422,8 @@ def test_an_item_in_more_files_than_it_records_lists_the_upload_folders_copies(a
 
 def test_a_kept_files_copy_is_its_exact_key(aws, worker_context):
     """A longer key beside the copy is not it: nothing listed for a copy that was never made."""
-    default = _default(aws)
-    upload = _put(aws, f'raw/csv_upload/{DAY}/{UPLOAD_JOB}.csv')
-    _put(aws, f'ws/{default}/{upload}.bak')
-    put_feedback(aws, 'c1', 'tickets', author='Jane', s3_raw_uri=_uri(upload))
-
-    handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
-
-    assert _review(aws) == [upload]
+    upload, reviewed = _upload_reviewed_with(aws, worker_context, beside='.bak')
+    assert reviewed == [upload]
 
 
 def test_a_kept_files_copy_is_looked_at_once_for_all_its_items(aws):
@@ -580,3 +583,42 @@ def test_the_audit_names_no_copy_it_did_not_list(aws, worker_context):
     handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
     [audit] = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#retention'))['Items']
     assert 'files_needing_review' not in audit
+
+
+class _Listing:
+    """voc-workspaces as the migrating-default read meets it: the slug guard names a default, then its ``META``
+    read fails with ``code`` (the guard's own read failing raises the same way)."""
+
+    def __init__(self, code: str):
+        self.code = code
+        self.read: list[str] = []
+
+    def get_item(self, **request: Any) -> dict[str, Any]:
+        self.read.append(request['Key']['pk'])
+        if request['Key']['pk'].startswith('SLUG#'):
+            return {'Item': {'pk': request['Key']['pk'], 'sk': request['Key']['sk'], 'workspace_id': WS}}
+        raise ClientError({'Error': {'Code': self.code}}, 'GetItem')
+
+
+def _walk(listing: Any, **run: Any) -> SimpleNamespace:
+    return SimpleNamespace(tables={members.STORE_MEMBERS: listing}, run=run)
+
+
+@pytest.mark.parametrize('code', ['ResourceNotFoundException', 'AccessDeniedException',
+                                  'ProvisionedThroughputExceededException'])
+def test_a_failed_read_of_the_migrating_default_raises(code):
+    """Never read as no default, a table that is not there (being restored, say) included: the run fails and its
+    retry reads it again, so no erasure ends completed with default's copies left."""
+    listing = _Listing(code)
+    with pytest.raises(ClientError):
+        handler._migration_copy(_walk(listing))
+    assert listing.read == ['SLUG#default', f'WS#{WS}']  # the guard found a default; its META read failed
+
+
+def test_the_copys_scope_is_built_in_the_layer(aws):
+    """The migrating default's scope comes from the workspace layer (shared/ws_repo.py), as every scope does."""
+    default = _default(aws)
+    scope = handler._migration_copy(_walk(aws['workspaces']))
+    assert scope is not None
+    assert (scope.ws, scope.prefix) == (default, f'WS#{default}#')
+    assert handler._migration_copy(_walk(aws['workspaces'], workspace_id=WS)) is None

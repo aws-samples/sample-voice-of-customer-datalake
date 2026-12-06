@@ -343,6 +343,20 @@ def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
     return {**result, 'run_recorded': store.record_run(holder, result)}
 
 
+def _dry_run(report: Callable[..., dict[str, Any]], found: str, count: Callable[[], dict[str, Any] | None],
+             stops: tuple[type[Exception], ...], fields: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
+    """A copy step's dry run: ``count()``'s families, ready; refused by ``fields(stopped)`` when it meets one of
+    ``stops`` (what --apply would stop on, named as it would), or ``PAGE_CAP`` when its walk did not end within
+    --max-pages (never a part count). Writes nothing."""
+    try:
+        counted = count()
+    except stops as stopped:
+        return report(m1.REFUSED, **fields(stopped), workspace_id=found)
+    if counted is None:
+        return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
+    return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+
+
 class PageLockHeld(Exception):
     """A copy step stops before its next page, or the member pass before it starts or at a renewal that finds its hold
     lost: another holder has the migration lock, or an erasure of the deployment's scope waits for it (``reason``, a
@@ -1223,14 +1237,9 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
             return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)
-        if not apply:
-            try:
-                counted = _count_only(store, table, names, found, max_pages, guard)
-            except _PAGE_STOPS as stopped:  # the dry run refuses what --apply would, before it writes, as it names it
-                return report(m1.REFUSED, **_stopped_fields(stopped), workspace_id=found)
-            if counted is None:  # the walk did not end within --max-pages: never a part count
-                return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
-            return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+        if not apply:  # the dry run refuses what --apply would, before it writes, as it names it
+            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard),
+                            _PAGE_STOPS, _stopped_fields)
         # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
         return _recorded(store, holder, report,
                          lambda: _copy_families(store, step, found, holder, report, now, max_pages, guard))
@@ -1443,14 +1452,9 @@ def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
-    if not apply:
-        try:
-            counted = _count_objects(store, found, max_pages)
-        except objects.ObjectRefused as stopped:  # the dry run refuses what --apply would, before it writes
-            return report(m1.REFUSED, reason=OBJECT_REFUSED, family=stopped.family, workspace_id=found)
-        if counted is None:  # the listing did not end within --max-pages: never a part count
-            return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
-        return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+    if not apply:  # the dry run refuses what --apply would, before it writes
+        return _dry_run(report, found, lambda: _count_objects(store, found, max_pages), (objects.ObjectRefused,),
+                        lambda stopped: {'reason': OBJECT_REFUSED, 'family': stopped.family})
     return _recorded(store, holder, report, lambda: _copy_objects(store, found, holder, report, now, max_pages))
 
 

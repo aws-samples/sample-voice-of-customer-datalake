@@ -2797,7 +2797,8 @@ link's id.
     (precondition 8's note) or not on its own day's `gsi1pk`, and a link it cannot place, left at the old keys
     (`raw/s3_import/`) or whose object is in neither place. Before each page it lowers default's earliest-date watermark to the page's earliest day,
     as a listing row: default's hard delete walks its days from it, and the aggregator skips the migration's writes.
-    Not yet: default's counters, which the aggregator does not rebuild from the copies (their own slice before M3).
+    Not yet: default's counters, which the aggregator does not rebuild from the copies (M3's rebuild,
+    `rebuild_aggregates.py --workspace {d}`).
 
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
     or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,

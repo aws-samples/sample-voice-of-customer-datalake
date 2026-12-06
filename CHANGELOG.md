@@ -71,7 +71,7 @@ item it copies since 7.388.00.
 ### Not yet
 
 - Default's counters (the daily totals, sentiment, urgency, categories) are not rebuilt: the aggregator skips the
-  migration's writes. The counters' copy, or their rebuild from the copied items, is its own slice before M3.
+  migration's writes. They are M3's rebuild (`rebuild_aggregates.py --workspace {d}`), from the copied items.
 
 ### Tests
 
@@ -271,6 +271,12 @@ the copy step (M2g2) runs.
 
 ### Changed
 
+- **Fixed before landing (the carry's validate):** two API flows' test worlds (the support-ticket retention
+  and the source erasure end to end) had no voc-workspaces table, so the migrating-default read failed there: they
+  now create it, as every deployment has it. The read stays fail-closed, a missing table included (a table being
+  restored under its name would otherwise let an erasure end completed with default's copies left). The copy's
+  scope is built in the workspace layer (`scope_from_message`), as every scope is. The tests share their helpers
+  instead of copying them (jscpd), and migrate_copy.py's two dry runs share one report (`_dry_run`).
 - **voc-retention, while default is `migrating`** (`shared/platform_workspaces.py` `migrating_default`, read once a
   phase's invocation by `jobs/retention/handler.py` `_migration_copy`; never for a job that names a workspace):
   - every run that deletes a deployment item's own raw archive (both layouts) and its kept Silver versions also

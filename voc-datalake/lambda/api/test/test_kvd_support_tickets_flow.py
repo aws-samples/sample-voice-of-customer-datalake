@@ -216,6 +216,8 @@ def retention_tables() -> Iterator[dict]:
             # lineage pass requires since 7.93.00.
             tables['projects'] = mark_review_registries_backfilled(
                 create_projects_table_with_type_index(retention.PROJECTS_TABLE, resource))
+        if retention.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
+            create_pk_sk_table(retention.WORKSPACES_TABLE, resource)
         tables['aggregates'].put_item(Item=PROFILES_ROW)
         # The window the run reads: the platform's row, as the 7.133.00 upgrade step leaves it.
         put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])

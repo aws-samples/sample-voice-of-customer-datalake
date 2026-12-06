@@ -19,6 +19,7 @@ from shared.test.migrate_scripts import (
     copy_deployment,
     loaded_script,
     run_copy_step,
+    wired_store,
 )
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope
@@ -287,28 +288,30 @@ def test_an_empty_index_partition_is_filled_too(script):
         assert (copy['gsi4pk'], copy['gsi5pk']) == (f'WS#{found.ws}#FEEDBACK#o2', f'WS#{found.ws}#CHANNEL#email')
 
 
+def _stops_on_the_copy_there(script, feedback_id: str, store_of, apply: bool = True, **put: Any) -> None:
+    """A late item linking ARCHIVE whose copy is already there (``put``: its body and headers): the step stops by
+    the object copy's own reason and no item is copied (``store_of``: the store the step runs on)."""
+    late = _feedback(feedback_id, '2026-01-03', s3_raw_uri=_uri(ARCHIVE))
+    for found in _deployment(script, [late], copies=()):
+        found.s3.put_object(Bucket=BUCKET, Key=f'ws/{found.ws}/{ARCHIVE}', **put)
+        report = run_copy_step(script, 'feedback', store_of(found.store), HOLDER, apply=apply)
+        assert (report.get('reason'), report.get('family')) == ('object_differs', 'raw')
+        assert copies_of(found, found.tables['voc-feedback']) == {}
+
+
 def test_an_object_copied_now_onto_a_different_copy_stops_the_step_named(script):
     """The HEAD missed (a copy written meanwhile, say): the object copy's own compare finds another object at the key
     and stops the step by its own reason, never overwriting it."""
-    late = _feedback('l2', '2026-01-03', s3_raw_uri=_uri(ARCHIVE))
-    for found in _deployment(script, [late], copies=()):
-        found.s3.put_object(Bucket=BUCKET, Key=f'ws/{found.ws}/{ARCHIVE}', Body=b'{"someone": "else"}')
-        report = run_copy_step(script, 'feedback', replace(found.store, object_copied=lambda _key: False), HOLDER)
-        assert (report.get('reason'), report.get('family')) == ('object_differs', 'raw')
-        assert copies_of(found, found.tables['voc-feedback']) == {}
+    _stops_on_the_copy_there(script, 'l2', lambda store: replace(store, object_copied=lambda _key: False),
+                             Body=b'{"someone": "else"}')
 
 
 @pytest.mark.parametrize('apply', [False, True])
 def test_a_copy_already_there_unlike_its_source_is_never_linked(script, apply):
     """A copy an earlier run wrote and then stopped on (its read-back found other headers), or anyone's: a rerun checks
     it against its source before any item links it, the dry run too."""
-    late = _feedback('l3', '2026-01-03', s3_raw_uri=_uri(ARCHIVE))
-    for found in _deployment(script, [late], copies=()):
-        found.s3.put_object(Bucket=BUCKET, Key=f'ws/{found.ws}/{ARCHIVE}', Body=b'{"review": "late"}',
-                            ContentType='text/plain')
-        report = run_copy_step(script, 'feedback', found.store, HOLDER, apply=apply)
-        assert (report.get('reason'), report.get('family')) == ('object_differs', 'raw')
-        assert copies_of(found, found.tables['voc-feedback']) == {}
+    _stops_on_the_copy_there(script, 'l3', lambda store: store, apply, Body=b'{"review": "late"}',
+                             ContentType='text/plain')
 
 
 @pytest.mark.parametrize('apply', [False, True])
@@ -464,16 +467,7 @@ def test_the_store_wires_the_raw_bucket_and_defaults_watermark(script):
         s3.create_bucket(Bucket='the-raw-bucket')
         s3.put_object(Bucket='the-raw-bucket', Key='ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9/raw/a.json', Body=b'{}')
         aggregates = create_pk_sk_table('voc-aggregates')
-        deployment = script.m1.Deployment(
-            resources=[{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
-                        'PhysicalResourceId': 'the-raw-bucket'},
-                       {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
-                        'PhysicalResourceId': 'the-import-bucket'}],
-            tables={'workspaces': 'voc-workspaces'},
-            family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback'})
-        aws = SimpleNamespace(resource=lambda _name: boto3.resource('dynamodb', region_name='us-east-1'),
-                              client=lambda name: s3 if name == 's3' else None)
-        store = script.store_for(aws, deployment)
+        store = wired_store(script, s3)
         ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
         found = (store.raw_bucket_name(), store.object_copied(f'ws/{ws}/raw/a.json'),
                  store.object_copied(f'ws/{ws}/raw/b.json'))

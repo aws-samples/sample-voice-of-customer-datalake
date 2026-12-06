@@ -36,6 +36,8 @@ def aws():
         aggregates = create_aggregates_table_with_metric_index(worker.AGGREGATES_TABLE, resource)
         feedback = create_pk_sk_table(worker.FEEDBACK_TABLE, resource)
         create_pk_sk_table('test-radar', resource)
+        if worker.WORKSPACES_TABLE:  # every deployment has voc-workspaces: the run reads whether default migrates
+            create_pk_sk_table(worker.WORKSPACES_TABLE, resource)
         # With gsi1-by-type, as core-stack.ts (7.48.00), and the review registries' backfill marker, which the lineage
         # pass requires since 7.93.00.
         mark_review_registries_backfilled(

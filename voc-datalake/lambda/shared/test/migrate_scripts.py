@@ -109,6 +109,24 @@ def run_copy_step(script: ModuleType, step: str, store: Any, holder: str, *, app
                                   max_pages=max_pages)
 
 
+def wired_store(script: ModuleType, s3: Any) -> Any:
+    """main's store (migrate_copy.py ``store_for``) over moto, for a deployment whose stacks name the raw data
+    bucket ``the-raw-bucket`` and the import bucket, DynamoDB through boto3 and S3 through ``s3`` (inside the
+    caller's ``mock_aws``)."""
+    import boto3
+
+    deployment = script.m1.Deployment(
+        resources=[{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
+                    'PhysicalResourceId': 'the-raw-bucket'},
+                   {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
+                    'PhysicalResourceId': 'the-import-bucket'}],
+        tables={'workspaces': 'voc-workspaces'},
+        family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback'})
+    aws = SimpleNamespace(resource=lambda _name: boto3.resource('dynamodb', region_name='us-east-1'),
+                          client=lambda name: s3 if name == 's3' else None)
+    return script.store_for(aws, deployment)
+
+
 def recording_puts(store: Any) -> tuple[Any, list[tuple[str, str]]]:
     """``store`` with its ``put_copy`` recording each key it puts, in order, and the list it records into."""
     from dataclasses import replace
