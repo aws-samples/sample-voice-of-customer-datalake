@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.383.00] - 2026-12-06
+
+3h-M2, the plugins and design-tools steps held at their edges (the review notes of 7.366.00 and 7.367.00): neither
+writes into a default that was opened or deleted after its opening checks, an AWS fault part-way says what was already
+written, and the design-tools dry run reads what default holds. An operator script's rule; the product's only change is
+a shared constant's name for one check.
+
+### Changed
+
+- **`scripts/workspaces/migrate_copy.py`:**
+  - both steps read default's `META` again under the migration lock, before their first write: no longer the
+    migration's `migrating` workspace, the step refuses (`default_not_migrating`) and writes nothing. Before, the plugins
+    step wrote a plugin's settings first and only its enable found default open; design-tools had no recheck;
+  - an AWS fault inside either step's hold is the step's `error` with its fault's code and the counts of what it had
+    written (`plugins.copied`, `plugins.enabled`, `copied`), in the report and the run's record (`MIGRATION#runs`); the
+    lock is released as before. Before, the fault went up to `main`, whose report and record kept only its code;
+  - the design-tools dry run reads default's tokens: tokens of default's own refuse it as the apply would
+    (`design_tools_differs`), and `would_write` says whether the apply would put;
+  - the members, plugins and design-tools steps end their hold through one helper (`_held_or_stopped`: the lock
+    yielded or held, default no longer migrating, an AWS fault, a family that differs), each step's report as before;
+  - the store's `save_design_tools` takes the tokens alone (it was only ever called with nothing there);
+  - the module docstring lists every step, `objectives` to `design-tools`.
+- **`shared/workspace_credentials.py` `DESIGN_TOOLS_CREDENTIALS`:** one name for the design-tool tokens' size check,
+  used by `save_design_tools`, the settings route (`api/settings_handler.py`) and the migration; the message is
+  unchanged.
+- docs/multi-workspace.md's plugins and design-tool paragraphs say the recheck, the fault's counts and the dry run's
+  read, and the window the recheck leaves: opening a workspace takes no lock and an SSM put cannot be conditioned on
+  `META`, so a default opened after the read can still get the settings puts that follow it (the enables refuse).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_step_guards.py` (new; 19 cases, stub stores): design-tools' opening refusals
+  (`no_default`, `default_taken`, `dry_run_refused`) and its lock's paths (an erasure waiting, another holder, the
+  release, a failed release); both steps writing nothing into a default opened, or deleted, before the lock; a fault
+  part-way (a service error, a connection error), reported and recorded with its counts, the lock released; the dry
+  run's read. Of the first 17, 12 were red before the change and 5 pin what the step already did; the plugins step's
+  deleted default and the connection error came with the review.
+
+### Not in this slice (the review notes left)
+
+- the plugins step: the key of a plugin that left the ceiling, read under a prefix id; tests of `--prefix`; the
+  `_physical` and `enabled_sources` duplicates of the enable-all script; `_never_written`; `DEFAULT_TABLE_KEYS`;
+- `DESIGN_TOKEN_KEYS` beside the settings route's `INTEGRATION_FIELDS` (a shared constant in `shared/` first).
+
+### Tenet check
+
+- **Advances D8** (each workspace is its own boundary): a default its admins opened is never written into by a late
+  migration step. **Advances D4** (full audit and lineage): a step cut short by AWS records what it wrote. **Tenet 1
+  holds**: nothing is moved, overwritten or deleted that was not before. **What it is not:** no new step, no route or
+  stack change, no stored data moved.
+
 ## [7.382.00] - 2026-12-06
 
 3h-M1, the migration's dry run: the six row forms M1 found unplaced on a deployment each get a family, their kind decided by

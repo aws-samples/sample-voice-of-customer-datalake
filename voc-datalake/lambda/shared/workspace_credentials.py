@@ -32,11 +32,15 @@ from shared.logging import logger, metrics
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.workspace_ids import credentials_parameter_name, credentials_path, design_tools_parameter_name
 
-__all__ = ['MalformedCredentials', 'checked_credentials', 'delete_parameters', 'list_parameter_names',
-           'read_credentials', 'read_design_tools', 'read_workspace', 'save_credentials', 'save_design_tools']
+__all__ = ['DESIGN_TOOLS_CREDENTIALS', 'MalformedCredentials', 'checked_credentials', 'delete_parameters',
+           'list_parameter_names', 'read_credentials', 'read_design_tools', 'read_workspace', 'save_credentials',
+           'save_design_tools']
 
 #: The standard tier's limit on one parameter's value, in bytes.
 _MAX_BYTES: Final = 4096
+#: What the size check calls the design-tool tokens (``checked_credentials``'s first argument, in its message): one
+#: name for every check of them (the settings route's, ``save_design_tools``'s, the migration's).
+DESIGN_TOOLS_CREDENTIALS: Final = 'design-tool'
 
 
 class MalformedCredentials(ValueError):
@@ -115,7 +119,7 @@ def save_design_tools(client: Any, prefix: str, ws: str, *, stored: Mapping[str,
     over 4096 bytes a ``ValidationError`` and nothing is written."""
     if dict(values) == dict(stored):
         return
-    value = checked_credentials('design-tool', values)
+    value = checked_credentials(DESIGN_TOOLS_CREDENTIALS, values)
     client.put_parameter(Name=design_tools_parameter_name(prefix, ws), Value=value, Type='SecureString', KeyId=key_id,
                          Overwrite=True, Tier='Standard')
 

@@ -2,11 +2,14 @@
 steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c), then the family copies
 (``COPY_STEPS``; the copy's engine is migration_copy.py, beside this script): ``runs`` (M2d), ``settings`` (M2e,
 whose ``sources`` is copied by its own rule, ``settings_item``: without the profiles' window fields, ``default_pii``
-written explicitly, a profile a workspace refuses refused here too) and ``forms`` (M2f: the feedback forms, their test
-responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters).
-Among the later copies, ``memory`` (M2 #3) copies the company's and each person's memories, their events, the
-extraction cursors and the imports' records, refusing a row default's hard delete could not find (``memory_item``,
-``EventMemories``). ``conversations`` (M2 #4) copies each person's conversations, each owner listed in
+written explicitly, a profile a workspace refuses refused here too), ``forms`` (M2f: the feedback forms, their test
+responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters),
+``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
+watermarks: ``COPY_STEPS``' notes); then ``plugins`` (each plugin's settings and its enable in default:
+``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
+lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
+their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
+(``memory_item``, ``EventMemories``); ``conversations`` copies each person's conversations, each owner listed in
 ``WS#{d}#CONVERSANTS`` first and refused unless default's member (``owners_are_members``). Each step's whole-page rule
 is its ``page_guard``, run after the transforms and before any write, in the dry run too.
 
@@ -98,7 +101,12 @@ from shared.plugin_identity import is_valid_plugin_identifier
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
 from shared.workspace import stored_role
-from shared.workspace_credentials import checked_credentials, read_design_tools, save_design_tools
+from shared.workspace_credentials import (
+    DESIGN_TOOLS_CREDENTIALS,
+    checked_credentials,
+    read_design_tools,
+    save_design_tools,
+)
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
     MIGRATION_INCONSISTENT,
@@ -202,10 +210,11 @@ class Store:
     save_plugin_values: Callable[[str, str, dict[str, Any]], None] = lambda _ws, _plugin, _values: None
     enable_plugin: Callable[[str, str], str] = lambda _ws, _plugin: ''
     #: The design-tools step: the deployment's design integrations secret's object, default's stored tokens (``{}``
-    #: when none), and their write (shared/workspace_credentials.py ``save_design_tools``: ``stored``, ``values``).
+    #: when none), and their write into a default that holds none (shared/workspace_credentials.py
+    #: ``save_design_tools``, one put).
     design_secret: Callable[[], Mapping[str, Any]] = dict
     default_design_tools: Callable[[str], Mapping[str, Any]] = lambda _ws: {}
-    save_design_tools: Callable[[str, Mapping[str, Any], Mapping[str, Any]], None] = lambda _ws, _there, _tokens: None
+    save_design_tools: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _tokens: None
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -338,6 +347,28 @@ def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: 
             state.released = False
 
 
+def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: LockState,
+                     stop: Callable[..., dict[str, Any]],
+                     differs: Callable[[str], dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """``work`` under one hold (``_held_for_a_page``); None when it ran to its end, else the step's report through
+    ``stop`` (which adds what was done so far): the lock yielded or held (its reason); default no longer the
+    migration's ``migrating`` workspace (``default_not_migrating``); an AWS fault, a throttle or a conflict (the step's
+    error, by its code); a family default holds otherwise (``differs``, for a step that compares; else it goes up)."""
+    try:
+        _held_for_a_page(store, holder, work, state)
+    except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun does the rest
+        return stop(m1.REFUSED, reason=yielded.reason)
+    except copier.FamilyDiffers as found:
+        if differs is None:
+            raise
+        return differs(found.family)
+    except NotFoundError:  # default stopped being the migration's migrating workspace
+        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
+    except (ClientError, BotoCoreError) as error:
+        return stop(m1.ERROR, error_code=m1.s0.error_code(error))
+    return None
+
+
 #: Each applied step's record in voc-aggregates (D4: who ran a migration step, with which release, and what it did,
 #: traceable in the deployment, not only in the operator's report file): ``MIGRATION#runs`` / ``{at}#{holder}``. The
 #: deployment's own row (migration_families.py places it, kept): no workspace's export reaches it, so the operator's
@@ -406,6 +437,13 @@ def _own_default_ready(store: Store, report: Reporter, dry_run: Callable[[], Map
     return found if refused is None else refused
 
 
+def _still_migrating(store: Store, ws: str) -> None:
+    """Under the lock, before a step's first write: default's ``META`` read again, NotFoundError when it is no longer
+    the migration's ``migrating`` workspace (opened or deleted since the opening checks), so nothing is written."""
+    if not m1.is_migrations_default(store.meta(ws)):
+        raise NotFoundError(DEFAULT_NOT_MIGRATING)
+
+
 def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
                  now: Callable[[], datetime]) -> dict[str, Any]:
     """M2c, ``members`` (the module docstring): default's members from the deployment's groups, counted by outcome and
@@ -457,14 +495,9 @@ def _add_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], hold
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, members=_counts(outcomes), workspace_id=ws, **more, **lock.shown())
 
-    try:
-        _held_for_a_page(store, holder, add_all, lock)
-    except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun adds the rest
-        return stop(m1.REFUSED, reason=yielded.reason)
-    except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
-        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
-    except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
-        return stop(m1.ERROR, error_code=m1.s0.error_code(error))
+    stopped = _held_or_stopped(store, holder, add_all, lock, stop)
+    if stopped is not None:
+        return stopped
     for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
         if refusal in outcomes:
             return stop(m1.REFUSED, reason=refusal)
@@ -555,15 +588,17 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
 
 def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]], on: Sequence[str], holder: str,
                      report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
-    """Under one hold of the migration lock: each plugin's settings compared with what default holds (the same:
-    ``already``; nothing there, or part of them, this step's own write cut short: written; anything else: the step
-    stops, ``plugin_differs``, nothing overwritten), then each plugin of the ceiling enabled, then the digests'
-    record."""
+    """Under one hold of the migration lock: default read again (no longer migrating: ``default_not_migrating``,
+    nothing written), each plugin's settings compared with what default holds (the same: ``already``; nothing there,
+    or part of them, this step's own write cut short: written; anything else: the step stops, ``plugin_differs``,
+    nothing overwritten), then each plugin of the ceiling enabled, then the digests' record. An AWS fault part-way is
+    the step's error with the counts of what it had written, recorded as the run's."""
     counts = {'copied': 0, 'already': 0, 'enabled': 0, 'enabled_already': 0}
     lock = LockState()
     digests: dict[str, str] = {}
 
     def migrate() -> None:
+        _still_migrating(store, ws)
         key = store.migration_key(ws, True)
         for plugin, values in sorted(settings.items()):
             there = store.default_plugin_values(ws, plugin)
@@ -584,15 +619,9 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, workspace_id=ws, plugins=dict(counts), enabled=list(on), **more, **lock.shown())
 
-    try:
-        _held_for_a_page(store, holder, migrate, lock)
-    except PageLockHeld as yielded:
-        return stop(m1.REFUSED, reason=yielded.reason)
-    except copier.FamilyDiffers as stopped:
-        return stop(m1.REFUSED, reason=PLUGIN_DIFFERS, family=stopped.family)
-    except NotFoundError:  # default stopped being the migration's migrating workspace
-        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
-    return stop(m1.READY, outcome=PLUGINS_MIGRATED)
+    stopped = _held_or_stopped(store, holder, migrate, lock, stop,
+                               differs=lambda family: stop(m1.REFUSED, reason=PLUGIN_DIFFERS, family=family))
+    return stop(m1.READY, outcome=PLUGINS_MIGRATED) if stopped is None else stopped
 
 
 # ── M2, the design-tool tokens ───────────────────────────────────────────────
@@ -620,20 +649,39 @@ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *,
     """M2's design-tools step (docs/multi-workspace.md, "Design-tool tokens"): the deployment's design tokens that are
     set go to default's ``/voc/ws/{d}/credentials/_design_tools``, compared first (equal: nothing written; nothing
     there: written whole, one put; anything else: ``design_tools_differs``, nothing overwritten), under one hold of
-    the migration lock. Counted, never a value printed; recorded by keyed digest; its audit is the run's record
-    (``MIGRATION#runs``), as for the other M2 steps."""
+    the migration lock, default read again under it first (no longer migrating: ``default_not_migrating``, nothing
+    written). The dry run reads default's tokens too: what differs refuses it as it would the apply, and
+    ``would_write`` says whether the apply would put. Counted, never a value printed; recorded by keyed digest; its
+    audit is the run's record (``MIGRATION#runs``), as for the other M2 steps; an AWS fault is the step's error,
+    recorded."""
     report = Reporter(DESIGN_TOOLS, apply, now)
     found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     tokens = design_tokens(store.design_secret())
     try:
-        checked_credentials('design-tool', tokens)  # before anything is written, the dry run too
+        checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)  # before anything is written, the dry run too
     except ValidationError:
         return report(m1.REFUSED, reason=DESIGN_TOOLS_REFUSED, workspace_id=found)
     if not apply:
-        return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens))
+        try:
+            would_write = _design_tools_to_write(store.default_design_tools(found), tokens)
+        except copier.FamilyDiffers:
+            return report(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS, workspace_id=found, tokens=len(tokens))
+        return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens),
+                      would_write=would_write)
     return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
+
+
+def _design_tools_to_write(there: Mapping[str, Any], tokens: Mapping[str, str]) -> bool:
+    """Whether default's tokens need the put: False when they are the deployment's; True when default holds none (and
+    the deployment has some). One put writes the tokens whole, so default holding any of its own is never this step's:
+    FamilyDiffers."""
+    if copier.canonical(there) == copier.canonical(tokens):
+        return False
+    if there:
+        raise copier.FamilyDiffers(DESIGN_TOOLS)
+    return True
 
 
 def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder: str,
@@ -642,12 +690,9 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
     written: list[bool] = []
 
     def copy() -> None:
-        there = store.default_design_tools(ws)
-        if copier.canonical(there) != copier.canonical(tokens):
-            # One put writes the tokens whole, so default holding any of its own is never this step's: it stops.
-            if there:
-                raise copier.FamilyDiffers(DESIGN_TOOLS)
-            store.save_design_tools(ws, there, tokens)
+        _still_migrating(store, ws)
+        if _design_tools_to_write(store.default_design_tools(ws), tokens):
+            store.save_design_tools(ws, tokens)
             written.append(True)
         digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
         store.put_checkpoint({'pk': f'WS#{ws}', 'sk': DESIGN_TOOLS_RECORD_SK, 'digest': digest, 'done': True,
@@ -656,13 +701,9 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, workspace_id=ws, tokens=len(tokens), copied=bool(written), **more, **lock.shown())
 
-    try:
-        _held_for_a_page(store, holder, copy, lock)
-    except PageLockHeld as yielded:
-        return stop(m1.REFUSED, reason=yielded.reason)
-    except copier.FamilyDiffers:
-        return stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS)
-    return stop(m1.READY, outcome=DESIGN_TOOLS_COPIED)
+    stopped = _held_or_stopped(store, holder, copy, lock, stop,
+                               differs=lambda _family: stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS))
+    return stop(m1.READY, outcome=DESIGN_TOOLS_COPIED) if stopped is None else stopped
 
 
 # ── M2d: the family copies ───────────────────────────────────────────────────
@@ -1271,8 +1312,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         enable_plugin=lambda ws, plugin: enable_migration_plugin(workspaces, ws, plugin, MIGRATION_ACTOR),
         design_secret=lambda: read_secret(DESIGN_INTEGRATIONS_LOGICAL_ID),
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
-        save_design_tools=lambda ws, there, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored=there,
-                                                                      values=tokens, key_id=core_key()),
+        save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
+                                                               values=tokens, key_id=core_key()),
     )
 
 

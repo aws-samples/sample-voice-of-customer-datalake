@@ -187,6 +187,7 @@ from shared.url_policy import validate_url
 from shared.workspace import WorkspaceContext, audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_config import config_key, get_config_item, put_config_item
 from shared.workspace_credentials import (
+    DESIGN_TOOLS_CREDENTIALS,
     MalformedCredentials,
     checked_credentials,
     read_design_tools,
@@ -1605,7 +1606,7 @@ def _save_workspace_tokens(workspace: WorkspaceScope, body: dict) -> dict:
         if changed:
             # Recorded BEFORE the write, so no change is ever without its row: a write that then fails is a 500 that
             # a retry repeats, row and write (a row may name a change that a failed write did not make).
-            checked_credentials('design-tool', tokens)
+            checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)
             _record_in_workspace(workspace, TOKENS_CHANGE_KIND,
                                  {'actor': actor_from_event(app.current_event.raw_event), 'fields': changed})
         save_design_tools(ssm, prefix, workspace.ws, stored=stored, values=tokens, key_id=key_id)

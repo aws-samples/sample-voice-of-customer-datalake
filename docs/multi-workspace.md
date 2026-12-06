@@ -2689,7 +2689,12 @@ link's id.
       only the workspace's plugins are kept; settings a workspace cannot hold refuse the step and the dry run
       (`plugin_settings_refused`); settings default already holds are compared: equal counts `already`, a part of them (this step's own write cut
       short) is finished, and anything else stops the step by plugin (`plugin_differs`), nothing overwritten. The
-      whole step runs under one hold of the migration lock.
+      whole step runs under one hold of the migration lock, and default's `META` is read again under it before the
+      first write (since 7.383.00): a default opened or deleted since the opening checks refuses
+      (`default_not_migrating`), nothing written. Opening or deleting a workspace does not take the lock, and an SSM
+      put cannot be conditioned on `META`, so a default opened after that read can still get the settings puts that
+      follow it (each enable is checked against `META` and refuses). An AWS fault part-way is the step's
+      error with the counts of what it had written, in the report and the run's record.
     - The report counts and never holds a value; each plugin's settings are recorded by keyed digest at `WS#{d}` /
       `MIGRATION#plugins`. The deployment's schedules, secret and watermarks stay as they are until M3.
     - **The trade (a decision for the maintainers):** a plugin of the ceiling the deployment's admins had switched
@@ -2701,8 +2706,11 @@ link's id.
     key). Default's tokens are compared first: equal writes nothing, nothing there is written whole in one put, and
     anything else (a part of them, more than them, another value) stops the step (`design_tools_differs`), nothing
     overwritten. Tokens over one parameter's 4096 bytes refuse the step and its dry run (`design_tools_refused`).
-    Under one hold of the migration lock; the report counts, the record keeps a keyed digest (`WS#{d}` /
-    `MIGRATION#design-tools`), never a value; the run's record (`MIGRATION#runs`) is its audit. A token the
+    Under one hold of the migration lock, default's `META` read again under it before the put
+    (`default_not_migrating`, as the plugins step); the dry run reads default's tokens too, so what would stop the
+    apply refuses it (`design_tools_differs`), and `would_write` says whether the apply would put (since 7.383.00).
+    The report counts, the record keeps a keyed digest (`WS#{d}` / `MIGRATION#design-tools`), never a value; the
+    run's record (`MIGRATION#runs`) is its audit, an AWS fault's included. A token the
     deployment's admins change after the step ran makes default's copy stale until a rerun stops on it
     (`design_tools_differs`) or M3's verify compares the digest.
   - **The memory (#3, 7.368.00):** `migrate_copy.py memory` copies voc-memory's family `memory`: the company's and

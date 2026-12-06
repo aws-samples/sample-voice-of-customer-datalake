@@ -26883,6 +26883,220 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.383.00",
+      "aliases": [
+        "7.383.0"
+      ],
+      "title": "3h-M2, the plugins and design-tools steps held at their edges (the review notes of 7.366.00 and 7.367.00): neither writes into a default that was opened or deleted after its opening checks, an AWS fa…",
+      "source": {
+        "changelog": "7.383.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_with_no_default_refuses_and_writes_nothing",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_with_anothers_default_refuses_naming_it",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_refuses_when_m1_is_not_ready",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_yields_to_an_erasure_that_waits_before_taking_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_refuses_when_another_holds_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_releases_the_lock_it_took",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_failed_release_is_said_and_the_copy_stands",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_writes_nothing_into_a_default_opened_before_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_writes_nothing_into_a_default_deleted_before_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_plugins_writes_nothing_into_a_default_opened_before_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_fault_part_way_through_plugins_reports_what_was_already_written",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_fault_part_way_through_plugins_is_recorded_with_its_counts",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_fault_on_the_design_tools_write_is_reported_and_recorded",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_fault_still_releases_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_refuses_when_default_holds_other_tokens",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_nothing_would_be_written_when_default_holds_the_same",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_dry_run_says_the_tokens_would_be_written_into_an_empty_default",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "062a1e4085c097c3dc238b32dd35f8d931b18d29c5991d8759767845a029ed43",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_plugins_writes_nothing_into_a_default_deleted_before_the_lock",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7df2baa2c0b15aa5465f6aae5669e72d89cc4e11cdf5229a102973dee1aac313",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_a_connection_fault_is_reported_by_its_type",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7df2baa2c0b15aa5465f6aae5669e72d89cc4e11cdf5229a102973dee1aac313",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Two migration steps of an operator's script gain guards and a fuller report; no screen or route a person uses changes (the settings route keeps its check and message, only the constant's name is shared), so the unit tests on the steps are their whole behaviour.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
