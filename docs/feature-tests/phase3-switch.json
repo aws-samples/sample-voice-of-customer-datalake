@@ -25441,6 +25441,621 @@
       "exemption": null
     },
     {
+      "id": "7.373.00",
+      "aliases": [
+        "7.373.0"
+      ],
+      "title": "The migration's freeze row and the first scheduled job that skips the deployment's branch while it is set (3h-M3s-1, \"The scheduled jobs\" in quiescence): each plugin's ingestion tick.",
+      "source": {
+        "changelog": "7.373.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_row_set_is_the_freeze_and_it_is_read_strongly_consistent_its_keys_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_no_row_is_not_frozen[no-row]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_a_failed_read_raises_never_read_as_not_frozen",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_a_callers_change_to_the_key_never_reaches_the_module",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_row_is_a_kept_control_row_to_m1s_families_so_m3s_recheck_under_it_passes",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_key_is_a_control_plane_row_never_a_workspaces_and_lockstep_with_the_grant",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f4859da0db109ec11f9ed900f74b9db53771d3a5928d01d929eafc0354bfc3a9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_rules_name_is_the_stacks_capitalized_plugin_id",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_every_plugin_folder_names_its_tick_and_nothing_else",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_a_folder_without_a_manifest_or_a_shared_one_is_no_plugin_and_no_folder_is_no_skip",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_plugins_tick_skips_the_deployment[ScheduleWebscraper]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_no_other_schedule_is_taken_for_a_ticks_skip[ScheduleRule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_is_a_schedule_the_stacks_name_so",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryRetentionSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_the_names_follow_the_ingestion_stacks_construct_id_and_capitalize",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_without_the_freeze_the_tick_fans_out_then_runs_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_freeze_that_cannot_be_read_raises_after_the_fan_out_and_nothing_runs",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_raises_after_the_fan_out",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_the_plugins_are_the_ones_m1_counts",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_every_plugins_handler_skips_its_tick_while_frozen_and_builds_nothing[webscraper]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before[empty]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5cfd9cbba73be22fbcba8187f266f24697766c0c4ae23fa20054b27d93e7b6b8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_the_partitions_placed_only_at_a_named_sort_key_are_pinned",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f0d8f8c23e28c9d8b6d6461bbb187baf739c11ba6304156c318ee325567fa5fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/ingestion-stack.test.ts",
+          "name": "VocIngestionStack scheduled tick fan-out grants > lets each scheduled role, and no other, GetItem the migration's freeze row, its keys only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b9cf92c28469a439ea879c72fcc7a720759c9b658ec5484467d0a83f363a50ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/ingestion-stack.test.ts",
+          "name": "VocIngestionStack scheduled tick fan-out grants > names each plugin's schedule rule as the migration's dry run counts its deployment skip",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b9cf92c28469a439ea879c72fcc7a720759c9b658ec5484467d0a83f363a50ad",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the freeze's skip runs in a scheduled job and the schedules check in an operator script run from a checkout (no route, no page, no user flow), and nothing writes the freeze row until M3: covered by unit tests that run each plugin's real handler with a tick while frozen, the read against a table double, the check against the plugin folders, and the CDK synth test of the grant.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.374.00",
+      "aliases": [
+        "7.374.0"
+      ],
+      "title": "The Radar scan skips the deployment's brands while the migration's freeze is set (3h-M3s-2, \"The scheduled jobs\" in quiescence); each workspace's scan still runs.",
+      "source": {
+        "changelog": "7.374.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_the_tick_starts_each_workspaces_scan_then_skips_the_deployments",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_without_the_freeze_the_tick_fans_out_then_scans_the_deployments_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_the_freeze_is_read_after_the_fan_out_from_voc_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_a_freeze_that_cannot_be_read_fails_the_run_after_the_fan_out",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_a_tick_without_the_workspaces_table_cannot_tell_and_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_only_the_tick_reads_the_freeze[scan-now]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_the_freeze_row_is_the_workspaces_tables_own",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_is_a_schedule_the_stacks_name_so",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[RadarScanWorkerRadarScanSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the Radar scan's skip runs in its scheduled job (no route, no page, no user flow) and nothing writes the freeze row until M3: covered by unit tests that drive the handler against moto (the fan-out, the freeze read, the skip and what is never written), the M1 check against the construct ids, and the CDK synth tests of the grant and the schedule's id.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.375.00",
+      "aliases": [
+        "7.375.0"
+      ],
+      "title": "The memory scanner and memory retention leave the deployment's sessions and memories while the migration's freeze is set (3h-M3s-3, \"The scheduled jobs\" in quiescence); each workspace's still go.",
+      "source": {
+        "changelog": "7.375.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_while_frozen_the_scanner_leaves_the_deployments_sessions_and_queues_each_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_without_the_freeze_the_scanner_queues_both_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_freeze_is_read_only_when_the_window_holds_a_deployment_session",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_the_scanner_cannot_read_leaves_the_deployments_queues_the_workspaces_then_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_scanner_without_the_workspaces_table_cannot_tell_and_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_direct_enqueue_never_reads_the_freeze",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_while_frozen_retention_leaves_the_deployments_memories_and_sweeps_each_workspaces",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_without_the_freeze_retention_sweeps_both_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_retention_cannot_read_leaves_the_deployments_sweeps_the_workspaces_then_fails",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_retention_without_the_workspaces_table_cannot_tell",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_the_handler_reads_the_freeze_from_its_workspaces_table",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_freeze_skips.py::test_a_freeze_row_is_read_strongly_consistent_its_keys_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba2682d59c92153b9b2547b3b8f491594842294db3778a1ccc4bde111b9ad4e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23325f7cb6bbba7462ab2450b351f85be51a181624c080829e1d089cd9f42e45",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23325f7cb6bbba7462ab2450b351f85be51a181624c080829e1d089cd9f42e45",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory workers (VocProcessingStack) > names its schedules as the migration's dry run counts their deployment skips",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "23325f7cb6bbba7462ab2450b351f85be51a181624c080829e1d089cd9f42e45",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_each_named_skip_passes_m1s_check[MemoryWorkersMemoryScannerSchedule]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e24c50da15ebf5a1f96d54767c65bf394d386eca157641706f8837984db4e25b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the memory scanner's and memory retention's skips run in their scheduled jobs (no route, no page, no user flow) and nothing writes the freeze row until M3: covered by unit tests that drive both jobs against moto (the freeze read and its failure, what is left and what still goes), the M1 check against the construct ids, and the CDK synth tests of the grants and the schedules' ids.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.375.01",
+      "aliases": [
+        "7.375.1"
+      ],
+      "title": "Tests only: 7.373.00 to 7.375.00's tests copied four blocks the repository's duplication check (jscpd, threshold 0) refuses.",
+      "source": {
+        "changelog": "7.375.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Nothing a test could observe changes: test helpers are shared, one fixture id is made distinct and an IAM condition constant is extracted in the test support. The moved tests are re-recorded under their own items.",
+        "proposed_by": "voc-lead/1",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
       "id": "7.376.00",
       "aliases": [
         "7.376.0"

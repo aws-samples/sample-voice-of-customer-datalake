@@ -229,10 +229,8 @@ describe('memory workers (VocProcessingStack)', () => {
     }));
   });
 
-  it.each([
-    ['scanner', 'MemoryWorkersMemoryScannerRole'],
-    ['retention', 'MemoryWorkersMemoryRetentionRole'],
-  ])("%s: reads the migration's freeze row, its keys only (3h-M3s-3)", (_name, rolePrefix) => {
+  /** The role's statements naming a MIGRATION# key: exactly one GetItem of the freeze row, its keys only. */
+  function expectFreezeReadOnly(rolePrefix: string): void {
     const roleId = logicalIdStartingWith(template, 'AWS::IAM::Role', rolePrefix);
     const freezeReads = Object.values(template.findResources('AWS::IAM::Policy'))
       .map((resource) => z.object({ Properties: z.object({
@@ -243,6 +241,15 @@ describe('memory workers (VocProcessingStack)', () => {
       .flatMap((policy) => policy.PolicyDocument.Statement)
       .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('MIGRATION#'));
     expect(freezeReads).toStrictEqual([{ Action: 'dynamodb:GetItem', Condition: MIGRATION_FREEZE_READ_CONDITION }]);
+  }
+
+  // Two literal titles, so the roadmap gate can register each (its resolver reads string literals, not it.each's).
+  it("scanner: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('MemoryWorkersMemoryScannerRole');
+  });
+
+  it("retention: reads the migration's freeze row, its keys only (3h-M3s-3)", () => {
+    expectFreezeReadOnly('MemoryWorkersMemoryRetentionRole');
   });
 
   it('names its schedules as the migration\'s dry run counts their deployment skips', () => {
