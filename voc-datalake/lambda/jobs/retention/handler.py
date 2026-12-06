@@ -28,7 +28,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
 1. ``items`` — voc-feedback. An erasure by email and a retention window reach every workspace's items too
    (``WS#{ws}#SOURCE#…``, with their objects under ``ws/{ws}/``; counted in ``deleted_workspace_items`` as
    well); an erasure by author (a display name), source id or CSV row (ids unique only within one account or
-   upload) and a whole-source erasure leave them (``shared/retention.reaches_workspaces``); a job that names a
+   upload) and a whole-source erasure leave them (``shared/retention.reaches_workspaces``), but for the migrating
+   default's, which are the deployment's items copied (``_migration_copy``, since 7.388.00); a job that names a
    workspace reaches that workspace's items only, and walks no other phase but its projects, its participants and its
    board's ballots (by email), its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
@@ -241,8 +242,9 @@ MAX_PAGES: Final = 10_000
 
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
 
-# The scan filter of one store (shared.retention.STORE_*), built once per invocation by the mode's setup.
-Filters = Callable[[str], ConditionBase]
+# The scan filter of one store (shared.retention.STORE_*), built once per invocation by the mode's setup; its
+# keyword ``copy``, the migrating default whose copied items a deployment's erasure reaches too (``_migration_copy``).
+Filters = Callable[..., ConditionBase]
 # The invocation's clock: whether there is still room for one more slice before handing over.
 TimeLeft = Callable[[], bool]
 
@@ -325,7 +327,8 @@ def _retention_setup(aggregates_table: Any, run: dict[str, Any]) -> Filters | No
     # Each retained source's basis; a window saved before 6.00.00 reads "not recorded".
     run['legal_bases'] = {source: legal_basis_or_legacy(windows[source].get('retention_legal_basis'))
                           for source in cutoffs}
-    return lambda store: retention.retention_filter(cutoffs, store)
+    # A window reaches every workspace's items already, default's copies among them: the copy changes nothing here.
+    return lambda store, copy=None: retention.retention_filter(cutoffs, store)  # noqa: ARG005 - the walk's keyword
 
 
 def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any]) -> Filters | None:
@@ -359,7 +362,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     if run['field'] == SOURCE_FIELD:
         _check_whole_source(run['source'], value)
     field, source = str(job.get('field')), run['source']
-    return lambda store: retention.erase_filter(field, value, source, store, scope)
+    return lambda store, copy=None: retention.erase_filter(field, value, source, store, scope, copy)
 
 
 def _workspace_job(event: dict[str, Any], run: dict[str, Any]) -> None:
@@ -616,8 +619,11 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     if walk.filters is None:
         # An owed-only run's phases are ``registries`` and ``lineage`` (``_phases``): never a store's.
         raise RuntimeError(f'a run that replays owed lineage only scanned {store}')
-    table, condition, run = walk.tables[store], walk.filters(store), walk.run
-    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, _migration_copy(walk))
+    copy = _migration_copy(walk)
+    # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
+    condition = walk.filters(store) if copy is None else walk.filters(store, copy=copy)
+    table, run = walk.tables[store], walk.run
+    deleter = ItemDeleter(run, walk.s3, RAW_DATA_BUCKET, walk.tables, copy)
     retention_run = run['mode'] == MODE_RETENTION
     named = run.get('workspace_id')
     def tombstones(items: list[dict]) -> None:

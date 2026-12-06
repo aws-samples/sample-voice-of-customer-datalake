@@ -66,7 +66,9 @@ before ``delete_item`` or ``delete_radar_item``); a whole-source erasure also sw
 and a whole file or an originals folder a run lists for review is listed with its copy, when the copy holds a file
 (``holds_key``, ``holds_files``). The copy of anything under ``raw/s3_import/`` is only listed, never deleted
 (``copy_kept_by_iam``: the worker may not delete a workspace's S3 import originals). A workspace's item never reaches
-them: they are the deployment's copies.
+them: they are the deployment's copies. Its feedback copy (M2h2) puts the deployment's items in default's
+``WS#{d}#SOURCE#…`` partitions, so an erasure that stays the deployment's (by author, ``source_id``, ``csv_row_id``,
+or of a whole source) reaches those too while default migrates (``erase_filter``'s and ``erase_matches``' ``copy``).
 
 An erasure job that NAMES a workspace (its row's ``workspace_id``, written only by the server from the request's
 resolved membership, shared/erasure_scope.py) reaches that workspace's items only (``WS#{ws}#…``, with their copies
@@ -352,13 +354,15 @@ def _workspace_items(scope: WorkspaceScope, field: str, store: str) -> Condition
 
 
 def erase_filter(field: str, value: str, source: str | None, store: str = STORE_FEEDBACK,
-                 scope: WorkspaceScope | None = None) -> ConditionBase:
+                 scope: WorkspaceScope | None = None, copy: WorkspaceScope | None = None) -> ConditionBase:
     """Scan filter: items of ``store`` whose ``field`` equals ``value`` (optionally in one source).
 
     ``scope`` None (a job that names no workspace): in every workspace too only for an erasure by email
-    (``reaches_workspaces``), else the deployment's items only. A ``scope`` (a job that names one workspace): that
-    workspace's feedback items or its own Radar reviews (a Query's filter: ``_workspace_items``), by any
-    ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another field or an unknown store).
+    (``reaches_workspaces``), else the deployment's items only, and the migrating default's (``copy``:
+    shared/platform_workspaces.py ``migrating_default``) feedback items, which are the deployment's, copied (M2's
+    feedback copy). A ``scope`` (a job that names one workspace): that workspace's feedback items or its own Radar
+    reviews (a Query's filter: ``_workspace_items``), by any ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another
+    field or an unknown store); ``copy`` is never read then.
     """
     if field not in ERASE_FIELDS:
         raise ValueError(f'Unknown erasure field "{field}"')
@@ -371,15 +375,22 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
         match = Attr('source_platform').eq(value)
     else:
         match = Attr(field).eq(value)
-    items = (_store_items(store, workspaces=reaches_workspaces(field)) if scope is None
-             else _workspace_items(scope, field, store))
+    if scope is not None:
+        items = _workspace_items(scope, field, store)
+    else:
+        reached = reaches_workspaces(field)
+        items = _store_items(store, workspaces=reached)
+        if copy is not None and not reached and store == STORE_FEEDBACK:
+            items = items | (Attr('sk').begins_with(FEEDBACK_SK_PREFIX) & Attr('pk').begins_with(copy.prefix))
     condition = items & match
     return condition & Attr('source_platform').eq(source) if source and field != SOURCE_FIELD else condition
 
 
 def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str | None,
-                  scope: WorkspaceScope | None = None) -> bool:
-    """Whether one stored voc-feedback row matches ``erase_filter(field, value, source, STORE_FEEDBACK, scope)``: the
+                  scope: WorkspaceScope | None = None, copy: WorkspaceScope | None = None) -> bool:
+    """Whether one stored voc-feedback row matches ``erase_filter(field, value, source, STORE_FEEDBACK, scope,
+    copy)`` (``copy`` read on no production path yet, the index walk being a named job's; kept so the twin states the
+    whole Scan rule, held equal to it on moto by test_migration_item_copies.py too): the
     same rule, evaluated in Python as DynamoDB evaluates the filter (an attribute matches only as a string; a nested
     email only inside a ``metadata`` map; ``begins_with`` only on a string key). A workspace's erasure reads its
     candidates from an index and acts only on a row this accepts once read again from the table
@@ -395,7 +406,8 @@ def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str |
     if scope is not None:
         if not _starts(pk, scope.prefix):
             return False
-    elif not reaches_workspaces(field) and _starts(pk, WORKSPACE_KEY_PREFIX):
+    elif not reaches_workspaces(field) and _starts(pk, WORKSPACE_KEY_PREFIX) and not (
+            copy is not None and _starts(pk, copy.prefix)):
         return False
     if field == 'email':
         spellings = {value.strip().lower(), value}

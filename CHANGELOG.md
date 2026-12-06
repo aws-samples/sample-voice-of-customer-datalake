@@ -18,6 +18,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.388.00] - 2026-12-06
+
+Slice 3h-M2h1 of the migration into `default`: the erasure's reach to default's copies of the deployment's feedback
+items, built before the copy that makes them (M2h2), as 7.386.00 did for the objects. Nothing copies items yet: this
+changes nothing until M2h2 runs.
+
+### Changed
+
+- **voc-retention, while default is `migrating`:** an erasure by author, `source_id` or `csv_row_id`, or of a whole
+  source, stays the deployment's (a display name or an id is not one person across workspaces) and also reaches
+  default's `WS#{d}#SOURCE#…` / `FEEDBACK#…` items, which are the deployment's, copied.
+  - The Scan's filter and its Python twin take the migrating default (`shared/retention.py` `erase_filter`'s and
+    `erase_matches`' `copy`; `jobs/retention/handler.py` passes `_migration_copy`, never for a job that names a
+    workspace).
+  - Each such item goes as a workspace's item does: its tombstone `{d}#{feedback_id}`, its own objects under
+    `ws/{d}/`, the workspace lineage pass for default.
+  - An erasure by email and the retention windows already walk every listed workspace, default included. Radar's
+    filter is unchanged: M2 copies no Radar review.
+  - While both exist, one person's review is stored twice (the deployment's and default's copy), so a run counts
+    both: `deleted_items` 2 and `deleted_workspace_items` 1 for that one review, with two tombstones.
+  - It relies on M2h2 rewriting every object key a copied item names to its copy under `ws/{d}/`: `s3_raw_uri` and
+    the linked files (`also_in_files`) alike; a `raw/` key left on a default item would not be mapped.
+- **A copied item's whole file goes as its source's does** (`jobs/retention/copies.py` `_copied_from`): a key under
+  `ws/{d}/` that is the copy of a deployment key is deleted by the whole-source erasure that deletes the deployment's
+  CSV / JSON upload, left to the sweep of its folder's copy, or listed with the deployment's file, never as a stray
+  workspace key. Another workspace's item that names one of default's keys is listed as it is.
+- 7.387.00's wording of the object copy's page: it ends once it has read 1 GiB, so its last object may carry it over
+  (it said "at most"; the CHANGELOG section, the engine's docstring and D5's hold list).
+
+### Tests
+
+- `lambda/jobs/retention/test/test_migration_item_copies.py` (28 cases, the worker's handler against moto, and the
+  filter alone):
+  - the Scan's filter and `erase_matches` agreeing on moto, every field, with and without the migrating default;
+  - a reached copy counted as a workspace's item and default noted for its lineage pass; a copied item's whole file
+    listed as its source's by an erasure by email and by a retention window too;
+  - an erasure by author, `source_id` and `csv_row_id`, and of a whole source, reaching default's copy, its
+    tombstone and its objects, never another workspace's item nor another row of default's partition;
+  - an erasure by email as before; nothing reached once default is `active`, or by a job that names a workspace;
+  - a copied item's whole file listed with its source's, deleted with its copy by a whole-source erasure, a paste
+    left to the sweep; another workspace's link into default's copies, and a key outside the copied prefixes,
+    listed as they are;
+  - the filter and `erase_matches` taking default's items only with a copy, by a field that stays the deployment's,
+    and Radar's filter unchanged.
+
+### Upgrade notes
+
+- No stack change: the worker already deletes a workspace's feedback items and objects, and reads default's guard.
+
 ## [7.387.00] - 2026-12-06
 
 Slice 3h-M2g2 of the migration into `default`: the object copy (docs/multi-workspace.md, "What moves: the S3

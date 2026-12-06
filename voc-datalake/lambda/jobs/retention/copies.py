@@ -19,7 +19,9 @@ originals folder of the item's scope for review instead (``shared/retention.py``
 While the migration copies into ``default`` (the deleter's ``copy``: shared/platform_workspaces.py
 ``migrating_default``, read by the handler), a deployment item's copies there go or are listed with its own: its
 archive's and Silver versions' copies before the item (``retention.delete_copied_objects``), a whole file's copy deleted
-or listed as the file itself is (``_copied_upload``), and the copy of each folder listed for review listed too.
+or listed as the file itself is (``_copied_upload``), and the copy of each folder listed for review listed too. A
+default item (the migration's copy of a deployment item) has its whole file handled as its source's
+(``_copied_from``): the deployment's rules on the deployment's key, with its copy.
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ from shared.retention import (
 )
 from shared.retention import item_feedback_id as _feedback_id
 from shared.timestamps import now_iso
-from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WorkspaceScope
+from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WorkspaceScope, s3_prefix
 
 #: The layer's spelling (shared/ws_repo.py, whose ``workspace_tombstone_key`` the hard delete writes with: the same
 #: key for the same item, so one of the two tombstones is kept, never both).
@@ -190,6 +192,21 @@ class ItemDeleter:
         if retention.holds_key(self._s3, self._bucket, key):
             note_review_file(self._run, key)
 
+    def _copied_from(self, item: Mapping[str, Any], key: str) -> tuple[dict[str, Any], str] | None:
+        """For the migration's copy of a deployment item (an item of the migrating default) whose file is the copy
+        of a deployment key (``ws/{d}/`` and that key: M2's object copy), the deployment item it copies and that key,
+        so the file is deleted, swept or listed by the deployment's rules, with its copy (``_one_upload``,
+        ``_copied_upload``); None for any other item or key."""
+        copy = self._copy
+        scope = retention.item_scope(item)
+        if copy is None or scope is None or scope.ws != copy.ws:
+            return None
+        root = s3_prefix(copy)
+        origin = key.removeprefix(root)
+        if not key.startswith(root) or retention.migration_copy_key(origin, copy) != key:
+            return None
+        return {**item, 'pk': str(item['pk']).removeprefix(copy.prefix)}, origin
+
     def _deployment_copy(self, item: Mapping[str, Any]) -> WorkspaceScope | None:
         """The migrating default whose copies a deployment item reaches; None for a workspace's item or no copy."""
         return self._copy if retention.item_scope(item) is None else None
@@ -223,7 +240,11 @@ class ItemDeleter:
         keys: list[str] = [] if first is None else [first]
         keys += [key for key in raw_file_links.linked_keys(item, self._bucket) if key not in keys]
         for key in keys:
-            self._one_upload(item, key)
+            copied = self._copied_from(item, key)
+            if copied is None:
+                self._one_upload(item, key)
+            else:  # the migration's copy of a deployment item: its file goes as its source's does
+                self._one_upload(*copied)
         if item.get(raw_file_links.LINKED_FILES_MORE) is True:
             # (more files than the item records: its scope's upload folders are listed for review instead)
             for prefix in raw_file_links.upload_folders(item):

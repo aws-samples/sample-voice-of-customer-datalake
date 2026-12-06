@@ -34,8 +34,9 @@ decisions, the S3 client injected.
   it too). Each object's keyed digest (HMAC under the
   migration's data key, migration_copy.py ``keyed_digest``) over its key, bytes digest and headers digest goes into the
   page's digest records, as the rows' do; nothing is printed or logged.
-- **The walk** (``next_cursor``): ``raw/`` then ``silver/``, ``PAGE_KEYS`` keys a page and at most ``PAGE_BYTES``
-  copied in it, the cursor the last key done (``StartAfter``), kept in the step's checkpoint (migration_copy.py
+- **The walk** (``next_cursor``): ``raw/`` then ``silver/``, ``PAGE_KEYS`` keys a page, the page ending once it has
+  read ``PAGE_BYTES`` (its last object may carry it over), the cursor the last key done (``StartAfter``), kept in the
+  step's checkpoint (migration_copy.py
   ``checkpoint_row``: secret, it holds keys).
 """
 from __future__ import annotations
@@ -53,8 +54,8 @@ from urllib.parse import urlencode
 COPY_PREFIXES: Final[Mapping[str, str]] = {'raw': 'raw/', 'silver': 'silver/'}
 #: The keys one listing page reads (ListObjectsV2's own maximum), one page a hold of the migration lock.
 PAGE_KEYS: Final = 1000
-#: The bytes one page copies at most before it ends (its next page starting after the last object copied), so an
-#: erasure that waits for the lock waits about one such page: a gibibyte, or one larger object alone.
+#: The bytes after which a page ends (its next page starting after the last object it read; that object may carry it
+#: over), so an erasure that waits for the lock waits about one such page: a gibibyte and one object more at most.
 PAGE_BYTES: Final = 1024 * 1024 * 1024
 #: Keys the copy leaves with the deployment's keys, counted, never copied: the S3 import originals (one file holding
 #: many people's rows). The worker may never delete under a workspace's ``ws/{ws}/raw/s3_import/``

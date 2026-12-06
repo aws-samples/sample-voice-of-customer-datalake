@@ -2768,7 +2768,8 @@ link's id.
     - a SHA-256 of the bytes and of the headers: the copy sent with its SHA-256 for S3 to check and its headers read
       back, a copy already there read whole and compared, anything else at the key a stop (`object_differs`); the
       copies' bytes read back is M3's verify;
-    - a page of at most 1,000 keys and 1 GiB under each hold of the lock (an erasure waits about one such page),
+    - a page of at most 1,000 keys, ending once it has read 1 GiB, under each hold of the lock (an erasure waits
+      about one such page),
       renewed right before each write (a lost hold stops the page before another write), checkpointed in
       `MIGRATION#raw-bucket#objects`;
     - the S3 import originals (`raw/s3_import/`) left at the old keys, counted: no erasure could delete their copy
@@ -2776,6 +2777,15 @@ link's id.
       them there until the cleanup.
 
     Follow-up before the rehearsal: name the copies of the files that erasures finished before M2 listed for review.
+  - **The items' erasure, before their copy (M2h1, 7.388.00).** M2h2 will copy the feedback items into default's
+    `WS#{d}#SOURCE#…` partitions. An erasure by email and a retention window walk every listed workspace, default
+    included; an erasure by author, `source_id` or `csv_row_id`, or of a whole source, stays the deployment's, so
+    while default is `migrating` it also reaches default's items (`shared/retention.py` `erase_filter` and
+    `erase_matches`, their `copy`), each going as a workspace's item does, and a copied item's whole file goes as its
+    source's (`jobs/retention/copies.py` `_copied_from`). M3 extends it past the mark before it writes `active`.
+    While both exist a person's review is stored twice, so a run counts both (`deleted_items`, and default's in
+    `deleted_workspace_items`). M2h2 must rewrite every object key a copied item names (`s3_raw_uri` and
+    `also_in_files`) to its copy under `ws/{d}/`.
 
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
     or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,
