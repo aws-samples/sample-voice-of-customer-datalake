@@ -174,14 +174,14 @@ feedback_table = dynamodb.Table(FEEDBACK_TABLE) if FEEDBACK_TABLE else None
 aggregates_table = dynamodb.Table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
 
 
-def _feedback_table() -> 'Table':
+def _feedback_table() -> Table:
     """The feedback table; ConfigurationError when FEEDBACK_TABLE is unset."""
     if feedback_table is None:
         raise ConfigurationError('Feedback table not configured')
     return feedback_table
 
 
-def _aggregates_table() -> 'Table':
+def _aggregates_table() -> Table:
     """The aggregates table; ConfigurationError when AGGREGATES_TABLE is unset."""
     if aggregates_table is None:
         raise ConfigurationError('Aggregates table not configured')

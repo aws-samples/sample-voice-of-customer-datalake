@@ -41,7 +41,7 @@
 
 ### Runtime & Libraries
 
-- **Runtime**: Python 3.14 (CDK `Runtime.PYTHON_3_14`; ruff, pyright and CI still target 3.12)
+- **Runtime**: Python 3.14 (CDK `Runtime.PYTHON_3_15`; ruff, pyright and CI still target 3.12)
 - **Architecture**: ARM64 (Graviton) for better price/performance
 - **Core**: `aws-lambda-powertools` (logging, tracing, metrics, batch processing)
 - **HTTP**: `requests`

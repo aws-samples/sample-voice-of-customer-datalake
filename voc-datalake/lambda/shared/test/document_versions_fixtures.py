@@ -44,7 +44,7 @@ def transactions(table: MagicMock) -> list[list[dict[str, Any]]]:
 
 
 @contextmanager
-def frozen_time() -> Generator[tuple[MagicMock, MagicMock], None, None]:
+def frozen_time() -> Generator[tuple[MagicMock, MagicMock]]:
     """Freeze wall clock, monotonic clock, sleep and the ISO timestamp; yield (monotonic, sleep)."""
     fake_datetime = MagicMock()
     fake_datetime.now.return_value.isoformat.return_value = NOW_ISO

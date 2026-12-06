@@ -169,7 +169,7 @@ class WebScraperIngestor(BaseIngestor):
 
         return None
 
-    def _extract_jsonld_reviews(self, soup: BeautifulSoup, config: dict, url: str) -> Generator[dict, None, None]:
+    def _extract_jsonld_reviews(self, soup: BeautifulSoup, config: dict, url: str) -> Generator[dict]:
         """Extract reviews from JSON-LD structured data."""
         scripts = soup.find_all('script', type='application/ld+json')
 
@@ -348,7 +348,7 @@ class WebScraperIngestor(BaseIngestor):
             author=self._optional_text(container, config.get('author_selector'), 'Anonymous'),
         )
 
-    def _scrape_page(self, config: dict, url: str) -> Generator[dict, None, None]:
+    def _scrape_page(self, config: dict, url: str) -> Generator[dict]:
         """Scrape a single page based on configuration."""
         soup = self._fetch_soup(url)
         if soup is None:
@@ -424,7 +424,7 @@ class WebScraperIngestor(BaseIngestor):
 
         return datetime.now(UTC) >= next_run
 
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """Fetch new items from all configured scrapers."""
         if not self.scraper_configs:
             logger.warning("No webscraper configurations found")

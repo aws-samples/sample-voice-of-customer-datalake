@@ -82,7 +82,7 @@ class GitHubSourceConfig:
     excluded_associations: frozenset[str] = frozenset()
 
     @classmethod
-    def from_secrets(cls, secrets: dict) -> "GitHubSourceConfig":
+    def from_secrets(cls, secrets: dict) -> GitHubSourceConfig:
         repos: list[str] = []
         rejected: list[str] = []
         seen: set[str] = set()

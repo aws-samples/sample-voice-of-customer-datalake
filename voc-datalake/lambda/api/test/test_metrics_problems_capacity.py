@@ -198,7 +198,7 @@ def big_day() -> list[dict[str, Any]]:
 
 
 @contextmanager
-def capacity_world(day: list[dict[str, Any]], aggregates_name: str) -> Generator[_FakeDateIndex, None, None]:
+def capacity_world(day: list[dict[str, Any]], aggregates_name: str) -> Generator[_FakeDateIndex]:
     """The fake feedback index holding *day*, moto aggregates with 120 days of history.
 
     Shared with the aggregate-routes capacity suite (test_metrics_aggregate_capacity.py)."""

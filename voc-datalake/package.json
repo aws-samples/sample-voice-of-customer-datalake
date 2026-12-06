@@ -47,7 +47,7 @@
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/estree": "1.0.11",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",
     "aws-cdk": "2.1149.0",

@@ -38,7 +38,7 @@ def event(method: str, path: str, *, claims: dict = ADMIN, body: object = None,
 
 
 @contextmanager
-def api(**env_kwargs: Any) -> Generator[AgentsEnv, None, None]:
+def api(**env_kwargs: Any) -> Generator[AgentsEnv]:
     """The agents tables under moto, with the handler's aggregates lookup pointed at them.
 
     The default-agent seed's warm-container memo is reset, so each test starts as a fresh deployment.

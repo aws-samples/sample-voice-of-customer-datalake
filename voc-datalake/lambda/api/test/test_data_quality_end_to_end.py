@@ -59,7 +59,7 @@ def _table(resource, name: str, indexes: list[tuple[str, str, str]]):
 
 
 @contextmanager
-def _world() -> Generator[tuple, None, None]:
+def _world() -> Generator[tuple]:
     with mock_aws():
         resource = boto3.resource('dynamodb', region_name='us-east-1')
         feedback = _table(resource, 'e2e-feedback', [('gsi1-by-date', 'gsi1pk', 'gsi1sk')])

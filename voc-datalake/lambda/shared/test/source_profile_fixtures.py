@@ -12,7 +12,7 @@ from shared import source_profiles
 
 
 @contextmanager
-def seeded_source_profiles(profiles: list[dict] | None = None) -> Generator[None, None, None]:
+def seeded_source_profiles(profiles: list[dict] | None = None) -> Generator[None]:
     """Serve ``profiles`` (default: none configured) from the cache for the block.
 
     Nests: the previous cache state comes back on exit, so a test can seed its
@@ -36,7 +36,7 @@ def seeded_source_profiles(profiles: list[dict] | None = None) -> Generator[None
 
 
 @contextmanager
-def unreadable_source_profiles() -> Generator[None, None, None]:
+def unreadable_source_profiles() -> Generator[None]:
     """The cache holds a FAILED read for the block: lenient readers get defaults, strict ones raise."""
     with seeded_source_profiles():
         source_profiles._cache['failed'] = True

@@ -94,7 +94,7 @@ class SyntheticReviewsIngestor(BaseIngestor):
         areas = [p.strip() for p in parts if p.strip()]
         return areas[:MAX_FOCUS_AREAS]
 
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """Generate reviews in batches and yield normalized-ready items."""
         if not self.company_name or not self.product_name:
             logger.warning(

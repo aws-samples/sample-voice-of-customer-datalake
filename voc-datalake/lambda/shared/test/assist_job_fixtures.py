@@ -13,7 +13,7 @@ from shared.test.moto_tables import create_pk_sk_table
 
 
 @contextmanager
-def assist_jobs_table() -> Generator[Any, None, None]:
+def assist_jobs_table() -> Generator[Any]:
     """Yield a moto ``test-jobs`` table that ``shared.assist_jobs.get_jobs_table`` answers."""
     with mock_aws():
         created = create_pk_sk_table('test-jobs')

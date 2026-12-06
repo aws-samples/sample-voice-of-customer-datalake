@@ -27,7 +27,7 @@ WORKER_FUNCTION = 'voc-test-assist'
 
 
 @contextmanager
-def inline_assist_worker(handler: ModuleType, lambda_context: Any, *, run_worker: bool = True) -> Generator[SimpleNamespace, None, None]:
+def inline_assist_worker(handler: ModuleType, lambda_context: Any, *, run_worker: bool = True) -> Generator[SimpleNamespace]:
     """A moto jobs table plus a worker invoke that runs ``handler.lambda_handler`` in-process."""
     def _invoke(function_name: str, payload: dict) -> None:
         # Only the configured twin runs the work; tests read `invoke.call_args` for the name.

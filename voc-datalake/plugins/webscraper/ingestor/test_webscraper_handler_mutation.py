@@ -767,7 +767,7 @@ def quiet_run():
 class _Run:
     """An ingestor whose collaborators are stubbed, with the stubs typed as the
     mocks they are (the attribute names match the ingestor's own)."""
-    ingestor: 'WebScraperIngestor'
+    ingestor: WebScraperIngestor
     _scrape_page: MagicMock
     _update_run_status: MagicMock
     set_watermark: MagicMock

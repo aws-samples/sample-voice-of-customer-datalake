@@ -114,7 +114,7 @@ def _preset_routing(routing: Mapping[str, Any]) -> tuple[str, str]:
         return '', subcategory
     return feedback_category.routed_names(get_raw_categories_config(aggregates_table), category, subcategory)
 
-def _forms_table() -> 'Table':
+def _forms_table() -> Table:
     """The aggregates table, where form configs live; ConfigurationError when unset."""
     if aggregates_table is None:
         raise ConfigurationError('AGGREGATES_TABLE not configured')

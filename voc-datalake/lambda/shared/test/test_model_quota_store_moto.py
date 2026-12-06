@@ -48,7 +48,7 @@ class SlowQuotas:
     def calls_to(self, name: str) -> list[dict]:
         return [kwargs for called, kwargs in self.calls if called == name]
 
-    def get_paginator(self, _operation: str) -> 'SlowQuotas':
+    def get_paginator(self, _operation: str) -> SlowQuotas:
         return self
 
     def paginate(self, **kwargs: Any) -> Iterator[dict]:

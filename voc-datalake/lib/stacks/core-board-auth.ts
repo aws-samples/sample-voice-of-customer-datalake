@@ -99,7 +99,7 @@ function boardTrigger(
 ): lambda.Function {
   return new lambda.Function(ctx.stack, id, {
     functionName: ctx.uniqueName(spec.baseName),
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     // Path-style (the runtime turns `/` into `.`): `auth.board_triggers` beside `shared/`. One entry
     // point for both triggers (it dispatches on the trigger source); each function keeps its own role.

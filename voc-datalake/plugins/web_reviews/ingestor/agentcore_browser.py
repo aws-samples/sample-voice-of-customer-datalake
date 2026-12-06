@@ -60,7 +60,7 @@ def browser_session(
     client: Any = None,
     opener: Callable[[str, Mapping[str, str], float], WebSocketLike] = open_websocket,
     credentials: Any = None,
-) -> Generator[CdpConnection, None, None]:
+) -> Generator[CdpConnection]:
     """A connected CDP session on a fresh managed browser; the session is stopped on exit."""
     region = _region()
     try:

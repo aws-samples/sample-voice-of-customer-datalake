@@ -57,13 +57,13 @@ class TestEveryClientFactoryBuildsOnceFromAColdStart:
     object without asking again. A `""` sentinel, an inverted `is None`, a mangled
     service name or a factory that stores `None` each break a different half."""
 
-    @pytest.mark.parametrize('sentinel', [row[1] for row in _FACTORY_SENTINELS])
-    def test_the_cold_start_sentinel_is_none(self, sentinel):
-        assert getattr(_fresh_module(), sentinel) is None
+    @pytest.mark.parametrize('marker', [row[1] for row in _FACTORY_SENTINELS])
+    def test_the_cold_start_sentinel_is_none(self, marker):
+        assert getattr(_fresh_module(), marker) is None
 
-    @pytest.mark.parametrize(('factory', 'sentinel', 'boto_method', 'service'), _FACTORY_SENTINELS)
+    @pytest.mark.parametrize(('factory', 'marker', 'boto_method', 'service'), _FACTORY_SENTINELS)
     def test_the_first_call_builds_the_named_service_and_the_second_reuses_it(
-        self, factory, sentinel, boto_method, service,
+        self, factory, marker, boto_method, service,
     ):
         fresh = _fresh_module()
         built = MagicMock(name=f'{service}-client')
@@ -77,18 +77,18 @@ class TestEveryClientFactoryBuildsOnceFromAColdStart:
         assert constructor.call_args.args == (service,)
         assert first is built
         assert second is built
-        assert getattr(fresh, sentinel) is built
+        assert getattr(fresh, marker) is built
 
     @pytest.mark.parametrize(
-        ('factory', 'sentinel', 'boto_method'),
+        ('factory', 'marker', 'boto_method'),
         [row[:3] for row in _FACTORY_SENTINELS],
     )
     def test_a_sentinel_that_is_already_set_is_returned_without_building(
-        self, factory, sentinel, boto_method,
+        self, factory, marker, boto_method,
     ):
         fresh = _fresh_module()
         cached = object()
-        setattr(fresh, sentinel, cached)
+        setattr(fresh, marker, cached)
         with patch.object(fresh, 'boto3') as boto3_mock:
             assert getattr(fresh, factory)() is cached
         constructor: MagicMock = getattr(boto3_mock, boto_method)

@@ -195,7 +195,7 @@ class _TierState:
             logger.warning(f"[BEDROCK] Could not emit {FLEX_FALLBACK_METRIC}: {metric_error}")
 
 
-def _is_tier_refusal(error: ClientError, tier_state: '_TierState') -> bool:
+def _is_tier_refusal(error: ClientError, tier_state: _TierState) -> bool:
     """True when Bedrock rejected the request BECAUSE of the Flex tier.
 
     Only a ValidationException that names the service tier qualifies; any other

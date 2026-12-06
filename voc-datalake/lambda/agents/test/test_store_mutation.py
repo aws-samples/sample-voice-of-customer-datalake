@@ -83,7 +83,7 @@ def _mock_table(**methods: Any) -> MagicMock:
 
 
 @contextmanager
-def _update_item_raising_boom() -> Generator[None, None, None]:
+def _update_item_raising_boom() -> Generator[None]:
     """A table whose ``update_item`` raises a NON-conditional error, around a call that must let it through.
 
     The writers swallow only ``ConditionalCheckFailedException``; anything else has to reach the caller

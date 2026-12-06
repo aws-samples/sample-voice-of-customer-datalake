@@ -129,7 +129,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
     },
   ): lambda.Function => new lambda.Function(stack, id, {
     functionName: ctx.uniqueName(job.baseName),
-    runtime: lambda.Runtime.PYTHON_3_14,
+    runtime: lambda.Runtime.PYTHON_3_15,
     architecture: lambda.Architecture.ARM_64,
     handler: 'handler.lambda_handler',
     code: createJobLambdaCode(job.jobFolder),

@@ -250,7 +250,7 @@ class BaseIngestor(ABC):
             logger.exception(f"Failed to save watermark: {e}")
 
     @abstractmethod
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """Fetch new items from the data source. Must be implemented by subclasses."""
 
     def store_raw_to_s3(self, item: dict, raw_content: str | None = None) -> str | None:

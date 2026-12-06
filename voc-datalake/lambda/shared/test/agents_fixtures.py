@@ -56,7 +56,7 @@ def _table(resource: Any, name: str, index: str | None, prefix: str = 'gsi1') ->
 
 
 @contextmanager
-def agents_env(*, with_state_machine: bool = True) -> Generator[AgentsEnv, None, None]:
+def agents_env(*, with_state_machine: bool = True) -> Generator[AgentsEnv]:
     env = {agents_store.AGENTS_TABLE_ENV: AGENTS_TABLE_NAME}
     if with_state_machine:
         env[agents_store.STATE_MACHINE_ENV] = STATE_MACHINE_ARN

@@ -212,7 +212,7 @@ class OAuthWorld:
 
 
 @contextmanager
-def oauth_world(lambda_context: Any) -> Generator[OAuthWorld, None, None]:
+def oauth_world(lambda_context: Any) -> Generator[OAuthWorld]:
     with global_mcp_world(lambda_context) as world, ExitStack() as stack:
         stack.enter_context(oauth_env())
         # The OAuth routers read the tables themselves: point them at the world's moto tables too.

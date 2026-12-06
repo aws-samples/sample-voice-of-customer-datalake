@@ -1,7 +1,7 @@
 {
   "include": ["."],
   "exclude": ["**/__pycache__", "allowlists"],
-  "pythonVersion": "3.12",
+  "pythonVersion": "3.15",
   "extraPaths": ["."],
   "typeCheckingMode": "standard",
   "reportUnnecessaryIsInstance": "error",

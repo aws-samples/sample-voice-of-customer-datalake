@@ -106,7 +106,7 @@ class _Rendezvous:
 
 @contextmanager
 def _fake_enrichment(gauge: _Gauge, throttle_ids: frozenset[str] = frozenset(),
-                     rendezvous: _Rendezvous | None = None) -> Generator[MagicMock, None, None]:
+                     rendezvous: _Rendezvous | None = None) -> Generator[MagicMock]:
     """Every AWS stage stubbed with a sleep; the model call is gauged. Yields the write mock."""
     def sentiment(_text: str, _lang: str) -> dict:
         time.sleep(FAKE_COMPREHEND_S)

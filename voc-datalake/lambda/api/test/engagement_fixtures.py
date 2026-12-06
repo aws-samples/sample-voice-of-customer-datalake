@@ -68,7 +68,7 @@ def _seed(projects: Any, aggregates: Any) -> None:
 
 
 @contextmanager
-def engagement_world(**env: str) -> Generator[World, None, None]:
+def engagement_world(**env: str) -> Generator[World]:
     """moto tables + patched AWS edges for one test (``env`` overrides the Lambda environment)."""
     values = {'PARTICIPANTS_TABLE': 'participants', 'FEATURE_REQUESTS_TABLE': 'requests',
               'EMAIL_FROM': EMAIL_FROM, 'FRONTEND_URL': FRONTEND, 'APP_USER_POOL_ID': APP_POOL,
@@ -101,7 +101,7 @@ COMPANY_DOMAIN = 'acme.example'
 
 
 @contextmanager
-def boards_world() -> Generator[World, None, None]:
+def boards_world() -> Generator[World]:
     """``engagement_world`` with the company domain set (the boards' ``company`` audience)."""
     from shared.participants_settings import SETTINGS_KEY
     with engagement_world() as world:

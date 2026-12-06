@@ -142,7 +142,7 @@ def _row_item(row: dict, source_name: str, default_channel: str) -> dict | None:
     return item
 
 
-def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
+def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
     """Parse CSV content, yielding normalized items (dropped rows are noted on ``report``)."""
     report = report if report is not None else FileReport()
     text_wrapper = io.TextIOWrapper(stream, encoding="utf-8", errors="replace")
@@ -176,7 +176,7 @@ def _parse_csv(stream, source_name: str, report: FileReport | None = None) -> Ge
             report.skip(f"row {data_row}: parse error ({type(e).__name__}) — skipped")
 
 
-def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
+def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
     """Parse JSONL (one JSON object per line)."""
     report = report if report is not None else FileReport()
     text_wrapper = io.TextIOWrapper(stream, encoding="utf-8", errors="replace")
@@ -198,7 +198,7 @@ def _parse_jsonl(stream, source_name: str, report: FileReport | None = None) -> 
             report.skip(f"line {line_num}: not valid JSON — skipped")
 
 
-def _parse_json(stream, source_name: str, report: FileReport | None = None) -> Generator[dict, None, None]:
+def _parse_json(stream, source_name: str, report: FileReport | None = None) -> Generator[dict]:
     """Parse a JSON array or single object."""
     report = report if report is not None else FileReport()
     try:
@@ -251,7 +251,7 @@ class S3ImportIngestor(BaseIngestor):
         super().__init__(execution_id=execution_id)
         self.started_by = started_by
 
-    def fetch_new_items(self) -> Generator[dict, None, None]:
+    def fetch_new_items(self) -> Generator[dict]:
         """Not used — S3 import processes files directly via process_file."""
         yield from ()
 

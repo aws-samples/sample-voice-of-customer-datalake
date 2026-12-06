@@ -42,7 +42,7 @@ class FrozenDatetime(datetime):
     """`datetime` whose `now` is 2026-03-04 05:06:07 (in the zone asked for)."""
 
     @classmethod
-    def now(cls, tz: Any = None) -> 'FrozenDatetime':
+    def now(cls, tz: Any = None) -> FrozenDatetime:
         return cls(2026, 3, 4, 5, 6, 7, tzinfo=tz)
 
 
