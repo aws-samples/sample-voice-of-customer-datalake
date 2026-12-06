@@ -48,7 +48,8 @@ never deleted. The address and name are removed; an access entry keyed by the su
 The writes, for one row (``_erase_row``): its changes are worked out from the row as read, and the workspace's exports
 are closed (exports.py ``note_workspace``: an export copies these addresses, 7.39.00; the ``exports`` phase deletes
 them, as for a matched feedback item); a record of the attempt is put (``AUDIT#tombstone#workspace_projects`` /
-``{ws}#{kind}#{ref}#{job}``, ``action`` ``deidentifying``); then ONE UpdateItem sets or removes every changed
+``{ws}#{kind}#{ref}#{job}``, ``action`` ``deidentifying``, its time ``started_at``, never ``deleted_at``: the row
+stays); then ONE UpdateItem sets or removes every changed
 attribute, conditioned on every attribute of the row's kind being as read (``attribute_not_exists`` for one that was
 not there). When it succeeds the outcome is put beside it (the same key and ``#done``, ``action`` ``deidentified``),
 and the row counts once (``project_rows_deidentified``, so the ``#done`` records and the count agree, but for a
@@ -903,10 +904,13 @@ class ProjectPeopleEraser:
             raise RowKeptChanging('A project row kept changing while an address was being erased from it')
 
     def _record(self, scope: WorkspaceScope | None, kind: str, sort_key_: str, action: str) -> None:
+        """A de-identification's record (``action`` ``deidentifying`` or ``deidentified``, a pin's too): its time is
+        the attempt's ``started_at`` or the outcome's ``deidentified_at`` (copies.py ``tombstone_record``), never
+        ``deleted_at``: the row stays."""
         store = STORE_DEPLOYMENT_PROJECTS if scope is None else STORE_PROJECTS
-        item = tombstone_record(self._run, store, sort_key_, store, now_iso())
+        item = tombstone_record(self._run, store, sort_key_, store, now_iso(), action=action)
         named = {} if scope is None else {'workspace_id': scope.ws}
-        self._aggregates.put_item(Item={**item, **named, 'kind': kind, 'action': action})
+        self._aggregates.put_item(Item={**item, **named, 'kind': kind})
 
     def _write(self, scope: WorkspaceScope | None, row: Mapping[str, Any], kind: str,
                found: Mapping[str, object]) -> bool:

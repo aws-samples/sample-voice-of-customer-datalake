@@ -312,7 +312,20 @@ nothing. A scraper stored with an id under one of these names before keeps savin
 (`lambda/shared/scraper_limits.py` `reserved_name_error`); a config with no id is refused (it is never ingested
 anyway). An S3 import never takes one: its source is always `S3 - <folder>`. `asks` is reserved the same way
 (`RECORD_SOURCE_IDS`: an erasure by email files its records of the asks it cleared under it), refused with `The name
-"asks" is reserved for the erasure's records; choose another name`.
+"asks" is reserved for the platform's own records; choose another name`, and so is every other source the
+platform's own jobs (an erasure, retention, a workspace delete) file their records under: `participant`, `memory`,
+`agent_memory_person`, `workspace_projects`, `deployment_projects`, `workspace_members`, `prioritization` and
+`unknown` ([source-policies.md](source-policies.md), the record sources). A scraper may not take an app's own source
+either (`APP_RECORD_SOURCES`): `feature_requests` (`The name "feature_requests" is reserved for the feedback boards;
+choose another name`) and `feedback_form` (`… reserved for the feedback form …`), whose tombstone partitions and raw
+folders are the boards' and the form's; a source profile of either id stays the app's own. A name is judged as
+ingest stores it as the items' source (`lambda/shared/ingest_schemas.py` `stored_source_platform`: NFKC, invisible
+characters dropped, trimmed), so `asks` with a zero-width space, ` memory ` padded or a full-width `ａｓｋｓ` is
+refused as the id it would land under. A scraper with no name takes each URL's host as its source (`urls` and
+`base_url`, the host as `urlparse` gives it), judged the same way, so a new scraper with no name whose host is a
+reserved id is refused too: `A scraper with no name takes its URL's host as its source, and the host "asks" is
+reserved for the platform's own records; give the scraper a name`. A host with a dot can never be one; a
+single-label host can. A scraper stored with that name or host before keeps saving.
 
 ## Processing Pipeline
 

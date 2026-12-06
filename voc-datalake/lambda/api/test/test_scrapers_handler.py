@@ -11,10 +11,12 @@ import json
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
+import pytest
 from handler_events_fixtures import call_route
 
 from scrapers_handler import lambda_handler
 from shared import scraper_run_errors
+from shared.test.test_source_profile_reserved_ids import JOB_RECORD_SOURCES
 
 
 class TestSecretSizeGuardSurfacesAs400:
@@ -183,10 +185,70 @@ class TestScraperNamesReservedAsSourceIds:
         """7.327.00's follow-up: ``asks`` is the source an erasure files its asks' records under
         (shared/source_profiles.py ``RECORD_SOURCE_IDS``)."""
         status, body, written = self._save({'id': 's1', 'name': 'asks'}, [], api_gateway_event, lambda_context)
-        refusal = 'The name \\"asks\\" is reserved for the erasure\'s records; choose another name'
+        refusal = 'The name \\"asks\\" is reserved for the platform\'s own records; choose another name'
         assert (status, refusal in json.dumps(body), written) == (400, True, False)
 
     def test_a_stored_scraper_named_csv_upload_still_saves(self, api_gateway_event, lambda_context):
         stored = [{'id': 's1', 'name': 'csv_upload'}]
         status, _, written = self._save({'id': 's1', 'name': 'csv_upload'}, stored, api_gateway_event, lambda_context)
         assert (status, written) == (200, True)
+
+    @pytest.mark.parametrize('name', JOB_RECORD_SOURCES)
+    def test_a_new_scraper_named_after_a_jobs_record_source_is_a_400_naming_the_erasures_records(
+            self, name, api_gateway_event, lambda_context):
+        """7.338.00's follow-up: every source the erasure, retention and delete jobs file their records under
+        (shared/source_profiles.py ``RECORD_SOURCE_IDS``)."""
+        status, body, written = self._save({'id': 's1', 'name': name}, [], api_gateway_event, lambda_context)
+        refusal = f'The name \\"{name}\\" is reserved for the platform\'s own records; choose another name'
+        assert (status, refusal in json.dumps(body), written) == (400, True, False)
+
+    @pytest.mark.parametrize(('name', 'app'), [('feature_requests', 'the feedback boards'),
+                                               ('feedback_form', 'the feedback form')],
+                             ids=['feature_requests', 'feedback_form'])
+    def test_a_new_scraper_named_after_an_apps_own_source_is_a_400_naming_the_app(
+            self, name, app, api_gateway_event, lambda_context):
+        """Its items would be a second source in the app's tombstone partition and raw folder (``APP_RECORD_SOURCES``;
+        a source profile of that id stays the app's own)."""
+        status, body, written = self._save({'id': 's1', 'name': name}, [], api_gateway_event, lambda_context)
+        refusal = f'The name \\"{name}\\" is reserved for {app}; choose another name'
+        assert (status, refusal in json.dumps(body), written) == (400, True, False)
+
+    PUBLIC_DNS: ClassVar[list[tuple]] = [(2, 1, 6, '', ('93.184.216.34', 0))]
+
+    def test_a_new_scraper_with_no_name_whose_host_is_a_reserved_id_is_a_400_that_says_to_name_it(
+            self, api_gateway_event, lambda_context):
+        """7.338.00's follow-up: with no name the ingestor takes the URL's host as the source
+        (plugins/webscraper/ingestor/handler.py ``_scraped_item``), so a host of exactly a reserved id would get
+        round the reservation."""
+        scraper = {'id': 's1', 'urls': ['https://shop.example/reviews', 'https://asks/reviews']}
+        with patch('shared.url_policy.socket.getaddrinfo', return_value=self.PUBLIC_DNS):
+            status, body, written = self._save(scraper, [], api_gateway_event, lambda_context)
+        refusal = ('A scraper with no name takes its URL\'s host as its source, and the host \\"asks\\" is reserved '
+                   'for the platform\'s own records; give the scraper a name')
+        assert (status, refusal in json.dumps(body), written) == (400, True, False)
+
+    def test_a_stored_scraper_with_no_name_whose_host_is_a_reserved_id_still_saves(
+            self, api_gateway_event, lambda_context):
+        stored = [{'id': 's1', 'base_url': 'https://memory/reviews'}]
+        with patch('shared.url_policy.socket.getaddrinfo', return_value=self.PUBLIC_DNS):
+            status, _, written = self._save({'id': 's1', 'base_url': 'https://memory/reviews'}, stored,
+                                            api_gateway_event, lambda_context)
+        assert (status, written) == (200, True)
+
+    def test_a_new_scraper_with_no_name_and_an_ordinary_host_saves(self, api_gateway_event, lambda_context):
+        with patch('shared.url_policy.socket.getaddrinfo', return_value=self.PUBLIC_DNS):
+            status, _, written = self._save({'id': 's1', 'base_url': 'https://shop.example/reviews'}, [],
+                                            api_gateway_event, lambda_context)
+        assert (status, written) == (200, True)
+
+    @pytest.mark.parametrize(('name', 'stored_as'), [
+        ('asks\u200b', 'asks'), (' memory ', 'memory'), ('\uff41\uff53\uff4b\uff53', 'asks')],
+        ids=['zero_width', 'padded', 'full_width'])
+    def test_a_new_scraper_named_a_spelling_of_a_reserved_id_that_ingest_stores_as_it_is_a_400(
+            self, name, stored_as, api_gateway_event, lambda_context):
+        """Ingest stores a scraper's name as its items' source normalised (shared/ingest_schemas.py
+        ``stored_source_platform``: NFKC, invisible characters dropped, trimmed), so a zero-width, padded or full-width
+        spelling lands in the reserved id's partition: judged as stored, refused naming the id it lands under."""
+        status, body, written = self._save({'id': 's1', 'name': name}, [], api_gateway_event, lambda_context)
+        refusal = f'The name \\"{stored_as}\\" is reserved for the platform\'s own records; choose another name'
+        assert (status, refusal in json.dumps(body), written) == (400, True, False)

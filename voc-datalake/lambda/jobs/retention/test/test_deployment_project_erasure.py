@@ -74,6 +74,9 @@ from shared.retention import DOCS_NOT_CHECKED_COUNTER, MALFORMED_ID_COUNTER, PRO
 from shared.test.repo_paths import load_module_from_path, repo_root
 from shared.ws_repo import OutOfScopeError
 
+#: Every time field a record may carry (copies.py ``tombstone_record``): an attempt's, an outcome's, a delete's.
+TIME_FIELDS = ('started_at', 'deidentified_at', 'deleted_at')
+
 #: A complete marker, as the backfill writes it (an incomplete one reads as absent).
 MARKER: Final = {'pk': 'DOCSHARE_IDS', 'sk': 'MIGRATION#review-registries', 'completed_at': STAMP, 'links_found': 0,
                  'series_found': 0, 'projects_found': 0, 'release': '7.48.0'}
@@ -141,7 +144,7 @@ def _link(aws, share: dict[str, Any]) -> dict[str, Any]:
 
 def _everything(aws) -> dict[str, Any]:
     """Every project row, and every record of either scope without its time and run."""
-    records = [{name: value for name, value in row.items() if name not in ('deleted_at', 'run_id')}
+    records = [{name: value for name, value in row.items() if name not in (*TIME_FIELDS, 'run_id')}
                for store in (project_people.STORE_PROJECTS, project_people.STORE_DEPLOYMENT_PROJECTS)
                for row in _tombstones(aws, store).values()]
     return {'projects': _sorted(aws['projects'].scan()['Items']),
@@ -338,6 +341,20 @@ class TestAnErasureByEmailReachesTheDeploymentsProjects:
         assert REVIEWER_NAME not in text
         assert not any(share['share_id'] in text for share in links.values())
         assert _tombstones(aws, project_people.STORE_PROJECTS) == {}
+
+    def test_every_deployment_record_names_its_time_by_its_action_never_deleted_at(
+            self, aws, worker_context):
+        """7.338.00's follow-up: the deployment's rows stay (an address goes), so each record, the attempt and its
+        outcome, names its time by its action (the attempt ``started_at``, the outcome ``deidentified_at``), never
+        the ``deleted_at`` a reader of the audit rows takes for a delete."""
+        _seed_deployment(aws)
+
+        _erase_by_email(aws, worker_context)
+
+        records = list(_deployment_records(aws).values())
+        assert len(records) == 2 * CHANGED
+        assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
+            ('deidentifying', ('started_at',)), ('deidentified', ('deidentified_at',))}
 
     def test_nothing_matched_changes_nothing(self, aws, worker_context):
         _seed_deployment(aws)

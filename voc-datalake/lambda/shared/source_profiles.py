@@ -49,6 +49,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Collection, Mapping
+from types import MappingProxyType
 from typing import Any, Final, NamedTuple
 
 from shared.app_feedback_tag import RESERVED_MESSAGE, names_app_feedback
@@ -124,20 +125,43 @@ MAX_LABEL_CHARS: Final = 64
 #: saves: only a new one is refused (``validate_source_profiles``' ``stored_ids``). ``manual_import`` and
 #: ``feedback_form`` stay sources: their per-item copies are told apart from their whole files by the item.
 RESERVED_SOURCE_IDS: Final = frozenset({'csv_upload', 'json_upload'})
-#: The ids no source takes because an erasure's own records are filed under them as a source (7.327.00's follow-up):
-#: ``asks``, whose ``AUDIT#tombstone#asks`` partition in voc-aggregates holds the records of the asks an erasure by
-#: email removed a sender's address from (jobs/retention/participants.py ``ASKS_SOURCE``), the partition a source of
-#: that id would keep its items' tombstones in. Refused as the whole-file ids are: a new one only, a stored one kept.
-RECORD_SOURCE_IDS: Final = frozenset({'asks'})
+#: The ids no source takes because the platform's own jobs (an erasure, retention, a workspace delete) file their
+#: records under them as a source, ``AUDIT#tombstone#<id>`` (7.327.00's follow-up for ``asks``, 7.338.00's for the
+#: rest). Each is its writer's literal. In voc-aggregates, where a source of that id would keep its items' tombstones
+#: in the same partition: ``asks`` (jobs/retention/participants.py ``ASKS_SOURCE``, the asks an erasure by email
+#: cleared a sender from); ``memory`` (jobs/workspace_delete/sweeps.py ``STORE_MEMORY``, a workspace delete's
+#: memories); ``workspace_projects`` and ``deployment_projects`` (jobs/retention/project_people.py, a project row's or
+#: a pin's de-identification); ``workspace_members`` (jobs/retention/members.py, a membership's); ``prioritization``
+#: (jobs/retention/board_ballots.py, a ballots erasure's); ``unknown`` (shared/retention.py ``UNKNOWN_SOURCE``, an
+#: item that names no source). In another table, so no source's tombstone meets them, but reserved so that one
+#: ``AUDIT#tombstone#<id>`` name never stands for two things across the tables: ``participant`` (voc-participants,
+#: shared/participants_erasure.py, a participant's erasure) and ``agent_memory_person`` (voc-engineering,
+#: engineering/agent_memory/erasure.py, a person erased from the agents' memory). Refused as the whole-file ids are: a
+#: new one only, a stored one kept.
+RECORD_SOURCE_IDS: Final = frozenset({
+    'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
+    'workspace_members', 'prioritization', 'unknown',
+})
+#: The ids of an app's own source, under which a job files its records beside that app's items' (7.338.00's
+#: follow-up): ``feature_requests`` (the boards: jobs/retention/boards.py ``BOARDS_SOURCE``, whose raw copies an admin
+#: opts in to by saving a ``feature_requests`` profile, shared/feature_requests_raw.py) and ``feedback_form`` (the
+#: form: jobs/retention/form_tests.py, its test responses' delete records). A source profile under either is the app's
+#: own and stays saveable; a new scraper may take neither (``reserved_source_use(…, scraper=True)``): its items would
+#: be a second source in the app's tombstone partition and raw folder.
+APP_RECORD_SOURCES: Final[Mapping[str, str]] = MappingProxyType({
+    'feature_requests': 'the feedback boards', 'feedback_form': 'the feedback form'})
 
 
-def reserved_source_use(source_id: str) -> str | None:
-    """What ``source_id`` is reserved for, as the refusals say it ("this id is reserved for ..."), else None."""
+def reserved_source_use(source_id: str, *, scraper: bool = False) -> str | None:
+    """What ``source_id`` is reserved for, as the refusals say it ("this id is reserved for ..."), else None.
+
+    ``scraper``: asked for a scraper's source (its name, or its URL's host), which an app's own source id
+    (``APP_RECORD_SOURCES``) is reserved against too."""
     if source_id in RESERVED_SOURCE_IDS:
         return 'whole-file uploads'
     if source_id in RECORD_SOURCE_IDS:
-        return "the erasure's records"
-    return None
+        return "the platform's own records"
+    return APP_RECORD_SOURCES.get(source_id) if scraper else None
 
 
 _CACHE_TTL_SECONDS: Final = 300

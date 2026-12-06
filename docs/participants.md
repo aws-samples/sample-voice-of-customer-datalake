@@ -254,4 +254,5 @@ stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-
   never the address, and no `deleted_at`: nothing is deleted), then the address removed while the ask still holds it;
   counted as `ask_senders_cleared`. Nothing else of the ask changes. A workspace's own erasure has no asks step (the
   asks are the deployment's). `asks` is therefore a reserved source id: no source profile or scraper takes it
-  (`shared/source_profiles.py` `RECORD_SOURCE_IDS`).
+  (`shared/source_profiles.py` `RECORD_SOURCE_IDS`), and so is `participant`, the partition of a participant's
+  erasure tombstones ([source-policies.md](source-policies.md), the record sources).

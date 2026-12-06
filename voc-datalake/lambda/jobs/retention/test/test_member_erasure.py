@@ -83,6 +83,17 @@ def test_each_row_leaves_a_contentless_tombstone_before_it_changes(aws, worker_c
     assert all('ttl' not in row for row in stones.values())
 
 
+def test_a_memberships_record_says_deidentified_at_never_deleted_at(aws, worker_context):
+    """7.338.00's follow-up: the row stays (its email and name go), so its record's time is ``deidentified_at``,
+    never the ``deleted_at`` a reader of the audit rows takes for a delete."""
+    _seed(aws)
+    handler.handle_event(_job(aws, 'email', 'jane@example.com'), worker_context)
+    stones = _tombstones(aws)
+    assert len(stones) == 2
+    assert {(row['action'], row.get('deleted_at'), isinstance(row.get('deidentified_at'), str))
+            for row in stones} == {('deidentified', None, True)}
+
+
 @pytest.mark.parametrize(('field', 'value', 'source'), [
     ('author', 'Jane Roe', None), ('email', 'jane@example.com', 'web'), ('email', 'jane@example.com', 'feature_requests')])
 def test_other_erasures_leave_the_memberships_alone(aws, worker_context, field, value, source):

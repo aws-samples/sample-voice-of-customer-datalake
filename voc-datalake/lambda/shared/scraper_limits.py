@@ -5,11 +5,13 @@ Two admin routes write that value: ``POST /scrapers`` (one scraper at a time) an
 ``PUT /integrations/webscraper/credentials`` (the whole list). Both apply these bounds, so a typo
 or a runaway client cannot lock integration credentials out of the secret, and the URL policy
 (``shared.url_policy.scraper_url_error``, one DNS check per URL) runs over a bounded list. Both also refuse a
-reserved source id as a new scraper name (``reserved_name_error``).
+reserved source id as a new scraper's source: its name, or with no name its URL's host (``reserved_name_error``).
 """
 from collections.abc import Mapping
 from typing import Any, Final
+from urllib.parse import urlparse
 
+from shared.ingest_schemas import stored_source_platform
 from shared.source_profiles import reserved_source_use
 
 MAX_SCRAPERS: Final = 50
@@ -41,20 +43,55 @@ def scraper_list_error(raw: str, configs: object) -> str | None:
     return None
 
 
+def _url_hosts(config: Mapping[str, Any]) -> list[str]:
+    """The source a scraper with no name gives its items from each URL it fetches: the URL's host as the ingestor
+    takes it (plugins/webscraper/ingestor/handler.py ``_scraped_item``: ``urlparse(url).netloc``), for ``urls`` and
+    ``base_url`` (pagination adds a query only, so its pages share ``base_url``'s host)."""
+    urls = config.get('urls')
+    candidates = [*(urls if isinstance(urls, list) else []), config.get('base_url')]
+    return [urlparse(url).netloc for url in candidates if isinstance(url, str) and url]
+
+
+def _stored(source: str) -> str | None:
+    """``source`` as an item stores it (shared/ingest_schemas.py ``stored_source_platform``: NFKC, invisible
+    characters dropped, trimmed), so a zero-width, padded or full-width spelling of a reserved id is judged as the id
+    it lands under; None when the ingest would refuse it (blank, the key separator, too long): no item lands then."""
+    try:
+        return stored_source_platform(source)
+    except ValueError:
+        return None
+
+
+def _sources(config: Mapping[str, Any]) -> list[str]:
+    """The source ids ``config``'s items take, as stored: its name when it has one (any value, as the ingestor's
+    ``config.get('name', …)`` reads it), else each URL's host."""
+    if 'name' in config:
+        name = config.get('name')
+        raw = [name] if isinstance(name, str) else []
+    else:
+        raw = _url_hosts(config)
+    return [source for source in map(_stored, raw) if source is not None]
+
+
 def reserved_name_error(config: Mapping[str, Any], stored: Mapping[str, Any] | None) -> str | None:
-    """Why ``config`` must not be stored under its name, else None: a scraper's name is its items' source id
-    (``source_platform_override``, plugins/webscraper), and a reserved source id is not a source's to take
-    (shared/source_profiles.py ``reserved_source_use``: a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads,
-    a ``RECORD_SOURCE_IDS`` partition an erasure's records). The name stays only when ``stored``, the stored scraper
-    with ``config``'s id (each caller finds it with ``shared.config_write_guard.find_existing``; None for a new id or
-    a config with no id), already had it.
+    """Why ``config`` must not be stored under the source its items would take, else None: a scraper's name is its
+    items' source id (``source_platform_override``, plugins/webscraper), and with no name its URL's host is
+    (7.338.00's follow-up), and a reserved source id is not a source's to take (shared/source_profiles.py
+    ``reserved_source_use``, asked for a scraper: a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads, a
+    ``RECORD_SOURCE_IDS`` partition a job's records, an ``APP_RECORD_SOURCES`` one an app's own items and records).
+    A source stays only when ``stored``, the stored scraper with ``config``'s id (each caller finds it with
+    ``shared.config_write_guard.find_existing``; None for a new id or a config with no id), already gave its items it.
 
     Both writers of the list apply it: ``POST /scrapers`` to the one scraper it saves, ``PUT
     /integrations/webscraper/credentials`` to each scraper of the list it saves.
     """
-    name = config.get('name')
-    kept = stored is not None and stored.get('name') == name
-    use = reserved_source_use(name) if isinstance(name, str) else None
-    if use and not kept:
-        return f'The name "{name}" is reserved for {use}; choose another name'
+    kept = _sources(stored) if stored is not None else []
+    for source in _sources(config):
+        use = reserved_source_use(source, scraper=True)
+        if not use or source in kept:
+            continue
+        if 'name' in config:
+            return f'The name "{source}" is reserved for {use}; choose another name'
+        return ("A scraper with no name takes its URL's host as its source, "
+                f'and the host "{source}" is reserved for {use}; give the scraper a name')
     return None

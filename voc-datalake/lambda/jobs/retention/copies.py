@@ -27,6 +27,7 @@ default item (the migration's copy of a deployment item) has its whole file hand
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any, Final
 
 from jobs.retention import exports, workspaces
@@ -75,15 +76,29 @@ def legal_basis_for(run: Mapping[str, Any], source: str) -> str:
     return legal_basis_or_legacy(bases.get(source) if isinstance(bases, Mapping) else None)
 
 
+#: The time field of each action of a record of a DE-IDENTIFICATION (a row kept, a person's data taken out of it),
+#: never ``deleted_at``, since nothing is deleted (7.338.00's follow-up: one field name for one action): the attempt
+#: (``deidentifying``) says when it was ``started_at``, which an attempt left by a job that stopped (a row that kept
+#: changing) must never claim as done; its outcome (``deidentified``) says ``deidentified_at``.
+DEIDENTIFY_TIME_FIELDS: Final[Mapping[str, str]] = MappingProxyType({
+    'deidentifying': 'started_at', 'deidentified': 'deidentified_at'})
+
+
 def tombstone_record(run: Mapping[str, Any], source: str, item_id: str, store: str, now: str,
-                     scope: WorkspaceScope | None = None) -> dict[str, Any]:
+                     scope: WorkspaceScope | None = None, *, action: str | None = None) -> dict[str, Any]:
     """The fields every tombstone carries: its key, the run, the legal basis, the time, a workspace item's
-    ``workspace_id``; never content."""
+    ``workspace_id``; never content.
+
+    ``action``, when given, is the record's (``action``) and decides its time's name: a de-identification's
+    (``DEIDENTIFY_TIME_FIELDS``: the attempt's ``started_at``, the outcome's ``deidentified_at``); a deletion's (no
+    action: a deleted item's tombstone; or any other, a ballots erasure's ``erasing`` / ``erased``) ``deleted_at``."""
+    time_field = DEIDENTIFY_TIME_FIELDS.get(action or '', 'deleted_at')
     return {
         **tombstone_key(source, item_id, scope), 'source': source, 'store': store,
         'mode': run['mode'], 'run_id': run['run_id'], 'legal_basis': legal_basis_for(run, source),
-        'deleted_at': now, **({'job_id': run['job_id']} if run.get('job_id') else {}),
+        time_field: now, **({'job_id': run['job_id']} if run.get('job_id') else {}),
         **({'workspace_id': scope.ws} if scope is not None else {}),
+        **({'action': action} if action is not None else {}),
     }
 
 

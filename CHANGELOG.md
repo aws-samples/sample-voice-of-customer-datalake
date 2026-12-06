@@ -18,6 +18,124 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.390.00] - 2026-12-06
+
+7.338.00's follow-ups, the three it named: one field name for one action on the platform's records, the other record
+sources reserved, and the scraper with no name whose URL's host took a reserved id.
+
+### Fixed
+
+- **A de-identification's record never says `deleted_at`** (`jobs/retention/copies.py` `tombstone_record`, which now
+  takes the record's `action` and names its time by it, `DEIDENTIFY_TIME_FIELDS`: the outcome, `deidentified`, says
+  `deidentified_at`; the attempt, `deidentifying`, says `started_at`; no action, or any other, `deleted_at`). 7.338.00
+  moved the asks' records only; every other de-identification record still said `deleted_at` though nothing was
+  deleted, so a reader of the audit rows took it for a delete. An attempt says when it started, not that it was done:
+  a job that stops on a row that kept changing (`project_people.py` `RowKeptChanging`, after `MAX_TRIES`) leaves the
+  attempt alone, and it must not read as de-identified. Now, in one place: the boards' request, +1 and field records
+  (`boards.py` `tombstone`, `job_tombstone`), a membership's (`members.py`), a project row's and a prototype pin's,
+  the attempt and its outcome, in either scope (`project_people.py` `_record`, which `pins.py` records through), and
+  the asks' (`participants.py`, which no longer renames the field itself). Every real deletion's record keeps
+  `deleted_at`: a deleted item's tombstone, a ballots erasure's `erasing` / `erased` (`board_ballots.py`, which now
+  passes its action to the builder too), a form's test responses, a participant's, an agent memory's and a workspace
+  delete's. Readers checked: nothing in the code reads a time from these records (the lineage pass reads a
+  tombstone's existence; the erasure panel's counters are the job row's; no export carries them; the retention role's
+  `PutItem` on voc-aggregates names no attributes); the walk tests that compared two runs' records without their time
+  now leave all three time fields out.
+- **The other record sources are reserved** (`shared/source_profiles.py` `RECORD_SOURCE_IDS`): beside `asks`,
+  `participant`, `memory`, `agent_memory_person`, `workspace_projects`, `deployment_projects`, `workspace_members`,
+  `prioritization` and `unknown`, each its writer's own literal (the participants' erasure, the workspace delete's
+  memories, the agents' memory, the projects walk and its pins, the memberships, the ballots, an item that names no
+  source), which a test reads from the writers. Seven are partitions of voc-aggregates, where a source's tombstones
+  would meet them; `participant` (voc-participants) and `agent_memory_person` (voc-engineering) are in another table
+  and are reserved so that one `AUDIT#tombstone#<id>` name never stands for two things. A new source profile under one
+  (`Source "memory": this id is reserved for the platform's own records; choose another id`), a new or renamed scraper
+  on both routes (`shared/scraper_limits.py` `reserved_name_error`) and a new id in the Sources settings
+  (`sourceDraft.ts` `RECORD_SOURCE_IDS`) are refused; one stored under it keeps loading and saving. The refusal says
+  "the platform's own records" (it said "the erasure's records", untrue of the workspace delete's `memory` and the
+  retention's `unknown`), and so does `components:sourcesManager.problems.idReservedRecords` in the 9 locales.
+  **`feature_requests` is not reserved for profiles**, though 7.338.00's list named it: it is the boards' own source,
+  whose profile an admin saves to opt in to their raw copies (`shared/feature_requests_raw.py`,
+  docs/feature-requests.md), and refusing it would break that. **`feedback_form`**, not on that list, is added for
+  scrapers: the form tests' delete records use it (`jobs/retention/form_tests.py`) and it is the form's own source.
+  A scraper may take neither (`APP_RECORD_SOURCES`, `reserved_source_use(…, scraper=True)`: `The name
+  "feature_requests" is reserved for the feedback boards; choose another name`), since its items would be a second
+  source in the app's tombstone partition and raw folder (the lineage pass also reads `feature_requests` as the
+  boards' requests only); a profile of either stays saveable. No name is added to any `__all__`.
+- **A scraper's source is judged as ingest stores it.** Ingest normalises an item's source
+  (`shared/ingest_schemas.py` `stored_source_platform`: NFKC, invisible characters dropped, trimmed), so `asks` with
+  a zero-width space, ` memory ` padded or a full-width `ａｓｋｓ` would have passed a raw comparison and landed in the
+  reserved partition. `reserved_name_error` compares the stored form (a name the ingest would refuse lands nowhere and
+  is not judged), and its refusal names the id it would land under.
+- **A scraper with no name takes its URL's host as its source** (plugins/webscraper/ingestor/handler.py
+  `_scraped_item`), so a host of exactly a reserved id got round the reservation. `reserved_name_error` now judges
+  the source the items would take: the name when the config has one, else the host of each `urls` entry and of
+  `base_url` (`urlparse(...).netloc`, as the ingestor; pagination keeps `base_url`'s host). A new scraper with no name
+  and such a host is a 400 on both routes, `A scraper with no name takes its URL's host as its source, and the host
+  "asks" is reserved for the platform's own records; give the scraper a name`; a stored one whose items already take
+  that source keeps saving. A host with a dot can never equal a reserved id; only a single-label host can.
+- `docs/source-policies.md` (a de-identification's record; the record sources), `docs/scrapers.md`,
+  `docs/participants.md` and `docs/feature-requests.md` say so.
+
+### Upgrade notes
+
+- Deploy VocProcessingStack (the retention worker's records) and VocApiStack (the source profiles' and scrapers'
+  checks), and the web app (`sourceDraft.ts`, `idReservedRecords` in the 9 locales). The CDK baseline moves only by
+  the release's version bump. Nothing to migrate: a de-identification record written before this change keeps its
+  `deleted_at` (no reader takes a time from one; a reader of the audit rows tells them apart by `action`); a source
+  profile or scraper already stored under a newly reserved id, or a stored scraper with no name whose host is one,
+  keeps working and saving (its items' tombstones then share that partition with the job's records, told apart by
+  their fields).
+
+### Tests
+
+- Red on ec090913e at their own assertion, green with the change:
+  - `lambda/jobs/retention/test/test_every_copy.py`
+    `TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at`;
+    `test_member_erasure.py` `test_a_memberships_record_says_deidentified_at_never_deleted_at`;
+    `test_pin_erasure.py` `TestTheDeploymentsErasureReachesEveryPinReply::`
+    `test_every_pin_record_names_its_time_by_its_action_never_deleted_at`;
+    `test_project_erasure.py` `TestAnErasureByEmailReachesTheWorkspacesProjects::`
+    `test_every_project_row_record_names_its_time_by_its_action_never_deleted_at` and
+    `test_an_attempt_a_stopped_job_left_says_when_it_started_and_never_that_it_was_done` (only `started_at`);
+    `test_deployment_project_erasure.py` `TestAnErasureByEmailReachesTheDeploymentsProjects::`
+    `test_every_deployment_record_names_its_time_by_its_action_never_deleted_at`;
+  - `lambda/shared/test/test_source_profile_reserved_ids.py`
+    `test_a_source_profile_named_after_a_jobs_record_source_is_refused_on_save` (each of the 8) and
+    `test_every_source_a_job_files_its_records_under_is_reserved` (the writers' literals against
+    `RECORD_SOURCE_IDS`);
+  - `lambda/api/test/test_scrapers_handler.py` `TestScraperNamesReservedAsSourceIds`:
+    `test_a_new_scraper_named_after_a_jobs_record_source_is_a_400_naming_the_erasures_records` (each of the 8),
+    `test_a_new_scraper_named_after_an_apps_own_source_is_a_400_naming_the_app` (both),
+    `test_a_new_scraper_named_a_spelling_of_a_reserved_id_that_ingest_stores_as_it_is_a_400` (zero-width, padded,
+    full-width) and `test_a_new_scraper_with_no_name_whose_host_is_a_reserved_id_is_a_400_that_says_to_name_it`;
+  - `frontend/src/components/SourcesManager/sourceDraft.test.ts` `refuses each source a job files its records under
+    as a new id, as the API does`.
+- 7.338.00's two `asks` cases
+  (`test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records`,
+  `TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_asks_is_a_400_naming_the_erasures_records`) now
+  expect the new words; their names are kept, as registered.
+- Pins, green before and after: a deleted item's tombstone keeps `deleted_at` and names no action
+  (`test_tombstone_writes.py`), a list that already holds a newly reserved id saves (each of the 8), a stored scraper
+  with no name whose host is reserved still saves, one with an ordinary host saves, and the boards' own source stays a
+  new id in the Sources settings. New with the change (no `action` parameter or `APP_RECORD_SOURCES` before it):
+  `test_the_one_builder_names_each_records_time_by_its_action` and
+  `test_an_apps_own_record_sources_stay_saveable_profiles_and_are_reserved_for_scrapers`.
+- The item's kind: its sections hold `### Fixed` only, so it seeds as a fix, which needs a reviewed decision
+  (`kind feature -> fix`) proposed through the roadmap gate (`propose-change`) once the release has its number.
+
+### Tenet check
+
+- **Advanced:** D4 (every record says what was done and when: a de-identification's outcome `deidentified_at`, its
+  attempt `started_at`, a deletion `deleted_at`, from one builder, so the audit rows no longer call a kept row deleted
+  nor an unfinished attempt done); D5 (no source, profile or scraper, by name, by any spelling ingest stores as one,
+  or by its URL's host, can file its tombstones beside the platform's records, nor a scraper beside an app's own); 4
+  (the reservation is the API's, the web app only mirrors it).
+- **Held:** 7 (no new route, resource, read or grant: a few set lookups per save); 6 (stored ids keep working, so no
+  deployment's settings get stuck). 1-3, 5, D1-D3, D6-D8 untouched.
+- **What it is not:** no record rewritten (old ones keep `deleted_at`); no change to what an erasure de-identifies or
+  deletes, to a deletion's record, to `feature_requests` or `feedback_form` as source profiles, or to the ingestor
+  (a stored nameless scraper whose host is reserved still runs under it, as a stored named one does).
+
 ## [7.389.00] - 2026-12-06
 
 Slice 3h-M2h2 of the migration into `default`: the feedback items' copy (docs/multi-workspace.md, the row families'

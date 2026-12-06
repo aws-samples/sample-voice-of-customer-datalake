@@ -46,6 +46,9 @@ from shared.project_writes import create_workspace_project
 from shared.retention import MALFORMED_ID_COUNTER, PIN_COUNTER
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
+#: Every time field a record may carry (copies.py ``tombstone_record``): an attempt's, an outcome's, a delete's.
+TIME_FIELDS = ('started_at', 'deidentified_at', 'deleted_at')
+
 #: The erased address, written as a reply's name before 7.48.00, and another member's.
 REVIEWER: Final = 'rae@partner.example'
 OTHER: Final = 'sam@partner.example'
@@ -274,6 +277,21 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
         assert all('workspace_id' not in row for row in deployment.values())
         assert REVIEWER not in json.dumps([*deployment.values(), *workspace.values()], default=str)
 
+    def test_every_pin_record_names_its_time_by_its_action_never_deleted_at(
+            self, aws, worker_context):
+        """7.338.00's follow-up: a pin stays (a reply's name changes), so each record of either scope, the attempt and
+        its outcome, names its time by its action (the attempt ``started_at``, the outcome ``deidentified_at``),
+        never the ``deleted_at`` a reader of the audit rows takes for a delete."""
+        _seed(aws)
+
+        _erase_by_email(aws, worker_context)
+
+        records = [row for store in (project_people.STORE_DEPLOYMENT_PROJECTS, project_people.STORE_PROJECTS)
+                   for row in _tombstones(aws, store).values() if row['kind'] == pins.KIND]
+        assert len(records) == 12
+        assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
+            ('deidentifying', ('started_at',)), ('deidentified', ('deidentified_at',))}
+
     def test_an_erasure_that_matches_nothing_changes_no_pin(self, aws, worker_context):
         _seed(aws)
         before = sorted(aws['aggregates'].scan()['Items'], key=lambda row: (row['pk'], row['sk']))
@@ -430,7 +448,7 @@ class TestTheWrites:
 
 def _aggregates_rows(aws) -> list[dict[str, Any]]:
     """Every pin and every pin record, without a record's time and run."""
-    rows = [{name: value for name, value in row.items() if name not in ('deleted_at', 'run_id')}
+    rows = [{name: value for name, value in row.items() if name not in (*TIME_FIELDS, 'run_id')}
             for row in aws['aggregates'].scan()['Items']
             if 'PINS#' in str(row['pk']) or row.get('kind') == pins.KIND]
     return sorted(rows, key=lambda row: (str(row['pk']), str(row['sk'])))

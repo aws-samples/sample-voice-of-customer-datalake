@@ -28632,6 +28632,155 @@
         "reviewed_by": "voc-eval/243",
         "reviewed_at": "98abe1c11"
       }
+    },
+    {
+      "id": "7.390.00",
+      "aliases": [
+        "7.390.0"
+      ],
+      "title": "7.338.00's follow-ups, the three it named: one field name for one action on the platform's records, the other record sources reserved, and the scraper with no name whose URL's host took a reserved id.",
+      "source": {
+        "changelog": "7.390.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ce6adda95a942d2751b5ed0f12930af7561eea337642e2a2b44062c766f550f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_member_erasure.py::test_a_memberships_record_says_deidentified_at_never_deleted_at",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b170328c4333961c00eaccfc840a12d0791c2a2690916b9f2e8388c52d7a9711",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_every_pin_record_names_its_time_by_its_action_never_deleted_at",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "357e3b6a2c621894c453f2d823b7de273460acdce34fa51d23ef56d9119e4fa6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_every_project_row_record_names_its_time_by_its_action_never_deleted_at",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f369bd0ecf3e6ad32cee720d16a56160178cae78c15c9737d35d6ed25e202e0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_an_attempt_a_stopped_job_left_says_when_it_started_and_never_that_it_was_done",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f369bd0ecf3e6ad32cee720d16a56160178cae78c15c9737d35d6ed25e202e0a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py::TestAnErasureByEmailReachesTheDeploymentsProjects::test_every_deployment_record_names_its_time_by_its_action_never_deleted_at",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18364284bf8f4b82c6964572ef35050b64402f2e7a84d86eed30d4e33349dfae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_a_source_profile_named_after_a_jobs_record_source_is_refused_on_save[participant]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1c2cf8a7f8d6d3fbb4301917095b0e4232dbddd173e5e4b3941a421f2e2f19c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_every_source_a_job_files_its_records_under_is_reserved",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1c2cf8a7f8d6d3fbb4301917095b0e4232dbddd173e5e4b3941a421f2e2f19c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_after_a_jobs_record_source_is_a_400_naming_the_erasures_records[participant]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "107ef951d800c095e9161fdf623b7cf064ed0797ed0f380a92da30de247f91cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_after_an_apps_own_source_is_a_400_naming_the_app[feature_requests]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "107ef951d800c095e9161fdf623b7cf064ed0797ed0f380a92da30de247f91cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_a_spelling_of_a_reserved_id_that_ingest_stores_as_it_is_a_400[zero_width]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "107ef951d800c095e9161fdf623b7cf064ed0797ed0f380a92da30de247f91cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_with_no_name_whose_host_is_a_reserved_id_is_a_400_that_says_to_name_it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "107ef951d800c095e9161fdf623b7cf064ed0797ed0f380a92da30de247f91cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/sourceDraft.test.ts",
+          "name": "newIdProblem > refuses each source a job files its records under as a new id, as the API does",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c9b954d255e8da7ea1fdddbf44986eb82889e6c7c3ca87ffbb63876d30481dc9",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

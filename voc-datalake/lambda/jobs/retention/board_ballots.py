@@ -303,10 +303,11 @@ class BoardBallotEraser(PersonPhase):
         own job's in the workspace's form; the deployment's, whatever board it reached, the deployment's."""
         job = self._run.get('job_id') or self._run['run_id']
         ref = f'ballots#{job}' if stage == 'start' else f'ballots#{job}#done'
-        item = tombstone_record(self._run, SOURCE, ref, SOURCE, now_iso(), job_scope(self._run))
         action = 'erasing' if stage == 'start' else 'erased'
+        # A deletion's record (the ballots go): its time is ``deleted_at`` (copies.py ``tombstone_record``).
+        item = tombstone_record(self._run, SOURCE, ref, SOURCE, now_iso(), job_scope(self._run), action=action)
         try:
-            self._aggregates.put_item(Item={**item, 'kind': 'board_ballots', 'action': action},
+            self._aggregates.put_item(Item={**item, 'kind': 'board_ballots'},
                                       ConditionExpression='attribute_not_exists(pk)')
         except ClientError as error:
             if not is_conditional_check_failure(error):

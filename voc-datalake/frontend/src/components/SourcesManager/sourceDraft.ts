@@ -114,8 +114,15 @@ export function draftProblem(draft: readonly DraftProfile[]): ProfileProblem | n
  * lambda/shared/source_profiles.py `RESERVED_SOURCE_IDS`; a profile already saved under one may stay).
  */
 const RESERVED_SOURCE_IDS: ReadonlySet<string> = new Set(['csv_upload', 'json_upload'])
-/** The ids an erasure files its own records under (`asks`: lambda/shared/source_profiles.py `RECORD_SOURCE_IDS`). */
-const RECORD_SOURCE_IDS: ReadonlySet<string> = new Set(['asks'])
+/**
+ * The ids the erasure, retention and delete jobs file their own records under (lambda/shared/source_profiles.py
+ * `RECORD_SOURCE_IDS`, which the API refuses; a profile already saved under one may stay). `feature_requests` and
+ * `feedback_form` are not here: they are an app's own source, whose profile an admin saves.
+ */
+const RECORD_SOURCE_IDS: ReadonlySet<string> = new Set([
+  'asks', 'participant', 'memory', 'agent_memory_person', 'workspace_projects', 'deployment_projects',
+  'workspace_members', 'prioritization', 'unknown',
+])
 
 /** Why a new id cannot be added (a translation key), or null. */
 export function newIdProblem(id: string, draft: readonly DraftProfile[]): string | null {

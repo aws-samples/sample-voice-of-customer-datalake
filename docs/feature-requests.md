@@ -354,9 +354,10 @@ without a source, or with the source `feature_requests`, also reaches the boards
 `voc-retention` scans `voc-feature-requests` for requests whose `reporter_email` and +1s whose `email` match
 (case-insensitive) and, for each row:
 
-1. writes a tombstone `AUDIT#tombstone#feature_requests` (ids, `action: deidentified`, the legal basis; no content,
-   no `ttl`), one PutItem each, before the row changes. A request's is keyed by its request id. A +1's is keyed by
-   its NEW support id (step 3) and never names the old one;
+1. writes a tombstone `AUDIT#tombstone#feature_requests` (ids, `action: deidentified`, the legal basis and
+   `deidentified_at`, never `deleted_at`: the row stays; a record written before 7.390.00 (7.338.00's
+   follow-ups) keeps its `deleted_at`; no content, no `ttl`), one PutItem each, before the row changes. A request's
+   is keyed by its request id. A +1's is keyed by its NEW support id (step 3) and never names the old one;
 2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`);
 3. **de-identifies** the row. A request: `reporter_email` / `reporter_name` are removed. A +1: its id is derived
    from the request and the email (above), so removing the email alone would leave an id anyone who knows the

@@ -86,15 +86,16 @@ def _membership(row: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str) -> dict[str, Any]:
-    """One de-identified membership's record: the workspace, the member's sub, the run and the legal basis.
+    """One de-identified membership's record: the workspace, the member's sub, the run, the legal basis and
+    ``deidentified_at`` (the row stays: no ``deleted_at``).
 
     Keyed ``{ws}#{sub}#{job}``: each erasure job that reaches the row keeps its own record (a later job never
     overwrites an earlier one's), and a job handed over or retried re-writes its own key.
     """
     ws, sub = _membership(row)
     job = run.get('job_id') or run['run_id']
-    return {**tombstone_record(run, STORE_MEMBERS, f'{ws}#{sub}#{job}', STORE_MEMBERS, now),
-            'workspace_id': ws, 'action': 'deidentified'}
+    return {**tombstone_record(run, STORE_MEMBERS, f'{ws}#{sub}#{job}', STORE_MEMBERS, now, action='deidentified'),
+            'workspace_id': ws}
 
 
 def deidentify(table: Any, row: Mapping[str, Any]) -> bool:

@@ -10,9 +10,10 @@ raw copies (``shared/feature_requests_raw.py``), in every version of those rows'
 An erasure job with ``field: 'email'`` (and no source, or the source ``feature_requests``) walks
 the table with a bounded, paged Scan (no index holds the email). For each matching row, in order:
 
-1. a tombstone (``AUDIT#tombstone#feature_requests``; ids and the legal basis only, one PutItem, no
-   ``ttl``), so nothing is changed without a record. A request's is written for the page before any
-   row changes (its id is random and stays); a +1's right before its re-key, under its NEW id only;
+1. a tombstone (``AUDIT#tombstone#feature_requests``; ids, the legal basis and ``deidentified_at`` only, never
+   ``deleted_at``: the row stays; one PutItem, no ``ttl``), so nothing is changed without a record. A request's is
+   written for the page before any row changes (its id is random and stays); a +1's right before its re-key, under
+   its NEW id only;
 2. every version under the row's raw folder (the day is the row's own ``created_at``), and, while the migration
    copies into default, under that folder's copy (``ws/{d}/raw/…``, the copy of ``raw/`` M2's object copy makes;
    shared/retention.py ``migration_copy_key``);
@@ -174,17 +175,18 @@ def is_support(row: Mapping[str, Any]) -> bool:
 
 def tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str,
               new_support_id: str | None = None) -> dict[str, Any]:
-    """One de-identified row's record: ids, the run and the legal basis, never the email or any content.
+    """One de-identified row's record: ids, the run, the legal basis and ``deidentified_at`` (nothing is deleted: no
+    ``deleted_at``), never the email or any content.
 
     A +1's record names ``new_support_id`` (its id after the re-key), never the email-derived old id."""
     request_id = _request_id(row)
     if not is_support(row):
-        return {**tombstone_record(run, BOARDS_SOURCE, request_id, STORE_BOARDS, now),
-                'feature_request_id': request_id, 'action': 'deidentified'}
+        return {**tombstone_record(run, BOARDS_SOURCE, request_id, STORE_BOARDS, now, action='deidentified'),
+                'feature_request_id': request_id}
     if not new_support_id:
         raise ValueError('a +1 tombstone names the re-keyed support id')
-    return {**tombstone_record(run, BOARDS_SOURCE, new_support_id, STORE_BOARDS, now),
-            'feature_request_id': request_id, 'support_id': new_support_id, 'action': 'deidentified'}
+    return {**tombstone_record(run, BOARDS_SOURCE, new_support_id, STORE_BOARDS, now, action='deidentified'),
+            'feature_request_id': request_id, 'support_id': new_support_id}
 
 
 def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, field: str = _CONTACT) -> dict[str, Any]:
@@ -192,11 +194,11 @@ def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, fiel
     (``{request id}#{field}#{token}``: never a +1's own id, which derives from its supporter's address), the field, the
     request's id, the run and the legal basis only. A request's id tombstone is put only if new, so each erasure that
     changes a request also leaves this record of its own; a +1 whose contact alone matched gets one too. A page read
-    again (a resumed or rerun job) writes one more."""
+    again (a resumed or rerun job) writes one more. Its time is ``deidentified_at``, as every de-identification's."""
     request_id = _request_id(row)
     key = f"{request_id}#{field.split('_', 1)[0]}#{secrets.token_hex(8)}"
-    return {**tombstone_record(run, BOARDS_SOURCE, key, STORE_BOARDS, now),
-            'feature_request_id': request_id, 'field': field, 'action': 'deidentified'}
+    return {**tombstone_record(run, BOARDS_SOURCE, key, STORE_BOARDS, now, action='deidentified'),
+            'feature_request_id': request_id, 'field': field}
 
 
 def _delete_folder(s3: Any, bucket: str, folder: str) -> int:

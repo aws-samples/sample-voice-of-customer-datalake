@@ -402,10 +402,11 @@ class ParticipantEraser:
         """This job's record of the ask (put only if new: a retry keeps the first), then its sender's address removed
         while it still holds ``sender`` (a changed or deleted ask is left as it is), counted once removed."""
         ask_id = str(row['pk']).removeprefix('ASK#')
-        record = {**tombstone_record(self._run, ASKS_SOURCE, ask_id, STORE_PARTICIPANTS, now_iso()),
-                  'ask_id': ask_id, 'field': SENDER_EMAIL_FIELD, 'action': 'deidentified'}
-        # Nothing is deleted (the ask stays, its address goes): the record's time says so, never ``deleted_at``.
-        record['deidentified_at'] = record.pop('deleted_at')
+        # Nothing is deleted (the ask stays, its address goes): the record's time is ``deidentified_at``, never
+        # ``deleted_at``, as every de-identification's (copies.py ``tombstone_record``).
+        record = {**tombstone_record(self._run, ASKS_SOURCE, ask_id, STORE_PARTICIPANTS, now_iso(),
+                                     action='deidentified'),
+                  'ask_id': ask_id, 'field': SENDER_EMAIL_FIELD}
         try:
             self._aggregates.put_item(Item=record, ConditionExpression='attribute_not_exists(pk)')
         except ClientError as error:

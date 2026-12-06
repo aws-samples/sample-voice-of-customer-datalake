@@ -360,6 +360,17 @@ class TestBoards:
         assert 'Split' not in str(stones)
         assert all('ttl' not in row for row in stones.values())
 
+    def test_every_board_record_says_deidentified_at_never_deleted_at(
+            self, aws, worker_context):
+        """7.338.00's follow-up: the request's, the +1's and the job's own field record each say ``deidentified_at``
+        (the rows stay), never the ``deleted_at`` a reader of the audit rows takes for a delete."""
+        _board_rows(aws)
+        handler.handle_event(_job(aws, 'email', 'account.manager@example.com', legal_basis=BASIS), worker_context)
+        stones = _tombstones(aws, 'feature_requests')
+        assert len(stones) == 3
+        assert {(row['action'], row.get('deleted_at'), isinstance(row.get('deidentified_at'), str))
+                for row in stones} == {('deidentified', None, True)}
+
     def test_kept_enrichment_versions_are_never_erased_as_board_rows(self, aws, worker_context):
         """ENRICH# rows share a request's partition; the boards phase reads only META and SUP# rows."""
         _board_rows(aws)

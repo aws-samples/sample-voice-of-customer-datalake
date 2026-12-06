@@ -300,6 +300,28 @@ How it works:
   before its deletes, one PutItem each (never BatchWriteItem, which would also allow deletes), so a
   crash or a hand-over can leave a tombstone whose item is still there (the next generation deletes
   it and rewrites the same key), never a delete without one.
+- **A de-identification's record says so.** A row an erasure keeps and takes a person's data out of (a board
+  request or +1, a membership, a project's thread, link, `META` or persona, a prototype pin, an ask's sender) is
+  recorded with its `action` and a time named by it, never `deleted_at`, since nothing was deleted: the outcome
+  (`deidentified`) says `deidentified_at`; the attempt written before the change (`deidentifying`, the projects walk
+  and the pins) says `started_at`, so an attempt a stopped job left behind (a row that kept changing, `RowKeptChanging`)
+  never reads as done. Every real deletion's record keeps `deleted_at` (a deleted item's tombstone, a ballots
+  erasure's `erasing` / `erased`, a form's test responses, a participant's or an agent memory's erasure, a workspace
+  delete's). One builder stamps the field by the action (`lambda/jobs/retention/copies.py` `tombstone_record`,
+  `DEIDENTIFY_TIME_FIELDS`; the ballots' records go through it too). A record written before the change keeps its
+  `deleted_at`; no reader takes a time from these records (the panel's counts are the job row's).
+- **The record sources are reserved.** The platform's own jobs (an erasure, retention, a workspace delete) file their
+  records under these ids as if each were a source (`AUDIT#tombstone#<id>`): `asks`, `memory`, `workspace_projects`,
+  `deployment_projects`, `workspace_members`, `prioritization` and `unknown` in voc-aggregates, where a source of the
+  same id would keep its items' tombstones beside them, and `participant` (voc-participants) and
+  `agent_memory_person` (voc-engineering), in another table, reserved so that one partition name never stands for
+  two things (`lambda/shared/source_profiles.py` `RECORD_SOURCE_IDS`, each its writer's own literal). A new source
+  profile under one is refused (`Source "memory": this id is reserved for the platform's own records; choose another
+  id`), as is a new scraper whose name, or with no name whose URL's host, is one as ingest stores it
+  ([scrapers.md](scrapers.md)); the Sources settings refuse it as a new id too. `feature_requests` (the boards) and
+  `feedback_form` (the form) are an app's own source, whose records share its partition: their profiles stay
+  saveable (the boards' raw copies need one), but no new scraper takes either. A profile or scraper stored under one
+  before keeps loading and saving.
 - Each deleted item's raw objects go with it, every version and delete marker, in both layouts
   ([data-lake-structure.md](data-lake-structure.md)): the legacy `…/<stem>.json` object and every
   object under the item's folder `…/<stem>/` (one per archived content version), whichever of the

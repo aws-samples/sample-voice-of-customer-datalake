@@ -57,6 +57,9 @@ from shared.retention import BOARD_COUNTER, DOCS_NOT_CHECKED_COUNTER, MALFORMED_
 from shared.review_share_audience import audience_admits
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
+#: Every time field a record may carry (copies.py ``tombstone_record``): an attempt's, an outcome's, a delete's.
+TIME_FIELDS = ('started_at', 'deidentified_at', 'deleted_at')
+
 A, B = WorkspaceScope(WS), WorkspaceScope(WS_TWO)
 LIVE, DELETED, ELSEWHERE = 'proj_live_000001', 'proj_gone_000002', 'proj_b_000003'
 SERIES: Final = {'series_id': 'ser_' + 'a' * 24, 'document_type': 'prfaq', 'base_title': 'Launch'}
@@ -355,6 +358,20 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         assert all(row['legal_basis'] == BASIS and row['job_id'] == JOB_ID and 'ttl' not in row
                    for row in tombstones.values())
 
+    def test_every_project_row_record_names_its_time_by_its_action_never_deleted_at(
+            self, aws, worker_context):
+        """7.338.00's follow-up: a workspace's thread or link stays (an address goes), so each record, the attempt and
+        its outcome, names its time by its action (the attempt ``started_at``, the outcome ``deidentified_at``),
+        never the ``deleted_at`` a reader of the audit rows takes for a delete."""
+        _seed(aws)
+
+        _erase_by_email(aws, worker_context)
+
+        records = list(_tombstones(aws, project_people.STORE_PROJECTS).values())
+        assert len(records) == 18
+        assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
+            ('deidentifying', ('started_at',)), ('deidentified', ('deidentified_at',))}
+
     def test_a_document_that_holds_the_address_is_listed_and_the_images_folders_apart(self, aws, worker_context):
         _seed(aws)
 
@@ -566,6 +583,18 @@ class TestAnErasureByEmailReachesTheWorkspacesProjects:
         assert (job['status'], job['error'], audit['error']) == ('failed', 'Run failed (RowKeptChanging)',
                                                                  'Run failed (RowKeptChanging)')
 
+    def test_an_attempt_a_stopped_job_left_says_when_it_started_and_never_that_it_was_done(self, aws, worker_context):
+        """7.338.00's follow-up, round 2: a row that kept changing stops the job after ``MAX_TRIES`` with only its
+        attempt recorded (``deidentifying``), which nothing de-identified: its time is ``started_at``, never the
+        ``deidentified_at`` of an outcome nor the ``deleted_at`` of a delete."""
+        _seed(aws)
+        with patch.object(project_people.ProjectPeopleEraser, '_write', return_value=False):
+            _erase_by_email(aws, worker_context)
+        records = list(_tombstones(aws, project_people.STORE_PROJECTS).values())
+        assert records
+        assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
+            ('deidentifying', ('started_at',))}
+
     def test_malformed_ids_are_counted_not_read(self, aws, worker_context):
         _list_workspace(aws, WS, 'Alpha')
         create_workspace_project(aws['projects'], {'pk': project_pk(LIVE, workspace=A), 'sk': 'META',
@@ -720,7 +749,7 @@ def _walk_to_the_end(aws, *, hand_over_each_step: bool) -> tuple[dict[str, Any],
 
 def _projects_and_tombstones(aws) -> dict[str, Any]:
     """Every project row, and every tombstone without its time and run (each run has its own)."""
-    tombstones = [{name: value for name, value in row.items() if name not in ('deleted_at', 'run_id')}
+    tombstones = [{name: value for name, value in row.items() if name not in (*TIME_FIELDS, 'run_id')}
                   for row in _tombstones(aws, project_people.STORE_PROJECTS).values()]
     return {'projects': _sorted(aws['projects'].scan()['Items']),
             'tombstones': sorted(tombstones, key=lambda row: str(row['sk']))}
