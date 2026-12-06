@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[get]
-digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
+digest: 79552c5d1196fec750fde3e4154286625f5855d4bd06ad379abf77626f0eb2c1
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/242
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 93eddc019
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -48,44 +48,56 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The inbox's read no longer checks that the caller is the workspace's admin. In the scratch tree:
+The inbox's read no longer checks that the caller is the workspace's admin.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2598,2 +2598,1 @@
+@@ -2607,7 +2607,6 @@
+     own)."""
+     event = app.current_event.raw_event
+     scope = _inbox_scope(event)
 -    require_settings_admin(event, scope.context)
--    return _inbox_view(scope)
-+    return _inbox_view(scope)
+     return _inbox_view(scope)
+ 
+ 
 ```
 
 ## Red
 
 ```
-__ test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[get] __
-<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py:262: in test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing
-    assert status == 403
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py F             [100%]
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py:262: in test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing
 E   assert 200 == 403
-FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[get]
-============================== 1 failed in 0.83s ===============================
+FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[get]
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_viewer_is_refused_and_another_workspaces_admin_reaches_nothing[get]
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.77s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -97,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

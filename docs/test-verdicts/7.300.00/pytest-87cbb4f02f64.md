@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
-digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
+digest: 866974b1e83cfa8a7f7c1df93c01a1e3a881d4156593696d7e36219471a7f62c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/242
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 93eddc019
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -41,50 +41,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The design system's read in a workspace reads the deployment's `config` row and references. In the scratch tree:
+The design system's read in a workspace reads the deployment's `config` row and references.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1627,4 +1627,4 @@
+@@ -1628,7 +1628,7 @@
+     # category they cannot see (``shared.scope_names.scoped_design_system``).
      hidden = _hidden_category_names(table, scope)
--    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived,
+     view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived,
 -                                                                  workspace=scope.workspace), hidden)
-+    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived,
 +                                                                  workspace=None), hidden)
      if hidden is not None and not hidden.hides_nothing:
+         view['references'] = [r for r in view.get('references', []) if not _design_names_hidden(r, hidden)]
+     if isinstance(view.get('references'), list):
 ```
 
 ## Red
 
 ```
-_____________ test_a_member_reads_the_workspaces_own_design_system _____________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:268: in test_a_member_reads_the_workspaces_own_design_system
-    assert body['guidelines'] == f'{A_MARK} guidelines'
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
+voc-datalake/lambda/api/test/test_company_context_workspace.py:268: in test_a_member_reads_the_workspaces_own_design_system
 E   AssertionError: assert 'before_workspaces guidelines' == 'alderbrook guidelines'
 E     
 E     - alderbrook guidelines
 E     + before_workspaces guidelines
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
-============================== 1 failed in 0.85s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system
-============================== 1 passed in 1.00s ===============================
-```
-
-```
-============================== 1 passed in 0.81s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

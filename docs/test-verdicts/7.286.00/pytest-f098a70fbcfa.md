@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-digest: 16c35f9caf2e5ff156994969e2ccede4191c6d012a7d8a0ced163babf266d98a
+digest: db1eb35089a6ef9f173a8bef235e33a61a65d90cbb51bbb99d7ab4de5956b7df
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 93eddc019eb3b5179905b27654f821126bf0c583
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -66,7 +66,7 @@ E   assert 1 == 0
 E    +  where 1 = CompletedProcess(args=['<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/bin/python', '-I', ...me__}\') from error\nmigrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError\n').returncode
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -131,3 +131,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
-digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
+digest: 79552c5d1196fec750fde3e4154286625f5855d4bd06ad379abf77626f0eb2c1
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/242
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 93eddc019
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -48,47 +48,58 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A save with the address off releases the claim only when it names `address_enabled` itself. In the scratch tree:
+A save with the address off releases the claim only when it names `address_enabled` itself.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2638,2 +2638,2 @@
+@@ -2647,7 +2647,7 @@
+     item = {**key, **caps, inbox.ADDRESS_ENABLED: wanted, 'updated_at': now_iso(), 'updated_by': by}
+     if not wanted:
+         _configured_table().put_item(Item=item)
 -        if scope.context and scope.context.slug and scope.workspace:
--            release_inbox(_configured_table(), scope.context.slug, scope.workspace)
 +        if inbox.ADDRESS_ENABLED in body and scope.context and scope.context.slug and scope.workspace:
-+            release_inbox(_configured_table(), scope.context.slug, scope.workspace)
+             release_inbox(_configured_table(), scope.context.slug, scope.workspace)
+         return
+     workspace, slug, created = _claim_address(scope)
 ```
-
 
 ## Red
 
 ```
-_ test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind _
-<scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py:139: in test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
-    assert _claim('acme') is None
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py F             [100%]
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py:139: in test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
 E   AssertionError: assert {'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} is None
 E    +  where {'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} = _claim('acme')
-FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
-============================== 1 failed in 0.82s ===============================
+FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
-============================== 1 passed in 0.80s ===============================
-```
-
-```
-============================== 1 passed in 0.78s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +111,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

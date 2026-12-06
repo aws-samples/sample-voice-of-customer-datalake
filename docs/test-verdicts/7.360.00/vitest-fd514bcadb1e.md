@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: e7a2566e0bd2b93cd94aec709e83452fa198294c8066aa426e2bc8023857ab9c
+digest: 1ebc5ae11d2fde1f1cb7d1ae43c298170d94a2f36d54ac0c8aa97766726a2de4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 93eddc019eb3b5179905b27654f821126bf0c583
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ index 00c4e5a3f..98db37e35 100644
 The recorded break replayed on this tree:
 
 ```
- × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 6ms
+ × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 40 skipped (41)
  FAIL  lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
@@ -79,7 +79,7 @@ Three runs after restoring (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 4ms
+ ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 40 skipped (41)
 ```
@@ -88,3 +88,4 @@ Three runs after restoring (byte-equal), one at a time.
 
 Over every synthesized stack, the test lists each role and policy that writes voc-workspaces with the partitions it may write (`WORKSPACE_WRITERS`), and asserts the synthesized grants are exactly those. Since this release the lookup policy's entry is `FORM#pf_` plus 16 `?`. Red on this break: the policy writes `FORM#*`, every form's lookup row, a feedback form's included, which the list does not allow. (Plumbing: nothing runs with RESOLVE off.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

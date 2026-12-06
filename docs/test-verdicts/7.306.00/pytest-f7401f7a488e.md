@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_every_form_the_code_writes_is_placed_or_named
-digest: f0d8f8c23e28c9d8b6d6461bbb187baf739c11ba6304156c318ee325567fa5fd
+digest: 8ab4539a41c552655507227a35dec549f081a025f225e82d5991c8fe96fd6586
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 93eddc019eb3b5179905b27654f821126bf0c583
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_every_form_the_code_writes_is_placed_or_named ______________
-voc-datalake/lambda/shared/test/test_migration_families_sweep.py:106: in test_every_form_the_code_writes_is_placed_or_named
+voc-datalake/lambda/shared/test/test_migration_families_sweep.py:104: in test_every_form_the_code_writes_is_placed_or_named
     assert unaccounted == {}, (
 E   AssertionError: Partition-key forms the code writes that no family places: give each a form in migration_families.py (and its row in docs/multi-workspace.md), or name it here with why.
 E   assert {'CIRCUIT#': ..._circuit.py']} == {}
@@ -63,7 +63,7 @@ E     {'CIRCUIT#': ['lambda/shared/plugin_circuit.py']}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_every_form_the_code_writes_is_placed_or_named
-============================== 1 failed in 2.18s ===============================
+============================== 1 failed in 2.16s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.14s ===============================
+============================== 1 passed in 2.09s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.19s ===============================
+============================== 1 passed in 2.09s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 
-============================== 1 passed in 2.14s ===============================
+============================== 1 passed in 2.11s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
+digest: 866974b1e83cfa8a7f7c1df93c01a1e3a881d4156593696d7e36219471a7f62c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/242
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 93eddc019
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -41,50 +41,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A person's objectives saved in a workspace are also written to their deployment row. In the scratch tree:
+A person's objectives saved in a workspace are also written to their deployment row.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1400,3 +1400,4 @@
+@@ -1401,6 +1401,7 @@
+     table = _configured_table()
      clean = company_context.validate_my_context(json_object_body(app))
--    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
-+    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
+     company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
 +    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=None)
      return company_context.get_my_context(table, sub, workspace=scope.workspace)
+ 
+ 
 ```
 
 ## Red
 
 ```
-________ test_a_member_saves_their_own_objectives_in_the_workspace_only ________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:234: in test_a_member_saves_their_own_objectives_in_the_workspace_only
-    assert table.get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'}).get('Item') is None
-E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.919534+00:00'} is None
-E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.919534+00:00'} = <built-in method get of dict object at 0xe837d286e380>('Item')
-E    +    where <built-in method get of dict object at 0xe837d286e380> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
+voc-datalake/lambda/api/test/test_company_context_workspace.py:234: in test_a_member_saves_their_own_objectives_in_the_workspace_only
+E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-06T12:00:00.679623+00:00'} is None
+E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-06T12:00:00.679623+00:00'} = <built-in method get of dict object at 0xf4c6096cac40>('Item')
+E    +    where <built-in method get of dict object at 0xf4c6096cac40> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic ...n, 06 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic ...n, 06 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
 E    +        where get_item = dynamodb.Table(name='aggregates').get_item
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-============================== 1 failed in 1.02s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-============================== 1 passed in 0.81s ===============================
-```
-
-```
-============================== 1 passed in 0.95s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

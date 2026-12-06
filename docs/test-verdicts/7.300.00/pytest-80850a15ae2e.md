@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
+digest: 866974b1e83cfa8a7f7c1df93c01a1e3a881d4156593696d7e36219471a7f62c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/242
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 93eddc019
+tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
 checks:
   tests_item: true
   real_path: true
@@ -41,49 +41,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The settings routes resolve the request's workspace themselves, past the projects seam's switch. In the scratch tree:
+The settings routes resolve the request's workspace themselves, past the projects seam's switch.
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1326,2 +1326,6 @@
--    _require_listed(CONTEXT_ROUTES, 'company context')
--    return project_scope(event, fresh=fresh)
-+    _require_listed(CONTEXT_ROUTES, 'company context')
+@@ -1326,6 +1326,10 @@
+     ``fresh`` for a write: the caller's role from the table, not the warm cache. Only a route of ``CONTEXT_ROUTES``
+     may take it."""
+     _require_listed(CONTEXT_ROUTES, 'company context')
 +    from shared.project_request_scope import WORKSPACE_FAULT, membership_of, scope_of
 +    context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
 +    if context is not None:
 +        return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
-+    return project_scope(event, fresh=fresh)
+     return project_scope(event, fresh=fresh)
+ 
+ 
 ```
 
 ## Red
 
 ```
-__ test_with_the_seam_off_a_workspace_header_changes_nothing[company-context] __
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:373: in test_with_the_seam_off_a_workspace_header_changes_nothing
-    assert status == 200
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
+voc-datalake/lambda/api/test/test_company_context_workspace.py:373: in test_with_the_seam_off_a_workspace_header_changes_nothing
 E   assert 404 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 failed in 0.84s ===============================
+FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `settings_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 passed in 0.80s ===============================
-```
-
-```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -95,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
