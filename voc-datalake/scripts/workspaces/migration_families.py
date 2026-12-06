@@ -181,6 +181,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # the rest
     *_forms('voc-memory', MOVES, 'memory', 'MEM#', 'MEMCURSOR', 'MEMIMPORT', 'MEMEVT#', personal=True),
     *_forms('voc-conversations', MOVES, 'conversations', 'USER#', personal=True),
+    # A stopped run's marker (api/chat_handler.py ``CANCEL_SK_PREFIX``, a day's ``ttl``): short-lived, never copied.
+    *_forms('voc-conversations', TTL, 'conversation_markers', 'USER#', sk='RUNCANCEL#', personal=True),
     *_forms('voc-conversations', KEPT, 'audit', 'AUDIT#', personal=True),
     # ``PEOPLE`` and ``LISTS`` are the listing index's partitions (``gsi1pk``), placed because the code writes them as
     # key forms (test_migration_families_sweep.py holds every one); no row is keyed so, and the copy refuses one

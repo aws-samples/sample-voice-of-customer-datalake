@@ -1,12 +1,13 @@
 """``scripts/workspaces/migrate_copy.py conversations``: 3h-M2 #4, each person's own conversations copied into default
 (docs/multi-workspace.md, the row families' "Conversations"), against moto (DynamoDB and KMS).
 
-``USER#{sub}``'s rows (``CONV#{id}``, ``RUNCANCEL#{id}``) move to ``WS#{d}#USER#{sub}``, the partition
+``USER#{sub}``'s conversations (``CONV#{id}``) move to ``WS#{d}#USER#{sub}``, the partition
 shared/conversations.py ``conversation_partition`` gives a member's conversations in default, and each owner is listed
 in ``WS#{d}#CONVERSANTS`` / ``{sub}`` (``conversant_key``, the list default's export and hard delete read), listed
 before the rows it lists. ``kind`` and ``updated_at`` (``gsi1-by-kind-updated-at``) stay as they are. An owner who is not
 default's member refuses the step, and so does a partition with no owner. The audit rows (``AUDIT#``) are the
-deployment's and never copied. The script is loaded by path."""
+deployment's and never copied, and a stopped run's marker (``RUNCANCEL#{id}``, a day's ``ttl``) is a short-lived row,
+never copied either. The script is loaded by path."""
 from __future__ import annotations
 
 import json
@@ -35,6 +36,8 @@ ROWS = [
      'message_count': 1},
 ]
 OWNERS = ('sub-ada', 'sub-ed')
+#: The rows the step copies: the conversations, never a stopped run's marker (migration_families.py, a ttl form).
+COPIED = [row for row in ROWS if row['sk'].startswith('CONV#')]
 #: The deployment's audit (kept, never copied) and another workspace's conversation (never the deployment's).
 AUDIT = {'pk': 'AUDIT#2026-12', 'sk': '2026-12-01T09:00:00+00:00#c1', 'action': 'deleted'}
 OTHER = {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#USER#sub-ada', 'sk': 'CONV#c9', 'title': 'another workspace'}
@@ -69,25 +72,21 @@ def _defaults(dep) -> dict[tuple[str, str], dict[str, Any]]:
     return copies_of(dep, dep.tables[TABLE])
 
 
-def _without_checkpoints(rows: dict[tuple[str, str], dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
-    return {key: row for key, row in rows.items() if not key[0].startswith('MIGRATION#')}
-
-
 def test_a_dry_run_counts_the_conversations_only_and_writes_nothing(script, deployment):
     before = rows_by_key(deployment.tables[TABLE])
     report = _run(script, deployment.store, apply=False)
-    assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'conversations': 3})
+    assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'conversations': 2})
     assert rows_by_key(deployment.tables[TABLE]) == before
 
 
 def test_each_persons_conversations_are_copied_and_listed(script, deployment):
     report = _run(script, deployment.store)
     assert (report['status'], report['outcome']) == ('ready', 'copied')
-    assert report['families'] == {'conversations': {'read': 3, 'copied': 3, 'already': 0, 'changed': 0, 'listed': 2,
+    assert report['families'] == {'conversations': {'read': 2, 'copied': 2, 'already': 0, 'changed': 0, 'listed': 2,
                                                     'listed_already': 0}}
     ws = deployment.ws
     assert set(_defaults(deployment)) == {
-        *((f'WS#{ws}#{row["pk"]}', row['sk']) for row in ROWS), *((f'WS#{ws}#CONVERSANTS', sub) for sub in OWNERS)}
+        *((f'WS#{ws}#{row["pk"]}', row['sk']) for row in COPIED), *((f'WS#{ws}#CONVERSANTS', sub) for sub in OWNERS)}
     ada = _defaults(deployment)[f'WS#{ws}#USER#sub-ada', 'CONV#c1']
     assert (ada['title'], ada['migrated_from'], MIGRATED_AT in ada) == (
         'Pricing questions', {'pk': 'USER#sub-ada', 'sk': 'CONV#c1'}, True)
@@ -114,7 +113,7 @@ def test_the_listing_row_goes_in_before_the_rows_it_lists(script, deployment):
     store, written = recording_puts(deployment.store)
     _run(script, store)
     ws = deployment.ws
-    for row in ROWS:
+    for row in COPIED:
         sub = row['pk'].removeprefix('USER#')
         assert written.index((f'WS#{ws}#CONVERSANTS', sub)) < written.index((f'WS#{ws}#{row["pk"]}', row['sk']))
 
@@ -123,7 +122,7 @@ def test_a_listing_row_already_there_is_counted_and_kept(script, deployment):
     theirs = {'pk': f'WS#{deployment.ws}#CONVERSANTS', 'sk': 'sub-ada', 'first_at': '2026-11-30T08:00:00+00:00'}
     deployment.tables[TABLE].put_item(Item=theirs)
     report = _run(script, deployment.store)
-    assert report['families']['conversations'] == {'read': 3, 'copied': 3, 'already': 0, 'changed': 0, 'listed': 1,
+    assert report['families']['conversations'] == {'read': 2, 'copied': 2, 'already': 0, 'changed': 0, 'listed': 1,
                                                    'listed_already': 1}
     assert rows_by_key(deployment.tables[TABLE])[theirs['pk'], 'sub-ada'] == theirs
 
@@ -173,10 +172,35 @@ def test_a_partition_with_no_owner_refuses_the_step(script, deployment, apply):
 
 def test_a_walk_redone_without_its_checkpoint_writes_nothing_twice(script, deployment):
     _run(script, deployment.store)
-    after = _without_checkpoints(rows_by_key(deployment.tables[TABLE]))
+    after = rows_by_key(deployment.tables[TABLE])  # the checkpoints are voc-workspaces' rows, never this table's
     assert _run(script, deployment.store)['outcome'] == 'copied'  # a finished walk: its checkpoint says done
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{TABLE}#conversations'})
     redone = _run(script, deployment.store)
-    assert redone['families']['conversations'] == {'read': 3, 'copied': 0, 'already': 3, 'changed': 0, 'listed': 0,
+    assert redone['families']['conversations'] == {'read': 2, 'copied': 0, 'already': 2, 'changed': 0, 'listed': 0,
                                                    'listed_already': 2}
-    assert _without_checkpoints(rows_by_key(deployment.tables[TABLE])) == after
+    assert rows_by_key(deployment.tables[TABLE]) == after
+
+
+def test_another_conversation_at_defaults_key_stops_the_family_and_is_kept(script, deployment):
+    """The "already" path compares: a different item at the copy's key (not the migration's own) stops the family,
+    named, and the item there is never overwritten."""
+    theirs = {'pk': f'WS#{deployment.ws}#USER#sub-ada', 'sk': 'CONV#c1', 'title': 'a different conversation'}
+    deployment.tables[TABLE].put_item(Item=theirs)
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
+                                                                              'conversations')
+    assert rows_by_key(deployment.tables[TABLE])[theirs['pk'], 'CONV#c1'] == theirs
+
+
+def test_a_stopped_runs_marker_is_never_copied(script, deployment):
+    _run(script, deployment.store)
+    assert (f'WS#{deployment.ws}#USER#sub-ada', 'RUNCANCEL#c1') not in _defaults(deployment)
+    assert ('USER#sub-ada', 'RUNCANCEL#c1') in rows_by_key(deployment.tables[TABLE])
+
+
+def test_an_owner_with_only_a_stopped_runs_marker_is_neither_listed_nor_checked(script, deployment):
+    """A marker is no conversation: its owner, not default's member, refuses nothing and is listed nowhere."""
+    deployment.tables[TABLE].put_item(Item={'pk': 'USER#sub-mo', 'sk': 'RUNCANCEL#c7', 'ttl': 1767225600})
+    report = _run(script, deployment.store)
+    assert (report['status'], report['families']['conversations']['read']) == ('ready', 2)
+    assert not any('sub-mo' in pk or sk == 'sub-mo' for pk, sk in _defaults(deployment))

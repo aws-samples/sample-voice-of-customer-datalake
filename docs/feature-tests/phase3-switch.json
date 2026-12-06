@@ -25439,6 +25439,85 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.376.00",
+      "aliases": [
+        "7.376.0"
+      ],
+      "title": "3h-M2's memory and conversations copies (7.368.00, 7.369.00): the follow-ups train 9's carry deferred.",
+      "source": {
+        "changelog": "7.376.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_an_event_whose_memory_the_deployment_does_not_hold_refuses_the_step[True]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c4e339576e6040dfe546addfcbc09172e5848beac10cb25d48f5d6634c9e1a0d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_personal_memory_with_no_index_row_or_no_owner_refuses_the_step[True-no-rank-key]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c4e339576e6040dfe546addfcbc09172e5848beac10cb25d48f5d6634c9e1a0d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "304bf14b8940d9c7eca8488348ab26211bc4d455cccdd0ced3cfffe1480b7d2b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_the_memory_ids_are_read_once_per_run_beside_the_walk",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d95f2e7f9a305b4ca3d97b048292f7f36b097079c6ac6743fa12b576286772dc",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-j/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_the_memory_ids_are_read_once_per_run_and_bounded"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_written_after_the_ids_were_read_is_found_by_a_second_read",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d95f2e7f9a305b4ca3d97b048292f7f36b097079c6ac6743fa12b576286772dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_whose_id_is_not_its_sort_keys_refuses_the_step[no-memory-id]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d32396c624c63dab62203c007ffce7d222c6634b54da55d8b1e2380b098031cc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

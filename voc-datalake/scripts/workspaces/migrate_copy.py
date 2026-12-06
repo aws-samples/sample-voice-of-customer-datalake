@@ -4,6 +4,11 @@ steps, run by an operator one at a time: ``create-default`` (M2b), then ``member
 whose ``sources`` is copied by its own rule, ``settings_item``: without the profiles' window fields, ``default_pii``
 written explicitly, a profile a workspace refuses refused here too) and ``forms`` (M2f: the feedback forms, their test
 responses and the prototypes' pins, without the short-lived rows: a visit's dedupe, a person's hourly AI counters).
+Among the later copies, ``memory`` (M2 #3) copies the company's and each person's memories, their events, the
+extraction cursors and the imports' records, refusing a row default's hard delete could not find (``memory_item``,
+``EventMemories``). ``conversations`` (M2 #4) copies each person's conversations, each owner listed in
+``WS#{d}#CONVERSANTS`` first and refused unless default's member (``owners_are_members``). Each step's whole-page rule
+is its ``page_guard``, run after the transforms and before any write, in the dry run too.
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -83,7 +88,7 @@ import migrate_default as m1  # this folder, on the path just above (it puts lam
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import migration_lock
+from shared import memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
@@ -682,11 +687,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
     # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), unplaced.
     'participants': ('voc-participants', ('participants',)),
-    # M2 #3: the company's and each person's memories, their events, the list cursors and the imports' records. An
+    # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
+    # (``MEMCURSOR`` / ``SESSION#{id}``, so a copied session is not mined again after the switch) and the imports'
+    # records; an event whose memory the deployment does not hold refuses (``EventMemories``). An
     # import's original page is an object (``memory-imports/{id}.json``, named by its id, never on the row), which a
     # later slice's S3 prefix copy will move, not this step.
     'memory': ('voc-memory', ('memory',)),
-    # M2 #4: each person's own conversations (``USER#{sub}``: ``CONV#{id}``, ``RUNCANCEL#{id}``), each owner listed in
+    # M2 #4: each person's own conversations (``USER#{sub}`` / ``CONV#{id}``; a stopped run's ``RUNCANCEL#`` marker is
+    # short-lived, never copied), each owner listed in
     # ``WS#{d}#CONVERSANTS`` and refused unless default's member (``owners_are_members``). The audit rows stay.
     'conversations': ('voc-conversations', ('conversations',)),
     # M2, plugins and watermarks (part 1): each plugin's watermark ``{plugin}#{key}`` (voc-watermarks, keyed on
@@ -791,10 +799,13 @@ MEMORY_STATUS_INDEX: Final = 'MEMSTATUS#'
 UNKNOWN_STATUS_INDEX: Final = 'unknown_status_index'
 
 
-#: The memories' partitions (shared/memory_store.py): the company's, and one per person.
+#: The memories' partitions (shared/memory_store.py, its own names): the company's, and one per person; a memory's sort
+#: key, and its events' partitions.
 MEMORY_PK_PREFIX: Final = 'MEM#'
-PERSONAL_MEMORY_PREFIX: Final = 'MEM#user#'
-COMPANY_MEMORY_PK: Final = 'MEM#company'
+PERSONAL_MEMORY_PREFIX: Final = memory_store.PERSONAL_PK_PREFIX
+COMPANY_MEMORY_PK: Final = memory_store.COMPANY_PK
+MEMORY_SK_PREFIX: Final = memory_store.MEMORY_SK_PREFIX
+EVENT_PK_PREFIX: Final = memory_store.EVENT_PK_PREFIX
 
 
 def _status_indexes(scope: str) -> frozenset[str]:
@@ -824,9 +835,23 @@ def memory_item(item: dict[str, Any]) -> dict[str, Any]:
         raise copier.ItemRefused('memory', UNLISTED_PARTITION)
     if source == COMPANY_MEMORY_PK and tail is not None and tail not in COMPANY_STATUS_INDEXES:
         raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
-    if source.startswith(PERSONAL_MEMORY_PREFIX) and tail not in PERSONAL_STATUS_INDEXES:
+    # A person's memory sits in the status index only with both its keys (gsi1sk, its rank, too), and its partition
+    # names its owner: without either, default's hard delete would never find the copy.
+    if source.startswith(PERSONAL_MEMORY_PREFIX) and (
+            tail not in PERSONAL_STATUS_INDEXES or item.get('gsi1sk') is None
+            or not source.removeprefix(PERSONAL_MEMORY_PREFIX)):
         raise copier.ItemRefused('memory', UNLISTED_PARTITION)
+    # Default's hard delete finds a memory's events by its ``memory_id`` (jobs/workspace_delete/sweeps.py), the orphan
+    # check (``EventMemories``) by its sort key: they must agree, as shared/memory_store.py ``build_item`` writes them.
+    sort_key = str(item[copier.MIGRATED_FROM]['sk'])
+    if _is_memory_partition(source) and sort_key.startswith(MEMORY_SK_PREFIX) and (
+            item.get('memory_id') != sort_key.removeprefix(MEMORY_SK_PREFIX)):
+        raise copier.ItemRefused('memory', MEMORY_ID_MISMATCH)
     return item
+
+
+#: A memory whose ``memory_id`` is not its sort key's id (shared/memory_store.py writes both from one id).
+MEMORY_ID_MISMATCH: Final = 'memory_id_mismatch'
 
 
 def conversations_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -858,6 +883,87 @@ def owners_are_members(store: Store, ws: str, by_family: Mapping[str, Sequence[M
             raise copier.ItemRefused('conversations', OWNER_NOT_MEMBER)
 
 
+#: An event (``MEMEVT#{id}``) whose memory the deployment does not hold (a failed write's): default's hard delete finds
+#: a memory's events from the memory (shared/memory_partitions.py), so its copy, whose ``actor`` is a person's
+#: pseudonym, would be one it never deletes. The step refuses once a second read of the ids still misses it (a memory
+#: written during the walk is found by it): an orphan that persists over a rerun is real, and removing it is the
+#: owner's call.
+ORPHAN_EVENT: Final = 'orphan_event'
+#: The memory ids' read past its own cap (``MEMORY_IDS_MAX_PAGES``, not ``--max-pages``: a chunked ``--apply`` reads
+#: them whole): never a part of them.
+MEMORY_IDS_CAP: Final = 'memory_ids_cap'
+MEMORY_IDS_MAX_PAGES = m1.MAX_PAGES  # not Final: a test lowers it
+
+#: A step's whole-page rule: ItemRefused for a page it refuses, run after the families' transforms and before the
+#: page's writes, in the dry run and with ``--apply`` alike.
+PageGuard = Callable[[Mapping[str, Sequence[Mapping[str, Any]]]], None]
+
+
+def _no_guard(_by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+    return None
+
+
+def page_guard(store: Store, step: str, ws: str) -> PageGuard:
+    """The step's page guard, built once per run: the conversations' members check (``owners_are_members``), the
+    memory's events held to the deployment's memories (``EventMemories``, which reads their ids only when a page holds
+    an event); no check for any other step."""
+    if step == 'conversations':
+        return partial(owners_are_members, store, ws)
+    if step == 'memory':
+        return EventMemories(store)
+    return _no_guard
+
+
+class EventMemories:
+    """The memory step's guard: each page's events held to the deployment's memory ids. The ids are read when a page
+    first holds an event (a finished step's rerun walks no page and reads nothing), and once more on a miss before the
+    step refuses (``orphan_event``): the deployment keeps writing while M2 walks."""
+
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self._ids: frozenset[str] | None = None
+
+    def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+        events = _event_memory_ids(by_family.get('memory', ()))
+        if not events:
+            return
+        if self._ids is None or not events <= self._ids:
+            self._ids = self._read()
+        if not events <= self._ids:
+            raise copier.ItemRefused('memory', ORPHAN_EVENT)
+
+    def _read(self) -> frozenset[str]:
+        ids = memory_ids(self._store, MEMORY_IDS_MAX_PAGES)
+        if ids is None:
+            raise copier.ItemRefused('memory', MEMORY_IDS_CAP)
+        return ids
+
+
+def _event_memory_ids(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
+    """The memory ids the page's events (``MEMEVT#{id}``) name."""
+    pks = (str(row.get('pk', '')) for row in rows)
+    return frozenset(pk.removeprefix(EVENT_PK_PREFIX) for pk in pks if pk.startswith(EVENT_PK_PREFIX))
+
+
+def memory_ids(store: Store, max_pages: int) -> frozenset[str] | None:
+    """The ids of the deployment's memories (``MEM#company`` and ``MEM#user#{sub}`` / ``MEM#{id}``,
+    shared/memory_store.py), from one walk of voc-memory; None past ``max_pages`` pages."""
+    ids: set[str] = set()
+    cursor: Mapping[str, Any] | None = None
+    for _page in range(max_pages):
+        items, cursor = store.scan_page('voc-memory', cursor)
+        ids.update(str(item['sk']).removeprefix(MEMORY_SK_PREFIX) for item in items
+                   if _is_memory_partition(str(item.get('pk', '')))
+                   and str(item.get('sk', '')).startswith(MEMORY_SK_PREFIX))
+        if cursor is None:
+            return frozenset(ids)
+    return None
+
+
+def _is_memory_partition(pk: str) -> bool:
+    return pk == COMPANY_MEMORY_PK or pk.startswith(PERSONAL_MEMORY_PREFIX)
+
+
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
@@ -877,9 +983,10 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         if not isinstance(found, str):
             return found
         table, names = COPY_STEPS[step]
+        guard = page_guard(store, step, found)
         if not apply:
             try:
-                counted = _count_only(store, table, names, found, max_pages)
+                counted = _count_only(store, table, names, found, max_pages, guard)
             except copier.ItemNamesWorkspace as stopped:
                 return report(m1.REFUSED, reason=ITEM_NAMES_WORKSPACE, family=stopped.family, workspace_id=found)
             except copier.ItemRefused as stopped:  # the dry run refuses what --apply would, before it writes
@@ -889,7 +996,7 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
         # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
         return _recorded(store, holder, report,
-                         lambda: _copy_families(store, step, found, holder, report, now, max_pages))
+                         lambda: _copy_families(store, step, found, holder, report, now, max_pages, guard))
     return run
 
 
@@ -908,7 +1015,8 @@ def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence
     return found
 
 
-def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pages: int) -> dict[str, int] | None:
+def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pages: int,
+                guard: PageGuard) -> dict[str, int] | None:
     """The rows each family would copy (a dry run: nothing written) over the whole table, or None when its walk did
     not end within ``max_pages`` pages. Each row goes through its family's rewrite as ``--apply`` would (the keys'
     and the family's transform), so a row the copy would refuse refuses here too (ItemNamesWorkspace, ItemRefused),
@@ -925,14 +1033,14 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
                 if transform is not None:
                     transform(copied)
             counts[name] += len(rows)
-        owners_are_members(store, ws, by_family)  # after the rules, as --apply's page checks them
+        guard(by_family)  # after the rules, as --apply's page checks them
         if cursor is None:
             return counts
     return None
 
 
 def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callable[..., dict[str, Any]],
-                   now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+                   now: Callable[[], datetime], max_pages: int, guard: PageGuard) -> dict[str, Any]:
     """One walk of the step's table from its checkpoint, each page under the migration lock (taken for the page and
     released after it, so an erasure that waits takes it between two pages): the page read, its families copied
     (migration_copy.py ``copy_page``), then its digest records and the checkpoint written. Done when the walk ended.
@@ -952,7 +1060,7 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
         stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
         try:
             after = _held_for_a_page(store, holder, partial(
-                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now), lock)
+                _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now, guard), lock)
         except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun resumes from the checkpoint
             return stopped_at(reason=yielded.reason)
         except CheckpointMoved:
@@ -984,7 +1092,7 @@ class CheckpointMoved(Exception):
 
 def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mapping[str, Any],
                    cursor: Mapping[str, Any] | None, page: int,
-                   now: Callable[[], datetime]) -> dict[str, Any] | None:
+                   now: Callable[[], datetime], guard: PageGuard) -> dict[str, Any] | None:
     """Under the lock: the checkpoint read again (CheckpointMoved when it is not the one this run stands on: another
     run of the step wrote pages between this run's two holds), then one page of the step's table read and its
     families copied, then its digest records and the checkpoint written (in that order); the next cursor (None at
@@ -1002,7 +1110,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
             continue
         for row in rows:
             transform(copier.copied_item(row, table, name, ws, at))
-    owners_are_members(store, ws, by_family)
+    guard(by_family)
     for name, rows in by_family.items():
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)

@@ -2234,9 +2234,10 @@ counts, for M2's slice** (none turns a refusal into a pass): a workspace's row s
 with the workspace in its sort key (voc-workspaces' memberships and routes, `AUDIT#WS#{ws}`, a tombstone `{ws}#…`, a
 `PROJECT_ID#` claim) counts with the kept family it sits in; voc-watermarks' and voc-idempotency's other rows all
 count as the deployment's; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
-not name yet; and a few short-lived rows count as moving with their partition (a chat's `RUNCANCEL#…`, the scan
-and extraction locks). A form's `FORMREPORTRATE#…` is placed since 7.345.00, with the visit and draft rows
-(`form_sessions`, ttl: the forms copy leaves them where they are).
+not name yet; and a few short-lived rows count as moving with their partition (the scan and extraction locks). A
+form's `FORMREPORTRATE#…` is placed since 7.345.00, with the visit and draft rows (`form_sessions`, ttl: the forms
+copy leaves them where they are), and a chat's `RUNCANCEL#…` since 7.376.00 (`conversation_markers`, ttl: the
+conversations copy leaves them).
 
 **The voice sessions (placed in 7.343.00, kept).** A session's row, `VOICE#{session}` / `SESSION` in voc-projects,
 is the relay's partition by IAM and stays where it is. Its pointer, `PROJECT#{id}` / `VOICE#{session}` in its
@@ -2616,24 +2617,35 @@ link's id.
     deployment's admins change after the step ran makes default's copy stale until a rerun stops on it
     (`design_tools_differs`) or M3's verify compares the digest.
   - **The memory (#3, 7.368.00):** `migrate_copy.py memory` copies voc-memory's family `memory`: the company's and
-    each person's memories, their events, the list cursors and the imports' records. `pk` and `gsi1pk` (a memory's
+    each person's memories, their events, the memory scanner's extraction cursors (`MEMCURSOR` / `SESSION#{id}`) and
+    the imports' records. `pk` and `gsi1pk` (a memory's
     status partition, `WS#{d}#MEMSTATUS#…`) move under default's prefix, and any other `gsi1pk` refuses
     (`unknown_status_index`), as do a company memory outside a company status partition of a known status and an event,
     cursor or import row in any status partition. A personal memory without a personal status partition of a known
-    status, the one place default's hard delete finds it, refuses (`unlisted_partition`), as does a memory in any other
-    `MEM#` partition. An import's original page
+    status, the one place default's hard delete finds it, refuses (`unlisted_partition`), as does one without its rank
+    key (`gsi1sk`: no index row) or with no sub (both 7.376.00), and a memory in any other `MEM#` partition. An import's
+    original page
     (`memory-imports/{id}.json`, named by its id) is an object, for a later slice's S3 prefix copy. Memory retention
     archives (never deletes) and sweeps only active workspaces: an archive in the deployment after the copy reads as
-    `changed`, for M3's delta. A follow-up before M3: default's hard delete is to list its `MEMEVT#` partitions
-    directly, so an event whose memory is missing (only a failed write leaves one) is still found.
-  - **The conversations (#4, 7.369.00):** `migrate_copy.py conversations` copies each person's `USER#{sub}` rows
-    (`CONV#{id}`, `RUNCANCEL#{id}`) to `WS#{d}#USER#{sub}`. Only `pk` moves: `gsi1-by-kind-updated-at` is keyed by
-    `kind` and `updated_at`, and both stay as they are. The `AUDIT#` rows stay the deployment's.
+    `changed`, for M3's delta. An event whose memory the deployment does not hold (only a failed write leaves one)
+    refuses the step (`orphan_event`, 7.376.00): default's hard delete finds a memory's events from the memory, and
+    listing `MEMEVT#` there would be a whole-table read. The step reads the deployment's memory ids when a page first
+    holds an event, under a cap of their own (`MEMORY_IDS_MAX_PAGES`, else it refuses `memory_ids_cap`; a chunked
+    `--apply` still reads them whole), and once more on a miss before it refuses, since the deployment keeps writing
+    while M2 walks. That first read runs under the page's migration lock, so an erasure waiting for it waits that
+    long, once per run. A memory whose `memory_id` is not its sort key's id refuses (`memory_id_mismatch`): the delete
+    finds its events by `memory_id`, the check by the sort key. An orphan that persists over
+    a rerun is real, and removing it is the owner's call.
+  - **The conversations (#4, 7.369.00):** `migrate_copy.py conversations` copies each person's conversations
+    (`USER#{sub}` / `CONV#{id}`) to `WS#{d}#USER#{sub}`. A stopped run's marker (`RUNCANCEL#{id}`, a day's `ttl`) is a
+    short-lived row, the family `conversation_markers`, never copied (7.376.00). Only `pk` moves:
+    `gsi1-by-kind-updated-at` is keyed by `kind` and `updated_at`, and both stay as they are. The `AUDIT#` rows stay
+    the deployment's.
     - Each owner is listed first in `WS#{d}#CONVERSANTS` / `{sub}` (`conversant_key`, with `first_at` the copy's
       time), the list default's export and hard delete read.
     - The step refuses an owner who is not default's member (`owner_not_member`: their `MEMBER#` row, read before the
-      page's writes, in the dry run too). That covers an account the pool no longer lists, which M1's count cannot
-      see, and a run before `members`.
+      page's writes, in the dry run too; the step's `page_guard`). That covers an account the pool no longer lists,
+      which M1's count cannot see, and a run before `members`.
     - It also refuses a `USER#` with no sub (`unlisted_partition`).
     - Default is `migrating`, so the memory scanner and the adoption rollup, which read active workspaces only, leave
       the copies alone until the switch. The memory copy (#3, its own landing) carries the extraction cursors.

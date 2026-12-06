@@ -1,12 +1,13 @@
 """``scripts/workspaces/migrate_copy.py memory``: 3h-M2 #3, voc-memory's company and personal memories, their events,
-the list cursors and the imports' records copied into default (docs/multi-workspace.md, the row families' "Memory"),
+the memory scanner's extraction cursors (``MEMCURSOR`` / ``SESSION#{id}``) and the imports' records copied into default (docs/multi-workspace.md, the row families' "Memory"),
 against moto (DynamoDB and KMS).
 
 Each row moves under default's prefix, ``pk`` and ``gsi1pk`` (a memory's status partition,
 shared/memory_store.py ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and
 list in default's own index partitions; its rank key (``gsi1sk``), its embedding and every other field are as they
 are. A ``gsi1pk`` naming anything but a status partition of the memory's own scope and a known status is refused,
-and so is a personal memory without one (default's hard delete finds a person's memory only there). An import's
+and so is a personal memory without one, or without its rank key, or with no sub (default's hard delete finds a
+person's memory only there), and an event whose memory the deployment does not hold. An import's
 original page is an object (``memory-imports/{id}.json``), which a later slice's S3 prefix copy will move, not this
 step. The script is loaded by path."""
 from __future__ import annotations
@@ -110,7 +111,8 @@ def test_a_company_memory_without_a_status_partition_is_copied(script, deploymen
 
 
 def test_another_workspaces_memory_is_never_copied(script, deployment):
-    _run(script, deployment.store)
+    report = _run(script, deployment.store)
+    assert (report['status'], report['families']['memory']['read']) == ('ready', len(ROWS))
     assert not any(sk == 'MEM#mem_9' for _pk, sk in _defaults(deployment))
     assert (OTHER['pk'], OTHER['sk']) in rows_by_key(_memory(deployment))
 
@@ -151,6 +153,118 @@ def test_a_row_that_is_not_a_memory_in_a_status_partition_refuses_the_step(scrip
     """Only a memory lists in a status partition: an event, a cursor or an import there would show in default's lists."""
     row = {'pk': pk, 'sk': 'zz', 'gsi1pk': 'MEMSTATUS#company#active', 'gsi1sk': 'x'}
     _assert_refused(script, deployment, row, 'unknown_status_index')
+
+
+@pytest.mark.parametrize('row', [
+    {'pk': 'MEM#user#sub-bo', 'sk': 'MEM#mem_10', 'gsi1pk': 'MEMSTATUS#personal#active'},  # no rank key
+    {'pk': 'MEM#user#', 'sk': 'MEM#mem_11', 'gsi1pk': 'MEMSTATUS#personal#active', 'gsi1sk': 'x'},  # no sub
+], ids=['no-rank-key', 'no-sub'])
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_personal_memory_with_no_index_row_or_no_owner_refuses_the_step(script, deployment, apply, row):
+    """The status index holds a row only with both its keys, and a personal partition names its owner: either
+    missing, default's hard delete would never find the copy."""
+    _assert_refused(script, deployment, row, 'unlisted_partition', apply=apply)
+
+
+@pytest.mark.parametrize('apply', [True, False])
+def test_an_event_whose_memory_the_deployment_does_not_hold_refuses_the_step(script, deployment, apply):
+    """Default's hard delete finds a memory's events from the memory (shared/memory_partitions.py): an event whose
+    memory is gone (a failed write's) would be a copy it never deletes, its actor a person's pseudonym."""
+    _assert_refused(script, deployment, {'pk': 'MEMEVT#mem_gone', 'sk': 'x#1', 'action': 'created'}, 'orphan_event',
+                    apply=apply)
+
+
+def test_an_event_of_a_personal_memory_is_copied(script, deployment):
+    _memory(deployment).put_item(Item={'pk': 'MEMEVT#mem_2', 'sk': 'x#2', 'action': 'created'})
+    report = _run(script, deployment.store)
+    assert (report['status'], report['families']['memory']['copied']) == ('ready', len(ROWS) + 1)
+
+
+def _counting_scans(store) -> tuple[Any, list[str]]:
+    """``store`` with its ``scan_page`` recording each table it reads, in order."""
+    from dataclasses import replace
+
+    scans: list[str] = []
+    real = store.scan_page
+
+    def scan_page(table: str, cursor: Any) -> Any:
+        scans.append(table)
+        return real(table, cursor)
+
+    return replace(store, scan_page=scan_page), scans
+
+
+def test_the_memory_ids_are_read_once_per_run_beside_the_walk(script, deployment):
+    """One read of the memory ids for the run (the walk's events all found in it), beside the walk's own pages."""
+    store, scans = _counting_scans(deployment.store)
+    assert _run(script, store)['status'] == 'ready'
+    assert scans == [TABLE, TABLE]  # the walk's one page, then the ids for the first page holding an event
+
+
+@pytest.mark.parametrize('row', [
+    {'pk': 'MEM#company', 'sk': 'MEM#mem_20', 'gsi1pk': 'MEMSTATUS#company#active', 'gsi1sk': 'x'},  # none
+    {'pk': 'MEM#company', 'sk': 'MEM#mem_21', 'memory_id': 'mem_99', 'gsi1pk': 'MEMSTATUS#company#active',
+     'gsi1sk': 'x'},
+], ids=['no-memory-id', 'another-memory-id'])
+def test_a_memory_whose_id_is_not_its_sort_keys_refuses_the_step(script, deployment, row):
+    """Default's hard delete finds a memory's events by its ``memory_id`` (jobs/workspace_delete/sweeps.py), the
+    orphan check by its sort key: they must agree, or its events would be copies the delete never finds."""
+    _assert_refused(script, deployment, row, 'memory_id_mismatch')
+
+
+def test_the_memory_ids_are_not_bound_by_the_walks_page_limit(script, deployment):
+    """A chunked ``--apply`` (``--max-pages`` 1, a page at a time) still reads the ids whole: their read has its own
+    cap, so a step resumed page by page never refuses for it."""
+    from dataclasses import replace
+
+    from shared.test.migrate_scripts import READY_DRY_RUN
+
+    rows = sorted(rows_by_key(_memory(deployment)).values(), key=lambda row: (row['pk'], row['sk']))
+
+    def one_row_pages(_table: str, cursor: Any) -> Any:
+        """The deployment's voc-memory as it was before the copy, a row a page, so the ids' read takes several."""
+        start = int((cursor or {}).get('at', 0))
+        return rows[start:start + 1], ({'at': start + 1} if start + 1 < len(rows) else None)
+
+    store = replace(deployment.store, scan_page=one_row_pages)
+    outcomes: list[str] = []
+    for _run_number in range(len(ROWS) + 2):  # a page per run, as an operator chunking the step
+        report = script.STEP_RUNS['memory'](store, lambda: READY_DRY_RUN, apply=True, holder=HOLDER,
+                                            now=script.m1.utc_now, max_pages=1)
+        assert report['status'] == 'ready', report.get('reason')
+        outcomes.append(report['outcome'])
+        if outcomes[-1] == 'copied':
+            break
+    assert outcomes[-1] == 'copied'
+    assert set(outcomes[:-1]) <= {'more_pages'}
+
+
+def test_a_memory_ids_read_past_its_own_cap_refuses_the_step(script, deployment, monkeypatch):
+    """Past its cap the ids read is never a part: the step refuses, named."""
+    monkeypatch.setattr(script, 'MEMORY_IDS_MAX_PAGES', 0)
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'memory_ids_cap', 'memory')
+
+
+def test_a_finished_step_reruns_without_reading_the_ids(script, deployment):
+    _run(script, deployment.store)
+    store, scans = _counting_scans(deployment.store)
+    assert _run(script, store)['outcome'] == 'copied'
+    assert scans == []
+
+
+def test_a_memory_written_after_the_ids_were_read_is_found_by_a_second_read(script, deployment):
+    """The deployment keeps writing while M2 walks: an event whose memory is newer than the first read is held to a
+    second read, once, before the step refuses it as an orphan."""
+    store, scans = _counting_scans(deployment.store)
+    guard = script.page_guard(store, 'memory', deployment.ws)
+    guard({'memory': [{'pk': 'MEMEVT#mem_1', 'sk': 'x'}]})  # the first read: mem_1 is there
+    _memory(deployment).put_item(Item={'pk': 'MEM#company', 'sk': 'MEM#mem_new', 'gsi1pk': 'MEMSTATUS#company#active',
+                                      'gsi1sk': 'x'})
+    guard({'memory': [{'pk': 'MEMEVT#mem_new', 'sk': 'x'}]})  # not refused: the second read finds it
+    assert scans == [TABLE, TABLE]
+    with pytest.raises(script.copier.ItemRefused):
+        guard({'memory': [{'pk': 'MEMEVT#mem_gone', 'sk': 'x'}]})
 
 
 def test_a_rerun_writes_nothing(script, deployment):

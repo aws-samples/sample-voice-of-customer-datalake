@@ -18,6 +18,72 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.376.00] - 2026-12-06
+
+3h-M2's memory and conversations copies (7.368.00, 7.369.00): the follow-ups train 9's carry deferred. No behaviour
+change in the product: only the operator's migration script changes, and nothing deployed changes.
+
+### Changed
+
+- **Memory** (`scripts/workspaces/migrate_copy.py` `memory_item`, `EventMemories`):
+  - A personal memory with a status partition but no rank key (`gsi1sk`) refuses the step (`unlisted_partition`):
+    the status index holds no row for it, so default's hard delete would never find the copy.
+  - `MEM#user#` with no sub refuses the same way, as the objectives' rule does.
+  - **An event whose memory the deployment does not hold refuses the step** (`orphan_event`). Default's hard delete
+    finds a memory's events from the memory (shared/memory_partitions.py), so such a copy, its `actor` a person's
+    pseudonym, would be one it never deletes.
+    - Orphans come only from failed writes. An orphan that persists over a rerun is real, and removing it is the
+      owner's call.
+    - The step reads the deployment's memory ids (`EventMemories`, `memory_ids`) only when a page first holds an
+      event, so a finished step's rerun reads nothing. The read has its own cap (`MEMORY_IDS_MAX_PAGES`; past it
+      `memory_ids_cap`), so a chunked `--apply` still reads them whole. On a miss they are read once more before the
+      step refuses, since the deployment keeps writing while M2 walks.
+    - Listing `MEMEVT#` in the workspace delete instead would be a whole-table read.
+  - A memory whose `memory_id` is not its sort key's id refuses the step (`memory_id_mismatch`): default's hard
+    delete finds its events by `memory_id` (jobs/workspace_delete/sweeps.py), the orphan check by its sort key, and
+    shared/memory_store.py writes both from one id.
+  - The key names come from shared/memory_store.py (`COMPANY_PK`, `PERSONAL_PK_PREFIX`, `MEMORY_SK_PREFIX`,
+    `EVENT_PK_PREFIX`), with no second spelling.
+  - The `MEMCURSOR` rows are named for what they are: the memory scanner's extraction cursors (`SESSION#{id}`), not
+    list cursors.
+- **Conversations:** a stopped run's marker (`USER#{sub}` / `RUNCANCEL#{id}`, a day's `ttl`) is a ttl form of its own
+  (`scripts/workspaces/migration_families.py`, the family `conversation_markers`), never copied. An owner with only a
+  marker is neither listed nor checked against default's members.
+- **One page guard per step** (`page_guard`): the conversations' members check and the memory's orphan check are
+  each step's whole-page rule. Each is built once per run and runs after the families' transforms and before any
+  write, in the dry run and with `--apply` alike.
+- The module docstring names the memory and conversations steps.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_memory.py`:
+  - a personal memory with no rank key, or with no sub, refused, applied and in the dry run;
+  - an orphan event refused, applied and in the dry run;
+  - a personal memory's event copied;
+  - the ids read once per run beside the walk, not bound by a chunked `--max-pages`, refusing past their own cap,
+    not read on a finished step's rerun, and read again for a memory written during the walk; the chunked run held
+    to one-row pages;
+  - a memory with no `memory_id`, or another one, refused;
+  - another workspace's memory now also asserts the step's status and its count.
+  - Each new rule was red before its code.
+- `lambda/shared/test/test_migrate_copy_conversations.py`:
+  - the markers never copied;
+  - a marker-only owner neither listed nor checked;
+  - the "already" path stopping on a different conversation at default's key (`family_differs`), the item there kept;
+  - the no-op `_without_checkpoints` helper gone, since the checkpoints are voc-workspaces' rows;
+  - the counts now 2 conversation rows, not 3.
+  - The marker cases were red before the ttl form.
+
+### Tenet check
+
+- **D5:** advanced. No memory or event copy is one default's hard delete cannot find, and a person's short-lived
+  marker no longer gets a second copy.
+- **D1:** nothing is deleted; M2 copies.
+- **Tenet 7:** the memory step adds one bounded read of voc-memory per run (two on a miss), by an operator before the
+  switch. The first runs under the page's migration lock, so an erasure waiting for the lock waits for it, once.
+- **What it is not:** no change to a route, a Lambda or a stored row of the running deployment. `_conversants_listing`'s
+  `first_at` and the step list's other steps are untouched (their review's words are asked for).
+
 ## [7.375.01] - 2026-12-06
 
 Tests only: 7.373.00 to 7.375.00's tests copied four blocks the repository's duplication check (jscpd, threshold 0)
