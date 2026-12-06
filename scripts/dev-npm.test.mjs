@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { npmSpawn } from './dev-npm.mjs'
+import { npmSpawn, treeStop } from './dev-npm.mjs'
 
 const NODE = '/opt/node/bin/node'
 const NPM_CLI = '/opt/node/lib/node_modules/npm/bin/npm-cli.js'
@@ -101,5 +101,19 @@ describe('npmSpawn', () => {
       assert.notStrictEqual(result.args, args)
       assert.deepEqual(args, ['run', 'dev', '--', '--host'])
     }
+  })
+})
+
+describe('treeStop', () => {
+  it('ends the whole tree with taskkill /T /F on Windows, where kill() would leave the grandchild running', () => {
+    assert.deepEqual(treeStop({ platform: 'win32', pid: 4242 }), { command: 'taskkill', args: ['/pid', '4242', '/T', '/F'] })
+  })
+
+  it('leaves it to child.kill elsewhere, where npm forwards the signal to the script it runs', () => {
+    for (const platform of ['linux', 'darwin']) assert.equal(treeStop({ platform, pid: 4242 }), null, platform)
+  })
+
+  it('names no process when the child never got a pid (it failed to start)', () => {
+    for (const pid of [undefined, 0, -1, 1.5]) assert.equal(treeStop({ platform: 'win32', pid }), null, String(pid))
   })
 })

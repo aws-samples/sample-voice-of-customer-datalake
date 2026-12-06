@@ -40,3 +40,17 @@ export function npmSpawn({ platform, env, execPath, args }) {
   }
   return { command: 'npm', args: [...args], options: { shell: false } }
 }
+
+/**
+ * How to stop a child and everything it started, when the other one exits on its own. Elsewhere `child.kill()` is
+ * enough: npm forwards SIGTERM to the script it runs. On Windows `kill()` ends only the direct child (npm-cli.js's
+ * node, or cmd.exe on the fallback) and the mock or Vite that npm started keeps running, so the whole tree is ended
+ * with `taskkill /T /F`. Ctrl+C needs neither: the console signals every process attached to it.
+ *
+ * @param {{ platform: string, pid: number | undefined }} input
+ * @returns {{ command: string, args: string[] } | null} the command to run, or null to use `child.kill('SIGTERM')`
+ */
+export function treeStop({ platform, pid }) {
+  if (platform !== 'win32' || !Number.isInteger(pid) || pid <= 0) return null
+  return { command: 'taskkill', args: ['/pid', String(pid), '/T', '/F'] }
+}
