@@ -1974,7 +1974,12 @@ builds them, which says so.
 1. S0's check passes (the review registries' marker complete, no live project missing from `PROJECT_IDS`): the
    copy's review links and series are found through those registries, and so is an erasure's.
 2. Every family the deployment holds rows of has its workspace form built, and the reader in the table's column
-   passes a workspace; every store of the family is in `GUARDED` or its phase's guard (S1c).
+   passes a workspace; every store of the family is in `GUARDED` or its phase's guard (S1c). **And M2 has a step that
+   copies it** (since 7.394.00): a family placed `moves` with no step yet (`migration_families.py` `STEPPED`; the MCP
+   tokens, which M3 stamps in place, apart), and objects under a prefix placed `moves` with no step yet
+   (`migration_quiet.py` `STEPPED_PREFIXES`), refuse as a blocker's do, named. Otherwise a ready dry run would leave
+   them behind. A test on M2's side holds both lists equal to the copy steps' families and the objects step's
+   prefixes, and each step's commit adds its own.
 3. The release in place has S3 to S10 threaded (`NOT_YET` empty) and S12a's code, so that once the mark is set no
    request has a deployment branch to fall back to. M1 judges from the checkout it runs from, the release's:
    `not_yet_empty`, and `s12a` (`S12A_PIECES`), S12a's built parts: the projects' switch (`resolve_switch`, on for

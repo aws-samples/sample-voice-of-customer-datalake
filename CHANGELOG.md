@@ -18,6 +18,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.394.00] - 2026-12-06
+
+M1's precondition 2 refuses a family M2 has no step for (voc-mp-e's finding 1, a trust gap, D5). This is the
+operator's dry run only.
+
+### Fixed
+
+- **M1 no longer says ready while a family it places `moves` has no M2 step to copy it.**
+  - Before, precondition 2 (`migrate_default.py` `family_checks`) refused only `blocker` rows, though its own message
+    and `migration_families.py`'s definition of `blocker` say "no workspace form yet, or no M2 step for it".
+  - Seven families were placed `moves` with no step: `projects`, `docshares`, `library`, `agents`, `radar`, `board`,
+    and the MCP tokens, which M3 stamps in place by design and are not a copy. Six S3 prefixes were in the same
+    position: `avatars/`, `library/`, `memory-imports/`, `prototypes/`, `projects/` and the import bucket's
+    `processed/`.
+  - A ready dry run would have let a copy leave all of them behind.
+  - Nothing was lost: M3 isn't built, and M1 refuses today for other reasons.
+- **The rule now:**
+  - **Families:** a family placed `moves` with rows in a table no step copies it from (`migration_families.py`
+    `STEPPED`, by table and family; `MOVED_IN_PLACE` for the MCP tokens) refuses precondition 2 as a blocker's rows do,
+    named in the same line. It goes by table because a family may move in two: `projects` moves in voc-projects and in
+    voc-participants' links, and a step walks one table.
+  - **Prefixes:** objects under a prefix placed `moves` that no step copies (`migration_quiet.py`
+    `STEPPED_PREFIXES`: the objects step's `raw/` and `silver/`) refuse `s3_prefixes`. An empty prefix still passes.
+- **Kept in step by M2's tests:** M1 can't import M2's table (migrate_copy.py imports migrate_default.py), so
+  test_migrate_copy_script.py holds `STEPPED` equal to every `COPY_STEPS` family, and `STEPPED_PREFIXES` equal to
+  the objects step's prefixes, both ways.
+  - A family placed `moves` without its step, or a step M1 still refuses, fails by name.
+  - Each step's commit adds its family or prefix to both lists. voc-mp-c's P1 to P5 add `projects`, `docshares` and
+    `library`; company_personas will add its own.
+- The `s3_prefixes` refusal now reads "objects of a family with no workspace form or no M2 step yet", as the rows'
+  check does.
+- **The report names what waits:** a family or prefix placed `moves` with no step yet carries `awaiting_step: true` in
+  the report's `families` and `prefixes`, beside its kind.
+- **Until those steps land, M1 refuses on every deployment holding projects, agents, Radar or board rows, or such
+  objects.** So does every M2 step, since each runs M1 first (`_own_default_ready`). That is the intended stop.
+
+### Tests
+
+- test_migrate_default_script.py:
+  - a family that moves with no step refuses, named (nine cases: settings passes, the MCP tokens pass, the seven
+    others refuse, voc-participants' project links among them);
+  - a family stepped in one table still waits in another;
+  - the report names a family and a prefix waiting for their step;
+  - both lists name only families placed `moves` (by table), and never both lists;
+  - the ready fixture's row is a stepped family's;
+  - the run-alone case now names `agents` too.
+- test_migration_quiet_script.py:
+  - a prefix that moves with no step refuses, named, and an empty one passes (eight cases);
+  - `STEPPED_PREFIXES` are all placed `moves`;
+  - the import bucket's `processed/` refuses until its step lands.
+- test_migrate_copy_script.py: both lists equal M2's steps, the families by table.
+- Red first: the seven refusing cases (six families) and the six prefixes pass on 0bbf9c489's code.
+
 ## [7.393.00] - 2026-12-06
 
 Tooling only: **the roadmap gate counts the ingestion plugins as product code** (voc-eval's 14:28 recommendation, the

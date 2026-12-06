@@ -635,7 +635,10 @@ def prefixes_check(read: Callable[[int], Mapping[str, quiet.PrefixCount]], max_p
 def prefixes_block(counts: Mapping[str, quiet.PrefixCount] | None) -> dict[str, Any]:
     """The report's per-prefix counts (each prefix by its name or as hidden; counts only, never an object's key)."""
     return {name: {'kind': entry.kind, 'current': entry.current, 'noncurrent': entry.noncurrent,
-                   'delete_markers': entry.markers} for name, entry in sorted((counts or {}).items())}
+                   'delete_markers': entry.markers,
+                   # moves, but no M2 step copies it yet: refused with the blockers' objects (s3_prefixes)
+                   **({'awaiting_step': True} if quiet.awaiting_step(name, entry.kind) else {})}
+            for name, entry in sorted((counts or {}).items())}
 
 
 def _not_read(bound: Exception) -> str:
@@ -734,11 +737,14 @@ def family_counts(rows: Callable[[int], Iterable[families.Row]], max_pages: int
 
 def family_checks(counts: Mapping[str, families.FamilyCount] | None, why: str) -> list[Check]:
     """Every deployment row placed in a family (M1 names and refuses one no family claims: its form, never its key),
-    and no row of a family with no workspace form yet (precondition 2: M2 refuses while one holds rows)."""
+    and no row of a family with no workspace form yet or no M2 step to copy it (precondition 2: M2 refuses while one
+    holds rows; families.py ``awaiting_step``)."""
     if counts is None:
         return [Check(0, 'families_placed', False, why), Check(2, 'families_have_workspace_forms', False, why)]
     unplaced = {name: entry for name, entry in sorted(counts.items()) if entry.kind == families.UNPLACED}
-    blocked = {name: entry for name, entry in sorted(counts.items()) if entry.kind == families.BLOCKER}
+    # A family M1 places ``moves`` but no M2 step copies yet is refused as a blocker is (families.py ``awaiting_step``)
+    blocked = {name: entry for name, entry in sorted(counts.items())
+               if entry.kind == families.BLOCKER or families.awaiting_step(name, entry.kind, entry.tables)}
     placed = ('every row placed' if not unplaced else 'forms no family claims: ' + ', '.join(
         f"{name.split(':', 2)[1]} {name.split(':', 2)[2]} ({entry.rows} rows)" for name, entry in unplaced.items()))
     forms = ('none' if not blocked else 'rows of families with no workspace form or no M2 step yet: ' + ', '.join(
@@ -750,7 +756,9 @@ def family_checks(counts: Mapping[str, families.FamilyCount] | None, why: str) -
 def families_block(counts: Mapping[str, families.FamilyCount] | None) -> dict[str, Any]:
     """The report's per-family counts: each family's kind, rows, rows that may hold a person's data, and by table."""
     return {name: {'kind': entry.kind, 'rows': entry.rows, 'personal': entry.personal,
-                   'tables': dict(sorted(entry.tables.items()))}
+                   'tables': dict(sorted(entry.tables.items())),
+                   # moves, but no M2 step copies it yet: refused with the blockers (precondition 2)
+                   **({'awaiting_step': True} if families.awaiting_step(name, entry.kind, entry.tables) else {})}
             for name, entry in sorted((counts or {}).items())}
 
 

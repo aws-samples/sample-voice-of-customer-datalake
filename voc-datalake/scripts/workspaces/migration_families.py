@@ -242,6 +242,28 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-engineering', BLOCKER, 'engineering_agents', 'WS#default#', 'CONNECTIONS#default',
             'CONNECTIONS#default#', 'SETTINGS#engineering', 'AUDIT#', personal=True),
 )
+#: The families an M2 step copies, each with the table its step walks (scripts/workspaces/migrate_copy.py
+#: ``COPY_STEPS``): by table, since a family may move in two (``projects``: voc-projects and voc-participants' links),
+#: and a step walks one. M1 cannot read that table (migrate_copy.py imports migrate_default.py), so a test on M2's
+#: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
+_AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
+                       'feedback_forms', 'prototype_pins', 'user_contexts')
+STEPPED: Final = frozenset({
+    *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
+    ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
+    ('voc-feedback', 'feedback')})
+#: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
+#: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
+MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
+
+
+def awaiting_step(family: str, kind: str, tables: Iterable[str]) -> bool:
+    """Whether a family placed ``moves`` holds rows in a table no M2 step copies it from yet (``STEPPED``;
+    ``MOVED_IN_PLACE`` apart): precondition 2 refuses them as it does a blocker's, since ``blocker`` means no workspace
+    form yet or no M2 step for it, and a copy run now would leave them behind."""
+    return kind == MOVES and family not in MOVED_IN_PLACE and any((table, family) not in STEPPED for table in tables)
+
+
 #: A table whose every row not claimed above is this family (any key form).
 FALLBACK: Final[Mapping[str, Form]] = {
     'voc-watermarks': Form('voc-watermarks', '', 'watermarks', MOVES),

@@ -571,8 +571,9 @@ def test_the_import_buckets_source_folders_are_kept_together_and_processed_moves
     counts = quiet.bucket_counts(bucket, 'import', quiet.IMPORT_PREFIXES, quiet.KEPT, 10)
     assert {name: (entry.kind, entry.current) for name, entry in counts.items()} == {
         'processed/': ('moves', 1), 'source folders': ('kept', 2)}
-    assert quiet.prefixes_verdict(counts) == (True, ('1 current objects to copy; noncurrent versions counted, '
-                                                     'never copied'))
+    # ``processed/`` moves, but no M2 step copies it yet (``STEPPED_PREFIXES``): refused, named, until its step lands
+    assert quiet.prefixes_verdict(counts) == (
+        False, ('objects of a family with no workspace form or no M2 step yet: processed/ (1 versions)'))
 
 
 @pytest.mark.parametrize(('logical', 'shown'), [('RetentionSchedule1A2B3C4D', 'RetentionSchedule'),
@@ -647,8 +648,25 @@ def test_the_executions_past_their_cap_refuse(quiet):
 
 def test_an_object_of_a_blocker_refuses_and_an_empty_one_does_not(quiet):
     assert quiet.prefixes_verdict({'engineering/': quiet.PrefixCount('blocker', current=2)}) == (
-        False, 'objects of a family with no workspace form yet: engineering/ (2 versions)')
+        False, 'objects of a family with no workspace form or no M2 step yet: engineering/ (2 versions)')
     assert quiet.prefixes_verdict({'engineering/': quiet.PrefixCount('blocker')})[0] is True
+
+
+@pytest.mark.parametrize(('prefix', 'passed'), [
+    ('raw/', True), ('silver/', True),  # the objects step's
+    ('avatars/', False), ('library/', False), ('memory-imports/', False), ('prototypes/', False),
+    ('projects/', False), ('import:processed/', False),
+])
+def test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named(quiet, prefix, passed):
+    """voc-mp-e's finding 1 (D5): objects under a prefix placed ``moves`` that no M2 step copies refuse, named, as a
+    blocker's do; an empty one does not."""
+    verdict = quiet.prefixes_verdict({prefix: quiet.PrefixCount('moves', current=1)})
+    assert (verdict[0], prefix in verdict[1]) == (passed, not passed)
+    assert quiet.prefixes_verdict({prefix: quiet.PrefixCount('moves')})[0] is True
+
+
+def test_every_stepped_prefix_is_one_m1_places_moves(quiet):
+    assert {p for p, kind in quiet.RAW_PREFIXES.items() if kind == quiet.MOVES} >= quiet.STEPPED_PREFIXES
 
 
 def test_the_listings_page_on_both_markers_and_the_top_level_has_its_cap(quiet):

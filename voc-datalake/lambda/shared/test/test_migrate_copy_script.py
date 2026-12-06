@@ -91,6 +91,20 @@ def _step(script, fake: FakeStore, dry_run: Mapping[str, Any] = READY, *, apply:
 MIGRATING_OURS = {'status': 'migrating', 'created_by': MIGRATION_ACTOR}
 
 
+# ── M1's lists of what M2 copies (voc-mp-e's finding 1, D5) ──────────────────
+
+def test_m1s_stepped_families_are_exactly_the_copy_steps_families(script):
+    """M1 cannot import M2 (a cycle), so it keeps the families M2 copies as a list (migration_families.py
+    ``STEPPED``, by table): held here to every table and family of ``COPY_STEPS``, both ways. A family placed ``moves`` without a step, or a
+    step whose family M1 still refuses, fails by name, and each step's commit adds its family to both."""
+    stepped = {(table, family) for table, families in script.COPY_STEPS.values() for family in families}
+    assert stepped == script.m1.families.STEPPED
+
+
+def test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes(script):
+    assert set(script.objects.COPY_PREFIXES.values()) == script.m1.quiet.STEPPED_PREFIXES
+
+
 # ── The decision ─────────────────────────────────────────────────────────────
 
 def test_an_applied_step_creates_default_under_the_lock_and_releases_it(script):

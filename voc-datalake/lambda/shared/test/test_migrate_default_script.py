@@ -78,7 +78,8 @@ def _readers(script, **override: Any):
         'claims': lambda _page, _pages: (0, []),
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
-        'family_rows': lambda _pages: [script.families.Row('voc-projects', 'PROJECT_IDS', 'REGISTRY')],
+        # a row of a family an M2 step copies (``families.STEPPED``): one with no step yet refuses precondition 2
+        'family_rows': lambda _pages: [script.families.Row('voc-aggregates', 'SETTINGS#brand', 'config')],
         'work': lambda _pages, kinds: dict.fromkeys(kinds, 0),
         'schedules': lambda _pages: [script.quiet.Schedule('RetentionSchedule', False)],
         'prefixes': lambda _pages: {'raw/': script.quiet.PrefixCount('moves', current=1)},
@@ -2053,7 +2054,56 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     forms = script.family_checks(counts, '')[1]
     assert not forms.passed
     assert forms.detail == ("rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may "
-                            "hold a person's data)")
+                            "hold a person's data), agents (1 rows, 1 may hold a person's data)")
+
+
+@pytest.mark.parametrize(('row', 'passed'), [
+    (('voc-aggregates', 'SETTINGS#brand', 'config'), True),  # settings: its step copies it
+    (('voc-projects', 'PROJECT#proj_1', 'META'), False),  # projects: moves, no step yet
+    (('voc-projects', 'DOCSHARE#share_1', 'META'), False),  # docshares
+    (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
+    (('voc-radar', 'RADARSCAN', 'x'), False),  # radar
+    (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
+    (('voc-projects', 'LIBRARY', 'ITEM#i1'), False),  # library
+    (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), False),  # projects' links: another table, its own step
+    (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
+])
+def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(script, row, passed):
+    """voc-mp-e's finding 1 (D5): M1 never says ready while a family it places ``moves`` has no step to copy it, or
+    the copy would leave its rows behind; the refusal names the family as a blocker's is."""
+    counts = script.families.count(_rows(script, row))
+    forms = script.family_checks(counts, '')[1]
+    assert forms.passed is passed
+    family = script.families.classify(*row).family
+    assert (family in forms.detail) is not passed
+
+
+def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(script):
+    """The two lists name only families the forms place ``moves``: a typo would pass a family silently."""
+    moves = {(form.table, form.family) for form in script.families.FORMS if form.kind == 'moves'} | {
+        (form.table, form.family) for form in script.families.FALLBACK.values() if form.kind == 'moves'}
+    assert moves >= script.families.STEPPED
+    assert {family for _table, family in moves} >= script.families.MOVED_IN_PLACE
+    assert not {family for _table, family in script.families.STEPPED} & script.families.MOVED_IN_PLACE
+
+
+def test_a_family_stepped_in_one_table_still_waits_in_another(script):
+    """``projects`` moves in voc-projects and voc-participants: a step over one leaves the other's rows waiting."""
+    assert script.families.awaiting_step('projects', 'moves', ['voc-participants'])
+    assert not script.families.awaiting_step('settings', 'moves', ['voc-aggregates'])
+    assert script.families.awaiting_step('settings', 'moves', ['voc-aggregates', 'voc-projects'])
+    assert not script.families.awaiting_step('mcp_tokens', 'moves', ['voc-projects'])
+    assert not script.families.awaiting_step('anything', 'blocker', ['voc-projects'])  # a blocker refuses as one
+
+
+def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script):
+    counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
+                                         ('voc-aggregates', 'SETTINGS#brand', 'config')))
+    shown = script.families_block(counts)
+    assert (shown['agents'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
+    prefixes = script.prefixes_block({'avatars/': script.quiet.PrefixCount('moves', current=1),
+                                      'raw/': script.quiet.PrefixCount('moves', current=1)})
+    assert (prefixes['avatars/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
 
 
 @pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [
