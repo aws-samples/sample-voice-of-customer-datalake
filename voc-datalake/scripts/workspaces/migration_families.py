@@ -113,6 +113,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'circuits', 'CIRCUIT#'),
     *_forms(_AGG, MOVES, 'web_review_methods', 'WEB_REVIEWS#METHODS'),
     *_forms(_AGG, TTL, 'failures', 'FAILURES#'),
+    # A deployment-wide scheduled ingestor run's own row (plugins/_shared/base_ingestor.py, a day's ``ttl``): M1
+    # reads it, the copy leaves it.
+    *_forms(_AGG, TTL, 'scheduled_runs', 'SCHEDULED_RUN#'),
     *_forms(_AGG, TTL, 'logs', 'LOGS#'),
     *_forms(_AGG, TTL, 'product_counters', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#'),
     *_forms(_AGG, TTL, 'voice_usage', 'VOICEUSE#', 'VOICERATE#', 'VOICEDAY#'),

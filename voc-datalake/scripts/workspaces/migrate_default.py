@@ -141,9 +141,6 @@ DECLARED: Final = (
     (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
                          "agents' until 3g3-c; the agents' runs until 3g3-r; Radar's reviews have theirs since R1); "
                          "S1c's readers are guarded since 7.305.00")),
-    (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
-                                    'with an execution id), so one running cannot be seen: the ingestor records its '
-                                    'runs first')),
     (6, 'scheduled_job_runs', ('a scheduled job already running (the retention window, Radar, the memory and briefing '
                                'workers, the heartbeat, the rollups) writes no row saying so, and M3\'s skips (since '
                                '7.373.00) count a skipping schedule as quiet: each needs a reader before M3')),
@@ -1080,6 +1077,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
             'erasures': lambda: quiet.erasures_live(aggregates, pages, now()),
             'reprocess': lambda: quiet.reprocess_held(aggregates),
             'runs': lambda: quiet.runs_running(aggregates, pages),
+            'scheduled_runs': lambda: quiet.scheduled_runs_running(aggregates, pages, now()),
             'executions': lambda: quiet.executions_running(aws.client('stepfunctions'), resources, pages, prefix),
             'import_files': lambda: quiet.import_files_waiting(aws.client('s3'), buckets['import'], aggregates, pages,
                                                                now())}

@@ -21,6 +21,7 @@ Two paths (docs/multi-workspace.md, phase 2 "ingestion"; ``run_in_workspace``):
 """
 
 import os
+import secrets
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Generator, Mapping
@@ -96,6 +97,13 @@ _status_check: WorkspaceStatusCheck | None = None
 BRAND_NAME = os.environ.get("BRAND_NAME", "")
 SOURCE_PLATFORM = os.environ.get("SOURCE_PLATFORM", "")
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
+
+# A deployment-wide scheduled run's own row (3h-M1 item 5): ``SCHEDULED_RUN#{plugin}`` / ``{started_at}#{run id}`` in
+# voc-aggregates, ``running`` from before its fetch to its end, so the migration's dry run sees one under way
+# (scripts/workspaces/migration_quiet.py ``scheduled_runs_running``). Not a ``SOURCE_RUN#`` row: that one is a manual run's, the
+# one the Scrapers page and ``run_source`` read. Kept a day (``ttl``); a run lasts at most Lambda's cap.
+SCHEDULED_RUN_PREFIX = "SCHEDULED_RUN#"
+SCHEDULED_RUN_TTL_SECONDS = 24 * 3600
 
 # voc-idempotency: the scheduled tick's claim, so a retried delivery fans out no second time.
 IDEMPOTENCY_TABLE = os.environ.get("IDEMPOTENCY_TABLE", "")
@@ -353,6 +361,7 @@ class BaseIngestor(ABC):
         """
         self.scope = scope
         self.execution_id = execution_id
+        self._scheduled_run_key: dict[str, str] | None = None
         if execution_id:
             clear_secret_cache()
         self.source_platform = SOURCE_PLATFORM
@@ -428,7 +437,8 @@ class BaseIngestor(ABC):
         failure constructing that resource escapes it. Under one shared ``try``
         that landed in the catch below and the audit event two lines later never
         ran — losing the ONLY signal a scheduled run leaves behind, since
-        ``_update_source_run_status`` is a no-op without an ``execution_id``. That
+        ``_update_source_run_status`` is a no-op without an ``execution_id`` (at
+        construction a scheduled run has recorded no row of its own yet). That
         is also the correlated case: the same DynamoDB trouble affects both.
 
         Ordered audit-event first as well, but the per-step guards are what carry
@@ -685,10 +695,35 @@ class BaseIngestor(ABC):
             log_label="ingestor",
         )
 
+    def _record_scheduled_run(self) -> bool:
+        """A deployment-wide scheduled run's own row, put before it fetches (``SCHEDULED_RUN_PREFIX``): True when it is
+        written or the run needs none (a manual run, a workspace's, no table), False when it could not be written."""
+        if self.execution_id or self.scope is not None or not self.aggregates_table:
+            return True
+        started = now_iso()
+        key = {'pk': f'{SCHEDULED_RUN_PREFIX}{self.source_platform}', 'sk': f'{started}#{secrets.token_hex(4)}'}
+        try:
+            self.aggregates_table.put_item(
+                {**key, 'status': 'running', 'started_at': started,
+                 'ttl': int(datetime.now(UTC).timestamp()) + SCHEDULED_RUN_TTL_SECONDS},
+                ConditionExpression='attribute_not_exists(pk)')
+        except (BotoCoreError, ClientError, TypeError) as e:
+            logger.warning(f"Scheduled run not recorded: {e}", exc_info=True)
+            return False
+        self._scheduled_run_key = key
+        return True
+
+    def _run_row_key(self) -> dict[str, str] | None:
+        """The row this run moves: a manual run's ``SOURCE_RUN#`` row, a scheduled run's own, or none."""
+        if self.execution_id:
+            return {'pk': self._source_run_pk(), 'sk': self.execution_id}
+        return self._scheduled_run_key
+
     @tracer.capture_method
     def _update_source_run_status(self, updates: dict):
-        """Update run status in DynamoDB for progress tracking."""
-        if not self.aggregates_table or not self.execution_id:
+        """Update run status in DynamoDB for progress tracking: the manual run's row, or the scheduled run's own."""
+        row_key = self._run_row_key()
+        if not self.aggregates_table or row_key is None:
             return
         try:
             expr_parts = []
@@ -700,7 +735,7 @@ class BaseIngestor(ABC):
                 expr_names[safe_key] = key
                 expr_values[f":{key}"] = value
             self.aggregates_table.update_item(
-                {'pk': self._source_run_pk(), 'sk': self.execution_id},
+                row_key,
                 UpdateExpression='SET ' + ', '.join(expr_parts),
                 ExpressionAttributeNames=expr_names,
                 ExpressionAttributeValues=expr_values,
@@ -716,9 +751,16 @@ class BaseIngestor(ABC):
             logger.warning(f"Circuit breaker open for {self.source_platform}, skipping")
             return {"status": "skipped", "reason": "circuit_breaker_open"}
 
+        # A deployment-wide scheduled run records itself first, so the migration sees it under way; one that cannot is
+        # skipped (fail-closed: the next tick runs it).
+        if not self._record_scheduled_run():
+            metrics.add_metric(name="IngestorRunNotRecorded", unit="Count", value=1)
+            self._audit("plugin.skipped", False, {"reason": "run_not_recorded"})
+            return {"status": "skipped", "reason": "run_not_recorded"}
+
         self._audit("plugin.invoked", True)
 
-        # Initialize run status tracking (a no-op without a table and an execution id)
+        # Initialize run status tracking (a no-op without a table and a manual or scheduled run's row)
         self._update_source_run_status({
             'status': 'running',
             'items_found': 0,

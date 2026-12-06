@@ -427,13 +427,19 @@ construction skips that, and `plugins/test_manual_run_guard.py` fails on it.
 `run()` does the following:
 
 1. Returns `{"status": "skipped", "reason": "circuit_breaker_open"}` when the breaker is open.
-2. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
-3. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items.
-4. Sets the `last_id` watermark to the id of the **last item yielded**. Order your items, or manage
+2. On a deployment-wide scheduled run (no execution id, no workspace), records the run first: it puts
+   `SCHEDULED_RUN#<id>` / `<started_at>#<run id>` (`running`, a day's `ttl`) in the aggregates table, so the
+   migration's dry run sees a run under way (since 7.404.00). If that put fails, the run returns
+   `{"status": "skipped", "reason": "run_not_recorded"}` with the `IngestorRunNotRecorded` metric and a
+   `plugin.skipped` audit event, fetching nothing; the next tick runs it.
+3. On a manual run, writes `status: running` to the `SOURCE_RUN#<id>` row (`WS#{ws}#SOURCE_RUN#<id>` in a workspace).
+   The steps below write the run's end to that row, or to the scheduled run's own.
+4. Iterates `fetch_new_items()`, normalizes each item and sends a batch to SQS every 100 items.
+5. Sets the `last_id` watermark to the id of the **last item yielded**. Order your items, or manage
    your own watermark keys, if "last" is not "newest" for your source.
-5. On success: clears the circuit breaker, writes `completed` with `items_found`, returns
+6. On success: clears the circuit breaker, writes `completed` with `items_found`, returns
    `{"status": "success", "items_processed": n}`.
-6. On an exception: emits `IngestionErrors`, writes `error` with the exception **type** only
+7. On an exception: emits `IngestionErrors`, writes `error` with the exception **type** only
    (the run row is visible to every signed-in user; the full message stays in the logs), records a
    circuit-breaker failure and re-raises.
 

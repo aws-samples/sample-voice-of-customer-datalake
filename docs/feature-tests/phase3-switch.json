@@ -29687,6 +29687,80 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.404.00",
+      "aliases": [
+        "7.404.0"
+      ],
+      "title": "3h-M1 item 5, scheduled_ingestor_runs: a deployment-wide scheduled ingestor run records itself, so the migration's dry run sees one under way.",
+      "source": {
+        "changelog": "7.404.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py::test_a_scheduled_run_records_itself_before_it_fetches",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9e645da9eae1b8f8f00dd217ec91abfece0443b86d2571baf1b1cea2bfebaf17",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py::test_a_scheduled_run_that_cannot_record_itself_is_skipped",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9e645da9eae1b8f8f00dd217ec91abfece0443b86d2571baf1b1cea2bfebaf17",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_scheduled_runs.py::test_a_scheduled_run_under_way_is_counted",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "84fe960f901109ddc6373064d0a53ccfadc4a446e469031bb747ce2e99f1668f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_scheduled_runs.py::test_a_running_row_older_than_the_stale_window_is_a_dead_run",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "84fe960f901109ddc6373064d0a53ccfadc4a446e469031bb747ce2e99f1668f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_ingestor_scheduled_run.py::test_a_skipped_run_leaves_an_audit_event_beside_its_metric",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fb468988ff5a02e6c389c33fdf6ded081b37474d76d2e89dc1d14560fc69f2c4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No route, page or request changes: a deployment-wide scheduled ingestor run (an EventBridge tick, never a person's request) writes one more row in voc-aggregates, and the operator's dry run (scripts/workspaces/migration_quiet.py) reads it. No flow a browser or an API caller takes reaches either; the unit layer pins both ends.",
+        "proposed_by": "voc-mp-j/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

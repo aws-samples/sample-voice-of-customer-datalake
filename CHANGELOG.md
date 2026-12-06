@@ -18,6 +18,74 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.404.00] - 2026-12-06
+
+3h-M1 item 5, `scheduled_ingestor_runs`: a deployment-wide scheduled ingestor run records itself, so the migration's
+dry run sees one under way. The ingestors' runs write one more row; no route, UI or manual run changes.
+
+### Changed
+
+- **A deployment-wide scheduled ingestor run records itself first** (plugins/_shared/base_ingestor.py
+  `_record_scheduled_run`). Before it fetches, it puts `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}` in
+  voc-aggregates (`running`, `started_at`, a day's `ttl`, put only if new). At its end it moves that row to
+  `completed` or `error` (the exception type only), through the same update a manual run's `SOURCE_RUN#` row takes
+  (`_run_row_key`).
+  - **A run that cannot record itself is skipped** (`run_not_recorded`): fail-closed, so the migration never misses a
+    run under way, and the next tick runs it. It is said where a scheduled run's other failures are: the
+    `IngestorRunNotRecorded` metric and a `plugin.skipped` audit event (`reason` `run_not_recorded`).
+  - **Written down:** an alarm on `IngestorRunNotRecorded` (site/lib's ingestor alarms) is a follow-up. A marker put
+    that keeps failing stops a plugin's deployment-wide scheduled ingestion until it succeeds again (the watermark
+    keeps every item for the next run).
+  - **Not a `SOURCE_RUN#` row.** That one is a manual run's: `run_status`'s latest run (the Scrapers page) and
+    `run_source`'s already-running check read it, and shared/connector_last_import.py relies on a scheduled import
+    writing none.
+  - A manual run (with an `execution_id`) and a workspace's scheduled run write no marker: the migration reads the
+    deployment's runs only.
+  - An app-review part that hands its apps to the next part ends its own marker as `handed_off`
+    (plugins/_shared/app_reviews_utils.py); the next part records its own. A manual run's one row carries on as before.
+  - **IAM:** none. The ingestor roles' voc-aggregates `PutItem` and `UpdateItem` have no key condition, and the row is
+    never deleted (its `ttl` removes it).
+- **M1 reads them** (scripts/workspaces/migration_quiet.py `scheduled_runs_running`, the work kind `scheduled_runs`,
+  precondition 6). It counts the deployment's `running` `SCHEDULED_RUN#` rows started within `SCHEDULED_RUN_STALE_AFTER`
+  (30 minutes, twice Lambda's cap), so a run its timeout killed ages out instead of refusing for good. A counting Scan,
+  bounded by `--max-pages`, as the other runs' reading.
+  - `scheduled_ingestor_runs` leaves M1's `DECLARED`. `scheduled_job_runs` (the retention window, Radar, the other
+    jobs) stays declared until each has a reader.
+- `SCHEDULED_RUN#` is a ttl form (scripts/workspaces/migration_families.py `scheduled_runs`), never copied.
+
+### Tests
+
+- `plugins/_shared/test/test_base_ingestor_scheduled_run.py` (new, 9 cases, each red before the code):
+  - the marker put before the fetch, only if new, with its ttl;
+  - moved to `completed`, or to `error` with the type only;
+  - a run that cannot record itself skipped and metered, nothing fetched;
+  - no marker for a manual run, a workspace's run, or a run its open breaker skips;
+  - the names held to M1's.
+- `lambda/shared/test/test_migration_scheduled_runs.py` (new, 9 cases): a run under way counted; an ended one not; a
+  stale one not (the window's edge counted); a workspace's row and a manual run's row not; the cap; the verdict.
+- `plugins/_shared/test/test_app_reviews_parts.py`: a scheduled part whose hand-off fails ends its own marker as
+  `error`.
+- `plugins/github_issues/test/github_ingestor_fixtures.py`: its table double also takes a scheduled run's own row (a
+  conditional put, its updates). With `AGGREGATES_TABLE` set, as the whole-suite run sets it, a deployment-wide run
+  there records itself, and the double refused the put's condition.
+- `test_migrate_default_script.py`: the declared-blocker test's rule names the ingestion ticks' reader, and the
+  wiring test holds `scheduled_runs: 1`. `test_app_reviews_parts.py`: a scheduled part's run leaves no `SOURCE_RUN#`
+  row, and its two parts' markers read `handed_off` then `completed`.
+
+### Tenet check
+
+- **Tenet 6, say what you know:** advanced. M1 refused on a declared gap; it now reads the deployment's scheduled
+  ingestor runs.
+- **Tenet 7:** per deployment-wide scheduled run (its schedule's rate), the writes a manual run makes to its own row:
+  a conditional put, the `running` update, one `items_found` update per 100 items, the end. And one bounded Scan in
+  the operator's dry run. No hot key: one partition per plugin, rows with a day's `ttl`.
+- **D1:** nothing deleted. **D5:** the row holds a plugin name, times, counts and the run's warnings (a web_reviews
+  run's target names and addresses), as a manual run's row does: no person's data.
+- **What it is not:** no route, UI, IAM or manual-run change. A workspace's scheduled runs write nothing new. A
+  continuation queued in Lambda's async queue is not seen; M3's freeze settles that queue. github_issues writes its
+  staged repository watermarks and revokes its tokens just after its marker reads `completed`, a sub-second window
+  M3's freeze settles too.
+
 ## [7.403.00] - 2026-12-06
 
 Tests and registrations only: an evaluator's asks on 7.397.00 (a prototype built in its workspace) and 7.398.00 (the

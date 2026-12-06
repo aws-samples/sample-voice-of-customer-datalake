@@ -79,6 +79,11 @@ class FakeRunRow:
         row.update(write)
         self.writes.append(write)
 
+    def put_item(self, *, Item, ConditionExpression):
+        """A scheduled run's own row (base_ingestor.py ``SCHEDULED_RUN_PREFIX``), put only if new."""
+        assert ConditionExpression == "attribute_not_exists(pk)"
+        self.rows[(Item["pk"], Item["sk"])] = dict(Item)
+
 
 class FakeLambdaRuntime:
     """The pieces of Lambda a chain needs: a per-invocation clock and the async queue."""
@@ -310,7 +315,11 @@ class TestDeploymentWideParts:
             _Ingestor.run_for_event(event, runtime.context())
         assert runtime.collected == [*TEN_APPS[:7], "App8", "App9"]
         assert not any(source.startswith("WS#") for source in watermarks.values)
-        assert run_row.writes == []
+        # No manual run's row; each part records its own scheduled run, ended (base_ingestor.py SCHEDULED_RUN_PREFIX).
+        assert not any(pk.startswith("SOURCE_RUN#") for pk, _sk in run_row.rows)
+        markers = sorted((row for (pk, _sk), row in run_row.rows.items() if pk == "SCHEDULED_RUN#test_source"),
+                         key=lambda row: row["sk"])
+        assert [row["status"] for row in markers] == ["handed_off", "completed"]
 
 
 class TestAFailingApp:
@@ -354,6 +363,16 @@ class TestAFailedHandOff:
         assert row["items_found"] == 7
         assert row["errors"] == [f"3 apps not run: the next part could not start ({type(error).__name__})"]
         assert "completed_at" in row
+
+    def test_a_scheduled_parts_own_row_ends_as_error(self, runtime, run_row):
+        """A deployment-wide scheduled part that cannot start the next one ends its own row (base_ingestor.py
+        SCHEDULED_RUN_PREFIX) as error, never left running or marked handed_off, and writes no manual run's row."""
+        with _invocation(runtime, run_row, start_part=MagicMock(side_effect=RuntimeError("async invoke answered 500"))):
+            _Ingestor.run_for_event({}, runtime.context())
+        (marker,) = [row for (pk, _sk), row in run_row.rows.items() if pk == "SCHEDULED_RUN#test_source"]
+        assert marker["status"] == "error"
+        assert marker["errors"] == ["3 apps not run: the next part could not start (RuntimeError)"]
+        assert not any(pk.startswith("SOURCE_RUN#") for pk, _sk in run_row.rows)
 
     def test_the_warning_list_stays_bounded_with_the_failure_last(self, runtime, run_row):
         runtime.failing_apps = set(TEN_APPS)

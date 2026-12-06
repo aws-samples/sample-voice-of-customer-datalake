@@ -2870,10 +2870,15 @@ execution's input names its workspace, and reading it reads its content); the qu
 hour) samples again every 30 seconds until quiet: the queues each time, a kind of work that read zero only once more
 before quiet is judged, so quiet always rests on one whole, fresh reading (and a wait that runs out reads every
 kind once more, then the queues, for the report). The files waiting in the import bucket are a kind of work too
-(`import_files`, since 7.377.00: [how M1 tells one waiting](#what-moves-the-s3-prefixes)). **Two it cannot read,
-declared and refusing:** a scheduled ingestor run writes no run row (only a run started with an execution id records
-one); and a scheduled job already running (the retention window among them) writes none either, which is safe only
-while every schedule that is on refuses. Each needs its writer to record it first. The deployment has no export or import-job lock to read;
+(`import_files`, since 7.377.00: [how M1 tells one waiting](#what-moves-the-s3-prefixes)), and so are the
+deployment's scheduled ingestor runs (`scheduled_runs`, since 7.404.00). Such a run records itself before it fetches,
+in a row of its own (plugins/_shared/base_ingestor.py: `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}`, `running`,
+a day's `ttl`; not a `SOURCE_RUN#` row, which is a manual run's), and moves it at its end (an app-review part that
+hands off ends its own as `handed_off`). A run that cannot record itself is skipped, and the next tick runs it. M1
+counts a `running` row started within 30 minutes, twice Lambda's cap, so a run its timeout killed ages out. **One it
+cannot read, declared and refusing:** a scheduled job already running (the retention window among them) writes no
+row, which is safe only while every schedule that is on refuses. It needs its writer to record it first. The
+deployment has no export or import-job lock to read;
 a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**
@@ -2902,12 +2907,13 @@ the Radar scan (7.374.00, `RadarScanWorkerRadarScanSchedule`), the memory scanne
 `BriefingWorkerDispatchSchedule`; the release watch is one of its builds' cards), the agents' heartbeat (7.379.00,
 `AgentRuntimeAgentHeartbeatSchedule`), the cost and adoption rollups (7.380.00, `CostRollupWorkerCostRollupSchedule`,
 `AdoptionRollupWorkerAdoptionRollupSchedule`): every schedule of the table's that has a skip. A skipping schedule counts as
-quiet, so a run of it already under way needs a reader of its own: M1 refuses (`scheduled_job_runs`,
-`scheduled_ingestor_runs`) until each has one. M1
+quiet, so a run of it already under way needs a reader of its own: the ingestion ticks' runs have theirs since
+7.404.00 (`scheduled_runs`), and M1 refuses on the other jobs (`scheduled_job_runs`) until each has one. M1
 names the skips from its checkout, so they hold for the deployed jobs only through its release check (every deployed
 function that carries `APP_VERSION`, the ingestors among them, at the checkout's version): M3's recheck under the freeze keeps that check. A
 deployment-wide run already under way when the freeze lands (an app-review run's later parts) finishes; M3's
-quiescence under the freeze waits for it once the scheduled runs record themselves.
+quiescence under the freeze waits for it: each part records itself (`SCHEDULED_RUN#`, since 7.404.00), though a part
+queued in Lambda's async queue between two is not seen until it starts.
 
 ##### The cut-over mark
 

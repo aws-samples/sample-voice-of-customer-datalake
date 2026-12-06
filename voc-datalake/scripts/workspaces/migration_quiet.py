@@ -75,7 +75,7 @@ PLAN_PK: Final = 'PLAN#'
 PLAN_LIVE: Final = ('approved', 'running')
 #: The kinds of work, in the report's order.
 WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
-               'reprocess', 'runs', 'executions', 'import_files')
+               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs')
 
 
 def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
@@ -272,6 +272,24 @@ def runs_running(aggregates: Any, max_pages: int) -> int:
         'ExpressionAttributeValues': {':source': 'SOURCE_RUN#', ':scraper': 'SCRAPER_RUN#', ':manual': 'MANUAL_IMPORT#',
                                       ':running': 'running', ':processing': 'processing'},
         'Limit': PAGE}, max_pages, 'the runs')
+
+
+#: A deployment-wide scheduled ingestor run's own row (plugins/_shared/base_ingestor.py ``SCHEDULED_RUN_PREFIX``),
+#: ``running`` from before its fetch to its end; past ``SCHEDULED_RUN_STALE_AFTER`` (twice Lambda's 15-minute cap) a
+#: ``running`` row is a run its timeout killed, never one under way.
+SCHEDULED_RUN_PREFIX: Final = 'SCHEDULED_RUN#'
+SCHEDULED_RUN_STALE_AFTER: Final = timedelta(minutes=30)
+
+
+def scheduled_runs_running(aggregates: Any, max_pages: int, now: datetime) -> int:
+    """The deployment's scheduled ingestor runs under way: a counting, filtered Scan of voc-aggregates (as
+    ``runs_running``), the ``running`` rows started within the stale window."""
+    since = (now - SCHEDULED_RUN_STALE_AFTER).astimezone(UTC).isoformat()
+    return _count_pages(aggregates.scan, {
+        'Select': 'COUNT', 'FilterExpression': 'begins_with(#p, :scheduled) AND #s = :running AND #t >= :since',
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'status', '#t': 'started_at'},
+        'ExpressionAttributeValues': {':scheduled': SCHEDULED_RUN_PREFIX, ':running': 'running', ':since': since},
+        'Limit': PAGE}, max_pages, 'the scheduled runs')
 
 
 def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pages: int,

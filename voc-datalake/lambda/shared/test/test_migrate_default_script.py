@@ -631,20 +631,19 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
 def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
+    assert {name for _number, name, _why in script.DECLARED} == {'family_forms', 'scheduled_job_runs'}
     # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
     # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
     # skipping job's runs have a reader. The slice that gives them one removes the entry.
     skipping = script.quiet.default_skips()
     assert 'RadarScanWorkerRadarScanSchedule' in skipping
-    # While any schedule skips, both entries stay (the equality above holds them now; this line is the rule a slice
-    # that removes either must rewrite, naming each skipping job's reader).
+    # While any schedule skips, each skipping job needs a reader: the ingestion ticks' runs have theirs since 7.404.00
+    # (the ingestor's SCHEDULED_RUN# row, M1's work ``scheduled_runs``); the other jobs' do not, so their entry stays.
     declared = {name for _number, name, _why in script.DECLARED}
-    assert not skipping or {'scheduled_ingestor_runs', 'scheduled_job_runs'} <= declared
-    # 6: a scheduled ingestor run (no execution id) writes no run row: the ingestor returns before it records one.
+    assert not skipping or 'scheduled_job_runs' in declared
+    assert 'scheduled_runs' in script.quiet.WORK
     ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
-    assert 'if not self.aggregates_table or not self.execution_id:\n            return' in ingestor
+    assert 'if not self._record_scheduled_run():' in ingestor
     # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
     # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
@@ -1595,7 +1594,9 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
             ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PRODUCT_DOC#d1', 'status': 'pending'}),
             ('voc-aggregates', {'pk': 'JOB#erasure', 'sk': 'er_1', 'status': 'running',
                                 'progress_at': fresh.isoformat()}),
-            ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'})]
+            ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'}),
+            ('voc-aggregates', {'pk': 'SCHEDULED_RUN#app', 'sk': f'{fresh.isoformat()}#r1', 'status': 'running',
+                                'started_at': fresh.isoformat()})]
     for table, item in rows:
         tables.Table(table).put_item(Item=item)
     deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
@@ -1609,7 +1610,7 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
     assert readers.work(10, script.quiet.WORK) == {
         'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
         'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3,  # one running execution of each machine
-        'import_files': 1}
+        'import_files': 1, 'scheduled_runs': 1}
     assert listing.call_args.kwargs['Bucket'] == script.bucket_names(resources)['import']
 
 

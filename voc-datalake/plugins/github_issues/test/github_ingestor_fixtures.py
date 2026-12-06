@@ -30,13 +30,22 @@ class WatermarkTable:
 
     def __init__(self, initial: dict | None = None):
         self.values = dict(initial or {})
+        #: voc-aggregates' rows, when it stands in for that table too (a scheduled run's own row, base_ingestor.py).
+        self.rows: dict[tuple[str, str], dict] = {}
 
     def get_item(self, Key):
         value = self.values.get(Key["source"])
         return {"Item": {"value": value}} if value is not None else {}
 
-    def put_item(self, Item):
+    def put_item(self, Item, **_conditions):
+        if "pk" in Item:
+            self.rows[(Item["pk"], Item["sk"])] = dict(Item)
+            return
         self.values[Item["source"]] = Item["value"]
+
+    def update_item(self, Key, **_update):
+        """A run row's update (a scheduled run's own row): kept, its expression not applied."""
+        self.rows.setdefault((Key["pk"], Key["sk"]), {})
 
     def state(self) -> dict:
         return json.loads(self.values[WATERMARK_KEY])
