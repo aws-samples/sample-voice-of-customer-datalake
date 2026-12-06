@@ -25,7 +25,7 @@ const JsonFeedbackItemSchema = z.object({
 }).refine(
   (item) => Boolean(item.timestamp ?? item.created_at),
   {
-    message: 'timestamp (or created_at) is required — provide the original date of the feedback in ISO 8601 format',
+    error: 'timestamp (or created_at) is required — provide the original date of the feedback in ISO 8601 format',
     path: ['timestamp'],
     // Run even when another field failed, so one pass lists every missing field.
     when: (payload) => isRecord(payload.value),
@@ -33,7 +33,7 @@ const JsonFeedbackItemSchema = z.object({
 ).refine(
   (item) => Boolean(item.source ?? item.source_channel),
   {
-    message: 'source (or source_channel) is required — identifies where the feedback came from (e.g. "trustpilot", "zendesk")',
+    error: 'source (or source_channel) is required — identifies where the feedback came from (e.g. "trustpilot", "zendesk")',
     path: ['source'],
     when: (payload) => isRecord(payload.value),
   },
