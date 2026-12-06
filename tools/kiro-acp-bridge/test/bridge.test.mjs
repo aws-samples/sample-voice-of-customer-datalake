@@ -357,17 +357,26 @@ describe('bridge: sessions', () => {
 
 describe('agentStop', () => {
   it('signals the agent process group on POSIX', () => {
-    for (const platform of ['linux', 'darwin']) assert.deepEqual(agentStop({ platform, pid: 4242 }), { kind: 'group', pid: 4242 })
+    for (const platform of ['linux', 'darwin']) {
+      for (const exited of [false, true]) {
+        // Exited too: the group still holds the tools that outlived the agent.
+        assert.deepEqual(agentStop({ platform, pid: 4242, exited }), { kind: 'group', pid: 4242 }, `${platform} ${exited}`)
+      }
+    }
   })
 
   it('ends the whole tree with taskkill /T /F on Windows, which has no process group to signal', () => {
-    assert.deepEqual(agentStop({ platform: 'win32', pid: 4242 }), {
+    assert.deepEqual(agentStop({ platform: 'win32', pid: 4242, exited: false }), {
       kind: 'command', command: 'taskkill', args: ['/pid', '4242', '/T', '/F'],
     })
   })
 
+  it('runs no taskkill once the agent has exited, since Windows may have reused its pid', () => {
+    assert.equal(agentStop({ platform: 'win32', pid: 4242, exited: true }), null)
+  })
+
   it('stops nothing when the agent never got a pid', () => {
-    for (const pid of [undefined, 0, -1]) assert.equal(agentStop({ platform: 'win32', pid }), null, String(pid))
+    for (const pid of [undefined, 0, -1]) assert.equal(agentStop({ platform: 'win32', pid, exited: false }), null, String(pid))
   })
 })
 

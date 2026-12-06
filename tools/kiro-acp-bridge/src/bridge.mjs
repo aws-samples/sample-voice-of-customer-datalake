@@ -76,19 +76,22 @@ function rejectUpgrade(socket, status, reason) {
 /**
  * How to end the agent and the tools it started. POSIX: SIGTERM to its process group (it runs detached, so the
  * group is its own). Windows has no process groups to signal (`process.kill(-pid)` throws there, and the agent kept
- * running), so the whole tree is ended with `taskkill /T /F`.
+ * running), so the whole tree is ended with `taskkill /T /F`, but only while the agent still runs: once it has
+ * exited, Windows may have given its pid to an unrelated process, which `/F` would end. (POSIX keeps signalling the
+ * group, which still reaches tools that outlived the agent.)
  *
- * @param {{ platform: string, pid: number | undefined }} input
+ * @param {{ platform: string, pid: number | undefined, exited: boolean }} input
  * @returns {{ kind: 'group', pid: number } | { kind: 'command', command: string, args: string[] } | null}
  */
-export function agentStop({ platform, pid }) {
+export function agentStop({ platform, pid, exited }) {
   if (!Number.isInteger(pid) || pid <= 0) return null
-  if (platform === 'win32') return { kind: 'command', command: 'taskkill', args: ['/pid', String(pid), '/T', '/F'] }
+  if (platform === 'win32') return exited ? null : { kind: 'command', command: 'taskkill', args: ['/pid', String(pid), '/T', '/F'] }
   return { kind: 'group', pid }
 }
 
-function stopAgent(pid) {
-  const stop = agentStop({ platform: process.platform, pid })
+function stopAgent(agent) {
+  const exited = agent.exitCode !== null || agent.signalCode !== null
+  const stop = agentStop({ platform: process.platform, pid: agent.pid, exited })
   if (stop === null) return
   if (stop.kind === 'command') {
     spawn(stop.command, stop.args, { stdio: 'ignore', windowsHide: true }).on('error', () => {})
@@ -277,7 +280,7 @@ function attachSession(ws, { agentCommand, agentArgs, roots, permissionTimeoutMs
     closed = true
     for (const { timer } of pendingPermissions.values()) clearTimeout(timer)
     pendingPermissions.clear()
-    stopAgent(agent.pid)
+    stopAgent(agent)
     // WebSocket close reasons are capped at 123 bytes and ws throws past that; err.message can be multi-byte
     const closeReason = Buffer.from(reason).subarray(0, 120).toString('utf8')
     if (ws.readyState === ws.OPEN || ws.readyState === ws.CONNECTING) ws.close(1000, closeReason)

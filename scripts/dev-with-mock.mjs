@@ -19,7 +19,7 @@ import { createConnection } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { npmSpawn, treeStop } from './dev-npm.mjs'
+import { exitTracker, npmSpawn, treeStop } from './dev-npm.mjs'
 
 const FRONTEND_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'voc-datalake', 'frontend')
 const MOCK_PORT = Number(process.env.PORT ?? 3001)
@@ -34,12 +34,16 @@ function portInUse(port) {
 }
 
 const children = []
+const exits = exitTracker()
 
 function stopAll(code) {
   for (const child of children) {
-    if (child.exitCode === null && child.signalCode === null) stopTree(child)
+    if (child.exitCode === null && child.signalCode === null) {
+      exits.markStopped(child)
+      stopTree(child)
+    }
   }
-  process.exitCode = code
+  process.exitCode = exits.settle(code)
 }
 
 /** The child and what it started: `taskkill /T` on Windows, where `kill()` would leave the grandchild running. */
@@ -64,7 +68,9 @@ function start(label, args) {
   }
   const child = spawn(npm.command, npm.args, { ...npm.options, cwd: FRONTEND_DIR, stdio: 'inherit', env: process.env })
   child.on('exit', (code, signal) => {
-    if (signal === null && code !== 0) console.error(`[dev] ${label} exited with code ${code}`)
+    const exit = exits.exitOf(child, code, signal)
+    if (exit.ours) return
+    if (exit.failed) console.error(`[dev] ${label} exited with code ${code}`)
     stopAll(code ?? 0)
   })
   child.on('error', (error) => {
