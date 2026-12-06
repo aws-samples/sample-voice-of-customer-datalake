@@ -68,3 +68,28 @@ def test_import_names_lists_every_name_the_file_was_loaded_under_longest_first(
         'builtins_like': SimpleNamespace(),
     }
     assert driver.import_names(str(module), modules) == ['shared.llm_json', 'llm_json']
+
+
+def test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_reads_them(
+    driver: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """mutmut 3.9 reads a file's covered lines under the RESOLVED path of its copy in the mutants directory, and
+    the stage's `mutants` is a symlink (scripts/mutate-python.sh), so the path resolves to its target; the
+    absolute, unresolved key of mutmut 3.8 matched nothing there, and a `--lines` run made no mutant at all."""
+    import mutmut.__main__ as mutmut_main
+    from mutmut.code_coverage import get_covered_lines_for_file
+
+    monkeypatch.chdir(tmp_path)
+    target = tmp_path / 'stage-source' / 'llm_json.py'
+    target.parent.mkdir()
+    target.write_text('', encoding='utf-8')
+    copy = tmp_path / 'mutants' / 'lambda' / 'shared' / 'llm_json.py'
+    copy.parent.mkdir(parents=True)
+    copy.symlink_to(target)
+    monkeypatch.setitem(mutmut_main.__dict__, 'gather_coverage', mutmut_main.__dict__['gather_coverage'])
+
+    driver.limit_mutations_to('lambda/shared/llm_json.py', {3, 4})
+    info = mutmut_main.__dict__['gather_coverage'](None, [Path('lambda/shared/llm_json.py'), Path('lambda/other.py')])
+
+    assert get_covered_lines_for_file('lambda/shared/llm_json.py', info.covered_lines) == {3, 4}
+    assert get_covered_lines_for_file('lambda/other.py', info.covered_lines) == set()

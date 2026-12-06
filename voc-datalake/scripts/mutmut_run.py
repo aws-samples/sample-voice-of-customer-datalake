@@ -92,8 +92,9 @@ def limit_mutations_to(path: str, lines: set[int]) -> None:
 
     def chosen_lines(_runner: object, source_files: Iterable[Path]) -> CoverageInfo:
         # Keyed like get_covered_lines_for_file reads it: the RESOLVED path of the file's copy in the mutants
-        # directory (mutmut 3.9; 3.8 read the unresolved absolute path, and on macOS the stage under $TMPDIR
-        # resolves through /private, so an absolute key matches nothing and no mutant is made).
+        # directory (mutmut 3.9; 3.8 read the unresolved absolute path). The stage's `mutants` is a symlink to
+        # the copy of the import root (scripts/mutate-python.sh), so an absolute key matches nothing and no
+        # mutant is made.
         mutants = get_mutants_dir()
         return CoverageInfo(covered_lines={str((mutants / file).resolve()): lines
                                            for file in source_files if str(file) == path})
