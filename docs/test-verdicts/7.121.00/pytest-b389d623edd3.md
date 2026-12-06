@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
-digest: 85ae6df1cf4913d3add7e98690a0c9820d131cfe7303362998c948bfc44ff93f
+digest: 484ac1fb788b465e76115fff8c8236898129cbc7c23c9458d167311298c26015
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -50,41 +50,112 @@ diff --git a/voc-datalake/lambda/shared/persona_grounding.py b/voc-datalake/lamb
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py F       [100%]
+_________ test_a_members_refresh_writes_their_workspaces_persona_only __________
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py:233: in test_a_members_refresh_writes_their_workspaces_persona_only
+    assert (status, answer.get('added')) == (200, 1)
 E   assert (409, None) == (200, 1)
 E     
 E     At index 0 diff: 409 != 200
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"answer:442","message":"Conflict error: The persona changed while its evidence was refreshed. Try again.","timestamp":"2026-12-05 12:00:00,644+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248483201571808'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248483201575504'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248483201575840'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248483201576512'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,644+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248483201571808'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248483201575504'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248483201575840'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248483201576512'>","status_code":409,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,645+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248483201571808'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248483201575840'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248483201576512'>","cpu_ms":24.1,"wall_ms":24.1,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796472000645,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248483201571808'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.persona_grounding_routes.refresh_persona_evidence' method
+Traceback (most recent call last):
+  File "<scratch>/voc-datalake/lambda/shared/persona_grounding.py", line 492, in refresh_evidence
+    reader.projects_table.update_item(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        Key=_persona_key(project_id, persona_id, workspace=None),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<8 lines>...
+                                   **({} if stored is None else {':previous': stored})},
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/factory.py", line 581, in do_action
+    response = action(self, *args, **kwargs)
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/boto3/resources/action.py", line 88, in __call__
+    response = getattr(parent.meta.client, operation_name)(*args, **params)
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 606, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
+    return original(self, operation_name, api_params)
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/botocore/client.py", line 1094, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.ConditionalCheckFailedException: An error occurred (ConditionalCheckFailedException) when calling the UpdateItem operation: The conditional request failed
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/persona_grounding_routes.py", line 68, in refresh_persona_evidence
+    return {'success': True, **persona_grounding.refresh_evidence(_reader(workspace), project_id, persona_id, actor,
+                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                                                  workspace=workspace)}
+                                                                  ^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/persona_grounding.py", line 506, in refresh_evidence
+    raise ConflictError('The persona changed while its evidence was refreshed. Try again.') from exc
+shared.exceptions.ConflictError: The persona changed while its evidence was refreshed. Try again.
+INFO     test-voc-api:api.py:442 Conflict error: The persona changed while its evidence was refreshed. Try again.
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
-========================= 1 failed, 1 warning in 0.83s =========================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-After `persona_grounding.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
+
+============================== 1 passed in 0.68s ===============================
+```
 
 ## Reasons
 
@@ -103,3 +174,4 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

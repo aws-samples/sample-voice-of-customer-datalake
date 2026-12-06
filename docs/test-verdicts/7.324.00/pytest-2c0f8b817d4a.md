@@ -1,12 +1,12 @@
 ---
 item: 7.324.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
-digest: 099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f
+digest: 61a6dad63c04e69aff64aa3b81f997d1d281aa4f073b02dfe78c0085de28e145
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index babb72e4d..2c67db313 100644
 
 ## Red
 
-The test file run on this break (1 of 31 red, this one); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only ___
@@ -58,18 +58,40 @@ E   AssertionError: assert {'vs-a': None...-other': None} == {'vs-a': None...cc2
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'vs-b': None} != {'vs-b': {'pk': 'VOICE#vs-b', 'sk': 'SESSION', 'session_id': 'vs-b', 'project_id': 'proj_20261127090000_aaaa0000', ...}}
 E     {'vs-dep': None} != {'vs-dep': {'pk': 'VOICE#vs-dep', 'sk': 'SESSION', 'session_id': 'vs-dep', 'project_id': 'proj_20261127090000_aaaa0000'}}
+E     {'vs-b': None} != {'vs-b': {'pk': 'VOICE#vs-b', 'sk': 'SESSION', 'session_id': 'vs-b', 'project_id': 'proj_20261127090000_aaaa0000', ...}}
 E     {'vs-other': None} != {'vs-other': {'pk': 'VOICE#vs-other', 'sk': 'SESSION', 'session_id': 'vs-other', 'project_id': 'proj_20261127090000_cccc2222', ...}}
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"close_project_sessions:126","message":"Could not list the prioritization rows of deleted project proj_20261127090000_aaaa0000: An error occurred (ResourceNotFoundException) when calling the Query operation: Requested resource not found","timestamp":"2026-12-06 12:00:00,770+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247856668918848'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247856668919184'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247856668919520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247856668919856'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-06 12:00:00,771+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247856668918848'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247856668919184'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247856668919520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247856668919856'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,771+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247856668918848'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247856668919520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247856668919856'>","cpu_ms":60.0,"wall_ms":60.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400772,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247856668918848'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc-api:voting_session_close.py:126 Could not list the prioritization rows of deleted project proj_20261127090000_aaaa0000: An error occurred (ResourceNotFoundException) when calling the Query operation: Requested resource not found
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only
-========================= 1 failed, 30 passed in 6.19s =========================
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+
+============================== 1 passed in 0.84s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -94,22 +116,10 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
 
 A workspace project's delete removes the voice session rows its pointers name only while each row names this workspace and this project: a pointer naming another workspace's or the deployment's row leaves that row. The session rows' keys name no workspace, so this condition is the isolation. Real delete path, moto. Red on the widened condition: the other scope's row is deleted.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

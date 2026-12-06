@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_route_to_a_workspace_being_deleted_is_an_unknown_session
-digest: e3d693a685e837fb81dcfa968d439fd0739bd884ff2368acafc34c05c86e678f
+digest: 938878830c2254c7094a7df6fd685af36488bfe69fcd3d15f9908ccee5274ea6
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -63,42 +63,76 @@ diff --git a/voc-datalake/lambda/shared/workspace_routing.py b/voc-datalake/lamb
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py F          [100%]
+_______ test_a_route_to_a_workspace_being_deleted_is_an_unknown_session ________
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:276: in test_a_route_to_a_workspace_being_deleted_is_an_unknown_session
+    _assert_answered_as_an_unknown_session(world, session_id)
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:291: in _assert_answered_as_an_unknown_session
+    assert world(method, f'/voting-sessions/{session_id}/{suffix}', None, body=body) == world(
 E   AssertionError: assert (200, {'succe...None, ...}]}}) == (200, {'succe... 'axes': []}})
 E     
 E     At index 1 diff: {'success': True, 'session': {'open': True, 'reason': None, 'row_title': 'vote', 'axes': [{'id': 'reach', 'label': 'Reach', 'description': None, 'low_label': None, 'high_label': None, 'direction': 'higher_better', 'builtin': False}]}} != {'success': True, 'session': {'open': False, 'reason': 'not_found', 'row_title': '', 'axes': []}}
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_voting_session:1012","message":"Opened voting session vs_e8916814... for row row-alderbrook","timestamp":"2026-12-05 12:00:00,757+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275987625768816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='275987625769152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275987625769488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275987625769824'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,758+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275987625768816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275987625769488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275987625769824'>","cpu_ms":16.4,"wall_ms":16.4,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796472000759,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275987625768816'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,776+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275987625768816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275987625769488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275987625769824'>","cpu_ms":9.7,"wall_ms":9.7,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,778+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275987625768816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275987625769488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275987625769824'>","cpu_ms":2.0,"wall_ms":2.0,"cpu_pct_of_allocation":690.6,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:ballots_handler.py:1012 Opened voting session vs_e8916814... for row row-alderbrook
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_a_route_to_a_workspace_being_deleted_is_an_unknown_session
-========================= 1 failed, 1 warning in 0.89s =========================
+============================== 1 failed in 0.89s ===============================
 ```
 
 ## Green
 
-After `workspace_routing.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.81s ===============================
+```
 
 ## Reasons
 
@@ -112,3 +146,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

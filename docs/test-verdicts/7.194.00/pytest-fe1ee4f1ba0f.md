@@ -1,12 +1,12 @@
 ---
 item: 7.194.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-digest: 7f4e75db26693e8d416cd4c789e5e15a05cc3ee1d099f8f3c20d7919c70081d3
+digest: fdc4bbaf66f4ca1cb2599fcec31e5d1930a71c473486e450743a2556904ef382
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -51,40 +51,68 @@ diff --git a/voc-datalake/lambda/shared/jobs.py b/voc-datalake/lambda/shared/job
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py F [100%]
+_____________ test_a_workspaces_extract_job_runs_in_its_workspace ______________
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py:67: in test_a_workspaces_extract_job_runs_in_its_workspace
+    assert run.call_args.args[0].workspace == WorkspaceScope(WS)
 E   AssertionError: assert None == WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-E    +  where None = <shared.jobs.JobContext object at 0xf660a194b8c0>.workspace
+E    +  where None = <shared.jobs.JobContext object at 0xe985f975fb60>.workspace
 E    +  and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"wrapper:474","message":"[JOB] Starting handle_job for project=p1, job=job_1","timestamp":"2026-12-05 12:00:00,274+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"wrapper:486","message":"[JOB] Completed handle_job for job=job_1","timestamp":"2026-12-05 12:00:00,274+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:jobs.py:474 [JOB] Starting handle_job for project=p1, job=job_1
+INFO     test-voc:jobs.py:486 [JOB] Completed handle_job for job=job_1
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py::test_a_workspaces_extract_job_runs_in_its_workspace
-========================= 1 failed, 1 warning in 0.39s =========================
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-After `jobs.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.py . [100%]
+
+============================== 1 passed in 0.36s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +123,5 @@ voc-datalake/lambda/jobs/document_generator/test/test_product_extract_dispatch.p
 - **Stable.** Green 3/3 after the restore (and its five files, 87 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

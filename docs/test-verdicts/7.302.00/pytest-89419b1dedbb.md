@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[another-workspaces-header-update]
-digest: 79930f77c34af035af84a18b85983da9e3fe183dbe61c1eb2fd9d9353c07e493
+digest: bb068fa3e7a9481146f22bb8b8817e1a3208a68fef0bf2efdd4e1dff8c45956b
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -63,41 +63,78 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+_ test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[another-workspaces-header-update] _
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:158: in test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read
+    assert answers == [NO_WORKSPACE, NO_WORKSPACE]
 E   AssertionError: assert [(409, {'succ...e_required'})] == [(404, {'succ... not found'})]
 E     
 E     At index 0 diff: (409, {'success': False, 'error': 'Projects are kept in workspaces on this deployment: open a workspace first.', 'code': 'workspace_required'}) != (404, {'success': False, 'error': 'Workspace not found'})
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"answer:442","message":"Conflict error: Projects are kept in workspaces on this deployment: open a workspace first.","timestamp":"2026-12-06 12:00:00,764+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248430196405456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"lambda_handler:6102","message":"Returning response","timestamp":"2026-12-06 12:00:00,765+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248430196405456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","status_code":409,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,765+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","cpu_ms":4.8,"wall_ms":4.8,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796558400766,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Conflict error: Projects are kept in workspaces on this deployment: open a workspace first.","timestamp":"2026-12-06 12:00:00,767+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248430196405456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"lambda_handler:6102","message":"Returning response","timestamp":"2026-12-06 12:00:00,768+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248430196405456'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","status_code":409,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,768+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248430196405120'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248430196405792'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248430196406128'>","cpu_ms":1.9,"wall_ms":1.9,"cpu_pct_of_allocation":690.4,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:api.py:442 Conflict error: Projects are kept in workspaces on this deployment: open a workspace first.
+INFO     test-voc-api:projects_handler.py:6102 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:api.py:442 Conflict error: Projects are kept in workspaces on this deployment: open a workspace first.
+INFO     test-voc-api:projects_handler.py:6102 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[another-workspaces-header-update]
-========================= 1 failed, 1 warning in 0.82s =========================
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+
+============================== 1 passed in 0.81s ===============================
+```
 
 ## Reasons
 
@@ -109,3 +146,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. Its earlier break's lines moved (S12a-2a's check now sits between them), so it is on the same rule at the code's new place. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

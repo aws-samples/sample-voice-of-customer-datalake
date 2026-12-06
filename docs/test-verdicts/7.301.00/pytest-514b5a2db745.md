@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere[POST]
-digest: e3d693a685e837fb81dcfa968d439fd0739bd884ff2368acafc34c05c86e678f
+digest: 938878830c2254c7094a7df6fd685af36488bfe69fcd3d15f9908ccee5274ea6
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -71,41 +71,81 @@ diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/ap
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py F          [100%]
+__ test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere[POST] ___
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:174: in test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere
+    assert answer == _unknown_row(world, ADA, method, WS_A)
 E   AssertionError: assert (200, {'succe...'open', ...}}) == (404, {'succe...en the vote'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_voting_session:1012","message":"Opened voting session vs_0d06d8e7... for row row-bramblewood","timestamp":"2026-12-05 12:00:00,735+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='264995384917168'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,737+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","cpu_ms":14.2,"wall_ms":14.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796472000737,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Not found: that prioritization row does not exist; reload the page and reopen the vote","timestamp":"2026-12-05 12:00:00,743+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='264995384917168'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,743+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264995384916832'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264995384917504'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264995382870096'>","cpu_ms":6.1,"wall_ms":6.1,"cpu_pct_of_allocation":690.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:ballots_handler.py:1012 Opened voting session vs_0d06d8e7... for row row-bramblewood
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'ballots_handler.create_voting_session' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/ballots_handler.py", line 936, in create_voting_session
+    raise NotFoundError(_MISSING_ROW_MESSAGE)
+shared.exceptions.NotFoundError: that prioritization row does not exist; reload the page and reopen the vote
+INFO     test-voc-api:api.py:442 Not found: that prioritization row does not exist; reload the page and reopen the vote
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_row_under_as_header_is_refused_as_a_row_that_exists_nowhere[POST]
-========================= 1 failed, 1 warning in 0.82s =========================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-After `ballots_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.90s ===============================
+```
 
 ## Reasons
 
@@ -119,3 +159,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

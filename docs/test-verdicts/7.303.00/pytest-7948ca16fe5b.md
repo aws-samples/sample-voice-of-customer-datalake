@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-digest: a6249afb4e286adf35605b7dbf5e159e2f1fdb58826360ebb36d64cf0ff4bf51
+digest: 0d99464b43e2834a48ab4062dc3c422da512af8ef4597d5c0362b9958b92919b
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -64,41 +64,95 @@ diff --git a/voc-datalake/lambda/shared/persona_copy_routes.py b/voc-datalake/la
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
+_ test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333] _
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:196: in test_a_project_of_another_scope_is_no_copy_source
+    assert (status, answer.get('error')) == (404, 'Project not found')
 E   AssertionError: assert (404, 'Persona not found') == (404, 'Project not found')
 E     
 E     At index 1 diff: 'Persona not found' != 'Project not found'
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"answer:442","message":"Not found: Persona not found","timestamp":"2026-12-06 12:00:01,165+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273746568719600'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-06 12:00:01,166+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273746568719600'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","status_code":404,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:01,166+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","cpu_ms":41.3,"wall_ms":41.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558401166,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.persona_copy_routes.copy_personas_in' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/persona_copy_routes.py", line 222, in copy_personas_in
+    copies = _copy(source=source_id, scope='project', name=name, ids=ids, target=project_id,
+                   workspace=_workspace())
+  File "<scratch>/voc-datalake/lambda/shared/persona_copy_routes.py", line 101, in _copy
+    return persona_copy.copy_personas(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        _table(), get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        workspace=workspace, source_workspace=workspace,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "<scratch>/voc-datalake/lambda/shared/persona_copy.py", line 140, in copy_personas
+    for source in read_source_personas(table, source_container, persona_ids, workspace=workspace):
+                  ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/persona_copy.py", line 57, in read_source_personas
+    raise NotFoundError(PERSONA_NOT_FOUND)
+shared.exceptions.NotFoundError: Persona not found
+INFO     test-voc-api:api.py:442 Not found: Persona not found
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-========================= 1 failed, 1 warning in 0.83s =========================
+============================== 1 failed in 1.29s ===============================
 ```
 
 ## Green
 
-After `persona_copy_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
+
+============================== 1 passed in 0.77s ===============================
+```
 
 ## Reasons
 
@@ -111,3 +165,4 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-digest: f7d66eb7c5923fc4ebe9068e20c2b6f22dac0aaf4e3092df397de186fa9c7a80
+digest: 4be9cb9026a16e737ae4c1e4ccf0325b308e7cc74be0aee559519148c8ecf321
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -51,41 +51,118 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
+_____ test_a_workspace_rows_delete_never_closes_the_deployments_room_vote ______
 voc-datalake/lambda/api/test/test_board_routes_workspace.py:341: in test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
+    assert _session(world, 'vs_1', None)['status'] == 'open'
 E   AssertionError: assert 'closed' == 'open'
 E     
 E     - open
 E     + closed
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,643+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,644+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","cpu_ms":12.2,"wall_ms":12.2,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796472000644,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,653+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,654+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","cpu_ms":9.2,"wall_ms":9.2,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"answer:442","message":"Authorization error: Admin access required","timestamp":"2026-12-05 12:00:00,659+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,660+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","status_code":403,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,660+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","cpu_ms":4.4,"wall_ms":4.4,"cpu_pct_of_allocation":691.1,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"answer:442","message":"Authorization error: Admin access required","timestamp":"2026-12-05 12:00:00,663+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,663+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","status_code":403,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,663+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","cpu_ms":3.3,"wall_ms":3.3,"cpu_pct_of_allocation":690.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"api_delete_prioritization_row:4144","message":"Deleted prioritization row row_7b0c22945ac97b7055b845695c903d70 (default: False) with 0 ballot(s)","timestamp":"2026-12-05 12:00:00,677+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,677+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263925758822448'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,677+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263925758822112'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263925758822784'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263925758823120'>","cpu_ms":13.7,"wall_ms":13.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects_handler.api_delete_prioritization_row' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 4100, in api_delete_prioritization_row
+    _require_board_admin()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 759, in _require_board_admin
+    _require_workspace_board_admin()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 780, in _require_workspace_board_admin
+    raise AuthorizationError('Admin access required')
+shared.exceptions.AuthorizationError: Admin access required
+INFO     test-voc-api:api.py:442 Authorization error: Admin access required
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects_handler.api_delete_prioritization_row' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 4100, in api_delete_prioritization_row
+    _require_board_admin()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 759, in _require_board_admin
+    _require_workspace_board_admin()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 780, in _require_workspace_board_admin
+    raise AuthorizationError('Admin access required')
+shared.exceptions.AuthorizationError: Admin access required
+INFO     test-voc-api:api.py:442 Authorization error: Admin access required
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:projects_handler.py:4144 Deleted prioritization row row_7b0c22945ac97b7055b845695c903d70 (default: False) with 0 ballot(s)
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-========================= 1 failed, 1 warning in 0.88s =========================
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+
+============================== 1 passed in 0.70s ===============================
+```
 
 ## Reasons
 
@@ -103,3 +180,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

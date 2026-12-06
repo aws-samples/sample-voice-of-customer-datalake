@@ -1,12 +1,12 @@
 ---
 item: 7.308.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread
-digest: b4978a2a9691274d0256d45fc3057091d229c27f117511e3abf566159ce1c0b5
+digest: 0a2ae11f711190f7901a9dffd9c2e873b86e04d5ab4e91721eb788bf890d0a4d
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -49,42 +49,71 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py F          [100%]
+_ test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread _
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py:307: in test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread
+    assert (status, answer.get('code')) == (409, 'workspace_required'), name
 E   AssertionError: list
 E   assert (200, None) == (409, 'workspace_required')
 E     
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-06 12:00:00,718+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250215577136704'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='250215577135360'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250215577134688'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250215577138384'>","status_code":200,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,719+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250215577136704'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='250215577134688'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='250215577138384'>","cpu_ms":11.3,"wall_ms":11.3,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796558400719,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='250215577136704'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_with_the_seam_on_a_request_naming_no_workspace_reaches_no_deployment_thread
-========================= 1 failed, 1 warning in 0.81s =========================
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.75s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +125,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/227 on voc-lead's carry of voc-mp-e's S12a-2a, S12a-2b and M0c (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

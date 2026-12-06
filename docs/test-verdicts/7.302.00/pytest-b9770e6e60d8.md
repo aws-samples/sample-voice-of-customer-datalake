@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit
-digest: 79930f77c34af035af84a18b85983da9e3fe183dbe61c1eb2fd9d9353c07e493
+digest: bb068fa3e7a9481146f22bb8b8817e1a3208a68fef0bf2efdd4e1dff8c45956b
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -58,41 +58,69 @@ diff --git a/voc-datalake/lambda/shared/company_personas_routes.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
+__________ test_the_admins_view_is_shown_without_the_elevations_audit __________
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:274: in test_the_admins_view_is_shown_without_the_elevations_audit
+    assert company_personas_routes._shows_admin(caller) is True
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/shared/company_personas_routes.py:125: in _shows_admin
+    return not caller.delegated and project_access.admin_bypass(caller, scope.membership)
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:269: in <lambda>
+    monkeypatch.setattr(project_access, 'admin_bypass', lambda *_: (_ for _ in ()).throw(AssertionError('audited')))
+                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:269: in <genexpr>
+    monkeypatch.setattr(project_access, 'admin_bypass', lambda *_: (_ for _ in ()).throw(AssertionError('audited')))
 E   AssertionError: audited
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit
-========================= 1 failed, 1 warning in 0.64s =========================
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-After `company_personas_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
+
+============================== 1 passed in 0.54s ===============================
+```
 
 ## Reasons
 
@@ -104,3 +132,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

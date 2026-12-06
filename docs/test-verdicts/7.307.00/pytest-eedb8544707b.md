@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_a_pool_read_in_exactly_its_cap_is_whole_and_one_page_more_refuses
-digest: f7cc98833fcaf5053423153132a1ef1a16280fe2ca6250cf91ea5646a5188fec
+digest: 1a695ef67090180435fcf8bffb7cf2fab57cbdf2cdee0bf7a5e25e7bb9fa42fb
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -49,44 +49,67 @@ diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_people_script.py F        [100%]
+____ test_a_pool_read_in_exactly_its_cap_is_whole_and_one_page_more_refuses ____
 voc-datalake/lambda/shared/test/test_migration_people_script.py:213: in test_a_pool_read_in_exactly_its_cap_is_whole_and_one_page_more_refuses
+    assert set(people.pool_people(cognito, 'p', 2).accounts) == {'a', 'u'}
 E   AssertionError: assert {'someone@example.com'} == {'a', 'u'}
 E     
 E     Extra items in the left set:
 E     'someone@example.com'
 E     Extra items in the right set:
-E     'u'
 E     'a'
+E     'u'
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_a_pool_read_in_exactly_its_cap_is_whole_and_one_page_more_refuses
+============================== 1 failed in 0.36s ===============================
 ```
 
 ## Green
 
-After `migration_people.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
+
+============================== 1 passed in 0.34s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (the landing fixes moved this test's digest: it now pins 7.352.00's routable pattern, which also routes a pf_ pin form id): the recorded break remade by hand on today's line, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

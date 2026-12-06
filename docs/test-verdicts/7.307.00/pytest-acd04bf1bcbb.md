@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_routable_form_id_is_the_handlers_own
-digest: f7cc98833fcaf5053423153132a1ef1a16280fe2ca6250cf91ea5646a5188fec
+digest: 1a695ef67090180435fcf8bffb7cf2fab57cbdf2cdee0bf7a5e25e7bb9fa42fb
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
+tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
 checks:
   tests_item: true
   real_path: true
@@ -34,14 +34,15 @@ The public routes route a form id with capital hex digits too (the handler's pat
 
 ```diff
 diff --git a/voc-datalake/lambda/api/feedback_form_handler.py b/voc-datalake/lambda/api/feedback_form_handler.py
+index cb73602b5..2e6a1ccae 100644
 --- a/voc-datalake/lambda/api/feedback_form_handler.py
 +++ b/voc-datalake/lambda/api/feedback_form_handler.py
-@@ -360,7 +360,7 @@
- #: The shape a workspace's form has (new_form_id in a workspace), the only one the public routes look up (FORM#{id});
- #: every other id (a deployment form's `fd_` one, an 8-character one, a pin form's, a hand-seeded one) is the
+@@ -361,7 +361,7 @@ FORM_ID_BYTES = 16
+ #: pin form (shared/prototype_pins.py, `pf_`: a workspace version's has a lookup row since 3h-S7's submit part, a
+ #: deployment's none); every other id (a deployment form's `fd_` one, an 8-character one, a hand-seeded one) is the
  #: deployment's, with no voc-workspaces read.
--_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}')
-+_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-fA-F]{{{FORM_ID_BYTES * 2}}}')
+-_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')
++_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-fA-F]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')
  
  
  def new_form_id(scope: WorkspaceScope | None = None) -> str:
@@ -49,38 +50,60 @@ diff --git a/voc-datalake/lambda/api/feedback_form_handler.py b/voc-datalake/lam
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_people_script.py F        [100%]
-voc-datalake/lambda/shared/test/test_migration_people_script.py:646: in test_the_routable_form_id_is_the_handlers_own
-E   assert "_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}')" in '"""\nVoC Feedback Form API Lambda\nHandles: /feedback-forms/* - multiple forms management\n\nTwo paths (docs/multi-wo...   return null_origin_cors.apply(event, app.resolve(event, context))\n    finally:\n        null_origin_cors.reset()\n'
+________________ test_the_routable_form_id_is_the_handlers_own _________________
+voc-datalake/lambda/shared/test/test_migration_people_script.py:648: in test_the_routable_form_id_is_the_handlers_own
+    assert ("_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')"
+E   assert "_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')" in '"""\nVoC Feedback Form API Lambda\nHandles: /feedback-forms/* - multiple forms management\n\nTwo paths (docs/multi-wo...   return null_origin_cors.apply(event, app.resolve(event, context))\n    finally:\n        null_origin_cors.reset()\n'
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_routable_form_id_is_the_handlers_own
-========================= 1 failed, 1 warning in 0.38s =========================
+============================== 1 failed in 0.34s ===============================
 ```
 
 ## Green
 
-After `feedback_form_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+
+============================== 1 passed in 0.30s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
+
+============================== 1 passed in 0.30s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +114,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (the landing fixes moved this test's digest: it now pins 7.352.00's routable pattern, which also routes a pf_ pin form id): the recorded break remade by hand on today's line, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
