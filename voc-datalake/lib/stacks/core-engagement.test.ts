@@ -203,7 +203,7 @@ describe('board user pool', () => {
   it.each([
     ['BoardPreSignUpLambda', 'auth/board_triggers.handler'],
     ['BoardCustomMessageLambda', 'auth/board_triggers.handler'],
-  ])('%s runs %s (Python 3.14, ARM64, 256 MB) with the table names and the SPA origin', (constructId, handler) => {
+  ])('%s runs %s (Python 3.15, ARM64, 256 MB) with the table names and the SPA origin', (constructId, handler) => {
     const fns = Object.entries(coreWithBoard().findResources('AWS::Lambda::Function'))
       .filter(([id]) => id.startsWith(constructId));
     expect(fns).toHaveLength(1);

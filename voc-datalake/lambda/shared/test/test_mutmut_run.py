@@ -80,12 +80,11 @@ def test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_r
     from mutmut.code_coverage import get_covered_lines_for_file
 
     monkeypatch.chdir(tmp_path)
-    target = tmp_path / 'stage-source' / 'llm_json.py'
-    target.parent.mkdir()
-    target.write_text('', encoding='utf-8')
-    copy = tmp_path / 'mutants' / 'lambda' / 'shared' / 'llm_json.py'
-    copy.parent.mkdir(parents=True)
-    copy.symlink_to(target)
+    # As scripts/mutate-python.sh builds the stage: `mutants` is a symlink to the copy of the import root.
+    copy_root = tmp_path / 'repo' / 'voc-datalake'
+    (copy_root / 'lambda' / 'shared').mkdir(parents=True)
+    (copy_root / 'lambda' / 'shared' / 'llm_json.py').write_text('', encoding='utf-8')
+    (tmp_path / 'mutants').symlink_to(copy_root, target_is_directory=True)
     monkeypatch.setitem(mutmut_main.__dict__, 'gather_coverage', mutmut_main.__dict__['gather_coverage'])
 
     driver.limit_mutations_to('lambda/shared/llm_json.py', {3, 4})

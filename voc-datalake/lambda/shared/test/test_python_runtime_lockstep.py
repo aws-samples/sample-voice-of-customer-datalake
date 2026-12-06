@@ -50,7 +50,7 @@ def _declared_ci_version() -> str | None:
     """The `major.minor` in `.python-version`, or None if unreadable.
 
     A patch-qualified value (`3.14.7`) is truncated to `major.minor`, since that
-    is the granularity a Lambda runtime has — `PYTHON_3_14` names no patch.
+    is the granularity a Lambda runtime has — `PYTHON_3_15` names no patch.
     """
     if not _PYTHON_VERSION_FILE.exists():
         return None

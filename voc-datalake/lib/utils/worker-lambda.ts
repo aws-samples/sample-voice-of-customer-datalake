@@ -1,6 +1,6 @@
 /**
  * Shared shape of the memory and autonomous-agent worker Lambdas
- * (VocProcessingStack): Python 3.14 on Graviton, the processing layer, a
+ * (VocProcessingStack): Python 3.15 on Graviton, the processing layer, a
  * 30-day log group, its own least-privilege role.
  *
  * The bundle keeps the worker tree's directory structure and puts `shared/`
