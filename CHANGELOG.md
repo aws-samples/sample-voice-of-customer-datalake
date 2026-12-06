@@ -90,6 +90,7 @@ was.
   unknown placeholder as nothing, or its fallback), but cannot be saved live or re-enabled until the text is fixed.
   Turning it Off always works.
 - No new AWS resource, route, permission or flag; the API's resource count is unchanged.
+
 ## [7.07.01] - 2026-12-06
 
 Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, and the README says which
