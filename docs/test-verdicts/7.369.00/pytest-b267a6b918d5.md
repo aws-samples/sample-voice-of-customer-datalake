@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-digest: eeab74a7e01c6249f52e7894784b6abe6d01979a10a1fcf8838148de2c27a8b3
+digest: fff65372976554d45642d2a730d352066b1ce1d641b67fe118a2b0c5cdd04311
 verdict: ACCEPT
-evaluator: voc-eval/238
+evaluator: voc-eval/239
 author: voc-mp-j/author
-sha: f926448db
-tree: 72706d64348afb92514d4d21b027380eda0b4823
+sha: 0173aaf69
+tree: f84d04f7bd6ae70d03d8942703bd07c049e36745
 checks:
   tests_item: true
   real_path: true
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:96: in test_each_persons_conversations_are_copied_and_listed
+voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:92: in test_each_persons_conversations_are_copied_and_listed
 E   AssertionError: assert ('Pricing que...V#c1'}, False) == ('Pricing que...NV#c1'}, True)
 E     
 E     At index 2 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_each_persons_conversations_are_copied_and_listed
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.19s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.42s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.369.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/239 on voc-lead's train 9 (at 0173aaf69): its landing fix (a jscpd clone between the conversations and memory copy tests) changed this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.
