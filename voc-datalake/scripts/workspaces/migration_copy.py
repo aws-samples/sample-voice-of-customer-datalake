@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -39,12 +40,16 @@ from pathlib import Path
 from typing import Any, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migrate_default.py puts it
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_families, beside this module
+
+import migration_families  # each table's key attributes, the one map M1 reads them from
 
 from shared.migration_writes import MIGRATED_AT
 from shared.participants_keys import participants_index_key
-from shared.ws_repo import WorkspaceScope, user_context_owners_pk
+from shared.ws_repo import WorkspaceScope, user_context_owners_pk, watermark_directory_key
 
-#: The copied item's source keys (``{'pk': …, 'sk': …}``), beside ``migrated_at``; no digest reads either.
+#: The copied item's source keys, its table's key attributes (``table_keys``: ``{'pk': …, 'sk': …}``, or
+#: ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest reads either.
 MIGRATED_FROM: Final = 'migrated_from'
 MIGRATION_ATTRIBUTES: Final = (MIGRATED_FROM, MIGRATED_AT)
 #: Each walked table's partition attributes, the ones the copy rewrites (shared/ws_repo.py ``PARTITION_ATTRIBUTES``
@@ -55,7 +60,17 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-participants (M2 #6): ``pk``, and ``gsi1pk``, the ``LISTS`` / ``PEOPLE`` partitions of its listing index
     # (shared/participants_keys.py), so a copied list or person is found in default's own listing.
     'voc-participants': ('pk', 'gsi1pk'),
+    # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
+    # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
+    'voc-watermarks': ('source',),
 }
+DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
+
+
+def table_keys(table: str) -> tuple[str, ...]:
+    """``table``'s key attributes, partition first: migration_families.py ``KEY_ATTRIBUTES`` (``source`` in
+    voc-watermarks), else ``pk`` and ``sk``."""
+    return migration_families.KEY_ATTRIBUTES.get(table, DEFAULT_TABLE_KEYS)
 #: The checkpoint row's sort key in default's control partition: ``MIGRATION#{table}#{step}``.
 CHECKPOINT_PREFIX: Final = 'MIGRATION#'
 #: The items one Scan page reads at most (``Limit``), so one page's digests of a family fit one record: 5,000 x 32
@@ -99,7 +114,7 @@ def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: s
             copied[name] = prefix + value
         else:
             copied[name] = value
-    copied[MIGRATED_FROM] = {'pk': item['pk'], 'sk': item.get('sk', '')}
+    copied[MIGRATED_FROM] = {name: item.get(name, '') for name in table_keys(table)}
     copied[MIGRATED_AT] = at
     return copied
 
@@ -228,6 +243,25 @@ def _objectives_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, 
     return _listing_row({'pk': user_context_owners_pk(WorkspaceScope(ws)), 'sk': sub}, item, at)
 
 
+def watermark_parts(source: str) -> tuple[str, str] | None:
+    """A deployment watermark's ``source`` (``{plugin}#{key}``, plugins/_shared/base_ingestor.py
+    ``_watermark_source``) as ``(plugin, key)``, split at its first ``#``; None when it names no plugin or no key."""
+    plugin, _, key = source.partition('#')
+    return (plugin, key) if plugin and key else None
+
+
+def _watermarks_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """A watermark is listed in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` / ``{plugin}#{key}``, the row
+    base_ingestor.py ``set_watermark`` puts before it (shared/ws_repo.py ``watermark_directory_key``). None for a
+    ``source`` naming no plugin, which the family's transform refuses before anything is written. Its
+    ``migrated_from`` names the source watermark by its one key, ``source``."""
+    parts = watermark_parts(str(item['source']))
+    if parts is None:
+        return None
+    key = watermark_directory_key(WorkspaceScope(ws), *parts)
+    return {**key, MIGRATED_FROM: {'source': str(item['source'])}, MIGRATED_AT: at}
+
+
 def listing_of(table: str, family: str, item: Mapping[str, Any], ws: str) -> dict[str, Any] | None:
     """The listing row ``item`` (a source item) gets, without the migration's marks' times; None when none."""
     listing = LISTINGS.get((table, family))
@@ -249,10 +283,18 @@ def _participants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
-                                                      ('voc-participants', 'participants'): _participants_listing}
+                                                      ('voc-participants', 'participants'): _participants_listing,
+                                                      ('voc-watermarks', 'watermarks'): _watermarks_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
-#: project's links in voc-participants), and a listing goes into its own store's table only.
+#: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
+#: here (``listing_table``): the watermarks' directory is in voc-aggregates.
 LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
+LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates'}
+
+
+def listing_table(table: str, family: str) -> str:
+    """The table ``family``'s listing rows go into (the walked ``table`` unless ``LISTING_TABLES`` names another)."""
+    return LISTING_TABLES.get((table, family), table)
 
 
 def list_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: str, at: str, counts: Counts, *,

@@ -18,6 +18,111 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.366.00] - 2026-12-06
+
+3h-M2, plugins, credentials and watermarks: the migration brings the deployment's plugins into `default`. Their
+watermarks are copied, each listed in default's watermark directory first, so default's ingestors resume where the
+deployment's left off and its hard delete finds every copy. Their credentials and config lists move to default's own
+places, and the plugins the deployment runs are enabled there. Two operator script steps; no change to the product.
+
+### Added
+
+- **`migrate_copy.py plugins`** (`scripts/workspaces/`): each plugin of the deployment's ceiling (the workspaces
+  API's `ENABLED_SOURCES`, read from the deployed function's configuration; never the deployment-only `s3_import`)
+  whose namespace in the shared secret holds a setting gets its credentials in one SSM SecureString,
+  `/voc/ws/{d}/credentials/{plugin}` under the core stack's key, and its `configs` list in `WS#{d}#PLUGIN_CONFIG` /
+  `{plugin}`, both through the workspace's own store (`shared/workspace_plugin_store.py` `WorkspaceStore`). An empty
+  value is no setting (CDK seeds every plugin's declared keys as `""`), and a key of no plugin of the ceiling (the
+  deployment's own, such as the Radar Exa key) stays where it is.
+- **Every plugin of the ceiling is enabled in default** (`PLUGIN#{plugin}` / `WS#{d}`), as every new workspace
+  starts since 7.40.00; its admins turn off what they don't want. Not the schedule rules' state: M1's quiescence
+  requires every rule off before an M2 step runs, so at this step it says nothing of what the deployment ran.
+- **`enable_migration_plugin`** (`shared/workspace_plugin_settings.py`): the enable's own writer for the migration, as
+  an admin's enable is made (the `plugin_enabled` audit row first, `via` `migration`, then the conditional put), but
+  checked against default's `META` reading `migrating` and created by the migration, never `active`. A rerun records
+  nothing; an id that is no plugin id, or a deployment-only plugin, is refused before anything is read or written.
+- **The ceiling is checked first:** a ceiling naming something that is no plugin id refuses the step before any
+  write (`ceiling_malformed`), and the shared secret's keys are given to their plugins over the whole ceiling
+  (deployment-only plugins included) before only a workspace's plugins are kept, so a deployment-only plugin's keys
+  never land under a plugin whose id starts its own.
+- **The plugins step compares before it writes:** settings default already holds that equal the deployment's count
+  `already`; a part of them (this step's own write cut short) is finished; anything else stops the step by plugin
+  (`plugin_differs`), nothing overwritten. Settings a workspace
+  cannot hold (credentials over 4096 bytes, a list over its limit) refuse the step and its dry run
+  (`plugin_settings_refused`), before anything is written. The report counts, and never holds a value; each plugin's
+  settings are recorded by keyed digest in default's control partition (`WS#{d}` / `MIGRATION#plugins`), and the
+  run's record keeps the counts and the plugins enabled (`RUN_FIELDS`).
+
+- **`migrate_copy.py watermarks`** (`scripts/workspaces/`): voc-watermarks' family `watermarks`, each deployment
+  watermark `{plugin}#{key}` copied to `WS#{d}#{plugin}#{key}` (`shared/ws_repo.py` `watermark_key`, the key
+  default's ingestor reads), its value as it is, with the copy's `migrated_from` (`{source: …}`) and `migrated_at`.
+  Each is listed first in voc-aggregates' `WS#{d}#WATERMARK_KEYS` / `{plugin}#{key}` (`watermark_directory_key`),
+  as `set_watermark` lists before it writes. A dry run counts them and writes nothing.
+- **A watermark whose `source` is not `{plugin}#{key}` refuses** the step and its dry run
+  (`watermark_without_plugin`), nothing written: it could be neither keyed as default's ingestor reads it nor listed.
+
+### Changed
+
+- **The copy engine reads each table's own keys** (`scripts/workspaces/migration_copy.py` `table_keys`, from M1's
+  one map, `migration_families.py` `KEY_ATTRIBUTES`): voc-watermarks is keyed on `source` alone, so the rewrite
+  (`TABLE_PARTITION_ATTRIBUTES`), the copy's `migrated_from`, the Scan's filter on a workspace's rows, the put-if-new condition and the strong read
+  name `source` there, and `pk` / `sk` for every other table, as before.
+- **A family's listing may go into another table** (`LISTING_TABLES`, `listing_table`): the watermarks' directory
+  lives in voc-aggregates.
+- docs/multi-workspace.md's M2 section says what both steps copy.
+
+### Upgrade notes
+
+- **Operators:** the `plugins` step reads the shared secret (`secretsmanager:GetSecretValue`), the workspaces
+  function's configuration (`lambda:GetFunctionConfiguration`) and default's parameters (`ssm:GetParameter` with
+  decryption), and writes SSM parameters under the core stack's key (`ssm:PutParameter`, KMS through SSM), with the operator's own credentials, as the other M2 steps write DynamoDB.
+  No stack changes. Default gets every plugin of the ceiling enabled: its admins turn off what they don't want after
+  M3, as in any new workspace.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_watermarks.py` (new; 17 cases, every one red on the base, where the step did
+  not exist): a dry run counts the watermarks only and writes nothing; each is copied under default's key, the one a
+  workspace's ingestor reads, its value kept and its source named; each is listed in default's directory, the row
+  naming its source and nothing else, before the watermark it lists; the report counts the listings; the email
+  intake's rows and another workspace's watermark are left; nothing is deleted; a page redone writes nothing twice;
+  a walk over many pages copies and lists each once, and one stopped by its page cap resumes from its `source`
+  cursor; a watermark naming no plugin stops the step by name, refuses the dry run, and leaves nothing written.
+- `lambda/shared/test/test_migrate_copy_plugins.py` (new; 30 cases, red on the base, where neither the step nor the
+  writer existed), through the script's own boto3 wiring against moto (DynamoDB, KMS, SSM, Secrets Manager; the
+  workspaces function's configuration by a stand-in that checks the function asked for), with a shared secret seeded
+  as CDK seeds it: a dry run counts and writes nothing; a plugin's credentials go to its parameter and its list to its
+  config row; a seeded empty value is no setting; every plugin of the ceiling is enabled, each with its audit row as
+  the migration; a plugin outside the ceiling, the deployment-only plugin and a key of no plugin are left; the report
+  counts and prints no value, and the run's record keeps the counts; the digests' record holds no value; a rerun
+  writes nothing; a plugin written in part is finished, but the deployment's list beside another credential is not;
+  other settings already in default stop the step by plugin and are never overwritten; settings a workspace cannot
+  hold refuse the step and the dry run and leave nothing written; a malformed ceiling refuses before any write, and
+  `ENABLED_SOURCES` that is no list of ids is a setup error; a deployment-only plugin's keys never land under a
+  plugin whose id starts its own; the enable is refused once default is no longer migrating and for a
+  deployment-only plugin, records nothing for a plugin already on, and reads a row a second run wrote meanwhile as
+  `already`.
+- The M2 and M1 suites (members, runs, settings, forms, objectives, participants, listings, the engine, the script,
+  the families sweep, M1's scripts), the plugin settings and store suites and the static guards stay green.
+
+### Tenet check
+
+- **Advances D8** (each workspace is its own boundary): default's watermarks, credentials, lists and enabled plugins
+  are its own keys and parameters, found by its own directory and paths, so its hard delete reaches them.
+  **Tenet 1 holds**: everything is copied as it is, nothing is deleted from the deployment's places, and anything
+  that can't be placed, or that default already holds differently, stops the step instead of being dropped or
+  overwritten. **Tenet 6**: credentials stay encrypted under the customer-managed key and are never printed (counts
+  and keyed digests only), a deployment-only plugin never reaches a workspace, and no person's data is in a
+  watermark or a plugin's settings, so no erasure reach is needed. **D4 holds**: each enable writes its audit row as
+  the migration, and the run's record says what the step did. **What it is not:** no route, Lambda or stack
+  changes; the deployment's own schedules, secret and watermarks are left as they are (M3's cut-over turns them
+  over). **A design change:** docs/multi-workspace.md's family table read "the deployment's enabled schedules"; it
+  now reads the deployment's ceiling, since M1's quiescence turns every schedule off before M2 runs. **The trade, and
+  a decision for the maintainers:** a plugin of the ceiling that the deployment's admins had switched off, with its
+  credentials still set, is on in default, and runs from the first tick after M3 makes default active. The other
+  choice is to enable nothing and let default's admins turn each plugin on after M3 (loud: nothing ingests until
+  they do). This release takes the new-workspace default.
+
 ## [7.365.01] - 2026-12-06
 
 A test for 7.346.00's no-sub refusal (tests and a usage line only; no behaviour change). The evaluator of 7.346.00 found

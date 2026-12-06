@@ -61,12 +61,13 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms,objectives,
-        participants} [--apply]
+        participants,watermarks,plugins} [--apply]
         [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
 import argparse
+import json
 import secrets
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -84,10 +85,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
 from shared.aws import is_conditional_check_failure
-from shared.exceptions import ConflictError, NotFoundError
+from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
+from shared.plugin_configs import checked_configs, read_plugin_values
+from shared.plugin_identity import is_valid_plugin_identifier
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
+from shared.workspace_credentials import checked_credentials
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
     MIGRATION_INCONSISTENT,
@@ -95,6 +99,14 @@ from shared.workspace_members import (
     add_migration_member,
     listed_account,
 )
+from shared.workspace_plugin_settings import (
+    DEPLOYMENT_ONLY_PLUGINS,
+    MIGRATION_PLUGIN_ENABLED,
+    enable_migration_plugin,
+    workspace_ceiling,
+)
+from shared.workspace_plugin_store import SharedSecretStore, StoreClients, WorkspaceStore
+from shared.ws_repo import WorkspaceScope, ws_table
 
 CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
@@ -170,6 +182,15 @@ class Store:
     #: was lost, and the pass stops there (``migration_lock``).
     renew_lock: Callable[[str], bool] = lambda _holder: True
     put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
+    #: The plugins step: the deployment's ceiling (the workspaces API's ``ENABLED_SOURCES``), the shared secret's
+    #: object, default's stored settings of a plugin (bare, its ``configs`` included; ``{}`` when none), their write
+    #: (``WorkspaceStore``), and a plugin's enable in default (shared/workspace_plugin_settings.py
+    #: ``enable_migration_plugin``).
+    ceiling: Callable[[], Sequence[str]] = lambda: ()
+    shared_secret: Callable[[], Mapping[str, Any]] = dict
+    default_plugin_values: Callable[[str, str], Mapping[str, Any]] = lambda _ws, _plugin: {}
+    save_plugin_values: Callable[[str, str, dict[str, Any]], None] = lambda _ws, _plugin, _values: None
+    enable_plugin: Callable[[str, str], str] = lambda _ws, _plugin: ''
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -309,7 +330,7 @@ def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: 
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'families', 'family', 'pages', 'operator')
+                     'families', 'family', 'pages', 'operator', 'plugins', 'enabled')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -439,6 +460,126 @@ def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
     return {outcome: _by_role(roles) for outcome, roles in sorted(outcomes.items())}
 
 
+# ── M2, plugins and watermarks part 2: the plugins step ─────────────────────
+
+PLUGINS: Final = 'plugins'
+WOULD_MIGRATE_PLUGINS: Final = 'would_migrate_plugins'
+PLUGINS_MIGRATED: Final = 'plugins_migrated'
+#: Default already holds a plugin's settings that are not the deployment's: left as they are, the step stops.
+PLUGIN_DIFFERS: Final = 'plugin_differs'
+#: A plugin's settings a workspace cannot hold (its credentials over 4096 bytes, its list over the list limit).
+PLUGIN_SETTINGS_REFUSED: Final = 'plugin_settings_refused'
+#: The deployment's ceiling names something that is no plugin id: nothing is written.
+CEILING_MALFORMED: Final = 'ceiling_malformed'
+#: The step's record of each plugin's keyed digest (default's control partition, beside the copy steps' checkpoints).
+PLUGINS_RECORD_SK: Final = f'{copier.CHECKPOINT_PREFIX}plugins'
+
+
+def plugin_namespaces(secret: Mapping[str, Any], plugins: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """The shared secret's ``<plugin>_<key>`` values of each of ``plugins``, bare (``{key: value}``), each key given
+    to the longest plugin id it starts with (so ``app_reviews_ios_x`` is never ``app_reviews``'s). An empty value is
+    no setting (CDK seeds every plugin's declared keys as ``""``: lib/plugin-loader.ts ``aggregateSecrets``), so it
+    is left out, and so is a plugin with no setting and every key of no plugin (the deployment's own)."""
+    ids = sorted(set(plugins), key=len, reverse=True)
+    found: dict[str, dict[str, Any]] = {}
+    for name, value in secret.items():
+        plugin = next((p for p in ids if name.startswith(f'{p}_') and len(name) > len(p) + 1), None)
+        if plugin is not None and value not in ('', None):
+            found.setdefault(plugin, {})[name[len(plugin) + 1:]] = value
+    return found
+
+
+def _resumable(there: Mapping[str, Any], values: Mapping[str, Any]) -> bool:
+    """Whether default's settings of a plugin are part of the deployment's (every key there holds the deployment's
+    value): this step's own write cut short (``WorkspaceStore.write`` saves the list, then the credentials), so the
+    rest is written. Any key holding anything else is not this step's."""
+    return all(key in values and values[key] == value for key, value in there.items())
+
+
+def _refused_settings(plugin: str, values: Mapping[str, Any]) -> bool:
+    """Whether a workspace refuses ``values`` (shared/workspace_credentials.py ``checked_credentials``,
+    shared/plugin_configs.py ``checked_configs``), checked before anything is written."""
+    try:
+        checked_credentials(plugin, {key: value for key, value in values.items() if key != 'configs'})
+        if 'configs' in values:
+            checked_configs(plugin, values['configs'])
+    except (ValidationError, ValueError, TypeError):
+        return True
+    return False
+
+
+def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                 now: Callable[[], datetime]) -> dict[str, Any]:
+    """M2's plugins step (docs/multi-workspace.md, "Plugins, credentials and watermarks"): each plugin of the
+    deployment's ceiling (the workspaces API's ``ENABLED_SOURCES``, its deployment-only plugins left out) whose
+    namespace the shared secret holds gets its credentials (one SSM SecureString) and its config list
+    (``WS#{d}#PLUGIN_CONFIG``) in default, and every plugin of the ceiling is enabled there (``PLUGIN#{p}`` /
+    ``WS#{d}``), as a new workspace starts with them all (7.40.00; its admins turn off what they don't want). Not
+    the schedule rules' state: M1's quiescence requires every rule off before an M2 step runs. Counted, never a value
+    printed; each plugin's settings recorded by keyed digest."""
+    report = Reporter(PLUGINS, apply, now)
+    found = _own_default_ready(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
+    ceiling = list(store.ceiling())
+    if not all(is_valid_plugin_identifier(plugin) for plugin in ceiling):  # before anything is written
+        return report(m1.REFUSED, reason=CEILING_MALFORMED, workspace_id=found)
+    on = sorted(workspace_ceiling(ceiling))
+    # Each key given to its plugin over the whole ceiling (deployment-only plugins too), then only the workspace
+    # plugins kept: ``s3_import_<key>`` is never read as an ``s3`` plugin's ``import_<key>``.
+    every = plugin_namespaces(store.shared_secret(), [*ceiling, *DEPLOYMENT_ONLY_PLUGINS])
+    settings = {plugin: values for plugin, values in every.items() if plugin in on}
+    refused = sorted(plugin for plugin, values in settings.items() if _refused_settings(plugin, values))
+    if refused:  # before anything is written, the dry run too
+        return report(m1.REFUSED, reason=PLUGIN_SETTINGS_REFUSED, family=refused[0], workspace_id=found)
+    if not apply:
+        return report(m1.READY, outcome=WOULD_MIGRATE_PLUGINS, workspace_id=found,
+                      plugins={'settings': len(settings)}, enabled=on)
+    return _recorded(store, holder, report, lambda: _migrate_plugins(store, found, settings, on, holder, report, now))
+
+
+def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, Any]], on: Sequence[str], holder: str,
+                     report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+    """Under one hold of the migration lock: each plugin's settings compared with what default holds (the same:
+    ``already``; nothing there, or part of them, this step's own write cut short: written; anything else: the step
+    stops, ``plugin_differs``, nothing overwritten), then each plugin of the ceiling enabled, then the digests'
+    record."""
+    counts = {'copied': 0, 'already': 0, 'enabled': 0, 'enabled_already': 0}
+    lock = LockState()
+    digests: dict[str, str] = {}
+
+    def migrate() -> None:
+        key = store.migration_key(ws, True)
+        for plugin, values in sorted(settings.items()):
+            there = store.default_plugin_values(ws, plugin)
+            if copier.canonical(there) == copier.canonical(values):
+                counts['already'] += 1
+            elif _resumable(there, values):
+                store.save_plugin_values(ws, plugin, dict(values))
+                counts['copied'] += 1
+            else:
+                raise copier.FamilyDiffers(plugin)
+            digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
+        for plugin in on:
+            outcome = store.enable_plugin(ws, plugin)
+            counts['enabled' if outcome == MIGRATION_PLUGIN_ENABLED else 'enabled_already'] += 1
+        store.put_checkpoint({'pk': f'WS#{ws}', 'sk': PLUGINS_RECORD_SK, 'digests': digests, 'done': True,
+                              'release': m1.checkout_version(), 'at': now().isoformat()}, ())
+
+    def stop(status: str, **more: Any) -> dict[str, Any]:
+        return report(status, workspace_id=ws, plugins=dict(counts), enabled=list(on), **more, **lock.shown())
+
+    try:
+        _held_for_a_page(store, holder, migrate, lock)
+    except PageLockHeld as yielded:
+        return stop(m1.REFUSED, reason=yielded.reason)
+    except copier.FamilyDiffers as stopped:
+        return stop(m1.REFUSED, reason=PLUGIN_DIFFERS, family=stopped.family)
+    except NotFoundError:  # default stopped being the migration's migrating workspace
+        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
+    return stop(m1.READY, outcome=PLUGINS_MIGRATED)
+
+
 # ── M2d: the family copies ───────────────────────────────────────────────────
 
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
@@ -460,6 +601,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
     # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), unplaced.
     'participants': ('voc-participants', ('participants',)),
+    # M2, plugins and watermarks (part 1): each plugin's watermark ``{plugin}#{key}`` (voc-watermarks, keyed on
+    # ``source`` alone), listed first in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py
+    # ``LISTING_TABLES``). The email intake's dedupe rows are their own family (a blocker, M1).
+    'watermarks': ('voc-watermarks', ('watermarks',)),
 }
 
 
@@ -540,8 +685,21 @@ def objectives_item(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+#: A watermark whose ``source`` names no plugin or no key: no ingestor writes one, and default has no key for it.
+WATERMARK_WITHOUT_PLUGIN: Final = 'watermark_without_plugin'
+
+
+def watermarks_item(item: dict[str, Any]) -> dict[str, Any]:
+    """A watermark as it is, but one whose source is not ``{plugin}#{key}`` refuses (``watermark_without_plugin``):
+    it could be neither keyed as default's ingestor reads it nor listed in default's directory."""
+    if copier.watermark_parts(str(item[copier.MIGRATED_FROM]['source'])) is None:
+        raise copier.ItemRefused('watermarks', WATERMARK_WITHOUT_PLUGIN)
+    return item
+
+
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
-                                                          'user_contexts': objectives_item}
+                                                          'user_contexts': objectives_item,
+                                                          'watermarks': watermarks_item}
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
@@ -582,9 +740,10 @@ def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence
     every other family's are left for their own step)."""
     found: dict[str, list[Any]] = {name: [] for name in names}
     owners = m1.families.OWNER_ATTRIBUTES.get(table, ())
+    partition, *sort = copier.table_keys(table)
     for item in items:
         # The owner attributes too: a row its form says belongs to a workspace by one is never the deployment's.
-        form = m1.families.classify(table, str(item.get('pk', '')), str(item.get('sk', '')),
+        form = m1.families.classify(table, str(item.get(partition, '')), str(item.get(sort[0], '')) if sort else '',
                                     {name: item.get(name) for name in owners})
         if form is not None and form.family in found:
             found[form.family].append(item)
@@ -685,7 +844,9 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
             transform(copier.copied_item(row, table, name, ws, at))
     for name, rows in by_family.items():
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #5, #6).
-        copier.list_page(rows, table, name, ws, at, families[name], put_new=lambda item: store.put_copy(table, item))
+        listed_in = copier.listing_table(table, name)
+        copier.list_page(rows, table, name, ws, at, families[name],
+                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
         copier.copy_page(rows, table, name, ws, at, key, families[name],
                          put_new=lambda item: store.put_copy(table, item),
                          existing=lambda item: store.read_copy(table, item),
@@ -704,7 +865,7 @@ def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
 
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
-                    **{step: copy_step(step) for step in COPY_STEPS}}
+                    **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step}
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -718,13 +879,78 @@ def first_item_time(description: Mapping[str, Any]) -> str | None:
     return created.astimezone(UTC).isoformat() if isinstance(created, datetime) else None
 
 
+#: The ingestion stack's shared secret (``new secretsmanager.Secret(this, 'VocApiSecrets', …)``).
+PLUGIN_SETTINGS_LOGICAL_ID: Final = 'VocApiSecrets'
+#: The API stack's workspaces function (lib/stacks/api-workspaces-lambda.ts ``'WorkspacesApi'``), whose
+#: ``ENABLED_SOURCES`` is the deployment's ceiling (scripts/workspaces/enable_all_plugins.py reads it the same way).
+WORKSPACES_API_LOGICAL_ID: Final = 'WorkspacesApi'
+
+
+def _physical(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -> str:
+    """The physical id of the one ``kind`` resource whose logical id is ``logical``'s; SetupError when none."""
+    found = next((str(resource['PhysicalResourceId']) for resource in resources
+                  if resource.get('ResourceType') == kind
+                  and m1.is_logical(str(resource.get('LogicalResourceId', '')), logical)), None)
+    if found is None:
+        raise m1.SetupError(f'no {logical} in the stacks')
+    return found
+
+
+def enabled_sources(configuration: Mapping[str, Any]) -> list[str]:
+    """The ``ENABLED_SOURCES`` of a function's configuration (``GetFunctionConfiguration``); SetupError when it is
+    not a JSON list of plugin ids."""
+    raw = configuration.get('Environment', {}).get('Variables', {}).get('ENABLED_SOURCES', '')
+    try:
+        plugins = json.loads(raw)
+    except ValueError as error:
+        raise m1.SetupError('ENABLED_SOURCES is not a JSON list of plugin ids') from error
+    if not isinstance(plugins, list) or not all(isinstance(plugin, str) for plugin in plugins):
+        raise m1.SetupError('ENABLED_SOURCES is not a JSON list of plugin ids')
+    return plugins
+
+
+def _never_written(_client: Any, _secret_id: str, _secrets: dict) -> None:
+    """The migration reads the shared secret only: it never writes it."""
+    raise RuntimeError('the migration never writes the shared secret')
+
+
+def parameter_prefix(prefix: str) -> str:
+    """The workspaces' parameters' prefix (lib/utils/workspace-secrets.ts): ``/voc/ws``, or ``/<prefix>-voc/ws``."""
+    return f'/{prefix}-voc/ws' if prefix else '/voc/ws'
+
+
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now,
-              max_pages: int = m1.MAX_PAGES) -> Store:
+              max_pages: int = m1.MAX_PAGES, prefix: str = '') -> Store:
     dynamodb = aws.resource('dynamodb')
     workspaces = dynamodb.Table(deployment.tables['workspaces'])
     aggregates = dynamodb.Table(deployment.family_tables['voc-aggregates'])
     feedback = deployment.family_tables['voc-feedback']
     pool = m1.user_pool(deployment.resources)
+    parameters = parameter_prefix(prefix)
+
+    def plugin_store(ws: str, plugin: str) -> WorkspaceStore:
+        cmk = m1.kms_key(deployment.resources)
+        if cmk is None:
+            raise m1.SetupError(f'no {m1.KMS_KEY_LOGICAL_ID} in the core stack')
+        return WorkspaceStore(aws.client('ssm'), ws_table(WorkspaceScope(ws), aggregates), prefix=parameters,
+                              plugins=(plugin,), key_id=cmk, actor=lambda: MIGRATION_ACTOR)
+
+    def save_plugin_values(ws: str, plugin: str, values: dict[str, Any]) -> None:
+        writer = plugin_store(ws, plugin)
+        # What default holds (the step compared it under the lock, and nothing else writes a migrating default), so
+        # the write changes only what differs and is never a blind one.
+        writer.read()
+        writer.write({f'{plugin}_{key}': value for key, value in values.items()})
+
+    def ceiling() -> list[str]:
+        function = _physical(deployment.resources, 'AWS::Lambda::Function', WORKSPACES_API_LOGICAL_ID)
+        return enabled_sources(aws.client('lambda').get_function_configuration(FunctionName=function))
+
+    def shared_secret() -> dict[str, Any]:
+        secret_id = _physical(deployment.resources, 'AWS::SecretsManager::Secret', PLUGIN_SETTINGS_LOGICAL_ID)
+        clients = StoreClients(shared_secret=secret_id, secrets_client=aws.client('secretsmanager'), ssm_client=None,
+                               put_secret=_never_written)
+        return SharedSecretStore(clients).read()
 
     def members() -> list[tuple[Any, str]]:
         if pool is None:
@@ -751,12 +977,20 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         migration_key=lambda ws, create: migration_key(workspaces, aws.client('kms'), m1.kms_key(deployment.resources),
                                                        ws, create),
         scan_page=lambda table, cursor: scan_page(dynamodb.Table(deployment.family_tables[table]), cursor,
-                                                  copier.SCAN_LIMIT),
-        put_copy=lambda table, item: put_new(dynamodb.Table(deployment.family_tables[table]), item),
-        read_copy=lambda table, item: read_item(dynamodb.Table(deployment.family_tables[table]), item),
+                                                  copier.SCAN_LIMIT, keys=copier.table_keys(table)),
+        put_copy=lambda table, item: put_new(dynamodb.Table(deployment.family_tables[table]), item,
+                                             keys=copier.table_keys(table)),
+        read_copy=lambda table, item: read_item(dynamodb.Table(deployment.family_tables[table]), item,
+                                                keys=copier.table_keys(table)),
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
+        ceiling=ceiling,
+        shared_secret=shared_secret,
+        default_plugin_values=lambda ws, plugin: read_plugin_values(
+            aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin)[0],
+        save_plugin_values=save_plugin_values,
+        enable_plugin=lambda ws, plugin: enable_migration_plugin(workspaces, ws, plugin, MIGRATION_ACTOR),
     )
 
 
@@ -800,11 +1034,13 @@ def _key_context(ws: str) -> dict[str, str]:
 WORKSPACE_ITEMS_PREFIX: Final = 'WS#ws_'
 
 
-def scan_page(table: Any, cursor: Mapping[str, Any] | None,
-              limit: int | None = None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    """One strongly consistent Scan page of ``table``'s whole items but a workspace's, and the next cursor
-    (``limit``: the items a page reads, DynamoDB's 1 MB page by default)."""
-    request: dict[str, Any] = {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(pk, :ws)',
+def scan_page(table: Any, cursor: Mapping[str, Any] | None, limit: int | None = None, *,
+              keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """One strongly consistent Scan page of ``table``'s whole items but a workspace's (by its partition attribute,
+    ``keys[0]``: ``source`` in voc-watermarks), and the next cursor (``limit``: the items a page reads, DynamoDB's 1 MB
+    page by default)."""
+    request: dict[str, Any] = {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)',
+                               'ExpressionAttributeNames': {'#partition': keys[0]},
                                'ExpressionAttributeValues': {':ws': WORKSPACE_ITEMS_PREFIX},
                                **({'Limit': limit} if limit else {})}
     if cursor:
@@ -823,10 +1059,12 @@ def erasure_waiting(aggregates: Any, now: datetime) -> bool:
     return wanted_by is not None and not wanted_by.startswith(migration_lock.MIGRATION_HOLDER_PREFIX)
 
 
-def put_new(table: Any, item: Mapping[str, Any]) -> bool:
-    """Put ``item`` only if its key is new; False when it is taken (anything else raises)."""
+def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
+    """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
+    is taken (anything else raises)."""
     try:
-        table.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(pk)')
+        table.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(#partition)',
+                       ExpressionAttributeNames={'#partition': keys[0]})
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False
@@ -834,9 +1072,11 @@ def put_new(table: Any, item: Mapping[str, Any]) -> bool:
     return True
 
 
-def read_item(table: Any, item: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """The item at ``item``'s key (``pk``, ``sk``), read strongly consistent, or None."""
-    return table.get_item(Key={'pk': item['pk'], 'sk': item['sk']}, ConsistentRead=True).get('Item')
+def read_item(table: Any, item: Mapping[str, Any], *,
+              keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> Mapping[str, Any] | None:
+    """The item at ``item``'s key (``keys``: ``pk`` and ``sk``, or voc-watermarks' ``source``), read strongly
+    consistent, or None."""
+    return table.get_item(Key={name: item[name] for name in keys}, ConsistentRead=True).get('Item')
 
 
 def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:
@@ -874,7 +1114,8 @@ def main(argv: list[str] | None = None) -> int:
         context['commit'] = m1.checkout_commit()[0]  # in every report, a setup error's too, as M1's
         aws = boto3.session.Session(region_name=options.region)
         context['region'] = aws.region_name
-        store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages)
+        store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages,
+                          prefix=options.prefix)
         step = STEP_RUNS[options.step]
         paged = {'max_pages': options.max_pages} if options.step in COPY_STEPS else {}
         report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged), **context}

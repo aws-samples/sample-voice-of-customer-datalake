@@ -57,7 +57,8 @@ from shared.trial_state import (
     unpaused_check,
 )
 from shared.workspace import ACTIVE, NOT_FOUND, WorkspaceContext, audit_key, audit_sort_key, ws_key
-from shared.workspace_members import NO_LONGER_ADMIN
+from shared.workspace_ids import MIGRATING
+from shared.workspace_members import NO_LONGER_ADMIN, VIA_MIGRATION
 from shared.workspace_plugins import plugin_partition
 
 __all__ = ['offered_plugin', 'parse_plugin_change', 'require_plugin_enabled', 'set_plugin_enabled', 'set_trial_plugin',
@@ -233,3 +234,38 @@ def set_trial_plugin(table: Any, ws: str, plugin_id: str, enabled: bool, actor: 
             return False
         raise
     return True
+
+
+#: ``enable_migration_plugin``'s answers: the row was written, or it was there already (a rerun).
+MIGRATION_PLUGIN_ENABLED: Final = 'enabled'
+MIGRATION_PLUGIN_ALREADY: Final = 'already'
+
+
+def enable_migration_plugin(table: Any, ws: str, plugin_id: str, actor: str) -> str:
+    """M2's plugins step (docs/multi-workspace.md, "Plugins, credentials and watermarks"): enable ``plugin_id`` (a
+    plugin the deployment runs) in ``default`` while it is the migration's own ``migrating`` workspace, as an admin's
+    enable is made (the ``plugin_enabled`` audit row first, then ONE transaction of the row's put on a new key), but
+    checked against ``META`` reading ``migrating`` and created by ``actor`` (the migration), never ``active``, and
+    acting as ``actor``. ``MIGRATION_PLUGIN_ALREADY`` for a row already there (a rerun: nothing recorded), else
+    ``MIGRATION_PLUGIN_ENABLED``. NotFoundError when ``default`` is not the migration's migrating workspace;
+    ValueError, before anything is read or written, for an id that is no plugin id or a deployment-only plugin (never a
+    workspace's: ``DEPLOYMENT_ONLY_PLUGINS``). The audit row records ``via`` ``migration``
+    (shared/workspace_members.py ``VIA_MIGRATION``, the member pass's)."""
+    if plugin_id in DEPLOYMENT_ONLY_PLUGINS or not is_valid_plugin_identifier(plugin_id):
+        raise ValueError('not a plugin a workspace can enable')
+    if _stored(table, plugin_id, ws) is not None:
+        return MIGRATION_PLUGIN_ALREADY
+    check = {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
+                                'ConditionExpression': '#status = :migrating AND created_by = :actor',
+                                'ExpressionAttributeNames': {'#status': 'status'},
+                                'ExpressionAttributeValues': {':migrating': MIGRATING, ':actor': actor}}}
+    try:
+        _commit(table, ws, plugin_id, True, {'actor': actor, 'via': VIA_MIGRATION}, [check])
+    except ClientError as exc:
+        codes = cancellation_codes(exc)
+        if codes[1:2] == [CONDITION_FAILED]:
+            raise NotFoundError(NOT_FOUND) from exc
+        if codes[:1] == [CONDITION_FAILED] and _stored(table, plugin_id, ws) is not None:
+            return MIGRATION_PLUGIN_ALREADY  # written meanwhile (a second run)
+        raise
+    return MIGRATION_PLUGIN_ENABLED

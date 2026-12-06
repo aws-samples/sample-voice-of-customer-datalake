@@ -2146,7 +2146,7 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | Counters | voc-aggregates | `METRIC#…`, `metric_type`, `METRIC#meta` | not copied, and not counted from the stream: the aggregator skips a record of a workspace that is not active (`aggregator/handler.py`, `WorkspaceStatusCheck`), so it counts none of the copy while default is `migrating`. The normal path: after the mark, during the hold (no new item can land in default), `scripts/retention/rebuild_aggregates.py --workspace {d} --apply` builds `WS#{d}#METRIC#…` (`metric_pk`, `metric_type`) from default's items, as Gold is rebuildable (TENETS.md D2, D3). The script refuses while an item's stream record may still be in flight (its settle window, `--allow-recent` only once the aggregator's IteratorAge is zero), so it runs once the stream holds no record of the copy | the aggregator and the metrics API (7.04.00) | every metric's totals equal to the deployment's at the mark; writes open only after |
 | Settings | voc-aggregates | `SETTINGS#{kind}` for the workspace kinds (`brand`, `categories`, `dimensions`, `sources`, `resolved_problems`, `company_context`, `design_system` (a workspace kind since 7.300.00: its `config` row and its references' `REF#{id}` rows, which hold object keys under the raw bucket's company-context design prefix; a blocker until M2 copies those objects under `ws/{d}/` and rewrites every key on the rows to them, the logo's and pending logo's keys, a reference's `s3_key`, its `extracted_design.logo.preview_key` / `svg_preview_key` and each icon's `key` / `svg_key`: since 7.313.00 a key outside the workspace's prefix is never signed or kept; then copied with its rows, not one per kind), `app_feedback`, `adoption`) | `WS#{d}#SETTINGS#{kind}` (`shared/workspace_settings.py`); `sources` copied without `retention_days` and `retention_legal_basis`, which a workspace's profile refuses and which live in the platform's retention defaults since M0c ([the retention windows](#the-retention-windows-platform-home)), and **with its `default_pii` written explicitly** (7.122.00): the deployment's stored value, or `allow` where the deployment's is absent (a deployment created before 7.122.00 whose admins never chose), because a workspace's absent default means `redact` and a copy without it would flip every migrated source without a profile from keeping personal data to redacting it | the configuration cut-over (7.08.00) | one row per kind, a digest each |
 | Runs, imports and learned methods | voc-aggregates | `SOURCE_RUN#{s}`, `SCRAPER_RUN#{id}`, `CIRCUIT#{plugin}`, `IMPORT_RUN`, `IMPORT_RUN#{id}`, `WEB_REVIEWS#METHODS` | the same under `WS#{d}#` (`source_run_pk`, `scraper_run_pk`, `shared/import_runs.py`) | 7.04.00, 7.44.00, 7.67.00, 7.86.00 | rows and a digest per partition |
-| Plugins, credentials and watermarks | the shared secret, voc-workspaces, voc-aggregates, voc-watermarks | the deployment's enabled schedules; its shared secret's plugin credentials and config lists; `{plugin}#{key}` watermarks | `PLUGIN#{plugin}` / `WS#{d}`; one SSM SecureString per plugin namespace, `/voc/ws/{d}/credentials/{plugin}` (decision 19); `WS#{d}#PLUGIN_CONFIG` / `{plugin}`; `WS#{d}#{plugin}#{key}` with its directory row `WS#{d}#WATERMARK_KEYS` (`watermark_key`, `watermark_directory_key`) | ingestion per workspace (7.14.00) | plugins, parameters and watermarks counted; each value compared by digest, never printed |
+| Plugins, credentials and watermarks | the shared secret, voc-workspaces, voc-aggregates, voc-watermarks | the deployment's ceiling of plugins (`ENABLED_SOURCES`; since 7.366.00 the ceiling, not the schedules' state, which M1's quiescence turns off before M2 runs); its shared secret's plugin credentials and config lists; `{plugin}#{key}` watermarks | `PLUGIN#{plugin}` / `WS#{d}`; one SSM SecureString per plugin namespace, `/voc/ws/{d}/credentials/{plugin}` (decision 19); `WS#{d}#PLUGIN_CONFIG` / `{plugin}`; `WS#{d}#{plugin}#{key}` with its directory row `WS#{d}#WATERMARK_KEYS` (`watermark_key`, `watermark_directory_key`) | ingestion per workspace (7.14.00) | plugins, parameters and watermarks counted; each value compared by digest, never printed |
 | Design-tool tokens (**open**, 7.321.00: no step copies them yet; until one does, default's existing Figma and private GitHub references refresh as ones the reader cannot open, unless its admins set the tokens again) | the design integrations secret (`voc/design-integrations-<account>-<region>`) | its JSON `{figma_token?, github_token?}` | the SSM SecureString `/voc/ws/{d}/credentials/_design_tools` (`shared/workspace_ids.py` `design_tools_parameter_name`; no plugin's name) | company context per workspace, part 2b (7.321.00) | both present or both absent; the value compared by digest, never printed |
 | Feedback forms | voc-aggregates, voc-workspaces | `FEEDBACK_FORM` (`FORM#`, `FORMREV#`, `FORMFUNNEL#`, `FORMREPORT#`; not the short-lived `FORMSESSION#`, `FORMDRAFT#`, `FORMREPORTRATE#`), `FEEDBACK_FORM_TEST` | `WS#{d}#FEEDBACK_FORM`, `WS#{d}#FEEDBACK_FORM_TEST`; at M3 each form's lookup row `FORM#{id}` / `META` in voc-workspaces naming default, so an embed keeps working | 7.06.00 | forms, revisions and test responses; a digest per partition |
 | Prototype pins | voc-aggregates | the pin forms in `FEEDBACK_FORM`, `PINS#{form}` / `PIN#{pin}` | under `WS#{d}#` (`pin_forms_pk`, `pins_pk`) | S7 (planned) | pins per form; the replies counted as personal data |
@@ -2562,6 +2562,45 @@ link's id.
       new, so default's hard delete, which reads those indexes, finds every copied row even after a stop between
       the two. Counted `listed` / `listed_already` for a listing family only (a partition the Scan returns over two
       pages counts in both). #4's conversations adds `CONVERSANTS` to it.
+  - **The watermarks (plugins, credentials and watermarks, part 1, 7.366.00):** `migrate_copy.py watermarks` copies
+    voc-watermarks' family `watermarks`: each deployment watermark `{plugin}#{key}` to `WS#{d}#{plugin}#{key}`
+    (`watermark_key`, the key a workspace's ingestor reads), its value as it is.
+    - voc-watermarks is keyed on `source` alone, so the engine now reads each table's own keys (`table_keys` in
+      `migration_copy.py`, from M1's one map, `migration_families.py` `KEY_ATTRIBUTES`): the rewrite, `migrated_from` (`{source: …}`), the Scan's workspace
+      filter, the put-if-new condition and the strong read all name `source` there, and `pk` / `sk` everywhere else.
+    - Each watermark is listed first in voc-aggregates' `WS#{d}#WATERMARK_KEYS` / `{plugin}#{key}`
+      (`watermark_directory_key`), as `set_watermark` lists before it writes, so default's hard delete finds every
+      copied watermark. A listing may now go into another table than the walked one (`LISTING_TABLES`,
+      `listing_table`).
+    - A watermark whose `source` is not `{plugin}#{key}` refuses the step and the dry run alike
+      (`watermark_without_plugin`), nothing written. The email intake's dedupe rows (`email_intake#…`) stay M1's
+      blocker, and a workspace's own watermarks are filtered out of the Scan and never copied.
+    - A watermark is a plugin's cursor (a time or a page token), no person's data, so it needs no erasure reach.
+  - **The plugins (part 2, 7.366.00):** `migrate_copy.py plugins` is no table walk. For each plugin of the
+    deployment's ceiling (the workspaces function's `ENABLED_SOURCES`, as `enable_all_plugins.py` reads it; never the
+    deployment-only `s3_import`):
+    - the shared secret's `<plugin>_<key>` values that are set (CDK seeds every declared key as `""`; each key given
+      to the longest plugin id it starts with) go to default's own places through the workspace's store
+      (`WorkspaceStore`): the credentials to one SSM SecureString, `/voc/ws/{d}/credentials/{plugin}` under the core
+      stack's key, the `configs` list to `WS#{d}#PLUGIN_CONFIG` / `{plugin}`. A key of no plugin of the ceiling (the
+      Radar Exa key) stays the deployment's;
+    - the plugin is enabled (`PLUGIN#{plugin}` / `WS#{d}`), as every new workspace starts with the whole ceiling on
+      (7.40.00); its admins turn off what they don't want after M3. Not the schedule rules' state: M1's quiescence
+      (check 6) requires every rule off before an M2 step runs. The writer is `enable_migration_plugin`
+      (`shared/workspace_plugin_settings.py`): the `plugin_enabled` audit row (`via` `migration`) then the
+      conditional put, checked against `META` reading `migrating` and created by the migration, as the member pass's
+      add is;
+    - before any write, a ceiling naming something that is no plugin id refuses the step (`ceiling_malformed`), and
+      the secret's keys are given to their plugins over the whole ceiling, deployment-only plugins included, before
+      only the workspace's plugins are kept; settings a workspace cannot hold refuse the step and the dry run
+      (`plugin_settings_refused`); settings default already holds are compared: equal counts `already`, a part of them (this step's own write cut
+      short) is finished, and anything else stops the step by plugin (`plugin_differs`), nothing overwritten. The
+      whole step runs under one hold of the migration lock.
+    - The report counts and never holds a value; each plugin's settings are recorded by keyed digest at `WS#{d}` /
+      `MIGRATION#plugins`. The deployment's schedules, secret and watermarks stay as they are until M3.
+    - **The trade (a decision for the maintainers):** a plugin of the ceiling the deployment's admins had switched
+      off, its credentials still set, is on in default and runs from the first tick after M3 makes default active.
+      The other choice is to enable nothing and let default's admins turn each plugin on after M3.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
