@@ -61,7 +61,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs,settings,forms,objectives,
-        participants,watermarks,plugins} [--apply]
+        participants,watermarks,plugins,design-tools} [--apply]
         [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
@@ -91,7 +91,7 @@ from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
-from shared.workspace_credentials import checked_credentials
+from shared.workspace_credentials import checked_credentials, read_design_tools, save_design_tools
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
     MIGRATION_INCONSISTENT,
@@ -191,6 +191,11 @@ class Store:
     default_plugin_values: Callable[[str, str], Mapping[str, Any]] = lambda _ws, _plugin: {}
     save_plugin_values: Callable[[str, str, dict[str, Any]], None] = lambda _ws, _plugin, _values: None
     enable_plugin: Callable[[str, str], str] = lambda _ws, _plugin: ''
+    #: The design-tools step: the deployment's design integrations secret's object, default's stored tokens (``{}``
+    #: when none), and their write (shared/workspace_credentials.py ``save_design_tools``: ``stored``, ``values``).
+    design_secret: Callable[[], Mapping[str, Any]] = dict
+    default_design_tools: Callable[[str], Mapping[str, Any]] = lambda _ws: {}
+    save_design_tools: Callable[[str, Mapping[str, Any], Mapping[str, Any]], None] = lambda _ws, _there, _tokens: None
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -330,7 +335,7 @@ def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: 
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'families', 'family', 'pages', 'operator', 'plugins', 'enabled')
+                     'families', 'family', 'pages', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -578,6 +583,76 @@ def _migrate_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, 
     except NotFoundError:  # default stopped being the migration's migrating workspace
         return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
     return stop(m1.READY, outcome=PLUGINS_MIGRATED)
+
+
+# ── M2, the design-tool tokens ───────────────────────────────────────────────
+
+DESIGN_TOOLS: Final = 'design-tools'
+#: The tokens the design integrations secret holds (lib/stacks/core-cdn.ts; shared/design_references.py reads them).
+DESIGN_TOKEN_KEYS: Final = ('figma_token', 'github_token')
+WOULD_COPY_DESIGN_TOOLS: Final = 'would_copy_design_tools'
+DESIGN_TOOLS_COPIED: Final = 'design_tools_copied'
+#: Default already holds tokens that are not the deployment's: left as they are, the step stops.
+DESIGN_TOOLS_DIFFERS: Final = 'design_tools_differs'
+#: Tokens a workspace cannot hold (over one parameter's 4096 bytes).
+DESIGN_TOOLS_REFUSED: Final = 'design_tools_refused'
+DESIGN_TOOLS_RECORD_SK: Final = f'{copier.CHECKPOINT_PREFIX}design-tools'
+
+
+def design_tokens(secret: Mapping[str, Any]) -> dict[str, str]:
+    """The design integrations secret's tokens that are set (a text that is not empty), by their key; every other
+    key of the secret is left where it is."""
+    return {key: value for key in DESIGN_TOKEN_KEYS if isinstance(value := secret.get(key), str) and value}
+
+
+def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                      now: Callable[[], datetime]) -> dict[str, Any]:
+    """M2's design-tools step (docs/multi-workspace.md, "Design-tool tokens"): the deployment's design tokens that are
+    set go to default's ``/voc/ws/{d}/credentials/_design_tools``, compared first (equal: nothing written; nothing
+    there: written whole, one put; anything else: ``design_tools_differs``, nothing overwritten), under one hold of
+    the migration lock. Counted, never a value printed; recorded by keyed digest; its audit is the run's record
+    (``MIGRATION#runs``), as for the other M2 steps."""
+    report = Reporter(DESIGN_TOOLS, apply, now)
+    found = _own_default_ready(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
+    tokens = design_tokens(store.design_secret())
+    try:
+        checked_credentials('design-tool', tokens)  # before anything is written, the dry run too
+    except ValidationError:
+        return report(m1.REFUSED, reason=DESIGN_TOOLS_REFUSED, workspace_id=found)
+    if not apply:
+        return report(m1.READY, outcome=WOULD_COPY_DESIGN_TOOLS, workspace_id=found, tokens=len(tokens))
+    return _recorded(store, holder, report, lambda: _copy_design_tools(store, found, tokens, holder, report, now))
+
+
+def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder: str,
+                       report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+    lock = LockState()
+    written: list[bool] = []
+
+    def copy() -> None:
+        there = store.default_design_tools(ws)
+        if copier.canonical(there) != copier.canonical(tokens):
+            # One put writes the tokens whole, so default holding any of its own is never this step's: it stops.
+            if there:
+                raise copier.FamilyDiffers(DESIGN_TOOLS)
+            store.save_design_tools(ws, there, tokens)
+            written.append(True)
+        digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
+        store.put_checkpoint({'pk': f'WS#{ws}', 'sk': DESIGN_TOOLS_RECORD_SK, 'digest': digest, 'done': True,
+                              'release': m1.checkout_version(), 'at': now().isoformat()}, ())
+
+    def stop(status: str, **more: Any) -> dict[str, Any]:
+        return report(status, workspace_id=ws, tokens=len(tokens), copied=bool(written), **more, **lock.shown())
+
+    try:
+        _held_for_a_page(store, holder, copy, lock)
+    except PageLockHeld as yielded:
+        return stop(m1.REFUSED, reason=yielded.reason)
+    except copier.FamilyDiffers:
+        return stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS)
+    return stop(m1.READY, outcome=DESIGN_TOOLS_COPIED)
 
 
 # ── M2d: the family copies ───────────────────────────────────────────────────
@@ -865,7 +940,8 @@ def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
 
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
-                    **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step}
+                    **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
+                    DESIGN_TOOLS: design_tools_step}
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -884,6 +960,8 @@ PLUGIN_SETTINGS_LOGICAL_ID: Final = 'VocApiSecrets'
 #: The API stack's workspaces function (lib/stacks/api-workspaces-lambda.ts ``'WorkspacesApi'``), whose
 #: ``ENABLED_SOURCES`` is the deployment's ceiling (scripts/workspaces/enable_all_plugins.py reads it the same way).
 WORKSPACES_API_LOGICAL_ID: Final = 'WorkspacesApi'
+#: The core stack's design integrations secret (lib/stacks/core-cdn.ts ``'DesignIntegrationsSecret'``).
+DESIGN_INTEGRATIONS_LOGICAL_ID: Final = 'DesignIntegrationsSecret'
 
 
 def _physical(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -> str:
@@ -928,12 +1006,22 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     pool = m1.user_pool(deployment.resources)
     parameters = parameter_prefix(prefix)
 
-    def plugin_store(ws: str, plugin: str) -> WorkspaceStore:
+    def core_key() -> str:
         cmk = m1.kms_key(deployment.resources)
         if cmk is None:
             raise m1.SetupError(f'no {m1.KMS_KEY_LOGICAL_ID} in the core stack')
+        return cmk
+
+    def plugin_store(ws: str, plugin: str) -> WorkspaceStore:
         return WorkspaceStore(aws.client('ssm'), ws_table(WorkspaceScope(ws), aggregates), prefix=parameters,
-                              plugins=(plugin,), key_id=cmk, actor=lambda: MIGRATION_ACTOR)
+                              plugins=(plugin,), key_id=core_key(), actor=lambda: MIGRATION_ACTOR)
+
+    def read_secret(logical: str) -> dict[str, Any]:
+        """A secret of the stacks, read only (the migration never writes one)."""
+        secret_id = _physical(deployment.resources, 'AWS::SecretsManager::Secret', logical)
+        clients = StoreClients(shared_secret=secret_id, secrets_client=aws.client('secretsmanager'), ssm_client=None,
+                               put_secret=_never_written)
+        return SharedSecretStore(clients).read()
 
     def save_plugin_values(ws: str, plugin: str, values: dict[str, Any]) -> None:
         writer = plugin_store(ws, plugin)
@@ -946,11 +1034,6 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         function = _physical(deployment.resources, 'AWS::Lambda::Function', WORKSPACES_API_LOGICAL_ID)
         return enabled_sources(aws.client('lambda').get_function_configuration(FunctionName=function))
 
-    def shared_secret() -> dict[str, Any]:
-        secret_id = _physical(deployment.resources, 'AWS::SecretsManager::Secret', PLUGIN_SETTINGS_LOGICAL_ID)
-        clients = StoreClients(shared_secret=secret_id, secrets_client=aws.client('secretsmanager'), ssm_client=None,
-                               put_secret=_never_written)
-        return SharedSecretStore(clients).read()
 
     def members() -> list[tuple[Any, str]]:
         if pool is None:
@@ -986,11 +1069,15 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
         ceiling=ceiling,
-        shared_secret=shared_secret,
+        shared_secret=lambda: read_secret(PLUGIN_SETTINGS_LOGICAL_ID),
         default_plugin_values=lambda ws, plugin: read_plugin_values(
             aws.client('ssm'), parameters, ws_table(WorkspaceScope(ws), aggregates), plugin)[0],
         save_plugin_values=save_plugin_values,
         enable_plugin=lambda ws, plugin: enable_migration_plugin(workspaces, ws, plugin, MIGRATION_ACTOR),
+        design_secret=lambda: read_secret(DESIGN_INTEGRATIONS_LOGICAL_ID),
+        default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
+        save_design_tools=lambda ws, there, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored=there,
+                                                                      values=tokens, key_id=core_key()),
     )
 
 

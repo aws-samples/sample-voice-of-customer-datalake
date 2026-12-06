@@ -18,6 +18,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.367.00] - 2026-12-06
+
+3h-M2, the design-tool tokens: the migration copies the deployment's design-tool tokens (Figma, GitHub) into
+`default`, so default's design references keep refreshing after the cut-over without its admins setting the tokens
+again. An operator script's step; no change to the product.
+
+### Added
+
+- **`migrate_copy.py design-tools`** (`scripts/workspaces/`): the core stack's design integrations secret
+  (`DesignIntegrationsSecret`, read only) has its tokens that are set (`figma_token`, `github_token`; any other key is
+  left) copied to default's SSM SecureString `/voc/ws/{d}/credentials/_design_tools`, under the core stack's key
+  (`shared/workspace_credentials.py` `save_design_tools`). A dry run counts the tokens and writes nothing.
+- **It compares before it writes:** tokens default already holds that equal the deployment's write nothing; with
+  nothing there the tokens are written whole, in one put; anything else (a part of them, more than them, another
+  value) stops the step (`design_tools_differs`), nothing overwritten. Tokens over one parameter's 4096 bytes refuse the step and its dry run
+  (`design_tools_refused`). The step runs under one hold of the migration lock; the report counts and never holds a
+  value; the tokens are recorded by keyed digest (`WS#{d}` / `MIGRATION#design-tools`); the run's record keeps the
+  count and whether anything was written, and is this step's audit, as for the other M2 steps (default's own audit
+  partition gets no row for it).
+
+### Changed
+
+- docs/multi-workspace.md: the design-tool tokens' row is no longer open, and M2's section says what the step copies.
+
+### Upgrade notes
+
+- **Operators:** the step reads the design integrations secret (`secretsmanager:GetSecretValue`) and default's
+  parameter (`ssm:GetParameter` with decryption) and writes it (`ssm:PutParameter`, KMS through SSM), with the
+  operator's own credentials. No stack changes.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_design_tools.py` (new; 14 cases, red before the step existed), through the
+  script's own boto3 wiring against moto (DynamoDB, KMS, SSM, Secrets Manager): a dry run counts and writes nothing;
+  the tokens go to default's parameter, and no other key of the secret does; the report counts and prints no value;
+  the run's record keeps the count and no value; the digests' record holds a keyed digest only; a rerun puts nothing
+  (the parameter's version unchanged); other tokens already in default, a part of the deployment's, or more than
+  them stop the step and are never overwritten; tokens never set write no parameter; tokens a workspace cannot hold
+  refuse the step and the dry run and write nothing.
+
+### Tenet check
+
+- **Advances D8** (each workspace is its own boundary): default's design-tool tokens are its own parameter, found
+  under its own credentials path, so its hard delete reaches it. **Tenet 1 holds**: the tokens are copied as they
+  are, the deployment's secret is never written, and tokens default holds differently stop the step instead of being
+  overwritten. **Tenet 6**: the tokens stay encrypted under the customer-managed key and are never printed (a count
+  and a keyed digest only). **What it is not:** no route, Lambda or stack changes; the deployment's own secret stays
+  as it is.
+
 ## [7.366.00] - 2026-12-06
 
 3h-M2, plugins, credentials and watermarks: the migration brings the deployment's plugins into `default`. Their

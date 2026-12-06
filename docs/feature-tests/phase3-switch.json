@@ -25082,6 +25082,80 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "4cc8b5412"
       }
+    },
+    {
+      "id": "7.367.00",
+      "aliases": [
+        "7.367.0"
+      ],
+      "title": "3h-M2, the design-tool tokens: the migration copies the deployment's design-tool tokens (Figma, GitHub) into default, so default's design references keep refreshing after the cut-over without its adm…",
+      "source": {
+        "changelog": "7.367.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_the_tokens_go_to_defaults_design_tools_parameter",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e5f405e4ed00198c6125dc10122729a29609275b9d67195b353b5a4a0184b9c1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_other_tokens_already_in_default_are_never_overwritten",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e5f405e4ed00198c6125dc10122729a29609275b9d67195b353b5a4a0184b9c1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e5f405e4ed00198c6125dc10122729a29609275b9d67195b353b5a4a0184b9c1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_the_report_counts_and_prints_no_value",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e5f405e4ed00198c6125dc10122729a29609275b9d67195b353b5a4a0184b9c1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e5f405e4ed00198c6125dc10122729a29609275b9d67195b353b5a4a0184b9c1",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the migration copy is an operator script run from a checkout against a deployment (no route, no page, no user flow); the design-tools step is covered by unit tests through the script's own wiring against moto (DynamoDB, KMS, SSM, Secrets Manager), each red before the step existed.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
