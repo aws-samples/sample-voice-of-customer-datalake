@@ -22742,9 +22742,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
           "title": "Radar brands in a workspace: a source names only its own list > a CSS-selector scraper saved in acme names Rival Co. from acme's own list",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/234",
-          "accepted_at": "9b4c9ecb6",
-          "digest": "4e6b8af536cacf087384dadf6c937a86a9c980f5c48b38f9343942e337483b9a",
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "85aa65e5d7ef848f79d8bc95000f7cf87439593180c92fb52bea1c0fd6980a62",
           "verdict": "docs/test-verdicts/7.339.00/playwright-c57baeb94616.md",
           "rejections": []
         }
@@ -24158,9 +24158,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
           "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/234",
-          "accepted_at": "9b4c9ecb6",
-          "digest": "4e6b8af536cacf087384dadf6c937a86a9c980f5c48b38f9343942e337483b9a",
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "85aa65e5d7ef848f79d8bc95000f7cf87439593180c92fb52bea1c0fd6980a62",
           "verdict": "docs/test-verdicts/7.348.00/playwright-6c95b5e6276a.md",
           "rejections": []
         }
@@ -24186,9 +24186,9 @@
           "file": "voc-datalake/frontend/src/pages/Settings/RadarBrandsEditor.test.tsx",
           "name": "RadarBrandsEditor removing a brand > in a workspace, says the save is refused while a source still names the brand",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/235",
-          "accepted_at": "4040f1ff3",
-          "digest": "f59828f3121134e286a54e60604d6191fd540506e789e24519ad1f50457d33af",
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "2d493c6fb1e218f60f714e24ca57c68403eff8d932d779c7847a5e35ca2c7997",
           "verdict": "docs/test-verdicts/7.349.00/vitest-312e9a8a8119.md",
           "rejections": []
         }
@@ -24199,9 +24199,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
           "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/235",
-          "accepted_at": "4040f1ff3",
-          "digest": "4e6b8af536cacf087384dadf6c937a86a9c980f5c48b38f9343942e337483b9a",
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "85aa65e5d7ef848f79d8bc95000f7cf87439593180c92fb52bea1c0fd6980a62",
           "verdict": "docs/test-verdicts/7.349.00/playwright-6c95b5e6276a.md",
           "rejections": []
         }
@@ -24842,10 +24842,10 @@
           "file": "voc-datalake/frontend/src/pages/Settings/RadarBrandsEditor.test.tsx",
           "name": "RadarBrandsEditor removing a brand > in a workspace, says the save is refused while a source still names the brand",
           "written_by": "voc-mp-h",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "10651d2f21450963f86784da722cb5615457c8f18c584cd8de3df8c6098efd0d",
-          "verdict": null,
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "2d493c6fb1e218f60f714e24ca57c68403eff8d932d779c7847a5e35ca2c7997",
+          "verdict": "docs/test-verdicts/7.365.00/vitest-312e9a8a8119.md",
           "rejections": []
         }
       ],
@@ -24855,10 +24855,10 @@
           "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
           "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
           "written_by": "voc-mp-h",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "0d171be12d640608a617a363806a6237cc6792a3b12bb3f70bf622c6ef8e9dd1",
-          "verdict": null,
+          "accepted_by": "voc-eval/237",
+          "accepted_at": "6d33ae44c",
+          "digest": "85aa65e5d7ef848f79d8bc95000f7cf87439593180c92fb52bea1c0fd6980a62",
+          "verdict": "docs/test-verdicts/7.365.00/playwright-6c95b5e6276a.md",
           "rejections": []
         }
       ],
