@@ -95,6 +95,14 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
                         'lambda/shared/model_config.py', 'lambda/stream/src/bedrock/model-override.ts',
                         'lib/stacks/design-capture.ts'}),
     PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py'}),
+    # The engineering agents' hard cap (voc-agents; voc-autonomous, merged in 7.35.00), per workspace since 3g3-c (c1,
+    # behind the projects seam: shared/engineering_settings_rows.py); the roles' models in its partition follow in c6,
+    # and the runtime reads the deployment's until the runs move (c4).
+    'engineering': frozenset({'lambda/engineering/settings.py', 'lambda/shared/engineering_settings_rows.py',
+                              'lib/stacks/engineering-runtime-grants.ts'}),
+    # The engineering setup guide's progress (7.50.00, voc-agents), per workspace since 3g3-c (c1).
+    'engineering_setup': frozenset({'lambda/shared/agents_engineering_setup_routes.py',
+                                    'lambda/shared/engineering_settings_rows.py'}),
 }
 
 #: Kept deployment-wide.
@@ -108,11 +116,6 @@ DEPLOYMENT_KINDS: dict[str, frozenset[str]] = {
     'model_quotas': frozenset({'lambda/shared/model_quota_store.py'}),
     'image_model_quota': frozenset({'lambda/shared/image_model_quota.py'}),
     'alerts': frozenset({'lambda/shared/ops_alerts.py'}),
-    # The engineering agents' hard cap (voc-agents; voc-autonomous, merged in 7.35.00): the deployment's administrators'.
-    'engineering': frozenset({'lambda/engineering/settings.py', 'lib/stacks/engineering-runtime-grants.ts'}),
-    # The engineering setup guide's progress (7.50.00, voc-agents): the deployment's administrators' choices, as the
-    # engineering agents it sets up are the deployment's.
-    'engineering_setup': frozenset({'lambda/shared/agents_engineering_setup_routes.py'}),
 }
 
 SETTINGS_KINDS: dict[str, frozenset[str]] = {**WORKSPACE_KINDS, **DEPLOYMENT_KINDS}

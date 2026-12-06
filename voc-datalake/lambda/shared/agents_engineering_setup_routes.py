@@ -9,7 +9,7 @@ itself, through the routes that already serve it (connections, GitHub Apps, sour
 stored here; this row keeps only what a person chose: a step skipped for now or marked done (``steps``), and the
 first visit's choice (``intro``: ``started`` for "Help me set up", ``skipped`` for "Skip").
 
-One row per deployment in voc-agents, ``SETTINGS#engineering_setup`` / ``config``, beside the hard cap's
+One row per deployment (and, behind the projects seam, per workspace: below) in voc-agents, ``SETTINGS#engineering_setup`` / ``config``, beside the hard cap's
 ``SETTINGS#engineering`` (engineering/settings.py), written the same way: each change also writes a create-only
 history row in the same partition, ``LOG#<at>#<n>`` (D1, D4: who, when, what changed), in the same transaction, so
 the state and its history never drift. A PUT names the ``revision`` it was made from and changes only the steps it
@@ -17,7 +17,9 @@ names; a revision that moved since answers 409, so two administrators never over
 
 Administrators only, acting for themselves (403 for anyone else, a delegated credential included); 404 while the
 engineering agents are off, as every ``/agents/engineering/*`` route; 503 when the table cannot be read or written.
-The deployment's, like the agents (phase 3 of docs/multi-workspace.md).
+Inside a workspace (3g3-c, behind the projects seam: shared/engineering_workspace.py), the workspace's own row,
+``WS#{ws}#SETTINGS#engineering_setup`` / ``config``, read and written by its admins acting for themselves, with its
+registry row in each save's transaction (shared/engineering_settings_rows.py); without one, the deployment's.
 
 Kept in ``shared/`` because an API bundle ships ``api/<handler>.py`` and ``shared/`` only
 (api/test/test_api_bundle_imports.py).
@@ -33,22 +35,27 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared.agents_gate import require_agents_admin
 from shared.agents_store import require_agents_table as _table
 from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.dynamo_values import text_or_none as _text
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_settings_rows import read_setting, setting_key, transact_setting
+from shared.engineering_workspace import engineering_scope
 from shared.exceptions import (
     ConflictError,
     ServiceUnavailableError,
     ValidationError,
 )
 from shared.logging import logger, tracer
-from shared.project_gate import caller_from_event, require_admin_caller
+from shared.project_gate import caller_from_event
 from shared.request_body import json_object_body
+from shared.ws_repo import WorkspaceScope
 
 __all__ = ['app']
 
-#: The guide's one row (voc-agents).
+#: The guide's one row (voc-agents), the deployment's; a workspace's is ``setting_key('engineering_setup', 'config',
+#: workspace)``.
 SETUP_KEY: Final = {'pk': 'SETTINGS#engineering_setup', 'sk': 'config'}
 #: The guide's steps, in the order it recommends them (frontend setupGuideRules.ts STEP_IDS, in lockstep).
 STEP_IDS: Final = ('prerequisites', 'understand', 'tenets', 'triage', 'bug_fixer', 'feature_builder', 'ready')
@@ -119,16 +126,16 @@ def setup_change(body: Mapping[str, Any]) -> tuple[int, dict[str, str], str | No
     return revision, {str(step): str(state) for step, state in steps.items()}, intro
 
 
-def read_setup(table: Any) -> dict[str, Any]:
-    """The guide's state as last saved (consistent: a change shows at once)."""
-    return setup_view(table.get_item(Key=SETUP_KEY, ConsistentRead=True).get('Item'))
+def read_setup(table: Any, *, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+    """The guide's state as last saved (consistent: a change shows at once); ``workspace``: its own row."""
+    return setup_view(read_setting(table, 'engineering_setup', SETUP_KEY['sk'], workspace))
 
 
 def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: str | None, by: str,
-               at: datetime) -> dict[str, Any]:
+               at: datetime, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     """Apply a change made from ``revision`` with its history row, in one transaction; the state as saved. Raises
-    ConflictError when the stored revision is no longer ``revision``."""
-    current = read_setup(table)
+    ConflictError when the stored revision is no longer ``revision``. ``workspace``: its own row."""
+    current = read_setup(table, workspace=workspace)
     if current['revision'] != revision:
         raise ConflictError(CHANGED)
     when = at.astimezone(UTC).isoformat()
@@ -143,18 +150,18 @@ def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: st
     change: dict[str, Any] = {'steps': dict(steps)} if steps else {}
     if intro is not None:
         change['intro'] = intro
+    key = setting_key('engineering_setup', SETUP_KEY['sk'], workspace)
     try:
-        table.meta.client.transact_write_items(TransactItems=[
-            {'Update': {'TableName': table.name, 'Key': SETUP_KEY,
+        transact_setting(table, [
+            {'Update': {'Key': key,
                         'UpdateExpression': ('SET steps = :steps, intro = :intro, revision = :revision, '
                                              'updated_at = :at, updated_by = :by'),
                         'ConditionExpression': condition['ConditionExpression'],
                         'ExpressionAttributeValues': values}},
-            {'Put': {'TableName': table.name,
-                     'Item': {'pk': SETUP_KEY['pk'], 'sk': f'LOG#{when}#{secrets.token_hex(4)}', **change,
+            {'Put': {'Item': {'pk': key['pk'], 'sk': f'LOG#{when}#{secrets.token_hex(4)}', **change,
                               'revision': following, 'by': name, 'at': when},
                      'ConditionExpression': 'attribute_not_exists(sk)'}},   # (D1: create-only)
-        ])
+        ], which='engineering_setup', workspace=workspace, at=when)
     except ClientError as exc:
         if is_conditional_check_failure(exc) or cancelled_by_condition(exc):
             raise ConflictError(CHANGED) from None
@@ -165,11 +172,14 @@ def save_setup(table: Any, *, revision: int, steps: Mapping[str, str], intro: st
 @app.get('/agents/engineering/setup')
 @tracer.capture_method
 def get_engineering_setup():
-    """The setup guide's progress (module doc); administrators acting for themselves, 404 while the module is off."""
+    """The setup guide's progress (module doc); administrators of the request's scope acting for themselves, 404
+    while the module is off."""
+    event = app.current_event.raw_event
     _engineering_on()
-    require_admin_caller(caller_from_event(app.current_event.raw_event))
+    context, workspace = engineering_scope(event, fresh=False)
+    require_agents_admin(event, context)
     try:
-        return read_setup(_table())
+        return read_setup(_table(), workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the setup guide could not be read')
         raise ServiceUnavailableError('the setup guide could not be read: retry') from exc
@@ -180,13 +190,15 @@ def get_engineering_setup():
 def put_engineering_setup():
     """``{revision, steps?, intro?}``: an administrator acting for themselves records steps skipped or done, or the
     first visit's choice, saved with its history row; 409 when the guide changed since the revision read."""
+    event = app.current_event.raw_event
     _engineering_on()
-    caller = caller_from_event(app.current_event.raw_event)
-    require_admin_caller(caller)
+    context, workspace = engineering_scope(event, fresh=True)
+    require_agents_admin(event, context)
+    caller = caller_from_event(event)
     revision, steps, intro = setup_change(json_object_body(app))
     try:
         saved = save_setup(_table(), revision=revision, steps=steps, intro=intro,
-                           by=caller.username or caller.subject, at=datetime.now(UTC))
+                           by=caller.username or caller.subject, at=datetime.now(UTC), workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the setup guide could not be saved')
         raise ServiceUnavailableError('the setup guide could not be saved: retry') from exc

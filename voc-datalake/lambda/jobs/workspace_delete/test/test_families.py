@@ -64,6 +64,7 @@ from shared.ws_repo import (
     control_partition,
     date_pk,
     delete_work_pk,
+    engineering_settings_pk,
     erasure_job_pk,
     export_job_pk,
     exports_prefix,
@@ -199,6 +200,15 @@ def _workflow(world: World, *, row: str = 'REV') -> Probe:
         assert world.agents.get_item(Key=key)['Item']['gsi1pk'] == agents_index_pk(SCOPE, 'WORKFLOWS')
         return Probe('agents', key)
     return Probe('agents', agents_store.workflow_revision_key(created['workflow_id'], 1, workspace=SCOPE))
+
+
+def _engineering_setting(world: World) -> Probe:
+    """The workspace's engineering hard cap saved through engineering/settings.py (its row, history and registry
+    row in one transaction): the probe of its row."""
+    from engineering.settings import SETTINGS_KEY, save_hard_cap
+
+    save_hard_cap(world.agents, on=True, by='fam', at=_FAM_STAMP, workspace=SCOPE)
+    return Probe('agents', {'pk': engineering_settings_pk(SCOPE, 'engineering'), 'sk': SETTINGS_KEY['sk']})
 
 
 def _run_journal(world: World) -> Probe:
@@ -408,6 +418,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'workflow_pk': _workflow,
     'agent_registry_pk': lambda w: _workflow(w, row='REGISTRY'),
     'agent_run_pk': _run_journal,
+    # An engineering setting of the workspace (3g3-c), saved through its store: the row, its history and registry row.
+    'engineering_settings_pk': _engineering_setting,
     # A member's assist outside a project (7.29.00): its row expires a day after it starts (TTL).
     'owner_pk': None,
     # A conversation owner's row, and a conversation and its Stop marker in that owner's partition, as the writers

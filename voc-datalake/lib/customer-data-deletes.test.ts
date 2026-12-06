@@ -176,12 +176,14 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   // Memory forgets by tombstone and agents archive; only a workspace's hard delete removes a workspace's memory.
   MemoryTable: { [DELETE_ROLE]: WORKSPACE_DELETE },
   // A workspace's hard delete (7.80.00, lambda/jobs/workspace_delete/sweeps.py `agents`): its agents registry and the
-  // agents', workflows' and runs' partitions it names, never the deployment's agents, plans or engineering rows.
+  // agents', workflows', runs' and (3g3-c) engineering settings' partitions it names, never the deployment's agents,
+  // plans or engineering rows.
   AgentsTable: {
     [DELETE_ROLE]: {
       scope: [`WS#${ONE_WORKSPACE}#AGENT#*`, `WS#${ONE_WORKSPACE}#AGENT_REGISTRY`, `WS#${ONE_WORKSPACE}#RUN#*`,
+        `WS#${ONE_WORKSPACE}#SETTINGS#engineering`, `WS#${ONE_WORKSPACE}#SETTINGS#engineering_setup`,
         `WS#${ONE_WORKSPACE}#WORKFLOW#*`],
-      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, and their registry',
+      why: 'a workspace\'s hard delete (decision 17): its agents, their history, workflows and runs, its engineering settings, and their registry',
     },
   },
   RadarTable: {

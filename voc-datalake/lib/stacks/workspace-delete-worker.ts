@@ -105,9 +105,10 @@ export const CONVERSATION_PARTITIONS = [`WS#${ONE}#CONVERSANTS`, `WS#${ONE}#USER
 export const PARTICIPANT_PARTITIONS = [`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
   `WS#${ONE}#EMAIL#*`];
 /** voc-agents (7.80.00, lambda/shared/ws_repo.py): a workspace's registry of its agents' and workflows' partitions
- * and the partitions it names (an agent's, a workflow's, a run's journal), never the deployment's rows. */
+ * and the partitions it names (an agent's, a workflow's, a run's journal and, since 3g3-c, the engineering agents'
+ * two settings partitions, lambda/shared/engineering_settings_rows.py), never the deployment's rows. */
 export const AGENT_PARTITIONS = [`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`, `WS#${ONE}#WORKFLOW#*`,
-  `WS#${ONE}#RUN#*`];
+  `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`];
 /** What a keys-only Query may read of a row: its key alone (lambda/jobs/workspace_delete/sweeps.py `KEYS_ONLY`). */
 const KEY_ATTRIBUTES = ['pk', 'sk'];
 

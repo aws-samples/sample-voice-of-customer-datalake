@@ -122,8 +122,10 @@ from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.trial_state import unchanged_check, unpaused_check
 from shared.workspace_ids import ACTIVE, WORKSPACE_FIELD, is_workspace_id, ws_key
 from shared.workspace_plugins import WORKSPACE_SORT_PREFIX, plugin_partition
+from shared.workspace_settings import settings_key
 
 __all__ = [
+    'ENGINEERING_SETTINGS',
     'FORM_LOOKUP_PREFIX',
     'INBOX_LOOKUP_PREFIX',
     'OUTSIDE_ENTRY_INDEX',
@@ -156,6 +158,7 @@ __all__ = [
     'conversants_pk',
     'date_pk',
     'delete_work_pk',
+    'engineering_settings_pk',
     'erasure_job_pk',
     'event_scope',
     'export_job_pk',
@@ -594,6 +597,21 @@ def agent_registry_pk(scope: WorkspaceScope) -> str:
     and the hard delete find every partition with strongly consistent Queries, never the eventually consistent
     listing index: ``WS#{ws}#AGENT_REGISTRY``."""
     return scope.key('AGENT_REGISTRY')
+
+
+#: The engineering agents' settings partitions of a workspace in voc-agents (3g3-c): the hard cap's
+#: (engineering/settings.py) and the setup guide's (shared/agents_engineering_setup_routes.py).
+ENGINEERING_SETTINGS: Final = ('engineering', 'engineering_setup')
+
+
+def engineering_settings_pk(scope: WorkspaceScope, which: str) -> str:
+    """One engineering settings partition of the workspace in voc-agents, with its ``LOG#`` history:
+    ``WS#{ws}#SETTINGS#engineering`` or ``WS#{ws}#SETTINGS#engineering_setup`` (shared/workspace_settings.py
+    ``settings_key``, the one builder of a workspace's settings keys). Its registry row is ``ENGINEERING#{which}`` in
+    ``agent_registry_pk``, written in the transaction of each save."""
+    if which not in ENGINEERING_SETTINGS:
+        raise ValueError('not an engineering settings partition')
+    return settings_key(scope.ws, which)['pk']
 
 
 def plugin_config_pk(scope: WorkspaceScope) -> str:

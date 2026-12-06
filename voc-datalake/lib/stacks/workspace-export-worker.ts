@@ -31,7 +31,8 @@
  *     only the code reads the listed row kinds, exports the allowlisted or classified fields and exports none of the
  *     rows of a project its registry marks deleted (lambda/jobs/workspace_export/projects.py, test_projects.py);
  *   - voc-agents (7.80.00): Query only, of any one workspace id's `AGENT_REGISTRY`, `AGENT#*` and `WORKFLOW#*`
- *     partitions, on the table; no write, no index, no run's journal (lambda/jobs/workspace_export/agents.py);
+ *     partitions and (3g3-c) its `SETTINGS#engineering` and `SETTINGS#engineering_setup`, on the table; no write, no
+ *     index, no run's journal (lambda/jobs/workspace_export/agents.py);
  *   - the raw data bucket, under `ws/{one id}/exports/*` only: PutObject, PutObjectTagging, GetObject,
  *     AbortMultipartUpload and ListMultipartUploadParts, and DeleteObject on `…/exports/*\/work/*` only (the work
  *     objects of an export that may not go on);
@@ -144,11 +145,13 @@ export const PROJECT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT_IDS
 export const PROJECT_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`];
 /**
  * One workspace's partitions in voc-agents the job reads (7.80.00, lambda/jobs/workspace_export/agents.py): its
- * registry of its agents' and workflows' partitions, each agent's and each workflow's. Never a run's journal
- * (`#RUN#*`), the deployment's rows (`AGENT#`, `WORKFLOW#`, `PLAN#`, the engineering agents') or the listing index.
+ * registry of its agents' and workflows' partitions, each agent's and each workflow's, and (3g3-c) the engineering
+ * agents' two settings partitions. Never a run's journal (`#RUN#*`), the deployment's rows (`AGENT#`, `WORKFLOW#`,
+ * `PLAN#`, the engineering agents') or the listing index.
  */
 export const AGENT_TABLE_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#AGENT_REGISTRY`,
-  `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`, `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`];
+  `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`, `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering`, `WS#${WORKSPACE_ID_PATTERN}#SETTINGS#engineering_setup`];
 /** A workspace's two control-plane partitions in voc-workspaces (lambda/shared/ws_repo.py `control_query`). */
 export const CONTROL_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}`, `AUDIT#WS#${WORKSPACE_ID_PATTERN}`];
 /** What the job does to the objects under a workspace's exports. */

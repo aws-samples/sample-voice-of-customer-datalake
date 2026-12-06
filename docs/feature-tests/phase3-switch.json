@@ -26621,6 +26621,174 @@
         "reviewed_by": "voc-eval/241",
         "reviewed_at": "c59e10e5c"
       }
+    },
+    {
+      "id": "7.381.00",
+      "aliases": [
+        "7.381.0",
+        "3g3-c"
+      ],
+      "title": "The engineering agents per workspace, slice 3g3-c (c1) of the project plan: the hard cap and the setup guide become a workspace's own, behind the projects seam.",
+      "source": {
+        "changelog": "7.381.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_workspaces_admin_saves_and_reads_its_own_hard_cap",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_workspaces_admin_saves_and_reads_its_own_setup_guide",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_naming_another_workspace_is_answered_as_a_workspace_that_exists_nowhere[PUT settings-a-admin-in-the-deployment-admins]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_only_the_workspaces_admin_acting_for_themselves_reaches_them[PUT setup-a-token-of-its-admin]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_b_s_admin_reaches_b_s_rows_so_the_refusals_above_are_isolation",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_without_the_header_the_deployments_rows_and_admins_as_before",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_with_the_seam_off_the_header_changes_nothing[PUT settings]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_route_not_moved_yet_answers_409_inside_a_workspace_before_it_runs[POST /agents/engineering/runs]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_general_agents_route_is_never_refused_by_the_engineering_middleware",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_engineering_settings_workspace.py::test_a_later_save_keeps_the_registry_rows_first_created_at",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0da6e2dbee9a87c33c824ad3e996a6ad458fff07299b69cbbd30dd713159ab05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_workspace.py::test_the_deployments_settings_keys_are_byte_for_byte_as_before",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b942908e2bcf0e92d4b41efd0eda4f17d48be4f0e20c97078f143d1058e3684c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_workspace.py::test_a_workspaces_settings_keys_are_its_own",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b942908e2bcf0e92d4b41efd0eda4f17d48be4f0e20c97078f143d1058e3684c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_engineering_workspace.py::test_a_save_lists_its_partition_in_the_workspaces_registry",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b942908e2bcf0e92d4b41efd0eda4f17d48be4f0e20c97078f143d1058e3684c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_engineering_settings_export.py::test_the_workspaces_engineering_settings_are_exported_with_their_listed_fields_only",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fbbce0db018db71f09fb087dd3fd039bdab9605076bb7c1a4036597d8cd8ff96",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py::test_the_agents_sweep_deletes_the_workspaces_engineering_settings_and_keeps_the_others",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b8b76fd3fa27372d03856e94a04fa9023118a7dd2f58b99afc6e9534aacd9dd0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

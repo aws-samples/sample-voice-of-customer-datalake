@@ -151,6 +151,7 @@ from shared.category_gate import read_categories_config, scope_for_caller
 from shared.engineering_agent_runs import start_client as _start_client
 from shared.engineering_agents import engineering_agents_on
 from shared.engineering_agents import require_engineering_on as _engineering_on
+from shared.engineering_workspace import engineering_scope, refuse_engineering_not_moved
 from shared.exceptions import (
     ApiError,
     AuthorizationError,
@@ -193,6 +194,9 @@ MAX_RUNS_PAGE = 50
 MAX_EVENTS_PAGE = 200
 
 app = create_api_resolver()
+# 3g3-c: with the projects seam on, an engineering route not per workspace yet refuses a request naming a workspace
+# (409 not_per_workspace_yet) before it runs (shared/engineering_workspace.py).
+app.use(middlewares=[refuse_engineering_not_moved])
 
 
 # --------------------------------------------------------------------------
@@ -1823,13 +1827,15 @@ def get_engineering_spend():
 @tracer.capture_method
 def get_engineering_settings():
     """The administrators' hard cap on engineering runs (engineering/settings.py, its one row in voc-agents):
-    ``{hard_cap, updated_at, updated_by}``; administrators only, 404 while the module is off, 503 when the read
-    fails."""
+    ``{hard_cap, updated_at, updated_by}``; administrators of the request's scope only (inside a workspace, with the
+    projects seam on, its admins acting for themselves and its own row: 3g3-c), 404 while the module is off, 503 when
+    the read fails."""
     _engineering_on()
-    require_admin_caller(_caller())
+    context, workspace = engineering_scope(app.current_event.raw_event, fresh=False)
+    require_agents_admin(app.current_event.raw_event, context)
     from engineering.settings import read_hard_cap
     try:
-        return read_hard_cap(_agents_table()).view()
+        return read_hard_cap(_agents_table(), workspace=workspace).view()
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the hard cap could not be read')
         raise ServiceUnavailableError('the hard cap could not be read: retry') from exc
@@ -1840,10 +1846,12 @@ def get_engineering_settings():
 def put_engineering_settings():
     """``{hard_cap: bool}``: an administrator (signed in, acting for themselves: a delegated credential gets 403) turns
     the hard cap on or off, saved with its history row (voc-agents, beside the workflows; the runtime reads it at a
-    start). 503 when the write fails."""
+    start). 503 when the write fails. Inside a workspace (3g3-c, with the projects seam on) the workspace's own row,
+    its admins acting for themselves (no run reads it there until the runs move)."""
     _engineering_on()
+    context, workspace = engineering_scope(app.current_event.raw_event, fresh=True)
+    require_agents_admin(app.current_event.raw_event, context)
     caller = _caller()
-    require_admin_caller(caller)
     body = json_object_body(app)
     hard_cap = body.get('hard_cap')
     if set(body) != {'hard_cap'} or not isinstance(hard_cap, bool):
@@ -1851,7 +1859,7 @@ def put_engineering_settings():
     from engineering.settings import save_hard_cap
     try:
         saved = save_hard_cap(_agents_table(), on=hard_cap, by=caller.username or caller.subject,
-                              at=datetime.now(UTC))
+                              at=datetime.now(UTC), workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('engineering: the hard cap could not be saved')
         raise ServiceUnavailableError('the hard cap could not be saved: retry') from exc

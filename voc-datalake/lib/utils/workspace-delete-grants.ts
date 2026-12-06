@@ -56,7 +56,8 @@
  *     (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no message, title or
  *     `first_at` is read; sweeps.py `KEYS_ONLY`);
  *   - `agents` (7.80.00): in voc-agents, Query and BatchWriteItem of the workspace's registry `WS#{id}#AGENT_REGISTRY`
- *     and of the partitions it names, `WS#{id}#AGENT#*`, `WS#{id}#WORKFLOW#*` and `WS#{id}#RUN#*` only, never the
+ *     and of the partitions it names, `WS#{id}#AGENT#*`, `WS#{id}#WORKFLOW#*`, `WS#{id}#RUN#*` and (3g3-c) the
+ *     engineering settings' `WS#{id}#SETTINGS#engineering` and `WS#{id}#SETTINGS#engineering_setup` only, never the
  *     deployment's `AGENT#`, `WORKFLOW#`, `RUN#`, `PLAN#` or engineering rows; every Query for the keys alone
  *     (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no instructions, flow
  *     or history is read; sweeps.py `KEYS_ONLY`).

@@ -40,6 +40,10 @@ PHASE_3: dict[str, frozenset[str]] = {
     # engineering settings, their ISSUE_RUN# claims in voc-agents, 3g3-c; until then their runs take only the
     # deployment's feedback, D8), the engineering flow templates, and the plans' reads and actions (the assistant's
     # plan mode: each plan is its approver's, its workspace on its META since 7.29.00).
+    # 3g3-c (shared/engineering_workspace.py): behind the projects seam, as the projects routes; with it on, the
+    # hard cap's GET/PUT /agents/engineering/settings act on the workspace the header names
+    # (test_engineering_settings_workspace.py) and every other engineering route answers 409 not_per_workspace_yet in
+    # one; they leave this list at the flip, when the seam leaves cross_workspace_closure.py SEAMS_OFF.
     'agents_handler.py': frozenset({
         'DELETE /agents/plans/<plan_id>',
         # The engineering agents' routes (voc-autonomous, merged in 7.35.00): administrators only, the deployment's
@@ -111,8 +115,8 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /agents/plans/<plan_id>/steps/<step_id>/approve',
         'POST /agents/plans/<plan_id>/steps/<step_id>/decline',
     }),
-    # The engineering setup guide's progress (7.50.00, included by agents_handler.py): the deployment's, like the
-    # engineering agents it sets up, so it moves with them in 3g3.
+    # The engineering setup guide's progress (7.50.00, included by agents_handler.py): behind the projects seam since
+    # 3g3-c, the workspace's own with it on (test_engineering_settings_workspace.py), the deployment's until the flip.
     'agents_engineering_setup_routes.py': frozenset({
         'GET /agents/engineering/setup',
         'PUT /agents/engineering/setup',

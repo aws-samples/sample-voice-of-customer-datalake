@@ -201,7 +201,8 @@ recommends (the first one neither done nor skipped).
 - **The progress** is the person's choices only: `GET /agents/engineering/setup` →
   `{steps: {<step>: pending | skipped | done}, intro: unseen | started | skipped, revision, updated_at, updated_by}`,
   and `PUT` `{revision, steps?, intro?}`, which changes only the steps it names, from the revision read (409 once
-  another administrator saved since). One voc-agents row, `SETTINGS#engineering_setup` / `config`, written with a
+  another administrator saved since). One voc-agents row, `SETTINGS#engineering_setup` / `config` (the deployment's; a workspace's own,
+  `WS#{ws}#SETTINGS#engineering_setup`, behind the projects seam since 7.381.00), written with a
   create-only `LOG#<at>#<n>` row (who, when, what changed) in the same transaction, as the hard cap's
   (D1, D4; `lambda/shared/agents_engineering_setup_routes.py`). Administrators acting for themselves only (403 for
   anyone else, a delegated credential included), 404 while the module is off. A detected step is done whatever was

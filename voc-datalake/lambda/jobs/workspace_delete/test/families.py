@@ -107,6 +107,9 @@ FAMILIES: Final = {
     # META, a workflow's CURRENT, an active run), as a project's by-type index goes with its META.
     'agent_pk': 'agents', 'workflow_pk': 'agents', 'agent_run_pk': 'agents', 'agents_index_pk': 'agents',
     'agent_registry_pk': 'agents',
+    # The engineering agents' settings of a workspace (3g3-c, shared/engineering_settings_rows.py): the hard cap's and
+    # the setup guide's partitions with their history, each listed in the registry in its save's transaction.
+    'engineering_settings_pk': 'agents',
     # A member's assists outside a project in voc-jobs (7.29.00, shared/assist_jobs.py owner_pk; no route writes one
     # yet): their rows hold the assist's input and answer for a day.
     'owner_pk': ('TTL: voc-jobs WS#{ws}#ASSIST#{sub} assist rows expire a day after they start (ASSIST_JOB_TTL); '

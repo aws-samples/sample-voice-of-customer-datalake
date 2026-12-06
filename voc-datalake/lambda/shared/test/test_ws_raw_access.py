@@ -412,9 +412,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/agent_run_resume.py': (3, {'meta.client': 1, 'project accessor(workspace=None)': 4, 'transact': 1}),
     # S1c-b: +4 accessor calls, the default agents' and workflows' seed.
     'lambda/shared/agent_seed.py': (3, {'project accessor(workspace=None)': 4}),
-    # 7.50.00: the engineering setup guide's one row in voc-agents and its history row, in one transaction (as the
-    # hard cap's, engineering/settings.py): the deployment's, like the engineering agents (phase 3).
-    'lambda/shared/agents_engineering_setup_routes.py': (3, {'meta.client': 1, 'transact': 1}),
+    # 3g3-c (c1): the engineering settings' transaction without a workspace (the hard cap's, engineering/settings.py,
+    # and the setup guide's, shared/agents_engineering_setup_routes.py, each 1 before): one helper now; in a workspace
+    # through the layer.
+    'lambda/shared/engineering_settings_rows.py': (3, {'meta.client': 1, 'transact': 1}),
     # 7.51.00: the run workspace's steering and restart read the supervisor's session rows (voc-engineering, as the
     # Agents API's run monitor does): the deployment's, like the engineering agents (phase 3).
     'lambda/shared/agents_engineering_run_routes.py': (3, {'Table': 1}),
@@ -674,7 +675,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/runtime/restart.py': (3, {'put_object': 1}),
     'lambda/engineering/runtime/runs.py': (3, {'meta.client': 2, 'transact': 2}),
     'lambda/engineering/runtime/sessions.py': (3, {'meta.client': 2, 'transact': 2}),
-    'lambda/engineering/settings.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/engineering/skills/store.py': (3, {'transact': 1}),
     'lambda/engineering/workspace/store.py': (3, {'put_object': 1}),
 }

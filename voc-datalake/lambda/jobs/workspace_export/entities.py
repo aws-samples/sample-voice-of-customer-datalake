@@ -129,8 +129,8 @@ NOT_EXPORTED: Final = {
                             'the items they name are in library.'),
     'agent_runs': ("The agents' runs and their journals (an agent's RUN# rows, RUN#<run> partitions): none is written "
                    'in a workspace by this release, which starts no run there.'),
-    'agent_bookkeeping': ("Routing: the registry of the agents' and workflows' partitions (AGENT_REGISTRY); the "
-                          'agents and workflows it lists are in agents_workflows.'),
+    'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
+                          '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
                             "project's list of its commented series (COMMENT_SERIES#), a series' pointer to its "
                             "current review link (SHARE) and each link's routing row; the projects and links they "
@@ -235,7 +235,8 @@ PROJECTS_NOTE: Final = (
 #: What a reader of the agents entity should know (7.80.00).
 AGENTS_NOTE: Final = (
     "The workspace's agents (each one's settings and its pause and resume history) and its workflows (each one's "
-    'current row and every saved revision), found through its registry of their partitions, in agents_workflows. '
+    'current row and every saved revision), found through its registry of their partitions, in agents_workflows, '
+    "with the engineering agents' hard cap and setup guide progress, each with its history. "
     "A member's id (an agent's owner, who created, changed or paused it) is exported as the workspace's own "
     'collaboration data. A registry row of a kind this release does not list is skipped and counted '
     '(registry_rows_skipped). No agent run is in a workspace yet: what every agents row leaves out is in excluded.')

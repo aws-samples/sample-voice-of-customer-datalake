@@ -1,14 +1,19 @@
 """A workspace's agents and workflows in its export (7.80.00, docs/multi-workspace.md, the project plan 3g3-a).
 
 * ``agents_workflows``: voc-agents' registry of the workspace's partitions, ``WS#{ws}#AGENT_REGISTRY`` (shared/ws_repo.py
-  ``agent_registry_pk``: one row per agent and per workflow, written in the same transaction as its first row; a page
+  ``agent_registry_pk``: one row per agent and per workflow, and since 3g3-c per engineering setting, written in the
+  same transaction as its first row (a setting's: in each save's); a page
   of at most ``REGISTRY_PAGE`` rows, strongly consistent), then each listed partition by its listed row kinds only,
   each by its own key condition (a kind a later release adds is never read until it is listed here):
 
   - an agent's ``WS#{ws}#AGENT#{id}``: its ``META`` (``AGENT_FIELDS``) and its pause and resume history, ``LOG#``
     (``LOG_FIELDS``);
   - a workflow's ``WS#{ws}#WORKFLOW#{id}``: its ``CURRENT`` row (``CURRENT_FIELDS``) and every saved revision, ``REV#``
-    (``REVISION_FIELDS``).
+    (``REVISION_FIELDS``);
+  - (3g3-c) the engineering agents' hard cap, ``WS#{ws}#SETTINGS#engineering``: its ``HARD_CAP`` row
+    (``HARD_CAP_FIELDS``), and the setup guide's progress, ``WS#{ws}#SETTINGS#engineering_setup``: its ``config`` row
+    (``SETUP_FIELDS``), each with its history, ``LOG#`` (``SETTINGS_LOG_FIELDS``). An administrator's name on them
+    (``updated_by``, a history row's ``by``) is a member's, the workspace's own collaboration data.
 
   Each row with only the fields it lists: what the agents API serves of it, plus its key. So never an index key
   (``gsi1pk``, ``gsi1sk``), the run lock (``active_run_id``), a counter (``runs_*``, ``scheduled_*``, ``month_*``), the
@@ -33,7 +38,15 @@ from typing import Any, Final
 
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, only, sort_key, start
 from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
-from shared.ws_repo import WorkspaceScope, WorkspaceTable, agent_pk, agent_registry_pk, workflow_pk
+from shared.ws_repo import (
+    ENGINEERING_SETTINGS,
+    WorkspaceScope,
+    WorkspaceTable,
+    agent_pk,
+    agent_registry_pk,
+    engineering_settings_pk,
+    workflow_pk,
+)
 
 __all__ = ['ENTITIES', 'SKIPPED', 'AgentsSource', 'check_cursor']
 
@@ -58,25 +71,53 @@ CURRENT_FIELDS: Final = (
 )
 #: A saved revision: the API's ``_revision_view`` fields as stored, and its key.
 REVISION_FIELDS: Final = ('pk', 'sk', 'workflow_id', 'revision', 'name', 'definition', 'saved_at', 'saved_by_username')
+#: The engineering hard cap's row (engineering/settings.py ``HardCap``): what the agents API serves of it, and its key.
+HARD_CAP_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'updated_at', 'updated_by')
+#: The setup guide's row (shared/agents_engineering_setup_routes.py ``setup_view``), and its key.
+SETUP_FIELDS: Final = ('pk', 'sk', 'steps', 'intro', 'revision', 'updated_at', 'updated_by')
+#: An engineering setting's history row: what changed, who and when.
+SETTINGS_LOG_FIELDS: Final = ('pk', 'sk', 'hard_cap', 'steps', 'intro', 'revision', 'by', 'at')
+_Kinds = tuple[tuple[dict[str, Any], tuple[str, ...]], ...]
+_HISTORY: Final = sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'})
 #: Each listed partition's row kinds, in order: the sort condition and its values, and the fields kept.
-_KINDS: Final[Mapping[str, tuple[tuple[dict[str, Any], tuple[str, ...]], ...]]] = {
+_KINDS: Final[Mapping[str, _Kinds]] = {
     'AGENT': ((sort_key('#sk = :sk', {':sk': 'META'}), AGENT_FIELDS),
               (sort_key('begins_with(#sk, :sk)', {':sk': 'LOG#'}), LOG_FIELDS)),
     'WORKFLOW': ((sort_key('#sk = :sk', {':sk': 'CURRENT'}), CURRENT_FIELDS),
                  (sort_key('begins_with(#sk, :sk)', {':sk': 'REV#'}), REVISION_FIELDS)),
+    'ENGINEERING#engineering': ((sort_key('#sk = :sk', {':sk': 'HARD_CAP'}), HARD_CAP_FIELDS),
+                             (_HISTORY, SETTINGS_LOG_FIELDS)),
+    'ENGINEERING#engineering_setup': ((sort_key('#sk = :sk', {':sk': 'config'}), SETUP_FIELDS),
+                                   (_HISTORY, SETTINGS_LOG_FIELDS)),
 }
 #: A registry row this release lists (its ``sk``): an agent's or a workflow's, by the ids' own shapes
-#: (shared/agent_ids.py, which the layer checks before it builds their keys), so the two cannot drift apart.
-_LISTED: Final = re.compile(f'(AGENT)#({AGENT_ID_RE.pattern})|(WORKFLOW)#({WORKFLOW_ID_RE.pattern})')
+#: (shared/agent_ids.py, which the layer checks before it builds their keys), so the two cannot drift apart; or an
+#: engineering setting's (3g3-c), by its name.
+_LISTED: Final = re.compile(f'(AGENT)#({AGENT_ID_RE.pattern})|(WORKFLOW)#({WORKFLOW_ID_RE.pattern})'
+                            f'|(ENGINEERING)#({"|".join(ENGINEERING_SETTINGS)})')
 
 
 def _entry(value: object) -> tuple[str, str]:
     """``(kind, id)`` of a listed registry entry; ValueError for anything else."""
     found = _LISTED.fullmatch(value) if isinstance(value, str) else None
     if found is None:
-        raise ValueError('an agents cursor names an entry that is not an agent or a workflow')
-    kind = found.group(1) or found.group(3)
-    return kind, found.group(2) or found.group(4)
+        raise ValueError('an agents cursor names an entry that is not an agent, a workflow or a setting')
+    kind = found.group(1) or found.group(3) or found.group(5)
+    return kind, found.group(2) or found.group(4) or found.group(6)
+
+
+def _row_kinds(kind: str, row_id: str) -> _Kinds:
+    """The listed row kinds of an entry's partition."""
+    return _KINDS[f'{kind}#{row_id}' if kind == 'ENGINEERING' else kind]
+
+
+def _partition(scope: WorkspaceScope, kind: str, row_id: str) -> str:
+    """The partition a listed entry names, built by the workspace layer's own builders."""
+    if kind == 'AGENT':
+        return agent_pk(scope, row_id)
+    if kind == 'WORKFLOW':
+        return workflow_pk(scope, row_id)
+    return engineering_settings_pk(scope, row_id)
 
 
 def check_cursor(cursor: Mapping[str, Any]) -> None:
@@ -86,8 +127,9 @@ def check_cursor(cursor: Mapping[str, Any]) -> None:
     todo, part = cursor.get('todo') or [], cursor.get('part') or 0
     if not isinstance(todo, list) or len(todo) > REGISTRY_PAGE:
         raise ValueError('an agents cursor carries no list of entries')
-    kinds = [_entry(entry)[0] for entry in todo]
-    if isinstance(part, bool) or not isinstance(part, int) or part < 0 or (kinds and part >= len(_KINDS[kinds[0]])):
+    entries = [_entry(entry) for entry in todo]
+    if (isinstance(part, bool) or not isinstance(part, int) or part < 0
+            or (entries and part >= len(_row_kinds(*entries[0])))):
         raise ValueError('an agents cursor names no row kind')
 
 
@@ -106,16 +148,17 @@ class AgentsSource:
         if not todo:
             return self._registry_page(cursor)
         kind, row_id = _entry(todo[0])
-        partition = agent_pk(self.scope, row_id) if kind == 'AGENT' else workflow_pk(self.scope, row_id)
+        partition = _partition(self.scope, kind, row_id)
+        kinds = _row_kinds(kind, row_id)
         part = int(cursor.get('part') or 0)
-        condition, fields = _KINDS[kind][part]
+        condition, fields = kinds[part]
         page = self._agents.query('pk', partition, ConsistentRead=True, **condition, **start(cursor.get('start')))
         rows = [Row(only(item, fields), {**here, 'todo': todo, 'part': part, 'start': key(item, TABLE_KEY)})
                 for item in items(page)]
         following = last_key(page)
         if following is not None:
             return Page(rows, {**here, 'todo': todo, 'part': part, 'start': following})
-        if part + 1 < len(_KINDS[kind]):
+        if part + 1 < len(kinds):
             return Page(rows, {**here, 'todo': todo, 'part': part + 1, 'start': None})
         return Page(rows, {**here, 'todo': todo[1:], 'part': 0, 'start': None})
 

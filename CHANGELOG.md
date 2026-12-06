@@ -18,6 +18,84 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.381.00] - 2026-12-06
+
+The engineering agents per workspace, slice 3g3-c (c1) of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3):
+the hard cap and the setup guide become a workspace's own, behind the projects seam. No behaviour change: the seam
+(`shared/project_request_scope.py` `RESOLVE`) is off on every deployment until the flip, so every engineering route
+ignores `X-Workspace-Id` and acts on the deployment's rows exactly as before.
+
+### Added
+
+- **The seam for the engineering routes** (`lambda/shared/engineering_workspace.py`). With the seam on (as at the flip):
+  - `GET`/`PUT /agents/engineering/settings` (the hard cap) and `GET`/`PUT /agents/engineering/setup` (the setup
+    guide's progress) act on the workspace the request names.
+  - Its admins act for themselves there: the deployment's `admins` group and a delegated caller grant nothing in a
+    workspace. A platform admin who is not a member gets the one 404 (`elevate=False`).
+  - A request with no header keeps the deployment's rows and admins.
+  - Every other engineering route (`/agents/engineering/*`, `GET /workflows/templates`, `GET /workflows/<id>/expanded`)
+    answers **409 `not_per_workspace_yet`** inside a workspace, before it runs. It's one middleware on the agents API,
+    keyed on the route's path and the header alone, so nothing reaches the deployment's engineering rows from inside
+    a workspace.
+- **A workspace's engineering settings rows** in voc-agents (`lambda/shared/engineering_settings_rows.py`):
+  - `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` and `WS#{ws}#SETTINGS#engineering_setup` / `config`, each with its
+    `LOG#` history (`shared/ws_repo.py` `engineering_settings_pk`, built by `shared/workspace_settings.py`);
+  - every call goes through the workspace's view;
+  - each save's transaction also writes the partition's registry row, `ENGINEERING#engineering` or
+    `ENGINEERING#engineering_setup` in `WS#{ws}#AGENT_REGISTRY` (7.80.00's registry).
+  - Without a workspace the keys and requests are byte for byte as before.
+  - No run reads a workspace's hard cap yet: runs stay the deployment's until the runs move (3g3-c, slice c4).
+  - The roles' models in the same partition stay the deployment's until the Registry moves (c6).
+- **Export and delete.** The workspace export's `agents_workflows` entity carries both settings rows and their
+  history, each with its listed fields only (`HARD_CAP_FIELDS`, `SETUP_FIELDS`, `SETTINGS_LOG_FIELDS`). The hard
+  delete's `agents` sweep deletes both partitions in full, through their registry rows (TENETS.md D5).
+- **IAM.** The export role's Query and the delete role's keys-only Query and BatchWriteItem on voc-agents also take
+  `WS#{one id}#SETTINGS#engineering` and `WS#{one id}#SETTINGS#engineering_setup`, those two partitions exactly
+  (`lib/stacks/workspace-export-worker.ts` `AGENT_TABLE_PARTITIONS`, `lib/stacks/workspace-delete-worker.ts`
+  `AGENT_PARTITIONS`).
+
+### Changed
+
+- `docs/multi-workspace.md`: the shape of 3g3-c is written down:
+  - the engineering module's fixed `'default'` becomes the request's or the run's scope;
+  - the routes sit behind the projects seam;
+  - a workspace's engineering data starts empty, and the deployment's moves into default by the migration's re-key;
+  - its slices are c1 to c9.
+  - The `engineering` and `engineering_setup` settings kinds are per workspace in its configuration table.
+- The raw-access guard's two entries for the settings' transaction (`engineering/settings.py`,
+  `shared/agents_engineering_setup_routes.py`) become one, in `shared/engineering_settings_rows.py`.
+
+### Tests
+
+- `lambda/api/test/test_engineering_settings_workspace.py`, with the seam on, as the projects families' suites:
+  - A's admin saves and reads A's own rows;
+  - naming B (as A's admin, and as A's admin who is also a deployment admin) answers, byte for byte, what a workspace
+    that exists nowhere answers, and nothing is written;
+  - a viewer, an editor and a token of A's admin get 403, and a deployment admin who is not a member gets the 404;
+  - B's admin reaches B's rows;
+  - with no header, the deployment's rows and admins;
+  - with the seam off, the header changes nothing;
+  - every route not moved answers the 409 inside a workspace;
+  - the general agents routes are never refused by it.
+- `lambda/shared/test/test_engineering_workspace.py`: the keys (the deployment's byte for byte), the registry row, and
+  the middleware's paths.
+- `test_engineering_settings_export.py` and `test_engineering_settings_sweep.py`: the export's rows and fields, and the
+  sweep, each with another workspace's and the deployment's settings kept.
+- `families.py` and `test_families.py` gain `engineering_settings_pk`. `test_settings_scopes.py` moves both kinds to
+  the per-workspace map. The CDK tests pin the two grants.
+- Red on 8d7e16989: with the routes and the stores as there, 23 of the isolation suite's cases, the export's and
+  the sweep's fail; with the modules gone, every new file fails.
+- The middleware reads a path as the router does, trailing slashes dropped, so `GET /workflows/templates/` is refused
+  in a workspace too and `PUT /agents/engineering/settings/` is served there.
+
+**What it is not:** no engineering run, connection, repository, knowledge pack or agent in a workspace yet (c2 to c5).
+No frontend change: with the seam off, the web app keeps the deployment's engineering pages. **Before the flip**,
+the web app's engineering clients, which send `X-Workspace-Id` inside a workspace, are pinned to the `'deployment'`
+scope or c9 ships (`docs/multi-workspace.md`, 3g3-c); otherwise, with the seam on, those pages inside a workspace
+read the workspace's empty settings and the rest answer the 409. The routes stay listed in
+`cross_workspace_pending.py` until the flip, as the projects routes behind the same seam.
+
+Tenets touched: 4, 6, D1, D4, D5, D8 (TENETS.md).
 ## [7.380.01] - 2026-12-06
 
 Tooling only: the repository's audit steps on 7.373.00 to 7.380.00 (the same findings a carry's validate reported on

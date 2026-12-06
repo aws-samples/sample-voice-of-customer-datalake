@@ -423,7 +423,9 @@ def _minter_still_admin(row: Mapping[str, Any]) -> bool:
 #: The tools a token minted inside a workspace is never offered (7.80.00): it sends that workspace's X-Workspace-Id
 #: to the agents API too, where a delegated caller writes nothing and no run starts (shared/agents_gate.py,
 #: agents_handler.py ``RUNS_NOT_IN_WORKSPACE``), so ``agents_run`` would always be refused. Its ``agents_list`` is the
-#: workspace's own agents; the engineering tools stay (their routes are the deployment's and read no header).
+#: workspace's own agents; the engineering tools stay (their routes are the deployment's and read no header while
+#: the projects seam is off; with it on they answer 409 not_per_workspace_yet inside a workspace, shared/
+#: engineering_workspace.py, so the flip adds them here or moves them first: docs/multi-workspace.md, 3g3-c).
 NOT_OFFERED_TO_A_WORKSPACE_TOKEN: Final = frozenset({'agents_run'})
 REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agents there do not '
                                     'run yet')

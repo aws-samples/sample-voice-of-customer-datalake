@@ -128,6 +128,7 @@ from shared.ws_repo import (
     conversants_pk,
     date_pk,
     delete_work_pk,
+    engineering_settings_pk,
     erasure_job_pk,
     export_job_pk,
     memory_event_pk,
@@ -756,14 +757,16 @@ def _per_sub(partition_of: Callable[[str, WorkspaceScope], str]) -> Callable[[Wo
 
 
 #: The partition each agents registry row names, by its ``sk``'s kind (shared/ws_repo.py's builders, which refuse an id
-#: of the wrong shape).
+#: of the wrong shape): since 3g3-c also an engineering setting's (``ENGINEERING#engineering``,
+#: ``ENGINEERING#engineering_setup``, shared/engineering_settings_rows.py), with its history.
 _AGENT_REGISTRY_KINDS: Final[Mapping[str, Callable[[WorkspaceScope, str], str]]] = {
-    'AGENT': agent_pk, 'WORKFLOW': workflow_pk, 'RUN': agent_run_pk}
+    'AGENT': agent_pk, 'WORKFLOW': workflow_pk, 'RUN': agent_run_pk, 'ENGINEERING': engineering_settings_pk}
 
 
 def _agent_partitions(scope: WorkspaceScope, row: Mapping[str, Any]) -> list[str]:
-    """The partition an agents registry row names (``AGENT#{id}``, ``WORKFLOW#{id}``, ``RUN#{run}``), inside the
-    workspace; a row of any other shape names nothing (logged by kind, never by value)."""
+    """The partition an agents registry row names (``AGENT#{id}``, ``WORKFLOW#{id}``, ``RUN#{run}``,
+    ``ENGINEERING#{which}``), inside the workspace; a row of any other shape names nothing (logged by kind, never by
+    value)."""
     kind, _, row_id = str(row.get('sk') or '').partition('#')
     build = _AGENT_REGISTRY_KINDS.get(kind)
     if build is None:
@@ -803,8 +806,8 @@ OWNER_LISTS: Final = {
                          lambda scope, row: listed_chunk_partitions(row, workspace=scope), KEYS_ONLY),
     # The workspace's agents and workflows in voc-agents (7.80.00, shared/agents_store.py): its registry names each
     # agent's partition (its META, pause history and runs), each workflow's (its CURRENT row and revisions) and, by a
-    # run's own registry row, that run's journal; each deleted in full (the listing index's rows with them), then the
-    # registry LAST. Keys only.
+    # run's own registry row, that run's journal, and (3g3-c) each engineering setting's partition with its history;
+    # each deleted in full (the listing index's rows with them), then the registry LAST. Keys only.
     'agents': OwnerList('agents', lambda ctx: ctx.agents, agent_registry_pk, _agent_partitions, KEYS_ONLY),
 }
 

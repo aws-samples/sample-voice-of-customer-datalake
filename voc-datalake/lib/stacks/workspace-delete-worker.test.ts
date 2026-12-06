@@ -209,7 +209,7 @@ describe('the voc-workspace-delete job', () => {
 
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
     expect(AGENT_PARTITIONS).toStrictEqual([`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`, `WS#${ONE}#WORKFLOW#*`,
-      `WS#${ONE}#RUN#*`]);
+      `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`]);
     expect(on('Agents')).toStrictEqual(sorted([
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(AGENT_PARTITIONS) },
       { actions: ['dynamodb:Query'], index: null, condition: keysOnly(AGENT_PARTITIONS) },
