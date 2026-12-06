@@ -29273,6 +29273,51 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.402.00",
+      "aliases": [
+        "7.402.0"
+      ],
+      "title": "Tests only: 7.372.00's deferred quality gap (a workspace build's visual brief and product context had no case of their own against deployment twins).",
+      "source": {
+        "changelog": "7.402.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_own_visuals_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "72a4b19a4bfa6f445d93c7e5b4bee9e4edffba8d3b6c80ea906c37531289b146",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_own_product_context_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "72a4b19a4bfa6f445d93c7e5b4bee9e4edffba8d3b6c80ea906c37531289b146",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: two new cases pinning a workspace build's visual brief and product context, plus the version bump and with it the baseline's four template hashes; no production file changes, so nothing executable can turn red on the release itself (its two cases are registered and red on their breaks).",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

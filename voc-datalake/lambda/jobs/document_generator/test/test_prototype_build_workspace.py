@@ -19,7 +19,8 @@ from jobs.document_generator import handler as H
 from jobs.document_generator.test.test_prototype_draft_mode import BUCKET, PROJECT, World, world
 from shared.document_versions import persist_versioned_document, versioned_document_id
 from shared.exceptions import ServiceError
-from shared.project_keys import document_listing, project_pk
+from shared.product_sources import product_doc_extracted_key
+from shared.project_keys import PRODUCT_CONTEXT_SK, PRODUCT_DOC_SK_PREFIX, document_listing, project_pk
 from shared.prototype_pins import (
     PIN_FORM_FIELD,
     PIN_SUBMIT_API_BASE_ENV,
@@ -246,3 +247,40 @@ def test_a_base_only_the_deployments_project_holds_fails_the_workspace_build_bef
         _run(world, base_prototype_id=base, feedback='Make it bolder')
     model.assert_not_called()
 
+
+def test_a_workspaces_build_reads_its_own_visuals_never_the_deployments(build, monkeypatch):
+    """A selected visual under the same doc id in A's project and the deployment's project of A's id: the brief is
+    A's description, never the deployment's (api/product_context.py ``build_visual_brief_block`` reads A's source rows
+    and their extracted text, A's under ``ws/{ws}/``; red with its rows read in the deployment's project). A guard for
+    later: a workspace's image upload is refused today (``WORKSPACE_IMAGE_MESSAGE``), so no live flow writes A's row."""
+    from api import product_context
+
+    world, _lookups, model = build
+    monkeypatch.setattr(product_context, 'projects_table', world.projects)
+    monkeypatch.setattr(product_context, '_s3', lambda: world.s3)
+    monkeypatch.setenv('RAW_DATA_BUCKET', BUCKET)
+    for scope, words in ((A, 'A teal cards'), (None, 'deployment orange cards')):
+        key = product_doc_extracted_key(PROJECT, 'vis_1', workspace=scope)
+        world.s3.put_object(Bucket=BUCKET, Key=key, Body=f'Palette: {words}'.encode())
+        world.projects.put_item(Item={'pk': project_pk(PROJECT, workspace=scope), 'sk': f'{PRODUCT_DOC_SK_PREFIX}vis_1',
+                                      'doc_id': 'vis_1', 'status': 'ready', 'content_type': 'image/png',
+                                      's3_extracted_key': key, 'created_at': STAMP})
+    _run(world, selected_product_doc_ids=['vis_1'])
+    prompt = model.call_args.kwargs['prompt']
+    assert ('A teal cards' in prompt, 'deployment orange cards' in prompt) == (True, False)
+
+
+def test_a_workspaces_build_reads_its_own_product_context_never_the_deployments(build, monkeypatch):
+    """``use_product_context``: the product context in A's project and the deployment's project of A's id each hold a
+    one-liner; the build's section is A's, never the deployment's (red with the build's product context read in the
+    deployment's scope)."""
+    from api import product_context
+
+    world, _lookups, model = build
+    monkeypatch.setattr(product_context, 'projects_table', world.projects)
+    for scope, words in ((A, 'A invoices in a minute'), (None, 'deployment receipts by post')):
+        world.projects.put_item(Item={'pk': project_pk(PROJECT, workspace=scope), 'sk': PRODUCT_CONTEXT_SK,
+                                      'one_liner': words, 'updated_at': STAMP})
+    _run(world, use_product_context=True)
+    prompt = model.call_args.kwargs['prompt']
+    assert ('A invoices in a minute' in prompt, 'deployment receipts by post' in prompt) == (True, False)

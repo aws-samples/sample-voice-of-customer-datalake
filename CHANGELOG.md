@@ -18,6 +18,24 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.402.00] - 2026-12-06
+
+Tests only: 7.397.00's deferred quality gap (a workspace build's visual brief and product context had no case of
+their own against deployment twins). No production file changes; the baseline's four template hashes move with the
+version bump alone.
+
+### Tests
+
+- jobs/document_generator/test/test_prototype_build_workspace.py:
+  - a selected visual under the same doc id in A's project and in the deployment's project of A's id: the brief is
+    A's description, never the deployment's (the fixture keeps A's text under the real `ws/{ws}/` key; the reader
+    takes each row's own key). Red with
+    `build_visual_brief_block` reading the deployment's project, and with the generator passing the deployment's
+    scope. A guard for later: a workspace's image upload is refused today, so no live flow writes A's row.
+  - `use_product_context` with a one-liner in each: the section is A's, never the deployment's. Red with the build's
+    product context read in the deployment's scope.
+  - Neither was held before by more than the required `workspace` keyword and the literal-None ratchet.
+
 ## [7.401.00] - 2026-12-06
 
 Two follow-ups to 3h-S7, from train 7's review. No production behaviour change: no draft is applied in a workspace
