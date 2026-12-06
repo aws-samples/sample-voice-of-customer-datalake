@@ -108,25 +108,27 @@ for (const file of LOCKFILES) {
   });
 }
 
-test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6', () => {
+/**
+ * Every install of `name` in the frontend lockfile is an audited release and resolves rimraf 6
+ * (its `rimraf.sync(path)` call was checked against rimraf 6).
+ * @param {string} name @param {Set<string>} audited
+ */
+function assertAuditedOnRimraf6(name, audited) {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  const quickTemp = installsOf(packages, 'quick-temp');
-  for (const [path, entry] of quickTemp) {
-    assert.ok(AUDITED_QUICK_TEMP.has(entry.version), `${path}@${entry.version} is not an audited quick-temp release`);
+  for (const [path, entry] of installsOf(packages, name)) {
+    assert.ok(audited.has(entry.version), `${path}@${entry.version} is not an audited ${name} release`);
     const rimraf = resolveFrom(packages, path, 'rimraf');
     assert.ok(rimraf, `${path} resolves no rimraf`);
     assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
   }
+}
+
+test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6', () => {
+  assertAuditedOnRimraf6('quick-temp', AUDITED_QUICK_TEMP);
 });
 
 test('voc-datalake/frontend: broccoli-plugin is the audited release and gets rimraf 6', () => {
-  const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  for (const [path, entry] of installsOf(packages, 'broccoli-plugin')) {
-    assert.ok(AUDITED_BROCCOLI_PLUGIN.has(entry.version), `${path}@${entry.version} is not an audited broccoli-plugin release`);
-    const rimraf = resolveFrom(packages, path, 'rimraf');
-    assert.ok(rimraf, `${path} resolves no rimraf`);
-    assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
-  }
+  assertAuditedOnRimraf6('broccoli-plugin', AUDITED_BROCCOLI_PLUGIN);
 });
 
 test('voc-datalake/frontend: i18next-parser resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
