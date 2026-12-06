@@ -1,20 +1,72 @@
 {
   "entries": [
-    {"key": "docs/autonomous-engineering.md::missing-path::docs/agents/index.md", "reason": "A file the knowledge docs' pull request writes in the CONNECTED repository (lambda/engineering/knowledge/render_docs.py, 7.52.00), not a file of this repo."},
-    {"key": "docs/autonomous-engineering.md::missing-path::docs/agents/repository.md", "reason": "A file the knowledge docs' pull request writes in the CONNECTED repository (the root package's document, knowledge/render_docs.py), not a file of this repo."},
-    {"key": "docs/autonomous-engineering.md::uncited-file::index-package.md", "reason": "The name a package called `index` takes in the CONNECTED repository's docs/agents/ (knowledge/render_docs.py doc_path), not a file of this repo."},
-    {"key": "docs/autonomous-engineering.md::uncited-file::repository-package.md", "reason": "The name a package called `repository` takes in the CONNECTED repository's docs/agents/ (knowledge/render_docs.py doc_path), not a file of this repo."},
-    {"key": "docs/mcp.md::missing-path::.cursor/mcp.json", "reason": "Where Cursor reads an MCP config in the USER's project (the Connect page's env-var snippet), not a file of this repo."},
-    {"key": "docs/mcp.md::missing-path::.kiro/settings/mcp.json", "reason": "Where Kiro reads an MCP config in the USER's workspace (the Connect page's env-var snippet); this repo keeps no MCP config of its own."},
-    {"key": "docs/company-context.md::missing-path::company-context/design/", "reason": "An S3 key prefix in the raw data bucket (reference uploads go there by presigned PUT), not a repo directory."},
-    {"key": "docs/company-context.md::missing-path::components/ui.tsx", "reason": "A file the GitHub design reader looks for in the CUSTOMER's repository (the order it ranks component sources), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::website/*", "reason": "Files of the KiroCrew website repository, the Kiro design system's source this doc links to on GitHub; not files of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::apps/workflows/WorkflowsRuns.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::components/CommentThreads.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::components/ContextBar.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::pages/ArtifactDetailPage.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::pages/TelemetryPanel.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::pages/settings/SlackPanel.tsx", "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."},
-    {"key": "docs/kiro-design-system.md::missing-path::ui/tabsPill.ts", "reason": "The KiroCrew website's tab recipe (`website/src/components/ui/tabsPill.ts`, linked on the same row), not a file of this repo."}
+    {
+      "key": "docs/autonomous-engineering.md::missing-path::docs/agents/index.md",
+      "reason": "A file the knowledge docs' pull request writes in the CONNECTED repository (lambda/engineering/knowledge/render_docs.py, 7.52.00), not a file of this repo."
+    },
+    {
+      "key": "docs/autonomous-engineering.md::missing-path::docs/agents/repository.md",
+      "reason": "A file the knowledge docs' pull request writes in the CONNECTED repository (the root package's document, knowledge/render_docs.py), not a file of this repo."
+    },
+    {
+      "key": "docs/autonomous-engineering.md::uncited-file::index-package.md",
+      "reason": "The name a package called `index` takes in the CONNECTED repository's docs/agents/ (knowledge/render_docs.py doc_path), not a file of this repo."
+    },
+    {
+      "key": "docs/autonomous-engineering.md::uncited-file::repository-package.md",
+      "reason": "The name a package called `repository` takes in the CONNECTED repository's docs/agents/ (knowledge/render_docs.py doc_path), not a file of this repo."
+    },
+    {
+      "key": "docs/mcp.md::missing-path::.cursor/mcp.json",
+      "reason": "Where Cursor reads an MCP config in the USER's project (the Connect page's env-var snippet), not a file of this repo."
+    },
+    {
+      "key": "docs/mcp.md::missing-path::.kiro/settings/mcp.json",
+      "reason": "Where Kiro reads an MCP config in the USER's workspace (the Connect page's env-var snippet); this repo keeps no MCP config of its own."
+    },
+    {
+      "key": "docs/company-context.md::missing-path::company-context/design/",
+      "reason": "An S3 key prefix in the raw data bucket (reference uploads go there by presigned PUT), not a repo directory."
+    },
+    {
+      "key": "docs/company-context.md::missing-path::components/ui.tsx",
+      "reason": "A file the GitHub design reader looks for in the CUSTOMER's repository (the order it ranks component sources), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::website/*",
+      "reason": "Files of the KiroCrew website repository, the Kiro design system's source this doc links to on GitHub; not files of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::apps/workflows/WorkflowsRuns.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::components/CommentThreads.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::components/ContextBar.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::pages/ArtifactDetailPage.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::pages/TelemetryPanel.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::pages/settings/SlackPanel.tsx",
+      "reason": "A KiroCrew `website/src/` example of the status-tone rule (the line names that repo), not a file of this repo."
+    },
+    {
+      "key": "docs/kiro-design-system.md::missing-path::ui/tabsPill.ts",
+      "reason": "The KiroCrew website's tab recipe (`website/src/components/ui/tabsPill.ts`, linked on the same row), not a file of this repo."
+    },
+    {
+      "key": "docs/multi-workspace.md::missing-path::raw/s3_import/",
+      "reason": "The raw data bucket's S3 import originals' prefix (an S3 key prefix, `raw/s3_import/`), named in the migration's feedback copy (7.389.00): an object prefix, not a repo path."
+    }
   ]
 }

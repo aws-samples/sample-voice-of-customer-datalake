@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Final
+from typing import Any, Final, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -600,8 +600,9 @@ class _Listing:
         raise ClientError({'Error': {'Code': self.code}}, 'GetItem')
 
 
-def _walk(listing: Any, **run: Any) -> SimpleNamespace:
-    return SimpleNamespace(tables={members.STORE_MEMBERS: listing}, run=run)
+def _walk(listing: Any, **run: Any) -> handler.Walk:
+    """A stand-in for the run's Walk: the two attributes `_migration_copy` reads."""
+    return cast(handler.Walk, SimpleNamespace(tables={members.STORE_MEMBERS: listing}, run=run))
 
 
 @pytest.mark.parametrize('code', ['ResourceNotFoundException', 'AccessDeniedException',

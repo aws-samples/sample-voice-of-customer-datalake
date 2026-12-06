@@ -477,7 +477,7 @@ def test_the_store_wires_the_raw_bucket_and_defaults_watermark(script):
             store.copy_matches('raw', 'raw/a.json', f'ws/{ws}/raw/a.json')
         store.lower_earliest_date(ws, '2025-01-02')
         store.lower_earliest_date(ws, '2025-03-04')  # later: refused by the condition, kept as it was
-        watermark = aggregates.get_item(Key=earliest_date_key(WorkspaceScope(ws)))['Item']['date']
+        watermark = (aggregates.get_item(Key=earliest_date_key(WorkspaceScope(ws))).get('Item') or {})['date']
     assert found == ('the-raw-bucket', True, False)
     assert watermark == '2025-01-02'
     assert (listed[0].key, listed[0].size, listed[1]) == (f'ws/{ws}/raw/a.json', 2, None)
