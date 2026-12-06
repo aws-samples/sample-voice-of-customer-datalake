@@ -301,8 +301,11 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 # ── The schedules (precondition 6) ───────────────────────────────────────────
 
 #: The schedules whose target skips the deployment's branch while the freeze row is set (M3's slices build each skip
-#: and name its schedule here, by the logical id shown without its suffix).
-SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset()
+#: and name its schedule here, by the logical id shown without its suffix; LOCKSTEP with the stacks' construct ids,
+#: test_migration_schedule_skips.py):
+#: - the Radar scan's (lambda/jobs/radar_scan/handler.py ``_deployment_frozen``, 3h-M3s-2): lib/stacks/radar-scan-
+#:   worker.ts's `RadarScanSchedule` inside processing-stack-consolidated.ts's `RadarScanWorker`.
+SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({'RadarScanWorkerRadarScanSchedule'})
 #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
 #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).
 PLUGINS_DIR: Final = Path(__file__).resolve().parents[2] / 'plugins'

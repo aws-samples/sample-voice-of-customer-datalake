@@ -21,6 +21,16 @@ const LikeSchema = z.object({ 'ForAllValues:StringLike': z.object({ 'dynamodb:Le
 const EqualsSchema = z.object({
   'ForAllValues:StringEquals': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }),
 });
+/** An attribute-limited GetItem's condition (`workspaceAttributeReadStatement`), its keys and attributes, strict. */
+const ReadSchema = z.object({
+  'ForAllValues:StringLike': z.object({ 'dynamodb:LeadingKeys': z.union([z.string(), z.array(z.string())]) }).strict(),
+  'ForAllValues:StringEquals': z.object({ 'dynamodb:Attributes': z.array(z.string()) }).strict(),
+  StringEqualsIfExists: z.object({ 'dynamodb:Select': z.literal('SPECIFIC_ATTRIBUTES') }).strict(),
+  Null: z.object({ 'dynamodb:Attributes': z.literal('false') }).strict(),
+}).strict().transform((condition) => ({
+  keys: [condition['ForAllValues:StringLike']['dynamodb:LeadingKeys']].flat(),
+  attributes: condition['ForAllValues:StringEquals']['dynamodb:Attributes'],
+}));
 
 let processing: Template;
 beforeAll(() => {
@@ -51,9 +61,13 @@ describe('the Radar scan in a workspace', () => {
     const queries = onWorkspaces.filter((s) => s.actions.includes('dynamodb:Query'));
     expect(queries.map((s) => [s.actions, EqualsSchema.parse(s.condition)['ForAllValues:StringEquals']['dynamodb:LeadingKeys']]))
       .toStrictEqual([[['dynamodb:Query'], ['WORKSPACES']]]);
-    // The status read before a workspace's scan writes (lib/utils/workspace-resolution-grants.ts): GetItem only.
-    expect(onWorkspaces.filter((s) => !s.actions.includes('dynamodb:Query')).flatMap((s) => s.actions))
-      .toStrictEqual(['dynamodb:GetItem']);
+    // The status read before a workspace's scan writes, and the migration's freeze read on the tick (3h-M3s-2;
+    // lib/utils/workspace-resolution-grants.ts): GetItem only, each held to its partition and attributes.
+    const reads = onWorkspaces.filter((s) => !s.actions.includes('dynamodb:Query'));
+    expect(reads.map((s) => [s.actions, ReadSchema.parse(s.condition)])).toStrictEqual([
+      [['dynamodb:GetItem'], { keys: ['WS#*'], attributes: ['pk', 'sk', 'status'] }],
+      [['dynamodb:GetItem'], { keys: ['MIGRATION#freeze'], attributes: ['pk', 'sk'] }],
+    ]);
     expect(Object.keys(scan().Environment.Variables)).toContain('WORKSPACES_TABLE');
   });
 

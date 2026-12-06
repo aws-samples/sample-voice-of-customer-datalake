@@ -4,7 +4,8 @@ Two ways in:
 
 - ``{"mode": "scheduled"}`` — a daily EventBridge tick. It first lists the active workspaces (the platform's
   listing, one Query a page) and starts one asynchronous run of this function per workspace,
-  ``{"mode": "scheduled", "workspace_id": ws}`` (``fan_out``), then scans the deployment's. Each scan does nothing
+  ``{"mode": "scheduled", "workspace_id": ws}`` (``fan_out``), then scans the deployment's (skipped while the
+  migration's freeze is set, ``_deployment_frozen``; a freeze that cannot be read fails the run). Each scan does nothing
   (beyond a status read for a workspace's, and its settings reads) unless Radar tracks a brand there (the brand list
   in Administration -> Sources -> Radar, or a source profile naming one) AND its last scan is older than its cadence.
 - ``{"mode": "manual", "brand"?: key, "requested_by"?: sub, "workspace_id"?: ws}`` — "Scan now"
@@ -31,7 +32,8 @@ Sources: the AgentCore web-search gateway, Exa when an admin stored its key
 (``shared.radar_exa_key``, read once per scan) and each brand's feeds. With none of the three
 available the scan records ``web_search_unavailable`` and does nothing.
 
-Env: ``RADAR_TABLE``, ``AGGREGATES_TABLE``, ``RADAR_EXA_PARAMETER``, ``WORKSPACES_TABLE`` (the tick's fan-out),
+Env: ``RADAR_TABLE``, ``AGGREGATES_TABLE``, ``RADAR_EXA_PARAMETER``, ``WORKSPACES_TABLE`` (the tick's fan-out and
+its freeze read),
 ``WEB_SEARCH_GATEWAY_URL`` (optional).
 """
 
@@ -49,9 +51,11 @@ from jobs.radar_scan.scan import ScanSources, scan_brand
 from jobs.radar_scan.windows import BrandWindow, brand_window, next_state
 from shared.aws import get_dynamodb_resource, invoke_lambda_async, is_conditional_check_failure
 from shared.data_version import bump_radar_version
+from shared.exceptions import ConfigurationError
 from shared.http_utils import fetch_public_url
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.radar_brands import RadarBrand, effective_brands, load_brand_list
 from shared.radar_exa_key import load_exa_key
 from shared.radar_keys import brand_state_key, owned_row, scan_key
@@ -184,7 +188,11 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
     The scan is the workspace's an event names (``workspace_id``, shared/ws_repo.py ``message_scope``: a request's
     resolved workspace, or the tick's fan-out): its brands, profiles, settings, state rows and timeline. One naming
     something that is not a workspace id is refused, never scanned as the deployment's. The schedule's tick
-    (no workspace) first fans out to every active workspace (``fan_out``), then scans the deployment's as before.
+    (no workspace) first fans out to every active workspace (``fan_out``), then scans the deployment's as before,
+    unless the migration's freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The
+    scheduled jobs"): then the deployment's brands are skipped (``RadarScanDeploymentFrozen``) and only the
+    workspaces scan. Only the tick reads it: a "Scan now" naming no workspace is not a schedule (the freeze's write
+    refusals are M3's own slices).
     """
     refused, workspace = message_scope(event)
     if refused:
@@ -194,7 +202,22 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
     mode = 'manual' if event.get('mode') == 'manual' else 'scheduled'
     if mode == 'scheduled' and workspace is None:
         fan_out()
+        # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not frozen).
+        if _deployment_frozen():
+            logger.info("Radar: the deployment's scan skipped: the migration's freeze is set")
+            metrics.add_metric(name='RadarScanDeploymentFrozen', unit=MetricUnit.Count, value=1)
+            return {'status': 'skipped', 'reason': 'deployment_frozen'}
     return _scan_in(event, context, mode, workspace)
+
+
+def _deployment_frozen() -> bool:
+    """Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``: one strongly
+    consistent GetItem of ``MIGRATION#freeze``, its keys). A tick without ``WORKSPACES_TABLE`` cannot tell, so it
+    raises, as a failed read does: the deployment's scan fails (no retry: the function's own retries are 0) and the
+    next tick reads it again."""
+    if not WORKSPACES_TABLE:
+        raise ConfigurationError("Radar's scheduled tick needs WORKSPACES_TABLE to read the migration's freeze")
+    return deployment_frozen(_tables(WORKSPACES_TABLE)[0])
 
 
 def fan_out() -> int:

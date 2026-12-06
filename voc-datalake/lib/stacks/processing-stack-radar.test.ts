@@ -51,7 +51,8 @@ describe('voc-radar-scan worker', () => {
 
   it('ticks daily in scheduled mode (the handler decides whether the cadence is due)', () => {
     const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
-      .filter((id) => id.startsWith('RadarScanWorkerRadarScanSchedule'))
+      // The exact logical id and its suffix: M1 names it as skipping (migration_quiet.py SCHEDULE_SKIPS, LOCKSTEP).
+      .filter((id) => /^RadarScanWorkerRadarScanSchedule[0-9A-F]{8}$/.test(id))
       .map((id) => ScheduleSchema.parse(template.toJSON().Resources[id]));
     expect(schedules).toStrictEqual([{ expression: 'cron(45 5 * * ? *)', input: JSON.stringify({ mode: 'scheduled' }) }]);
   });

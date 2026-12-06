@@ -141,8 +141,8 @@ DECLARED: Final = (
                                     'with an execution id), so one running cannot be seen: the ingestor records its '
                                     'runs first')),
     (6, 'scheduled_job_runs', ('a scheduled job already running (the retention window, Radar, the memory and briefing '
-                               'workers, the heartbeat, the rollups) writes no row saying so; safe while every '
-                               "schedule that is on refuses (no skip yet), it needs a reader before M3's skips")),
+                               'workers, the heartbeat, the rollups) writes no row saying so, and M3\'s skips (since '
+                               '7.373.00) count a skipping schedule as quiet: each needs a reader before M3')),
     (6, 'import_files_waiting', ("the import bucket's trigger watches suffixes and an ingested file stays where it "
                                  'was put, so a file waiting cannot be told from one ingested: the import records '
                                  'what it took first')),

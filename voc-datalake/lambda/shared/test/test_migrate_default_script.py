@@ -633,9 +633,15 @@ def test_each_declared_blocker_is_still_unbuilt(script):
 
     assert {name for _number, name, _why in script.DECLARED} == {
         'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting'}
-    # 6: a scheduled job's run under way is unseen, and safe only while no schedule has a deployment skip (each one
-    # on refuses): the slice that adds the first skip must give these runs a reader and remove the entry.
-    assert not script.quiet.SCHEDULE_SKIPS
+    # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
+    # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
+    # skipping job's runs have a reader. The slice that gives them one removes the entry.
+    skipping = script.quiet.default_skips()
+    assert 'RadarScanWorkerRadarScanSchedule' in skipping
+    # While any schedule skips, both entries stay (the equality above holds them now; this line is the rule a slice
+    # that removes either must rewrite, naming each skipping job's reader).
+    declared = {name for _number, name, _why in script.DECLARED}
+    assert not skipping or {'scheduled_ingestor_runs', 'scheduled_job_runs'} <= declared
     # 6: a scheduled ingestor run (no execution id) writes no run row: the ingestor returns before it records one.
     ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
     assert 'if not self.aggregates_table or not self.execution_id:\n            return' in ingestor

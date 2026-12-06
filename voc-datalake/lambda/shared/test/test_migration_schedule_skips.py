@@ -1,5 +1,6 @@
-"""``scripts/workspaces/migration_quiet.py``: M1's schedules check counts each plugin's ingestion tick as skipping the
-deployment's branch while frozen (3h-M3s-1, plugins/_shared/base_ingestor.py ``run_in_workspace``), by the rule's
+"""``scripts/workspaces/migration_quiet.py``: M1's schedules check counts each schedule M3's slices built a skip for as
+skipping the deployment's branch while frozen: the Radar scan's by its name (3h-M3s-2, ``SCHEDULE_SKIPS``), and each
+plugin's ingestion tick (3h-M3s-1, plugins/_shared/base_ingestor.py ``run_in_workspace``), by the rule's
 exact logical id, LOCKSTEP with the ingestion stack's construct id (lib/stacks/ingestion-stack.test.ts pins the
 synth's ids). That each of those plugins' handlers does skip, through its real ``lambda_handler``:
 plugins/_shared/test/test_base_ingestor_freeze.py."""
@@ -67,8 +68,34 @@ def test_given_skips_replace_the_defaults(quiet):
     on = quiet.Schedule('RetentionSchedule', True)
     assert quiet.schedules_verdict([on], frozenset({'RetentionSchedule'}))[0] is True
     assert quiet.schedules_verdict([quiet.Schedule('ScheduleWebscraper', True)], frozenset())[0] is False
-    assert not quiet.SCHEDULE_SKIPS
-    assert quiet.default_skips() == quiet.ingest_schedule_names()
+    assert quiet.default_skips() == quiet.SCHEDULE_SKIPS | quiet.ingest_schedule_names()
+
+
+#: Each named skip (``SCHEDULE_SKIPS``) and where its schedule's construct ids are: the parent construct's id in its
+#: stack, the schedule's id inside it (CloudFormation's logical id joins them).
+NAMED = {
+    'RadarScanWorkerRadarScanSchedule': (
+        ('stacks/processing-stack-consolidated.ts', "createRadarScanWorker(this, 'RadarScanWorker', {"),
+        ('stacks/radar-scan-worker.ts', "scheduleWorker(worker, 'RadarScanSchedule', fn,"),
+        ('stacks/radar-scan-worker.ts', 'const worker = new Construct(scope, id);'),
+    ),
+}
+
+
+def test_each_named_skip_is_a_schedule_the_stacks_name_so(quiet):
+    """LOCKSTEP: a named skip is the schedule's logical id without its suffix, its parent's id then its own
+    (lib/stacks/processing-stack-radar.test.ts pins the Radar rule's id in the synth)."""
+    assert set(NAMED) == quiet.SCHEDULE_SKIPS
+    lib = repo_root() / 'lib'
+    for name, sources in NAMED.items():
+        for path, line in sources:
+            assert (lib / path).read_text(encoding='utf-8').count(line) == 1, (name, path, line)
+
+
+@pytest.mark.parametrize('name', ['RadarScanWorkerRadarScanSchedule'])
+def test_each_named_skip_passes_m1s_check(quiet, name):
+    assert quiet.schedules_verdict([quiet.Schedule(name, True)]) == (
+        True, '1 schedules, each skipping the deployment or off')
 
 
 def test_the_names_follow_the_ingestion_stacks_construct_id_and_capitalize():

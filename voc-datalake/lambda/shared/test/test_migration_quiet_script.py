@@ -122,7 +122,7 @@ def test_a_schedule_on_with_no_deployment_skip_refuses_one_off_does_not(quiet):
         False, ('on with no deployment skip (M3 builds each): RetentionSchedule; state not read: RadarScanSchedule; '
                 'off: Schedulewebscraper'))
     assert quiet.schedules_verdict([on], frozenset({'RetentionSchedule'}))[0] is True  # once M3 builds its skip
-    assert not quiet.SCHEDULE_SKIPS  # none yet: M3's slice adds each skip and its name
+    assert 'RetentionSchedule' not in quiet.SCHEDULE_SKIPS  # M3's slices add each skip and its name
 
 
 def _describe_rule(Name: str, EventBusName: str = 'default') -> dict[str, Any]:  # boto3's keywords

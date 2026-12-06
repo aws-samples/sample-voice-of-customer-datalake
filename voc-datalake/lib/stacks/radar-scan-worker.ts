@@ -16,10 +16,11 @@
  *     UpdateItem only on the version rows (`SETTINGS#radar`, one workspace id's `WS#{ws}#SETTINGS#radar`); no
  *     Delete — the lock is released by expiring it;
  *   - voc-workspaces: Query of the `WORKSPACES` listing partition only (the tick's fan-out) and the status GetItem
- *     (`grantWorkspaceStatusRead`: a workspace's scan writes only while it is active);
+ *     (`grantWorkspaceStatusRead`: a workspace's scan writes only while it is active), and the migration's freeze
+ *     row's GetItem, its keys only (`grantMigrationFreezeRead`: the tick skips the deployment's scan while frozen);
  *   - lambda:InvokeFunction on this function only (the tick's per-workspace runs);
  *   - aggregates: GetItem (source profiles, our brand name, the model picker);
- *   - Bedrock: the allowlisted text models ('utilities' surface) + the Titan embedder;
+ *   - Bedrock: the allowlisted text models ('utility' surface) + the Titan embedder;
  *   - bedrock-agentcore:InvokeGateway on the web-search gateway, when deployed;
  *   - ssm:GetParameter on exactly the Exa key parameter (`lib/utils/radar-exa-parameter.ts`), read
  *     decrypted when an admin stored a key (no KMS grant: the AWS-managed aws/ssm key).
@@ -43,7 +44,7 @@ import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 export interface RadarScanWorkerProps {
   uniqueName: (baseName: string) => string;
@@ -84,7 +85,7 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   const { region } = cdk.Stack.of(worker);
 
   const role = workerRole(worker, 'RadarScanRole');
-  // 'utilities' surface (release extraction, repointable via the picker) + the Titan embedder (dedupe).
+  // 'utility' surface (release extraction, repointable via the picker) + the Titan embedder (dedupe).
   grantClaudeModels(role, 'invoke');
   grantEmbeddingModel(role, region);
   radarTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query');
@@ -101,6 +102,9 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   }));
   // A workspace's scan writes only while the workspace is active (its META status, projected: 4d-1).
   grantWorkspaceStatusRead(role, props.workspacesTable);
+  // The tick skips the deployment's scan while the migration's freeze is set (handler.py `_deployment_frozen`):
+  // that one row, its keys only.
+  grantMigrationFreezeRead(role, props.workspacesTable);
   role.addToPolicy(new iam.PolicyStatement({
     actions: ['lambda:InvokeFunction'],
     resources: [cdk.Stack.of(worker).formatArn({

@@ -18,6 +18,37 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.374.00] - 2026-12-06
+
+The Radar scan skips the deployment's brands while the migration's freeze is set (3h-M3s-2, "The scheduled jobs" in
+[quiescence](docs/multi-workspace.md#quiescence)); each workspace's scan still runs. Nothing writes the freeze row
+until M3 is built, so no scan skips anything yet. **One behaviour change:** the daily tick now reads that one row of
+voc-workspaces after its fan-out, and a read that fails fails the run (the function retries nothing, so the next
+day's tick scans), where before the deployment's scan never read it. Fail-closed, as 7.373.00's ticks.
+
+### Changed
+
+- **The Radar scan's tick** (lambda/jobs/radar_scan/handler.py `handle_event`, `_deployment_frozen`): it starts
+  each active workspace's scan first, as before, then reads the freeze (shared/migration_freeze.py) and, when it is
+  set, answers `{"status": "skipped", "reason": "deployment_frozen"}` and counts `RadarScanDeploymentFrozen`: no
+  lock, no search, no outcome row of the deployment's. A tick without `WORKSPACES_TABLE` raises the same way (the
+  stack always sets it). Only the tick reads it: a workspace's scan and a "Scan now" (the deployment's or a
+  workspace's) never do.
+- **The scan's role reads the freeze row** (lib/stacks/radar-scan-worker.ts, `grantMigrationFreezeRead`): GetItem on
+  `MIGRATION#freeze`, `pk` and `sk`, a projection required. lib/stacks/radar-workspace-iam.test.ts pins both of its
+  GetItem grants on voc-workspaces, the status read and this one, by partition and attributes.
+- **M1's schedules check counts the Radar scan's schedule as skipping** (scripts/workspaces/migration_quiet.py
+  `SCHEDULE_SKIPS`: `RadarScanWorkerRadarScanSchedule`, its logical id without the suffix), held to the stacks'
+  construct ids by lambda/shared/test/test_migration_schedule_skips.py.
+- **The scheduled runs' readers come before M3, not before the skips** (a decision logged as recommended, the owner
+  asleep): `scheduled_job_runs` and `scheduled_ingestor_runs` stay declared, so M1 refuses on them until each skipping
+  job's runs have a reader (another lane's slice); scripts/workspaces/migrate_default.py's message now says M3's skips
+  count a skipping schedule as quiet. The guard in lambda/shared/test/test_migrate_default_script.py said the first
+  skip's slice must give those runs a reader; 7.373.00 added the ticks' skips through `ingest_schedule_names`, which
+  that guard did not read, so it passed without meeting it. The guard now states the rule: while any schedule
+  skips, both entries stay declared; a slice that removes either rewrites that line, naming each skipping job's
+  reader (the test's equality on the declared names holds them today).
+
 ## [7.373.00] - 2026-12-06
 
 The migration's freeze row and the first scheduled job that skips the deployment's branch while it is set (3h-M3s-1,
