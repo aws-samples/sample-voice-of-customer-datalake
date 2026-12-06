@@ -173,6 +173,7 @@
   "auth": {
     "title": "Inicia sesión en el tablero de solicitudes",
     "intro": "Escribe tu correo de trabajo. Te enviaremos un enlace y un código de un solo uso.",
+    "inviteOnly": "El acceso es solo por invitación. Si aún no tienes una cuenta, no recibirás ningún código: pide a quien compartió este enlace que te invite.",
     "email": "Correo de trabajo",
     "sendLink": "Enviarme un enlace de acceso",
     "checkEmail": "Revisa {{email}}: abre el enlace o escribe aquí el código del correo.",

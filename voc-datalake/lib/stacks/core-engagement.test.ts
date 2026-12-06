@@ -159,7 +159,7 @@ describe('board user pool', () => {
       UpdateReplacePolicy: 'Retain',
       Properties: Match.objectLike({
         UserPoolName: { 'Fn::Join': ['', Match.arrayWith(['voc-board-user-pool-'])] },
-        AdminCreateUserConfig: { AllowAdminCreateUserOnly: false },
+        AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
         UsernameAttributes: ['email'],
         UsernameConfiguration: { CaseSensitive: false },
         AutoVerifiedAttributes: ['email'],

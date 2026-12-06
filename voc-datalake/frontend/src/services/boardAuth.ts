@@ -17,6 +17,9 @@
  *   code; `ConfirmForgotPassword` sets a fresh random password this browser holds for one call
  *   and signs in with it (`USER_AUTH`, `PASSWORD`).
  * - An account that never confirmed gets `ResendConfirmationCode` (the new-person path).
+ * - **No self sign-up** (`board.selfSignUp` false, the default since 7.09.00): `SignUp` is never called (the pool
+ *   refuses it); every address takes the returning-person step, so only an account an administrator created gets a
+ *   code, and an unknown address gets none (the pool hides whether an account exists).
  *
  * When a step cannot finish the sign-in by itself (no session after a confirmation), it starts the
  * returning-person step, which emails a second code: `verifyCode` then answers `next`.
@@ -106,6 +109,7 @@ export function createBoardAuth(deps: BoardAuthDeps) {
   const storage = deps.storage ?? window.localStorage
   const now = deps.now ?? Date.now
   const mode = deps.pool.signIn ?? 'email_otp'
+  const selfSignUp = deps.pool.selfSignUp ?? true
   const clientId = deps.pool.clientId
   const endpoint = `https://cognito-idp.${deps.pool.region}.amazonaws.com/`
 
@@ -267,10 +271,14 @@ export function createBoardAuth(deps: BoardAuthDeps) {
     /** The sign-in mode of this pool (the login page words its hint by it). */
     mode,
 
+    /** Whether a new person may create their own account here; false: only accounts an administrator created. */
+    selfSignUp,
+
     /** Email a code (and link). Resolves with the pending sign-in once Cognito has sent it. */
     async requestCode(rawEmail: string, target: SignInTarget = {}): Promise<PendingSignIn> {
       const email = normalizeBoardEmail(rawEmail)
       if (!looksLikeEmail(email)) throw new BoardAuthError('invalid_email')
+      if (!selfSignUp) return returningStep(email, target)
       const account = await signUp(email, target)
       if (account.created) return keep({ email, step: 'confirm', session: account.session, ...targetFields(target) })
       return returningStep(email, target)

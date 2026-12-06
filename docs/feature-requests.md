@@ -142,6 +142,10 @@ With `-c emailFrom=…` it emails through SES with Email OTP; without it, with C
 (`no-reply@verificationemail.com`, 50 emails a day per account) and a password-reset code as the returning
 person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-feature-request-board--c-emailfrom)):
 
+- **Self sign-up is opt-in** (7.09.00, `-c boardSelfSignUp=true`,
+  [deployment.md](deployment.md#board-self-sign-up--c-boardselfsignup)). Without it the pool is admin-create
+  only: app users reach the boards with their app session, and an outside person needs a board account an
+  administrator created. The rules below apply when it is on.
 - **Sign-up rule:** an email may create a board account when ANY non-archived board would admit it, or an active
   document review link named in the sign-up does. The PreSignUp
   trigger (`lambda/auth/board_triggers.py`) reads two items of the participants table: the engagement settings'
@@ -152,7 +156,7 @@ person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-f
   saved yet) the company domains alone decide. Everyone else is refused with `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
   claim an address it does not own. Accounts that releases before 5.45.00 confirmed automatically stay.
-- **An `anyone` board lets any email address sign up** to the board pool. Such an account can only ever reach the
+- **An `anyone` board lets any email address sign up** to the board pool (with `-c boardSelfSignUp=true`). Such an account can only ever reach the
   board routes (below), and only the boards that admit it.
 - A refused sign-up appears as ONE `[ERROR] SignUpRefusedError: domain_not_allowed` line (with the runtime's
   traceback) in the `voc-board-pre-sign-up` function's logs, and as one Lambda `Errors` datapoint. That is by

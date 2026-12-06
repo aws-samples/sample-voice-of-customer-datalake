@@ -326,6 +326,34 @@ describe('a returning person on a Cognito-email pool (code)', () => {
   })
 })
 
+describe('a pool without self sign-up (the default since 7.09.00)', () => {
+  // (the pool refuses SignUp; scripting it as a refusal proves it is never called, since any call is recorded)
+  const closed = (pool: BoardPoolConfig): BoardPoolConfig => ({ ...pool, selfSignUp: false })
+
+  it('never calls SignUp and emails a returning person their EMAIL_OTP code on an SES pool', async () => {
+    const { auth, calls } = setup({ InitiateAuth: OTP_CHALLENGE, RespondToAuthChallenge: TOKENS }, closed(OTP_POOL))
+
+    await expect(auth.requestCode('dana@example.com')).resolves.toMatchObject({ step: 'otp', session: 'otp-session-1' })
+    await expect(auth.verifyCode('123456')).resolves.toStrictEqual({ status: 'signed_in', email: 'dana@example.com' })
+    expect(targetsOf(calls)).toStrictEqual(['InitiateAuth', 'RespondToAuthChallenge'])
+  })
+
+  it('never calls SignUp and emails a password-reset code on a Cognito-email pool', async () => {
+    const { auth, calls } = setup({ ForgotPassword: EMPTY_OK }, closed(CODE_POOL))
+
+    await expect(auth.requestCode('dana@example.com')).resolves.toMatchObject({ step: 'reset', session: '' })
+    expect(targetsOf(calls)).toStrictEqual(['ForgotPassword'])
+  })
+
+  it('still signs up a new person when the config says self sign-up is on, or says nothing (an older config)', async () => {
+    for (const pool of [{ ...OTP_POOL, selfSignUp: true }, OTP_POOL]) {
+      const { auth, calls } = setup({ SignUp: NEW_ACCOUNT }, pool)
+      await expect(auth.requestCode('dana@example.com')).resolves.toMatchObject({ step: 'confirm' })
+      expect(targetsOf(calls)).toStrictEqual(['SignUp'])
+    }
+  })
+})
+
 describe('the pending sign-in', () => {
   it('keeps the board the visitor opened, and only a well-formed slug', async () => {
     const kept = setup({ SignUp: NEW_ACCOUNT })

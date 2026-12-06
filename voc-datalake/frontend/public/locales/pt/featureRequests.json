@@ -173,6 +173,7 @@
   "auth": {
     "title": "Entre no quadro de pedidos",
     "intro": "Informe seu e-mail de trabalho. Enviaremos um link e um código de uso único.",
+    "inviteOnly": "O acesso é apenas por convite. Se você ainda não tem uma conta, nenhum código chegará: peça a quem compartilhou este link para convidar você.",
     "email": "E-mail de trabalho",
     "sendLink": "Enviar link de acesso",
     "checkEmail": "Verifique {{email}}: abra o link ou digite aqui o código do e-mail.",

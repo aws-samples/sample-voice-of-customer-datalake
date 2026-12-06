@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "0b33f8b93c69df4db69f7a917c68fb5973d47729c8079d33e86da10e4fa92286",
+      "templateSha256": "dfaf07de6485f29fbb56ab5aae89348503fe6e930b5927c178393d7cf73c8e8c",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -178,7 +178,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "fb5b535c965e12094449eaf0d0adf71b7362e3562635ff40e5b698987a0185ef",
+      "templateSha256": "53028d1a47397e8e9e1d20551ca2acb978b709f8216eb72985664a1f47e7b650",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -331,7 +331,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "c1da46983032e03c37c85a98abc7407d91a68ee4989f802b88c328f48913b209",
+      "templateSha256": "1de88ac7188acf15ecafdca144c44916dd54f66d6e55ed7834e85a762ed9bc7f",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-agent-heartbeat-schedule-<AWS::AccountId>-<AWS::Region>",

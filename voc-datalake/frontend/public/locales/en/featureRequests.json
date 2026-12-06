@@ -170,6 +170,7 @@
   "auth": {
     "title": "Sign in to the feature-request board",
     "intro": "Enter your work email. We send you a link and a one-time code.",
+    "inviteOnly": "Sign-in is by invitation. If you don't have an account yet, no code arrives: ask the person who shared this link to invite you.",
     "email": "Work email",
     "sendLink": "Email me a sign-in link",
     "checkEmail": "Check {{email}}: open the link, or type the code from the email here.",

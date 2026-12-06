@@ -545,6 +545,7 @@ export class VocCoreStack extends VocStack {
     new cdk.CfnOutput(this, 'BoardUserPoolId', { value: board.userPool.userPoolId, description: 'Board and review-link user pool ID' });
     new cdk.CfnOutput(this, 'BoardUserPoolClientId', { value: board.userPoolClient.userPoolClientId, description: 'Board and review-link client ID' });
     new cdk.CfnOutput(this, 'BoardSignInMode', { value: board.signIn, description: 'Board sign-in: email_otp (SES, -c emailFrom) or code (Cognito default email)' });
+    new cdk.CfnOutput(this, 'BoardSelfSignUp', { value: String(board.selfSignUp), description: 'Board self sign-up: true with -c boardSelfSignUp=true, else false (admin-created accounts only)' });
 
     
     // Suppress CDK custom resource Lambda runtime warnings

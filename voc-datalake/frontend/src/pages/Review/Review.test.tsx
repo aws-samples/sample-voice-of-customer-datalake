@@ -49,6 +49,7 @@ const ANSWER = {
 function fakeAuth(mode: BoardAuth['mode'] = 'email_otp'): BoardAuth {
   const auth: BoardAuth = {
     mode,
+    selfSignUp: true,
     requestCode: vi.fn(),
     pending: vi.fn(() => null),
     pendingExpiredFor: vi.fn(() => false),

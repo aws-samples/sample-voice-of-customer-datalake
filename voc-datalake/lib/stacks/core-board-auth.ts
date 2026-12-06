@@ -18,7 +18,8 @@
  * pool, so a board token can reach nothing but the routes whose authorizer lists this pool
  * (/feature-requests, /review, api-gateway.ts) — the fail-closed boundary. The app pool is untouched.
  *
- * Self sign-up is ON, gated by the PreSignUp trigger (lambda/auth/board_triggers.py): it refuses
+ * Self sign-up is OFF unless `-c boardSelfSignUp=true` (7.09.00, lib/utils/board-self-sign-up.ts): then it is
+ * gated by the PreSignUp trigger (lambda/auth/board_triggers.py), which refuses
  * an email no board and no active review link admits. It never auto-confirms: the emailed
  * confirmation code proves the inbox. The CustomMessage trigger renders every emailed code with a
  * `/board/login` link.
@@ -31,6 +32,7 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { boardSelfSignUpEnabled } from '../utils/board-self-sign-up';
 import { acknowledgeNagOnResource } from '../utils/nag-ack';
 import { boardPoolMfaSuppressions, cognitoPlusOffSuppressions } from '../utils/nag-suppressions';
 import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
@@ -76,6 +78,8 @@ export interface BoardAuth {
   userPool: cognito.UserPool;
   userPoolClient: cognito.UserPoolClient;
   signIn: BoardSignInMode;
+  /** Whether a new person may create their own account (`-c boardSelfSignUp`; false: admin-create only). */
+  selfSignUp: boolean;
 }
 
 /**
@@ -163,9 +167,11 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     environment,
   });
 
+  const selfSignUp = boardSelfSignUpEnabled(stack);
   const userPool = new cognito.UserPool(stack, 'VocBoardUserPool', {
     userPoolName: ctx.uniqueName('voc-board-user-pool'),
-    selfSignUpEnabled: true,
+    // Admin-create only unless the deploy opts in (an invited outside audience); the PreSignUp gate stays either way.
+    selfSignUpEnabled: selfSignUp,
     signInAliases: { email: true },
     signInCaseSensitive: false,
     autoVerify: { email: true },
@@ -206,5 +212,7 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     refreshTokenValidity: cdk.Duration.days(30),
   });
 
-  return { userPool, userPoolClient, signIn: sender === undefined ? 'code' : 'email_otp' };
+  return {
+    userPool, userPoolClient, signIn: sender === undefined ? 'code' : 'email_otp', selfSignUp,
+  };
 }

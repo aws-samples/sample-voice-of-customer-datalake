@@ -6,6 +6,7 @@ import * as lambdaDestinations from 'aws-cdk-lib/aws-lambda-destinations';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import { boardSelfSignUpEnabled } from '../utils/board-self-sign-up';
 import { LOG_RETENTION } from '../utils/log-retention';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -131,7 +132,8 @@ export interface VocApiStackProps extends VocStackProps {
 
 /**
  * The runtime config's `board` block: the board pool's ids and how it emails sign-in codes
- * (core-board-auth.ts: `email_otp` with -c emailFrom, else `code`).
+ * (core-board-auth.ts: `email_otp` with -c emailFrom, else `code`), and whether a new person may create their own
+ * board account (`-c boardSelfSignUp`, lib/utils/board-self-sign-up.ts; the same flag the Core stack's pool reads).
  */
 function boardRuntimeConfig(props: VocApiStackProps, withSender: boolean): Record<string, unknown> {
   return {
@@ -139,6 +141,7 @@ function boardRuntimeConfig(props: VocApiStackProps, withSender: boolean): Recor
       userPoolId: props.boardUserPool.userPoolId,
       clientId: props.boardUserPoolClient.userPoolClientId,
       signIn: withSender ? 'email_otp' : 'code',
+      selfSignUp: boardSelfSignUpEnabled(props.boardUserPool),
     },
   };
 }
