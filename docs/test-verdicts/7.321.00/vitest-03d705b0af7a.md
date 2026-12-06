@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)
-digest: e244588e8d0a0a4bd560bdd129c6dabe6eee0829f7e734b6a44566e35b290da6
+digest: 837658fa888d165f2af3a770e7f9749e1f028204561a259155a95a445a4ccdc3
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: d53a7e6e4b7c8f6ae8d7067422b56c480b34231c
+tree: cc35160879bad4b2a50d9ba8cf61feb65ad8fd63
 checks:
   tests_item: true
   real_path: true
@@ -38,9 +38,7 @@ own Figma and GitHub tokens.
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-lambda-iam.test.ts -t '^the settings Lambda can test models and read their quotas > reads and writes a workspace'"'"'s design-tool tokens parameter only, never a plugin'"'"'s, and deletes none \(part 2b\)$'
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at c92ac348a (the author's committed
-tree, nothing unstaged), with vitest; `--reporter=verbose` was added to show the passing line. The author's tree was
-not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -48,44 +46,53 @@ The settings role's SSM grant names every credential under a workspace's path, n
 the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lib/utils/workspace-secrets.ts b/voc-datalake/lib/utils/workspace-secrets.ts
+index aefbdd808..6f2296b67 100644
 --- a/voc-datalake/lib/utils/workspace-secrets.ts
 +++ b/voc-datalake/lib/utils/workspace-secrets.ts
-@@ -1,1 +1,1 @@
+@@ -126,7 +126,7 @@ export const DESIGN_TOOLS_PARAMETER = '_design_tools';
+ export function grantWorkspaceDesignToolsReadWrite(
+   stack: cdk.Stack, role: iam.Role, prefixedBasePath: string, kmsKey: kms.IKey,
+ ): Record<string, string> {
 -  const designTools = credentialsArn(stack, prefixedBasePath, DESIGN_TOOLS_PARAMETER);
 +  const designTools = credentialsArn(stack, prefixedBasePath, '*');
+   role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter', 'ssm:PutParameter'], resources: [designTools] }));
+   role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Decrypt', 'kms:Encrypt'], [designTools]));
+   // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
 ```
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-   → expected '{"Fn::Join":["",["arn:",{"Ref":"AWS::…' to contain '/ws_??????????????????????????/creden…'
+ × lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 106 skipped (107)
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b)
 AssertionError: expected '{"Fn::Join":["",["arn:",{"Ref":"AWS::…' to contain '/ws_??????????????????????????/creden…'
-Expected: "/ws_??????????????????????????/credentials/_design_tools""
-Received: "{"Fn::Join":["",["arn:",{"Ref":"AWS::Partition"},":ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/*"]]}"
-    530|     expect(ssm.map((s) => s.actions)).toStrictEqual([['ssm:GetParamete…
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 8ms
-Test Files  1 passed (1)
-Tests  1 passed | 105 skipped (106)
-```
-
-```
-✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 17ms
-Test Files  1 passed (1)
-Tests  1 passed | 105 skipped (106)
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 106 skipped (107)
 ```
 
 ```
-✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 11ms
-Test Files  1 passed (1)
-Tests  1 passed | 105 skipped (106)
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 106 skipped (107)
+```
+
+```
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > the settings Lambda can test models and read their quotas > reads and writes a workspace's design-tool tokens parameter only, never a plugin's, and deletes none (part 2b) 6ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 106 skipped (107)
 ```
 
 ## Reasons
@@ -101,3 +108,4 @@ Tests  1 passed | 105 skipped (106)
   test's literals; the name is held to the Python code's `DESIGN_TOOLS_NAME` by the file's next test.
 - **stable_3x**: three green runs, each alone. A synth in process: no clock, network or AWS call.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
+- **Re-recorded** by voc-eval3/1: Re-recorded at d53a7e6e4 (7.360.00 added a describe block to this file, which moved the digest; the test itself is unchanged): the verdict's own break, remade with a real hunk header on today's line, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
