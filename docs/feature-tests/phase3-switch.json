@@ -23826,8 +23826,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_dry_run_counts_the_objectives_only_and_writes_nothing",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-3555d1dd18ae.md",
           "rejections": []
         },
@@ -23836,8 +23836,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_each_persons_objectives_are_copied_and_listed_and_nothing_else",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-0c5972786f3c.md",
           "rejections": []
         },
@@ -23846,8 +23846,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-f9e46891f1b8.md",
           "rejections": []
         },
@@ -23856,8 +23856,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_the_listing_row_goes_in_before_the_row_it_lists",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-4dc3caa1aca8.md",
           "rejections": []
         },
@@ -23866,8 +23866,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_listing_row_already_there_is_counted_and_kept",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-636bbfb466f8.md",
           "rejections": []
         },
@@ -23876,8 +23876,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-bd96706cf0fe.md",
           "rejections": []
         },
@@ -23956,8 +23956,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_page_redone_counts_its_listings_already_and_writes_nothing_twice",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval3/1",
-          "accepted_at": "4346cfeeda48c35478e65ac259bfc09d0c5d05ab",
-          "digest": "0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
+          "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
           "verdict": "docs/test-verdicts/7.346.00/pytest-ece9bc7a8149.md",
           "rejections": []
         },
@@ -24045,10 +24045,10 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_persons_objectives_with_no_sub_refuse_the_step_and_nothing_is_written[False]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": null,
-          "accepted_at": null,
+          "accepted_by": "voc-eval3/1",
+          "accepted_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0",
           "digest": "b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a",
-          "verdict": null,
+          "verdict": "docs/test-verdicts/7.346.00/pytest-1b1943c04df1.md",
           "rejections": [],
           "replaced_by": "voc-mp-c/author",
           "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_persons_objectives_with_no_sub_refuse_the_step_and_nothing_is_written[True]"
@@ -24883,8 +24883,8 @@
         "kind": "no-behaviour",
         "reason": "Nothing a test could observe changes: the release adds a test (registered under 7.346.00, whose refusal it proves, as voc-eval3 asked at 03:00) and a usage line of the operator script migrate_copy.py.",
         "proposed_by": "voc-lead/1",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval3/1",
+        "reviewed_at": "884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0"
       }
     }
   ]

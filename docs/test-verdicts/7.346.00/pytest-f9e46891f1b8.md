@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-digest: 0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685
+digest: b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0
+tree: c84fd4a8e0ce9c159a9bdcd1b715ac2c80ef8355
 checks:
   tests_item: true
   real_path: true
@@ -48,22 +48,26 @@ index b023d053c..2a49805d4 100644
 
 ## Red
 
-The three test files run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_a_person_with_preferences_only_is_neither_copied_nor_listed _______
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:79: in test_a_person_with_preferences_only_is_neither_copied_nor_listed
     assert not any('sub-vi' in pk or sk == 'sub-vi' for pk, sk in copies_of(deployment))
 E   assert not True
-E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xe855053d2960>)
-
+E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xe4b30c31ece0>)
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,523+0000","service":"test-shared","workspace_id":"ws_01M95KKB079R9FPEM21GV67ETA"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-========================= 7 failed, 20 passed in 3.42s =========================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -101,9 +92,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.69s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
+
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
 
 A person who saved preferences but no objectives gets neither a copy nor a listing in default. Red when preferences move: their row is copied and listed.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

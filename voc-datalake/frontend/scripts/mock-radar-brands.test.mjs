@@ -12,7 +12,7 @@
 
 import { strict as assert } from 'node:assert'
 import { after, before, describe, it } from 'node:test'
-import { mockCaller, useMockServer, workspaceCaller } from './mock-server-harness.mjs'
+import { enableWorkspacesAndFind, mockCaller, useMockServer, workspaceCaller } from './mock-server-harness.mjs'
 
 const mock = useMockServer()
 const call = mockCaller(mock)
@@ -26,9 +26,7 @@ describe('mock Radar brand list in a workspace: a brand its own sources name sta
   let acme = ''
 
   before(async () => {
-    assert.equal((await call('PUT', '/__mock/workspaces', { enabled: true }))[0], 200)
-    const [, { workspaces }] = await call('GET', '/me/workspaces')
-    acme = workspaces.find((workspace) => workspace.slug === 'acme').id
+    acme = await enableWorkspacesAndFind(call)
     assert.equal((await inWorkspace(acme, 'PUT', '/radar/brands', { brands: [RIVAL] }))[0], 200)
   })
   after(async () => {

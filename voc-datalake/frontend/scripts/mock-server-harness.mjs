@@ -52,3 +52,11 @@ export function mockCaller(server) {
     return [response.status, await response.json()]
   }
 }
+
+/** Turns the mock's workspaces on and returns the id of the one whose slug is `slug` (`call` is a `mockCaller`). */
+export async function enableWorkspacesAndFind(call, slug = 'acme') {
+  const [status] = await call('PUT', '/__mock/workspaces', { enabled: true })
+  if (status !== 200) throw new Error(`the mock refused to turn workspaces on (${status})`)
+  const [, { workspaces }] = await call('GET', '/me/workspaces')
+  return workspaces.find((workspace) => workspace.slug === slug).id
+}

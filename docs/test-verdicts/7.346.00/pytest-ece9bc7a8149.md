@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_page_redone_counts_its_listings_already_and_writes_nothing_twice
-digest: 0331efd6f0c46b4764d130fc24925bd3d1887970a8bb80ecb5da7c44b931f685
+digest: b1fc7d6498db7c9dd75904af8c1da91ddd6a6d69bc5e1bf66f1325da4aaaf39a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 884cb36817ca2b9c88c1f4166c42ad2fdb9ecfd0
+tree: c84fd4a8e0ce9c159a9bdcd1b715ac2c80ef8355
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index d0950a339..99a3cf39b 100644
 
 ## Red
 
-The three test files run on this break; this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_a_page_redone_counts_its_listings_already_and_writes_nothing_twice ____
@@ -58,17 +58,21 @@ E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 2, '...nge
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Differing items:
-E     {'listed_already': 0} != {'listed_already': 2}
 E     {'listed': 2} != {'listed': 0}
+E     {'listed_already': 0} != {'listed_already': 2}
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,522+0000","service":"test-shared","workspace_id":"ws_01M95KKB07BJ3848ECJ4SSCRKS"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_page_redone_counts_its_listings_already_and_writes_nothing_twice
-========================= 3 failed, 24 passed in 3.02s =========================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -80,20 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.58s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
@@ -106,9 +97,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
 
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.65s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
+
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
 
 A page redone after a stop (its puts done, its checkpoint not) counts its listings and copies as already there and writes nothing twice. Red when a taken listing counts as written.
+- **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.

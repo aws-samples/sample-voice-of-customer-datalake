@@ -14,7 +14,7 @@
 
 import { strict as assert } from 'node:assert'
 import { after, before, describe, it } from 'node:test'
-import { mockCaller, useMockServer } from './mock-server-harness.mjs'
+import { enableWorkspacesAndFind, mockCaller, useMockServer } from './mock-server-harness.mjs'
 
 const mock = useMockServer()
 const call = mockCaller(mock)
@@ -50,9 +50,7 @@ describe('the mock assistant\'s plan for the owner\'s request', () => {
   describe('in a workspace that shares the deployment\'s data', () => {
     let acme = ''
     before(async () => {
-      assert.equal((await call('PUT', '/__mock/workspaces', { enabled: true }))[0], 200)
-      const [, { workspaces }] = await call('GET', '/me/workspaces')
-      acme = workspaces.find((workspace) => workspace.slug === 'acme').id
+      acme = await enableWorkspacesAndFind(call)
     })
     after(async () => { await call('PUT', '/__mock/workspaces', { enabled: false }) })
 
