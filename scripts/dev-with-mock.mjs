@@ -6,7 +6,8 @@
  *
  * - If something already listens on the mock port, it is reused rather than started
  *   twice (a second mock would exit with EADDRINUSE).
- * - Ctrl+C stops both; if either exits on its own, the other is stopped too.
+ * - Ctrl+C stops both; if either exits on its own, the other is stopped too, with what it started (on Windows
+ *   through `taskkill /T`, scripts/dev-npm.mjs `treeStop`).
  * - Extra arguments go to Vite: `npm run dev -- --port 5191`.
  * - Under `npm run` it runs npm's own CLI with the running Node and no shell, on every platform, since Node refuses
  *   to spawn npm.cmd without one on Windows (scripts/dev-npm.mjs).
@@ -18,7 +19,7 @@ import { createConnection } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { npmSpawn } from './dev-npm.mjs'
+import { npmSpawn, treeStop } from './dev-npm.mjs'
 
 const FRONTEND_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'voc-datalake', 'frontend')
 const MOCK_PORT = Number(process.env.PORT ?? 3001)
@@ -36,9 +37,19 @@ const children = []
 
 function stopAll(code) {
   for (const child of children) {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+    if (child.exitCode === null && child.signalCode === null) stopTree(child)
   }
   process.exitCode = code
+}
+
+/** The child and what it started: `taskkill /T` on Windows, where `kill()` would leave the grandchild running. */
+function stopTree(child) {
+  const stop = treeStop({ platform: process.platform, pid: child.pid })
+  if (stop === null) {
+    child.kill('SIGTERM')
+    return
+  }
+  spawn(stop.command, stop.args, { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill('SIGTERM'))
 }
 
 function start(label, args) {
