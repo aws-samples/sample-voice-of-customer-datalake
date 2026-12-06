@@ -40,6 +40,8 @@ from shared.ws_repo import WorkspaceScope
 __all__ = ['world']  # the draft mode's world, which this file's cases build on
 
 WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+#: The real prompt sections (the draft mode's world stubs them out): the grounding case reads them.
+REAL_ORG_SECTIONS: Final = H._prototype_org_sections
 A: Final = WorkspaceScope(WS)
 BUILD_JOB: Final = 'job_build_a'
 STAMP: Final = '2026-12-06T09:00:00+00:00'
@@ -325,3 +327,23 @@ def test_a_workspace_build_with_a_named_prfaq_reads_its_own_never_the_deployment
     assert ('A named PR/FAQ' in prompt, 'deployment named PR/FAQ' in prompt) == (True, False)
 
 
+def test_a_workspace_build_is_grounded_in_its_own_company_context_never_the_deployments(build, monkeypatch):
+    """The company context in the build's prompt is A's own, never the deployment's (shared/grounding.py: in a
+    workspace its own company context and no memory; red with the build's grounding read in the deployment)."""
+    from shared import job_knowledge
+    from shared.company_context import COMPANY_CONTEXT_PK, put_company_context
+
+    world, _lookups, model = build
+    world.pins.put_item(Item={'pk': COMPANY_CONTEXT_PK, 'sk': 'config', 'vision': 'Deployment vision.',
+                              'objectives': []})
+    put_company_context(world.pins, {'vision': 'Alderbrook vision.', 'objectives': []}, updated_at=STAMP,
+                        updated_by_username=None, workspace=A)
+    # The generator's conftest answers an empty grounding (no_company_knowledge): the real one here.
+    monkeypatch.setattr(H, 'shared_grounding', job_knowledge.shared_grounding)
+    monkeypatch.setattr(H, '_prototype_org_sections', REAL_ORG_SECTIONS)
+    monkeypatch.setattr(job_knowledge, 'get_aggregates_table', lambda: world.pins)
+    monkeypatch.setattr(job_knowledge.memory_store, 'get_memory_table', lambda: MagicMock(name='memory'))
+    monkeypatch.setattr('shared.grounding.memory_store.retrieve', MagicMock(return_value=[]))
+    _run(world)
+    sent = f"{model.call_args.kwargs.get('system_prompt', '')}\n{model.call_args.kwargs['prompt']}"
+    assert ('Alderbrook vision.' in sent, 'Deployment vision.' in sent) == (True, False)

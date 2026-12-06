@@ -29421,6 +29421,36 @@
           "digest": "3c1b4dbf4f9a845f2000d5503752f76eccddd9ca69eb267cdb9cdfc3df03e1c8",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_replayed_workspace_build_writes_nothing_twice",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aaf775ae456565732fab9be729a6250e5ff4632e4cc0645bc1a0e5700576aafd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspace_build_with_a_named_prfaq_reads_its_own_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aaf775ae456565732fab9be729a6250e5ff4632e4cc0645bc1a0e5700576aafd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspace_build_is_grounded_in_its_own_company_context_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aaf775ae456565732fab9be729a6250e5ff4632e4cc0645bc1a0e5700576aafd",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
