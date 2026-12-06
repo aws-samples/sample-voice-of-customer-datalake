@@ -18,6 +18,20 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.400.00] - 2026-12-06
+
+A wording fix to tenet 6's row (3h-S7 follow-up (e), from train 7's review). No behaviour change.
+
+### Changed
+
+- **TENETS.md tenet 6** said the document generator's role reads and puts prototypes "under the same two patterns".
+  Its `s3:ListBucket` is on the raw bucket itself, with no `s3:prefix` condition, so it may list every key name in the
+  bucket: names, never objects. The row now says so, and why it stays that way: a prefix condition would need a
+  statement of its own, and the role's inline policy is near its quota (api-stack-mcp.test.ts). Two comments in
+  `lib/stacks/api-job-lambdas.ts` say the same: the one beside the grant, which called it "not a bucket-wide grant",
+  and the product sources' one, which said the role has no ListBucket and that a missing key answers 403 (it answers
+  404).
+
 ## [7.399.00] - 2026-12-06
 
 Two follow-ups to 3h-S7's version store (7.352.00), from train 7's review. No production behaviour change: with the

@@ -29213,6 +29213,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.400.00",
+      "aliases": [
+        "7.400.0"
+      ],
+      "title": "A wording fix to tenet 6's row (3h-S7 follow-up (e), from train 7's review).",
+      "source": {
+        "changelog": "7.400.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A TENETS.md row and a CDK comment reworded to match the grant as it is; nothing executable changed, so no test can turn red on it.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
