@@ -17,6 +17,33 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.05.04] - 2026-12-06
+
+Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, and the README says which
+Node.js runs what. The dependency fixes first planned with this release shipped in 7.05.03.
+
+### Changed
+
+- **README → Quick Start and Running the Tests:** Node.js 24.15.0 or later runs everything; Node.js 22.12 or later runs
+  `npm run dev` (the mock with sample data) only, with an `EBADENGINE` warning at install, and the tests, the checks
+  and a deployment still need 24.15.0 or later. On Windows, start the mock with `npm run dev`.
+
+### Fixed
+
+- **`npm run dev` on Windows** failed with `spawn EINVAL`: it started npm with no shell, which Node refuses there since
+  its fix for CVE-2024-27980. Under `npm run` it now starts npm's own command-line script with the running Node and
+  no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line (the
+  backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
+  an argument holding a `cmd.exe` metacharacter or a line end.
+- **The checks on Python 3.14 (`.python-version`)**: the feedback catalogue generated there named a union field's
+  type `Union` (a union's `__name__` since 3.14), not the committed dev mock's `str | None`, so
+  `test_the_dev_mock_serves_the_current_catalogue` failed on a clean tree; `shared/feedback_catalogue.py` now writes
+  `str | None` on every Python, and the mock is unchanged.
+
+### Upgrade notes
+
+- None for a deployment: no stack, route, permission or stored data changes, and no dependency moves.
+
 ## [7.05.03] - 2026-12-06
 
 The open Dependabot updates (#576–#582, but for `aws-cdk-lib`) and every fixable npm audit finding, in one release.
