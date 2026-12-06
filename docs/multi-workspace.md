@@ -1468,6 +1468,15 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   family above (and its grants), and an engineering agent allowed in a workspace. Until it ships the raw-access guard
   counts these modules' accesses, and the engineering routes stay on the not-per-workspace list
   (`lambda/api/test/cross_workspace_pending.py`).
+  **M2's engineering step (Option A, E1, 7.396.00):** `migrate_copy.py engineering` copies voc-engineering's
+  `WS#default#…` rows to `WS#{d}#…`, with default's prefix in the scope's place. Every reference under the old scope
+  names default's id in the copy: a value beginning with `WS#default#` or `ws/default/`, the memory's `REF#` sort
+  keys, and a bus message's `ws` and object keys. Text that doesn't begin with the scope is never rewritten. The copies
+  name default's id in the form the engineering bus accepts once the scope switch (7.395.00) is in. The family
+  `engineering` stays an M1 blocker until default's delete covers voc-engineering and the erasure reaches the copies. The memory erasure's
+  `AUDIT#` rows are kept. Next: the bucket's objects (E2), the voc-agents forms and the agents' runs (E3), and the
+  erasure walking both scopes with the flag (E4). D5 was decided as recommended: M2 deletes nothing, and the old keys
+  go with M3's cleanup. Nobody passes `-c engineeringWorkspace` before E4.
 - **3h, the switch** (no longer blocked by 3g-pin, done in 7.98.00 (an erasure by email reaches a prototype pin's reply
   written before 7.48.00 that names a member by address); 3g-pin2 is not a blocker: a pin a workspace holds is written
   after the switch, so its replies never name a member by address, and the gap is the deployment's older pins (this

@@ -1719,7 +1719,9 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-projects', 'VOICE#vs_1', 'voice_sessions', 'kept'),  # decided by its copied pointer; M3 stamps default
     ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
     ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'blocker'),
-    ('voc-engineering', 'WS#default#RUN#r1', 'engineering_agents', 'blocker'),  # never a workspace's row
+    ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'blocker'),  # never a workspace's row
+    ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
+    ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
 ])
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
@@ -1805,7 +1807,7 @@ def test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2(scr
     placed, forms = script.family_checks(counts, '')
     assert placed.passed
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
-                                 "rows of families with no workspace form or no M2 step yet: engineering_agents (1 rows, "
+                                 "rows of families with no workspace form or no M2 step yet: engineering (1 rows, "
                                  "1 may hold a person's data)")
 
 

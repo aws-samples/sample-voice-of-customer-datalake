@@ -239,8 +239,13 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
     *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
             'RATE#', personal=True),
-    *_forms('voc-engineering', BLOCKER, 'engineering_agents', 'WS#default#', 'CONNECTIONS#default',
-            'CONNECTIONS#default#', 'SETTINGS#engineering', 'AUDIT#', personal=True),
+    # the engineering agents' rows under their literal scope (3g3-c Option A): M2's ``engineering`` step copies them
+    # into default's id (migrate_copy.py); a blocker until default's delete sweeps voc-engineering and an erasure by
+    # email reaches the copies (the agents' memory erasure walks default's id too: 3g3-c's E4, D5)
+    *_forms('voc-engineering', BLOCKER, 'engineering', 'WS#default#', personal=True),
+    # the agents' memory erasure's tombstones and its delete records (engineering/agent_memory/erasure.py): the
+    # deployment's audit, kept, as every table's
+    *_forms('voc-engineering', KEPT, 'audit', 'AUDIT#', personal=True),
 )
 #: The families an M2 step copies, each with the table its step walks (scripts/workspaces/migrate_copy.py
 #: ``COPY_STEPS``): by table, since a family may move in two (``projects``: voc-projects and voc-participants' links),

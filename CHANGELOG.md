@@ -18,6 +18,81 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.396.00] - 2026-12-06
+
+3g3-c Option A, part 2 (E1): M2's `engineering` step copies the engineering agents' rows into default. It is an
+operator's step, and M1 still refuses a deployment that holds those rows, so no deployment can run it yet. It changes
+nothing the app does.
+
+### Added
+
+- **`migrate_copy.py engineering`** walks voc-engineering's `WS#default#…` rows: runs and their tasks, messages,
+  reports and run lists, spend and budgets, learning, knowledge packs, skills and scorecards, and the agents' memory.
+  Each row is copied to `WS#{d}#…` under default's id. The prefix replaces the old scope (`WS#default#RUN#r` to
+  `WS#{d}#RUN#r`) rather than being added in front of it. Like every copy step it is paged, checkpointed, digested and
+  run under the migration lock. A key without the old scope is refused as `scope_missing` (`migration_copy.py`
+  `SOURCE_SCOPES`), so no key is ever prefixed twice. A deployment without the table (no
+  `-c engineeringAgents=true`) answers `table_not_deployed`. It walks nothing and writes no checkpoint, so if a later
+  deploy adds the table, a rerun copies it.
+- **References to the old scope are rewritten in the copy** (`engineering_item`), through maps, lists and sets. A
+  reference here means a value that begins with `WS#default#` or `ws/default/`. Readers keep only the references under
+  their own scope, so after the cut-over a copy that still named `default` would lose them or walk the wrong scope.
+  These are:
+  - a person's memory's `REF#{partition}` rows and their sort key (the erasure walks them);
+  - a task's `result_keys` and `spec.seed_key`;
+  - a checkpoint's `restore_key`;
+  - a bus message's `ws` and object keys (a `MSG#` row's `message`, an `INBOX#` row's `refs`), written back in the
+    bus's own compact form.
+- **Text that doesn't begin with the scope is never rewritten.** A goal, a title, a summary or a memory that quotes
+  `ws/default/` mid-text, such as a repository's own `src/ws/default/…`, keeps its text. A plain value that does
+  begin with it is taken for a reference.
+- **The copies name default's id (`ws_` and 26 characters).** The engineering bus and its key layout accept that form
+  once the scope switch is in (7.395.00, `bus/schema.py` `WS`).
+- **A message's `EVT#` marker keeps the source body's digest.** An event from before the cut-over names `default`
+  and is appended under `WS#default#`, beside its own marker. The copy's marker is compared only in one case: a
+  change-derived event id (`bus/publish.py` `change_event_id`: the board's, the coach's) whose publish is retried
+  across the cut-over. That retry is told `reused` and dropped, and its rows have already been copied. M3's
+  quiescence, with no run in flight at the cut-over, closes that window.
+- `migrated_from` keeps the source's keys as they are. M2 deletes nothing.
+
+### Changed
+
+- **M1's family placement (`migration_families.py`):**
+  - voc-engineering's `WS#default#…` rows are now their own `engineering` family. It stays a blocker until two things
+    land: default's delete covers voc-engineering (the families-both-ways rule, the 3g3-c sweeps slice), and an
+    erasure by email reaches the copies (E4).
+  - The memory erasure's `AUDIT#` rows (its tombstones and delete records) are the deployment's audit, kept as every
+    table's are.
+  - The voc-engineering forms `CONNECTIONS#default…` and `SETTINGS#engineering` are gone: those rows live in voc-agents,
+    where they stay the `engineering_agents` blocker.
+
+### Not in it, next
+
+- **E2:** voc-eng-workspace's `ws/default/…` objects. Their manifests and seed records name keys too.
+- **E3:** voc-agents' engineering forms (`ISSUE_RUN#`, `ISSUE_TRIAGE#`, `CONNECTIONS#`) and the agents' runs.
+- **E4:** with `-c engineeringWorkspace`, the erasure walks both scopes. This was decided (D5) as recommended:
+  M2 deletes nothing, and the old keys go with M3's cleanup.
+- **Nobody passes the flag before E4 lands.**
+- The raw bucket's `engineering/cache` is a rebuildable checkout cache with a 30-day expiry, so it is left behind. It
+  holds committers' names and addresses, so M3's cleanup should not wait on that expiry.
+
+### Tests
+
+- test_migrate_copy_engineering.py, new (19 cases) against moto:
+  - the dry run;
+  - the keys in the scope's place;
+  - every reference rewritten, the bus JSON in its own form;
+  - free text kept;
+  - the `EVT#` marker kept;
+  - the audit and another workspace's rows left alone;
+  - a redone walk;
+  - `table_not_deployed` with no checkpoint, both ways, while a required table missing is still an error;
+  - `scope_missing`;
+  - only a leading scope rewritten, through every container;
+  - the bus JSON's six shapes, one rewritten from unsorted, non-ASCII input into the bus's own form.
+- test_migrate_default_script.py: the voc-engineering forms' families and M1's message name `engineering`, with the
+  two `AUDIT#` forms kept.
+
 ## [7.395.00] - 2026-12-06
 
 The engineering agents per workspace, 3g3-c Option A, part 1: the scope switch. At the cut-over the engineering
