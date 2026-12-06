@@ -6,7 +6,8 @@ the deployment and for every active workspace, the last ``HISTORY_MONTHS`` month
 (``ADOPTION#ROLLUP`` / ``WS#{ws}#ADOPTION#ROLLUP``, sort key ``latest``: shared/adoption.py ``rollup_key``), so a rebuild
 is idempotent and the route reads it with one GetItem.
 
-It never Scans, and every read is a projected Query (lib/stacks/adoption-rollup-worker.ts holds its IAM to them):
+It never Scans, and every read but the migration's freeze row's GetItem (its keys, 3h-M3s-6) is a projected Query
+(lib/stacks/adoption-rollup-worker.ts holds its IAM to them):
 
 * voc-workspaces: the listing partition ``WORKSPACES`` (``workspace_id`` and ``status``), for the active workspaces;
 * voc-projects: each scope's registry of its project ids (``PROJECT_IDS``, ``WS#{ws}#PROJECT_IDS``: shared/project_walk.py
@@ -52,7 +53,8 @@ from shared.exceptions import ConfigurationError
 from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.ingest_tables import table_view
 from shared.invocation_cost import instrumented_handler
-from shared.logging import logger
+from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.platform_workspaces import LISTING_PK
 from shared.project_keys import project_pk
 from shared.project_walk import StuckQuery, query_page, registry_page
@@ -230,12 +232,29 @@ def _error_code(error: Exception) -> str:
 
 def handle_event(event: dict, rollup: Rollup) -> dict[str, Any]:
     """Roll up every scope (``event`` takes no option but ``mode``); raises ``RollupIncomplete`` at the end when a
-    scope was not written."""
+    scope was not written.
+
+    While the migration's freeze is set (shared/migration_freeze.py, M3's cut-over: docs/multi-workspace.md "The
+    scheduled jobs") the deployment's scope is left (``AdoptionRollupDeploymentFrozen``; its last figures stay) and
+    only the workspaces' are rolled up. A freeze that cannot be read leaves it too and counts as that scope's
+    failure (``RollupIncomplete`` at the end), never read as not frozen."""
     logger.info('Adoption rollup started', extra={'mode': str(event.get('mode', 'manual'))[:20]})
     clock = _Clock(rollup)
-    scopes: list[WorkspaceScope | None] = [None, *_active_workspaces(rollup.workspaces)]
-    agent_starts = _agent_run_starts(rollup.agents)
     failed: dict[str, str] = {}
+    try:
+        left = deployment_frozen(rollup.workspaces)
+    except (ClientError, BotoCoreError) as error:  # the deployment's scope fails; the workspaces' still run
+        logger.exception("The migration's freeze could not be read; the deployment's adoption figures are left")
+        failed['deployment'] = _error_code(error)
+        left = True
+    else:
+        if left:
+            logger.info("The deployment's adoption figures are left: the migration's freeze is set")
+            metrics.add_metric(name='AdoptionRollupDeploymentFrozen', unit='Count', value=1)
+    workspaces: list[WorkspaceScope | None] = [*_active_workspaces(rollup.workspaces)]
+    scopes = workspaces if left else [None, *workspaces]
+    # The autonomous agents are the deployment's: their runs are read only for its scope.
+    agent_starts = [] if left else _agent_run_starts(rollup.agents)
     written = partial = kept = 0
     for scope in scopes:
         name = 'deployment' if scope is None else scope.ws

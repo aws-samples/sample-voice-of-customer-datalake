@@ -313,10 +313,14 @@ def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pag
 #: - the brief dispatch's (lambda/briefing/handler.py ``run_dispatch``, 3h-M3s-4): lib/stacks/briefing-worker.ts's
 #:   `DispatchSchedule` inside processing-stack-consolidated.ts's `BriefingWorker`;
 #: - the agents' heartbeat's (lambda/agents/heartbeat/handler.py ``run_heartbeat``, 3h-M3s-5):
-#:   lib/stacks/agent-runtime.ts's `AgentHeartbeatSchedule` inside processing-stack-consolidated.ts's `AgentRuntime`.
+#:   lib/stacks/agent-runtime.ts's `AgentHeartbeatSchedule` inside processing-stack-consolidated.ts's `AgentRuntime`;
+#: - the cost and adoption rollups' (lambda/jobs/cost_rollup/handler.py and adoption_rollup/handler.py
+#:   ``handle_event``, 3h-M3s-6): lib/utils/worker-lambda.ts's `${fnId}Schedule` inside daily-rollups.ts's
+#:   `CostRollupWorker` and `AdoptionRollupWorker`.
 SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset({
     'RadarScanWorkerRadarScanSchedule', 'MemoryWorkersMemoryScannerSchedule', 'MemoryWorkersMemoryRetentionSchedule',
-    'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule',
+    'BriefingWorkerDispatchSchedule', 'AgentRuntimeAgentHeartbeatSchedule', 'CostRollupWorkerCostRollupSchedule',
+    'AdoptionRollupWorkerAdoptionRollupSchedule',
 })
 #: The plugins' folders: each plugin's ingestion tick skips the deployment's branch while frozen
 #: (plugins/_shared/base_ingestor.py ``run_in_workspace``, 3h-M3s-1).

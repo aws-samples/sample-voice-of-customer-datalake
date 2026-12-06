@@ -103,10 +103,13 @@ time (7.71.01; the last minute 7.71.02 kept for the workspace scopes is gone aga
 counts until they hold projects, so it protected nothing). A scope cut short is written with `complete: false` only where no complete item is stored; otherwise
 the last complete figures stay, and the page shows their `as_of`.
 
-**It never Scans**, reads no feedback and calls no model. Every read is a Query (`lib/stacks/adoption-rollup-worker.ts`
+**It never Scans**, reads no feedback and calls no model. Every read but one GetItem (the migration's freeze row,
+below) is a Query (`lib/stacks/adoption-rollup-worker.ts`
 holds the role to them, and `adoption-rollup-worker.test.ts` pins every statement and what is refused):
 
-- voc-workspaces: the listing partition `WORKSPACES` (an id and a status), for the active workspaces;
+- voc-workspaces: the listing partition `WORKSPACES` (an id and a status), for the active workspaces; and its one
+  GetItem, the migration's freeze row (its keys): while it is set the deployment's figures are left
+  ([the scheduled jobs](multi-workspace.md#quiescence));
 - voc-projects: each scope's registry of project ids (`PROJECT_IDS`, `WS#{ws}#PROJECT_IDS`), then each live project's
   partition, of these attributes only (`dynamodb:Attributes`, `dynamodb:Select` `SPECIFIC_ATTRIBUTES`): keys, type,
   id, dates, how an artifact was made (`origin`, `edit_kind`, `imported_from`, `copied_from`), `synthetic`, a

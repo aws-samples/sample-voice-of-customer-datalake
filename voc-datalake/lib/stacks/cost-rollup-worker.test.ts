@@ -5,7 +5,7 @@
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
+import { MIGRATION_FREEZE_READ_CONDITION, WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { itemAt } from '../test-support/guards';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import {
@@ -54,7 +54,8 @@ describe('the voc-cost-rollup job', () => {
 
   it('ticks at 02:15 UTC in scheduled mode', () => {
     const schedules = Object.keys(template.findResources('AWS::Events::Rule'))
-      .filter((id) => id.startsWith('CostRollupWorkerCostRollupSchedule'))
+      // The exact logical id and its suffix: M1 names it as skipping (migration_quiet.py SCHEDULE_SKIPS, LOCKSTEP).
+      .filter((id) => /^CostRollupWorkerCostRollupSchedule[0-9A-F]{8}$/.test(id))
       .map((id) => ScheduleSchema.parse(template.toJSON().Resources[id]));
     expect(schedules).toStrictEqual([{ expression: 'cron(15 2 * * ? *)', input: JSON.stringify({ mode: 'scheduled' }) }]);
   });
@@ -83,6 +84,8 @@ describe('the voc-cost-rollup job', () => {
       { actions: ['dynamodb:PutItem'], condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': COST_PARTITIONS } },
         table: 'Aggregates' },
       { actions: ['dynamodb:GetItem'], condition: WORKSPACE_STATUS_READ_CONDITION, table: 'Workspaces' },
+      // The migration's freeze row (3h-M3s-6): its keys only.
+      { actions: ['dynamodb:GetItem'], condition: MIGRATION_FREEZE_READ_CONDITION, table: 'Workspaces' },
     ]);
   });
 

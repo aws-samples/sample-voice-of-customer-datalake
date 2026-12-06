@@ -90,7 +90,7 @@ class World:
             clock[0] += seconds
 
         base = Rollup(logs=logs, aggregates=self.aggregates, is_active=lambda scope: scope.ws in self.active,
-                      now=lambda: NOW, monotonic=lambda: clock[0], sleep=sleep)
+                      now=lambda: NOW, frozen=lambda: False, monotonic=lambda: clock[0], sleep=sleep)
         return replace(base, **overrides)
 
     def rows(self, pk: str) -> list[dict[str, Any]]:

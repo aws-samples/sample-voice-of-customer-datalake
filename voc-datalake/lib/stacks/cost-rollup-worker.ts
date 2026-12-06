@@ -30,7 +30,7 @@ import { readsCustomModelRegistry } from '../utils/custom-models';
 import { logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { createDailyJob } from '../utils/worker-lambda';
-import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
 
 const COST_ROLLUP_FUNCTION_BASE_NAME = 'voc-cost-rollup';
@@ -76,6 +76,8 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
     grant: (role, worker) => {
       grantUsageSearch(cdk.Stack.of(worker), role, props.lambdaLogGroupPattern);
       grantWorkspaceStatusRead(role, props.workspacesTable);
+      // The deployment's rows are left while the migration's freeze is set (handler.py `handle_event`).
+      grantMigrationFreezeRead(role, props.workspacesTable);
     },
     environment: {
       AGGREGATES_TABLE: props.aggregatesTable.tableName,

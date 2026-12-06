@@ -46,7 +46,8 @@ from shared import usage_meter
 from shared.aws import get_dynamodb_resource
 from shared.exceptions import ConfigurationError
 from shared.invocation_cost import instrumented_handler
-from shared.logging import logger
+from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.model_prices import PRICE_LIST, PriceList, estimated_usd, is_estimate
 from shared.platform_costs import (
     COST_ROW_SCHEMA,
@@ -116,12 +117,15 @@ class RollupIncomplete(RuntimeError):
 @dataclass(frozen=True)
 class Rollup:
     """What a run reaches, injected: the Logs client, voc-aggregates (a boto3 Table), the workspaces' status check,
-    the clock (UTC), and the polling's own clock and sleep."""
+    the clock (UTC), the migration's freeze read, and the polling's own clock and sleep."""
 
     logs: Any
     aggregates: Any
     is_active: Callable[[WorkspaceScope], bool]
     now: Callable[[], datetime]
+    #: Whether the migration's freeze is set (shared/migration_freeze.py ``deployment_frozen``); a read that fails
+    #: raises.
+    frozen: Callable[[], bool]
     monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], None] = time.sleep
     price_list: PriceList = PRICE_LIST
@@ -285,8 +289,10 @@ def _workspace_scope(attribution: str) -> WorkspaceScope | None:
         return None
 
 
-def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date) -> dict[str, int]:
-    """Read ``day`` (``query_day``), then write its rows; what was written, counted."""
+def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date, *, deployment_left: bool = False) -> dict[str, int]:
+    """Read ``day`` (``query_day``), then write its rows; what was written, counted. ``deployment_left`` (the
+    migration's freeze): ``DEPLOYMENT#COST`` (with its ``deleted_workspaces``) is not written; the workspaces' and
+    ``UNATTRIBUTED#COST`` (the calls no handler named, no branch of the deployment's) are."""
     try:
         by_attribution = usage_by_attribution(query_day(rollup, groups, day))
     except ValueError as error:
@@ -313,7 +319,7 @@ def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date) -> dict[str,
     for scope, usage in workspaces:
         ws_table(scope, rollup.aggregates).put_item(
             _item(cost_partition(scope), scope.ws, day, priced(usage, rollup.price_list), rollup, rolled_up_at))
-    if deployment or deleted:
+    if (deployment or deleted) and not deployment_left:
         part = priced(deployment, rollup.price_list)
         if deleted:
             gone = priced(deleted, rollup.price_list)
@@ -324,18 +330,35 @@ def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date) -> dict[str,
         rollup.aggregates.put_item(Item=_item(UNATTRIBUTED_COST_PARTITION, UNATTRIBUTED, day,
                                               priced(unattributed, rollup.price_list), rollup, rolled_up_at))
     return {'workspaces': len(workspaces), 'deleted_workspaces': deleted_count,
-            'deployment': int(bool(deployment or deleted)), 'unattributed': int(bool(unattributed))}
+            'deployment': int(bool(deployment or deleted) and not deployment_left),
+            'unattributed': int(bool(unattributed))}
 
 
 def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
     """Roll up each day of the run; RollupIncomplete (after the others are written) when a day could not be. A day
-    whose read or write AWS refused is recorded with the error's code only; the outcome line is always logged."""
+    whose read or write AWS refused is recorded with the error's code only; the outcome line is always logged.
+
+    While the migration's freeze is set (M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the
+    deployment's row is left (``CostRollupDeploymentFrozen``); the workspaces' and the unattributed are written.
+    A day left is written by a later run only while it is still one of that run's two days back (a freeze over
+    one run leaves its second day back to a backfill), and a backfill (``days``) reaches only ``MAX_DAYS_BACK``
+    (the log groups' retention): so M3 backfills the freeze's days once it lifts (a follow-up named in the
+    CHANGELOG), else a day is the deployment's cost uncounted for good. A
+    freeze that cannot be read leaves them too, then fails the run (RollupIncomplete), never read as not frozen."""
     days = days_to_roll_up(event, rollup.now().date())
+    try:
+        left, unread = rollup.frozen(), None
+    except (ClientError, BotoCoreError) as error:  # raised below, once the workspaces' rows are written
+        left, unread = True, error
+    if left and unread is None:
+        logger.info("The deployment's cost rows are left: the migration's freeze is set")
+        metrics.add_metric(name='CostRollupDeploymentFrozen', unit='Count', value=1)
     written: dict[str, dict[str, int]] = {}
     failed: dict[str, str] = {}
     # (per day, the listed groups created after its end: left out of its queries, ``groups_of_day``)
     left_out: dict[str, int] = {}
-    outcome: dict[str, Any] = {'log_groups': None, 'written': written, 'failed': failed, 'groups_left_out': left_out}
+    outcome: dict[str, Any] = {'log_groups': None, 'written': written, 'failed': failed, 'groups_left_out': left_out,
+                               'deployment_left': left}
     try:
         groups = lambda_log_groups(rollup.logs)
         outcome['log_groups'] = len(groups)
@@ -343,11 +366,13 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
             if skipped := len(groups) - len(groups_of_day(groups, (_epoch(day) + SECONDS_PER_DAY) * 1000)):
                 left_out[day.isoformat()] = skipped
             try:
-                written[day.isoformat()] = roll_up_day(rollup, groups, day)
+                written[day.isoformat()] = roll_up_day(rollup, groups, day, deployment_left=left)
             except IncompleteDay as error:
                 failed[day.isoformat()] = str(error)
             except (ClientError, BotoCoreError) as error:
                 failed[day.isoformat()] = f'AWS refused a call ({aws_error_code(error)})'
+        if unread is not None:
+            failed['freeze'] = f"the migration's freeze could not be read ({aws_error_code(unread)})"
     finally:
         logger.info('cost_rollup', extra=outcome)
     if failed:
@@ -365,9 +390,11 @@ def _rollup(remaining: Callable[[], float]) -> Rollup:
     resource = get_dynamodb_resource()
     # The deployment's and the unattributed rows are no workspace's (shared/platform_costs.py); a workspace's go
     # through ws_table. voc-workspaces: a workspace's META status only (the control plane).
+    # voc-workspaces also holds the migration's freeze row (its keys only).
+    workspaces = resource.Table(WORKSPACES_TABLE)
     return Rollup(logs=_logs_client(), aggregates=resource.Table(AGGREGATES_TABLE),
-                  is_active=WorkspaceStatusCheck(resource.Table(WORKSPACES_TABLE)), now=lambda: datetime.now(UTC),
-                  remaining=remaining)
+                  is_active=WorkspaceStatusCheck(workspaces), now=lambda: datetime.now(UTC),
+                  frozen=lambda: deployment_frozen(workspaces), remaining=remaining)
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

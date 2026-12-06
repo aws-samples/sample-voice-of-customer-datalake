@@ -18,6 +18,41 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.380.00] - 2026-12-06
+
+The cost and adoption rollups leave the deployment's rows while the migration's freeze is set (3h-M3s-6, "The
+scheduled jobs" in [quiescence](docs/multi-workspace.md#quiescence)); each workspace's are still written. With this
+slice every schedule of that table that has a skip has one: the retention window (deferred, not skipped), the trial
+expiry (unchanged) and the engineering supervisor (3g3-c) still refuse in M1 until M3 settles how it counts a schedule
+that needs no skip. Nothing writes the freeze row until M3 is built, so nothing skips yet. **One behaviour change:**
+each daily run now reads that one row of voc-workspaces once, and a read that fails fails the run (after the
+workspaces' rows are written), where before neither rollup read it.
+
+### Changed
+
+- **The cost rollup** (lambda/jobs/cost_rollup/handler.py `handle_event`, `roll_up_day`'s `deployment_left`, the
+  `Rollup`'s new `frozen`): while the freeze is set each day writes the workspaces' `WS#{ws}#COST` rows and
+  `UNATTRIBUTED#COST` (the calls no handler named, no branch of the deployment's), never `DEPLOYMENT#COST` (with
+  its `deleted_workspaces`; `CostRollupDeploymentFrozen`, the outcome line's `deployment_left`). A later run
+  writes a left day only while it is still one of its two days back (a freeze over one run leaves its second day
+  back to a backfill), and a backfill (`days`) reaches only 29 days (the log groups' retention): **a follow-up for
+  M3**, which should backfill the freeze's days once it lifts, else a day left is the deployment's cost uncounted
+  for good. An unread freeze leaves them
+  too, writes the workspaces', then raises `RollupIncomplete` (`failed['freeze']`). The freeze is read once a run,
+  from the voc-workspaces table the status check already reads.
+- **The adoption rollup** (lambda/jobs/adoption_rollup/handler.py `handle_event`): while the freeze is set the
+  deployment's scope is left (its last figures stay, `AdoptionRollupDeploymentFrozen`) and its agents' runs are not
+  read; each active workspace is rolled up. An unread freeze leaves it too, rolls up the workspaces, then raises
+  `RollupIncomplete` with the deployment's scope failed.
+- **Both roles read the freeze row** (lib/stacks/cost-rollup-worker.ts, adoption-rollup-worker.ts:
+  `grantMigrationFreezeRead`, GetItem on `MIGRATION#freeze`, `pk` and `sk`, a projection required), pinned by each
+  worker's CDK test; adoption-rollup-worker.test.ts's "never gets" rule now allows that GetItem alone, and
+  test_adoption_rollup_job.py's call-surface test lets voc-workspaces answer a GetItem of the freeze key only.
+- **M1's schedules check counts both schedules as skipping** (scripts/workspaces/migration_quiet.py `SCHEDULE_SKIPS`:
+  `CostRollupWorkerCostRollupSchedule`, `AdoptionRollupWorkerAdoptionRollupSchedule`), held to the construct ids
+  (lambda/shared/test/test_migration_schedule_skips.py) and to the synth's exact ids (the two worker CDK tests).
+- docs/leadership-view.md and docs/multi-workspace.md's cost backfill paragraph name the freeze read and its gap.
+
 ## [7.379.00] - 2026-12-06
 
 The agents' heartbeat wakes no agent while the migration's freeze is set (3h-M3s-5, "The scheduled jobs" in
