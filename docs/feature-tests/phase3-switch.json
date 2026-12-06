@@ -29236,6 +29236,43 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.401.00",
+      "aliases": [
+        "7.401.0"
+      ],
+      "title": "Two follow-ups to 3h-S7, from train 7's review.",
+      "source": {
+        "changelog": "7.401.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_handler.py::test_a_run_resumed_past_the_entities_says_its_pins_are_not_in_it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2f1a45382205b92fd7403f7fbce33772087a471d680a67d6ab6450269a1d6380",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_an_apply_already_landed_in_another_scope_under_the_same_allocation_is_not_this_scopes",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "77728189bd07c42dece8cdf9d3e774fc8979370348c062a0bda93e1deccc95da",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

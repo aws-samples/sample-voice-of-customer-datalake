@@ -253,6 +253,11 @@ PINS_NOTE: Final = (
 PRODUCT_DOCUMENTS_NOTE: Final = (
     "A product document's record (PRODUCT_DOC#) is in projects_documents; its upload and its extracted text are "
     'objects under projects/<project id>/product_docs/ (raw/ and extracted/), in objects.')
+#: The manifest's pins note for an export resumed past the entities from a checkpoint that cannot say whether it
+#: wrote them (3h-S7): true either way, as the export cannot tell the two apart.
+PINS_NOT_RUN: Final = ("prototype_pins is empty here: either the workspace had no prototype pins when this export "
+                       'wrote them, or the export was started by a release before 7.353.00 and had already passed the '
+                       'point where the pins are written when it resumed. Export again to be sure of the pins.')
 #: The manifest's projects note for an export started before 7.39.00 and resumed past the project entities.
 PROJECTS_NOT_RUN: Final = ('Not in this export: it was started by an earlier release and had already passed the point '
                            'where the project entities are written when it resumed, so they are empty here. Export '
@@ -512,7 +517,8 @@ def _projects_section(counts: Mapping[str, int], *, exported: bool) -> dict[str,
 def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, Any], created_at: str,
              completed_at: str, files: Mapping[str, list[str]], counts: Mapping[str, int],
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
-             conversations: int | None, memory_exported: bool = True, projects_exported: bool = True) -> bytes:
+             conversations: int | None, memory_exported: bool = True, projects_exported: bool = True,
+             pins_exported: bool = True) -> bytes:
     """``manifest.json``: every entity with its files and count, the counts check against the workspace's
     ``daily_total`` counters, what is not per workspace yet, not exported or excluded, the workspace's objects
     (``objects``: jobs/workspace_export/objects.py ``manifest_section``), and the memory left out (``memory_left_out``:
@@ -522,13 +528,17 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
     ``conversations``: how many people have any (jobs/workspace_export/conversations.py), None for a run resumed
     from an earlier release's checkpoint past their count (the section then says they were not counted).
     ``projects_exported`` False (a run resumed from a checkpoint of an earlier release past the project entities)
-    lists ``projects`` as not exported; the ``projects`` section counts the projects (``_projects_section``)."""
+    lists ``projects`` as not exported; the ``projects`` section counts the projects (``_projects_section``).
+    ``pins_exported`` False (the same, past the entities: the pins are the last) lists ``prototype_pins`` as not
+    exported, and its section says so."""
     feedback = int(counts.get('feedback', 0))
     not_exported = dict(NOT_EXPORTED)
     if not memory_exported:
         not_exported['memory'] = MEMORY_NOT_RUN
     if not projects_exported:
         not_exported['projects'] = PROJECTS_NOT_RUN
+    if not pins_exported:
+        not_exported['prototype_pins'] = PINS_NOT_RUN
     document = {
         'format': 'voc-workspace-export',
         'version': 1,
@@ -551,7 +561,7 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'conversations': _conversations_section(conversations),
         'projects': _projects_section(counts, exported=projects_exported),
         'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0))},
-        'prototype_pins': {'note': PINS_NOTE},
+        'prototype_pins': {'note': PINS_NOTE if pins_exported else PINS_NOT_RUN},
         'not_per_workspace': {name: {'status': 'not_per_workspace', 'phase': 3, 'count': 0}
                               for name in NOT_PER_WORKSPACE},
         'not_exported': not_exported,

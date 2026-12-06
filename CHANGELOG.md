@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.401.00] - 2026-12-06
+
+Two follow-ups to 3h-S7, from train 7's review. No production behaviour change: no draft is applied in a workspace
+with the seam's `RESOLVE` off, and the export's manifest changes only for a run resumed past its entities from a
+checkpoint that cannot say whether it wrote the pins.
+
+### Fixed
+
+- **An export resumed past its entities no longer reads as having found no pins** (`jobs/workspace_export`). An
+  export started before 7.353.00 and already past the entities when it resumed never writes `prototype_pins`, and its
+  manifest gave their usual note with a count of 0, as if the workspace had none. Now `RunState.pins_exported` is
+  carried on every hand-over. For a checkpoint without the flag it is derived: true at any entity (the pins are the
+  last); true past the entities when the carried counts name `prototype_pins` (7.353.00 to 7.400.00 wrote
+  them flagless); false otherwise. Then the manifest's `prototype_pins` note is `PINS_NOT_RUN` and `not_exported`
+  lists it. That note is true either way, since such a run either passed the pins or found none, and it cannot tell
+  which. This is the projects' pattern (7.39.00), with one signal and no extra `exported` key.
+
+### Tests
+
+- jobs/workspace_export/test/test_handler.py:
+  - a checkpoint past the entities says the pins are not in it;
+  - one still at an entity before them writes them and says so;
+  - a checkpoint of a release that wrote the pins flagless (its counts naming them) keeps their usual note. This was
+    the review's case; red without the counts evidence.
+  - the flag survives a hand-over.
+  - The first three are red on 7.400.00.
+- api/test/test_prototype_drafts_workspace.py:
+  - a replayed Apply in A answers the same version and writes nothing twice: no version 3, the reply once;
+  - the deployment's project of A's id holding a version under the same allocation (`apply:job_d`) is not A's: A's
+    Apply still writes A's own version 2. Red with Apply's allocation read in the deployment's scope.
+  - The replay case holds through either of Apply's two replay guards: the read first, and the conflict's re-read.
+
 ## [7.400.00] - 2026-12-06
 
 A wording fix to tenet 6's row (3h-S7 follow-up (e), from train 7's review). No behaviour change.
