@@ -25,9 +25,11 @@ The open Dependabot updates (#576–#582, but for `aws-cdk-lib`) and every fixab
 
 - npm, all six lockfiles (the Dependabot group of #576 plus `npm update` within each declared range, held to
   releases at least a week old like Dependabot's cooldown): the `aws-cdk` CLI 2.1147.0 → 2.1149.0 (still exact),
-  `cdk-nag` 3.1.0, ESLint 10.15, typescript-eslint 8.73, Vitest 5.1.1,
-  knip 6.48, Vite 8.4.0, TanStack Query 5.108, React Router 7.18.7, Recharts 3.11, Zustand 5.1, Tailwind CSS 4.3.5,
-  lucide-react 1.83, i18next 26.7.2, `@ag-ui/core` 1.0.5, and the assistant stream's AWS SDK clients 3.1179.
+  `cdk-nag` 3.1.0, ESLint 10.15 (10.16 in the stream Lambda), typescript-eslint 8.73, Vitest 5.1.1, knip 6.48,
+  Vite 8.4.0, TanStack Query 5.108, React Router 7.18.7, Recharts 3.11, Zustand 5.1, Tailwind CSS 4.3.5,
+  lucide-react 1.83, i18next 26.7.2, `@ag-ui/core` 1.0.5, and the assistant stream's AWS SDK clients 3.1179
+  (`@aws-sdk/client-lambda` stays pinned exactly at 3.1175.0). Versions named here are the ones the lockfiles
+  install; `package.json` keeps its declared floors.
 - `aws-cdk-lib` stays at 2.275.0 (#576 proposed 2.278.0): from 2.276 on, CDK knows the Python 3.15 and Node.js 26
   Lambda runtimes, so cdk-nag's `AwsSolutions-L1` (latest runtime) fails every function still on Python 3.14 /
   Node.js 24. The library moves with the runtime upgrade, in its own release.
