@@ -28848,6 +28848,74 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.392.00",
+      "aliases": [
+        "7.392.0"
+      ],
+      "title": "S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes names the run's workspace as its X-Workspace-Id whenever its claims carry one, so…",
+      "source": {
+        "changelog": "7.392.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_principal_mutation.py::TestEveryCallNamesTheRunsWorkspace::test_claims_naming_a_workspace_send_it_as_the_header[projects]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c822f50c219ee3faa7a5570b10798832eba3eed5191922d46a0ec3007584a2e0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_principal_mutation.py::TestEveryCallNamesTheRunsWorkspace::test_the_claims_agent_claims_builds_for_a_run_in_a_workspace_send_it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c822f50c219ee3faa7a5570b10798832eba3eed5191922d46a0ec3007584a2e0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_principal_mutation.py::TestEveryCallNamesTheRunsWorkspace::test_a_claim_that_is_no_workspace_id_refuses_the_call_with_nothing_sent[empty]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c822f50c219ee3faa7a5570b10798832eba3eed5191922d46a0ec3007584a2e0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_refuses_naming_the_first_piece_missing[agent-call-names-no-workspace]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f5fd03d4453557c99707a570fd0ee01326288446035252737fb046370c51c30",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f5fd03d4453557c99707a570fd0ee01326288446035252737fb046370c51c30",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

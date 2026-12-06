@@ -1,45 +1,200 @@
 {
   "entries": [
-    {"key": "VocProcessingStack/CostRollupWorkerCostRollup*::SYSTEM_*", "kind": "read-never-set", "reason": "The cost rollup imports shared/system_logs.py and system_log_sources.py for their query, poll and group listing, but builds its LogSources from SYSTEM_LOG_GROUP_PATTERN alone (lambda/jobs/cost_rollup/handler.py lambda_log_groups); LogSources.from_env, which reads the extra, workflow and API groups, is the logs API's and never runs there."},
-    {"key": "VocProcessingStack/Engineering*::APP_VERSION", "kind": "read-never-set", "reason": "The engineering board's and runtime's functions import engineering/agent_memory/store.py (the board's memory op, 7.50.00), which takes AUDIT_PK from shared/delete_audit.py, which takes SYSTEM_ACTOR from shared/silver_provenance.py, whose PIPELINE_VERSION reads APP_VERSION at import. They write no Silver record, so the unset version is never stamped anywhere."},
-    {"key": "VocIngestionStack/DesignCapture*::BROWSER_*", "kind": "read-never-set", "reason": "voc-design-capture reuses plugins/web_reviews/ingestor/agentcore_browser.py and runs, on purpose, on the AWS-managed aws.browser.v1 with no browser profile: the unset BROWSER_IDENTIFIER and BROWSER_PROFILE_IDENTIFIER are those defaults. Only the web_reviews ingestor is given them (lib/stacks/ingestion-browser.ts, docs/web-reviews.md)."},
-    {"key": "kind:dead-fallback-empty", "reason": "The '' default is how this repo spells 'unset' (callers test it for falsiness): the import-under-test / lazy-getter pattern, so a test can import a handler with no env. It adds no second value that can drift from the CDK. Remove this entry to list every site."},
-    {"key": "*::APP_VERSION", "kind": "set-never-read", "reason": "Read from outside the functions, never by their code, with the operator's own credentials: since 7.133.00 lib/utils/app-version-env.ts sets it on every function that names voc-aggregates, and the retention windows' upgrade step (voc-datalake/scripts/retention/move_windows.py not_live) strips the profiles' windows only once every such function runs 7.133.0 or later; the review registries' backfill (voc-datalake/scripts/projects/backfill_review_registries.py link_writers, 7.48.00) reads it from the projects API's and its assist twin's configuration the same way."},
-    {"key": "*::AVATARS_ENABLED", "kind": "set-never-read", "reason": "lib/utils/inference-scope.ts applies the EU env (AVATARS_ENABLED=false) to EVERY Lambda on purpose, so a function added later cannot miss it; only the avatar code reads it."},
-    {"key": "*::BEDROCK_INFERENCE_SCOPE", "kind": "set-never-read", "reason": "lib/utils/inference-scope.ts applies BEDROCK_INFERENCE_SCOPE=eu to EVERY Lambda on purpose (docs/eu-deployment.md); only Bedrock callers read it."},
-    {"key": "VocApiStack/WorkspacesApi*::CUSTOM_MODELS", "kind": "read-never-set", "reason": "The platform cost page (shared/platform_costs.py) imports shared/model_prices.py for PRICE_LIST's date and source only; the rows' prices were computed by the cost rollup, which is given the -c customModels registry (lib/utils/custom-models.ts readsCustomModelRegistry). Its '' default (no custom model) prices nothing here."},
-    {"key": "VocProcessingStack/EngineeringRuntime*::CUSTOM_MODELS", "kind": "read-never-set", "reason": "The engineering runtime is Claude-only (its native harness runs Claude's adaptive thinking, Q17; 7.65.00): its roles attach the Claude-only twin policies and its functions are given no -c customModels registry on purpose, so the '' default (no custom model) is the point. Only with -c engineeringAgents=true."},
-    {"key": "lambda/shared/api.py::create_cors_config::ALLOWED_ORIGIN", "reason": "Deliberate fail-CLOSED default (the local-dev origin, never '*'): documented beside create_api_resolver() in feedback_form_handler.py; every test imports handlers through it."},
-    {"key": "lambda/processor/handler.py::<module>::PRIMARY_LANGUAGE", "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage); the processor suites import the module without it."},
-    {"key": "lambda/api/feedback_form_handler.py::<module>::PRIMARY_LANGUAGE", "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage): the forms suites import the handler without it."},
-    {"key": "lambda/jobs/category_reprocess/handler.py::<module>::PRIMARY_LANGUAGE", "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage)."},
-    {"key": "lambda/processor/handler.py::<module>::ENRICHMENT_CONCURRENCY", "reason": "Import-under-test default; DEFAULT_ENRICHMENT_CONCURRENCY (5) is the documented value the CDK sets."},
-    {"key": "lambda/product_doc_extractor/handler.py::<module>::SERVICE_NAME", "reason": "Import-under-test default equal to the CDK value (core-stack.ts serviceName 'voc-product-doc-extractor'); the handler has no powertools and names its own log field."},
-    {"key": "VocApiStack/RadarApi2273834E::PII_COMPREHEND", "reason": "Read-time display redaction (radar_reviews._redacted) is patterns-only by design: PII_COMPREHEND and the DetectPiiEntities grant belong to the ingestion-side functions (docs/source-policies.md)."},
-    {"key": "VocProcessingStack/BriefingWorkerBriefing6043746C::PII_COMPREHEND", "reason": "Briefing quotes are redacted at read time with patterns only (radar_views._quote), like the Radar API; Comprehend runs at ingestion."},
-    {"key": "VocProcessingStack/EngineeringBusReportsC8584761::PII_COMPREHEND", "reason": "The engineering report builder redacts the findings agents wrote with patterns only (engineering/workspace/findings.py calls redact_text without a language, so Comprehend never runs); no Comprehend grant on it. Only with -c engineeringAgents=true."},
-    {"key": "VocApiStack/LogsApi160DC9DD::PII_COMPREHEND", "reason": "GET /logs/system redacts the deployment's own log lines at read time with patterns only (shared/system_log_groups.py calls redact_text without a language); no Comprehend grant on the logs API (docs/deployment.md -> System errors)."},
-    {"key": "VocIngestionStack/IngestorS3Import121F4967::INGEST_SCHEDULE_RULE_NAME", "reason": "Unscheduled plugin: ingestion-stack.ts sets the rule name only for a scheduled plugin, and circuit_breaker.py then disables nothing (docs/plugin-architecture.md)."},
-    {"key": "VocIngestionStack/IngestorSyntheticReviews6B711D80::INGEST_SCHEDULE_RULE_NAME", "reason": "Unscheduled plugin: no schedule rule exists to name (docs/plugin-architecture.md)."},
-    {"key": "VocIngestionStack/IngestorS3Import121F4967::IDEMPOTENCY_TABLE", "reason": "Unscheduled plugin: voc-idempotency holds only the scheduled tick's claim (base_ingestor.py _claim_the_tick), handed to scheduled plugins only; without it a tick-shaped event claims nothing, fans out to no workspace (logged and metered) and runs deployment-wide (docs/multi-workspace.md)."},
-    {"key": "VocIngestionStack/IngestorSyntheticReviews6B711D80::IDEMPOTENCY_TABLE", "reason": "Unscheduled plugin: no tick to claim; a tick-shaped event fans out to no workspace (logged and metered) and runs deployment-wide (docs/multi-workspace.md)."},
-    {"key": "*::PROJECTS_TABLE", "kind": "read-never-set", "reason": "lambda/shared/ws_repo.py WorkspaceTable._claim_entry reads it (os.environ.get, never fatal) only to refuse a project claim in any table but voc-projects (docs/multi-workspace.md, the project plan 3a); a function without it can never write a claim, which is the point. Every function that writes projects sets it."},
-    {"key": "VocProcessingStack/WorkspaceDeleteWorkerDelete670E8D4B::IDEMPOTENCY_TABLE", "reason": "Read at import by lambda/aggregator/handler.py, whose counter key function the workspace delete reuses to list a workspace's counter partitions (as scripts/retention/rebuild_aggregates.py does); the delete writes no stream claim, so the '' default is never used."},
-    {"key": "VocApiStack/EngagementApi9F68104F::USER_POOL_ID", "kind": "read-never-set", "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the engagement API never runs: its refusal of the deployment's writes from a workspace other than default resolves the request's workspace with elevate=False (lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace, 7.240.00), so no Cognito call is made; its CDK grants the membership reads only (lib/stacks/api-engagement-lambdas.ts, pinned by api-stack-engagement.test.ts)."},
-    {"key": "VocApiStack/AgentsApiDEECB02F::USER_POOL_ID", "kind": "read-never-set", "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the agents API never runs: a plan's approval resolves its workspace with elevate=False (lambda/api/agents_handler.py _approval_workspace, 7.29.00), so a platform admin approves there only as a member and no Cognito call is made."},
-    {"key": "*::CDN_SIGNED_URL_TTL_SECONDS", "kind": "read-never-set-fatal", "reason": "Documented operator knob (docs/project-workspace.md: 'which no stack sets, so the fallback of 3600 s applies'); the subscript sits in try/except KeyError, so it is not fatal."},
-    {"key": "VocApiStack/AgentsApiDEECB02F::PII_COMPREHEND", "reason": "The knowledge routes (7.52.00) read stored packs back through knowledge/reduce.py from_json, whose claims are made safe with knowledge/notes.py safe_text: redact_text without a language, so Comprehend never runs; no Comprehend grant on the agents API. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringBrokerFunction9ADA6AC7::PII_COMPREHEND", "reason": "The broker (7.52.00) renders the approved docs again from the stored packs, read back through knowledge/reduce.py from_json and knowledge/notes.py safe_text: redact_text without a language, so Comprehend never runs; no Comprehend grant on the broker. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringBusBoardAE6258AA::PII_COMPREHEND", "reason": "The board redacts the text agents give it (titles, steps, reasons) with patterns only (quality_gate.text.redact, no language, so Comprehend never runs); no Comprehend grant on it. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisorD2844632::PII_COMPREHEND", "reason": "The learning loop's lesson drafts go through agent memory's statement hygiene (agent_memory/model.py clean_statement calls redact_text without a language, so Comprehend never runs); no Comprehend grant on the runtime. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisorD2844632::AGGREGATES_TABLE", "reason": "The coach the learning loop asks names its model itself (coach/model.py: one allowlisted model, its own bounded client) and takes from shared/converse.py only bedrock_call_with_retry; importing that module is what reaches shared/model_config.py's settings read, which the coach never calls. Unset: the defaults, no table read, and no grant on the aggregates table. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringRuntimeEngineeringDeliveryE03E0C2F::ENGINEERING_CACHE_FUNCTION", "reason": "voc-engineering-delivery shares the runtime's code and only looks the checkout cache up for a wake's continuation (handler._continuation_generation: a read of READY, which its role may make); it never fills one, so it is not given the writer's name and may not invoke it (unset: the '' default, which is what keeps a wake's continuation from handing a fill ahead on: _continuation_generation hands one on only when the cache has its writer). Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringRuntimeEngineeringDeliveryE03E0C2F::ENGINEERING_EXTRA_EGRESS", "reason": "voc-engineering-delivery shares the runtime's code; the name-based graph reaches a launch (handler.launch, which reads it) from _continuation_generation's fill ahead (_fill_unless_under_way -> _fill_later -> launch_coordinator), a path the delivery never takes: its checkout cache has no writer (ENGINEERING_CACHE_FUNCTION unset, above), so it hands no fill on and launches nothing. Only with -c engineeringAgents=true."},
-    {"key": "VocProcessingStack/EngineeringRuntimeEngineeringStart3FC37C48::ENGINEERING_CACHE_FUNCTION", "reason": "voc-engineering-start shares the runtime's code and runs start_run with launch=False only: it never launches a coordinator, so it never fills the checkout cache (runtime/handler.py _checkout_cache, reached by name through _ensure_coordinator). Only the supervisor, which launches, is given the writer's name and may invoke it (engineering-runtime.ts grantCheckoutCache). Only with -c engineeringAgents=true."},
-    {"key": "VocApiStack/ProjectsApi*::VOICE_PERSONAS", "kind": "read-never-set", "reason": "The voice personas' settings (7.69.00, lib/utils/voice-personas.ts voiceApiEnvironment): set only with -c voicePersonas=true, which the audit's gated synth cannot take: it is an inferenceScope=eu deployment in eu-west-1, and Nova Sonic runs in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 only, so the flag is refused there. Without it the read answers no voice (shared/voice_sessions.py VoiceConfig.from_env); lib/stacks/voice-relay.test.ts pins the value with the flag."},
-    {"key": "VocApiStack/ProjectsAssistWorker*::VOICE_PERSONAS", "kind": "read-never-set", "reason": "The voice personas' settings (7.69.00, lib/utils/voice-personas.ts voiceApiEnvironment): set only with -c voicePersonas=true, which the audit's gated synth cannot take: it is an inferenceScope=eu deployment in eu-west-1, and Nova Sonic runs in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 only, so the flag is refused there. Without it the read answers no voice (shared/voice_sessions.py VoiceConfig.from_env); lib/stacks/voice-relay.test.ts pins the value with the flag."},
-    {"key": "VocApiStack/Persona*Job*::VOICE_PERSONAS", "kind": "read-never-set", "reason": "The persona generator and importer jobs import api/projects.py, which takes validated_voice_id and session_keys_of_pointers from shared/voice_sessions.py (7.69.00); neither reads the voice settings, and VoiceConfig.from_env runs only on the projects API's voice routes (shared/voice_session_routes.py), which those jobs never serve."},
-    {"key": "VocProcessingStack/WorkspaceDeleteWorker*::VOICE_PERSONAS", "kind": "read-never-set", "reason": "The workspace hard delete imports release_workspace_session from shared/voice_sessions.py (7.325.00, jobs/workspace_delete/sweeps.py _release_sessions), a conditional DeleteItem of a session row; it never reads the voice settings, and VoiceConfig.from_env runs only on the projects API's voice routes (shared/voice_session_routes.py)."},
-    {"key": "VocApiStack/Projects*::PII_COMPREHEND", "kind": "read-never-set", "reason": "A voice interview's transcript (shared/voice_transcripts.py, 7.69.00) redacts the person's turns with patterns only (docs/voice-personas.md: e-mail addresses, phone and card numbers, IBANs): the projects API and its assist worker hold no DetectPiiEntities grant and are given no PII_COMPREHEND, so Comprehend never runs there."}
+    {
+      "key": "VocProcessingStack/CostRollupWorkerCostRollup*::SYSTEM_*",
+      "kind": "read-never-set",
+      "reason": "The cost rollup imports shared/system_logs.py and system_log_sources.py for their query, poll and group listing, but builds its LogSources from SYSTEM_LOG_GROUP_PATTERN alone (lambda/jobs/cost_rollup/handler.py lambda_log_groups); LogSources.from_env, which reads the extra, workflow and API groups, is the logs API's and never runs there."
+    },
+    {
+      "key": "VocProcessingStack/Engineering*::APP_VERSION",
+      "kind": "read-never-set",
+      "reason": "The engineering board's and runtime's functions import engineering/agent_memory/store.py (the board's memory op, 7.50.00), which takes AUDIT_PK from shared/delete_audit.py, which takes SYSTEM_ACTOR from shared/silver_provenance.py, whose PIPELINE_VERSION reads APP_VERSION at import. They write no Silver record, so the unset version is never stamped anywhere."
+    },
+    {
+      "key": "VocIngestionStack/DesignCapture*::BROWSER_*",
+      "kind": "read-never-set",
+      "reason": "voc-design-capture reuses plugins/web_reviews/ingestor/agentcore_browser.py and runs, on purpose, on the AWS-managed aws.browser.v1 with no browser profile: the unset BROWSER_IDENTIFIER and BROWSER_PROFILE_IDENTIFIER are those defaults. Only the web_reviews ingestor is given them (lib/stacks/ingestion-browser.ts, docs/web-reviews.md)."
+    },
+    {
+      "key": "kind:dead-fallback-empty",
+      "reason": "The '' default is how this repo spells 'unset' (callers test it for falsiness): the import-under-test / lazy-getter pattern, so a test can import a handler with no env. It adds no second value that can drift from the CDK. Remove this entry to list every site."
+    },
+    {
+      "key": "*::APP_VERSION",
+      "kind": "set-never-read",
+      "reason": "Read from outside the functions, never by their code, with the operator's own credentials: since 7.133.00 lib/utils/app-version-env.ts sets it on every function that names voc-aggregates, and the retention windows' upgrade step (voc-datalake/scripts/retention/move_windows.py not_live) strips the profiles' windows only once every such function runs 7.133.0 or later; the review registries' backfill (voc-datalake/scripts/projects/backfill_review_registries.py link_writers, 7.48.00) reads it from the projects API's and its assist twin's configuration the same way."
+    },
+    {
+      "key": "*::AVATARS_ENABLED",
+      "kind": "set-never-read",
+      "reason": "lib/utils/inference-scope.ts applies the EU env (AVATARS_ENABLED=false) to EVERY Lambda on purpose, so a function added later cannot miss it; only the avatar code reads it."
+    },
+    {
+      "key": "*::BEDROCK_INFERENCE_SCOPE",
+      "kind": "set-never-read",
+      "reason": "lib/utils/inference-scope.ts applies BEDROCK_INFERENCE_SCOPE=eu to EVERY Lambda on purpose (docs/eu-deployment.md); only Bedrock callers read it."
+    },
+    {
+      "key": "VocApiStack/WorkspacesApi*::CUSTOM_MODELS",
+      "kind": "read-never-set",
+      "reason": "The platform cost page (shared/platform_costs.py) imports shared/model_prices.py for PRICE_LIST's date and source only; the rows' prices were computed by the cost rollup, which is given the -c customModels registry (lib/utils/custom-models.ts readsCustomModelRegistry). Its '' default (no custom model) prices nothing here."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntime*::CUSTOM_MODELS",
+      "kind": "read-never-set",
+      "reason": "The engineering runtime is Claude-only (its native harness runs Claude's adaptive thinking, Q17; 7.65.00): its roles attach the Claude-only twin policies and its functions are given no -c customModels registry on purpose, so the '' default (no custom model) is the point. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "lambda/shared/api.py::create_cors_config::ALLOWED_ORIGIN",
+      "reason": "Deliberate fail-CLOSED default (the local-dev origin, never '*'): documented beside create_api_resolver() in feedback_form_handler.py; every test imports handlers through it."
+    },
+    {
+      "key": "lambda/processor/handler.py::<module>::PRIMARY_LANGUAGE",
+      "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage); the processor suites import the module without it."
+    },
+    {
+      "key": "lambda/api/feedback_form_handler.py::<module>::PRIMARY_LANGUAGE",
+      "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage): the forms suites import the handler without it."
+    },
+    {
+      "key": "lambda/jobs/category_reprocess/handler.py::<module>::PRIMARY_LANGUAGE",
+      "reason": "Import-under-test default equal to the CDK's own default ('en', bin/voc-datalake.ts primaryLanguage)."
+    },
+    {
+      "key": "lambda/processor/handler.py::<module>::ENRICHMENT_CONCURRENCY",
+      "reason": "Import-under-test default; DEFAULT_ENRICHMENT_CONCURRENCY (5) is the documented value the CDK sets."
+    },
+    {
+      "key": "lambda/product_doc_extractor/handler.py::<module>::SERVICE_NAME",
+      "reason": "Import-under-test default equal to the CDK value (core-stack.ts serviceName 'voc-product-doc-extractor'); the handler has no powertools and names its own log field."
+    },
+    {
+      "key": "VocApiStack/RadarApi2273834E::PII_COMPREHEND",
+      "reason": "Read-time display redaction (radar_reviews._redacted) is patterns-only by design: PII_COMPREHEND and the DetectPiiEntities grant belong to the ingestion-side functions (docs/source-policies.md)."
+    },
+    {
+      "key": "VocProcessingStack/BriefingWorkerBriefing6043746C::PII_COMPREHEND",
+      "reason": "Briefing quotes are redacted at read time with patterns only (radar_views._quote), like the Radar API; Comprehend runs at ingestion."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBusReportsC8584761::PII_COMPREHEND",
+      "reason": "The engineering report builder redacts the findings agents wrote with patterns only (engineering/workspace/findings.py calls redact_text without a language, so Comprehend never runs); no Comprehend grant on it. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocApiStack/LogsApi160DC9DD::PII_COMPREHEND",
+      "reason": "GET /logs/system redacts the deployment's own log lines at read time with patterns only (shared/system_log_groups.py calls redact_text without a language); no Comprehend grant on the logs API (docs/deployment.md -> System errors)."
+    },
+    {
+      "key": "VocIngestionStack/IngestorS3Import121F4967::INGEST_SCHEDULE_RULE_NAME",
+      "reason": "Unscheduled plugin: ingestion-stack.ts sets the rule name only for a scheduled plugin, and circuit_breaker.py then disables nothing (docs/plugin-architecture.md)."
+    },
+    {
+      "key": "VocIngestionStack/IngestorSyntheticReviews6B711D80::INGEST_SCHEDULE_RULE_NAME",
+      "reason": "Unscheduled plugin: no schedule rule exists to name (docs/plugin-architecture.md)."
+    },
+    {
+      "key": "VocIngestionStack/IngestorS3Import121F4967::IDEMPOTENCY_TABLE",
+      "reason": "Unscheduled plugin: voc-idempotency holds only the scheduled tick's claim (base_ingestor.py _claim_the_tick), handed to scheduled plugins only; without it a tick-shaped event claims nothing, fans out to no workspace (logged and metered) and runs deployment-wide (docs/multi-workspace.md)."
+    },
+    {
+      "key": "VocIngestionStack/IngestorSyntheticReviews6B711D80::IDEMPOTENCY_TABLE",
+      "reason": "Unscheduled plugin: no tick to claim; a tick-shaped event fans out to no workspace (logged and metered) and runs deployment-wide (docs/multi-workspace.md)."
+    },
+    {
+      "key": "*::PROJECTS_TABLE",
+      "kind": "read-never-set",
+      "reason": "lambda/shared/ws_repo.py WorkspaceTable._claim_entry reads it (os.environ.get, never fatal) only to refuse a project claim in any table but voc-projects (docs/multi-workspace.md, the project plan 3a); a function without it can never write a claim, which is the point. Every function that writes projects sets it."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete670E8D4B::IDEMPOTENCY_TABLE",
+      "reason": "Read at import by lambda/aggregator/handler.py, whose counter key function the workspace delete reuses to list a workspace's counter partitions (as scripts/retention/rebuild_aggregates.py does); the delete writes no stream claim, so the '' default is never used."
+    },
+    {
+      "key": "VocApiStack/EngagementApi9F68104F::USER_POOL_ID",
+      "kind": "read-never-set",
+      "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the engagement API never runs: its refusal of the deployment's writes from a workspace other than default resolves the request's workspace with elevate=False (lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace, 7.240.00), so no Cognito call is made; its CDK grants the membership reads only (lib/stacks/api-engagement-lambdas.ts, pinned by api-stack-engagement.test.ts)."
+    },
+    {
+      "key": "VocApiStack/AgentsApiDEECB02F::USER_POOL_ID",
+      "kind": "read-never-set",
+      "reason": "Read only by lambda/shared/platform_admin_gate.py's live platform-admin check, which the agents API never runs: a plan's approval resolves its workspace with elevate=False (lambda/api/agents_handler.py _approval_workspace, 7.29.00), so a platform admin approves there only as a member and no Cognito call is made."
+    },
+    {
+      "key": "*::CDN_SIGNED_URL_TTL_SECONDS",
+      "kind": "read-never-set-fatal",
+      "reason": "Documented operator knob (docs/project-workspace.md: 'which no stack sets, so the fallback of 3600 s applies'); the subscript sits in try/except KeyError, so it is not fatal."
+    },
+    {
+      "key": "VocApiStack/AgentsApiDEECB02F::PII_COMPREHEND",
+      "reason": "The knowledge routes (7.52.00) read stored packs back through knowledge/reduce.py from_json, whose claims are made safe with knowledge/notes.py safe_text: redact_text without a language, so Comprehend never runs; no Comprehend grant on the agents API. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBrokerFunction9ADA6AC7::PII_COMPREHEND",
+      "reason": "The broker (7.52.00) renders the approved docs again from the stored packs, read back through knowledge/reduce.py from_json and knowledge/notes.py safe_text: redact_text without a language, so Comprehend never runs; no Comprehend grant on the broker. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringBusBoardAE6258AA::PII_COMPREHEND",
+      "reason": "The board redacts the text agents give it (titles, steps, reasons) with patterns only (quality_gate.text.redact, no language, so Comprehend never runs); no Comprehend grant on it. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisorD2844632::PII_COMPREHEND",
+      "reason": "The learning loop's lesson drafts go through agent memory's statement hygiene (agent_memory/model.py clean_statement calls redact_text without a language, so Comprehend never runs); no Comprehend grant on the runtime. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringSupervisorD2844632::AGGREGATES_TABLE",
+      "reason": "The coach the learning loop asks names its model itself (coach/model.py: one allowlisted model, its own bounded client) and takes from shared/converse.py only bedrock_call_with_retry; importing that module is what reaches shared/model_config.py's settings read, which the coach never calls. Unset: the defaults, no table read, and no grant on the aggregates table. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringDeliveryE03E0C2F::ENGINEERING_CACHE_FUNCTION",
+      "reason": "voc-engineering-delivery shares the runtime's code and only looks the checkout cache up for a wake's continuation (handler._continuation_generation: a read of READY, which its role may make); it never fills one, so it is not given the writer's name and may not invoke it (unset: the '' default, which is what keeps a wake's continuation from handing a fill ahead on: _continuation_generation hands one on only when the cache has its writer). Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringDeliveryE03E0C2F::ENGINEERING_EXTRA_EGRESS",
+      "reason": "voc-engineering-delivery shares the runtime's code; the name-based graph reaches a launch (handler.launch, which reads it) from _continuation_generation's fill ahead (_fill_unless_under_way -> _fill_later -> launch_coordinator), a path the delivery never takes: its checkout cache has no writer (ENGINEERING_CACHE_FUNCTION unset, above), so it hands no fill on and launches nothing. Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocProcessingStack/EngineeringRuntimeEngineeringStart3FC37C48::ENGINEERING_CACHE_FUNCTION",
+      "reason": "voc-engineering-start shares the runtime's code and runs start_run with launch=False only: it never launches a coordinator, so it never fills the checkout cache (runtime/handler.py _checkout_cache, reached by name through _ensure_coordinator). Only the supervisor, which launches, is given the writer's name and may invoke it (engineering-runtime.ts grantCheckoutCache). Only with -c engineeringAgents=true."
+    },
+    {
+      "key": "VocApiStack/ProjectsApi*::VOICE_PERSONAS",
+      "kind": "read-never-set",
+      "reason": "The voice personas' settings (7.69.00, lib/utils/voice-personas.ts voiceApiEnvironment): set only with -c voicePersonas=true, which the audit's gated synth cannot take: it is an inferenceScope=eu deployment in eu-west-1, and Nova Sonic runs in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 only, so the flag is refused there. Without it the read answers no voice (shared/voice_sessions.py VoiceConfig.from_env); lib/stacks/voice-relay.test.ts pins the value with the flag."
+    },
+    {
+      "key": "VocApiStack/ProjectsAssistWorker*::VOICE_PERSONAS",
+      "kind": "read-never-set",
+      "reason": "The voice personas' settings (7.69.00, lib/utils/voice-personas.ts voiceApiEnvironment): set only with -c voicePersonas=true, which the audit's gated synth cannot take: it is an inferenceScope=eu deployment in eu-west-1, and Nova Sonic runs in us-east-1, us-west-2, eu-north-1 and ap-northeast-1 only, so the flag is refused there. Without it the read answers no voice (shared/voice_sessions.py VoiceConfig.from_env); lib/stacks/voice-relay.test.ts pins the value with the flag."
+    },
+    {
+      "key": "VocApiStack/Persona*Job*::VOICE_PERSONAS",
+      "kind": "read-never-set",
+      "reason": "The persona generator and importer jobs import api/projects.py, which takes validated_voice_id and session_keys_of_pointers from shared/voice_sessions.py (7.69.00); neither reads the voice settings, and VoiceConfig.from_env runs only on the projects API's voice routes (shared/voice_session_routes.py), which those jobs never serve."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorker*::VOICE_PERSONAS",
+      "kind": "read-never-set",
+      "reason": "The workspace hard delete imports release_workspace_session from shared/voice_sessions.py (7.325.00, jobs/workspace_delete/sweeps.py _release_sessions), a conditional DeleteItem of a session row; it never reads the voice settings, and VoiceConfig.from_env runs only on the projects API's voice routes (shared/voice_session_routes.py)."
+    },
+    {
+      "key": "VocApiStack/Projects*::PII_COMPREHEND",
+      "kind": "read-never-set",
+      "reason": "A voice interview's transcript (shared/voice_transcripts.py, 7.69.00) redacts the person's turns with patterns only (docs/voice-personas.md: e-mail addresses, phone and card numbers, IBANs): the projects API and its assist worker hold no DetectPiiEntities grant and are given no PII_COMPREHEND, so Comprehend never runs there."
+    },
+    {
+      "key": "VocApiStack/DocumentGeneratorJob*::WORKSPACES_TABLE",
+      "kind": "read-never-set",
+      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+    },
+    {
+      "key": "VocApiStack/PersonaGeneratorJob*::WORKSPACES_TABLE",
+      "kind": "read-never-set",
+      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+    },
+    {
+      "key": "VocProcessingStack/ResearchStepLambda*::WORKSPACES_TABLE",
+      "kind": "read-never-set",
+      "reason": "Reached only through agents/principal.py `call` naming a run's workspace (7.392.00, S12a-2's agent part), which then resolves it (shared/request_workspace.py). No run names a workspace until 3g3-r moves the runs into workspaces, so the read never runs today; 3g3-r sets WORKSPACES_TABLE and the workspace-resolution grant for these functions (7.392.00's Open)."
+    }
   ]
 }

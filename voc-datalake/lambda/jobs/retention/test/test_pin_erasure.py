@@ -282,12 +282,7 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
         """7.338.00's follow-up: a pin stays (a reply's name changes), so each record of either scope, the attempt and
         its outcome, names its time by its action (the attempt ``started_at``, the outcome ``deidentified_at``),
         never the ``deleted_at`` a reader of the audit rows takes for a delete."""
-        _seed(aws)
-
-        _erase_by_email(aws, worker_context)
-
-        records = [row for store in (project_people.STORE_DEPLOYMENT_PROJECTS, project_people.STORE_PROJECTS)
-                   for row in _tombstones(aws, store).values() if row['kind'] == pins.KIND]
+        records = _pin_records_after_an_erasure(aws, worker_context)
         assert len(records) == 12
         assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
             ('deidentifying', ('started_at',)), ('deidentified', ('deidentified_at',))}
@@ -519,3 +514,11 @@ class TestTheWalkHandsOver:
         result = _erase_by_email(aws, worker_context)
 
         assert result[MALFORMED_ID_COUNTER] == 1
+
+
+def _pin_records_after_an_erasure(aws, worker_context) -> list[dict]:
+    """Both scopes' pin records once the seeded world has been erased by email."""
+    _seed(aws)
+    _erase_by_email(aws, worker_context)
+    return [row for store in (project_people.STORE_DEPLOYMENT_PROJECTS, project_people.STORE_PROJECTS)
+            for row in _tombstones(aws, store).values() if row['kind'] == pins.KIND]

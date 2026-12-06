@@ -18,12 +18,101 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.392.00] - 2026-12-06
+
+S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes
+names the run's workspace as its `X-Workspace-Id` whenever its claims carry one, so a run's calls whose claims carry
+it are served there instead of the switch's 409 `workspace_required`. The run interpreter's claims carry it; the
+conductor's pin resolve and verify still build theirs without one (3g3-r's). No run carries a workspace yet (the
+run's Lambdas refuse one), so no call changes today. The migration's dry run (M1, the entry below) declared it unbuilt
+(`s12a_agents`, precondition 3, refusing on b-); it now checks it from the checkout in `s12a`.
+
+### Changed
+
+- **`agents/principal.py` `call`** passes `call_domain` the workspace the run's claims name (`voc:workspace`,
+  `agents/plan_identity.py` `WORKSPACE_CLAIM`, which `agent_claims` sets from the run's verified scope), and
+  `shared/mcp_delegate.py` `build_proxy_event` sends it as `X-Workspace-Id`, as the MCP adapter's calls and the plan
+  step's do; the route resolves the run owner's membership there (`shared/workspace.py` `resolve_workspace`; an agent
+  acts at most as an editor). Claims without it: the call exactly as before, `call_domain` given no `workspace`.
+  **A claim that is not a well-formed workspace id refuses the call** (`DelegationUnavailable`, "the run names no
+  workspace it may call in", nothing sent; the node fails as for an unavailable service): blank, another type, a
+  padded or lower-case id. Dropped, such a call would act as the deployment; sent, a blank one would too, since
+  `shared/request_workspace.py` reads a blank header as none. `agent_claims` never builds one (its scope is a
+  `WorkspaceScope`, a checked id), so this refusal guards a future builder, not today's runs. **Not every caller
+  passes the run's workspace yet:** `agents/runtime.py` `build_context` does; `agents/conductor/handler.py`
+  `_resolve_reviewed_pins` and `_advance`'s verify call `agent_claims(agent)` with none. They are left as they are
+  (the conductor refuses a run in a workspace until 3g3-r lifts its `require_deployment`), and the 3g3-r plan now
+  names them as its work.
+- **M1's `s12a` asks for it** (`scripts/workspaces/migrate_default.py`, a sixth piece in `S12A_PIECES`, "S12a-2's
+  agent part (agents/principal.py call)"): `principal.projects` called with claims naming a stand-in workspace, its
+  `call_domain` replaced for that call by one that builds the event with `build_proxy_event` and sends nothing
+  (restored whatever it answers), must send that workspace in `X-Workspace-Id`; else it refuses naming the piece.
+  It sends nothing by construction: the stand-in replaces `shared/mcp_delegate.py`'s `call_domain` too, and
+  `PROJECTS_FUNCTION` is cleared for the call (the real `call_domain` refuses a call naming no function), each
+  restored in the same `finally`.
+  `DECLARED` loses `s12a_agents`, so precondition 3 is judged whole (`not_yet_empty` and `s12a`) and the declared
+  preconditions are 2 and 6. The runs carrying no workspace stay precondition 2's: `agent_runs` is a blocker family
+  (counted, refusing while the deployment holds a run row), and **the declared `family_forms` now names them**,
+  so M1 keeps refusing precondition 2 even on a deployment with no run row: "not every family the deployment holds
+  rows of has its workspace form yet (the engineering agents' until 3g3-c; the agents' runs until 3g3-r; Radar's
+  reviews have theirs since R1); S1c's readers are guarded since 7.305.00" (it named the engineering agents alone).
+- `agents/principal.py`'s docstring, `docs/deployment.md` (the `workspacesNative` row: the agents' calls name the
+  run's workspace; their project nodes are served once runs carry one, 3g3-r) and `docs/multi-workspace.md` (S12's
+  row, the migration's status, precondition 3, the 3g3-r plan's `principal.call` line, the 7.286.00 row) say so; the
+  entry below says where its `s12a_agents` went.
+
+### Tests
+
+- `lambda/agents/test/test_principal_mutation.py` `TestEveryCallNamesTheRunsWorkspace`, the event built by the real
+  `build_proxy_event` (`call_domain` stubbed as it builds it): claims naming a workspace send `X-Workspace-Id` = that
+  workspace from `projects`, `metrics` and `memory`, the claims unchanged (3 cases), and so do `agent_claims`' claims
+  for a run in a workspace; claims naming none send no such header; a claim that is no workspace id refuses with
+  nothing sent (7 cases: empty, blank, not an id, padded, lower case, `None`, an int). Red on 4cc8b5412 at their own
+  assertion (the header absent; no refusal), but the no-header one, which holds the call as before.
+- `lambda/shared/test/test_migrate_default_script.py`:
+  `test_precondition_3s_s12a_refuses_naming_the_first_piece_missing` gains 2 cases: the call as it was
+  (`principal.call` monkeypatched to pass `call_domain` no workspace) and a call that refuses, each refusing on the
+  agent piece (and `call_domain` restored after every case);
+  `test_precondition_3s_s12a_is_judged_from_the_checkouts_code` also holds the agent piece last and `call_domain`
+  restored; `test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction` (a projects function set and the
+  Lambda client failing: the check passes, the variable is cleared during the call, both restored after). All four
+  red on the M1 patch's tree (4cc8b5412 with it) at their own assertion. Changed, to
+  re-record: `test_each_declared_blocker_is_still_unbuilt` (its set without `s12a_agents`; its agent line replaced
+  by `family_forms`' 3g3-r clause, held two ways: the entry names the agents' runs, and `agents/runtime.py` still
+  refuses a run state naming a workspace, which 3g3-r makes fail) and
+  `test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named` (the declared preconditions 2 and 6).
+- The item's kind: its intro says plumbing (no run names a workspace, so nothing a person does changes until 3g3-r),
+  which seeds a feature with the lower kind proposed; it needs the reviewed decision `kind feature -> plumbing`.
+
+**What it is not:** no run moves into a workspace (3g3-r: the run's Lambdas still refuse one, `AGENT_RUNS_STORE`); no
+new route, grant, resource or AWS read; the plans' calls unchanged (the plan step sends their header already); M1
+still refuses (precondition 2's `family_forms`, now naming 3g3-r too, precondition 3's `NOT_YET` on b-,
+precondition 6's declared runs).
+
+### Tenet check
+
+Tenets touched: D8, 6 (TENETS.md). D8: a run's calls carry the workspace it acts in, so a route judges the owner's
+membership in that workspace, and a run meant for a workspace never falls back to the deployment's data (a claim that
+is no workspace id refuses). 6: built as a service, the agents' calls take the same header contract as every other
+caller (the MCP adapter, the plan step, the web app), and the operator's dry run checks the part from the release
+instead of declaring it. Trust (T1-T6): nothing a model writes reaches the claim (it comes from the run's verified
+scope, T2); the refusal fails closed. Scale (S1-S7): no new read or key; a workspace call resolves the membership as
+every workspace request does (one cached GetItem pair), only once runs carry one. One suite (O1-O4): untouched.
+
+### Open
+
+- **The runs' functions that do not set `WORKSPACES_TABLE`** (the document generator, the persona generator and the research step):
+  a call naming a run's workspace resolves it through shared/request_workspace.py, which reads that table. No run names
+  a workspace until 3g3-r moves the runs, so nothing reads it today; 3g3-r sets the variable and the
+  workspace-resolution grant for them (scripts/audit/allowlists/py_env_contract.json names the three).
+
 ## [7.391.00] - 2026-12-06
 
 The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00,
 4cc8b5412) refused on `s12a`, "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)", though
 S12a's server switch, its record, the 409 and the web app's first run are in the release (7.294.00 to 7.326.00) and b-
-runs with the switch on. What is not built is S12a-2's agent part, which stays declared, by name.
+runs with the switch on. What was not built then, S12a-2's agent part, stayed declared by name (built by the entry
+above, which checks it in `s12a` and removes `s12a_agents`).
 
 ### Fixed
 
@@ -49,15 +138,15 @@ runs with the switch on. What is not built is S12a-2's agent part, which stays d
 
   A piece that cannot be imported or read refuses as missing, never passes. Nothing is read from AWS: the 409's
   stand-in names no workspace, so the seam resolves none. On a pass the detail says what it confirmed, and that the
-  agent part is `s12a_agents`'. Not judged (refused) when the checkout is not the release, as the other code checks.
-  M0c's born retention row (7.310.00) is not asked: it is a born deployment's, and a migrated deployment's row is
-  precondition 9's (`retention_home_stripped`).
+  agent part is `s12a_agents`' (since 7.392.00, a sixth piece of the check). Not judged (refused) when the
+  checkout is not the release, as the other code checks. M0c's born retention row (7.310.00) is not asked: it is a
+  born deployment's, and a migrated deployment's row is precondition 9's (`retention_home_stripped`).
 - **`DECLARED`'s `s12a` narrowed to `s12a_agents`**: "S12a-2's agent part is not built: an agent's or workflow's
   project call (agents/principal.py call) names no workspace". `agents/principal.py` `call` passes no workspace to
   `call_domain`, so no `X-Workspace-Id` is sent, and with the switch on every agent or workflow project node would get
   the 409 after the mark (docs/deployment.md's "the agents' project calls wait for S12a-2's agent part", 7.308.00's
-  upgrade notes). M1 keeps refusing on it until the slice that sends the run's workspace removes the entry. No other
-  `DECLARED` entry is touched.
+  upgrade notes). M1 keeps refusing on it until the slice that sends the run's workspace removes the entry (the entry
+  above). No other `DECLARED` entry is touched.
 - `docs/multi-workspace.md` (the migration's status, precondition 3, the 7.286.00 row) says so.
 
 ### Tests
@@ -88,7 +177,8 @@ runs with the switch on. What is not built is S12a-2's agent part, which stays d
   decision `kind feature -> fix`.
 
 **What it is not:** no product change (an operator script and its tests); no new AWS read, grant or route; no other
-`DECLARED` entry touched; no claim that all of S12a is built: its agent part still refuses (`s12a_agents`), and so does
+`DECLARED` entry touched; no claim that all of S12a is built: its agent part still refuses (`s12a_agents`, until the
+entry above), and so does
 precondition 3's first half (`NOT_YET`, 7 routes on b-), so M1 still refuses.
 
 Tenets touched: 6 (an operator's dry run that says why it refuses, truthfully and narrowly: S12a's built parts

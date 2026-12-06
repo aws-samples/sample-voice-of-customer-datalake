@@ -416,8 +416,8 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6}
-    assert _check(report, 's12a')['passed'] is True  # 3: S12a's built parts, judged from the checkout
+            {name for _n, name, _w in script.DECLARED}} == {2, 6}
+    assert _check(report, 's12a')['passed'] is True  # 3: S12a's parts, its agent part too, judged from the checkout
     assert _check(report, 'stream_consumers_skip')['passed'] is True  # 0: the consumers skip (7.318.00)
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
     assert _check(report, 'erasure_migrating')['passed'] is True  # 8: judged from the checkout since 7.315.00
@@ -627,28 +627,11 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
     monkeypatch.setattr(builtins, '__import__', failing)
 
 
-def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
+def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    from agents import principal
-    from agents.plan_identity import WORKSPACE_CLAIM
-    from shared.mcp_delegate import DomainResult, build_proxy_event
-    from shared import project_request_scope
-
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a_agents', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
-    # 3: S12a-2's agent part: an agent's or workflow's project call (agents/principal.py call) names no workspace,
-    # even for a run whose claims name one, so with the switch on it is refused 409 workspace_required (S12a's built
-    # parts are the s12a check's). The event it would send, built as call_domain builds it, has no X-Workspace-Id.
-    sent: list[dict[str, Any]] = []
-
-    def domain(call, *, claims, workspace=None):
-        sent.append(build_proxy_event(call, claims, workspace))
-        return DomainResult(status_code=200, payload={})
-
-    monkeypatch.setattr(principal, 'call_domain', domain)
-    principal.projects('GET', '/projects', {'sub': 'agent:a1', WORKSPACE_CLAIM: WS})
-    assert [event['headers'] for event in sent] == [{'Content-Type': 'application/json'}]
+        'family_forms', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
     # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
     # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
     # skipping job's runs have a reader. The slice that gives them one removes the entry.
@@ -666,6 +649,12 @@ def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
     agents = (repo_root() / 'lambda' / 'api' / 'agents_handler.py').read_text('utf-8')
     assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
+    # 2: family_forms' "the agents' runs until 3g3-r": the runs carry no workspace (their family, agent_runs, also a
+    # counted blocker): the run's Lambdas refuse a state that names one, though its calls name the run's workspace
+    # since S12a-2's agent part. 3g3-r lifts AGENT_RUNS_STORE, makes this line fail, and drops that clause.
+    assert "the agents' runs until 3g3-r" in {name: why for _n, name, why in script.DECLARED}['family_forms']
+    runtime = (repo_root() / 'lambda' / 'agents' / 'runtime.py').read_text('utf-8')
+    assert 'require_deployment(workspace, AGENT_RUNS_STORE)' in runtime
 
 
 # ── Precondition 3's second half: S12a's built parts ─────────────────────────
@@ -679,6 +668,7 @@ _ASPECT = "the switch's CDK aspect (lib/utils/workspaces-native.ts)"
 _REFUSAL = 'the 409 workspace_required (api/projects_handler.py)'
 _FIRST_RUN = "GET /me/workspaces' workspaces_required and the web app's first run"
 _RECORD = "the switch's deployed record (lib/utils/deployed-record-read.ts)"
+_AGENT = "S12a-2's agent part (agents/principal.py call)"
 
 
 def _s12a(script) -> dict[str, Any]:
@@ -686,14 +676,17 @@ def _s12a(script) -> dict[str, Any]:
 
 
 def test_precondition_3s_s12a_is_judged_from_the_checkouts_code(script):
-    """S12a's built parts are in the release (7.294.00's switch to 7.326.00's record): the dry run judges them from
-    this checkout, and passes on it, instead of declaring all of S12a unbuilt (its agent part stays declared)."""
-    from shared import project_request_scope
+    """S12a's parts are in the release (7.294.00's switch to 7.326.00's record, and its agent part): the dry run
+    judges them from this checkout, and passes on it, instead of declaring S12a or its agent part unbuilt."""
+    from agents import principal
+    from shared import mcp_delegate, project_request_scope
 
     row = _s12a(script)
     assert (row['precondition'], row['passed']) == (3, True)
     assert row['detail'] == script.S12A_CONFIRMED
+    assert [piece for piece, _missing in script.S12A_PIECES][-1] == _AGENT
     assert project_request_scope.RESOLVE is False  # the 409's probe turned the switch on for its own call only
+    assert principal.call_domain is mcp_delegate.call_domain  # the agent part's stand-in restored: nothing sent
 
 
 def test_precondition_3s_s12a_is_not_judged_on_a_checkout_that_is_not_the_release(script):
@@ -712,6 +705,33 @@ def test_precondition_3s_s12a_reads_no_workspace_and_nothing_from_aws(script, mo
     monkeypatch.setattr(request_workspace, '_workspaces_table', no_read)
     monkeypatch.setattr(request_workspace, 'resolve_workspace', no_read)
     assert _s12a(script)['passed'] is True
+
+
+def test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction(script, monkeypatch):
+    """The agent part's probe invokes no Lambda even with a projects function configured: ``call_domain`` is the
+    stand-in in shared/mcp_delegate.py too and ``PROJECTS_FUNCTION`` is cleared for the call, each restored after."""
+    import os
+
+    from agents import principal
+    from shared import mcp_delegate
+
+    def no_invoke():
+        raise AssertionError('a Lambda was invoked')
+
+    seen: list[str | None] = []
+    real_projects = principal.projects
+
+    def projects(*args, **kwargs):
+        seen.append(os.environ.get('PROJECTS_FUNCTION'))
+        return real_projects(*args, **kwargs)
+
+    monkeypatch.setenv('PROJECTS_FUNCTION', 'voc-projects-api')
+    monkeypatch.setattr(mcp_delegate, 'get_delegate_lambda_client', no_invoke)
+    monkeypatch.setattr(principal, 'projects', projects)
+    real = mcp_delegate.call_domain
+    assert _s12a(script)['passed'] is True
+    assert seen == [None]  # cleared for the call
+    assert (mcp_delegate.call_domain, os.environ['PROJECTS_FUNCTION']) == (real, 'voc-projects-api')
 
 
 def _checkout_without(monkeypatch, script, tmp_path, missing: str, text: str | None = None) -> None:
@@ -775,6 +795,30 @@ def _switch_on_with_no_value(_script, monkeypatch, _tmp_path):
                         lambda env: env.get('PROJECTS_RESOLVE', 'true') == 'true')
 
 
+def _agent_call_unforwarded(_script, monkeypatch, _tmp_path):
+    """agents/principal.py ``call`` as it was before S12a-2's agent part: the run's claims reach the route, its
+    workspace never reaches ``call_domain``, so no ``X-Workspace-Id``."""
+    from agents import principal
+    from shared.mcp_delegate import DomainCall
+
+    def call(_function_env, method, path, claims, *, body=None, query=None, path_parameters=None):
+        return principal.call_domain(DomainCall(function_name='', method=method, path=path, body=body,
+                                                query=query or {}, path_parameters=path_parameters or {}),
+                                     claims=claims).payload
+
+    monkeypatch.setattr(principal, 'call', call)
+
+
+def _agent_call_refuses(_script, monkeypatch, _tmp_path):
+    from agents import principal
+    from shared.mcp_delegate import DelegationUnavailable
+
+    def call(*_args, **_kwargs):
+        raise DelegationUnavailable('the run names no workspace it may call in')
+
+    monkeypatch.setattr(principal, 'call', call)
+
+
 _NATIVE = 'lib/utils/workspaces-native.ts'
 _ENV_LINE = "export const PROJECTS_RESOLVE_ENV = 'PROJECTS_RESOLVE';"
 _ON_LINE = "export const PROJECTS_RESOLVE_ON = 'true';"
@@ -821,14 +865,17 @@ def test_precondition_3s_s12a_reads_the_aspects_names_whatever_their_quotes(scri
      'does not write it and check it back'),
     (lambda s, monkeypatch, t: _checkout_without(monkeypatch, s, t, 'lib/utils/deployed-record-read.ts'), _RECORD,
      'lib/utils/deployed-record-read.ts is not in the checkout'),
+    (_agent_call_unforwarded, _AGENT, "an agent's project call names no workspace for a run whose claims name one"),
+    (_agent_call_refuses, _AGENT, 'it could not be read: DelegationUnavailable'),
 ], ids=['switch-not-importable', 'switch-on-for-other-values', 'switch-on-with-no-value', 'aspect-absent',
         'aspect-other-name', 'aspect-other-value', 'aspect-sets-nothing', 'no-refusal-words', 'no-seam',
         'seam-serves-the-deployment', 'seam-refuses-otherwise', 'seam-fails', 'list-without-the-field',
         'web-list-comment-only', 'web-store-without-its-setter', 'web-switch-absent', 'record-not-written',
-        'record-reader-absent'])
+        'record-reader-absent', 'agent-call-names-no-workspace', 'agent-call-refuses'])
 def test_precondition_3s_s12a_refuses_naming_the_first_piece_missing(script, monkeypatch, tmp_path, breaks, piece,
                                                                      why):
-    from shared import project_request_scope
+    from agents import principal
+    from shared import mcp_delegate, project_request_scope
 
     breaks(script, monkeypatch, tmp_path)
     row = _s12a(script)
@@ -836,6 +883,7 @@ def test_precondition_3s_s12a_refuses_naming_the_first_piece_missing(script, mon
     assert (row['passed'], row['detail'].startswith(prefix)) == (False, True)
     assert why in row['detail']
     assert project_request_scope.RESOLVE is False  # restored whatever the seam answered
+    assert principal.call_domain is mcp_delegate.call_domain  # restored whatever the agent's call answered
 
 
 def test_the_stream_consumers_decide_with_the_one_rule():

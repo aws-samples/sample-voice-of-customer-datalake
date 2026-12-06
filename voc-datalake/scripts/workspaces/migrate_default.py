@@ -21,8 +21,9 @@ What it checks (the design's preconditions, by number):
 3. ``NOT_YET`` (api/projects_handler.py, imported from this checkout: it is built from calls) is empty, and S12a's
    built parts are in the release (``s12a``, ``S12A_PIECES``: the projects' switch and the CDK aspect that sets it,
    the 409 ``workspace_required`` for a projects request naming no workspace, ``GET /me/workspaces``'
-   ``workspaces_required`` and the web app's reader of it, and the switch's deployed record; the switch and the 409
-   run here on stand-in requests, nothing read from AWS); its agent part is declared (``s12a_agents``, below);
+   ``workspaces_required`` and the web app's reader of it, the switch's deployed record, and its agent part: an agent's
+   or workflow's call names the run's workspace (agents/principal.py ``call``); the switch, the 409 and the agent's
+   call run here on stand-in requests, nothing read from AWS or sent);
 4. ``default`` is reserved (shared/workspace_ids.py) and no workspace holds the slug: its guard row ``SLUG#default`` /
    ``META`` in voc-workspaces is absent;
 5. no ``PROJECT_ID#`` claim exists in voc-projects (a Scan of keys only, bounded by ``--max-pages``);
@@ -138,10 +139,8 @@ FIRST_IDS: Final = 10
 #: each to what shows it unbuilt): (precondition, name, why).
 DECLARED: Final = (
     (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
-                         "agents' until 3g3-c; Radar's reviews have theirs since R1); S1c's readers are guarded since "
-                         '7.305.00')),
-    (3, 's12a_agents', ("S12a-2's agent part is not built: an agent's or workflow's project call (agents/principal.py "
-                        'call) names no workspace')),
+                         "agents' until 3g3-c; the agents' runs until 3g3-r; Radar's reviews have theirs since R1); "
+                         "S1c's readers are guarded since 7.305.00")),
     (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
                                     'with an execution id), so one running cannot be seen: the ingestor records its '
                                     'runs first')),
@@ -383,31 +382,70 @@ def _deployed_record_missing() -> str | None:
     return None
 
 
-#: S12a's built parts (7.294.00's switch to 7.326.00's record), each piece precondition 3 asks of the release: its
-#: name in a refusal, and what says it is missing (None: present), in the order they landed. Its agent part is not
-#: built (``DECLARED``'s ``s12a_agents``). The born retention row (M0c's, 7.310.00) is a born deployment's: a migrated
-#: one's row is precondition 9's.
+#: The workspace the agent part's stand-in run names: well formed, so the call may send it; nothing is sent.
+_STAND_IN_WORKSPACE: Final = 'ws_00000000000000000000000000'
+#: The variable naming the projects function ``principal.projects`` invokes (agents/principal.py): cleared for the call.
+_AGENT_FUNCTION_ENV: Final = 'PROJECTS_FUNCTION'
+
+
+def _agent_call_missing() -> str | None:
+    """S12a-2's agent part: an agent's or workflow's call names the run's workspace (agents/principal.py ``call``,
+    its ``X-Workspace-Id``), so with the switch on a run's project call is not the 409 of one naming none. Asked of
+    ``projects`` itself, its claims naming a stand-in workspace, ``call_domain`` replaced for that call by one that
+    builds the event as the real one does (shared/mcp_delegate.py ``build_proxy_event``) and sends nothing (restored
+    whatever it answers). Nothing can be sent by construction: the stand-in replaces ``call_domain`` in
+    shared/mcp_delegate.py too, and ``PROJECTS_FUNCTION`` is cleared for the call (the real one refuses a call naming
+    no function before any invoke). Runs carrying a workspace are 3g3-r's: the run's Lambdas still refuse one."""
+    from agents import principal
+    from agents.plan_identity import WORKSPACE_CLAIM
+    from shared import mcp_delegate
+    from shared.mcp_delegate import DomainResult, build_proxy_event
+
+    named: list[object] = []
+
+    def stand_in(call: Any, *, claims: Mapping[str, str], workspace: str | None = None) -> Any:
+        named.append(build_proxy_event(call, claims, workspace)['headers'].get('X-Workspace-Id'))
+        return DomainResult(status_code=200, payload={})
+
+    real, real_delegate = principal.call_domain, mcp_delegate.call_domain
+    function = os.environ.pop(_AGENT_FUNCTION_ENV, None)
+    principal.call_domain = mcp_delegate.call_domain = stand_in
+    try:
+        principal.projects('GET', '/projects', {'sub': 'agent:migration-check', WORKSPACE_CLAIM: _STAND_IN_WORKSPACE})
+    finally:
+        principal.call_domain, mcp_delegate.call_domain = real, real_delegate
+        if function is not None:
+            os.environ[_AGENT_FUNCTION_ENV] = function
+    if named == [_STAND_IN_WORKSPACE]:
+        return None
+    return "an agent's project call names no workspace for a run whose claims name one"
+
+
+#: S12a's parts (7.294.00's switch to 7.326.00's record, then its agent part), each piece precondition 3 asks of the
+#: release: its name in a refusal, and what says it is missing (None: present), in the order they landed. The born
+#: retention row (M0c's, 7.310.00) is a born deployment's: a migrated one's row is precondition 9's.
 S12A_PIECES: Final = (
     ("the projects' switch (shared/project_request_scope.py resolve_switch)", _switch_missing),
     ("the switch's CDK aspect (lib/utils/workspaces-native.ts)", _aspect_missing),
     ('the 409 workspace_required (api/projects_handler.py)', _workspace_required_missing),
     ("GET /me/workspaces' workspaces_required and the web app's first run", _first_run_missing),
     ("the switch's deployed record (lib/utils/deployed-record-read.ts)", _deployed_record_missing),
+    ("S12a-2's agent part (agents/principal.py call)", _agent_call_missing),
 )
-S12A_CONFIRMED: Final = ("S12a's server switch, its record, the 409 and the web app's first run are in the checkout: "
-                         "the projects' switch, on for PROJECTS_RESOLVE=true alone, and the CDK aspect that sets it; "
-                         "the 409 workspace_required for a projects request naming no workspace; GET /me/workspaces' "
-                         "workspaces_required and the web app's reader; the switch's deployed record (its agent part: "
-                         's12a_agents)')
+S12A_CONFIRMED: Final = ("S12a's server switch, its record, the 409, the web app's first run and its agent part are in "
+                         "the checkout: the projects' switch, on for PROJECTS_RESOLVE=true alone, and the CDK aspect "
+                         "that sets it; the 409 workspace_required for a projects request naming no workspace; GET "
+                         "/me/workspaces' workspaces_required and the web app's reader; the switch's deployed record; "
+                         "an agent's or workflow's call naming the run's workspace (runs carrying one: 3g3-r)")
 
 
 def s12a_check(judged: bool) -> Check:
-    """Precondition 3, its second half, S12a's built parts: its server switch, its record, the 409 and the web app's
-    first run are in the release (``S12A_PIECES``, each judged from this checkout); its agent part is declared apart
-    (``s12a_agents``). Refuses naming the first piece missing; a piece that cannot be imported or read is missing,
-    never a pass. The switch and the 409 run in this process on stand-in requests: nothing is read from AWS. Not
-    judged when the checkout is not the release. The web app's files are read from the checkout too: the web bundle
-    carries no ``APP_VERSION``, so this assumes it was deployed from the same release as the functions."""
+    """Precondition 3, its second half, S12a's built parts: its server switch, its record, the 409, the web app's
+    first run and its agent part are in the release (``S12A_PIECES``, each judged from this checkout). Refuses naming
+    the first piece missing; a piece that cannot be imported or read is missing, never a pass. The switch, the 409 and
+    the agent's call run in this process on stand-in requests: nothing is read from AWS or sent. Not judged when the
+    checkout is not the release. The web app's files are read from the checkout too: the web bundle carries no
+    ``APP_VERSION``, so this assumes it was deployed from the same release as the functions."""
     if not judged:
         return Check(3, 's12a', False, 'not judged: the checkout is not the release')
     for piece, missing in S12A_PIECES:
