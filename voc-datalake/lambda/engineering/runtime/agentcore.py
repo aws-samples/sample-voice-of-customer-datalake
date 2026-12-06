@@ -74,13 +74,13 @@ class AgentCoreClient(Protocol):
     """The ``bedrock-agentcore`` operations this runtime calls (boto3's client)."""
 
     def invoke_agent_runtime(self, **kwargs: Any) -> Mapping[str, Any]:
-        """boto3's ``invoke_agent_runtime``."""
+        ...
 
     def invoke_agent_runtime_command(self, **kwargs: Any) -> Mapping[str, Any]:
-        """boto3's ``invoke_agent_runtime_command``."""
+        ...
 
     def stop_runtime_session(self, **kwargs: Any) -> Mapping[str, Any]:
-        """boto3's ``stop_runtime_session``."""
+        ...
 
 
 def _read(body: object) -> bytes:
