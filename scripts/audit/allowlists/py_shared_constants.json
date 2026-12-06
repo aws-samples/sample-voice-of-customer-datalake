@@ -1,6 +1,10 @@
 {
   "entries": [
     {
+      "key": "_B64URL_SEGMENT|_SOURCE_NAME::*",
+      "reason": "the base64url alphabet of a JWT segment (RFC 4648 section 5) and the characters an S3 import source folder name keeps; equal by coincidence, and the folder rule may change without the alphabet changing"
+    },
+    {
       "key": "ACCESS_SK_PREFIX|SUBSCRIBER_SK_PREFIX|USER_PK_PREFIX::*",
       "reason": "three unrelated keys that happen to start with the user namespace: a conversations partition, a briefing subscriber row and a category-access row"
     },
