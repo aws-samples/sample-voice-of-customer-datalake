@@ -101,6 +101,13 @@
         "voc-datalake/lambda/shared/retention_windows_routes.py"
       ],
       "reason": "each included router's own table getter over the binding above (the bound getter, else the env's table, ConfigurationError when unset): the read side of that one binding per router, so it goes with it"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/memory/retention/handler.py",
+        "voc-datalake/lambda/shared/feedback_form_participants.py"
+      ],
+      "reason": "a one-line DynamoDB table accessor by name (`get_dynamodb_resource().Table(name)`): memory retention's for voc-workspaces (its listing and the migration's freeze row, 7.375.00) and the forms' participants table's. Each module's one raw Table call is what test_ws_raw_access's ALLOWED counts per module, so a shared home would move that ratchet and the registered tests that pass a table name (7.375.00's landing)"
     }
   ]
 }
