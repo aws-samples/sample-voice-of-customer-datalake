@@ -146,7 +146,7 @@ const TAG_PATTERN = /^[^\s#,:][^#,:]{0,63}$/;
 /** Shared by the form and scraper label fields (`dimension_defaults`). */
 export const dimensionDefaultsSchema = z.record(z.string().regex(DIMENSION_KEY_PATTERN), z.string().regex(DIMENSION_VALUE_PATTERN))
   .refine((defaults) => Object.keys(defaults).length <= MAX_DIMENSION_DEFAULTS, {
-    message: `at most ${MAX_DIMENSION_DEFAULTS} dimension defaults`,
+    error: `at most ${MAX_DIMENSION_DEFAULTS} dimension defaults`,
   });
 /** Shared by the form and scraper label fields (`tags`). */
 export const labelTagsSchema = z.array(z.string().trim().regex(TAG_PATTERN)).max(MAX_LABEL_TAGS);

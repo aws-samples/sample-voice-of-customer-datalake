@@ -29,7 +29,7 @@ const searchInput = z.object({
   kind: z.enum(MEMORY_KINDS).optional(),
   status: z.enum(MEMORY_STATUSES).optional(),
 }).strict().refine((args) => args.mode !== 'conflicts' || args.query !== undefined, {
-  message: 'mode "conflicts" needs the new statement in query',
+  error: 'mode "conflicts" needs the new statement in query',
   path: ['query'],
 });
 type SearchArgs = z.infer<typeof searchInput>;
