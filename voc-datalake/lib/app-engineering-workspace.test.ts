@@ -41,6 +41,10 @@ const CDK_HANDLERS = /^(CustomS3AutoDeleteObjectsCustomResourceProviderHandler|B
 /** The resource types whose `PolicyDocument` is a policy (a role's inline ones are its `Policies`). */
 const DOCUMENT_TYPES = new Set(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy', 'AWS::S3::BucketPolicy',
   'AWS::SQS::QueuePolicy', 'AWS::SNS::TopicPolicy']);
+/** A role's own policies: where CDK splits its statements (its default policy and the overflow ones). */
+const POLICY_TYPES = new Set(['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy']);
+const DependsOnSchema = z.looseObject({ DependsOn: z.unknown().optional() });
+const TemplateSchema = z.record(z.string(), z.unknown());
 
 type Synth = ReturnType<typeof synthApp>;
 const resources = (synth: Synth) => synth.stackNames.flatMap((stack) =>
@@ -78,10 +82,33 @@ function mappedBack(value: unknown): unknown {
     });
   }
   if (typeof value === 'object' && value !== null) {
+    // A function whose one variable was the flag's has no environment in the unflagged synth: an `Environment` left
+    // with no `Variables` goes too.
     return Object.fromEntries(Object.entries(value).filter(([key]) => key !== ENV)
-      .map(([key, entry]) => [key, mappedBack(entry)]));
+      .map(([key, entry]): [string, unknown] => [key, mappedBack(entry)])
+      .filter(([key, entry]) => !((key === 'Variables' || key === 'Environment') && isEmptyRecord(entry))));
   }
   return value;
+}
+
+const isEmptyRecord = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
+
+/** A stack's resources split for the comparison: its policy documents' statements, all of them in one sorted list (the
+ *  id's longer spelling may move where CDK splits a role's statements between its default and overflow policies, by
+ *  design), and every other resource by id, with its `DependsOn` on those policies left out for the same reason. */
+function comparedParts(resources: Record<string, { Type: string; Properties?: Record<string, unknown> }>) {
+  const policyIds = new Set(Object.entries(resources).filter(([, r]) => POLICY_TYPES.has(r.Type)).map(([id]) => id));
+  const statements = Object.entries(resources).filter(([id]) => policyIds.has(id))
+    .flatMap(([, r]) => DocumentSchema.parse(r.Properties?.PolicyDocument).Statement)
+    .map((statement) => JSON.stringify(statement)).sort((a, b) => a.localeCompare(b));
+  const others = Object.fromEntries(Object.entries(resources).filter(([id]) => !policyIds.has(id))
+    .map(([id, r]) => {
+      const dependsOn = DependsOnSchema.parse(r).DependsOn;
+      if (!Array.isArray(dependsOn)) return [id, r];
+      return [id, { ...r, DependsOn: dependsOn.filter((name) => typeof name !== 'string' || !policyIds.has(name)) }];
+    }));
+  return { statements, others };
 }
 
 /** A template without its deployed records (the flag's own, VocCoreStack's `EngineeringWorkspaceRecord`). */
@@ -141,10 +168,14 @@ describe('engineeringWorkspace=<id>', () => {
       return parsed;
     };
     const differing = scoped.stackNames.flatMap((stack) => {
-      const flagged = ResourcesSchema.parse(mappedBack(withoutRecord(comparable(scoped, stack)))).Resources;
-      const plain = ResourcesSchema.parse(mappedBack(comparable(unscoped, stack))).Resources;
-      const ids = [...new Set([...Object.keys(flagged), ...Object.keys(plain)])];
-      return ids.filter((id) => JSON.stringify(flagged[id]) !== JSON.stringify(plain[id])).map((id) => `${stack}/${id}`);
+      const flagged = comparedParts(ResourcesSchema.parse(mappedBack(withoutRecord(
+        TemplateSchema.parse(comparable(scoped, stack))))).Resources);
+      const plain = comparedParts(ResourcesSchema.parse(mappedBack(comparable(unscoped, stack))).Resources);
+      const ids = [...new Set([...Object.keys(flagged.others), ...Object.keys(plain.others)])];
+      const policies = JSON.stringify(flagged.statements) === JSON.stringify(plain.statements) ? []
+        : [`${stack}/(its policies' statements)`];
+      return [...policies, ...ids.filter((id) => JSON.stringify(flagged.others[id]) !== JSON.stringify(plain.others[id]))
+        .map((id) => `${stack}/${id}`)];
     });
     expect(differing).toStrictEqual([]);
   }, SYNTH_TIMEOUT_MS);
