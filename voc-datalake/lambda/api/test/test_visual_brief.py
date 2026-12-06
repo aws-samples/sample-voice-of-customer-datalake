@@ -64,7 +64,7 @@ def _brief(docs: list[dict], doc_ids, *, extracted: dict[str, str] | None = None
     with patch.dict(os.environ, {'RAW_DATA_BUCKET': 'test-bucket'}), \
             patch.object(product_context, '_list_doc_items', return_value=list(docs)), \
             patch.object(product_context, '_s3', return_value=s3):
-        return product_context.build_visual_brief_block('proj-1', doc_ids)
+        return product_context.build_visual_brief_block('proj-1', doc_ids, workspace=None)
 
 
 def _caps() -> tuple[int, int]:
@@ -486,7 +486,7 @@ class TestOneFailureDoesNotTakeTheOthers:
                 patch.object(product_context, '_list_doc_items',
                              return_value=[SELECTED_IMAGE]), \
                 patch.object(product_context, '_s3') as s3_factory:
-            result = product_context.build_visual_brief_block('proj-1', ['mockup'])
+            result = product_context.build_visual_brief_block('proj-1', ['mockup'], workspace=None)
 
         assert result == ('', [])
         s3_factory.assert_not_called()

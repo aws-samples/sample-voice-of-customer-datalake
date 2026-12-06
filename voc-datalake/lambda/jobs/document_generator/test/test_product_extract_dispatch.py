@@ -70,11 +70,11 @@ def test_a_workspaces_extract_job_runs_in_its_workspace():
 
 
 def test_the_works_that_take_a_workspace_are_named():
-    """The extract (3h-S8 part 1), the PRD, the PR/FAQ and the product report (part 4) take the workspace, and a
-    prototype's draft (3h-S7's drafts part 2); the prototype build does not yet."""
+    """The extract (3h-S8 part 1), the PRD, the PR/FAQ and the product report (part 4) take the workspace, a
+    prototype's draft (3h-S7's drafts part 2) and its build (3h-S7's build)."""
     taken = {doc_type for doc_type in ('product_extract', 'prd', 'prfaq', 'product_report', 'build_prototype',
                                        'draft_prototype', None) if H._per_workspace_work({'doc_type': doc_type})}
-    assert taken == {'product_extract', 'prd', 'prfaq', 'product_report', 'draft_prototype'}
+    assert taken == {'product_extract', 'prd', 'prfaq', 'product_report', 'draft_prototype', 'build_prototype'}
 
 
 def test_a_config_without_a_doc_type_is_a_prd_and_takes_the_workspace():
@@ -84,10 +84,10 @@ def test_a_config_without_a_doc_type_is_a_prd_and_takes_the_workspace():
     assert H._per_workspace_work({'doc_type': None}) is False
 
 
-@pytest.mark.parametrize('doc_type', ['build_prototype', 'a_work_no_release_names'])
+@pytest.mark.parametrize('doc_type', ['a_work_no_release_names'])
 def test_every_other_work_of_a_workspaces_job_is_refused_before_it_runs(doc_type):
-    """The prototype build does not take a workspace yet (``_per_workspace_work``), nor does a type no work has: its
-    work fails its own row in A, named, before anything of it runs (its tables are never opened)."""
+    """A type no work has does not take a workspace (``_per_workspace_work``; the prototype build does since 3h-S7's
+    build): its work fails its own row in A, named, before anything of it runs (its tables are never opened)."""
     resource = _resource()
     event = {'project_id': 'p1', 'job_id': 'job_1', 'doc_config': {'doc_type': doc_type}, 'workspace_id': WS}
     with patch.object(H, 'get_dynamodb_resource', return_value=resource), \

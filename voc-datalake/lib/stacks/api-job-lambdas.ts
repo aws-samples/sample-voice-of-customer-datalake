@@ -16,6 +16,7 @@ import {
 } from '../utils/lambda-asset-excludes';
 import { grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
+import { grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
@@ -247,6 +248,10 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // The company logo (Company → Design system), inlined into a prototype as a data: URL
   // (lambda/shared/company_logo.py): VocCoreStack's read-only managed policy (KMS decrypt is granted above).
   documentGeneratorRole.addManagedPolicy(companyLogoReadPolicy);
+  // A workspace prototype build's pin form lookup row (3h-S7's build, lambda/shared/workspace_routing.py hold_lookup):
+  // the stack's one PinFormLookupPolicy, the projects API's too (put and get on FORM#pf_ only, no delete), attached by
+  // the role, and the workspaces table key's write actions; no new resource and nothing inline.
+  const pinFormLookupEnv = grantPinFormLookup(documentGeneratorRole, ctx.props.workspacesTable);
 
   const documentGeneratorLambda = createJobLambda('DocumentGeneratorJob', {
     baseName: 'voc-job-document-generator',
@@ -256,6 +261,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
     memorySize: 1024,
     environment: {
       ...projectTablesEnvironment,
+      ...pinFormLookupEnv,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       // No PROTOTYPES_CDN_URL: this job writes prototype HTML to S3 but no
       // longer builds its URL. That moved to the projects API, which signs it

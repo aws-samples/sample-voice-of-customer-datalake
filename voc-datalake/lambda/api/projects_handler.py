@@ -423,6 +423,12 @@ DRAFT_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
     ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_PROTO}/drafts'),
 })
+#: A prototype's build (3h-S7's build): its sources (the PRD and PR/FAQ, research, visuals and the base a revision
+#: names) are checked in the request's scope's project and the job row is there; the document generator runs the job in
+#: its scope (``_per_workspace_work``): it reads those sources, its grounding, design system and logo there, writes the
+#: version, its object under ``ws/{ws}/prototypes/`` and its pin form there, and claims the form's lookup row naming the
+#: workspace (shared/workspace_routing.py ``hold_lookup``) before the version.
+BUILD_ROUTES: Final = frozenset({('POST', f'{_P}/build-prototype')})
 
 #: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
 #: scope and start its assist job there; the work regenerates in the job's workspace, the image under that scope's
@@ -470,6 +476,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
     'test_avatar_routes_workspace.py': AVATAR_ROUTES,
     'test_prototype_drafts_workspace.py': DRAFT_ROUTES,
+    'test_prototype_build_workspace.py': BUILD_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -501,9 +508,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
     # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
-    # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
-    # The build.
-    **_family('3h-S7', ('POST', f'{_P}/build-prototype')),
+    # (The prototypes' pins left in 3h-S7's part 1, the outline and walkthrough in part 2, the drafts in its drafts
+    # parts, the build in its build: BUILD_ROUTES.)
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
@@ -5141,7 +5147,8 @@ def api_suggest_document_brief(project_id: str):
     return _started_feedback_assist(project_id, ASSIST_DOCUMENT_BRIEF, draft_intent.validate_brief_body)
 
 
-def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) -> str | None:
+def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str, *,
+                         workspace: WorkspaceScope | None) -> str | None:
     """
     Check that a client-supplied source document id names a document of the
     expected type in THIS project, and return it. Absent, null or blank means
@@ -5168,8 +5175,10 @@ def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) 
         return None
     if len(document_id) > MAX_KEY_SEGMENT_ID_LEN:
         raise ValidationError(f'{field} is not a valid document id')
+    # In the request's own project (3h-S7's build): an id of another workspace's project of the same id resolves
+    # nothing here, as an id of another project never did.
     item = get_projects_table().get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'{sk_prefix}{document_id}'},
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{sk_prefix}{document_id}'},
     ).get('Item')
     if not item:
         raise NotFoundError(f'{field}: no such document in this project')
@@ -5184,7 +5193,8 @@ def _validated_source_id(project_id: str, sk_prefix: str, raw: Any, field: str) 
 MAX_SELECTED_RESEARCH_IDS = 10
 
 
-def _validated_research_ids(project_id: str, raw: Any, field: str) -> list[str]:
+def _validated_research_ids(project_id: str, raw: Any, field: str, *,
+                            workspace: WorkspaceScope | None) -> list[str]:
     """
     Check that every client-supplied research id names a research report in THIS
     project, and return them in the order they were sent. Absent or empty means
@@ -5211,10 +5221,11 @@ def _validated_research_ids(project_id: str, raw: Any, field: str) -> list[str]:
     one 400 rather than N reads and then a 400. Duplicates are collapsed: a
     repeated id would otherwise be read twice and injected into the prompt twice.
     """
-    return _validated_source_ids(project_id, raw, field, 'RESEARCH#', MAX_SELECTED_RESEARCH_IDS)
+    return _validated_source_ids(project_id, raw, field, 'RESEARCH#', MAX_SELECTED_RESEARCH_IDS, workspace=workspace)
 
 
-def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, cap: int) -> list[str]:
+def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, cap: int, *,
+                          workspace: WorkspaceScope | None) -> list[str]:
     """``raw`` as at most ``cap`` distinct ids of this project's ``prefix`` documents, in the order
     sent ([] when absent); the arity bound is checked before the first read."""
     if raw is None:
@@ -5225,7 +5236,7 @@ def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, ca
         raise ValidationError(f'{field} names more than {cap} documents')
     document_ids: list[str] = []
     for entry in raw:
-        document_id = _validated_source_id(project_id, prefix, entry, field)
+        document_id = _validated_source_id(project_id, prefix, entry, field, workspace=workspace)
         if document_id and document_id not in document_ids:
             document_ids.append(document_id)
     return document_ids
@@ -5237,7 +5248,8 @@ def _validated_source_ids(project_id: str, raw: Any, field: str, prefix: str, ca
 # that is derived from it.
 
 
-def _validated_product_doc_ids(project_id: str, raw: Any, field: str) -> list[str]:
+def _validated_product_doc_ids(project_id: str, raw: Any, field: str, *,
+                               workspace: WorkspaceScope | None) -> list[str]:
     """
     Check that every client-supplied product-doc id names an uploaded visual in
     THIS project, and return them in the order they were sent. Absent, null or
@@ -5264,7 +5276,7 @@ def _validated_product_doc_ids(project_id: str, raw: Any, field: str) -> list[st
     palette repeated in the prompt.
     """
     return _validated_source_ids(
-        project_id, raw, field, PRODUCT_DOC_SK_PREFIX, MAX_SELECTED_PRODUCT_DOC_IDS,
+        project_id, raw, field, PRODUCT_DOC_SK_PREFIX, MAX_SELECTED_PRODUCT_DOC_IDS, workspace=workspace,
     )
 
 
@@ -5677,6 +5689,8 @@ def api_build_prototype(project_id: str):
     # Read once: it is both a stored field and the switch deciding whether the id
     # list is looked at at all — see `selected_research_ids` below.
     use_research = bool(body.get('use_research'))
+    # The request's scope (3h-S7's build): every id below is checked in its own project, and the job runs there.
+    workspace = _request_scope().workspace
     doc_config = {
         'doc_type': 'build_prototype',
         'title': title,
@@ -5693,16 +5707,16 @@ def api_build_prototype(project_id: str):
         # model built without ever seeing the prototype it supposedly revises,
         # after a billed multi-minute Bedrock call.
         'base_prototype_id': _validated_source_id(
-            project_id, 'PROTOTYPE#', body.get('base_prototype_id'), 'base_prototype_id',
+            project_id, 'PROTOTYPE#', body.get('base_prototype_id'), 'base_prototype_id', workspace=workspace,
         ),
         # Optional aiming: build from THESE documents instead of the newest of
         # each type. Validated before the job exists, so a bad id costs a 4xx
         # rather than a billable build that fails minutes later.
         'source_prd_id': _validated_source_id(
-            project_id, 'PRD#', body.get('source_prd_id'), 'source_prd_id',
+            project_id, 'PRD#', body.get('source_prd_id'), 'source_prd_id', workspace=workspace,
         ),
         'source_prfaq_id': _validated_source_id(
-            project_id, 'PRFAQ#', body.get('source_prfaq_id'), 'source_prfaq_id',
+            project_id, 'PRFAQ#', body.get('source_prfaq_id'), 'source_prfaq_id', workspace=workspace,
         ),
         # Optional extra grounding, chosen per build rather than remembered per
         # project (the same answer #320 took for the source ids). All three absent
@@ -5732,7 +5746,7 @@ def api_build_prototype(project_id: str):
         # `RESEARCH#` prefix, so a replay of the job cannot reach an unvalidated
         # id if the switch is ever read differently.
         'selected_research_ids': _validated_research_ids(
-            project_id, body.get('selected_research_ids'), 'selected_research_ids',
+            project_id, body.get('selected_research_ids'), 'selected_research_ids', workspace=workspace,
         ) if use_research else [],
         # Visual grounding: uploaded mockups/screenshots whose extracted design
         # description the generator injects. No `use_visuals` switch beside it, on
@@ -5742,13 +5756,11 @@ def api_build_prototype(project_id: str):
         # (there is no "off" for the check to skip), which is the `base_prototype_id`
         # rule rather than the `selected_research_ids` one.
         'selected_product_doc_ids': _validated_product_doc_ids(
-            project_id, body.get('selected_product_doc_ids'), 'selected_product_doc_ids',
+            project_id, body.get('selected_product_doc_ids'), 'selected_product_doc_ids', workspace=workspace,
         ),
     }
     # The no-source build used to fail only inside the job, after this 202: it is
     # refused here now (409), before any job row (tenet 2, shared/methodology.py).
-    # The request's scope (the deployment's: the route is refused in a workspace until 3h-S7, NOT_YET).
-    workspace = _request_scope().workspace
     assessment = methodology.for_prototype_request(_methodology_items(project_id, workspace=workspace))
     if methodology.is_blocked(assessment):
         _require_project_exists(project_id, workspace)

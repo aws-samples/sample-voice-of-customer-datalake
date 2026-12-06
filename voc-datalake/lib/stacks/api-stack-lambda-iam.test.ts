@@ -386,6 +386,22 @@ describe('ProjectsLambdaRole claims a workspace pin form\'s lookup row', () => {
     const inline = policyStatementsOf(apiTemplate(), 'ProjectsLambdaRoleDefaultPolicy');
     expect(inline.filter((s) => s.resource.includes('Workspaces'))).toStrictEqual([]);
   });
+
+  it('is the document generator\'s too, for a workspace build, with the table named and nothing inline (7.397.00)', () => {
+    const entry = policyEntry();
+    // One policy for both roles: no second copy (the stack's resource headroom).
+    expect(Object.keys(apiTemplate().findResources('AWS::IAM::ManagedPolicy'))
+      .filter((id) => id.startsWith('PinFormLookupPolicy'))).toHaveLength(1);
+    const role = JSON.stringify(Object.entries(apiTemplate().findResources('AWS::IAM::Role'))
+      .find(([id]) => id.startsWith('DocumentGeneratorRole'))?.[1]);
+    expect(role).toContain(JSON.stringify({ Ref: entry?.[0] }));
+    const inline = policyStatementsOf(apiTemplate(), 'DocumentGeneratorRoleDefaultPolicy');
+    expect(inline.filter((s) => s.resource.includes('Workspaces') && s.actions.some((a) => a.startsWith('dynamodb:'))))
+      .toStrictEqual([]);
+    const generator = Object.entries(apiTemplate().findResources('AWS::Lambda::Function'))
+      .find(([id]) => id.startsWith('DocumentGeneratorJob'));
+    expect(LambdaEnvSchema.parse(generator?.[1]).Properties.Environment?.Variables).toHaveProperty('WORKSPACES_TABLE');
+  });
 });
 
 describe('the integrations API clears a workspace\'s breaker row', () => {

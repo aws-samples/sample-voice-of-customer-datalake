@@ -238,7 +238,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # report's own call names the deployment.
     # -5 (3h-S8, part 4): the product report takes its job's scope (its context, sources, block, document keys and
     # counted create); what stays is the visual brief block's read (the prototype build's, 3h-S7).
-    'lambda/api/product_context.py': 1,
+    # -1 (3h-S7's build, 7.397.00): the visual brief block reads its caller's scope; none left there.
     # lambda/api/projects.py: none since 3h-S7 part 2c (7.351.00): every literal workspace=None call there now takes its scope.
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
@@ -269,7 +269,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # stays the deployment's, marked, until its job runs in a workspace).
     # -5 (3h-S7's walkthrough draft, 7.358.00): its start, its work and its sources take their scope.
     # -2 (3h-S7's drafts part 2, 7.359.00): a draft's start reads its prototype and store in the request's scope.
-    'lambda/api/projects_handler.py': 1,
+    # lambda/api/projects_handler.py: none since 3h-S7's build (7.397.00): the build's id checks take the request's scope.
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -318,7 +318,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -8 (3h-S7's drafts part 2, 7.359.00): the draft job reads and writes in its job's scope; `_document_by_id` and
     # `_project_name` take a required keyword, so the build's source reads and its name name the deployment (marked:
     # the build is NOT_YET).
-    'lambda/jobs/document_generator/handler.py': 8,
+    # -7 (3h-S7's build, 7.397.00): the build's sources, name, grounding, design system, logo, object and version take
+    # its job's scope; what stays is `_company_knowledge`'s fallback without a grounding, which no production path
+    # reaches.
+    'lambda/jobs/document_generator/handler.py': 1,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes

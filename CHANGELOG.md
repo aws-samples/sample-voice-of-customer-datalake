@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.397.00] - 2026-12-06
+
+A prototype is built in its workspace (3h-S7's build, docs/multi-workspace.md's project plan). No production behaviour
+change: with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), every build is the deployment's
+exactly as before. 3h-S7 has one route left in `NOT_YET`, the Validate step's testers' card (`PUT …/validation/form`),
+which writes the prototype's pin form.
+
+### Changed
+
+- **The build route** (`POST /projects/{id}/build-prototype`, out of `NOT_YET` into `BUILD_ROUTES`) takes the
+  request's scope. Every source id it is sent (`source_prd_id`, `source_prfaq_id`, `base_prototype_id`, the research
+  and the visuals) is checked in the request's own project (`_validated_source_id` and its list forms take a required
+  `workspace`). An id of the deployment's project of the same id, or of another workspace's, is the 404 of an id of
+  no document in this project, before any job row. The job row is in the workspace's jobs partition and its event
+  names the workspace.
+- **The build job** (`jobs/document_generator/handler.py` `_generate_prototype`; `build_prototype` joins
+  `PER_WORKSPACE_WORKS`) runs in its job's scope. It reads the PRD, PR/FAQ, research, visuals
+  (`api/product_context.py` `build_visual_brief_block`) and the base a revision names there, with the project's name,
+  the grounding, the design system and the logo (7.371.00). It writes the version and its listing there, and its
+  object under `ws/{ws}/prototypes/` (the shared `put_prototype_html`, with the workspace's pin submit metadata).
+- **Its pin form** is the workspace's own id (`scoped_pin_form_id`), in the workspace's forms partition, named on the
+  version's row (`PIN_FORM_FIELD`). Its public lookup row in voc-workspaces is claimed first, naming the workspace
+  (`hold_lookup`, as a version's save does), so testers' pins route there. A workspace build without voc-workspaces
+  configured, or whose claim fails, is built without the widget (counted, as a failed form write always was). Its row
+  still names its own form id (a pure id), so a later form write lands at it.
+- **IAM, with no new resource:** the stack's one `PinFormLookupPolicy` (7.360.00) is built once per stack
+  (`lib/utils/workspace-resolution-grants.ts` `grantPinFormLookup`) and attached to the document generator's role as
+  well as the projects role. The generator also gets the workspaces table key's write actions and `WORKSPACES_TABLE`.
+  Nothing is added to its inline policy. Tenet 6's row names it.
+
+### Tests
+
+- api/test/test_prototype_build_workspace.py (new, the family's suite):
+  - a caller outside A gets the one 404 and nothing is touched;
+  - B's member gets the missing project's 404;
+  - a source only another scope holds (the deployment's PRD, PR/FAQ, research or prototype of A's project id, B's
+    prototype, an unknown visual) is refused before any job row. Red with the deployment's project read for the
+    check, at the shared read and at the research call site.
+  - A's build starts in A, its event naming A.
+- jobs/document_generator/test/test_prototype_build_workspace.py (new):
+  - A's build reads A's PRD and name, never the deployment's, and its version and object are A's;
+  - its pin form is A's own id in A's partition, named on the row and in the stored page, and its lookup row names A.
+    Red with the claim removed.
+  - the aimed PRD, the research and a revision's base (its HTML under A's prefix) are A's, never the deployment's of
+    the same ids. Red with each by-id read put back to the deployment's.
+  - a claim refused (a lookup row naming another workspace) or no voc-workspaces gives no widget and no form, and
+    the row still names A's own form id;
+  - the object's metadata names A's own form's submit URL;
+  - a replay writes nothing twice, and a delivery stopped before the row re-claims its one lookup row (no
+    `PrototypePinFormFailed` counted) and keeps the widget.
+  - a base only the deployment's project of A's id holds fails the build before the model. Red with the base's row
+    read in the deployment's project.
+  - The suite is red on 7.372.00's generator.
+- **Not yet pinned by a case of its own (a follow-up):** a workspace build's visual brief and product context against
+  deployment twins of the same ids. They need a ready-image fixture. Today the required `workspace` keyword and the
+  literal-None ratchet hold them.
+- api-stack-lambda-iam.test.ts: one PinFormLookupPolicy, the document generator's too; nothing of voc-workspaces in
+  its inline policy; `WORKSPACES_TABLE` in its environment.
+- The deployment's callers name `workspace=None`, so the generator's suites are unchanged in what they assert.
+  test_product_extract_dispatch.py counts the build among the per-workspace works.
+- The literal-None ratchet goes down: the generator 8 to 1; `projects_handler.py` and `api/product_context.py` none.
+
 ## [7.396.00] - 2026-12-06
 
 3g3-c Option A, part 2 (E1): M2's `engineering` step copies the engineering agents' rows into default. It is an

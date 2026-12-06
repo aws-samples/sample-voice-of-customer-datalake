@@ -29018,6 +29018,97 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.397.00",
+      "aliases": [
+        "7.397.0"
+      ],
+      "title": "A prototype is built in its workspace (3h-S7's build, docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.397.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_source_only_another_scope_holds_is_refused_and_no_job_starts[source_prd_id-prd_8350bb987f6755213c8d]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0fe532810efd4c895dffd078112db7c416787831917cbac3f50b1c19ba8b4b32",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_source_only_another_scope_holds_is_refused_and_no_job_starts[source_prd_id-prd_6a3d7b4a1c8f2e0d9b5e]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_a_members_build_starts_in_their_workspace_on_their_sources",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0fe532810efd4c895dffd078112db7c416787831917cbac3f50b1c19ba8b4b32",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f239300d00f6aaed364a9f3aace3cb6e555311599759ee0f9bcfcd138f2a25c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_claims_its_pin_forms_lookup_row_and_names_its_form",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f239300d00f6aaed364a9f3aace3cb6e555311599759ee0f9bcfcd138f2a25c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts",
+          "name": "ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.372.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2466e6b332ccfe7579354f4661eeeeb7ba12c0734085f9dbc734938a7b50fe2d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_named_sources_research_and_base_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ac5557c9d6c5a38b55ac57813238eeab3fbb51df649a3f27e0f250c99b290f5c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_base_only_the_deployments_project_holds_fails_the_workspace_build_before_the_model",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cbda0d5cf173a4a532656571749a50ad804f1198ed37218c6d59f5bc20f7294",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

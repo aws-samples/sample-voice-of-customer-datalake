@@ -232,7 +232,7 @@ class TestPinWidgetDegrades:
                 patch.object(handler, 'ensure_pin_form', side_effect=RuntimeError('down')), \
                 patch.object(handler, 'logger') as log, \
                 patch.object(handler, 'metrics') as metric:
-            assert handler._with_pin_widget('p1', 'doc1', 'T', '<html></html>') == '<html></html>'
+            assert handler._with_pin_widget('p1', 'doc1', 'T', '<html></html>', workspace=None) == '<html></html>'
         log.warning.assert_called_once_with(
             'Prototype pin form unavailable; built without the widget', extra={'error_type': 'RuntimeError'})
         metric.add_metric.assert_called_once_with(name='PrototypePinFormFailed', unit='Count', value=1)
@@ -260,7 +260,7 @@ def _failing_producer(name: str, error: Exception) -> dict[str, ModuleType]:
     """A stand-in ``api.product_context`` whose ``name`` raises ``error``."""
     module = ModuleType('api.product_context')
 
-    def producer(*_args):
+    def producer(*_args, **_kwargs):
         raise error
 
     setattr(module, name, producer)
@@ -278,7 +278,7 @@ class TestOptionalSectionsDegrade:
     def test_a_failed_visual_brief_logs_the_error(self):
         with patch.dict(sys.modules, _failing_producer('build_visual_brief_block', ValueError('boom'))), \
                 patch.object(handler, 'logger') as log:
-            assert handler._visual_brief('p1', ['v1']) == ('', [])
+            assert handler._visual_brief('p1', ['v1'], workspace=None) == ('', [])
         log.warning.assert_called_once_with('Failed to build visual brief: boom')
 
 
@@ -398,7 +398,7 @@ class TestPrototypeObject:
         s3.put_object.return_value = {}
         with patch.object(handler, '_s3', return_value=s3), \
                 pytest.raises(RuntimeError) as raised:
-            handler._put_prototype_html('p1', 'd1', '<html></html>')
+            handler._put_prototype_html('p1', 'd1', '<html></html>', workspace=None)
         assert str(raised.value) == 'S3 did not identify the winning prototype object.'
 
 
@@ -406,7 +406,7 @@ class TestNewestDocument:
     def _newest(self, pages: list[dict]) -> tuple[str | None, MagicMock]:
         table = MagicMock()
         table.query.side_effect = pages
-        return handler._newest_document_id(table, 'p1', 'PRD#'), table
+        return handler._newest_document_id(table, 'p1', 'PRD#', workspace=None), table
 
     def test_the_query_reads_only_the_ranking_attributes_of_the_type(self):
         _, table = self._newest([{'Items': []}])

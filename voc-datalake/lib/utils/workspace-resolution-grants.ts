@@ -24,7 +24,7 @@ import * as cdk from 'aws-cdk-lib';
 import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import { KEY_ACTIONS_FOR_WRITE_ONLY_GRANT } from './table-write-grants';
+import { KEY_ACTIONS_FOR_WRITE_ONLY_GRANT, keyScopedWriteStatement } from './table-write-grants';
 
 /** A workspace's entry audit partition in voc-workspaces. */
 export const WORKSPACE_AUDIT_PARTITION = 'AUDIT#WS#*';
@@ -32,12 +32,12 @@ export const WORKSPACE_AUDIT_PARTITION = 'AUDIT#WS#*';
 export const WORKSPACE_RESOLUTION_POLICY_ID = 'WorkspaceResolutionPolicy';
 /** A workspace prototype's pin form lookup row in voc-workspaces (lambda/shared/workspace_routing.py `hold_lookup`,
  *  3h-S7): `FORM#pf_<16 hex>` / `META`, so never a feedback form's `FORM#ff_…` row. */
-export const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
+const PIN_FORM_LOOKUP_PARTITION = 'FORM#pf_????????????????';
 /** The attributes its put writes (lambda/shared/workspace_routing.py `claim_lookup`: the key, `workspace_id` and
  *  `created_at`), so a put IAM allows over an existing row can carry nothing but routing fields. */
-export const PIN_FORM_LOOKUP_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'created_at'] as const;
-/** The projects API's policy that claims it (lib/stacks/api-projects-lambda.ts), a writer of `AUDIT#WS#*` to the
- *  audit-row guard (lib/utils/audit-row-guard.ts). */
+const PIN_FORM_LOOKUP_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'created_at'] as const;
+/** The stack's one policy that claims it ({@link grantPinFormLookup}: the projects API's role and, since 7.397.00,
+ *  the document generator's), a writer of `AUDIT#WS#*` to the audit-row guard (lib/utils/audit-row-guard.ts). */
 export const PIN_FORM_LOOKUP_POLICY_ID = 'PinFormLookupPolicy';
 
 const leadingKeys = (partitions: string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } });
@@ -213,3 +213,39 @@ export function grantRequestWorkspace(
   userPool.grant(role, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   return { ...grantWorkspaceResolution(workspacesTable, role), USER_POOL_ID: userPool.userPoolId };
 }
+
+/**
+ * A workspace prototype version's save claims its pin form's lookup row, which the public pin submit finds the form by
+ * (lambda/shared/workspace_routing.py `hold_lookup`: the projects API's `version_from_html`, and since 3h-S7's build the
+ * document generator's prototype build): a conditional PutItem of a new row and, when it is already there (a replay),
+ * one consistent GetItem to check it names the same workspace. Nothing else of the table and no delete (no projects
+ * route or job deletes one; a workspace's hard delete removes its rows by its own role). The put is held to the
+ * attributes the claim writes (`PIN_FORM_LOOKUP_ATTRIBUTES`, 7.372.00): an overwrite IAM allows carries routing fields
+ * only. One customer-managed policy per stack (the owner's decision, 7.355.00's Open: one resource of the stack's
+ * headroom), because the projects role's inline policy is at its size check; the audit-row guard puts its Denies here
+ * too, not inline (lib/stacks/api-stack-mcp.test.ts).
+ */
+function pinFormLookupPolicy(stack: cdk.Stack, workspacesTable: dynamodb.ITable): iam.ManagedPolicy {
+  const existing = stack.node.tryFindChild(PIN_FORM_LOOKUP_POLICY_ID);
+  if (existing instanceof iam.ManagedPolicy) return existing;
+  return new iam.ManagedPolicy(stack, PIN_FORM_LOOKUP_POLICY_ID, {
+    description: 'A workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
+    statements: [
+      // lambda/shared/test/test_workspace_routing.py ties the attribute list to the claim's item.
+      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION], [...PIN_FORM_LOOKUP_ATTRIBUTES]),
+      new iam.PolicyStatement({
+        actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
+        conditions: leadingKeys([PIN_FORM_LOOKUP_PARTITION]),
+      }),
+    ],
+  });
+}
+
+/** `role` may claim a workspace pin form's lookup row: the stack's one {@link pinFormLookupPolicy}, attached by the role
+ *  (so its functions deploy after it), and the table key's write actions; the table's name for its environment. */
+export function grantPinFormLookup(role: iam.Role, workspacesTable: dynamodb.ITable): Record<string, string> {
+  role.addManagedPolicy(pinFormLookupPolicy(cdk.Stack.of(role), workspacesTable));
+  workspacesTable.encryptionKey?.grant(role, ...KEY_ACTIONS_FOR_WRITE_ONLY_GRANT);
+  return { WORKSPACES_TABLE: workspacesTable.tableName };
+}
+

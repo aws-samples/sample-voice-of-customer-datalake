@@ -125,18 +125,21 @@ from shared.prototype_drafts import (
 )
 from shared.prototype_incorporation import parse_pin_outcomes
 from shared.prototype_pins import (
+    PIN_FORM_FIELD,
     PIN_SUBMIT_API_BASE_ENV,
     ensure_pin_form,
     get_pin,
     incorporation_pins_block,
     inject_pin_widget,
     pin_submit_url,
+    scoped_pin_form_id,
     strip_pin_widget,
 )
 from shared.prototype_versions import put_prototype_html, read_prototype_html, version_html
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough, strip_walkthrough
-from shared.tables import get_jobs_table
+from shared.tables import get_jobs_table, get_workspaces_table
 from shared.timestamps import now_iso
+from shared.workspace_routing import hold_lookup
 from shared.ws_repo import WorkspaceScope, event_scope
 
 # Environment
@@ -445,20 +448,22 @@ def _aggregates_table():
     return get_dynamodb_resource().Table(table_name) if table_name else None
 
 
-def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str) -> str:
-    """``html`` with the prototype pin widget, after ensuring the document's pin form.
+def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str, *, workspace: WorkspaceScope | None) -> str:
+    """``html`` with the prototype pin widget, after ensuring the document's pin form in ``workspace``.
 
-    One form per prototype document (id derived from ``doc_id``, conditional
-    put — a replayed job re-creates nothing). Best effort: a prototype without
-    the widget is still a prototype, so a failed form write degrades the build
-    instead of failing it, and is counted.
+    One form per prototype document (``scoped_pin_form_id``: the deployment's formula, or one that also takes the
+    workspace id; a conditional put, so a replayed job re-creates nothing). In a workspace the form's public lookup row
+    is claimed first, naming the workspace (shared/workspace_routing.py ``hold_lookup``, as a version's save does), so
+    its testers' pins route there. Best effort: a prototype without the widget is still a prototype, so a failed claim
+    or form write (voc-workspaces not configured included) degrades the build instead of failing it, and is counted.
     """
     table = _aggregates_table()
     if table is None:
         return html
     try:
-        # deployment: the prototype build is refused in a workspace until 3h-S7's build (NOT_YET).
-        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=None)
+        if workspace is not None:
+            hold_lookup(get_workspaces_table(), scoped_pin_form_id(doc_id, workspace=workspace), workspace, now_iso())
+        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=workspace)
     except Exception as exc:  # noqa: BLE001 - the widget must never fail a build
         logger.warning('Prototype pin form unavailable; built without the widget',
                        extra={'error_type': type(exc).__name__})
@@ -496,7 +501,7 @@ def _company_knowledge(grounding: Grounding | None = None, table: object = None)
     if grounding is not None:
         return grounding.text
     # deployment: no production path reaches here without a grounding (both prototype builds pass theirs); a caller
-    # that ever does gets the deployment's company context, and the prototype is refused in a workspace (3h-S7).
+    # that ever does gets the deployment's company context.
     return company_context_block(table if table is not None else _aggregates_table(), workspace=None)
 
 
@@ -641,7 +646,7 @@ def _product_context(project_id: str, *, workspace: WorkspaceScope | None) -> tu
     return block, block != NO_PRODUCT_CONTEXT
 
 
-def _visual_brief(project_id: str, doc_ids) -> tuple[str, list[str]]:
+def _visual_brief(project_id: str, doc_ids, *, workspace: WorkspaceScope | None) -> tuple[str, list[str]]:
     """The quoted descriptions of the SELECTED visuals, plus the ids that are in them.
 
     A thin, defensive wrapper in the same shape as `_product_context` above, and
@@ -657,7 +662,7 @@ def _visual_brief(project_id: str, doc_ids) -> tuple[str, list[str]]:
     """
     try:
         from api.product_context import build_visual_brief_block
-        return build_visual_brief_block(project_id, doc_ids)
+        return build_visual_brief_block(project_id, doc_ids, workspace=workspace)
     # The blanket catch is deliberate, and its breadth is the point: this section is
     # optional, so ANY failure assembling it — a bad import, a boto3 error, the
     # producer's never-raises promise broken later — must cost the user nothing but
@@ -1027,7 +1032,7 @@ def _extract_html(raw: str) -> str:
 
 
 def _put_prototype_html(
-    project_id: str, doc_id: str, html: str,
+    project_id: str, doc_id: str, html: str, *, workspace: WorkspaceScope | None,
 ) -> dict[str, str]:
     """Create immutable prototype HTML and return the winning S3 identity.
 
@@ -1038,15 +1043,15 @@ def _put_prototype_html(
     (lib/utils/prototype-csp.ts) reads it to allow exactly that one connect-src.
     """
     return put_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, html,
-                              os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=None)
+                              os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace)
 
 
-def _get_prototype_html(project_id: str, doc_id: str) -> str:
+def _get_prototype_html(project_id: str, doc_id: str, *, workspace: WorkspaceScope | None) -> str:
     """Read a previously generated prototype's HTML back from S3. Used by
     feedback-driven regeneration, which needs the prior prototype's content to
     revise rather than start from scratch.
     """
-    return read_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, workspace=None)
+    return read_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, workspace=workspace)
 
 
 def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id: str, *,
@@ -1086,7 +1091,7 @@ def _document_id_of(item: dict) -> str:
     return str(item.get('sk')).partition('#')[2]
 
 
-def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str | None:
+def _newest_document_id(projects_table, project_id: str, sk_prefix: str, *, workspace: WorkspaceScope | None) -> str | None:
     """
     The id of the most recently created document of a type, decided over ALL of
     them, or None if the project has none.
@@ -1111,7 +1116,7 @@ def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str 
     """
     newest = None
     params: dict = {
-        'KeyConditionExpression': (Key('pk').eq(project_pk(project_id, workspace=None))
+        'KeyConditionExpression': (Key('pk').eq(project_pk(project_id, workspace=workspace))
                                    & Key('sk').begins_with(sk_prefix)),
         # None of these names can collide with a DynamoDB reserved word (`sk` is
         # not one, and the others contain an underscore), so no
@@ -1128,7 +1133,7 @@ def _newest_document_id(projects_table, project_id: str, sk_prefix: str) -> str 
     return newest[1] if newest else None
 
 
-def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str) -> dict | None:
+def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """
     Return the most recently created document of a given type for the project,
     or None if none exist. We can't use a GSI here because prefixes are encoded
@@ -1138,15 +1143,14 @@ def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str) -> di
     full. One unprojected pass would be a single round trip but would pull every
     document body in the range to compare two attributes.
     """
-    document_id = _newest_document_id(projects_table, project_id, sk_prefix)
+    document_id = _newest_document_id(projects_table, project_id, sk_prefix, workspace=workspace)
     if not document_id:
         return None
-    # deployment: the prototype build's sources (its route is NOT_YET, 3h-S7).
-    return _document_by_id(projects_table, project_id, sk_prefix, document_id, workspace=None)
+    return _document_by_id(projects_table, project_id, sk_prefix, document_id, workspace=workspace)
 
 
 def _source_document(
-    projects_table, project_id: str, sk_prefix: str, requested_id: str, field: str,
+    projects_table, project_id: str, sk_prefix: str, requested_id: str, field: str, *, workspace: WorkspaceScope | None,
 ) -> dict | None:
     """
     The document a prototype build reads for one source slot: exactly the one the
@@ -1158,9 +1162,8 @@ def _source_document(
     would say which one it actually read.
     """
     if not requested_id:
-        return _latest_doc_by_prefix(projects_table, project_id, sk_prefix)
-    # deployment: the prototype build's sources (its route is NOT_YET, 3h-S7).
-    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id, workspace=None)
+        return _latest_doc_by_prefix(projects_table, project_id, sk_prefix, workspace=workspace)
+    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id, workspace=workspace)
     if not doc:
         raise RuntimeError(
             f'{field}: no {sk_prefix.rstrip("#")} document "{requested_id}" in this project.'
@@ -1262,7 +1265,7 @@ def _research_section(documents: list[dict]) -> str:
     return '\n\nRESEARCH FINDINGS:\n' + body[:RESEARCH_TOTAL_CAP]
 
 
-def _research_documents(projects_table, project_id: str, research_ids) -> list[dict]:
+def _research_documents(projects_table, project_id: str, research_ids, *, workspace: WorkspaceScope | None) -> list[dict]:
     """
     The research reports a build was told to read, in the order they were asked
     for, or [] when it named none.
@@ -1291,8 +1294,7 @@ def _research_documents(projects_table, project_id: str, research_ids) -> list[d
         document_id = str(research_id or '').strip()
         if not document_id:
             continue
-        # deployment: the prototype build's research (its route is NOT_YET, 3h-S7).
-        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id, workspace=None)
+        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id, workspace=workspace)
         if not doc:
             raise RuntimeError(
                 f'selected_research_ids: no RESEARCH document "{document_id}" in this project.'
@@ -1301,7 +1303,7 @@ def _research_documents(projects_table, project_id: str, research_ids) -> list[d
     return documents
 
 
-def _base_prototype(projects_table, project_id: str, base_prototype_id: str) -> dict | None:
+def _base_prototype(projects_table, project_id: str, base_prototype_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """
     The prototype a revision is built on: the one the request named, or None when
     it named none.
@@ -1322,8 +1324,7 @@ def _base_prototype(projects_table, project_id: str, base_prototype_id: str) -> 
     """
     if not base_prototype_id:
         return None
-    # deployment: the prototype build's base (its route is NOT_YET, 3h-S7).
-    item = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_prototype_id, workspace=None)
+    item = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_prototype_id, workspace=workspace)
     if not item:
         raise RuntimeError(
             f'base_prototype_id: no PROTOTYPE document "{base_prototype_id}" in this project.'
@@ -1337,7 +1338,7 @@ PROTOTYPE_PER_DOC_CAP = 12000
 PROTOTYPE_PRIOR_CAP = 24000
 
 
-def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[str]]:
+def _visual_brief_section(project_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, list[str]]:
     """The VISUAL BRIEF prompt section for the selected visuals, and their ids.
 
     No selection means the producer is never called, and an empty brief adds no
@@ -1345,7 +1346,7 @@ def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[
     if not doc_config.get('selected_product_doc_ids'):
         return '', []
     visual_brief_block, used_visual_ids = _visual_brief(
-        project_id, doc_config.get('selected_product_doc_ids')
+        project_id, doc_config.get('selected_product_doc_ids'), workspace=workspace,
     )
     if not visual_brief_block:
         return '', used_visual_ids
@@ -1366,7 +1367,7 @@ def _visual_brief_section(project_id: str, doc_config: dict) -> tuple[str, list[
     return section, used_visual_ids
 
 
-def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bool]:
+def _product_context_section(project_id: str, doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, bool]:
     """The PRODUCT CONTEXT prompt section when asked for, and whether it was included.
 
     The section is added only when the block carries something. `_product_context`
@@ -1378,8 +1379,7 @@ def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bo
     """
     if not doc_config.get('use_product_context'):
         return '', False
-    # deployment: the prototype build, refused in a workspace until 3h-S7 (`_per_workspace_work`).
-    product_context_block, included = _product_context(project_id, workspace=None)
+    product_context_block, included = _product_context(project_id, workspace=workspace)
     if not included:
         return '', False
     # Capped like every other injected block here (PROTOTYPE_PER_DOC_CAP,
@@ -1393,7 +1393,7 @@ def _product_context_section(project_id: str, doc_config: dict) -> tuple[str, bo
     return section, True
 
 
-def _prior_prototype_html(project_id: str, base: dict | None) -> str:
+def _prior_prototype_html(project_id: str, base: dict | None, *, workspace: WorkspaceScope | None) -> str:
     """The HTML of the prototype a revision is built from ('' when there is none)."""
     if base is None:
         return ''
@@ -1403,7 +1403,7 @@ def _prior_prototype_html(project_id: str, base: dict | None) -> str:
     if not (base.get('prototype_format') == 'html' or base.get('prototype_url')):
         return base.get('content', '')
     try:
-        return _get_prototype_html(project_id, _document_id_of(base))
+        return _get_prototype_html(project_id, _document_id_of(base), workspace=workspace)
     except Exception as error:
         legacy = base.get('content', '')
         if not legacy:
@@ -1414,7 +1414,7 @@ def _prior_prototype_html(project_id: str, base: dict | None) -> str:
         return legacy
 
 
-def _base_steps(project_id: str, base: dict | None) -> list[dict]:
+def _base_steps(project_id: str, base: dict | None, *, workspace: WorkspaceScope | None) -> list[dict]:
     """The walkthrough steps of the prototype a revision is built on (none for a fresh build).
 
     A base whose HTML cannot be read gives none: the revision still builds (its prompt never needed it
@@ -1423,13 +1423,14 @@ def _base_steps(project_id: str, base: dict | None) -> list[dict]:
     if base is None:
         return []
     try:
-        return extract_steps(_prior_prototype_html(project_id, base))
+        return extract_steps(_prior_prototype_html(project_id, base, workspace=workspace))
     except RuntimeError:
         logger.warning('Base prototype HTML unreadable; the revision starts without a walkthrough')
         return []
 
 
-def _revision_feedback_section(project_id: str, base: dict | None, feedback: str, prior: str | None = None) -> str:
+def _revision_feedback_section(project_id: str, base: dict | None, feedback: str, prior: str | None = None, *,
+                               workspace: WorkspaceScope | None) -> str:
     """The USER FEEDBACK prompt section of a feedback-driven revision (``prior``: the base's HTML, read once
     by the caller; else read here)."""
     # Cap the prior HTML so the prompt stays within budget; the model gets
@@ -1438,7 +1439,7 @@ def _revision_feedback_section(project_id: str, base: dict | None, feedback: str
     # (the widget with the revision's own form, the base's steps) after generation, so the
     # model never sees them.
     # An inlined company logo goes back to its placeholder: base64 would eat the prior-HTML cap.
-    raw = _prior_prototype_html(project_id, base) if prior is None else prior
+    raw = _prior_prototype_html(project_id, base, workspace=workspace) if prior is None else prior
     prior_html = with_logo_placeholder(strip_walkthrough(strip_pin_widget(raw)))
     prior_block = (
         f'\n\nEXISTING PROTOTYPE (revise this):\n{prior_html[:PROTOTYPE_PRIOR_CAP]}' if prior_html else ''
@@ -1472,7 +1473,7 @@ def default_prototype_title(prd: Mapping | None, prfaq: Mapping | None, fallback
 
 
 def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, base_steps: list,
-                         logo_url: str | None, wordmark: str) -> tuple[str, int]:
+                         logo_url: str | None, wordmark: str, *, workspace: WorkspaceScope | None) -> tuple[str, int]:
     """A built or revised prototype's HTML as it is stored, and how many logo uses it holds.
 
     A model-written walkthrough block (a fake one, or the base's echoed) never reaches a stored object: it is
@@ -1480,10 +1481,12 @@ def _finished_build_html(project_id: str, doc_id: str, title: str, html: str, ba
     build has none: docs/prototype-builder.md, Part 1) and the pin widget go back in.
     """
     inlined, logo_uses = inline_logo(strip_walkthrough(html), logo_url, wordmark)
-    return _with_pin_widget(project_id, doc_id, title, inject_walkthrough(inlined, base_steps)), logo_uses
+    return _with_pin_widget(project_id, doc_id, title, inject_walkthrough(inlined, base_steps),
+                            workspace=workspace), logo_uses
 
 
-def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict) -> dict:
+def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
+                        workspace: WorkspaceScope | None) -> dict:
     """
     Build a self-contained, offline-first HTML prototype from the latest PRD and
     PR/FAQ for this project, save it as a ProjectDocument of type 'prototype' with
@@ -1495,11 +1498,15 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     `use_research` + `selected_research_ids` add named research reports. Both
     absent — every caller before they existed — produces the same prompt this
     function always produced.
+
+    Everything is read and written in the job's ``workspace`` (3h-S7's build): its sources, grounding, design system
+    and logo, the version and its listing, its object under ``ws/{ws}/prototypes/`` and its pin form, whose lookup row
+    is claimed first (``_with_pin_widget``); the version names its form (``PIN_FORM_FIELD``) in a workspace.
     """
     from shared.converse import converse
 
     existing = get_versioned_document_by_allocation(
-        projects_table, project_id, 'prototype', job_id, workspace=None,
+        projects_table, project_id, 'prototype', job_id, workspace=workspace,
     )
     if existing is not None:
         ctx.update_progress(100, 'saved')
@@ -1514,18 +1521,17 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # project has one of each — means the newest of that type, as it always did.
     prd = _source_document(
         projects_table, project_id, 'PRD#',
-        (doc_config.get('source_prd_id') or '').strip(), 'source_prd_id',
+        (doc_config.get('source_prd_id') or '').strip(), 'source_prd_id', workspace=workspace,
     )
     prfaq = _source_document(
         projects_table, project_id, 'PRFAQ#',
-        (doc_config.get('source_prfaq_id') or '').strip(), 'source_prfaq_id',
+        (doc_config.get('source_prfaq_id') or '').strip(), 'source_prfaq_id', workspace=workspace,
     )
 
     if not prd and not prfaq:
         raise RuntimeError('No PRD or PR/FAQ found for this project. Generate at least one first.')
 
-    # deployment: the prototype build (its route is NOT_YET, 3h-S7).
-    project_name = _project_name(projects_table, project_id, workspace=None)
+    project_name = _project_name(projects_table, project_id, workspace=workspace)
 
     title = doc_config.get('title') or default_prototype_title(prd, prfaq, f'Prototype: {project_name}')
 
@@ -1545,17 +1551,18 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
 
     # Beside BRAND because it is the same KIND of instruction; empty selection means
     # the producer is never called. See "Visual grounding" in the module docstring.
-    visual_brief_section, used_visual_ids = _visual_brief_section(project_id, doc_config)
+    visual_brief_section, used_visual_ids = _visual_brief_section(project_id, doc_config, workspace=workspace)
 
     # Optional extra grounding, ticked per build on the prototype card. Both
     # default off, so a request that asks for neither produces the prompt this
     # path has always produced, byte for byte.
-    product_context_section, product_context_included = _product_context_section(project_id, doc_config)
+    product_context_section, product_context_included = _product_context_section(project_id, doc_config,
+                                                                                 workspace=workspace)
 
     # Research reports, scoped to RESEARCH# only — see `_research_documents` for
     # why this is not the shared document picker.
     research_docs = (
-        _research_documents(projects_table, project_id, doc_config.get('selected_research_ids'))
+        _research_documents(projects_table, project_id, doc_config.get('selected_research_ids'), workspace=workspace)
         if doc_config.get('use_research') else []
     )
     # Bounded per report AND in total — see `_research_section`. The per-report cap
@@ -1571,27 +1578,25 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # Resolved OUTSIDE the feedback section so an unresolvable id fails the
     # job whether or not feedback was sent alongside it. Absent, null or blank
     # still means "this build is not a revision".
-    base = _base_prototype(projects_table, project_id, base_prototype_id)
+    base = _base_prototype(projects_table, project_id, base_prototype_id, workspace=workspace)
     # Read once: a feedback revision's prompt and the steps it keeps come from the same HTML.
-    prior = _prior_prototype_html(project_id, base) if feedback and base is not None else None
-    feedback_section = _revision_feedback_section(project_id, base, feedback, prior) if feedback else ''
+    prior = _prior_prototype_html(project_id, base, workspace=workspace) if feedback and base is not None else None
+    feedback_section = (_revision_feedback_section(project_id, base, feedback, prior, workspace=workspace)
+                        if feedback else '')
 
     # The company design system + company knowledge (Settings → Company and the
     # company memories), read only once every source above resolved. Both ''
     # when nothing is configured, which keeps the prompt byte-identical to the
     # golden baseline.
-    # deployment: the prototype build, refused in a workspace until 3h-S7 (`_per_workspace_work`).
-    grounding = _document_grounding(doc_config, fallback_query=title, workspace=None)
+    grounding = _document_grounding(doc_config, fallback_query=title, workspace=workspace)
     system_prompt = with_guidance(PROTOTYPE_HTML_SYSTEM_PROMPT, grounding)
     with_design_system = _use_design_system(doc_config)
-    # deployment: the prototype build, refused in a workspace until 3h-S7's build (`_per_workspace_work`).
     design_system_section, company_context_section = _prototype_org_sections(
-        grounding, with_design_system=with_design_system, workspace=None)
+        grounding, with_design_system=with_design_system, workspace=workspace)
     # The model writes a placeholder for the uploaded logo; the image is inlined after generation.
     # Recorded from the design system itself, before the logo instruction (a logo alone is not a design system).
     design_system_included = _design_system_record(with_design_system, design_system_section)
-    # deployment: as above.
-    logo = _company_logo(with_design_system, workspace=None)
+    logo = _company_logo(with_design_system, workspace=workspace)
     logo_url = logo.data_url
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'
@@ -1628,9 +1633,9 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     html = _extract_html(raw)
     if not html:
         raise RuntimeError('Prototype model did not return an HTML document.')
-    base_steps = extract_steps(prior) if prior is not None else _base_steps(project_id, base)
+    base_steps = extract_steps(prior) if prior is not None else _base_steps(project_id, base, workspace=workspace)
     html, logo_uses = _finished_build_html(project_id, doc_id, title, html, base_steps,
-                                           logo_url, brand or project_name)
+                                           logo_url, brand or project_name, workspace=workspace)
 
     ctx.update_progress(80, 'saving_prototype')
 
@@ -1639,13 +1644,17 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     # S3 remains first so a committed row never points at an object that was not
     # written. The deterministic key and conditional put make an S3-only partial
     # attempt safe to replay without overwriting its immutable artifact.
-    prototype_identity = _put_prototype_html(project_id, doc_id, html)
+    prototype_identity = _put_prototype_html(project_id, doc_id, html, workspace=workspace)
 
     ctx.update_progress(90, 'saving_document')
 
     item_fields = {
         **prototype_identity,
-        **document_listing(project_id, now, workspace=None),
+        # A workspace's version names its own pin form (``scoped_pin_form_id``, a pure id: named even when the widget
+        # degraded, so a later form write lands at it), as a version's save does; a deployment row keeps none, as
+        # before, and is read with the deployment's formula (``form_id_of``).
+        **({PIN_FORM_FIELD: scoped_pin_form_id(doc_id, workspace=workspace)} if workspace is not None else {}),
+        **document_listing(project_id, now, workspace=workspace),
         # NO prototype_url here. `/prototypes/*` is restricted by a CloudFront
         # trusted key group (issue #229), so a usable URL carries a signature
         # and an expiry — persisting one would bake in an expiry that outlives
@@ -1725,7 +1734,7 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
         'prototype',
         title,
         job_id,
-        item_fields, workspace=None,
+        item_fields, workspace=workspace,
     )
     ctx.update_progress(100, 'saved')
     return {'document_id': item['document_id'], 'title': item['title']}
@@ -1931,13 +1940,14 @@ def _product_extract(ctx: JobContext, projects_table, project_id: str, job_id: s
 #: feedback window and labels, its product context, the document's allocation and save, the job row, and the
 #: workspace's own company context with no memory), and a prototype's draft (3h-S7's drafts part 2: its base, pins,
 #: grounding, job row and object in the job's scope).
-PER_WORKSPACE_WORKS: Final = frozenset({'product_extract', 'prd', 'prfaq', 'product_report', DRAFT_JOB_TYPE})
+PER_WORKSPACE_WORKS: Final = frozenset({'product_extract', 'prd', 'prfaq', 'product_report', DRAFT_JOB_TYPE,
+                                        'build_prototype'})
 
 
 def _per_workspace_work(doc_config: Mapping[str, Any]) -> bool:
     """Whether this job's work takes a workspace (shared/jobs.py ``job_handler``): ``PER_WORKSPACE_WORKS`` (a config
     without a ``doc_type`` is a PRD, as ``handle_job`` reads it). A prototype's draft runs in its job's workspace
-    since 3h-S7's drafts part 2; the prototype build still reads the deployment's (3h-S7), so it stays refused."""
+    since 3h-S7's drafts part 2, and its build since 3h-S7's build."""
     return doc_config.get('doc_type', 'prd') in PER_WORKSPACE_WORKS
 
 
@@ -2003,7 +2013,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
     # the source PRD/PR-FAQ. Display via iframe srcdoc; no compile step.
     if doc_type == 'build_prototype':
         ctx.update_progress(20, 'loading_source_documents')
-        return _generate_prototype(ctx, projects_table, project_id, job_id, doc_config)
+        return _generate_prototype(ctx, projects_table, project_id, job_id, doc_config, workspace=workspace)
 
     # A draft of an editor's instruction (docs/prototype-builder.md, part 2): no row, one object.
     if doc_type == DRAFT_JOB_TYPE:

@@ -1028,7 +1028,7 @@ def _brief(doc_ids: Iterable[object] | None, visuals: list[dict],
     table.query.side_effect = [{'Items': visuals}]
     with patch.object(pc, 'projects_table', table), \
          patch.object(pc, '_s3', return_value=s3_serving(bodies)):
-        return pc.build_visual_brief_block('p1', doc_ids)
+        return pc.build_visual_brief_block('p1', doc_ids, workspace=None)
 
 
 BRIEF_HEAD = '### Visual references (uploaded images)\n' + pc.UNTRUSTED_DOC_NOTICE + '\n\n'
@@ -1044,7 +1044,7 @@ class TestVisualBrief:
     def test_no_usable_selection_is_empty_without_a_read(self, doc_ids):
         table = _table()
         with patch.object(pc, 'projects_table', table):
-            assert pc.build_visual_brief_block('p1', doc_ids) == ('', [])
+            assert pc.build_visual_brief_block('p1', doc_ids, workspace=None) == ('', [])
         table.query.assert_not_called()
 
     def test_without_a_bucket_it_is_empty(self, monkeypatch):
@@ -1101,7 +1101,7 @@ class TestVisualBrief:
         s3 = MagicMock()
         s3.get_object.return_value = {'Body': MagicMock(read=lambda: b'\xffok')}
         with patch.object(pc, 'projects_table', table), patch.object(pc, '_s3', return_value=s3):
-            result = pc.build_visual_brief_block('p1', ['v1'])
+            result = pc.build_visual_brief_block('p1', ['v1'], workspace=None)
         assert result == (BRIEF_HEAD + _fence('v1.png', '\ufffdok'), ['v1'])
         s3.get_object.assert_called_once_with(Bucket='test-raw-data-bucket', Key=_key('v1'))
 
