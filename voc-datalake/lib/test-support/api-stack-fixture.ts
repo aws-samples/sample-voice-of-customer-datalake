@@ -9,6 +9,7 @@
  * the table factory (one suite needs GSIs for its IAM wildcard assertions),
  * `enabledSources`, `deploymentPrefix` and `brandName`.
  */
+import { boardSelfSignUpEnabled } from '../utils/board-self-sign-up';
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
@@ -108,6 +109,8 @@ export function apiStackDependencyProps(
     userPoolClient: userPool.addClient('Client'),
     boardUserPool,
     boardUserPoolClient: boardUserPool.addClient('BoardClient'),
+    // (as VocCoreStack reads it: the same context flag, so `-c boardSelfSignUp` reaches the runtime config in tests)
+    boardSelfSignUp: boardSelfSignUpEnabled(deps),
     userPoolDomainPrefix: 'voc-test',
     realtime: { ...fixtureRealtime(deps), realtimeDns: 'fixture0000.appsync-realtime-api.us-east-1.amazonaws.com' },
     companyLogoReadPolicy: new iam.ManagedPolicy(deps, 'CompanyLogoReadPolicy', {
