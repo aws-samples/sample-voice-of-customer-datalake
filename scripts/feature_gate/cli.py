@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import checks, gitio, items, ratchet, records, registry, report, resolve, verdict
+from . import carry, checks, gitio, items, ratchet, records, registry, report, resolve, verdict
 from .checks import Ctx
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -152,6 +152,8 @@ def cmd_check(ctx: Ctx, args: argparse.Namespace) -> int:
         ctx.say(p)
     summary = (f'{len(ev.registry.items)} items, {ev.tests} tests registered ({len(ev.accepted)} accepted), '
                f'{ratchet.count(gaps)} gaps')
+    if ev.carried:   # only when there is one, so the line reads as it always did
+        summary += f', {len(ev.carried)} accepted carried (not replayed)'
     ctx.say(f'feature_gate check: {summary}: {"FAILED, " + str(len(problems)) + " problem(s)" if problems else "ok"}')
     return 1 if problems else 0
 
@@ -330,8 +332,105 @@ def cmd_accept(ctx: Ctx, args: argparse.Namespace) -> int:
         entry.update(accepted_by=v.front['evaluator'], accepted_at=v.front['sha'],
                      verdict=os.path.normpath(args.verdict), digest=digest)
         entry.pop('needs_rewrite', None)
+        entry.pop(carry.CARRIED_KEY, None)   # a replay's own verdict: whatever was carried before is behind it
+        # What was judged, as this tree holds it (the evaluator's): later carries compare with it (voc-eval's 15:42).
+        judged, why = carry.judged_now(ctx.git, ctx.root, _registered(reg, args.item, args.test)[0], entry, v,
+                                       resolve.resolve(ctx.root, entry))
+        entry.pop(carry.JUDGED_KEY, None)
+        if judged is not None:
+            entry[carry.JUDGED_KEY] = judged
         registry.save(ctx.root, reg)
     ctx.say(f'accepted {args.test} for {args.item} by {v.front["evaluator"]} at {v.front["sha"]}')
+    if why:
+        ctx.say('nothing recorded as judged, so a carry takes the fallback: ' + '; '.join(why))
+    return 0
+
+
+def _accepted_entries(reg: registry.Registry) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    return [(item, entry) for item in reg.items for layer in ('unit', 'e2e') for entry in item.get(layer, [])
+            if entry.get('accepted_by') and isinstance(entry.get('verdict'), str)]
+
+
+def _carry_audit(ctx: Ctx, accepted: list[tuple[dict[str, Any], dict[str, Any]]], seed: str) -> int:
+    carried = [(f'{item["id"]}: {resolve.test_id(e)}', e[carry.CARRIED_KEY]) for item, e in accepted
+               if isinstance(e.get(carry.CARRIED_KEY), dict) and carry.REVERTED_KEY not in e[carry.CARRIED_KEY]]
+    trains = {tid: rec.get('to') for tid, rec in carried}
+    for tid in carry.audit_picks(carried, seed, ctx.now):
+        ctx.say(f'replay {tid} (carried by {trains[tid]}: a pick not red at its own assertion is --revert {trains[tid]})')
+    ctx.say(f'feature_gate carry --audit (seed {seed}): {len(carried)} carried; replay the picks above on their breaks')
+    return 0
+
+
+def _carry_revert(ctx: Ctx, reg: registry.Registry, accepted: list[tuple[dict[str, Any], dict[str, Any]]],
+                  ref: str) -> int:
+    """Mark the carries made at ``ref`` reverted. The carry is kept, marked: the tool never carries it again, and check
+    holds it moved, until an evaluator replays it (accept drops the record). Exit 1 when none was made there."""
+    # A full sha is taken as written: the train that made the carries may be gone from this clone, its `to` not.
+    sha = ref if registry.is_sha(ref) and len(ref) == 40 else gitio.commit_of(ctx.git, ref)
+    if sha is None:
+        raise Refused(f'--revert {ref}: no such commit here (give the full 40-character sha of the carrying train)')
+    dropped = [e for _, e in accepted if isinstance(e.get(carry.CARRIED_KEY), dict)
+               and sha in (e[carry.CARRIED_KEY].get('trains') or [e[carry.CARRIED_KEY].get('to')])]
+    for entry in dropped:
+        entry[carry.CARRIED_KEY][carry.REVERTED_KEY] = sha
+        ctx.say(f'moved again, for an evaluator: {resolve.test_id(entry)}')
+    if dropped:
+        registry.save(ctx.root, reg)
+    ctx.say(f'feature_gate carry --revert {sha}: {len(dropped)} carry(ies) reverted')
+    return 0 if dropped else 1
+
+
+def _carry_one(ctx: Ctx, item: dict[str, Any], entry: dict[str, Any], head: str) -> str | None:
+    """One accepted entry: 'carried' (its record written now), 'moved' (named, for an evaluator), or None (not moved,
+    or carried before and still carrying: its record, and its ``to``, the train that made it, stay as they are)."""
+    tid = f'{item["id"]}: {resolve.test_id(entry)}'
+    found = resolve.resolve(ctx.root, entry)
+    v, error = checks.read_verdict(ctx, str(entry['verdict']))
+    if v is None:
+        ctx.say(f'{tid}: moved, for an evaluator: {error}')
+        return 'moved'
+    rec = entry.get(carry.CARRIED_KEY)
+    if isinstance(rec, dict) and carry.REVERTED_KEY in rec:
+        ctx.say(f'{tid}: moved, for an evaluator: its carry was reverted at {rec[carry.REVERTED_KEY]}')
+        return 'moved'
+    if not isinstance(rec, dict) and v.front.get('digest') == found.digest and gitio.descends(
+            ctx.git, str(v.front.get('sha')), 'HEAD'):
+        return None
+    decision, _ = checks.carry_decision(ctx, item, entry, found)
+    if not decision.carries:
+        ctx.say(f'{tid}: moved, for an evaluator: ' + '; '.join(decision.reasons))
+        return 'moved'
+    if isinstance(rec, dict) and entry.get('digest') == found.digest:
+        return None
+    ctx.say(f'{tid}: carried from {v.front.get("sha")}')
+    entry['digest'] = found.digest
+    entry[carry.CARRIED_KEY] = carry.record(rec, str(v.front.get('sha')), head, decision, ctx.now)
+    return 'carried'
+
+
+def cmd_carry(ctx: Ctx, args: argparse.Namespace) -> int:
+    """Carry each moved acceptance whose evidence still holds (carry.py), list the rest; ``--write`` saves the carried
+    records, ``--audit`` names the carried entries this train replays, ``--revert <sha>`` marks the carries made at
+    that sha reverted (an audit's pick not red at its own assertion), so their entries stay moved, for an evaluator."""
+    head = gitio.commit_of(ctx.git, 'HEAD', ours=True)
+    if head is None:
+        raise Refused('HEAD is no commit here')
+    if bool(args.seed) != bool(args.audit):
+        raise Refused('--audit takes --seed <nonce>, the evaluator\'s (whoever builds the train must not choose the '
+                      'pick), and --seed is only the audit\'s')
+    with registry_lock(ctx.root):
+        reg = registry.load(ctx.root)
+        accepted = _accepted_entries(reg)
+        if args.audit:
+            return _carry_audit(ctx, accepted, args.seed)
+        if args.revert:
+            return _carry_revert(ctx, reg, accepted, args.revert)
+        outcomes = [_carry_one(ctx, item, entry, head) for item, entry in accepted]
+        done, refused = outcomes.count('carried'), outcomes.count('moved')
+        if args.write and done:
+            registry.save(ctx.root, reg)
+    ctx.say(f'feature_gate carry: {done} carried, {refused} moved for an evaluator'
+            + ('' if args.write else ' (dry run: --write saves the carries)'))
     return 0
 
 
@@ -355,6 +454,8 @@ def cmd_reject(ctx: Ctx, args: argparse.Namespace) -> int:
         entry['rejections'].append({'by': v.front['evaluator'], 'at': v.front['sha'],
                                     'digest': resolve.resolve(ctx.root, entry).digest, 'reasons': v.sections['Reasons']})
         entry.update(accepted_by=None, accepted_at=None, verdict=None)
+        entry.pop(carry.CARRIED_KEY, None)   # no acceptance left to carry, nor anything judged for one
+        entry.pop(carry.JUDGED_KEY, None)
         rewrite = len(entry['rejections']) >= 2
         if rewrite:
             entry['needs_rewrite'] = True
@@ -571,6 +672,17 @@ def cmd_run(ctx: Ctx, args: argparse.Namespace) -> int:
     return report.STUB_EXIT
 
 
+def _add_carry_and_run(sub: Any) -> None:
+    carried = sub.add_parser('carry', help='carry each moved acceptance whose evidence still holds, with no replay')
+    mode = carried.add_mutually_exclusive_group()
+    mode.add_argument('--write', action='store_true', help='save the carried records (else a dry run)')
+    mode.add_argument('--audit', action='store_true', help='name the carried entries this train replays anyway')
+    mode.add_argument('--revert', metavar='SHA', help='mark the carries made at this sha reverted: their entries stay moved until replayed')
+    carried.add_argument('--seed', help="the audit's seed, a nonce the evaluator gives (required with --audit)")
+    run = sub.add_parser('run', help='every registered test on one build (stub)')
+    run.add_argument('--sha', required=True)
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog='feature_gate.py', description='The roadmap gate (docs/feature-tests/README.md).')
     sub = p.add_subparsers(dest='command', required=True)
@@ -640,8 +752,7 @@ def _parser() -> argparse.ArgumentParser:
     gap.add_argument('--reason', required=True,
                      help="the owner's approval, quoted, and what the pre-landing live check showed")
     gap.add_argument('--session')
-    run = sub.add_parser('run', help='every registered test on one build (stub)')
-    run.add_argument('--sha', required=True)
+    _add_carry_and_run(sub)
     return p
 
 
@@ -649,7 +760,8 @@ COMMANDS = {'check': cmd_check, 'seed': cmd_seed, 'baseline': cmd_baseline, 'sta
             'register': cmd_register, 'brief': cmd_brief, 'accept': cmd_accept, 'reject': cmd_reject,
             'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'live-verdict': cmd_live_verdict,
             'propose-gap': cmd_propose_gap,
-            'propose-change': cmd_propose_change, 'review-change': cmd_review_change, 'run': cmd_run}
+            'propose-change': cmd_propose_change, 'review-change': cmd_review_change, 'carry': cmd_carry,
+            'run': cmd_run}
 
 
 def main(argv: list[str], root: Path | None = None, git: gitio.Git | None = None, now: datetime | None = None) -> int:

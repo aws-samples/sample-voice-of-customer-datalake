@@ -301,6 +301,8 @@ class FakeGit:
 
     def __call__(self, args: list[str]) -> str | None:
         self.calls.append(args)
+        while args[:1] == ['-c']:   # a config option before the command (`-c core.quotePath=false ls-files …`)
+            args = args[2:]
         if 'log' in args:
             return self._log(args)
         handlers = {'show': self._show, 'cat-file': self._cat_file, 'rev-parse': self._rev_parse,

@@ -235,6 +235,9 @@ a `package.json` before 7.105.0, and not descending from the line's bootstrap co
 - `unit` holds pytest and vitest entries, `e2e` holds Playwright ones.
 - An entry `register --replace` wrote also holds `replaced_by` (the session that replaced it, a session id) and
   `replaces` (the old test's id); `written_by` stays the old entry's author. Both are optional, and only those two.
+- An accepted entry `carry --write` carried also holds `carried` (["A verdict carried forward"](#a-verdict-carried-forward-742300)):
+  only `carry` writes it, and `check` proves the carry again every time. An entry accepted since 7.423.00 holds
+  `judged` (the same section): only `accept` writes it.
 - An entry may hold `drives`: the repository files the test runs through a subprocess (a script it starts with node
   or bash, another test file it hands to pytest), which no import shows (`register --drives <path>`, repeated for
   each). They join the digest under an import's rules (canonical, inside the repository, never through a link;
@@ -450,6 +453,86 @@ brief's command on that staged tree and records `sha` (the tree's HEAD, the comm
 together. `check` verifies that the sha is HEAD or an ancestor of it; `tree` is informational (what the evaluator
 saw), not checked against anything.
 
+### A verdict carried forward (7.423.00)
+
+A carry onto a new train gives the commits new shas, and a change to a test's file (often only another test added
+beside it) moves its digest: the entry is "moved", and an evaluator replays its break. `carry` (scripts/feature_gate/carry.py)
+carries such an acceptance instead, with no replay and its original evaluator kept, when nothing the gate tracks of
+its evidence changed since what the evaluator judged.
+
+**What the evaluator judged** is recorded by `accept` itself (voc-eval's 15:42): the entry's `judged` holds the
+content sha256 of every evidence file below (the toolchain's as one hash), the hashes of the test's own ast and of its
+module's, and those of the item's fields and records in 5, read from the tree `accept` runs in, which is the one the
+evaluator ran. A carry, the first and every later one, compares the working tree with `judged`: no old commit is
+needed, so a landing or a rebase changes nothing it compares, and an upstream change to any evidence file, or to the
+item's decision or exemption, is seen however the train landed. `judged` is part of the entry, so an edit to it is
+refused like any edit to the acceptance (5), and it is bound to the verdict: the commit that made the acceptance must
+give back the verdict's digest, with `judged` holding what that commit holds of the digest's files (so a squash that
+folds a later change to them into that commit carries nothing). An acceptance recorded before `judged` takes the
+closed fallback: its verdict's sha must be here and give back the verdict's digest, and the sha and the commit that
+made the acceptance must agree on every evidence file and on the item's fields and records (on a staged evaluation the
+sha is the judged tree's parent, and a rebase can bring an upstream change into the acceptance's commit: a difference
+in either refuses); the carry's record keeps those hashes for when the sha is gone. The judged tree itself is not
+read: a file the evaluator ran with an edit neither commit holds is the audit's to catch.
+Else nothing carries, and the one replay writes `judged`. Compared:
+
+1. the node still resolves to exactly one test (a parametrized pytest test only as a named case), with the verdict's
+   command;
+2. the test file: a pytest test's own function, and its module with every *other* test pytest collects taken out (the
+   suite's `python_functions` and `python_classes`, and a test class left with nothing else; never a fixture, nor a
+   `test_*` function the test or the code kept names, nor one whose decorators, defaults or annotations call or bind
+   anything beyond a `pytest.mark` mark), the same (ast: other tests may be added, removed or edited; no helper,
+   constant, fixture, import, `pytestmark`, class attribute or parametrize table may change); a test the frame cannot
+   find at the top of its module or class (under an `if`, say) never carries; a vitest or Playwright file unchanged
+   byte for byte;
+3. every other file the digest covers (the conftest chain, pytest.ini, the test file's in-repo imports, its `drives`)
+   and every module the test-support files and the runner configs import, followed to their closure (past 500 files,
+   or through a link, nothing carries; a config's imports are followed for the tests it runs): the same, none joined
+   or left, and every one tracked by git;
+4. every file the verdict's Break touches, and the toolchain (every `.python-version`, `.nvmrc`, `requirements*.txt`,
+   `package-lock.json` and `pytest.ini`, the vitest and Playwright configs, `scripts/pinned.sh`): the same, and none a
+   link (a lockfile whose only change is the release's own `version` and `packages[""].version`, which every release
+   bumps, counts as the same);
+5. the item's kind, title and exemption and its `decision.md` and `exemption.md`, as `judged` holds them; the entry's
+   acceptance, author, rejections, `judged` itself and its verdict file, as the commit that made the acceptance holds
+   them (of the commits that wrote the verdict file, the newest whose registry holds this acceptance while its
+   parent's does not: a later commit that edits the verdict file, or `judged` beside it, is not the acceptance's).
+
+A carried entry gets `carried: {from, to, trains, since, base, at, by}`: `base` the commit compared from (the
+acceptance's commit for `judged`, the verdict's sha for the fallback), `trains` every train that made or remade the
+carry (`to` the last); `by` is `feature-gate/carry`, never a session. A fallback carry also keeps its copy of what was
+judged, `files_checked` (each evidence file's content sha256, null: not there), `test` (the test's own ast and its
+module's) and `records` (the fields and records in 5); with `judged` that is the copy, and the record keeps none. The
+entry takes the test's current digest.
+`check` does not trust the record's verdict: it compares again, every time, and an entry whose carry no longer holds
+(its break's target changed since, say) is moved again, named. Its summary line counts the accepted entries that are
+carried, not replayed. A replay's `accept` drops the record and writes `judged` again; a `reject` drops both.
+
+**The audit:** `carry --audit --seed <nonce>` names the carried entries a train replays anyway: a tenth of them (at
+least 5, all when fewer), the lowest sha256 of `<seed>:<item>: <test id>` (the evaluator gives the seed, required, so
+whoever carries cannot steer the pick), and every one carried without a replay for 7 days, or whose `since` cannot be
+read or does not come before its `at`; each pick names the train that carried it. The evaluator replays each pick on
+its own break and records it as a re-record (theirs, never the tool's). A pick that is not red at its own assertion (green, or red only before
+it, a crash) means the rule missed something: `carry --revert <sha>` marks every carry that train made or remade
+(`trains`) `reverted_at <sha>` (a sha with none exits 1), so those entries are moved again and stay so (no later
+`carry` takes them) until an evaluator replays each and accepts it.
+
+**Known limits.** The audit's replay and the revert are the evaluator's steps: `carry` prints the picks but cannot
+see whether they were replayed. `judged` is only as true as the tree `accept` runs in: it must be the tree the
+evaluator ran (their brief names it). An edit to `judged` after the acceptance is refused (5), and `judged` must hold
+what the acceptance's commit holds of the digest's files; beyond those (support modules past the digest, break
+targets, the toolchain, the item's records), one written in the commit that made the acceptance is as good as that
+reviewed commit, as any record is. "The commit that made the acceptance" is the one HEAD's history now holds, which a
+train's rebase rewrites. A verdict file committed apart from its acceptance has no such commit, and never carries. For
+the fallback, a carry record is held to the verdict's sha while it is here; once it is gone, the record's hashes, and
+its `since`, `at`, `to`, `trains` and `reverted_at` in every case, show a hand edit in the registry's diff, not in
+`check`. Product code is compared
+where a test-side module imports it directly, besides the break's targets; code it reaches further, and code loaded
+at run time (`pytest_plugins` strings, `importlib`), are not, as the gate's digest does not cover them either: the
+audit is what would catch them. Another test's body is not compared (the rule lets other tests change); one that runs before the
+target and leaves state behind is likewise the audit's to catch. Every `package-lock.json` and Python pin counts for
+every test (voc-eval's condition 4, repo-wide): a dependency move anywhere carries nothing.
+
 ## The program
 
 | Command | Does |
@@ -469,6 +552,8 @@ saw), not checked against anything.
 | `review-exemption <item> --record <file>` | another session reviews it |
 | `live-verdict --item X --run R --sha S --time T --evidence P --reason "…"` | records the live check that closes a reviewed `live-only` exemption's `e2e` layer (`live-verdict.md`); refused without that reviewed exemption or when the record would not hold |
 | `propose-gap --item X --approved T --reason "…"` | proposes the owner-approved gap (`owner-gap.md`) that closes that `e2e` layer until its live verdict can be recorded; another session signs it with `review-change X --gap` |
+| `carry [--write]` | carries each moved acceptance whose evidence still holds (above), with no replay; lists the rest, each with its reason, for an evaluator; a dry run unless `--write` |
+| `carry --audit --seed <nonce>` / `carry --revert <sha>` | names the carried entries the train replays anyway / marks the carries made at that sha reverted (they stay moved until replayed) |
 | `run --sha <sha>` | the full run per build: a stub for now (TODO, `scripts/feature_gate/report.py`) |
 
 Run from the repository root: `bash scripts/pinned.sh python scripts/feature_gate.py <command>`. The package:

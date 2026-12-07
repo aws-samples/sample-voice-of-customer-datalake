@@ -18,6 +18,92 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.423.00] - 2026-12-07
+
+The roadmap gate carries a verdict forward with no replay (the owner's approval, the Mac's 13:39 rule with voc-eval's
+13:40, 13:50, 14:06 and 15:42 conditions). Plumbing: the gate's tooling only, no product change.
+
+### Added
+
+- **`accept` records what was judged** (voc-eval's 15:42 (1)): the entry's `judged` holds the content sha256 of every
+  evidence file below (the toolchain's as one hash), the hashes of the test's own ast and of its module's, and those
+  of the item's fields and records, read from the tree `accept` runs in (the evaluator's). An acceptance whose
+  evidence cannot all be compared (an untracked file, a link) records none, and says so. A `reject` drops `judged` and
+  any carry.
+- **`feature_gate.py carry [--write]`** (`scripts/feature_gate/carry.py`). A moved acceptance, one whose verdict's sha
+  is no longer HEAD's ancestor or whose test's digest changed, is carried with its original evaluator kept, when
+  nothing the gate tracks of its evidence changed since what the evaluator judged: its `judged`, which needs no old
+  commit (a landing or a rebase changes nothing it compares, and an upstream change to any evidence file or to the
+  item's records is seen), bound to the verdict (the commit that made the acceptance gives back the verdict's digest,
+  with `judged` holding what that commit holds of the digest's files). An acceptance from before it takes the closed
+  fallback (15:42 (2)): the verdict's sha must be here, give back the verdict's digest, and agree with the commit that
+  made the acceptance on every evidence file and item record (a staged evaluation, or a rebase that brought an
+  upstream change in, refuses); else nothing carries until one replay writes `judged`. Compared:
+  - the node still resolves to exactly one test, with the verdict's command;
+  - the test's own function, and its module with every other test pytest collects taken out (never a fixture, a
+    `test_*` function the code kept names, or a test whose decorators, defaults or annotations call or bind
+    anything), the same (ast, class attributes and decorators included); a test not at the top of its module or class
+    never carries; a JS test file unchanged;
+  - every other file the digest covers and the test-support modules and runner-config imports they reach (to their
+    closure; past 500 files or through a link nothing carries): the same, none joined or left, all tracked;
+  - every file the verdict's Break touches, the toolchain and the runners' configs, and `scripts/pinned.sh`, the same,
+    and none a link;
+  - the item's kind, title and exemption and its decision and exemption records, as `judged` holds them; the entry's
+    acceptance, author, rejections, `judged` and verdict file, as the commit that made the acceptance holds them (of
+    the commits that wrote the verdict file, the newest whose registry holds the acceptance while its parent's does
+    not: a later commit that edits the verdict file, or `judged` beside it, is not the acceptance's).
+
+  Anything else is listed, with its reason, and stays moved for an evaluator. A carried entry holds `carried: {from,
+  to, trains, since, base, at, by}` (`by` the tool's own id; a fallback carry adds its copy of what was judged,
+  `files_checked`, `test`, `records`) and the test's current digest.
+- **`check` re-proves every carry without the verdict's old sha** (voc-eval's 14:06): it compares the working tree
+  with `judged` (or, for the fallback, the record, held to the verdict's sha while it is here) each time. A record not
+  written by the tool, from another sha or with other hashes is refused, and a carry whose evidence changed since is
+  moved again, named. Its summary line counts the accepted entries carried, not replayed. A replay's `accept` drops
+  the carried record and writes `judged` again. Each commit's registry and the toolchain's list are read once per run.
+- **A lockfile's own version is no toolchain change:** a `package-lock.json` whose only change is the release's
+  `version` and `packages[""].version` counts as the same; any other change in it carries nothing.
+- **The audit:** `carry --audit --seed <nonce>` (the seed required) names the carried entries a train replays anyway:
+  a tenth, at least five, by the evaluator's seed, and every one carried a week without a replay or with an unreadable
+  `since`; each pick names its item and the train that carried it. `carry --revert <sha>` marks a train's carries
+  reverted when a pick is not red at its own assertion (a sha with none exits 1), and they stay moved until replayed.
+
+### Tests
+
+- `scripts/feature_gate/test/test_carry.py`, on a real git repository:
+  - only another test added beside it carries, and `check` accepts it;
+  - each refusal named: the break's target changed (the Mac's red-first case), a module constant, a class attribute,
+    the test itself, its own decorator, a fixture named `test_env`, a `test_*` helper it calls or reaches through a
+    helper, another test that patches at import, binds with `:=` or has a calling default or annotation, an imported
+    test-support module and one that module imports, a support closure past its cap, a deleted conftest, a file
+    joining the digest after a carry, the item's kind, the node no longer one test, an exemption recorded since, a
+    toolchain or runner file, a deleted or linked toolchain file, a vitest file changed by one byte, a module its
+    vitest config imports; a comment, another test's mark, another test added with a parametrize mark, and another
+    test class added beside it carry;
+  - `accept` writes `judged` (none for evidence it cannot compare); an edit to it after the acceptance is refused,
+    also when the same commit edits the verdict file; a re-acceptance with a `judged` of another tree is refused; a
+    `reject` drops it and the carry;
+  - the staged flow: `judged` is the staged tree, so the test put back as the verdict's sha had it refuses;
+  - landed (the verdict's sha gone, voc-eval's 14:06 case): `check` holds a carry and refuses it once a file moves or
+    when the upstream it landed on changed the break's target; a first carry after a landing whose upstream moved a
+    deep support file, or recorded a decision, refuses; a squash over a changed test file carries nothing;
+  - the fallback for an acceptance from before `judged`: it carries from its verdict's sha and then from its record;
+    with that sha gone and no record it, one judged on a staged tree, and one whose rebased acceptance commit holds an
+    upstream decision, are replayed once; a record that does not match the sha is refused;
+  - a replayed acceptance carries again; `carry` lists a carried entry that no longer carries, a later run keeps the
+    train that made a carry, and `--revert` of a train finds a carry a later train made again; a test under an `if`
+    and a support module through a link refuse;
+  - one run reads each commit's registry and the toolchain once;
+  - a `carried` record not written by the tool, from another sha, or with half a copy, is refused;
+  - a lockfile's own version bump carries, a dependency's move does not;
+  - a nested helper named `test_*` is compared as the module's own;
+  - the audit's pick by seed, a `since` after its `at`, and `--revert`, which sticks (and fails with no match).
+
+### Upgrade notes
+
+- None: tooling. From this release `accept` writes `judged`. The first train after it runs `carry --write` before its
+  evaluators re-record, then the evaluator runs `carry --audit --seed <nonce>`.
+
 ## [7.422.00] - 2026-12-07
 
 3h-M2, the voc-projects wave: a prototype version moved into default names the pin form its copy keeps. Before, a

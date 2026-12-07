@@ -335,6 +335,17 @@ README's first section.
 4. `python scripts/feature_gate.py baseline --shrink` drops the gaps that closed (`check` asks for it), and the
    change lands with its verdicts and the shrunk list, in one commit.
 
+When a later carry moves an accepted entry (new shas, or another test added in its file), `python
+scripts/feature_gate.py carry --write` carries it with no replay if nothing the gate tracks of its evidence changed
+since what the evaluator judged: the test, the rest of its module, the files it reads and their test-support
+imports, its break's targets, the toolchain, the item's records
+([docs/feature-tests/README.md](docs/feature-tests/README.md), "A verdict carried forward"). `accept` records what was
+judged (`judged`, content hashes of the tree it runs in, which must be the one the evaluator ran), so a carry needs
+none of the old commits. The rest are listed, each with its reason, and an
+evaluator replays them as before. `carry --audit --seed <nonce>` names the carried entries the evaluator replays
+anyway (a tenth, at least five, and any carried a week); a pick not red at its own assertion reverts that train's
+carries (`carry --revert <sha>`).
+
 An exemption takes the same two sessions: `exempt <item> --layer … --kind … --reason …` proposes it, another session
 writes `docs/test-verdicts/<item>/exemption.md` and runs `review-exemption`. A kind below the one the release's
 text gives, and, against the base branch (`--base <sha>` names one), a lower kind, a done item made planned, a removed

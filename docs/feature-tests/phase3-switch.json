@@ -32746,6 +32746,30 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "b57e61415"
       }
+    },
+    {
+      "id": "7.423.00",
+      "aliases": [
+        "7.423.0"
+      ],
+      "title": "The roadmap gate carries a verdict forward with no replay (the owner's approval, the Mac's 13:39 rule with voc-eval's 13:40, 13:50, 14:06 and 15:42 conditions).",
+      "source": {
+        "changelog": "7.423.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: the roadmap gate's accept and carry (scripts/feature_gate/), tested by its own suite (811 tests, the gate step), which sits outside the product roots the gate registers. No product behaviour changes.",
+        "proposed_by": "voc-lead/t22",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

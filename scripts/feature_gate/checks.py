@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import gitio, items, ratchet, records, registry, resolve, verdict
+from . import carry, gitio, items, ratchet, records, registry, resolve, verdict
 
 ENTRY_KEYS = ('written_by', 'accepted_by', 'accepted_at', 'digest', 'verdict', 'rejections')
 REPLACE_KEYS = ('replaced_by', 'replaces')   # optional: `register --replace` writes them (who replaced it, and what)
@@ -50,6 +50,7 @@ class Evaluation:
     registry: registry.Registry
     problems: list[str] = field(default_factory=list)
     accepted: set[tuple[str, str]] = field(default_factory=set)   # (item id, test id) whose acceptance holds
+    carried: set[tuple[str, str]] = field(default_factory=set)    # of those, carried (carry.py), not replayed
     exempted: set[str] = field(default_factory=set)               # items whose exemption's review holds
     live: set[str] = field(default_factory=set)                   # items whose live verdict holds (and closes e2e)
     owner_gap: set[str] = field(default_factory=set)              # items whose owner-approved gap holds (closes e2e)
@@ -150,8 +151,11 @@ def _entry_shape(layer: str, entry: dict[str, Any]) -> list[str]:
     runner = entry.get('runner')
     if runner not in LAYER_RUNNERS[layer]:
         return [f'{layer}: runner must be one of {", ".join(LAYER_RUNNERS[layer])} (got {runner!r})']
-    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite', *REPLACE_KEYS, DRIVES_KEY}
+    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite', *REPLACE_KEYS, DRIVES_KEY,
+               carry.CARRIED_KEY, carry.JUDGED_KEY}
     out = [f'missing {key!r}' for key in (*RUNNER_KEYS[str(runner)], *ENTRY_KEYS) if key not in entry]
+    if carry.JUDGED_KEY in entry:
+        out += carry.judged_problems(entry[carry.JUDGED_KEY])
     out += [f'unknown key {key!r}' for key in entry if key not in allowed]
     if out:
         return out
@@ -194,8 +198,12 @@ def read_verdict(ctx: Ctx, rel: str) -> tuple[verdict.Verdict | None, str | None
 
 
 def verdict_problems(ctx: Ctx, item_id: str, entry: dict[str, Any], rel: str, session: str,
-                     outcome: str) -> list[str]:
-    """Why a verdict file does not hold for this test, evaluator and outcome (shared by check, accept, reject)."""
+                     outcome: str, *, carried: bool = False) -> list[str]:
+    """Why a verdict file does not hold for this test, evaluator and outcome (shared by check, accept, reject).
+    ``carried``: the acceptance carries (carry.py, proven by the caller), so the verdict's digest is not held to the
+    test's current one and its sha need not be a commit here (a fresh clone may hold none of an old train's commits:
+    the entry's `judged` or the carry's record holds what was judged, as content hashes); accept and reject never pass
+    it."""
     tid = resolve.test_id(entry)
     runner = str(entry['runner'])
     expected = (verdict.verdict_path(item_id, runner, tid) if outcome == 'ACCEPT'
@@ -211,11 +219,11 @@ def verdict_problems(ctx: Ctx, item_id: str, entry: dict[str, Any], rel: str, se
         v, resolve.command(entry), resolve.red_name(entry), str(entry['runner']))]
     out += _front_problems(v, item_id, tid, session, author, outcome)
     current = resolve.resolve(ctx.root, entry)
-    if v.front.get('digest') != current.digest:
+    if v.front.get('digest') != current.digest and not carried:
         out.append(f"the verdict's digest {v.front.get('digest')} is not the test's ({current.digest}): the test, its "
                    'file or its conftest.py chain changed since it was evaluated, or the verdict names another test')
     sha = v.front.get('sha', '')
-    if registry.is_sha(sha):
+    if registry.is_sha(sha) and not carried:   # carried: its commit may be gone; the carry's record stands for it
         out += gitio.sha_problems(ctx.git, sha)
         if outcome == 'ACCEPT':
             # A file the release adds is not at the (older) sha yet: it counts when the index holds it.
@@ -229,11 +237,27 @@ def break_paths(v: verdict.Verdict) -> list[str]:
     return [f.path for d in verdict.fences(v.sections.get('Break', ''), 'diff') for f in verdict.diff_files(d) if f.path]
 
 
-def _acceptance(ctx: Ctx, item_id: str, entry: dict[str, Any]) -> list[str]:
+def carry_decision(ctx: Ctx, item: dict[str, Any], entry: dict[str, Any],
+                   found: resolve.Resolved) -> tuple[carry.Decision, verdict.Verdict | None]:
+    """Whether the accepted ``entry`` carries from its verdict's sha to the tree (carry.py), proven afresh."""
+    v, error = read_verdict(ctx, str(entry.get('verdict')))
+    if v is None:
+        return carry.Decision([str(error)]), None
+    return carry.decide(ctx.git, ctx.root, item, entry, v, found), v
+
+
+def _acceptance(ctx: Ctx, item: dict[str, Any], entry: dict[str, Any], found: resolve.Resolved) -> list[str]:
+    item_id = str(item['id'])
     rel = entry.get('verdict')
     if not isinstance(rel, str):
         return ['accepted, but names no verdict file']
-    out = verdict_problems(ctx, item_id, entry, rel, str(entry['accepted_by']), 'ACCEPT')
+    carried = carry.CARRIED_KEY in entry
+    if carried:
+        decision, v = carry_decision(ctx, item, entry, found)
+        shape = carry.shape_problems(entry[carry.CARRIED_KEY], str(v.front.get('sha')) if v else '')
+        if shape or not decision.carries:
+            return [*shape, *(f'carried, but no longer carries: {why}' for why in decision.reasons)]
+    out = verdict_problems(ctx, item_id, entry, rel, str(entry['accepted_by']), 'ACCEPT', carried=carried)
     if not out:
         v, _ = read_verdict(ctx, rel)
         sha = v.front.get('sha') if v else None
@@ -321,7 +345,8 @@ def _history_problems(ctx: Ctx, item_id: str, entry: dict[str, Any], current: st
     return out
 
 
-def _entry_problems(ctx: Ctx, ev: Evaluation, item_id: str, layer: str, entry: dict[str, Any]) -> list[str]:
+def _entry_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], layer: str, entry: dict[str, Any]) -> list[str]:
+    item_id = str(item['id'])
     shape = _entry_shape(layer, entry)
     if shape:
         return shape
@@ -329,10 +354,14 @@ def _entry_problems(ctx: Ctx, ev: Evaluation, item_id: str, layer: str, entry: d
     found = resolve.resolve(ctx.root, entry)
     out = list(found.problems) + _history_problems(ctx, item_id, entry, found.digest)
     if entry.get('accepted_by'):
-        acceptance = _acceptance(ctx, item_id, entry)
+        acceptance = _acceptance(ctx, item, entry, found)
         out += acceptance
         if not acceptance and not found.problems:
             ev.accepted.add((item_id, resolve.test_id(entry)))
+            if carry.CARRIED_KEY in entry:
+                ev.carried.add((item_id, resolve.test_id(entry)))
+    elif carry.CARRIED_KEY in entry:
+        out.append('carried, but not accepted: only an acceptance is carried')
     return [f'{resolve.test_id(entry)}: {p}' for p in out]
 
 
@@ -577,7 +606,7 @@ def _item_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], released: set
             elif tid_of(entry):
                 keys[resolve.test_key(entry)] = tid
             seen.add(tid)
-            out += _entry_problems(ctx, ev, str(item['id']), layer, entry)
+            out += _entry_problems(ctx, ev, item, layer, entry)
     return out
 
 
