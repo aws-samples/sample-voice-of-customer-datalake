@@ -1,12 +1,12 @@
 ---
 item: 7.219.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: d5c42f9eafe55275300bb61a79ebbaf23c09a92088dcfb06b28ef4519c6ff3b5
+digest: f7f31fb1e4cdb921aea26367ed3d592f9a6c747065c2ca4a42db6ea0ae754860
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 6aea60dc27e9221ffe66262a893c7d8ee548f02f
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -53,13 +53,13 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___________________ test_the_literal_nones_match_the_ratchet ___________________
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:769: in test_the_literal_nones_match_the_ratchet
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:772: in test_the_literal_nones_match_the_ratchet
     assert not differ, f'literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {differ}'
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 failed in 7.76s ===============================
+============================== 1 failed in 8.34s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 
-============================== 1 passed in 7.67s ===============================
+============================== 1 passed in 8.28s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 
-============================== 1 passed in 7.82s ===============================
+============================== 1 passed in 8.11s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 
-============================== 1 passed in 7.73s ===============================
+============================== 1 passed in 7.96s ===============================
 ```
 
 ## Reasons
@@ -131,3 +131,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Judged again** by voc-eval2/1 on tree 6ec8e31e at f7af9095d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

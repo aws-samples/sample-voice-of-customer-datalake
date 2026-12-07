@@ -56,6 +56,7 @@ from shared.platform_costs import (
     UNATTRIBUTED_COST_PARTITION,
     cost_partition,
 )
+from shared.scheduled_runs import recorded_run
 from shared.system_log_sources import PATTERN_ENV, SOURCE_LAMBDA, LogGroupPattern, LogSources, LogTarget, discover
 from shared.system_logs import (
     ROW_LIMIT,
@@ -403,4 +404,8 @@ warm_at_init(get_dynamodb_resource, _logs_client)
 
 @instrumented_handler
 def lambda_handler(event: dict, context: Any) -> dict:
-    return handle_event(event, _rollup(lambda: context.get_remaining_time_in_millis() / 1000))
+    rollup = _rollup(lambda: context.get_remaining_time_in_millis() / 1000)
+    # The run is recorded in voc-aggregates before ``handle_event`` reads the freeze, and ended after it, whatever
+    # happened (shared/scheduled_runs.py): so the migration sees a rollup already under way when its freeze lands.
+    with recorded_run(rollup.aggregates if AGGREGATES_TABLE else None, 'cost_rollup', context, datetime.now(UTC)):
+        return handle_event(event, rollup)

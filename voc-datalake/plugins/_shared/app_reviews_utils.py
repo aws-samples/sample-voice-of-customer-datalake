@@ -329,6 +329,11 @@ class AppReviewsIngestor[AppT: AppConfigLike](BaseIngestor):
             super()._update_source_run_status(
                 parts.hand_off_failure_updates(total, warnings, len(self.pending_apps), error)
             )
+            return
+        if not self.execution_id:
+            # A scheduled run's own row is this part's (base_ingestor.py SCHEDULED_RUN_PREFIX): it ends here, and the
+            # next part records its own. A manual run's one row carries on to the next part.
+            super()._update_source_run_status({"status": "handed_off", "completed_at": now_iso()})
 
     @abstractmethod
     def _load_app_configs(self) -> list[AppT]:

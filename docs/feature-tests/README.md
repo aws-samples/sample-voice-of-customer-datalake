@@ -416,7 +416,9 @@ section). An ACCEPT has:
 
 - every check true, the exact pinned command (`brief` prints it) and its reasons;
 - a ```` ```diff ```` block whose **every file** is product code (`voc-datalake/lambda/**`,
-  `voc-datalake/lambda/stream/src/**`, `voc-datalake/frontend/src/**`, `voc-datalake/lib/**`, and since 7.181.01
+  `voc-datalake/lambda/stream/src/**`, `voc-datalake/frontend/src/**`, `voc-datalake/lib/**`, since 7.393.00 the
+  ingestion plugins `voc-datalake/plugins/**` (their handlers and `_shared/base_ingestor.py`; not the Web Reviews
+  eval's seed data `plugins/web_reviews/evals/` nor the scaffold `plugins/_template/`), and since 7.181.01
   the operator scripts that change a deployment's data: the folders `conversations/`, `mcp_tokens/`, `memory/`,
   `project_bundle/`, `projects/`, `retention/` and `workspaces/` under `voc-datalake/scripts/`, and its
   `project-import.py` (not the tooling beside them, nor a read-only script such as `ops/log_sweep.py`); never a test file, a

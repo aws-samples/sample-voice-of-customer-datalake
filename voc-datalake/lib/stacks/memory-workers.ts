@@ -29,6 +29,7 @@ import { WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
 
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
 
@@ -147,7 +148,7 @@ export class MemoryWorkers extends Construct {
 
   /** Every 15 min: enqueue idle assistant sessions with unseen messages. */
   private createScanner(): void {
-    const { uniqueName, kmsKey, memoryTable, conversationsTable, workspacesTable } = this.props;
+    const { uniqueName, kmsKey, memoryTable, conversationsTable, workspacesTable, aggregatesTable } = this.props;
     const role = workerRole(this, 'MemoryScannerRole');
     // The idle-session window is a Query of the kind/updated_at index (core-stack.ts), never a
     // Scan of the table: idle cost no longer grows with the stored conversations (TENETS.md tenet 7).
@@ -165,8 +166,10 @@ export class MemoryWorkers extends Construct {
     // on WS#* only.
     const workspaceEnv = grantWorkspaceMembershipReads(workspacesTable, role);
     // The deployment's sessions are left while the migration's freeze is set (scanner `_unless_frozen`): that one
-    // row, its keys only.
+    // row, its keys only. The scheduled scan is recorded first and ended after (scanner `lambda_handler`,
+    // shared/scheduled_runs.py): a run row's put in voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
+    grantScheduledRunRecord(role, aggregatesTable);
     kmsKey.grantEncryptDecrypt(role);
     this.extractQueue.grantSendMessages(role);
 
@@ -183,6 +186,8 @@ export class MemoryWorkers extends Construct {
         MEMORY_TABLE: memoryTable.tableName,
         CONVERSATIONS_TABLE: conversationsTable.tableName,
         MEMORY_EXTRACT_QUEUE_URL: this.extractQueue.queueUrl,
+        // The run's row only (shared/scheduled_runs.py).
+        AGGREGATES_TABLE: aggregatesTable.tableName,
         ...workspaceEnv,
       },
     });
@@ -192,7 +197,7 @@ export class MemoryWorkers extends Construct {
 
   /** Daily: decay (90 days untouched) and dated (past expires_at) -> archived. */
   private createRetention(): void {
-    const { uniqueName, kmsKey, memoryTable, workspacesTable } = this.props;
+    const { uniqueName, kmsKey, memoryTable, workspacesTable, aggregatesTable } = this.props;
     const role = workerRole(this, 'MemoryRetentionRole');
     // Query the status index, archive in place (UpdateItem), append an audit event (PutItem).
     memoryTable.grant(role, 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:PutItem');
@@ -204,8 +209,10 @@ export class MemoryWorkers extends Construct {
       conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['WORKSPACES'] } },
     }));
     // The deployment's sweep is skipped while the migration's freeze is set (retention `sweep`): that one row, its
-    // keys only.
+    // keys only. The sweep is recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py):
+    // a run row's put in voc-aggregates, nothing else of it.
     grantMigrationFreezeRead(role, workspacesTable);
+    grantScheduledRunRecord(role, aggregatesTable);
 
     const fn = createWorkerFunction(this, 'MemoryRetention', {
       tree: 'memory',
@@ -216,7 +223,10 @@ export class MemoryWorkers extends Construct {
       timeout: cdk.Duration.minutes(15),
       memorySize: 512,
       serviceName: 'voc-memory-retention',
-      environment: { MEMORY_TABLE: memoryTable.tableName, WORKSPACES_TABLE: workspacesTable.tableName },
+      environment: {
+        MEMORY_TABLE: memoryTable.tableName, WORKSPACES_TABLE: workspacesTable.tableName,
+        AGGREGATES_TABLE: aggregatesTable.tableName,  // the run's row only (shared/scheduled_runs.py)
+      },
     });
     scheduleWorker(this, 'MemoryRetentionSchedule', fn, uniqueName('voc-memory-retention-schedule'),
       // 03:15 UTC - off the quarter-hour the scanner and heartbeat fire on.

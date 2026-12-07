@@ -169,6 +169,6 @@ class TestRevisionPriorHtml:
     def test_the_prior_prototype_reaches_the_model_with_the_placeholder_not_the_image(self):
         prior = f'<!DOCTYPE html><html><body><img src="{LOGO}" alt="Company logo"></body></html>'
         with patch.object(handler, '_prior_prototype_html', return_value=prior):
-            section = handler._revision_feedback_section('proj', {'document_id': 'd'}, 'make it bolder')
+            section = handler._revision_feedback_section('proj', {'document_id': 'd'}, 'make it bolder', workspace=None)
         assert LOGO not in section
         assert f'<img src="{LOGO_PLACEHOLDER}" alt="Company logo">' in section

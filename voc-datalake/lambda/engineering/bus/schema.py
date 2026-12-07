@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from engineering.quality_gate.text import redact
+from shared.workspace_ids import WORKSPACE_ID_TEXT
 
 SCHEMA = 'voc-msg/1'
 #: One event, serialized: a quarter of a 64 KB billing unit (the payload lives in S3).
@@ -54,7 +55,10 @@ REF_KEYS = frozenset({'s3', 'commit', 'pr', 'files'})
 ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z')
 #: A ULID (an event id; a run id, which the skills store's reasons name too).
 ULID = re.compile(r'[0-9A-HJKMNP-TV-Z]{26}\Z')
-WS = re.compile(r'[a-z0-9][a-z0-9-]{0,62}\Z')
+#: A workspace: a plain lower-case name (``default``, the engineering scope until the cut-over) or a workspace id
+#: (``ws_`` + a ULID, shared/workspace_ids.py), the scope once ``ENGINEERING_WORKSPACE`` names the default workspace's
+#: (connectors/identity.py WORKSPACE; docs/multi-workspace.md 3g3-c).
+WS = re.compile(rf'(?:[a-z0-9][a-z0-9-]{{0,62}}|{WORKSPACE_ID_TEXT})\Z')
 _SHA = re.compile(r'[0-9a-f]{7,64}\Z')
 _AT = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z\Z')
 

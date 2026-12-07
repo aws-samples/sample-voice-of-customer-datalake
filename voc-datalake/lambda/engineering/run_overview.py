@@ -22,7 +22,7 @@
 - The run's cost: its agents' and Learn's (``LEARN#spend``, learning/budget.py), against its cost cap.
 - Its parent (META's ``parent {run_id, mode, by, at}``: a run restarted from an ended one, written by the start's
   ``restart_run``) and its children (``CHILD#<child>`` rows of its partition).
-- An ended run's manifest (``ws/default/runs/<run>/_manifest/v<nnnn>.json``, runtime/manifest.py): its newest version's
+- An ended run's manifest (``ws/<ws>/runs/<run>/_manifest/v<nnnn>.json``, runtime/manifest.py): its newest version's
   key, cost and tokens, the run's record once it stopped moving. The role lists nothing under ``_manifest/``, so the
   versions are read in turn until one is not there (S3 answers it 403, read here as missing and counted nowhere).
 """

@@ -57,10 +57,13 @@ from shared.prototype_pins import (
 )
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough
 from shared.prototypes import prototype_s3_key
-from shared.workspace_routing import hold_lookup
+from shared.workspace_routing import Unroutable, hold_lookup
 from shared.ws_repo import WorkspaceScope
 
 PROTOTYPE_TYPE = 'prototype'
+#: The 409 a save answers when its pin form's lookup row cannot be claimed (``hold_lookup``'s Unroutable: a row naming
+#: another workspace, or one gone between the claim and its re-read), before it writes anything.
+PIN_FORM_TAKEN_MESSAGE = 'This version\'s feedback form could not be saved; try again'
 
 # Fields of a stored prototype row that describe THAT version (its object, the job
 # that built it, how it was made), never a version made from its HTML. The sources
@@ -165,7 +168,10 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
     doc_id = versioned_document_id(project_id, PROTOTYPE_TYPE, allocation_id)
     if store.workspace is not None:
         # The form's public lookup row first: once the form exists, its testers' pins route to this workspace.
-        hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
+        try:
+            hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
+        except Unroutable as error:
+            raise ConflictError(PIN_FORM_TAKEN_MESSAGE) from error
     form_id = ensure_pin_form(store.pins_table, project_id, doc_id, base, workspace=store.workspace)
     body = strip_pin_widget(html)
     body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)

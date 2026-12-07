@@ -29,7 +29,8 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import { Construct } from 'constructs';
+import { Construct, type IConstruct } from 'constructs';
+import { engineeringDenyScopesOf, engineeringScopeOf } from '../utils/engineering-workspace';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { dataProtection, type DataProtection } from '../utils/data-protection';
 
@@ -184,67 +185,94 @@ const ENGINEERING_NONCURRENT_DAYS = 1;
  * The engineering workspace bucket (only with `-c engineeringAgents=true`; lambda/engineering/workspace/layout.py):
  * `ws/<ws>/runs/<run>/<agent>/commits/…`, an agent's findings, gate records, logs and patches, and
  * `ws/<ws>/reports/<run>/…`, the commit, PR and goal reports. Nothing in it expires until an expiry that writes its
- * `AUDIT#delete` row exists (TENETS.md D5; planned). The one workspace (connectors/identity.py WORKSPACE, `default`,
- * until multi-workspace lands) is spelled out in every grant: an IAM wildcard crosses `/`, so a wildcard in place of
- * the workspace would let the reports' keys match a run object whose path holds `/reports/`.
+ * `AUDIT#delete` row exists (TENETS.md D5; planned). The one workspace (connectors/identity.py WORKSPACE, `default`)
+ * is spelled out in every grant: an IAM wildcard crosses `/`, so a wildcard in place of the workspace would let the
+ * reports' keys match a run object whose path holds `/reports/`. The scope is a plain value read where each grant is
+ * built (`engineeringKeysOf(construct)`, lib/utils/engineering-workspace.ts `engineeringScopeOf`): `default`, or with
+ * `-c engineeringWorkspace=<id>` (the migration's cut-over, docs/multi-workspace.md 3g3-c) the default workspace's id.
  */
-export const ENGINEERING_WORKSPACE = 'default';
-export const ENGINEERING_WORKSPACE_REPORTS_KEYS = `ws/${ENGINEERING_WORKSPACE}/reports/*`;
-export const ENGINEERING_WORKSPACE_RUNS_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*`;
-/**
- * The readiness probe's key (7.50.00, lambda/engineering/readiness_aws.py PROBE_KEY): the Agents API's one create-only
- * object in the workspace bucket, beside (never inside) the runs' keys.
- */
-export const ENGINEERING_WORKSPACE_READINESS_KEYS = `ws/${ENGINEERING_WORKSPACE}/_readiness/*`;
+export function engineeringKeys(workspace: string) {
+  const objects = `ws/${workspace}`;
+  const commits = `${objects}/runs/*/*/commits/*`;
+  const partitions = `WS#${workspace}`;
+  return {
+    /** The scope itself (`default` or the default workspace's id). */
+    workspace,
+    /** The commit, PR and goal reports. */
+    reports: `${objects}/reports/*`,
+    runs: `${objects}/runs/*`,
+    /** The readiness probe's key (7.50.00, lambda/engineering/readiness_aws.py PROBE_KEY): the Agents API's one
+     *  create-only object in the workspace bucket, beside (never inside) the runs' keys. */
+    readiness: `${objects}/_readiness/*`,
+    /** 7.51.00, the run workspace: the agents' working trees as patches (their checkpoints' and their submitted ones). */
+    patches: `${commits}/_patches/*`,
+    /** A child run's seeds (lambda/engineering/runtime/harness/seed.py: under the child's own `_seed/`, beside its
+     *  agents' keys). */
+    seeds: `${objects}/runs/*/_seed/*`,
+    /** 7.53.00: the Kiro harness's saved ACP sessions (`…/_kiro/attempt-<n>/<seq>-<nonce>.tgz`), which a child run's
+     *  seed copies. */
+    kiroSessions: `${commits}/_kiro/*`,
+    /** The agents' findings and notes (one `.jsonl` per shard and attempt, workspace/layout.py agent_shard_key; the
+     *  mappers' notes share the layout). */
+    findings: `${commits}/*/attempt-*/*.jsonl`,
+    /** An understander's triage. */
+    triage: `${commits}/_triage/*`,
+    /** An understander's tenets draft (7.52.00, runtime/harness/tenets_tools.py), which the Tenets flow's assertion reads. */
+    tenets: `${commits}/_tenets/*`,
+    /** A reviewer's verdict (7.54.00, runtime/harness/review_tools.py `write_review`: approve, request_changes or
+     *  could_not_review), which a board's `review.no_blocking` reads. */
+    reviews: `${commits}/_review/*`,
+    /** The transcripts and checkpoints no reader of outputs is let near. */
+    transcripts: `${commits}/_transcripts/*`,
+    checkpoints: `${commits}/_checkpoints/*`,
+    /** An agent's objects under its commit (the run reads' prefix). */
+    agentCommits: commits,
+    /** A run's manifests (lambda/engineering/runtime/manifest.py). */
+    manifests: `${objects}/runs/*/_manifest/*`,
+    /** The transcripts' index by flow and day (runtime/manifest.py). */
+    transcriptsIndex: `${objects}/transcripts-index/*`,
+    /** The cross-run Learn pass's weekly records (`ws/<ws>/learn/<flow>/<week>/v1.json`). */
+    learn: `${objects}/learn/*`,
+    /** The knowledge packs' objects (lambda/engineering/knowledge/store.py:
+     *  `ws/<ws>/knowledge/<connection>/<package>/v<n>/`), written once by the packs' publish: the board reads them for
+     *  an agent, and since 7.52.00 the Agents API (an approval's rendering, a preview) and the broker. */
+    knowledge: `${objects}/knowledge/*`,
+    /** A knowledge pack version's objects (workspace/layout.py knowledge_key: `…/<connection>/<package>/v<nnnnnn>/<name>`). */
+    packVersions: `${objects}/knowledge/*/*/v*/*`,
+    /** The runs list's month partitions (7.51.00, lambda/engineering/runtime/runs.py runlist_key). */
+    runlistPartitions: `${partitions}#RUNLIST#20??-??`,
+    /** The repositories' partitions in voc-engineering (`WS#<ws>#REPO#<connection>`, 7.52.00 knowledge/store.py,
+     *  tenets.py, docs.py), as a `dynamodb:LeadingKeys` pattern. Pinned to the engineering workspace (7.58.00):
+     *  `WS#*#REPO#*` also matched the agent memory's repository partitions (`WS#<ws>#AMEM#REPO#<connection>`). */
+    repoPartitions: `${partitions}#REPO#*`,
+    /** The spend ledger's month partitions (`WS#<ws>#SPEND#<yyyy-mm>`, engineering/spend.py): the metering writers ADD
+     *  to them in the same transaction as each priced session write. */
+    spendPartitions: `${partitions}#SPEND#20??-??`,
+    /** The budget alerts' month partitions (lambda/engineering/spend.py alerts_pk): the supervisor's alone to write. */
+    budgetAlertPartitions: `${partitions}#BUDGET#20??-??`,
+  };
+}
+
+/** The engineering key patterns, by name. */
+export type EngineeringKeys = ReturnType<typeof engineeringKeys>;
+
+/** The key patterns under the engineering scope `scope`'s app runs with (`default` without the flag). */
+export function engineeringKeysOf(scope: IConstruct): EngineeringKeys {
+  return engineeringKeys(engineeringScopeOf(scope));
+}
+
+/** `pick`'s pattern under every scope a Deny names (`default`, and with the flag the id too: the rows and objects M2
+ *  leaves under `default` stay denied as they were). */
+export function engineeringDenyKeysOf(scope: IConstruct, pick: (keys: EngineeringKeys) => string): string[] {
+  return engineeringDenyScopesOf(scope).map((workspace) => pick(engineeringKeys(workspace)));
+}
+
 /**
  * The quality gate's records (`…/_gate/attempt-<n>/record.json` under a final-go agent's keys), which the GO ledger
- * reads (lambda/engineering/flow/ledger.py): a retrospective, and the board for a flow's quality gate step.
+ * reads (lambda/engineering/flow/ledger.py): a retrospective, and the board for a flow's quality gate step. Every
+ * scope (`ws/*`), so the old scope's records stay readable after the cut-over.
  */
 export const ENGINEERING_GATE_RECORD_KEYS = 'ws/*/runs/*/*/commits/*/_gate/attempt-*/record.json';
-/**
- * 7.51.00, the run workspace: the agents' working trees as patches (their checkpoints' and their submitted ones),
- * a child run's seeds (lambda/engineering/runtime/harness/seed.py: under the child's own `_seed/`, beside its agents'
- * keys), the agents' findings and notes (one `.jsonl` per shard and attempt, workspace/layout.py), an understander's
- * triage, and the transcripts and checkpoints no reader of outputs is let near.
- */
-export const ENGINEERING_PATCH_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_patches/*`;
-export const ENGINEERING_SEED_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/_seed/*`;
-/** 7.53.00: the Kiro harness's saved ACP sessions (`…/_kiro/attempt-<n>/<seq>-<nonce>.tgz`), which a child run's seed copies. */
-export const ENGINEERING_KIRO_SESSION_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_kiro/*`;
-export const ENGINEERING_FINDING_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/*/attempt-*/*.jsonl`;
-export const ENGINEERING_TRIAGE_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_triage/*`;
-/** An understander's tenets draft (7.52.00, runtime/harness/tenets_tools.py), which the Tenets flow's assertion reads. */
-export const ENGINEERING_TENETS_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_tenets/*`;
-/**
- * A reviewer's verdict (7.54.00, runtime/harness/review_tools.py `write_review`: approve, request_changes or
- * could_not_review), which a board's `review.no_blocking` reads: a review never recorded, or one that could not review,
- * is no pass.
- */
-export const ENGINEERING_REVIEW_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_review/*`;
-export const ENGINEERING_TRANSCRIPT_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_transcripts/*`;
-export const ENGINEERING_CHECKPOINT_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/_checkpoints/*`;
-/** The runs list's month partitions (7.51.00, lambda/engineering/runtime/runs.py runlist_key). */
-export const ENGINEERING_RUNLIST_PARTITIONS = `WS#${ENGINEERING_WORKSPACE}#RUNLIST#20??-??`;
-/**
- * The knowledge packs' objects (lambda/engineering/knowledge/store.py: `ws/<ws>/knowledge/<connection>/<package>/v<n>/`),
- * written once by the packs' publish: the board reads them for an agent, and since 7.52.00 the Agents API (an approval's
- * rendering, a preview) and the broker (the docs it writes, rendered again).
- */
-export const ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS = `ws/${ENGINEERING_WORKSPACE}/knowledge/*`;
-/**
- * The repositories' partitions in voc-engineering (`WS#<ws>#REPO#<connection>`, 7.52.00 knowledge/store.py, tenets.py,
- * docs.py): the knowledge packs' versions and their rendering, the tenets' versions, as a `dynamodb:LeadingKeys` pattern.
- * Pinned to the engineering workspace (7.58.00): `WS#*#REPO#*` also matched the agent memory's repository partitions
- * (`WS#<ws>#AMEM#REPO#<connection>`, agent_memory/model.py), so a writer of the packs could write repository memory.
- */
-export const ENGINEERING_REPO_PARTITIONS = `WS#${ENGINEERING_WORKSPACE}#REPO#*`;
-/**
- * The spend ledger's month partitions (`WS#<ws>#SPEND#<yyyy-mm>`, engineering/spend.py), as a `dynamodb:LeadingKeys`
- * pattern: the metering writers ADD to them in the same transaction as each priced session write.
- */
-export const ENGINEERING_SPEND_PARTITIONS = `WS#${ENGINEERING_WORKSPACE}#SPEND#20??-??`;
-/** The budget alerts' month partitions (lambda/engineering/spend.py alerts_pk): the supervisor's alone to write. */
-export const ENGINEERING_BUDGET_ALERT_PARTITIONS = `WS#${ENGINEERING_WORKSPACE}#BUDGET#20??-??`;
 /**
  * SPA bucket: each deploy's `s3 sync --delete` turns the previous build's assets
  * noncurrent. 30 days keeps a month of deploys restorable for a rollback; the

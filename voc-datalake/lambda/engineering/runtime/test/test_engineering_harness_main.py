@@ -955,10 +955,11 @@ def test_a_cli_session_refuses_kiro_and_a_missing_cli(aws, tmp_path):
 
 
 def test_the_images_entry_script_imports_the_harness_from_its_own_directory_under_isolated_mode(tmp_path):
-    # The image's layout: /opt/voc/harness.py beside /opt/voc/engineering/..., run with -I (no path but its own).
+    # The image's layout: /opt/voc/harness.py beside /opt/voc/engineering/... and (the engineering scope's reader)
+    # /opt/voc/shared/..., run with -I (no path but its own).
     opt = tmp_path / 'opt-voc'
     for module in SHIPPED:
-        target = opt / 'engineering' / module.relative_to(RUNTIME.parent)
+        target = opt / module.relative_to(RUNTIME.parent.parent)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(module, target)
     shutil.copy(RUNTIME.parent / '__init__.py', opt / 'engineering' / '__init__.py')

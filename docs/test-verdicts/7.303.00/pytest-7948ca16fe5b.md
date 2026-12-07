@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-digest: 0d99464b43e2834a48ab4062dc3c422da512af8ef4597d5c0362b9958b92919b
+digest: eb8166852440a3b61f07ad74828c07d0d16452871e1810ffb9cdf7a571a0b280
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -75,10 +75,10 @@ E
 E     At index 1 diff: 'Persona not found' != 'Project not found'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Not found: Persona not found","timestamp":"2026-12-06 12:00:01,165+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273746568719600'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-06 12:00:01,166+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273746568719600'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","status_code":404,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:01,166+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273746568719936'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273746568720272'>","cpu_ms":41.3,"wall_ms":41.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796558401166,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273746568719264'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Not found: Persona not found","timestamp":"2026-12-06 12:00:00,679+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='272710681177328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='272710681177664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='272710681178000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='272710681178336'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,679+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='272710681177328'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='272710681177664'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='272710681178000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='272710681178336'>","status_code":404,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,680+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='272710681177328'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='272710681178000'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='272710681178336'>","cpu_ms":29.8,"wall_ms":29.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400680,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='272710681177328'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.persona_copy_routes.copy_personas_in' method
 Traceback (most recent call last):
@@ -104,11 +104,11 @@ Traceback (most recent call last):
     raise NotFoundError(PERSONA_NOT_FOUND)
 shared.exceptions.NotFoundError: Persona not found
 INFO     test-voc-api:api.py:442 Not found: Persona not found
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]
-============================== 1 failed in 1.29s ===============================
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
@@ -125,7 +125,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -138,7 +138,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -151,7 +151,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -166,3 +166,4 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

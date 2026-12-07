@@ -25,7 +25,8 @@ claim ``<repo>#<n>``) or ``triage`` (the Issue triage automation: its own claim 
 keeps the agent that acts on the issue from it). A triage trigger takes any kind of issue (its run decides the kind);
 the label rule and the scope hold as for any trigger. An act trigger with ``requires_triage`` (``bug``, ``feature``),
 while an enabled Issue triage agent watches the same connection (``triage_connections``), takes an issue only once its
-trusted triage row (``ISSUE_TRIAGE#default`` / ``<repo>#<n>``, a triage run's end writes it) says that kind, whatever
+trusted triage row (``ISSUE_TRIAGE#<scope>`` / ``<repo>#<n>``, the engineering scope, shared/engineering_scope.py; a
+triage run's end writes it) says that kind, whatever
 its ``dimensions.feedback_type``; with no triage agent enabled there, it keeps 7.47.00's rule (the feedback type).
 GitHub labels are informative only: a ``voc-triage/*`` label never stands in for the row.
 

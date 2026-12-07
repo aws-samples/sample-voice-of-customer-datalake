@@ -23,7 +23,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { bedrockAgreementSuppressions } from '../utils/nag-suppressions';
 import type { ApiStackContext } from './api-context';
-import { ENGINEERING_WORKSPACE_READINESS_KEYS } from './core-buckets';
+import { engineeringKeysOf } from './core-buckets';
 import {
   agentNetworkConfigured, buildMemoryMiB, kiroCreditPrice, maxSessions, modelPrices, runtimeLanguages,
 } from './engineering-agentcore';
@@ -57,7 +57,8 @@ export function grantEngineeringReadiness(ctx: ApiStackContext, role: iam.Role):
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
-  const probe = bucket.arnForObjects(ENGINEERING_WORKSPACE_READINESS_KEYS);
+  const probeKeys = engineeringKeysOf(role).readiness;
+  const probe = bucket.arnForObjects(probeKeys);
   role.addToPolicy(new iam.PolicyStatement({ sid: 'EngineeringReadinessProbe', actions: ['s3:PutObject'], resources: [probe] }));
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'EngineeringReadinessProbeKey', actions: ['kms:GenerateDataKey'], resources: [ctx.props.kmsKey.keyArn],
@@ -65,7 +66,7 @@ export function grantEngineeringReadiness(ctx: ApiStackContext, role: iam.Role):
   }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',
-    reason: 'The readiness probe\'s one create-only object (ws/default/_readiness/*, beside the runs\' keys): put only, never a read or a delete',
+    reason: `The readiness probe's one create-only object (${probeKeys}, beside the runs' keys): put only, never a read or a delete`,
     findings: [resourceFinding(probe)],
   }]);
   const harness = engineeringHarness(stack, AGENT_ROLES);

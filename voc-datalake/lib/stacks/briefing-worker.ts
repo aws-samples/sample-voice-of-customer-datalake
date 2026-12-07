@@ -30,6 +30,7 @@ import { Construct } from 'constructs';
 
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead } from '../utils/workspace-resolution-grants';
 
@@ -123,8 +124,9 @@ function createBriefingFunction(worker: Construct, props: BriefingWorkerProps, q
   queue.grantSendMessages(role);
   topic.grantPublish(role);
   // The dispatch queues nobody while the migration's freeze is set (handler.py `run_dispatch`): that one row, its
-  // keys only.
+  // keys only. Its run is recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
   grantMigrationFreezeRead(role, props.workspacesTable);
+  grantScheduledRunRecord(role, props.aggregatesTable);
 
   const fn = createWorkerFunction(worker, 'Briefing', {
     tree: 'briefing',

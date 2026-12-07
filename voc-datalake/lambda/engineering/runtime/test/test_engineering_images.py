@@ -32,9 +32,19 @@ QUALITY_GATE = RUNTIME.parent / 'quality_gate'
 SHIPPED_GATE = ('__init__.py', 'packs.py', 'checks.py', 'runner.py', 'text.py')
 ORCHESTRATION = RUNTIME.parent / 'orchestration'
 SHIPPED_ORCHESTRATION = ('__init__.py', 'bundle.py')
+#: The engineering scope's one reader, which identity.py's WORKSPACE reads (docs/multi-workspace.md 3g3-c), and the
+#: workspace id check it holds a value to: standard library only, copied to /opt/voc/shared beside the engineering package.
+SHARED = RUNTIME.parent.parent / 'shared'
+SHIPPED_SHARED = ('__init__.py', 'engineering_scope.py', 'workspace_ids.py', 'plugin_identity.py')
 SHIPPED = sorted([RUNTIME / name for name in SHIPPED_RUNTIME] + [CONNECTORS / name for name in SHIPPED_CONNECTORS]
+                 + [SHARED / name for name in SHIPPED_SHARED]
                  + list((RUNTIME / 'harness').glob('*.py')) + [QUALITY_GATE / name for name in SHIPPED_GATE]
                  + [ORCHESTRATION / name for name in SHIPPED_ORCHESTRATION if (ORCHESTRATION / name).is_file()])
+def _shipped_id(path: Path) -> str:
+    """A shipped module's test id: its path under engineering/ (as before), or under lambda/ for shared/'s."""
+    return str(path.relative_to(RUNTIME.parent if path.is_relative_to(RUNTIME.parent) else SHARED.parent))
+
+
 #: typing names Python 3.11 lacks (3.12 and 3.13 added them).
 NEWER_TYPING = {'override', 'TypeAliasType', 'TypeIs', 'ReadOnly', 'NoDefault', 'get_protocol_members', 'is_protocol'}
 
@@ -56,7 +66,7 @@ def _newer_than_3_11(path: Path) -> list[str]:
     return found
 
 
-@pytest.mark.parametrize('path', SHIPPED, ids=lambda path: str(path.relative_to(RUNTIME.parent)))
+@pytest.mark.parametrize('path', SHIPPED, ids=_shipped_id)
 def test_what_the_images_run_needs_nothing_newer_than_python_3_11(path):
     assert _newer_than_3_11(path) == []
 
@@ -92,7 +102,7 @@ def _module(path: Path) -> str:
     return '.'.join(parts[:-1] if parts[-1] == '__init__' else parts)
 
 
-@pytest.mark.parametrize('path', SHIPPED, ids=lambda path: str(path.relative_to(RUNTIME.parent)))
+@pytest.mark.parametrize('path', SHIPPED, ids=_shipped_id)
 def test_what_the_images_run_imports_only_the_standard_library_boto3_and_each_other(path):
     shipped = {_module(module) for module in SHIPPED} | {'engineering'}
     foreign = {name for name in _imports(path)
@@ -107,6 +117,8 @@ def test_each_image_ships_the_harness_and_pins_boto3(language):
         assert f'lambda/engineering/runtime/{name}' in dockerfile
     connectors = ' '.join(f'lambda/engineering/connectors/{name}' for name in SHIPPED_CONNECTORS)
     assert f'COPY {connectors} /opt/voc/engineering/connectors/' in dockerfile
+    shared = ' '.join(f'lambda/shared/{name}' for name in SHIPPED_SHARED)
+    assert f'COPY {shared} /opt/voc/shared/' in dockerfile
     assert 'COPY lambda/engineering/runtime/harness/*.py /opt/voc/engineering/runtime/harness/' in dockerfile
     assert 'COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py' in dockerfile
     assert 'ARG BOTO3_VERSION' in dockerfile

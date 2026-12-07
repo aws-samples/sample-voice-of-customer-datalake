@@ -156,6 +156,9 @@ and files named here are the planned ones unless the table lists them.
 | 7.379.00 | Slice 3h-M3s-5 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4) (nothing skips until M3 writes the freeze row): **the agents' heartbeat wakes no agent while the freeze is set** (every agent it wakes is the deployment's until 3g3-r). `lambda/agents/heartbeat/handler.py` `run_heartbeat` reads the freeze before it lists the agents (`AgentHeartbeatDeploymentFrozen`); a failed read fails the tick. Its role reads the freeze row (`grantMigrationFreezeRead`), and M1 counts its schedule as skipping. `lambda/agents/heartbeat/test/test_heartbeat_freeze.py`, `lib/stacks/memory-agents-stack.test.ts` and `lambda/shared/test/test_migration_schedule_skips.py` prove it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.379.00. |
 | 7.380.00 | Slice 3h-M3s-6 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4) (nothing skips until M3 writes the freeze row): **the cost and adoption rollups leave the deployment's rows while the freeze is set**, the workspaces' still written. `lambda/jobs/cost_rollup/handler.py` and `adoption_rollup/handler.py` `handle_event` read the freeze once a run (`CostRollupDeploymentFrozen`, `AdoptionRollupDeploymentFrozen`); an unread freeze leaves the deployment's too and fails the run after the workspaces'. Both roles read the freeze row (`grantMigrationFreezeRead`), and M1 counts both schedules as skipping: with it, every schedule of "The scheduled jobs" that has a skip has one. `lambda/jobs/cost_rollup/test/test_cost_rollup_freeze.py`, `lambda/jobs/adoption_rollup/test/test_adoption_rollup_freeze.py`, the two worker CDK tests and `lambda/shared/test/test_migration_schedule_skips.py` prove it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.380.00. |
 | 7.381.00 | Phase 3's engineering agents per workspace, the first slice of 3g3-c (c1) of [the project plan](#the-project-plan-phase-3) (no behaviour change: behind the projects seam, `shared/project_request_scope.py` `RESOLVE`, off until the flip). **Seam** (`lambda/shared/engineering_workspace.py`): with it on, `GET`/`PUT /agents/engineering/settings` and `…/setup` resolve `X-Workspace-Id` through `project_scope` (`elevate=False`) and act on that workspace's own rows, its admins acting for themselves (`shared/agents_gate.py` `require_agents_admin`); every other engineering route (`/agents/engineering/*`, `GET /workflows/templates`, `GET /workflows/<id>/expanded`) answers 409 `not_per_workspace_yet` inside a workspace before it runs (the agents API's middleware `refuse_engineering_not_moved`, from the path and the header alone); with no header, or with the seam off, the deployment's rows and admins as before. **Keys** (voc-agents, `lambda/shared/engineering_settings_rows.py`; `shared/ws_repo.py` `engineering_settings_pk`): `WS#{ws}#SETTINGS#engineering` / `HARD_CAP` and `WS#{ws}#SETTINGS#engineering_setup` / `config`, each with its `LOG#` history, every call through the workspace's view; each save's transaction also writes the partition's registry row `ENGINEERING#engineering` or `ENGINEERING#engineering_setup` in `WS#{ws}#AGENT_REGISTRY`. No run reads a workspace's hard cap (the runs stay the deployment's until c4); the roles' models in its partition stay the deployment's until c6. **Export**: `agents_workflows` carries both rows and their history, listed fields only. **Hard delete**: the `agents` sweep deletes both partitions through their registry rows. **IAM**: the export and delete roles' voc-agents grants also take those two partitions exactly. **Load**: a save in a workspace is a TransactWriteItems of three items (the row, its history row, its registry row) instead of two; a read is one GetItem; no Scan, no new hot key. The routes stay in `cross_workspace_pending.py` until the flip, as the projects routes behind the same seam; their isolation suite runs with it on (`lambda/api/test/test_engineering_settings_workspace.py`). Tests: that suite, `lambda/shared/test/test_engineering_workspace.py`, `lambda/jobs/workspace_export/test/test_engineering_settings_export.py`, `lambda/jobs/workspace_delete/test/test_engineering_settings_sweep.py`, `test_families.py`, `test_settings_scopes.py`, the CDK grant tests. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.381.00. |
+| 7.395.00 | 3g3-c Option A, part 1 (the maintainers' decision: the engineering agents become default's at the cut-over): the scope switch, no behaviour change. `lambda/shared/engineering_scope.py` `engineering_workspace()` reads `ENGINEERING_WORKSPACE` once (absent: `default`; else a workspace id, anything else refused at start); `engineering/connectors/identity.py` `WORKSPACE` and the shared engineering modules take it, and every literal spelling of the scope (the manifests' keys, the gate and patch patterns, readiness's keys, `ISSUE_RUN#`, `ISSUE_TRIAGE#`, the connections' partition) builds from it; the agents' sessions get it at their start. CDK `-c engineeringWorkspace=<id>` (`lib/utils/engineering-workspace.ts`) sets it on every Lambda, and every grant takes the scope as a plain value where it is built (`engineeringScopeOf`, core-buckets.ts `engineeringKeysOf`), each Deny naming both scopes; the id is recorded per prefix in cdk.context.json and, deployed, in SSM, so a later synth without it or with another stops; without the flag nothing changes. Next: M2's engineering copy and default's export and delete sweeps of voc-engineering and voc-eng-workspace. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.395.00. |
+| 7.397.00 | Phase 3's switch, 3h-S7's build (no production behaviour change): **a prototype is built in its workspace**. `POST …/build-prototype` leaves `NOT_YET` (`BUILD_ROUTES`): its source ids are checked in the request's own project and its job runs there (`build_prototype` in `PER_WORKSPACE_WORKS`), reading its sources, grounding, design system and logo there and writing the version, its object under `ws/{ws}/prototypes/` and its pin form (`scoped_pin_form_id`, named on the row), whose lookup row it claims first (`hold_lookup`). The stack's one `PinFormLookupPolicy` is the document generator's too (no new resource). 3h-S7's last `NOT_YET` route is the Validate step's testers' card (`PUT …/validation/form`). |
+| 7.398.00 | Phase 3's switch, 3h-S7's card (no production behaviour change): **the Validate step's testers' card is saved in its workspace**, on the version's own pin form (`form_id_of`) in the scope's forms partition, its results read from the scope's own channel partition (shared/prototype_validation.py takes the scope). `NOT_YET` is empty: every project route acts in the request's workspace, and the flip's "no route waiting" test passes. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1467,6 +1470,15 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   family above (and its grants), and an engineering agent allowed in a workspace. Until it ships the raw-access guard
   counts these modules' accesses, and the engineering routes stay on the not-per-workspace list
   (`lambda/api/test/cross_workspace_pending.py`).
+  **M2's engineering step (Option A, E1, 7.396.00):** `migrate_copy.py engineering` copies voc-engineering's
+  `WS#default#…` rows to `WS#{d}#…`, with default's prefix in the scope's place. Every reference under the old scope
+  names default's id in the copy: a value beginning with `WS#default#` or `ws/default/`, the memory's `REF#` sort
+  keys, and a bus message's `ws` and object keys. Text that doesn't begin with the scope is never rewritten. The copies
+  name default's id in the form the engineering bus accepts once the scope switch (7.395.00) is in. The family
+  `engineering` stays an M1 blocker until default's delete covers voc-engineering and the erasure reaches the copies. The memory erasure's
+  `AUDIT#` rows are kept. Next: the bucket's objects (E2), the voc-agents forms and the agents' runs (E3), and the
+  erasure walking both scopes with the flag (E4). D5 was decided as recommended: M2 deletes nothing, and the old keys
+  go with M3's cleanup. Nobody passes `-c engineeringWorkspace` before E4.
 - **3h, the switch** (no longer blocked by 3g-pin, done in 7.98.00 (an erasure by email reaches a prototype pin's reply
   written before 7.48.00 that names a member by address); 3g-pin2 is not a blocker: a pin a workspace holds is written
   after the switch, so its replies never name a member by address, and the gap is the deployment's older pins (this
@@ -1974,7 +1986,12 @@ builds them, which says so.
 1. S0's check passes (the review registries' marker complete, no live project missing from `PROJECT_IDS`): the
    copy's review links and series are found through those registries, and so is an erasure's.
 2. Every family the deployment holds rows of has its workspace form built, and the reader in the table's column
-   passes a workspace; every store of the family is in `GUARDED` or its phase's guard (S1c).
+   passes a workspace; every store of the family is in `GUARDED` or its phase's guard (S1c). **And M2 has a step that
+   copies it** (since 7.394.00): a family placed `moves` with no step yet (`migration_families.py` `STEPPED`; the MCP
+   tokens, which M3 stamps in place, apart), and objects under a prefix placed `moves` with no step yet
+   (`migration_quiet.py` `STEPPED_PREFIXES`), refuse as a blocker's do, named. Otherwise a ready dry run would leave
+   them behind. A test on M2's side holds both lists equal to the copy steps' families and the objects step's
+   prefixes, and each step's commit adds its own.
 3. The release in place has S3 to S10 threaded (`NOT_YET` empty) and S12a's code, so that once the mark is set no
    request has a deployment branch to fall back to. M1 judges from the checkout it runs from, the release's:
    `not_yet_empty`, and `s12a` (`S12A_PIECES`), S12a's built parts: the projects' switch (`resolve_switch`, on for
@@ -2853,10 +2870,30 @@ execution's input names its workspace, and reading it reads its content); the qu
 hour) samples again every 30 seconds until quiet: the queues each time, a kind of work that read zero only once more
 before quiet is judged, so quiet always rests on one whole, fresh reading (and a wait that runs out reads every
 kind once more, then the queues, for the report). The files waiting in the import bucket are a kind of work too
-(`import_files`, since 7.377.00: [how M1 tells one waiting](#what-moves-the-s3-prefixes)). **Two it cannot read,
-declared and refusing:** a scheduled ingestor run writes no run row (only a run started with an execution id records
-one); and a scheduled job already running (the retention window among them) writes none either, which is safe only
-while every schedule that is on refuses. Each needs its writer to record it first. The deployment has no export or import-job lock to read;
+(`import_files`, since 7.377.00: [how M1 tells one waiting](#what-moves-the-s3-prefixes)), and so are the
+deployment's scheduled ingestor runs (`scheduled_runs`, since 7.404.00). Such a run records itself before it fetches,
+in a row of its own (plugins/_shared/base_ingestor.py: `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}`, `running`,
+a day's `ttl`; not a `SOURCE_RUN#` row, which is a manual run's), and moves it at its end (an app-review part that
+hands off ends its own as `handed_off`). A run that cannot record itself is skipped, and the next tick runs it. M1
+counts a `running` row started within 30 minutes, twice Lambda's cap, so a run its timeout killed ages out. **One it
+cannot read, declared and refusing:** a scheduled job already running (the retention window among them) writes no
+row, which is safe only while every schedule that is on refuses. It needs its writer to record it first.
+**The scheduled jobs' runs, recorded (since 7.405.00, `lambda/shared/scheduled_runs.py`):** a job writes a row in
+voc-aggregates, `MIGRATION#job_runs` / `{job}#{request id}#{random}`, beside the migration's lock and its runs' record
+(the random part keeps apart two invocations an asynchronous retry gave one request id; its job, its start and
+`ends_by`, when it can no longer be running: the invocation's deadline), **before it reads the freeze**, and writes it
+again as ended (`ended_at`) after its run, whatever happened; `ttl` lets DynamoDB remove a row later (an hour after its
+end; a day after `ends_by` for a row a dead run left live, which stops counting at `ends_by`). voc-aggregates, not
+voc-workspaces: the control plane keeps TTL for invites and the notice guard only (the owner's rule), and the jobs write
+nothing there. So every run that read "not frozen" is already visible when the freeze is set, and a live row (not ended,
+`ends_by` ahead) is a run under way. A failed first put fails the run (never one unseen), as does a job with no
+`AGGREGATES_TABLE`; a failed end is logged and the row counts until `ends_by`. Each role gains one PutItem on that
+partition, a run row's fields only (`lib/utils/scheduled-run-grant.ts`): the grant adds no read and no delete. Every
+invocation of the six records, a rollup's manual backfill too (it is the deployment's branch as well). Recording since
+7.405.00: the memory scanner and memory retention, the brief dispatch, the agents' heartbeat, the cost and adoption
+rollups; the retention window and the Radar scan next (their slice), then M1's reader of the live rows (a kind of work,
+so `--wait` samples it), which takes `scheduled_job_runs` out of the declared refusals. The deployment has no export or
+import-job lock to read;
 a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**
@@ -2885,12 +2922,13 @@ the Radar scan (7.374.00, `RadarScanWorkerRadarScanSchedule`), the memory scanne
 `BriefingWorkerDispatchSchedule`; the release watch is one of its builds' cards), the agents' heartbeat (7.379.00,
 `AgentRuntimeAgentHeartbeatSchedule`), the cost and adoption rollups (7.380.00, `CostRollupWorkerCostRollupSchedule`,
 `AdoptionRollupWorkerAdoptionRollupSchedule`): every schedule of the table's that has a skip. A skipping schedule counts as
-quiet, so a run of it already under way needs a reader of its own: M1 refuses (`scheduled_job_runs`,
-`scheduled_ingestor_runs`) until each has one. M1
+quiet, so a run of it already under way needs a reader of its own: the ingestion ticks' runs have theirs since
+7.404.00 (`scheduled_runs`), and M1 refuses on the other jobs (`scheduled_job_runs`) until each has one. M1
 names the skips from its checkout, so they hold for the deployed jobs only through its release check (every deployed
 function that carries `APP_VERSION`, the ingestors among them, at the checkout's version): M3's recheck under the freeze keeps that check. A
 deployment-wide run already under way when the freeze lands (an app-review run's later parts) finishes; M3's
-quiescence under the freeze waits for it once the scheduled runs record themselves.
+quiescence under the freeze waits for it: each part records itself (`SCHEDULED_RUN#`, since 7.404.00), though a part
+queued in Lambda's async queue between two is not seen until it starts.
 
 ##### The cut-over mark
 

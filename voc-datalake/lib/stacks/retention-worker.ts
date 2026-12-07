@@ -138,6 +138,7 @@ import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from './core-buckets';
+import { engineeringScopeOf } from '../utils/engineering-workspace';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -340,12 +341,16 @@ const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
  * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing (since
  *   7.170.00 in the reads policy of every build, `createRetentionWorker`).
  */
-const ISSUE_CLAIM_PARTITIONS = ['ISSUE_RUN#default'];
+/** The partitions an erasure walks, under the engineering scope `workspace` (`default`, or with
+ *  -c engineeringWorkspace the default workspace's id: lib/utils/engineering-workspace.ts). */
+const engineeringErasurePartitions = (workspace: string) => ({
+  issueClaims: [`ISSUE_RUN#${workspace}`],
+  runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
+  runUpdates: [`WS#${workspace}#RUN#*`],
+  agentMemory: [`WS#${workspace}#AMEM#*`],
+});
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
-const ENGINEERING_RUN_READS = ['WS#default#RUNLIST#*', 'WS#default#RUN#*'];
-const ENGINEERING_RUN_UPDATES = ['WS#default#RUN#*'];
 const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
-const AGENT_MEMORY_PARTITIONS = ['WS#default#AMEM#*'];
 const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
 const AGENT_MEMORY_UPDATE_ATTRIBUTES = ['pk', 'sk', 'author', 'prov_person', 'approved_by', 'by'];
 /** A re-keyed confirmation row (erasure.py `CONFIRMATION_ATTRIBUTES`): the only item the memory partitions' put
@@ -457,28 +462,29 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },
     });
-  walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, ISSUE_CLAIM_PARTITIONS,
+  const partitions = engineeringErasurePartitions(engineeringScopeOf(worker));
+  walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES));
-  walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], ISSUE_CLAIM_PARTITIONS,
+  walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES, { noReturnValues: true }));
-  walks.addStatements(attributeQuery('QueryEngineeringRuns', engineeringTable, ENGINEERING_RUN_READS,
+  walks.addStatements(attributeQuery('QueryEngineeringRuns', engineeringTable, partitions.runReads,
     ENGINEERING_RUN_ATTRIBUTES));
-  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], ENGINEERING_RUN_UPDATES,
+  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.runUpdates,
     ENGINEERING_RUN_ATTRIBUTES, { noReturnValues: true }));
   walks.addStatements(new iam.PolicyStatement({
     sid: 'QueryAgentMemory',
     actions: ['dynamodb:Query'],
     resources: [engineeringTable.tableArn],
-    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': AGENT_MEMORY_PARTITIONS } },
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions.agentMemory } },
   }));
-  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], AGENT_MEMORY_PARTITIONS,
+  walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], partitions.agentMemory,
     AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
   // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
   // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
   // only) and the person's rows' deletes.
   grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_AUDIT_PARTITIONS);
-  grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_PARTITIONS, AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
-  grantKeyScopedWrites(engineeringTable, role, ['DeleteItem'], AGENT_MEMORY_PARTITIONS);
+  grantKeyScopedWrites(engineeringTable, role, ['PutItem'], partitions.agentMemory, AGENT_MEMORY_CONFIRMATION_ATTRIBUTES);
+  grantKeyScopedWrites(engineeringTable, role, ['DeleteItem'], partitions.agentMemory);
   // As every other writer of voc-agents: no write of the hard cap's, the connections' or an issue's trusted triage
   // rows (their writers are the Agents API and the engineering runtime).
   walks.addStatements(hardCapDenyStatement(agentsTable), issueTriageDenyStatement(agentsTable));

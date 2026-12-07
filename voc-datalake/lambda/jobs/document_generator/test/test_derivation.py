@@ -229,7 +229,7 @@ class TestPrototypeProvenance:
     def _latest(self, prd, prfaq):
         """Stand in for the per-prefix "newest document" lookup, whose real
         DynamoDB key condition a MagicMock table cannot distinguish."""
-        return lambda _table, _project_id, prefix: prd if prefix == 'PRD#' else prfaq
+        return lambda _table, _project_id, prefix, **_scope: prd if prefix == 'PRD#' else prfaq
 
     @pytest.mark.usefixtures("mock_dynamodb", "mock_jobs_table", "mock_converse", "mock_s3")
     def test_records_both_source_documents_with_distinct_roles(

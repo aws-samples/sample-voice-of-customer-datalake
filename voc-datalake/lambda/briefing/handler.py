@@ -35,6 +35,7 @@ from shared.exceptions import ApiError
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.scheduled_runs import recorded_run
 from shared.warm_init import warm_at_init
 
 REASONS: Final = (REASON_REFRESH, REASON_SCHEDULED)
@@ -135,8 +136,13 @@ warm_at_init(get_dynamodb_resource, get_sqs_client)
 
 
 @instrumented_handler
-def lambda_handler(event: dict, _context: Any) -> dict:
+def lambda_handler(event: dict, context: Any) -> dict:
     now = datetime.now(UTC)
     if _is_sqs(event):
         return consume(event, now)
-    return run_dispatch(now)
+    # The tick's run is recorded in voc-aggregates before ``run_dispatch`` reads the freeze, and ended after it,
+    # whatever happened (shared/scheduled_runs.py): so the migration sees a dispatch already under way when its freeze
+    # lands. Without ``AGGREGATES_TABLE`` the tick fails before it dispatches.
+    aggregates = os.environ.get('AGGREGATES_TABLE', '')
+    with recorded_run(_table(aggregates) if aggregates else None, 'briefing_dispatch', context, now):
+        return run_dispatch(now)

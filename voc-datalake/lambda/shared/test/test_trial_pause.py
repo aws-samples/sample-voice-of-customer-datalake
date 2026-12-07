@@ -18,8 +18,8 @@ from shared import trial_pause, workspace_plugin_settings
 from shared.exceptions import ConflictError
 from shared.ingest_tables import ingest_table
 from shared.platform_workspaces import NewWorkspace, create_workspace
-from shared.prototype_pins import FORM_TYPE_PROTOTYPE_PIN
-from shared.prototype_validation import FORMS_PARTITION, OPEN_FIELD
+from shared.prototype_pins import FORM_TYPE_PROTOTYPE_PIN, pin_forms_pk
+from shared.prototype_validation import OPEN_FIELD
 from shared.test.moto_tables import create_pk_sk_table
 from shared.trial_pause import (
     ALREADY_PAUSED,
@@ -246,14 +246,14 @@ def test_a_prototypes_pin_form_and_its_validation_card_are_left_working(world):
     workspace, and projects are still the deployment's (docs/multi-workspace.md, "Trial workspaces"): a pin form is in
     the deployment's forms partition, never a workspace's, so a pause neither turns it or its card off nor records it,
     and a resume never touches it."""
-    pin = {'pk': FORMS_PARTITION, 'sk': 'FORM#pf_proto1', 'form_type': FORM_TYPE_PROTOTYPE_PIN, 'enabled': True,
+    pin = {'pk': pin_forms_pk(workspace=None), 'sk': 'FORM#pf_proto1', 'form_type': FORM_TYPE_PROTOTYPE_PIN, 'enabled': True,
            OPEN_FIELD: True, 'write_count': 2}
     world.aggregates.put_item(Item=pin)
     assert pause(world.tables, WS, AFTER_END)['outcome'] == PAUSED_NOW
     trial = read_meta(world.workspaces, WS)['trial']
     assert trial['paused']['forms'] == ['legacy', 'live']
     resume(world.tables, WS, trial, 'sub-platform', 'trial_extended')
-    assert world.aggregates.get_item(Key={'pk': FORMS_PARTITION, 'sk': 'FORM#pf_proto1'})['Item'] == pin
+    assert world.aggregates.get_item(Key={'pk': pin_forms_pk(workspace=None), 'sk': 'FORM#pf_proto1'})['Item'] == pin
 
 
 def _set_trial(world, **fields):

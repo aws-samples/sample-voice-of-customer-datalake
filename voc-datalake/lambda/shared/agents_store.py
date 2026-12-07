@@ -67,6 +67,7 @@ from shared.aws import (
 from shared.category_access import CategoryScope, item_category
 from shared.dynamo_paging import query_all
 from shared.dynamo_values import plain
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.indexes import AGENTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
@@ -1195,9 +1196,10 @@ class IssueClaimed(Exception):
 
 
 #: The run of a GitHub issue (7.47.00): one row per issue for every agent, ``ISSUE_RUN#<ws>`` / ``<owner/name>#<n>``,
-#: the engineering agents' fixed scope (engineering/connectors/identity.py WORKSPACE: ``default`` until agents move per
-#: workspace, docs/multi-workspace.md 3g3).
-ISSUE_RUN_PK: Final = 'ISSUE_RUN#default'
+#: the engineering agents' scope (shared/engineering_scope.py, as engineering/connectors/identity.py WORKSPACE:
+#: ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it, docs/multi-workspace.md 3g3-c):
+#: ``ENGINEERING_SCOPE``, imported from there.
+ISSUE_RUN_PK: Final = f'ISSUE_RUN#{ENGINEERING_SCOPE}'
 RUN_KIND_ENGINEERING: Final = 'engineering'
 
 
@@ -1232,7 +1234,7 @@ def issue_claimed(table: Any, repository: str, number: int, stage: str = ISSUE_S
 #: written create-only by voc-engineering-runtime at a triage run's end from its understander's ``voc-triage/1`` record
 #: (engineering/runtime/triage_end.py); what an act trigger's ``requires_triage`` reads. GitHub labels are informative
 #: only: they never stand in for this row.
-ISSUE_TRIAGE_PK: Final = 'ISSUE_TRIAGE#default'
+ISSUE_TRIAGE_PK: Final = f'ISSUE_TRIAGE#{ENGINEERING_SCOPE}'
 
 
 def issue_triage_key(repository: str, number: int) -> dict[str, str]:

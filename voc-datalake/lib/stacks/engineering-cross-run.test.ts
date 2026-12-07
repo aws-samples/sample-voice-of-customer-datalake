@@ -13,9 +13,11 @@ import { z } from 'zod';
 
 import { count, policyText, runtimeStack } from '../test-support/engineering-runtime-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import {
-  CROSS_RUN_INDEX_PREFIX, CROSS_RUN_PARTITIONS, CROSS_RUN_RECORD_KEYS, CROSS_RUN_SCHEDULE,
-} from './engineering-cross-run';
+import { CROSS_RUN_PARTITIONS, CROSS_RUN_SCHEDULE } from './engineering-cross-run';
+
+/** The transcripts' index and the flows' weekly records under the scope `default`, written out: the oracle. */
+const CROSS_RUN_INDEX_PREFIX = 'ws/default/transcripts-index/*';
+const CROSS_RUN_RECORD_KEYS = 'ws/default/learn/*';
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(), Action: z.union([z.string(), z.array(z.string())]), Condition: z.unknown().optional(),

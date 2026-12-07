@@ -74,7 +74,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,plugins,design-tools} [--apply] [--prefix PREFIX] [--report PATH]
+         watermarks,engineering,plugins,design-tools} [--apply] [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -198,6 +198,9 @@ class Store:
     #: and the next cursor (None at the end).
     scan_page: Callable[[str, Mapping[str, Any] | None], tuple[list[dict[str, Any]], dict[str, Any] | None]] = (
         lambda _table, _cursor: ([], None))
+    #: Whether the deployment has a table (False only for one it may leave out: voc-engineering without
+    #: -c engineeringAgents=true).
+    has_table: Callable[[str], bool] = lambda _table: True
     #: Default's table for a copy: a conditional put (False: the key is taken) and a strongly consistent read.
     put_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _item: True
     read_copy: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _item: None
@@ -801,6 +804,13 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # prefix and their object keys rewritten to the objects' copies (``feedback_item``); default's earliest-date
     # watermark lowered before each page (default's hard delete walks its days from it). Run after ``objects``.
     FEEDBACK_STEP: ('voc-feedback', ('feedback',)),
+    # 3g3-c Option A, M2's engineering step (E1): the engineering agents' rows (voc-engineering ``WS#default#…``: runs,
+    # their tasks, messages and reports, spend, learning, knowledge packs, skills, the agents' memory) under default's
+    # id, every value naming the old scope with them (``engineering_item``). Only with -c engineeringAgents=true: a
+    # deployment without the table copies nothing. Their objects (voc-eng-workspace ``ws/default/…``), the voc-agents
+    # forms and the agents' runs are the next steps; M1 refuses the family until default's delete sweeps it and the
+    # erasure reaches it (E4).
+    'engineering': ('voc-engineering', ('engineering',)),
 }
 
 
@@ -961,10 +971,98 @@ def conversations_item(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+#: The engineering agents' scope (lambda/engineering/connectors/identity.py ``WORKSPACE``) as a key or a reference
+#: begins with it before the cut-over: another row's partition (``WS#default#…``) or an object key (``ws/default/…``).
+ENGINEERING_SCOPE_PREFIXES: Final = ('WS#default#', 'ws/default/')
+ENGINEERING_SCOPE: Final = 'default'
+#: A person's memory's reference rows' sort key: ``REF#{partition}`` (engineering/agent_memory/store.py).
+MEMORY_REF_PREFIX: Final = 'REF#'
+#: The attributes holding a bus message's JSON (bus/schema.py ``to_json``: compact, keys sorted): a ``MSG#`` row's
+#: ``message`` (its ``ws`` and its ``refs.s3``) and an ``INBOX#`` row's ``refs`` (its ``s3``: runtime/delivery.py).
+BUS_JSON_ATTRIBUTES: Final = ('message', 'refs')
+
+
+def _rescoped_reference(text: str, ws: str) -> str:
+    """``text`` naming ``ws`` when it begins with the engineering scope (``ENGINEERING_SCOPE_PREFIXES``); any other
+    text as it is. Anchored: a run's goal, a summary or a memory's text that quotes ``ws/default/`` in the middle (a
+    customer repository's own path) is the customer's content, never rewritten."""
+    for old in ENGINEERING_SCOPE_PREFIXES:
+        if text.startswith(old):
+            return old.replace(ENGINEERING_SCOPE, ws) + text[len(old):]
+    return text
+
+
+def _rescoped(value: Any, ws: str) -> Any:
+    """``value`` with each text that is a reference under the engineering scope naming ``ws`` instead, through maps,
+    lists and sets (boto3 answers a string set as a ``set``); any other value as it is."""
+    if isinstance(value, str):
+        return _rescoped_reference(value, ws)
+    if isinstance(value, Mapping):
+        return {key: _rescoped(member, ws) for key, member in value.items()}
+    if isinstance(value, set):
+        return {_rescoped(member, ws) for member in value}
+    if isinstance(value, list):
+        return [_rescoped(member, ws) for member in value]
+    return value
+
+
+def _rescoped_bus_json(text: str, ws: str) -> str:
+    """A bus message's JSON (``BUS_JSON_ATTRIBUTES``) with its ``ws`` and its object keys (``refs.s3``, or ``s3`` for
+    an inbox row's refs) naming ``ws``; its summary and every other field as they are, and the text unchanged when
+    nothing in it changes or it is no JSON object."""
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(parsed, dict):
+        return text
+    changed = parsed.get('ws') == ENGINEERING_SCOPE
+    if changed:
+        parsed['ws'] = ws
+    for holder in (parsed, parsed.get('refs')):
+        if isinstance(holder, dict) and isinstance(holder.get('s3'), list):
+            keys = [_rescoped(key, ws) for key in holder['s3']]
+            changed = changed or keys != holder['s3']
+            holder['s3'] = keys
+    return json.dumps(parsed, separators=(',', ':'), sort_keys=True) if changed else text
+
+
+def _rescoped_attribute(name: str, value: Any, ws: str) -> Any:
+    if name == 'sk' and isinstance(value, str) and value.startswith(MEMORY_REF_PREFIX):
+        return MEMORY_REF_PREFIX + _rescoped_reference(value[len(MEMORY_REF_PREFIX):], ws)
+    if name in BUS_JSON_ATTRIBUTES and isinstance(value, str):
+        return _rescoped_bus_json(value, ws)
+    return _rescoped(value, ws)
+
+
+def engineering_item(item: dict[str, Any]) -> dict[str, Any]:
+    """An engineering row as default holds it (3g3-c Option A): its key under default's id (the engine's
+    ``SOURCE_SCOPES``), and every reference under the old scope naming default's id instead: a value beginning with
+    ``WS#default#`` or ``ws/default/`` (a person's memory's ``REF#{partition}`` rows and their sort key, which the
+    erasure walks; a task's ``result_keys`` and ``spec.seed_key``; a checkpoint's ``restore_key``) and a bus
+    message's ``ws`` and object keys. The readers keep only references under their own scope, so a copy left naming
+    ``default`` would be dropped or walked in the wrong scope after the cut-over. Text that does not begin with the
+    scope (a goal, a title, a summary quoting a repository's ``src/ws/default/…``) is never rewritten; a plain value
+    that does begin with it is taken for a reference. ``migrated_from`` keeps the source's keys as they are. The
+    copies name default's id (``ws_`` and 26), the form the engineering bus and key layout accept once the scope
+    switch (7.395.00, bus/schema.py ``WS``) is in.
+
+    A message's ``EVT#{event}`` marker keeps the source body's digest (conversation/store.py: a redelivery is told
+    from a reused id by it). An event of before the cut-over names ``default`` and is appended under ``WS#default#``
+    (``run_pk(message.ws, …)``), beside its own marker. The copy's marker is compared only when an event naming
+    default's id carries an id the old scope used: a change-derived id (bus/publish.py ``change_event_id``: the
+    board's, the coach's) whose publish is retried across the cut-over. That retry is told ``reused`` and dropped as
+    other content, its rows already copied; M3's quiescence (no run in flight at the cut-over) is what closes it."""
+    ws = str(item['pk']).split('#', 2)[1]
+    return {name: value if name in copier.MIGRATION_ATTRIBUTES else _rescoped_attribute(name, value, ws)
+            for name, value in item.items()}
+
+
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
                                                           'user_contexts': objectives_item,
                                                           'watermarks': watermarks_item, 'memory': memory_item,
-                                                          'conversations': conversations_item}
+                                                          'conversations': conversations_item,
+                                                          'engineering': engineering_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -1221,6 +1319,8 @@ FAMILY_DIFFERS: Final = 'family_differs'
 ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
 #: A dry run's walk that did not end within ``--max-pages`` (raise it): never a part count.
 PAGE_CAP: Final = 'page_cap'
+#: The step's table is one the deployment may leave out and has not (voc-engineering): nothing to copy, nothing kept.
+TABLE_NOT_DEPLOYED: Final = 'table_not_deployed'
 
 
 def copy_step(step: str) -> Callable[..., dict[str, Any]]:
@@ -1233,6 +1333,9 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return found
         table, names = COPY_STEPS[step]
         guard = page_guard(store, step, found)
+        if not store.has_table(table):
+            # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
+            return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
         if step == FEEDBACK_STEP and not _objects_walk_done(store, found):
             # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
@@ -1651,6 +1754,12 @@ def parameter_prefix(prefix: str) -> str:
     return f'/{prefix}-voc/ws' if prefix else '/voc/ws'
 
 
+def _not_deployed(deployment: m1.Deployment, table: str) -> bool:
+    """Whether ``table`` is one a deployment may leave out (migrate_default.py ``OPTIONAL_FAMILY_TABLES``) and this one
+    has not: its step walks nothing. Any other table missing is a KeyError when walked, as before."""
+    return table in m1.OPTIONAL_FAMILY_TABLES and table not in deployment.family_tables
+
+
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now,
               max_pages: int = m1.MAX_PAGES, prefix: str = '') -> Store:
     dynamodb = aws.resource('dynamodb')
@@ -1715,6 +1824,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                                      now().isoformat()),
         migration_key=lambda ws, create: migration_key(workspaces, aws.client('kms'), m1.kms_key(deployment.resources),
                                                        ws, create),
+        has_table=lambda table: not _not_deployed(deployment, table),
         scan_page=lambda table, cursor: scan_page(dynamodb.Table(deployment.family_tables[table]), cursor,
                                                   copier.SCAN_LIMIT, keys=copier.table_keys(table)),
         put_copy=lambda table, item: put_new(dynamodb.Table(deployment.family_tables[table]), item,

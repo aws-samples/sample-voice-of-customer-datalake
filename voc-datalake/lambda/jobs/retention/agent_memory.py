@@ -3,10 +3,12 @@ docs/multi-workspace.md, the project plan's 3g3-b).
 
 With ``-c engineeringAgents=true`` the agents' memory (voc-engineering, engineering/agent_memory/store.py) keeps a
 person's memories, and their name on the rows they wrote, approved or confirmed elsewhere, under their USER ID: the
-Cognito ``sub`` of a signed-in user of this deployment (``WS#default#AMEM#PERSON#<sub>``), never their address. Its
-erasure, ``erase_person_memories``, was an administrator's call on the store only; this phase makes it for the
-person the erased address names, in the deployment's erasure by email without a source (a workspace's own erasure
-stays in its workspace, D8: the engineering agents are the deployment's, scope ``default``, never a workspace's).
+Cognito ``sub`` of a signed-in user of this deployment (``WS#<scope>#AMEM#PERSON#<sub>``, the engineering scope
+``ENGINEERING_SCOPE``, shared/engineering_scope.py), never their address. Its erasure, ``erase_person_memories``, was
+an administrator's call on the store only; this phase makes it for the person the erased address names, in the
+deployment's erasure by email without a source (a workspace's own erasure stays in its workspace, D8: the engineering
+agents are the deployment's, scope ``default`` until the migration's cut-over and the default workspace's from then
+on, docs/multi-workspace.md 3g3-c; never another workspace's).
 
 How the address is resolved to a ``sub``: the user directory, the one place that ties an address to an account. One
 ``AdminGetUser`` of the user pool with the address as its ``Username``: the pool signs in by email

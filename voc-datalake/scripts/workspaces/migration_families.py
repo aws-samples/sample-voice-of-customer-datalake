@@ -113,6 +113,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'circuits', 'CIRCUIT#'),
     *_forms(_AGG, MOVES, 'web_review_methods', 'WEB_REVIEWS#METHODS'),
     *_forms(_AGG, TTL, 'failures', 'FAILURES#'),
+    # A deployment-wide scheduled ingestor run's own row (plugins/_shared/base_ingestor.py, a day's ``ttl``): M1
+    # reads it, the copy leaves it.
+    *_forms(_AGG, TTL, 'scheduled_runs', 'SCHEDULED_RUN#'),
     *_forms(_AGG, TTL, 'logs', 'LOGS#'),
     *_forms(_AGG, TTL, 'product_counters', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#'),
     *_forms(_AGG, TTL, 'voice_usage', 'VOICEUSE#', 'VOICERATE#', 'VOICEDAY#'),
@@ -156,6 +159,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # each applied M2 step's record (scripts/workspaces/migrate_copy.py ``record_run``, 7.334.00): who ran it, with which
     # release, and what it did; the deployment's, kept, outside every workspace's export
     *_forms(_AGG, KEPT, 'migration_runs', 'MIGRATION#runs'),
+    # the scheduled jobs' run rows (shared/scheduled_runs.py, 7.405.00): the migration's reading of the runs under
+    # way, a job and its times, no person's data; they expire (ttl)
+    *_forms(_AGG, KEPT, 'migration_job_runs', 'MIGRATION#job_runs'),
     *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),
@@ -239,9 +245,38 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
     *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
             'RATE#', personal=True),
-    *_forms('voc-engineering', BLOCKER, 'engineering_agents', 'WS#default#', 'CONNECTIONS#default',
-            'CONNECTIONS#default#', 'SETTINGS#engineering', 'AUDIT#', personal=True),
+    # the engineering agents' rows under their literal scope (3g3-c Option A): M2's ``engineering`` step copies them
+    # into default's id (migrate_copy.py); a blocker until default's delete sweeps voc-engineering and an erasure by
+    # email reaches the copies (the agents' memory erasure walks default's id too: 3g3-c's E4, D5)
+    *_forms('voc-engineering', BLOCKER, 'engineering', 'WS#default#', personal=True),
+    # the agents' memory erasure's tombstones and its delete records (engineering/agent_memory/erasure.py): the
+    # deployment's audit, kept, as every table's
+    *_forms('voc-engineering', KEPT, 'audit', 'AUDIT#', personal=True),
 )
+#: The families an M2 step copies, each with the table its step walks (scripts/workspaces/migrate_copy.py
+#: ``COPY_STEPS``): by table, since a family may move in two (``projects``: voc-projects and voc-participants' links),
+#: and a step walks one. M1 cannot read that table (migrate_copy.py imports migrate_default.py), so a test on M2's
+#: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
+_AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
+                       'feedback_forms', 'prototype_pins', 'user_contexts')
+STEPPED: Final = frozenset({
+    *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
+    ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
+    ('voc-feedback', 'feedback'),
+    # 3g3-c E1's step: its family stays a blocker (M1 refuses it) until default's delete and the erasure reach it
+    ('voc-engineering', 'engineering')})
+#: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
+#: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
+MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
+
+
+def awaiting_step(family: str, kind: str, tables: Iterable[str]) -> bool:
+    """Whether a family placed ``moves`` holds rows in a table no M2 step copies it from yet (``STEPPED``;
+    ``MOVED_IN_PLACE`` apart): precondition 2 refuses them as it does a blocker's, since ``blocker`` means no workspace
+    form yet or no M2 step for it, and a copy run now would leave them behind."""
+    return kind == MOVES and family not in MOVED_IN_PLACE and any((table, family) not in STEPPED for table in tables)
+
+
 #: A table whose every row not claimed above is this family (any key form).
 FALLBACK: Final[Mapping[str, Form]] = {
     'voc-watermarks': Form('voc-watermarks', '', 'watermarks', MOVES),

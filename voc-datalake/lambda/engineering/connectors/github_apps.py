@@ -34,7 +34,7 @@ OAuth client (its client id and secret, which GitHub answers with the key) is ne
 request on a repository the App is not installed on).
 
 State: each step's state is ``secrets.token_urlsafe(32)``, handed to the browser and never stored; its row,
-``CONNECTIONS#default#SETUP`` / ``STATE#<sha256 of it>``, names its purpose (``create`` or ``install``), the
+``CONNECTIONS#<ws>#SETUP`` / ``STATE#<sha256 of it>``, names its purpose (``create`` or ``install``), the
 administrator it was minted for (their subject), the account, the App, when it expires (30 minutes) and its ``ttl``
 (a day: voc-agents' TTL attribute removes it). A state is used once: one conditional UpdateItem claims it for the same
 administrator and purpose, unexpired and unclaimed. A failure before anything is stored (GitHub unreachable, rate
@@ -43,7 +43,7 @@ may be posted again (a code GitHub spent meanwhile then answers ``CODE_REFUSED``
 step's outcome is kept on the row, so the same administrator posting it again (a refresh, React's double effect)
 gets the same answer; anything else is one uniform 400 that says nothing of which check failed.
 
-Rows: an App is ``CONNECTIONS#default`` / ``GITHUB_APP#<id>`` (its id, slug, owner, the owner's kind, its page,
+Rows: an App is ``CONNECTIONS#<ws>`` / ``GITHUB_APP#<id>`` (its id, slug, owner, the owner's kind, its page,
 whether it has a hook, who made it and when, a version); its creation and removal are audit rows of the same
 ``LOG#`` shape as the connections' (``github_app_created``, ``github_app_removed``). The partition is the
 connections', so every other writer of voc-agents is denied it (``denyHardCapWrites``). An App is removed only while

@@ -78,7 +78,8 @@ def _readers(script, **override: Any):
         'claims': lambda _page, _pages: (0, []),
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
-        'family_rows': lambda _pages: [script.families.Row('voc-projects', 'PROJECT_IDS', 'REGISTRY')],
+        # a row of a family an M2 step copies (``families.STEPPED``): one with no step yet refuses precondition 2
+        'family_rows': lambda _pages: [script.families.Row('voc-aggregates', 'SETTINGS#brand', 'config')],
         'work': lambda _pages, kinds: dict.fromkeys(kinds, 0),
         'schedules': lambda _pages: [script.quiet.Schedule('RetentionSchedule', False)],
         'prefixes': lambda _pages: {'raw/': script.quiet.PrefixCount('moves', current=1)},
@@ -579,10 +580,9 @@ def test_not_yet_is_the_handlers_own_map_as_this_checkout_builds_it(script):
     assert not_yet is sys.modules['projects_handler'].NOT_YET
     entries = script.not_yet_entries(not_yet)
     assert entries == sorted(' '.join(key) for key in not_yet)
-    # Today some 3h slices' routes are still on the deployment's branch (api/test/test_project_routes_workspace.py
-    # pins which, and the flip's xfail the map empty): the check refuses on them.
-    assert entries
-    assert all(str(slice_id).startswith('3h-') for slice_id in not_yet.values())
+    # Since 3h-S7's card (7.398.00) no project route waits for a slice (api/test/test_project_routes_workspace.py
+    # pins the map empty): the check finds nothing to refuse on.
+    assert entries == []
 
 
 def test_not_yet_entries_are_each_method_and_path(script):
@@ -604,7 +604,8 @@ def test_the_handler_imports_in_an_operators_shell_with_no_environment_set():
     done = subprocess.run([sys.executable, '-I', '-c', code], cwd=repo_root(), env={'PATH': '/usr/bin:/bin'},  # noqa: S603  fixed arguments, this interpreter
                           capture_output=True, text=True, timeout=120, check=False)
     assert done.returncode == 0, done.stderr[-500:]
-    assert int(done.stdout.strip().splitlines()[-1]) > 0
+    # The map as this checkout builds it, read for real: empty since 3h-S7's card (7.398.00).
+    assert int(done.stdout.strip().splitlines()[-1]) == 0
 
 
 def test_the_checkout_version_is_its_package_json(script, tmp_path):
@@ -630,20 +631,19 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
 def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 'scheduled_ingestor_runs', 'scheduled_job_runs'}
+    assert {name for _number, name, _why in script.DECLARED} == {'family_forms', 'scheduled_job_runs'}
     # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
     # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
     # skipping job's runs have a reader. The slice that gives them one removes the entry.
     skipping = script.quiet.default_skips()
     assert 'RadarScanWorkerRadarScanSchedule' in skipping
-    # While any schedule skips, both entries stay (the equality above holds them now; this line is the rule a slice
-    # that removes either must rewrite, naming each skipping job's reader).
+    # While any schedule skips, each skipping job needs a reader: the ingestion ticks' runs have theirs since 7.404.00
+    # (the ingestor's SCHEDULED_RUN# row, M1's work ``scheduled_runs``); the other jobs' do not, so their entry stays.
     declared = {name for _number, name, _why in script.DECLARED}
-    assert not skipping or {'scheduled_ingestor_runs', 'scheduled_job_runs'} <= declared
-    # 6: a scheduled ingestor run (no execution id) writes no run row: the ingestor returns before it records one.
+    assert not skipping or 'scheduled_job_runs' in declared
+    assert 'scheduled_runs' in script.quiet.WORK
     ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
-    assert 'if not self.aggregates_table or not self.execution_id:\n            return' in ingestor
+    assert 'if not self._record_scheduled_run():' in ingestor
     # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
     # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
@@ -1594,7 +1594,9 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
             ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PRODUCT_DOC#d1', 'status': 'pending'}),
             ('voc-aggregates', {'pk': 'JOB#erasure', 'sk': 'er_1', 'status': 'running',
                                 'progress_at': fresh.isoformat()}),
-            ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'})]
+            ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'}),
+            ('voc-aggregates', {'pk': 'SCHEDULED_RUN#app', 'sk': f'{fresh.isoformat()}#r1', 'status': 'running',
+                                'started_at': fresh.isoformat()})]
     for table, item in rows:
         tables.Table(table).put_item(Item=item)
     deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
@@ -1608,7 +1610,7 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
     assert readers.work(10, script.quiet.WORK) == {
         'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
         'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3,  # one running execution of each machine
-        'import_files': 1}
+        'import_files': 1, 'scheduled_runs': 1}
     assert listing.call_args.kwargs['Bucket'] == script.bucket_names(resources)['import']
 
 
@@ -1718,7 +1720,9 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-projects', 'VOICE#vs_1', 'voice_sessions', 'kept'),  # decided by its copied pointer; M3 stamps default
     ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
     ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'blocker'),
-    ('voc-engineering', 'WS#default#RUN#r1', 'engineering_agents', 'blocker'),  # never a workspace's row
+    ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'blocker'),  # never a workspace's row
+    ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
+    ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
     ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
 ])
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
@@ -1804,7 +1808,7 @@ def test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2(scr
     placed, forms = script.family_checks(counts, '')
     assert placed.passed
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
-                                 "rows of families with no workspace form or no M2 step yet: engineering_agents (1 rows, "
+                                 "rows of families with no workspace form or no M2 step yet: engineering (1 rows, "
                                  "1 may hold a person's data)")
 
 
@@ -2053,7 +2057,61 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     forms = script.family_checks(counts, '')[1]
     assert not forms.passed
     assert forms.detail == ("rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may "
-                            "hold a person's data)")
+                            "hold a person's data), agents (1 rows, 1 may hold a person's data)")
+
+
+@pytest.mark.parametrize(('row', 'passed'), [
+    (('voc-aggregates', 'SETTINGS#brand', 'config'), True),  # settings: its step copies it
+    (('voc-projects', 'PROJECT#proj_1', 'META'), False),  # projects: moves, no step yet
+    (('voc-projects', 'DOCSHARE#share_1', 'META'), False),  # docshares
+    (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
+    (('voc-radar', 'RADARSCAN', 'x'), False),  # radar
+    (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
+    (('voc-projects', 'LIBRARY', 'ITEM#i1'), False),  # library
+    (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), False),  # projects' links: another table, its own step
+    (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
+])
+def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(script, row, passed):
+    """voc-mp-e's finding 1 (D5): M1 never says ready while a family it places ``moves`` has no step to copy it, or
+    the copy would leave its rows behind; the refusal names the family as a blocker's is."""
+    counts = script.families.count(_rows(script, row))
+    forms = script.family_checks(counts, '')[1]
+    assert forms.passed is passed
+    family = script.families.classify(*row).family
+    assert (family in forms.detail) is not passed
+
+
+def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(script):
+    """The two lists name only families the forms place: a typo would pass a family silently. A stepped family is
+    placed ``moves``, or a ``blocker`` M1 still refuses although its step exists (3g3-c's ``engineering``, until default's
+    delete and the erasure reach it); a family moved in place is placed ``moves``."""
+    placed = {form.kind: set() for form in script.families.FORMS}
+    for form in (*script.families.FORMS, *script.families.FALLBACK.values()):
+        placed.setdefault(form.kind, set()).add((form.table, form.family))
+    moves = placed['moves']
+    assert moves | placed['blocker'] >= script.families.STEPPED
+    assert script.families.STEPPED & placed['blocker'] == {('voc-engineering', 'engineering')}
+    assert {family for _table, family in moves} >= script.families.MOVED_IN_PLACE
+    assert not {family for _table, family in script.families.STEPPED} & script.families.MOVED_IN_PLACE
+
+
+def test_a_family_stepped_in_one_table_still_waits_in_another(script):
+    """``projects`` moves in voc-projects and voc-participants: a step over one leaves the other's rows waiting."""
+    assert script.families.awaiting_step('projects', 'moves', ['voc-participants'])
+    assert not script.families.awaiting_step('settings', 'moves', ['voc-aggregates'])
+    assert script.families.awaiting_step('settings', 'moves', ['voc-aggregates', 'voc-projects'])
+    assert not script.families.awaiting_step('mcp_tokens', 'moves', ['voc-projects'])
+    assert not script.families.awaiting_step('anything', 'blocker', ['voc-projects'])  # a blocker refuses as one
+
+
+def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script):
+    counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
+                                         ('voc-aggregates', 'SETTINGS#brand', 'config')))
+    shown = script.families_block(counts)
+    assert (shown['agents'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
+    prefixes = script.prefixes_block({'avatars/': script.quiet.PrefixCount('moves', current=1),
+                                      'raw/': script.quiet.PrefixCount('moves', current=1)})
+    assert (prefixes['avatars/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
 
 
 @pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [

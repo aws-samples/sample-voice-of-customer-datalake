@@ -53,30 +53,30 @@ class TestNewestOfATypeAndAimedSources:
         table = MagicMock()
         with patch.object(H, '_newest_document_id', return_value=None) as newest, \
                 patch.object(H, '_document_by_id') as by_id:
-            assert H._latest_doc_by_prefix(table, PROJECT, 'PRD#') is None
-        newest.assert_called_once_with(table, PROJECT, 'PRD#')
+            assert H._latest_doc_by_prefix(table, PROJECT, 'PRD#', workspace=None) is None
+        newest.assert_called_once_with(table, PROJECT, 'PRD#', workspace=None)
         by_id.assert_not_called()
 
     def test_the_newest_id_is_fetched_in_full(self):
         table = MagicMock()
         with patch.object(H, '_newest_document_id', return_value='d9'), \
                 patch.object(H, '_document_by_id', return_value={'document_id': 'd9'}) as by_id:
-            assert H._latest_doc_by_prefix(table, PROJECT, 'PRD#') == {'document_id': 'd9'}
+            assert H._latest_doc_by_prefix(table, PROJECT, 'PRD#', workspace=None) == {'document_id': 'd9'}
         by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'd9', workspace=None)
 
     def test_no_requested_id_reads_the_newest(self):
         table = MagicMock()
         with patch.object(H, '_latest_doc_by_prefix', return_value={'document_id': 'n'}) as latest, \
                 patch.object(H, '_document_by_id') as by_id:
-            assert H._source_document(table, PROJECT, 'PRFAQ#', '', 'source_prfaq_id') == {'document_id': 'n'}
-        latest.assert_called_once_with(table, PROJECT, 'PRFAQ#')
+            assert H._source_document(table, PROJECT, 'PRFAQ#', '', 'source_prfaq_id', workspace=None) == {'document_id': 'n'}
+        latest.assert_called_once_with(table, PROJECT, 'PRFAQ#', workspace=None)
         by_id.assert_not_called()
 
     def test_a_requested_id_is_read_by_key(self):
         table = MagicMock()
         with patch.object(H, '_latest_doc_by_prefix') as latest, \
                 patch.object(H, '_document_by_id', return_value={'document_id': 'r'}) as by_id:
-            assert H._source_document(table, PROJECT, 'PRD#', 'r', 'source_prd_id') == {'document_id': 'r'}
+            assert H._source_document(table, PROJECT, 'PRD#', 'r', 'source_prd_id', workspace=None) == {'document_id': 'r'}
         by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'r', workspace=None)
         latest.assert_not_called()
 
@@ -89,7 +89,7 @@ class TestNewestOfATypeAndAimedSources:
     def test_an_unresolved_requested_id_names_field_type_and_id(self, prefix, field, message):
         with patch.object(H, '_document_by_id', return_value=None), \
                 pytest.raises(RuntimeError) as raised:
-            H._source_document(MagicMock(), PROJECT, prefix, 'gone', field)
+            H._source_document(MagicMock(), PROJECT, prefix, 'gone', field, workspace=None)
         assert str(raised.value) == message
 
 
@@ -142,13 +142,13 @@ class TestResearchSectionBounds:
 class TestResearchDocumentsAreKeyedAndLoud:
     def test_none_reads_nothing(self):
         with patch.object(H, '_document_by_id') as by_id:
-            assert H._research_documents(MagicMock(), PROJECT, None) == []
+            assert H._research_documents(MagicMock(), PROJECT, None, workspace=None) == []
         by_id.assert_not_called()
 
     def test_blank_ids_are_skipped_and_the_rest_read_in_order(self):
         table = MagicMock()
         with patch.object(H, '_document_by_id', side_effect=lambda _t, _p, _s, i, **_kwargs: {'id': i}) as by_id:
-            docs = H._research_documents(table, PROJECT, ['', None, '  r2 ', 'r1'])
+            docs = H._research_documents(table, PROJECT, ['', None, '  r2 ', 'r1'], workspace=None)
         assert docs == [{'id': 'r2'}, {'id': 'r1'}]
         assert by_id.call_args_list == [
             call(table, PROJECT, 'RESEARCH#', 'r2', workspace=None),
@@ -158,27 +158,27 @@ class TestResearchDocumentsAreKeyedAndLoud:
     def test_an_unresolved_id_raises_naming_it(self):
         with patch.object(H, '_document_by_id', return_value=None), \
                 pytest.raises(RuntimeError) as raised:
-            H._research_documents(MagicMock(), PROJECT, ['missing'])
+            H._research_documents(MagicMock(), PROJECT, ['missing'], workspace=None)
         assert str(raised.value) == 'selected_research_ids: no RESEARCH document "missing" in this project.'
 
 
 class TestBasePrototype:
     def test_no_id_reads_nothing(self):
         table = MagicMock()
-        assert H._base_prototype(table, PROJECT, '') is None
+        assert H._base_prototype(table, PROJECT, '', workspace=None) is None
         table.get_item.assert_not_called()
 
     def test_the_named_prototype_is_read_by_key(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'content': 'x'}}
-        assert H._base_prototype(table, PROJECT, 'b1') == {'content': 'x'}
+        assert H._base_prototype(table, PROJECT, 'b1', workspace=None) == {'content': 'x'}
         table.get_item.assert_called_once_with(Key={'pk': 'PROJECT#proj_1', 'sk': 'PROTOTYPE#b1'})
 
     def test_an_absent_prototype_raises_naming_it(self):
         table = MagicMock()
         table.get_item.return_value = {}
         with pytest.raises(RuntimeError) as raised:
-            H._base_prototype(table, PROJECT, 'b1')
+            H._base_prototype(table, PROJECT, 'b1', workspace=None)
         assert str(raised.value) == 'base_prototype_id: no PROTOTYPE document "b1" in this project.'
 
 
@@ -197,44 +197,44 @@ VISUAL_TEXT = (
 class TestVisualBriefSection:
     def test_no_selection_never_calls_the_producer(self):
         with patch.object(H, '_visual_brief') as brief:
-            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': []}) == ('', [])
+            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': []}, workspace=None) == ('', [])
         brief.assert_not_called()
 
     def test_an_empty_brief_adds_no_section_but_keeps_the_ids(self):
         with patch.object(H, '_visual_brief', return_value=('', ['v1'])) as brief:
-            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': ['v1', 'v2']}) == ('', ['v1'])
-        brief.assert_called_once_with(PROJECT, ['v1', 'v2'])
+            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': ['v1', 'v2']}, workspace=None) == ('', ['v1'])
+        brief.assert_called_once_with(PROJECT, ['v1', 'v2'], workspace=None)
 
     def test_a_brief_is_wrapped_in_the_exact_instruction(self):
         with patch.object(H, '_visual_brief', return_value=('BRIEF', ['v2'])):
-            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': ['v2']}) == (VISUAL_TEXT, ['v2'])
+            assert H._visual_brief_section(PROJECT, {'selected_product_doc_ids': ['v2']}, workspace=None) == (VISUAL_TEXT, ['v2'])
 
 
 class TestProductContextSection:
     def test_not_asked_never_reads(self):
         with patch.object(H, '_product_context') as read:
-            assert H._product_context_section(PROJECT, {}) == ('', False)
+            assert H._product_context_section(PROJECT, {}, workspace=None) == ('', False)
         read.assert_not_called()
 
     def test_a_placeholder_adds_nothing(self):
         with patch.object(H, '_product_context', return_value=('(none)', False)) as read:
-            assert H._product_context_section(PROJECT, {'use_product_context': True}) == ('', False)
-        read.assert_called_once_with(PROJECT, workspace=None)  # the prototype build: the deployment's (3h-S7)
+            assert H._product_context_section(PROJECT, {'use_product_context': True}, workspace=None) == ('', False)
+        read.assert_called_once_with(PROJECT, workspace=None)  # the scope it was called with
 
     def test_a_block_is_capped_at_12000(self):
         with patch.object(H, '_product_context', return_value=('p' * 12001, True)):
-            section = H._product_context_section(PROJECT, {'use_product_context': True})
+            section = H._product_context_section(PROJECT, {'use_product_context': True}, workspace=None)
         assert section == ('\n\nPRODUCT CONTEXT (what this product is, who it is for):\n' + 'p' * 12000, True)
 
 
 class TestPriorPrototypeHtml:
     def test_no_base_is_empty(self):
-        assert H._prior_prototype_html(PROJECT, None) == ''
+        assert H._prior_prototype_html(PROJECT, None, workspace=None) == ''
 
     def test_a_legacy_inline_prototype_uses_its_content(self):
         with patch.object(H, '_get_prototype_html') as get:
-            assert H._prior_prototype_html(PROJECT, {'content': '<p>legacy</p>'}) == '<p>legacy</p>'
-            assert H._prior_prototype_html(PROJECT, {'prototype_format': 'json'}) == ''
+            assert H._prior_prototype_html(PROJECT, {'content': '<p>legacy</p>'}, workspace=None) == '<p>legacy</p>'
+            assert H._prior_prototype_html(PROJECT, {'prototype_format': 'json'}, workspace=None) == ''
         get.assert_not_called()
 
     @pytest.mark.parametrize('base', [
@@ -243,14 +243,14 @@ class TestPriorPrototypeHtml:
     ])
     def test_an_s3_prototype_is_read_from_s3(self, base):
         with patch.object(H, '_get_prototype_html', return_value='<html>s3</html>') as get:
-            assert H._prior_prototype_html(PROJECT, base) == '<html>s3</html>'
-        get.assert_called_once_with(PROJECT, 'd1')
+            assert H._prior_prototype_html(PROJECT, base, workspace=None) == '<html>s3</html>'
+        get.assert_called_once_with(PROJECT, 'd1', workspace=None)
 
     def test_an_s3_failure_falls_back_to_legacy_content_with_a_warning(self):
         base = {'document_id': 'd1', 'prototype_format': 'html', 'content': 'old'}
         with patch.object(H, '_get_prototype_html', side_effect=OSError('boom')), \
                 patch.object(H, 'logger') as log:
-            assert H._prior_prototype_html(PROJECT, base) == 'old'
+            assert H._prior_prototype_html(PROJECT, base, workspace=None) == 'old'
         log.warning.assert_called_once_with(
             'Failed to read prior prototype HTML from S3; using legacy content: boom'
         )
@@ -259,7 +259,7 @@ class TestPriorPrototypeHtml:
         error = OSError('boom')
         with patch.object(H, '_get_prototype_html', side_effect=error), \
                 pytest.raises(RuntimeError) as raised:
-            H._prior_prototype_html(PROJECT, {'document_id': 'd1', 'prototype_format': 'html'})
+            H._prior_prototype_html(PROJECT, {'document_id': 'd1', 'prototype_format': 'html'}, workspace=None)
         assert str(raised.value) == 'Failed to read the base prototype HTML from S3.'
         assert raised.value.__cause__ is error
 
@@ -274,7 +274,7 @@ FEEDBACK_INSTRUCTION = (
 class TestRevisionFeedbackSection:
     def test_without_prior_html_there_is_no_existing_block(self):
         with patch.object(H, '_prior_prototype_html', return_value=''):
-            section = H._revision_feedback_section(PROJECT, None, 'make it blue')
+            section = H._revision_feedback_section(PROJECT, None, 'make it blue', workspace=None)
         assert section == (
             '\n\nUSER FEEDBACK — make this the PRIMARY focus of the revision:\nmake it blue\n'
             + FEEDBACK_INSTRUCTION
@@ -284,8 +284,8 @@ class TestRevisionFeedbackSection:
         base = {'content': 'x'}
         with patch.object(H, '_prior_prototype_html', return_value='RAW') as prior, \
                 patch.object(H, 'strip_pin_widget', return_value='h' * 24001) as strip:
-            section = H._revision_feedback_section(PROJECT, base, 'fb')
-        prior.assert_called_once_with(PROJECT, base)
+            section = H._revision_feedback_section(PROJECT, base, 'fb', workspace=None)
+        prior.assert_called_once_with(PROJECT, base, workspace=None)
         strip.assert_called_once_with('RAW')
         assert section == (
             '\n\nUSER FEEDBACK — make this the PRIMARY focus of the revision:\nfb\n'
@@ -313,7 +313,7 @@ class _PrototypeBuild:
         self._patches = {
             'get_versioned_document_by_allocation': MagicMock(return_value=None),
             'versioned_document_id': MagicMock(return_value='doc_new'),
-            '_source_document': MagicMock(side_effect=lambda *a: sources[a[4]]),
+            '_source_document': MagicMock(side_effect=lambda *a, **_scope: sources[a[4]]),
             '_research_documents': MagicMock(return_value=list(research)),
             '_visual_brief_section': MagicMock(return_value=('<VIS>', ['v1'])),
             '_product_context_section': MagicMock(return_value=('<PC>', True)),
@@ -332,7 +332,7 @@ class _PrototypeBuild:
     def run(self, **config):
         with patch.multiple(H, PROTOTYPE_HTML_USER_TEMPLATE=TEMPLATE, **self._patches), \
                 patch('shared.converse.converse', self.converse):
-            return H._generate_prototype(self.ctx, self.table, PROJECT, JOB, config)
+            return H._generate_prototype(self.ctx, self.table, PROJECT, JOB, config, workspace=None)
 
     def __getitem__(self, name: str) -> MagicMock:
         return self._patches[name]
@@ -383,15 +383,15 @@ class TestGeneratePrototype:
         )
         assert result == {'document_id': 'doc_new', 'title': 'T'}
         assert build['_source_document'].call_args_list == [
-            call(build.table, PROJECT, 'PRD#', 'p1', 'source_prd_id'),
-            call(build.table, PROJECT, 'PRFAQ#', 'f1', 'source_prfaq_id'),
+            call(build.table, PROJECT, 'PRD#', 'p1', 'source_prd_id', workspace=None),
+            call(build.table, PROJECT, 'PRFAQ#', 'f1', 'source_prfaq_id', workspace=None),
         ]
         build.table.get_item.assert_called_once_with(Key={'pk': 'PROJECT#proj_1', 'sk': 'META'})
-        build['_research_documents'].assert_called_once_with(build.table, PROJECT, ['r1', 'r2'])
-        build['_base_prototype'].assert_called_once_with(build.table, PROJECT, 'b1')
+        build['_research_documents'].assert_called_once_with(build.table, PROJECT, ['r1', 'r2'], workspace=None)
+        build['_base_prototype'].assert_called_once_with(build.table, PROJECT, 'b1', workspace=None)
         # The base's HTML read once (here a row with neither an object nor inline content: '').
         build['_revision_feedback_section'].assert_called_once_with(
-            PROJECT, {'base': 1}, 'fix it ' + 'z' * 2000, '',
+            PROJECT, {'base': 1}, 'fix it ' + 'z' * 2000, '', workspace=None,
         )
         build['versioned_document_id'].assert_called_once_with(PROJECT, 'prototype', JOB)
         assert build.prompt == (
@@ -405,9 +405,9 @@ class TestGeneratePrototype:
         build['_extract_html'].assert_called_once_with('RAW')
         # The model's HTML with the server's walkthrough block (the base's steps; a revision keeps them).
         build['_with_pin_widget'].assert_called_once_with(
-            PROJECT, 'doc_new', 'Prototype: Acme App', inject_walkthrough('<html>ok</html>', []),
+            PROJECT, 'doc_new', 'Prototype: Acme App', inject_walkthrough('<html>ok</html>', []), workspace=None,
         )
-        build['_put_prototype_html'].assert_called_once_with(PROJECT, 'doc_new', '<html>pinned</html>')
+        build['_put_prototype_html'].assert_called_once_with(PROJECT, 'doc_new', '<html>pinned</html>', workspace=None)
         assert build.ctx.update_progress.call_args_list == [
             call(40, 'invoking_bedrock'), call(80, 'saving_prototype'),
             call(90, 'saving_document'), call(100, 'saved'),
@@ -443,12 +443,12 @@ class TestGeneratePrototype:
         build['_base_prototype'].return_value = None
         build.run(title='Given', response_language=None)
         assert build['_source_document'].call_args_list == [
-            call(build.table, PROJECT, 'PRD#', '', 'source_prd_id'),
-            call(build.table, PROJECT, 'PRFAQ#', '', 'source_prfaq_id'),
+            call(build.table, PROJECT, 'PRD#', '', 'source_prd_id', workspace=None),
+            call(build.table, PROJECT, 'PRFAQ#', '', 'source_prfaq_id', workspace=None),
         ]
         build['_research_documents'].assert_not_called()
         build['_revision_feedback_section'].assert_not_called()
-        build['_base_prototype'].assert_called_once_with(build.table, PROJECT, '')
+        build['_base_prototype'].assert_called_once_with(build.table, PROJECT, '', workspace=None)
         assert build.prompt == 'Project|||||||||Match the language of the brief.'
         build['build_derivation'].assert_called_once_with(
             sources=[('', H.ROLE_PROTOTYPE_PRD), ('f1', H.ROLE_PROTOTYPE_PRFAQ)],
@@ -539,7 +539,7 @@ class TestHandleJob:
         config = {'doc_type': 'build_prototype'}
         result, ctx, tables = self._run(config, _generate_prototype=generate)
         assert result == {'document_id': 'pt'}
-        generate.assert_called_once_with(ctx, tables.projects, PROJECT, JOB, config)
+        generate.assert_called_once_with(ctx, tables.projects, PROJECT, JOB, config, workspace=None)
         assert ctx.update_progress.call_args_list == [
             call(10, 'gathering_context'), call(20, 'loading_source_documents'),
         ]

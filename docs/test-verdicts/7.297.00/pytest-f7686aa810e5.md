@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-digest: a1ec1eaf678fa27306d96504ba036d42ad9449eb929bff1d2808443f0281d478
+digest: b9b5b95e20707fbff24cf8ad0448affd2d882bac0c872a8cb58e2957513a14f6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -34,9 +34,10 @@ The pin routes are left out of `THREADED_ROUTES` (their family no longer joins t
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
+index d80bfef38..9aa2846df 100644
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -473,7 +473,7 @@
+@@ -492,7 +492,7 @@ THREADED_ROUTES: Final = frozenset({
      ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
      ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
      ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
@@ -44,7 +45,7 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 +}).union(*(family for family in THREADED_FAMILIES.values() if family is not PIN_ROUTES))
  
  
- def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], str]:
+ #: Every other route of this API, by the 3h slice that moves it (docs/multi-workspace.md, "3h, the switch"). In a
 ```
 
 ## Red
@@ -58,16 +59,16 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:109: in test_every
 E   AssertionError: assert frozenset({('...essed'), ...}) <= frozenset({('...b_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
-E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/reopen')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/resolve')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/pins')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
@@ -84,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -97,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -110,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ## Reasons
@@ -127,3 +128,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

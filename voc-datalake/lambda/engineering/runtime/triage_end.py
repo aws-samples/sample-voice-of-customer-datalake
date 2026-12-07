@@ -4,8 +4,8 @@ At an ended run's retrospective (``handler._retrospect``, once no agent of it is
 issue (its own repository's: ``run_links.issue_of``): the newest done understander task's recorded triage
 (``ws/<ws>/runs/<run>/understander-<n>/commits/<sha>/_triage/attempt-<k>/triage.json``, a key the board recorded on the
 task, never a listing), read from the workspace bucket and checked again (``outputs.triage_record``: what an agent
-wrote is data), is written to voc-agents as the issue's row, ``ISSUE_TRIAGE#default`` / ``<owner/name>#<n>``
-(``shared/agents_store.py`` ``issue_triage_key``): its kind, severity and priority as attributes of their own, the whole
+wrote is data), is written to voc-agents as the issue's row, ``ISSUE_TRIAGE#<ws>`` / ``<owner/name>#<n>`` (the
+engineering scope; ``shared/agents_store.py`` ``issue_triage_key``): its kind, severity and priority as attributes of their own, the whole
 record, and who wrote it from which run, task and agent, when (D4). Create-only (D1): a later triage of the same issue
 (a rerun) is logged and kept out, so the row an act trigger's ``requires_triage`` reads never changes under it.
 

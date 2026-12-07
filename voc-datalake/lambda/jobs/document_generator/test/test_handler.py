@@ -806,7 +806,7 @@ class TestPrototypeVersionReplayAndStorage:
             RuntimeError,
             match='S3 did not identify the winning prototype object',
         ):
-            _put_prototype_html('project-1', 'prototype-1', self.HTML)
+            _put_prototype_html('project-1', 'prototype-1', self.HTML, workspace=None)
 
         mock_s3.head_object.assert_called_once_with(
             Bucket='test-raw-data-bucket',

@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement
-digest: bb8a74bfc24dd8625c57a813fcb9fa4bea044a0526ab2fa99a290050ed74aba7
+digest: ccaa75327743da295bd27fae0322515b6a88dca4ccddc3546753ed790772d177
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lib/stacks/api-data-lambdas.ts b/voc-datalake/lib/stac
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 7ms
+ × lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 2 skipped (3)
  FAIL  lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement
@@ -94,3 +94,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

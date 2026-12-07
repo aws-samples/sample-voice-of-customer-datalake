@@ -8,7 +8,7 @@ workspace bucket's create-only probe (``PROBE_KEY``: one object, ever, since eve
 own If-None-Match, which is the answer the probe wants). Since 7.50.02 the Issues source's settings too (as
 voc-engineering-issues-config answers them: connectors/issues_sync.py ``status``, never a secret) and each
 connection's label row in voc-agents. The sessions' walls (7.50.03) are one GetItem of voc-engineering's
-``WS#default#SANDBOX`` row of the language, which the runtime writes. Every failed call raises ``ReadFailed``, which
+``WS#<ws>#SANDBOX`` row of the language, which the runtime writes. Every failed call raises ``ReadFailed``, which
 the check answers ``unknown``; nothing here raises anything else of AWS's.
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from engineering.connectors.identity import WORKSPACE
 from engineering.readiness import ReadFailed, SandboxSeen, Settings, Subject, flow_requires
 from engineering.runtime.harness.kiro_pin import KIRO_CLI_VERSION
 from engineering.runtime.harness_switch import HARNESS_ENV, KEY_PARAMETER_ENV, kiro_roles, native_models
@@ -32,7 +33,9 @@ from engineering.runtime.interface import RuntimeRefused
 #: us-east-1 and us-west-2, read 2026-11-16 with service-quotas list-service-quotas).
 SESSIONS_QUOTA_CODE: Final = 'L-3E5722B2'
 #: The probe's one object in voc-eng-workspace (no run's key: ``ws/<ws>/runs/`` is the runs').
-PROBE_KEY: Final = 'ws/default/_readiness/probe.json'
+PROBE_KEY: Final = f'ws/{WORKSPACE}/_readiness/probe.json'
+#: The repositories' partitions in voc-engineering (``WS#<ws>#REPO#<connection>``, knowledge/store.py, tenets.py).
+_REPO_PARTITION: Final = f'WS#{WORKSPACE}#REPO#'
 #: The deployment-wide Issues source's watermark of a repository (plugins/github_issues: ``repo#<owner/name>``, under
 #: the plugin's id, base_ingestor.py ``_watermark_source``).
 ISSUES_WATERMARK_PREFIX: Final = 'github_issues#repo#'
@@ -176,7 +179,7 @@ class AwsReadinessPorts:
         from engineering.workspace.layout import CONNECTION, encode_package
         if not CONNECTION.fullmatch(connection_id):
             return 0
-        key = {'pk': {'S': f'WS#default#REPO#{connection_id}'}, 'sk': {'S': f'KPACK#{encode_package(ROOT)}'}}
+        key = {'pk': {'S': f'{_REPO_PARTITION}{connection_id}'}, 'sk': {'S': f'KPACK#{encode_package(ROOT)}'}}
         try:
             counter = get_row(self.engineering_client, self.engineering_table, key) or {}
         except _AWS_ERRORS as error:
@@ -184,12 +187,12 @@ class AwsReadinessPorts:
         return int(counter.get('approved_version', {}).get('N', '0'))
 
     def _repo_row(self, connection_id: str, sk: str, attribute: str, what: str) -> int:
-        """A whole number of one of the connection's ``WS#default#REPO#`` rows (0 for none, or an id off its shape)."""
+        """A whole number of one of the connection's ``WS#<ws>#REPO#`` rows (0 for none, or an id off its shape)."""
         from engineering.rows import get_row
         from engineering.workspace.layout import CONNECTION
         if not CONNECTION.fullmatch(connection_id):
             return 0
-        key = {'pk': {'S': f'WS#default#REPO#{connection_id}'}, 'sk': {'S': sk}}
+        key = {'pk': {'S': f'{_REPO_PARTITION}{connection_id}'}, 'sk': {'S': sk}}
         try:
             row = get_row(self.engineering_client, self.engineering_table, key) or {}
         except _AWS_ERRORS as error:

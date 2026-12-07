@@ -15,6 +15,7 @@ from shared import prototype_validation as proto
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.test.moto_tables import _create_pk_sk_table_with_index, create_pk_sk_table
+from shared.ws_repo import WorkspaceScope
 
 DOC = 'prototype_abc123'
 FORM = prototype_pins.pin_form_id(DOC)
@@ -55,7 +56,7 @@ class TestTheSave:
     def test_a_version_1_pin_form_becomes_version_2_with_its_revision_1_snapshot(self, forms):
         before = _row(forms, f'FORM#{FORM}')
         saved = proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                                     actor_sub='user-1')
+                                     actor_sub='user-1', workspace=None)
         snapshot = _row(forms, f'FORMREV#{FORM}#000001')
         assert snapshot['revision'] == 1
         assert snapshot['v1']['success_message'] == before['success_message']
@@ -69,9 +70,9 @@ class TestTheSave:
 
     def test_closing_the_card_keeps_the_definition_and_its_revision(self, forms):
         proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                             actor_sub='user-1')
+                             actor_sub='user-1', workspace=None)
         saved = proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=False,
-                                     actor_sub='user-2')
+                                     actor_sub='user-2', workspace=None)
         assert (saved['revision'], saved['write_count'], saved[proto.OPEN_FIELD], saved['updated_by']) == (
             2, 2, False, 'user-2')
         assert _row(forms, f'FORMREV#{FORM}#000002') is None
@@ -79,29 +80,29 @@ class TestTheSave:
 
     def test_a_removed_task_is_a_new_revision_and_its_id_retires(self, forms):
         proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                             actor_sub='user-1')
+                             actor_sub='user-1', workspace=None)
         saved = proto.save_questions(forms, FORM, proto.definition_for(TASKS[:1], CRITERIA, 'en'), open_card=True,
-                                     actor_sub='user-1')
+                                     actor_sub='user-1', workspace=None)
         assert saved['revision'] == 3
         assert _row(forms, f'FORMREV#{FORM}#000002')['questions'][1]['id'] == 'q_vt_t00bb22'
         assert 'q_vt_t00bb22' in saved['retired_ids']
 
     def test_an_answered_question_keeps_its_type(self, forms):
         proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                             actor_sub='user-1')
+                             actor_sub='user-1', workspace=None)
         forms.update_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{FORM}'}, UpdateExpression='SET has_responses = :t',
                           ExpressionAttributeValues={':t': True})
         reshaped = proto.definition_for(TASKS, CRITERIA, 'en')
         reshaped['questions'][3]['range'] = 10
         with pytest.raises(ConflictError) as raised:
-            proto.save_questions(forms, FORM, reshaped, open_card=True, actor_sub='user-1')
+            proto.save_questions(forms, FORM, reshaped, open_card=True, actor_sub='user-1', workspace=None)
         assert raised.value.code == 'answers_locked'
 
     def test_a_save_in_between_is_a_409(self, forms, monkeypatch):
         real_read = proto.read_pin_form
 
-        def stale(table, form_id):
-            stored = real_read(table, form_id)  # what the save read, before another save moved the row
+        def stale(table, form_id, *, workspace):
+            stored = real_read(table, form_id, workspace=workspace)  # what the save read, before another save moved it
             forms.update_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{FORM}'},
                               UpdateExpression='SET write_count = :n', ExpressionAttributeValues={':n': 7})
             return stored
@@ -109,7 +110,7 @@ class TestTheSave:
         monkeypatch.setattr(proto, 'read_pin_form', stale)
         with pytest.raises(ConflictError) as raised:
             proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                                 actor_sub='user-1')
+                                 actor_sub='user-1', workspace=None)
         assert raised.value.code == 'revision_conflict'
 
     def test_only_a_prototypes_pin_form_is_saved(self, forms):
@@ -117,13 +118,13 @@ class TestTheSave:
         for form_id in ('f1', 'pf_0000000000000000'):
             with pytest.raises(NotFoundError):
                 proto.save_questions(forms, form_id, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                                     actor_sub='user-1')
+                                     actor_sub='user-1', workspace=None)
 
 
 class TestTheSubmitHook:
     def _open_form(self, forms):
         return proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'fr'), open_card=True,
-                                    actor_sub='user-1')
+                                    actor_sub='user-1', workspace=None)
 
     def test_a_pin_form_that_asks_nothing_takes_no_version_2_body(self, forms):
         with pytest.raises(ValidationError) as raised:
@@ -133,7 +134,7 @@ class TestTheSubmitHook:
     def test_a_closed_card_takes_none_either(self, forms):
         self._open_form(forms)
         closed = proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'fr'), open_card=False,
-                                      actor_sub='user-1')
+                                      actor_sub='user-1', workspace=None)
         with pytest.raises(ValidationError):
             proto.validation_form(closed)
 
@@ -181,10 +182,20 @@ class TestTheResults:
         feedback.put_item(Item=_item('f2', {'q_vt_t00aa11': {'code': 'no'}, 'q_v_ces': 3}, category='secret',
                                      at='2026-11-20T11:00:00Z'))
         feedback.put_item(Item={**_item('f3', {'q_v_ces': 7}), 'gsi5pk': 'CHANNEL#form_other'})
-        everyone = proto.real_rows(feedback, FORM, UNRESTRICTED)
+        everyone = proto.real_rows(feedback, FORM, UNRESTRICTED, workspace=None)
         assert [row.response_id for row in everyone] == ['f2', 'f1']
         billing_only = CategoryScope(all=False, categories=frozenset({'billing'}))
-        assert [row.response_id for row in proto.real_rows(feedback, FORM, billing_only)] == ['f1']
+        assert [row.response_id for row in proto.real_rows(feedback, FORM, billing_only, workspace=None)] == ['f1']
+
+    def test_a_workspaces_answers_are_its_own_channel_partitions_never_the_deployments(self, feedback):
+        """3h-S7's card: a workspace's card reads its own testers' answers (``WS#{ws}#CHANNEL#form_…``) and never the
+        deployment's of the same form id, nor the deployment its (red with the scope dropped from the read)."""
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        feedback.put_item(Item=_item('f_dep', {'q_v_ces': 3}))
+        feedback.put_item(Item={**_item('f_ws', {'q_v_ces': 6}), 'pk': f'WS#{scope.ws}#SOURCE#feedback_form',
+                                'gsi5pk': f'WS#{scope.ws}#CHANNEL#form_{FORM}'})
+        assert [row.response_id for row in proto.real_rows(feedback, FORM, UNRESTRICTED, workspace=scope)] == ['f_ws']
+        assert [row.response_id for row in proto.real_rows(feedback, FORM, UNRESTRICTED, workspace=None)] == ['f_dep']
 
     def test_the_summary_per_task_criterion_ease_and_what_was_missing(self):
         definition = fv2.validate_definition(proto.definition_for(TASKS, CRITERIA, 'en'))
@@ -215,7 +226,7 @@ class TestTheResults:
 
     def test_earlier_revisions_are_read_from_their_snapshots(self, forms):
         proto.save_questions(forms, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=True,
-                             actor_sub='user-1')
-        revisions = proto.revisions_of(forms, FORM)
+                             actor_sub='user-1', workspace=None)
+        revisions = proto.revisions_of(forms, FORM, workspace=None)
         assert sorted(revisions) == [1]
         assert set(revisions[1]) == set(fv2.DEFINITION_FIELDS)

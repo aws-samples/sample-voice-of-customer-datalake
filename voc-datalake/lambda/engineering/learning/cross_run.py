@@ -13,7 +13,7 @@ time. ``CrossRunLearn.run(flow)``:
 1. reads the flow's recent runs from the transcripts' index; none: skipped, nothing written;
 2. reads the flow's Learn settings and its monthly budget from its newest run (its copy of the flow, its META's
    ``budget_usd``: what the flow was when it last ran); ``learn.enabled: false``: skipped, nothing written;
-3. claims the week, a create-only ``WS#default#LEARN#<flow>`` / ``WEEK#<yyyy-Www>`` row (the ISO week, UTC): a second
+3. claims the week, a create-only ``WS#<ws>#LEARN#<flow>`` / ``WEEK#<yyyy-Www>`` row (the ISO week, UTC): a second
    invocation that week (a duplicate delivery, a second schedule) finds it and writes and asks nothing. From here
    every outcome is recorded;
 4. reads each run's manifest, Learn and gate records, and counts the figures by rule (cross_run_input.py);
@@ -35,7 +35,7 @@ time. ``CrossRunLearn.run(flow)``:
      (``SkillStore.propose_version``, its why ``repeated_finding`` with the run, its ``expected_case`` and how it was
      made, ``cross-run-prompt/1``), once per run and role (the coach's ``RUN#`` guard), which the benchmark gate and an
      administrator's accept decide on;
-7. writes the record, ``voc-cross-run/1``, create-only at ``ws/default/learn/<flow>/<week>/v1.json``, and the week's
+7. writes the record, ``voc-cross-run/1``, create-only at ``ws/<ws>/learn/<flow>/<week>/v1.json``, and the week's
    outcome row (``WEEK#<week>#outcome``, create-only). The record's ``analysis`` and the proposals' texts are model
    text (``MODEL_TEXT``), which the Agents API labels so (``GET /agents/engineering/learn``).
 

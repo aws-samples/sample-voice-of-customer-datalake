@@ -7,7 +7,9 @@ The steps in scripts/workspaces/migrate_copy.py call it; this module holds the d
   voc-aggregates is plain data) under default's prefix (``WS#{d}#…``, shared/scoped_keys.py ``scoped_pk``); the sort
   key and every other attribute as they are; then the migration's own two: ``migrated_from`` (the source item's
   keys) and ``migrated_at`` (shared/migration_writes.py ``MIGRATED_AT``, the stream consumers' marker: the copy wakes
-  no consumer). A partition attribute already naming a workspace is refused (``ItemNamesWorkspace``).
+  no consumer). A partition attribute already naming a workspace is refused (``ItemNamesWorkspace``). A table whose
+  rows carry a scope of their own (``SOURCE_SCOPES``: voc-engineering's ``WS#default#``) gets default's prefix in
+  that scope's place, and a key without it is refused (``scope_missing``).
 - **Writes** (``copy_page``): each item put only if its key is new, so a rerun writes nothing twice. A refused put is
   compared with the item there, by the canonical form (``canonical``: the migration's two attributes left out):
   equal is ``already``; the migration's own earlier copy of a source item that changed since (its ``migrated_from``
@@ -74,7 +76,15 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-feedback (M2h2): ``pk`` and the five index partitions, each as shared/feedback_partitions.py builds it in a
     # workspace (``WS#{d}#DATE#…`` to ``WS#{d}#CHANNEL#…``), so default's readers and its hard delete find the copies.
     'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'),
+    # voc-engineering (3g3-c Option A, M2's engineering step): ``pk`` only; the table has no index.
+    'voc-engineering': ('pk',),
 }
+#: A table whose deployment rows already carry a scope of their own in the partition key: the engineering agents'
+#: literal ``WS#default#…`` (lambda/engineering/connectors/identity.py ``WORKSPACE``), which is no workspace's.
+#: The copy puts default's prefix in its place (``WS#default#RUN#r`` to ``WS#{d}#RUN#r``), never in front of it; a
+#: partition value without that scope is refused (``scope_missing``), never prefixed twice.
+SOURCE_SCOPES: Final[Mapping[str, str]] = {'voc-engineering': 'WS#default#'}
+SCOPE_MISSING: Final = 'scope_missing'
 DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
 
 
@@ -117,12 +127,18 @@ def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: s
     """The item as default holds it: each of ``table``'s partition attributes that is text under default's prefix,
     every other attribute as it is (a copy's own two replaced), then the migration's two attributes."""
     prefix, rewritten = default_prefix(ws), TABLE_PARTITION_ATTRIBUTES[table]
+    scope = SOURCE_SCOPES.get(table)
     copied: dict[str, Any] = {}
     for name, value in item.items():
         if name in rewritten and isinstance(value, str):
-            if value.startswith('WS#'):
+            if scope is not None:
+                if not value.startswith(scope):
+                    raise ItemRefused(family, SCOPE_MISSING)
+                copied[name] = prefix + value[len(scope):]
+            elif value.startswith('WS#'):
                 raise ItemNamesWorkspace(family)
-            copied[name] = prefix + value
+            else:
+                copied[name] = prefix + value
         else:
             copied[name] = value
     copied[MIGRATED_FROM] = {name: item.get(name, '') for name in table_keys(table)}

@@ -18,6 +18,10 @@
  *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
  *      (workspaces-native.ts, 3h-S12a-1; a no-op when off; bin/ passes the value it checked against
  *      cdk.context.json's per-prefix record, `workspacesNative` below, 3h-S12a-2a);
+ *      then `-c engineeringWorkspace=<id>`: `ENGINEERING_WORKSPACE` on every Lambda (engineering-workspace.ts,
+ *      docs/multi-workspace.md 3g3-c; a no-op without the flag; bin/ passes the id it checked against
+ *      cdk.context.json's per-prefix record, `engineeringWorkspace` below). The grants take the scope where each is
+ *      built (`engineeringScopeOf`), not from here;
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
  *      the policies that exist when it is called, so call this once, after every stack is built.
  *
@@ -29,6 +33,7 @@ import type { IConstruct } from 'constructs';
 import { applyAuditRowGuard, auditRowGuardFor, type AuditRowTables } from './audit-row-guard';
 import { applyCustomModelsEnv } from './custom-models';
 import { shouldProtectData } from './data-protection';
+import { applyEngineeringWorkspaceEnv } from './engineering-workspace';
 import { applyExactGrants } from './exact-grants';
 import { applyAppVersionEnv } from './app-version-env';
 import { applyInferenceScopeEnv } from './inference-scope';
@@ -49,9 +54,13 @@ interface AppAspectsOptions {
   /** The projects' switch as bin/ decided it (workspaces-native.ts `workspacesNativeSwitch`); a fixture leaves it out
    *  and the scope's context decides, by the same function. */
   readonly workspacesNative?: boolean;
+  /** The engineering scope's id as bin/ decided it (engineering-workspace.ts `engineeringWorkspaceSwitch`; undefined:
+   *  `default`, or a fixture's, whose context decides by the same function). */
+  readonly engineeringWorkspace?: string;
 }
 
-export function applyAppAspects(scope: IConstruct, { auditRowTables, workspacesNative }: AppAspectsOptions): void {
+export function applyAppAspects(scope: IConstruct,
+  { auditRowTables, workspacesNative, engineeringWorkspace }: AppAspectsOptions): void {
   const overlapping = [...scope.node.scopes, ...scope.node.findAll()].find((node) => applied.has(node));
   if (overlapping !== undefined) {
     throw new Error(`applyAppAspects: ${scope.node.path || '<app>'} overlaps ${overlapping.node.path || '<app>'}, already rewritten`);
@@ -64,5 +73,6 @@ export function applyAppAspects(scope: IConstruct, { auditRowTables, workspacesN
   applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
   applyWorkspacesNativeEnv(scope, workspacesNative);
+  applyEngineeringWorkspaceEnv(scope, engineeringWorkspace);
   applyExactGrants(scope);
 }

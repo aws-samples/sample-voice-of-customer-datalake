@@ -225,7 +225,7 @@ class TestTheCard:
         assert status == 200, body
         assert body['form'] == {'form_id': FORM, 'revision': 2, 'open': True, 'questions': 4, 'has_responses': False,
                                 'stale': False, 'newer_version': None}
-        form = proto.read_pin_form(tables.aggregates, FORM)
+        form = proto.read_pin_form(tables.aggregates, FORM, workspace=None)
         assert form['language'] == 'es'
         assert proto.asks_questions(form)
         assert tables.aggregates.get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORMREV#{FORM}#000001'}).get('Item')
@@ -249,7 +249,7 @@ class TestTheCard:
         _criteria(tables, 'Quick')
         tables.add_prototype()
         call(EDITOR, 'PUT', f'{BASE}/form', {'tasks': [{'text': 'Pay'}], 'open': True})
-        tables.aggregates.delete_item(Key=proto.form_key(FORM))
+        tables.aggregates.delete_item(Key=proto.form_key(FORM, workspace=None))
         status, view = call(EDITOR, 'GET', BASE)
         assert (status, view['form'], view['real']) == (200, None, None)
 
@@ -279,7 +279,7 @@ class TestTheCard:
             status, body = call(EDITOR, 'PUT', f'{BASE}/form', {'tasks': [{'text': 'Refund'}], 'open': True,
                                                                 'expected_revision': revision})
         assert (status, body.get('code')) == (409, pv.CHANGED_CODE)
-        asked = [q['headline'] for q in fv2.definition_of(proto.read_pin_form(tables.aggregates, FORM))['questions']
+        asked = [q['headline'] for q in fv2.definition_of(proto.read_pin_form(tables.aggregates, FORM, workspace=None))['questions']
                  if q['id'].startswith(proto.TASK_PREFIX)]
         assert asked == [{'en': task['text']} for task in tables.block()['tasks']] == [{'en': 'Pay'}]
 
@@ -292,9 +292,9 @@ class TestTheCard:
         assert (view['form']['form_id'], view['form']['newer_version']) == (FORM, f'{DOC}_v2')
         status, body = call(EDITOR, 'PUT', f'{BASE}/form', {'tasks': [{'text': 'Pay'}], 'open': True})
         assert (status, body['form']['form_id'], body['form']['newer_version']) == (200, pin_form_id(f'{DOC}_v2'), None)
-        old = proto.read_pin_form(tables.aggregates, FORM)
+        old = proto.read_pin_form(tables.aggregates, FORM, workspace=None)
         assert (old['validation_open'], proto.asks_questions(old)) == (False, False)
-        assert proto.asks_questions(proto.read_pin_form(tables.aggregates, pin_form_id(f'{DOC}_v2')))
+        assert proto.asks_questions(proto.read_pin_form(tables.aggregates, pin_form_id(f'{DOC}_v2'), workspace=None))
 
     @pytest.mark.parametrize(('body', 'status'), [
         ({'tasks': [{'text': 'Pay'}]}, 400), ({'tasks': [], 'open': True}, 400),

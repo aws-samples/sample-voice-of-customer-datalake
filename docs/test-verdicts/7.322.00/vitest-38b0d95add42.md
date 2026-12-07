@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lib/stacks/design-capture.test.ts::voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)
-digest: f956ca6175d4360c9c624932e3cef1077a34afdd0857c1606036c4c874c44499
+digest: 19aaf5d7691c77b5877771c7039e1657c35417b3f84a179431ca6bb648dd213e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -113,3 +113,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **stable_3x**: three green runs, each alone. A synth in process: no clock, network or AWS call.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

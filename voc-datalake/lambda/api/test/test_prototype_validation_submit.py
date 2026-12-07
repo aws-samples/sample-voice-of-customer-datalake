@@ -55,7 +55,7 @@ def _pins(aggregates) -> list[dict]:
 
 def _ask(aggregates, *, open_card: bool = True) -> None:
     proto.save_questions(aggregates, FORM, proto.definition_for(TASKS, CRITERIA, 'en'), open_card=open_card,
-                         actor_sub='editor-sub')
+                         actor_sub='editor-sub', workspace=None)
 
 
 class TestPinsStayPins:
@@ -91,7 +91,7 @@ class TestValidationAnswers:
         assert message['rating'] == 4
         assert 'A receipt' in message['text']
         assert _pins(aggregates) == []
-        assert proto.read_pin_form(aggregates, FORM)['has_responses'] is True, 'the answers lock now holds'
+        assert proto.read_pin_form(aggregates, FORM, workspace=None)['has_responses'] is True, 'the answers lock now holds'
 
     def test_an_answer_is_checked_against_the_revision_it_answered(self, submit, aggregates):
         _ask(aggregates)

@@ -41,6 +41,8 @@ SCOPES = (None, A, B)
 PROJECT = 'proj_shared_id'
 STAMP = '2026-11-15T09:00:00+00:00'
 STORE_BUCKET = 'voc-raw-store-test'
+#: An API base the pin submit URL accepts (shared/prototype_pins.py ``_API_BASE_RE``).
+API_BASE = 'https://abcde12345.execute-api.us-east-1.amazonaws.com/prod'
 ACTOR = {'sub': 'sub-ada', 'kind': 'user'}
 
 
@@ -203,6 +205,62 @@ def _a_store_and_its_version_two(table: Any, suffix: str) -> tuple[Any, Any, Any
     item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
                                                 allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
     return s3, pins, lookups, store, item
+
+
+def test_a_save_whose_form_id_another_workspace_holds_is_a_409_and_writes_nothing(table):
+    """A lookup row for the version's form id already naming another workspace (``hold_lookup``'s Unroutable; it
+    cannot happen for a scoped id, and nothing is overwritten if it ever does) is a 409 the caller can read, never a
+    500, and no form, object or version is written (red with Unroutable left unmapped)."""
+    import boto3
+
+    from shared import prototype_pins
+    from shared.document_versions import versioned_document_id
+    from shared.prototypes import prototype_s3_key
+    from shared.workspace_routing import lookup_key
+
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=STORE_BUCKET)
+    pins = create_pk_sk_table('voc-aggregates-taken-test')
+    lookups = create_pk_sk_table('voc-workspaces-taken-test')
+    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
+                                              workspace=A, lookups=lookups)
+    source = _prototype_version(table, A, 'job_1')
+    doc_id = versioned_document_id(PROJECT, 'prototype', 'job_2')
+    form_id = prototype_pins.scoped_pin_form_id(doc_id, workspace=A)
+    lookups.put_item(Item={**lookup_key(form_id), 'workspace_id': B.ws, 'created_at': STAMP})
+    with pytest.raises(ConflictError) as refused:
+        prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
+                                             allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    assert str(refused.value) == prototype_versions.PIN_FORM_TAKEN_MESSAGE
+    assert lookups.get_item(Key=lookup_key(form_id)).get('Item', {}).get('workspace_id') == B.ws  # B's, as it was
+    assert pins.scan()['Items'] == []
+    assert 'Contents' not in s3.list_objects_v2(Bucket=STORE_BUCKET, Prefix=prototype_s3_key(PROJECT, doc_id,
+                                                                                               workspace=A))
+    assert table.get_item(Key={'pk': source['pk'], 'sk': f'PROTOTYPE#{doc_id}'}).get('Item') is None
+
+
+def test_a_workspace_versions_object_names_its_own_forms_submit_url(table):
+    """Through the version's own put (``version_from_html`` -> ``put_prototype_html``), with the API base configured,
+    the object's metadata (which the prototype CSP reads for its one connect-src) names the workspace's own form's
+    submit URL, never the deployment's formula's (red with the put's metadata built for the deployment)."""
+    import boto3
+
+    from shared import prototype_pins
+    from shared.prototypes import prototype_s3_key
+
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=STORE_BUCKET)
+    store = prototype_versions.PrototypeStore(
+        table=table, pins_table=create_pk_sk_table('voc-aggregates-meta-test'), s3=s3, bucket=STORE_BUCKET,
+        api_base=API_BASE, workspace=A, lookups=create_pk_sk_table('voc-workspaces-meta-test'))
+    item = prototype_versions.version_from_html(store, PROJECT, _prototype_version(table, A, 'job_1'),
+                                                '<!DOCTYPE html><html><body>A</body></html>',
+                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    head = s3.head_object(Bucket=STORE_BUCKET, Key=prototype_s3_key(PROJECT, item['document_id'], workspace=A))
+    own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
+    expected = prototype_pins.pin_submit_url(own, API_BASE)
+    assert expected is not None
+    assert head['Metadata'].get(prototype_pins.PIN_SUBMIT_URL_METADATA_KEY) == expected
 
 
 def test_a_workspace_store_without_the_workspaces_table_is_refused():

@@ -19,6 +19,21 @@ const LEVEL_ORDER = { error: 0, warning: 1, note: 2, none: 3 };
  */
 const ACCEPTED = [
   {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/agents/principal.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/api/mcp_global_handler.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
+    rule: 'py/import-of-mutable-attribute',
+    prefix: 'voc-datalake/lambda/shared/test/test_mcp_delegate_mutation.py',
+    reason: 'the migration\'s dry run (voc-datalake/scripts/workspaces/migrate_default.py, the s12a check, 7.391.00/7.392.00) swaps principal.call_domain and shared.mcp_delegate.call_domain for a stand-in for one probe call and restores both in a finally, so nothing is sent; an importer reads the restored function',
+  },
+  {
     rule: 'js/superfluous-trailing-arguments',
     prefix: 'voc-datalake/frontend/src/services/crossTabSignOut.test.ts',
     reason: 'new StorageEvent(type, init) takes its init dictionary by the DOM standard; CodeQL models the constructor with one parameter',
@@ -93,12 +108,6 @@ const ACCEPTED = [
     prefix: 'scripts/feature_gate/registry.py',
     reason: 'the roadmap gate writes tracked repository files (the registry slices, verdicts, decision records): 0o644 under the umask, as every other source file in a checkout; nothing secret is in them',
   },
-  ...['voc-datalake/lambda/agents/principal.py', 'voc-datalake/lambda/api/mcp_global_handler.py',
-    'voc-datalake/lambda/shared/test/test_mcp_delegate_mutation.py'].map((prefix) => ({
-    rule: 'py/import-of-mutable-attribute',
-    prefix,
-    reason: 'the one rebinding of shared.mcp_delegate.call_domain is the migration dry run\'s S12a-2 check (voc-datalake/scripts/workspaces/migrate_default.py _agent_call_missing, 7.392.00), which rebinds principal.call_domain with it and restores both in its finally; no Lambda rebinds it, so the imported value is the module\'s',
-  })),
   {
     rule: 'py/file-not-closed',
     prefix: 'scripts/feature_gate/test/test_lock.py',

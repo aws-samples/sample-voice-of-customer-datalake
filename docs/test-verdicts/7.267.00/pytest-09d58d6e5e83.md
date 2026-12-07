@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]
-digest: d5c42f9eafe55275300bb61a79ebbaf23c09a92088dcfb06b28ef4519c6ff3b5
+digest: f7f31fb1e4cdb921aea26367ed3d592f9a6c747065c2ca4a42db6ea0ae754860
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/245
 author: voc-mp-c/author
-sha: 6aea60dc2
-tree: b426de21797f88623dae38c464adb8a26f144653
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -50,31 +50,38 @@ diff --git a/voc-datalake/lambda/shared/category_gate.py b/voc-datalake/lambda/s
 ## Red
 
 ```
-__________ test_workspace_is_a_required_keyword[shared.category_gate] __________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:745: in test_workspace_is_a_required_keyword
-    assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:748: in test_workspace_is_a_required_keyword
 E   AssertionError: shared.category_gate: `workspace` must have no default (`*, workspace: …`): {'read_categories_config': 'a default (None)'}
 E   assert not {'read_categories_config': 'a default (None)'}
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]
-============================== 1 failed in 0.41s ===============================
+FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `category_gate.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]
-============================== 1 passed in 0.38s ===============================
-```
-
-```
-============================== 1 passed in 0.37s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
+========================= 1 passed, 1 warning in 0.30s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +101,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree b426de21 at 6aea60dc2 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.267.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

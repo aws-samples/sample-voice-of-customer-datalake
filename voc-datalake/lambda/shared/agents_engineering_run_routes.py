@@ -25,8 +25,9 @@ restart among them) and a person's answers stay in agents_handler.py, extended i
 
 Administrators only, acting for themselves (403 for anyone else, a delegated credential included), as every
 ``/agents/engineering/*`` route; 404 while the engineering agents are off, for an unknown run or an agent not in it;
-503 when the table or the bucket cannot be read. Engineering data is the deployment's (``WS#default#…``,
-``ws/default/…``), like the agents (phase 3 of docs/multi-workspace.md).
+503 when the table or the bucket cannot be read. Engineering data is the deployment's, in the engineering scope
+(``WS#<ws>#…``, ``ws/<ws>/…``: ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it,
+shared/engineering_scope.py), like the agents (phase 3 of docs/multi-workspace.md).
 
 **MCP for runs (7.53.00).** Three of these routes also admit the global MCP server's engineering tools
 (shared/mcp_global_tools_engineering.py), each for its one operation (``_engineering_caller``, through
@@ -86,6 +87,8 @@ from shared.route_answers import json_response as _json
 
 __all__ = ['app']
 
+#: The engineering scope the runs' rows and objects are keyed under (engineering/connectors/identity.py WORKSPACE).
+_WS: Final = eng_runs.ENGINEERING_WORKSPACE
 RUN_NOT_FOUND: Final = 'Engineering run not found'
 AGENT_NOT_FOUND: Final = 'No such agent in this run'
 UNREADABLE: Final = 'the run could not be read: retry'
@@ -188,7 +191,7 @@ def _subject(reads: _Reads, run_id: str, agent_id: str) -> Any:
     from engineering.rows import get_row, run_pk
 
     _id(agent_id, AGENT_NOT_FOUND)
-    if _read(lambda: get_row(reads.client, reads.table, {'pk': {'S': run_pk('default', run_id)}, 'sk': {'S': 'META'}})) \
+    if _read(lambda: get_row(reads.client, reads.table, {'pk': {'S': run_pk(_WS, run_id)}, 'sk': {'S': 'META'}})) \
             is None:
         raise NotFoundError(RUN_NOT_FOUND)
     subject = _read(lambda: reads.thread.subject(run_id, agent_id))
@@ -390,13 +393,13 @@ def get_engineering_retrospective(run_id: str):
 
     client = get_dynamodb_client()
     reader = RunRecordReader(client, table, WorkspaceStore(get_s3_client(), bucket, denied_is_missing=True))
-    record = _found(_read(lambda: reader.read('default', run_id)))
+    record = _found(_read(lambda: reader.read(_WS, run_id)))
     retro = build_retrospective(record)
-    chosen = _read(lambda: get_row(client, table, {'pk': {'S': run_pk('default', run_id)},
+    chosen = _read(lambda: get_row(client, table, {'pk': {'S': run_pk(_WS, run_id)},
                                                    'sk': {'S': CHOSEN_SK}}))
-    learned = _read(lambda: run_rows(client, table, 'default', run_id, 'LEARNED#'))
+    learned = _read(lambda: run_rows(client, table, _WS, run_id, 'LEARNED#'))
     keys = (chosen or {}).get('keys', {}).get('L') if chosen is not None else None
-    meta = _read(lambda: get_row(client, table, {'pk': {'S': run_pk('default', run_id)}, 'sk': {'S': 'META'}}))
+    meta = _read(lambda: get_row(client, table, {'pk': {'S': run_pk(_WS, run_id)}, 'sk': {'S': 'META'}}))
     flow = str((meta or {}).get('flow', {}).get('S', '')) if meta is not None else ''
     if flow:
         from shared.agents_engineering_learn_routes import latest_summary

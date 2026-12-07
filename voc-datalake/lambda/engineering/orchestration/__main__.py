@@ -17,6 +17,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from engineering.connectors.identity import WORKSPACE
 from engineering.orchestration import calibrate, promote, runner, validate
 from engineering.orchestration.compile import compile_bundle, kiro_files, load, render, write, write_kiro_agents
 from engineering.orchestration.schema import ROOT
@@ -73,7 +74,7 @@ def _run(args: argparse.Namespace, out: Out) -> int:
 def _calibrate(args: argparse.Namespace, out: Out) -> int:
     if not args.manifest:
         out('calibrate reads run manifests (voc-run-manifest/1, which the runtime writes under '
-            'ws/default/runs/<run>/_manifest/): pass each with --manifest <file>')
+            f'ws/{WORKSPACE}/runs/<run>/_manifest/): pass each with --manifest <file>')
         return 2
     for proposal in calibrate.calibrate(args.run, [Path(path) for path in args.manifest]):
         out(str(proposal))

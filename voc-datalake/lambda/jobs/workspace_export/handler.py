@@ -241,6 +241,10 @@ class RunState:
     #: Whether this run writes the project entities (7.39.00): False for one resumed from a checkpoint of an earlier
     #: release already past them (its manifest then says the projects are not in it).
     projects_exported: bool = True
+    #: Whether this run writes the prototypes' pins (7.353.00): False for one resumed past the entities from a
+    #: checkpoint without the flag whose counts name no pins (from before 7.353.00, or one that found none: its
+    #: manifest's note then says the pins may be incomplete, ``from_event``).
+    pins_exported: bool = True
 
     @classmethod
     def from_event(cls, event: Mapping[str, Any], scope: WorkspaceScope) -> RunState:
@@ -269,6 +273,11 @@ class RunState:
         counted = flag_or(carried.get('conversations_counted'), 'conversations_counted', default=phase != COMPLETING)
         # A checkpoint from before 7.39.00 carries no such flag: one already past the entities is past the projects.
         projects = flag_or(carried.get('projects_exported'), 'projects_exported', default=phase in ENTITIES)
+        # A checkpoint without the flag: one from before 7.401.00. At any entity it reaches the pins (the last one); past
+        # the entities it wrote them if its counts name them (7.353.00 to 7.400.00 wrote them, flagless), and
+        # otherwise it either passed them (from before 7.353.00) or found none: the manifest's note is true either way.
+        written = 'prototype_pins' in mapping_or_empty(carried.get('counts'), 'counts')
+        pins = flag_or(carried.get('pins_exported'), 'pins_exported', default=phase in ENTITIES or written)
         upload_id = carried.get('upload_id', '')
         if not isinstance(upload_id, str):
             raise ValueError('upload_id is not an upload id')
@@ -284,7 +293,7 @@ class RunState:
         if phase == 'prototype_pins' and isinstance(cursor, Mapping):
             check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
         return cls(
-            memory_exported=exported, conversations_counted=counted, projects_exported=projects,
+            memory_exported=exported, conversations_counted=counted, projects_exported=projects, pins_exported=pins,
             conversation_count=carried_state(carried.get('conversation_count'), scope),
             generation=count_of(carried['generation'], 'generation'), upload_id=upload_id, part=part,
             zip_state=ZipState.from_json(dict(mapping_or_empty(carried.get('zip'), 'zip')) or None),
@@ -310,7 +319,7 @@ class RunState:
                 'memory_exported': self.memory_exported,
                 'conversation_count': dict(self.conversation_count),
                 'conversations_counted': self.conversations_counted,
-                'projects_exported': self.projects_exported}
+                'projects_exported': self.projects_exported, 'pins_exported': self.pins_exported}
 
 
 class _HandOver(Exception):
@@ -608,7 +617,8 @@ class ExportRun:
             counts=self.run.counts, daily_total=daily_total,
             objects=manifest_section(self.run.counts.get(OBJECTS, 0), self.run.objects),
             memory_left_out=self._memory_left_out(), memory_exported=self.run.memory_exported,
-            conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported))
+            conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported,
+            pins_exported=self.run.pins_exported))
         self._close(entry)
         exported = self.run.counts.get('feedback', 0)
         if exported != daily_total:

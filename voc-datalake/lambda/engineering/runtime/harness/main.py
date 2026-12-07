@@ -57,6 +57,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
+from engineering.connectors.identity import WORKSPACE_ENV
 from engineering.quality_gate.packs import STOPS
 from engineering.quality_gate.text import nonce
 from engineering.runtime.checkout import repo_git, share_working_tree
@@ -510,7 +511,7 @@ def default_ports(env: Mapping[str, str], credentials: Any = None) -> Ports:
 TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC_WORKSPACE_BUCKET', 'VOC_COMMIT',
                    'VOC_ATTEMPT', 'VOC_BOARD_URL', 'VOC_BROKER_URL', 'VOC_MODEL', GATE_TREE_ENV, FENCE_ENV,
                    PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, SHARD_ENV, 'VOC_GATES_DIR', 'AWS_REGION',
-                   'AWS_CONFIG_FILE', 'HOME')
+                   'AWS_CONFIG_FILE', 'HOME', WORKSPACE_ENV)
 #: How long the harness's Bedrock client waits for a Converse answer, which comes once the whole reply is written (a
 #: reply of ``converse_loop.MAX_TOKENS`` tokens, thinking included, at 54 tokens a second or more), and for its
 #: connection. 7.58.01: 600 s (900 in 7.58.00, which outlasted the stall rule), so that a request outlives the line the

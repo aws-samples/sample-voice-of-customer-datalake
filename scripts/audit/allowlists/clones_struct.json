@@ -42,13 +42,6 @@
     },
     {
       "files": [
-        "voc-datalake/lambda/api/projects_handler.py",
-        "voc-datalake/lambda/shared/radar_brands.py"
-      ],
-      "reason": "projects_handler._validated_source_ids (document ids: keyed ownership read per id, ValidationError, 'names more than N documents') vs radar_brands._domains (host names: URL/www stripping and a regex, ValueError the brand-list route words as '{brand} radar_domains may hold at most N domains'); a common helper would take the parser, the exception and both messages as parameters"
-    },
-    {
-      "files": [
         "voc-datalake/lambda/api/feedback_form_handler.py",
         "voc-datalake/lambda/shared/company_context.py",
         "voc-datalake/lambda/shared/dimension_config.py",

@@ -4,11 +4,11 @@ counted of them by rule, never by a model.
 **What is read**, per flow, never a whole-bucket listing or a whole-table read (voc-engineering-runtime's role:
 ``CrossRunListsIndex`` and ``CrossRunReadsManifests``, beside the reads Learn holds already):
 
-- the transcripts' index (runtime/manifest.py ``index_key``): its flows, one listing of ``ws/default/transcripts-index/``
+- the transcripts' index (runtime/manifest.py ``index_key``): its flows, one listing of ``ws/<ws>/transcripts-index/``
   by ``/`` (at most ``MAX_FLOWS``); a flow's days of the last ``WINDOW_DAYS``, one listing by ``/`` that starts at the
   window's first day; then each day's entries, newest day first, one listing each, until ``MAX_RUNS`` runs. An entry's
   key names its run, so no entry is read;
-- each run's first manifest (``ws/default/runs/<run>/_manifest/v0001.json``, the one its index entry names; a resumed
+- each run's first manifest (``ws/<ws>/runs/<run>/_manifest/v0001.json``, the one its index entry names; a resumed
   run's later versions are not read): its status, tokens, cost and agents (role, flow step, status, cost, session
   time, model, skill, transcript prefix). A run whose manifest cannot be read is left out and counted (``unread``);
 - its Learn records, in its own partition: the failures its retrospective took to the coach (``RETRO#coach``, one
@@ -45,19 +45,20 @@ from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 from typing import Any, Final, Protocol
 
+from engineering.connectors.identity import WORKSPACE
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RECORD
 from engineering.learning.loop import CHOSEN_SK
 from engineering.quality_gate.record import GateRecord
 from engineering.runtime.interface import RuntimeRefused, check_run_id
-from engineering.runtime.manifest import MANIFEST_SCHEMA, NO_FLOW, manifest_key
+from engineering.runtime.manifest import INDEX_PREFIX, MANIFEST_SCHEMA, NO_FLOW, manifest_key
 from engineering.runtime.runs import run_pk
 from engineering.thread_items import one_line
 from engineering.workspace.layout import parse_agent_key
 from shared.dynamo_values import json_count as _whole
 from shared.logging import logger
 
-#: The transcripts' index (runtime/manifest.py), whose first level is the flows.
-INDEX_PREFIX: Final = 'ws/default/transcripts-index/'
+# The transcripts' index is runtime/manifest.py's INDEX_PREFIX (ws/<ws>/transcripts-index/), whose first level is the
+# flows: imported above, so the pass lists exactly the prefix the runtime writes under.
 #: How far back a pass reads (days, today's included), how many runs at most, and how many flows one schedule hands on.
 WINDOW_DAYS: Final = 28
 MAX_RUNS: Final = 50
@@ -336,7 +337,7 @@ class RunInputReader:
         keys: list[tuple[int, str]] = []
         for raw in outputs:
             key = parse_agent_key(raw) if isinstance(raw, str) else None
-            if key is not None and (key.ws, key.run_id, key.kind, key.name) == ('default', run_id, 'gate', GATE_RECORD):
+            if key is not None and (key.ws, key.run_id, key.kind, key.name) == (WORKSPACE, run_id, 'gate', GATE_RECORD):
                 keys.append((key.attempt, str(raw)))
         found = []
         for _attempt, raw in sorted(keys, reverse=True)[:MAX_GATES]:

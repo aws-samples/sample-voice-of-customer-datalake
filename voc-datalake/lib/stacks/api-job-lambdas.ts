@@ -16,6 +16,7 @@ import {
 } from '../utils/lambda-asset-excludes';
 import { grantReadAndWrites, type TableWrite } from '../utils/table-write-grants';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
+import { grantPinFormLookup } from '../utils/workspace-resolution-grants';
 import { wireFeatureRequestEvidence } from '../utils/feature-request-evidence-grant';
 
 /** Every job updates its own job row (shared/jobs.py: put + update); none deletes one. */
@@ -218,9 +219,10 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // report, the extract's text sources, under extracted/) and, since 7.104.00, an uploaded image itself, which the
   // extract sends (owner decision 8: the copy the browser resized before its upload, under raw/;
   // lambda/shared/product_extract.py derives both keys and reads no other object). Never an upload under source/ (a
-  // PDF, DOCX or PPTX, read on the projects API's twin) and no ListBucket (a missing key answers 403, a ClientError
-  // either way). ONE statement with the two object patterns, GetObject only: a second statement put this role's inline
-  // policy past 70% of its quota (api-stack-mcp.test.ts). raw/* stays whole (it holds Markdown and text uploads too,
+  // PDF, DOCX or PPTX, read on the projects API's twin). No ListBucket here, but the role holds a bucket-wide one (the
+  // prototypes' statement below), so a missing key answers 404, not 403: a ClientError either way. ONE statement with
+  // the two object patterns, GetObject only: a second statement put this role's inline policy past 70% of its quota
+  // (api-stack-mcp.test.ts). raw/* stays whole (it holds Markdown and text uploads too,
   // whose text extracted/* already grants): naming the four image extensions instead (raw/*.png, *.jpg, *.gif,
   // *.webp, lambda/shared/image_limits.py) puts three more resources in this statement and the policy at 7,451 of
   // 10,240 characters, past that 70% (7,168), and the code reads raw/ only by a key it derives with an image's
@@ -232,9 +234,10 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
       .map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
-  // regeneration reads the prior prototype's HTML back out of S3). Scoped to
-  // this prefix only, not a bucket-wide grant. No delete: the job never removes a
-  // prototype (a document delete is the projects API's).
+  // regeneration reads the prior prototype's HTML back out of S3). The object reads and puts are scoped to
+  // these prefixes; s3:ListBucket is on the bucket itself with no s3:prefix condition (it lists key names
+  // only, never objects: TENETS.md tenet 6). No delete: the job never removes a prototype (a document delete is the
+  // projects API's).
   // Since 3h-S7's drafts part 2 a workspace's too: one workspace id's ws/{id}/prototypes/* (a draft job reads its base
   // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes, in the
   // shape of the exact-grants rewrite of CDK's read and put (GetObject, ListBucket, PutObject; the key's encrypt and
@@ -247,6 +250,10 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // The company logo (Company → Design system), inlined into a prototype as a data: URL
   // (lambda/shared/company_logo.py): VocCoreStack's read-only managed policy (KMS decrypt is granted above).
   documentGeneratorRole.addManagedPolicy(companyLogoReadPolicy);
+  // A workspace prototype build's pin form lookup row (3h-S7's build, lambda/shared/workspace_routing.py hold_lookup):
+  // the stack's one PinFormLookupPolicy, the projects API's too (put and get on FORM#pf_ only, no delete), attached by
+  // the role, and the workspaces table key's write actions; no new resource and nothing inline.
+  const pinFormLookupEnv = grantPinFormLookup(documentGeneratorRole, ctx.props.workspacesTable);
 
   const documentGeneratorLambda = createJobLambda('DocumentGeneratorJob', {
     baseName: 'voc-job-document-generator',
@@ -256,6 +263,7 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
     memorySize: 1024,
     environment: {
       ...projectTablesEnvironment,
+      ...pinFormLookupEnv,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       // No PROTOTYPES_CDN_URL: this job writes prototype HTML to S3 but no
       // longer builds its URL. That moved to the projects API, which signs it

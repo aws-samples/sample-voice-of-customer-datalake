@@ -312,7 +312,10 @@ describe('voc-retention worker', () => {
     // An UpdateItem limited to some attributes could otherwise read the whole row back (ALL_OLD, ALL_NEW).
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
-    expect(policy.split(noReturn).length - 1).toBe(6);
+    // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
+    // naming their partition once: left out, the stack's other ones are this worker's six.
+    const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(6);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     expect(limited).toHaveLength(5);

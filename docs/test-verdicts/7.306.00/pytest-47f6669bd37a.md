@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_each_raw_prefix_has_the_kind_the_design_gives_it
-digest: 636e162ccea9c2643b552e65f4ad35e69d708aa84c86358e80794e54e4ce2d9b
+digest: 619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -34,9 +34,10 @@ The raw bucket's `scratch/` prefix moves, not the design's ttl.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
+index 7d289f1b5..8e46db1ae 100644
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -383,7 +383,7 @@
+@@ -451,7 +451,7 @@ MOVES, TTL, KEPT, BLOCKER, UNPLACED, WORKSPACES = 'moves', 'ttl', 'kept', 'block
  #: not in the design's table (unplaced until it is); ``ws/`` holds the workspaces' own.
  RAW_PREFIXES: Final[Mapping[str, str]] = {
      'raw/': MOVES, 'silver/': MOVES, 'avatars/': MOVES, 'library/': MOVES, 'memory-imports/': MOVES,
@@ -44,7 +45,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 +    'prototypes/': MOVES, 'projects/': MOVES, 'scratch/': MOVES, 'engineering/': BLOCKER, 'company-context/': UNPLACED,
      'ws/': WORKSPACES,
  }
- #: The import bucket: ``processed/`` moves, ``ws/`` is the workspaces'; any other top-level folder is a source's
+ #: The prefixes an M2 step copies (migrate_copy.py's ``objects`` step, migration_objects.py ``COPY_PREFIXES``: the raw
 ```
 
 ## Red
@@ -53,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_each_raw_prefix_has_the_kind_the_design_gives_it _____________
-voc-datalake/lambda/shared/test/test_migration_quiet_script.py:610: in test_each_raw_prefix_has_the_kind_the_design_gives_it
+voc-datalake/lambda/shared/test/test_migration_quiet_script.py:611: in test_each_raw_prefix_has_the_kind_the_design_gives_it
     assert dict(quiet.RAW_PREFIXES) == {
 E   AssertionError: assert {'raw/': 'mov... 'moves', ...} == {'raw/': 'mov... 'moves', ...}
 E     
@@ -63,7 +64,7 @@ E     {'scratch/': 'moves'} != {'scratch/': 'ttl'}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_each_raw_prefix_has_the_kind_the_design_gives_it
-============================== 1 failed in 0.36s ===============================
+============================== 1 failed in 0.38s ===============================
 ```
 
 ## Green
@@ -80,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -93,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -106,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons
@@ -119,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

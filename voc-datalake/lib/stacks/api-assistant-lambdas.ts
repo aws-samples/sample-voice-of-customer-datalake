@@ -27,9 +27,7 @@ import {
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 import { createS3ImportLambda } from './api-s3-import-lambda';
-import {
-  ENGINEERING_REPO_PARTITIONS, ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS, ENGINEERING_WORKSPACE_REPORTS_KEYS,
-} from './core-buckets';
+import { engineeringKeysOf } from './core-buckets';
 import { grantInvokeByName } from '../utils/worker-lambda';
 import {
   engineeringAgentsEnabled, engineeringParameterArns, engineeringParameterPrefix, engineeringTokenParameterArns,
@@ -182,7 +180,7 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   // through the token function, by name: its own role reads the App's key, and this role asks it for
   // `inspect_installation` alone. No new SSM grant: the Apps' parameters are under the connections' path, written below.
   grantAppTokensInvoke(role, ctx.uniqueName);
-  const reports = engineeringWorkspaceBucket.arnForObjects(ENGINEERING_WORKSPACE_REPORTS_KEYS);
+  const reports = engineeringWorkspaceBucket.arnForObjects(engineeringKeysOf(role).reports);
   role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [reports] }));
   // The reports' key: decrypt through S3 alone (the role writes nothing to the bucket).
   role.addToPolicy(new iam.PolicyStatement({
@@ -244,16 +242,17 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
 function grantKnowledgeDecisions(ctx: ApiStackContext, role: iam.Role): void {
   const { engineeringTable, engineeringWorkspaceBucket } = ctx.props;
   if (!engineeringTable || !engineeringWorkspaceBucket) return;
+  const keys = engineeringKeysOf(role);
   role.addToPolicy(new iam.PolicyStatement({
     sid: 'KnowledgeDecisions',
     actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
     resources: [engineeringTable.tableArn],
     conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ENGINEERING_REPO_PARTITIONS] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [keys.repoPartitions] },
       Null: { 'dynamodb:LeadingKeys': 'false' },
     },
   }));
-  const knowledge = engineeringWorkspaceBucket.arnForObjects(ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS);
+  const knowledge = engineeringWorkspaceBucket.arnForObjects(keys.knowledge);
   role.addToPolicy(new iam.PolicyStatement({ sid: 'KnowledgePackObjects', actions: ['s3:GetObject'], resources: [knowledge] }));
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',

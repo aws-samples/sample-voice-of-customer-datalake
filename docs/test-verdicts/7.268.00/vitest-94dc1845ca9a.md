@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lib/stacks/api-stack-mcp-global.test.ts::MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin
-digest: 1eed64c3b3ca229bc8626b3bddc34c56d0c188cb7c395d19657ff6c95a15135a
+digest: eae447faa5872744789997a44c3beec04e42c58bf6e58bc3aa9ec81721482ab3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1454d1a9e9bbe23222f9f3ae3040d3349f4086b5
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -71,13 +71,13 @@ Three runs after restoring (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+ ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
@@ -93,3 +93,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

@@ -964,7 +964,7 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None,
 # ── Visual brief — the SELECTED image documents, for the prototype prompt ─────
 
 def build_visual_brief_block(
-    project_id: str, doc_ids: Iterable[object] | None,
+    project_id: str, doc_ids: Iterable[object] | None, *, workspace: WorkspaceScope | None,
 ) -> tuple[str, list[str]]:
     """The quoted descriptions of the image documents a build SELECTED.
 
@@ -1010,8 +1010,8 @@ def build_visual_brief_block(
     # one skip path, not two.
     eligible = {
         d.get('doc_id'): d
-        # The deployment's project: a prototype build is a document-generator job, refused in a workspace (3h-S8).
-        for d in _list_doc_items(project_id, workspace=None)
+        # The build's own scope's project (3h-S7's build): a visual of another workspace's project names nothing.
+        for d in _list_doc_items(project_id, workspace=workspace)
         if d.get('status') == 'ready'
         and d.get('s3_extracted_key')
         and d.get('content_type') in IMAGE_CONTENT_TYPES

@@ -768,6 +768,53 @@ def test_a_run_past_the_memory_entities_keeps_saying_so_across_hand_overs(world)
     assert handler.RunState.from_event({'run': {'generation': 1, 'phase': 'objects'}}, SCOPE).memory_exported is True
 
 
+def test_a_run_resumed_past_the_entities_says_its_pins_are_not_in_it(world):
+    """3h-S7 follow-up (d): a checkpoint of an earlier release already past the entities (``objects``, no
+    ``pins_exported`` flag) never writes the pins, so the manifest says they are not in this export (as it does for the
+    projects), never their usual note with a count of 0 (red with the pins' note written whatever ran)."""
+    seed(world)
+    _seed_pins(world)
+    _run(world, _checkpointed(world, 'objects'))
+    manifest = json.loads(_unzip(world)['manifest.json'])
+    assert manifest['entities']['prototype_pins']['count'] == 0
+    assert manifest['prototype_pins'] == {'note': entities.PINS_NOT_RUN}
+    assert manifest['not_exported']['prototype_pins'] == entities.PINS_NOT_RUN
+
+
+def test_a_run_checkpointed_before_the_pins_writes_them_and_says_so(world):
+    """The other side: a checkpoint of an earlier release still at an entity before the pins writes them (it reaches
+    them), and the manifest gives their usual note."""
+    seed(world)
+    _seed_pins(world)
+    _run(world, _checkpointed(world, 'agents_workflows'))
+    manifest = json.loads(_unzip(world)['manifest.json'])
+    assert manifest['entities']['prototype_pins']['count'] == 4
+    assert manifest['prototype_pins'] == {'note': entities.PINS_NOTE}
+    assert 'prototype_pins' not in manifest['not_exported']
+
+
+def test_a_run_of_a_release_that_wrote_its_pins_flagless_says_they_are_in_it(world):
+    """A checkpoint of 7.353.00 to 7.400.00 (they wrote the pins but carried no flag) already past the entities, its
+    counts naming the pins it wrote: the manifest gives their usual note, never "empty here" (the review's case)."""
+    seed(world)
+    event = _checkpointed(world, 'objects')
+    event['run']['counts'] = {'prototype_pins': 2}
+    _run(world, event)
+    manifest = json.loads(_unzip(world)['manifest.json'])
+    assert manifest['prototype_pins'] == {'note': entities.PINS_NOTE}
+    assert 'prototype_pins' not in manifest['not_exported']
+
+
+def test_a_run_past_the_pins_keeps_saying_so_across_hand_overs(world):
+    """The flag is read from the earlier checkpoint once, then carried on every hand-over."""
+    seed(world)
+    world.s3.seed(f'ws/{WS}/raw/a.json', b'{}', 'application/json')
+    assert handler.handle_event(_checkpointed(world, 'objects'), Budget(0))['status'] == 'continued'
+    [(_, following)] = [call.args for call in world.invoke.call_args_list]
+    assert following['run']['pins_exported'] is False
+    assert handler.RunState.from_event(following, SCOPE).pins_exported is False
+
+
 def test_an_audit_rows_email_hash_is_never_exported(world):
     seed(world)
     world.workspaces.put_item(Item={'pk': f'AUDIT#WS#{WS}', 'sk': '2026-11-03T09:00:00#cc', 'kind': 'account_created',

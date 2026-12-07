@@ -36,7 +36,7 @@ from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import forms_v2 as fv2
-from shared.aws import is_conditional_check_failure
+from shared.aws import consistent_item, is_conditional_check_failure
 from shared.batch_get import batch_get_all
 from shared.category_access import CategoryScope, admits_item
 from shared.dynamo_paging import iter_query
@@ -44,11 +44,11 @@ from shared.exceptions import ConflictError, NotFoundError, ServiceError, Valida
 from shared.feedback_partitions import CHANNEL_INDEX_PARTITION, channel_partition
 from shared.forms_v2_results import ResultRow, tally_results
 from shared.indexes import FEEDBACK_BY_CHANNEL_INDEX
-from shared.onboarding import FEEDBACK_FORM_PK
 from shared.producer_labels import clean_tags
-from shared.prototype_pins import FORM_TYPE_PROTOTYPE_PIN
+from shared.prototype_pins import FORM_TYPE_PROTOTYPE_PIN, pin_forms_pk
 from shared.scoped_query import iter_partition
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 #: The tag every validation answer carries in the lake (the channel stays the form's own: form_ and its pin form's id).
 VALIDATION_TAG: Final = 'prototype_validation'
@@ -63,8 +63,6 @@ CLOSED_CODE: Final = 'validation_closed'
 CLOSED_MESSAGE: Final = 'This prototype asks no validation questions'
 #: Real responses one read scores (newest first): far above a prototype test's testers.
 MAX_RESPONSES: Final = 2000
-#: The deployment's forms partition in voc-aggregates (a pin form is never a workspace's).
-FORMS_PARTITION: Final = FEEDBACK_FORM_PK
 _LOCKED: Final = ('This prototype has validation answers: a question they answered keeps its type and range. Add a new '
                   'task or criterion instead')
 #: What the card's processed items are read with (``metadata`` holds the answers).
@@ -175,25 +173,28 @@ def definition_for(tasks: Sequence[Mapping[str, Any]], criteria: Sequence[Mappin
 
 # ── The save: the pin form's next revision ─────────────────────────────────────────────────────────────────────
 
-def form_key(form_id: str) -> dict[str, str]:
-    return {'pk': FORMS_PARTITION, 'sk': f'FORM#{form_id}'}
+def form_key(form_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The pin form's row in ``workspace``'s forms partition (the deployment's when None)."""
+    return {'pk': pin_forms_pk(workspace=workspace), 'sk': f'FORM#{form_id}'}
 
 
-def revision_key(form_id: str, revision: int) -> dict[str, str]:
-    return {'pk': FORMS_PARTITION, 'sk': f'{fv2.REVISION_PREFIX}{form_id}#{revision:06d}'}
+def revision_key(form_id: str, revision: int, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    return {'pk': pin_forms_pk(workspace=workspace), 'sk': f'{fv2.REVISION_PREFIX}{form_id}#{revision:06d}'}
 
 
-def read_pin_form(table: Any, form_id: str) -> dict[str, Any]:
-    """The pin form's row (strongly consistent); 404 for no form, or one that is not a prototype's pin form."""
-    item = table.get_item(Key=form_key(form_id), ConsistentRead=True).get('Item')
-    if not item or item.get('form_type') != FORM_TYPE_PROTOTYPE_PIN:
+def read_pin_form(table: Any, form_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The pin form's row in ``workspace``'s forms partition (strongly consistent); 404 for no form, or one that is
+    not a prototype's pin form."""
+    item = consistent_item(table, form_key(form_id, workspace=workspace))
+    if item is None or item.get('form_type') != FORM_TYPE_PROTOTYPE_PIN:
         raise NotFoundError("This prototype has no feedback form: build a new version of it first")
     return item
 
 
-def _snapshot(form_id: str, revision: int, definition: Mapping[str, Any], v1: Mapping[str, Any] | None) -> dict:
+def _snapshot(form_id: str, revision: int, definition: Mapping[str, Any], v1: Mapping[str, Any] | None,
+              *, workspace: WorkspaceScope | None) -> dict:
     """The ``FORMREV#`` row of the revision a save replaces (a version 1 form's own fields with it, as stored)."""
-    return {**revision_key(form_id, revision), 'form_id': form_id, 'revision': revision,
+    return {**revision_key(form_id, revision, workspace=workspace), 'form_id': form_id, 'revision': revision,
             'schema_version': fv2.SCHEMA_VERSION, 'snapshot_at': now_iso(), **definition, **({'v1': dict(v1)} if v1 else {})}
 
 
@@ -225,17 +226,17 @@ def _checked(stored: Mapping[str, Any],
     return definition, current, retired, changed
 
 
-def check_questions(table: Any, form_id: str, proposed: Mapping[str, Any]) -> dict[str, Any]:
+def check_questions(table: Any, form_id: str, proposed: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The definition ``save_questions`` would write, every check of it made and nothing written (a 404, 400 or 409
     first): the Validate step checks the card before it writes the project's block."""
-    return _checked(read_pin_form(table, form_id), proposed)[0]
+    return _checked(read_pin_form(table, form_id, workspace=workspace), proposed)[0]
 
 
 def save_questions(table: Any, form_id: str, proposed: Mapping[str, Any], *, open_card: bool,
-                   actor_sub: str) -> dict[str, Any]:
+                   actor_sub: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Write ``proposed`` as the pin form's definition (a new revision when it changes it) and ``validation_open``;
     the row as written."""
-    stored = read_pin_form(table, form_id)
+    stored = read_pin_form(table, form_id, workspace=workspace)
     definition, current, retired, changed = _checked(stored, proposed)
     revision = fv2.revision_of(stored)
     sets: dict[str, Any] = {**definition, 'schema_version': fv2.SCHEMA_VERSION, 'revision': revision + int(changed),
@@ -254,8 +255,9 @@ def save_questions(table: Any, form_id: str, proposed: Mapping[str, Any], *, ope
         expression += ' REMOVE ' + ', '.join(f'#r{i}' for i in range(len(removes)))
     try:
         if changed or v1 is not None:
-            table.put_item(Item=_snapshot(form_id, revision, current, v1))
-        response = table.update_item(Key=form_key(form_id), UpdateExpression=expression, ConditionExpression=condition,
+            table.put_item(Item=_snapshot(form_id, revision, current, v1, workspace=workspace))
+        response = table.update_item(Key=form_key(form_id, workspace=workspace), UpdateExpression=expression,
+                                     ConditionExpression=condition,
                                      ExpressionAttributeNames=names, ExpressionAttributeValues=values,
                                      ReturnValues='ALL_NEW')
     except ClientError as error:
@@ -265,12 +267,12 @@ def save_questions(table: Any, form_id: str, proposed: Mapping[str, Any], *, ope
     return response.get('Attributes') or {}
 
 
-def close_card(table: Any, form_id: str, *, actor_sub: str) -> None:
+def close_card(table: Any, form_id: str, *, actor_sub: str, workspace: WorkspaceScope | None) -> None:
     """Stop offering the card on ``form_id`` (``validation_open`` false, a save counted; its questions and answers
     stay): the card moved to a newer prototype version, whose testers answer there. A form gone since is left alone."""
     try:
         table.update_item(
-            Key=form_key(form_id), ConditionExpression='attribute_exists(sk) AND #type = :pin',
+            Key=form_key(form_id, workspace=workspace), ConditionExpression='attribute_exists(sk) AND #type = :pin',
             UpdateExpression='SET #open = :closed, #updated_at = :now, #updated_by = :by, '
                              '#write_count = if_not_exists(#write_count, :zero) + :one',
             ExpressionAttributeNames={'#type': 'form_type', '#open': OPEN_FIELD, '#updated_at': 'updated_at',
@@ -352,9 +354,10 @@ def public_card(form: Mapping[str, Any]) -> dict[str, Any]:
 
 # ── The results: real testers' answers ───────────────────────────────────────────────────────────────────────
 
-def revisions_of(table: Any, form_id: str) -> dict[int, dict[str, Any]]:
-    """The form's earlier revisions' definitions by number (its ``FORMREV#`` snapshots)."""
-    rows = iter_query(table, {'KeyConditionExpression': Key('pk').eq(FORMS_PARTITION)
+def revisions_of(table: Any, form_id: str, *, workspace: WorkspaceScope | None) -> dict[int, dict[str, Any]]:
+    """The form's earlier revisions' definitions by number (its ``FORMREV#`` snapshots, in ``workspace``'s forms
+    partition)."""
+    rows = iter_query(table, {'KeyConditionExpression': Key('pk').eq(pin_forms_pk(workspace=workspace))
                               & Key('sk').begins_with(f'{fv2.REVISION_PREFIX}{form_id}#')})
     out: dict[int, dict[str, Any]] = {}
     for row in rows:
@@ -378,10 +381,12 @@ def _as_row(item: Mapping[str, Any]) -> ResultRow | None:
                      sentiment=item.get('sentiment_label') or None)
 
 
-def real_rows(feedback_table: Any, form_id: str, scope: CategoryScope) -> list[ResultRow]:
+def real_rows(feedback_table: Any, form_id: str, scope: CategoryScope, *, workspace: WorkspaceScope | None) -> list[ResultRow]:
     """The form's processed responses the reader may see (category and source access), newest first, at most
-    ``MAX_RESPONSES``: keys from ``gsi5-by-channel`` (``CHANNEL#form_{form_id}``), then the items themselves."""
-    index_rows = iter_partition(None, feedback_table, CHANNEL_INDEX_PARTITION, channel_partition(None, f'form_{form_id}'),
+    ``MAX_RESPONSES``: keys from ``gsi5-by-channel`` (``CHANNEL#form_{form_id}``, under ``WS#{ws}#`` for a
+    workspace's form: its own testers' answers), then the items themselves."""
+    index_rows = iter_partition(workspace, feedback_table, CHANNEL_INDEX_PARTITION,
+                                channel_partition(workspace, f'form_{form_id}'),
                                 IndexName=FEEDBACK_BY_CHANNEL_INDEX, ScanIndexForward=False, max_items=MAX_RESPONSES)
     keys = [{'pk': row['pk'], 'sk': row['sk']} for row in index_rows if admits_item(scope, row)]
     if not keys:

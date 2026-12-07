@@ -42,12 +42,14 @@ from botocore.exceptions import BotoCoreError, ClientError, ConnectTimeoutError,
 
 from shared import flow_expand, workflow_schema
 from shared.dynamo_values import plain
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.exceptions import ConflictError, ServiceUnavailableError, ValidationError
 from shared.logging import logger
 from shared.workflow_engineering import budget_of, flow_pushes
 
-#: The engineering agents' fixed scope (engineering/connectors/identity.py WORKSPACE), until agents move per workspace.
-ENGINEERING_WORKSPACE: Final = 'default'
+#: The engineering agents' scope (shared/engineering_scope.py, the one reader engineering/connectors/identity.py
+#: WORKSPACE reads too): ``default``, or the default workspace's id once ``ENGINEERING_WORKSPACE`` names it.
+ENGINEERING_WORKSPACE: Final = ENGINEERING_SCOPE
 #: The connections' rows in voc-agents (engineering/connectors/connections.py PARTITION and ROW_PREFIX).
 CONNECTIONS_PARTITION: Final = f'CONNECTIONS#{ENGINEERING_WORKSPACE}'
 CONNECTION_ROW_PREFIX: Final = 'CONNECTION#'

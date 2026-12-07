@@ -10,12 +10,10 @@ import { appVersion } from '../utils/connector-version';
 import { PROJECTS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { ApiStackContext } from './api-context';
 import { grantMarketplaceSubscription } from './api-marketplace';
-import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
+import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
-import {
-  PIN_FORM_LOOKUP_ATTRIBUTES, PIN_FORM_LOOKUP_PARTITION, PIN_FORM_LOOKUP_POLICY_ID, grantWorkspaceResolution,
-} from '../utils/workspace-resolution-grants';
+import { grantPinFormLookup, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
   WORKSPACE_PROTOTYPE_OBJECTS,
@@ -36,34 +34,6 @@ export interface ProjectsLambda {
 
 /** CDK's `grantWriteData` writes (its reads but the stream's: lib/utils/table-write-grants.ts TABLE_READS). */
 const TABLE_WRITES = ['dynamodb:BatchWriteItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'] as const;
-
-/**
- * A workspace prototype version's save claims its pin form's lookup row, which the public pin submit finds the form by
- * (shared/prototype_versions.py `version_from_html` through `hold_lookup`): a conditional PutItem of a new row and, when
- * it is already there (a replayed save), one consistent GetItem to check it names the same workspace. Nothing else of
- * the table and no delete (no projects route deletes one; a workspace's hard delete removes its rows by its own role).
- * Since 7.372.00 the put is held to the attributes the claim writes (`PIN_FORM_LOOKUP_ATTRIBUTES`): an overwrite IAM
- * allows carries routing fields only.
- * In a policy of its own (the owner's decision, 7.355.00's Open: one resource of the stack's headroom) because the
- * role's inline policy is at its size check: the audit-row guard then puts its Denies here too, not inline
- * (lib/stacks/api-stack-mcp.test.ts holds the inline size). The document generator's build has no grant yet
- * (CHANGELOG 7.360.00's Open).
- */
-function pinFormLookupPolicy(ctx: ApiStackContext): iam.ManagedPolicy {
-  const { workspacesTable } = ctx.props;
-  return new iam.ManagedPolicy(ctx.stack, PIN_FORM_LOOKUP_POLICY_ID, {
-    description: 'The projects API: a workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
-    statements: [
-      // Held to the attributes the claim writes (7.372.00), so a put IAM allows over an existing row carries only
-      // routing fields (lambda/shared/test/test_workspace_routing.py ties the list to the claim's item).
-      keyScopedWriteStatement(workspacesTable, ['PutItem'], [PIN_FORM_LOOKUP_PARTITION], [...PIN_FORM_LOOKUP_ATTRIBUTES]),
-      new iam.PolicyStatement({
-        actions: ['dynamodb:GetItem'], resources: [workspacesTable.tableArn],
-        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [PIN_FORM_LOOKUP_PARTITION] } },
-      }),
-    ],
-  });
-}
 
 export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
@@ -150,7 +120,7 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   const libraryWorkspaceEnv = grantWorkspaceResolution(ctx.props.workspacesTable, projectsRole);
   // Attached by the role (its ManagedPolicyArns Ref it), so both functions, which use the role, deploy after it: no
   // DependsOn needed, unlike the Claude policies, which attach themselves from the policy's side (attachToRole).
-  projectsRole.addManagedPolicy(pinFormLookupPolicy(ctx));
+  grantPinFormLookup(projectsRole, ctx.props.workspacesTable);
 
   // The tables the project workflows read or write — the Projects API and the
   // generation jobs it dispatches. The persona importer reads no feedback and

@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposal_pass_saved_in_its_workspace_is_recorded_as_that_revise
-digest: 3612ad4c33c57dc42c2ee3d56febc67535a7ef3d226a4218347647943d76d2b6
+digest: 69b0e98c0d7b33e04d323bf28cca64aae227096c5715a6d3fce34e6f0e9f5c1d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -58,15 +58,15 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py:284: in test_a_p
 E   AssertionError: {'success': False, 'error': 'That revision was not found in this project', 'code': 'revise_refused'}
 E   assert 400 == 200
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,789+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279881077130304'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","status_code":202,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,790+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","cpu_ms":26.2,"wall_ms":26.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000790,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"run:381","message":"Assist completed","timestamp":"2026-12-05 12:00:00,805+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279881077130304'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","job_type":"assist_revise_from_comments","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"answer:442","message":"Validation error: That revision was not found in this project","timestamp":"2026-12-05 12:00:00,824+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279881077130304'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"lambda_handler:6097","message":"Returning response","timestamp":"2026-12-05 12:00:00,824+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='279881077130304'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,824+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='279881077129968'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='279881077130640'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='279881077130976'>","cpu_ms":14.7,"wall_ms":14.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,714+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278120026768784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","status_code":202,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,715+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","cpu_ms":22.8,"wall_ms":22.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796558400715,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"run:381","message":"Assist completed","timestamp":"2026-12-06 12:00:00,729+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278120026768784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","job_type":"assist_revise_from_comments","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"answer:442","message":"Validation error: That revision was not found in this project","timestamp":"2026-12-06 12:00:00,746+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278120026768784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,747+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278120026768784'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","status_code":400,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,747+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278120026768448'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278120026769120'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278120026769456'>","cpu_ms":13.3,"wall_ms":14.0,"cpu_pct_of_allocation":658.2,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 INFO     test-voc-api:assist_jobs.py:381 Assist completed
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'projects.update_document' method
@@ -82,7 +82,7 @@ ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received f
 Traceback (most recent call last):
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
-  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1626, in api_update_document
+  File "<scratch>/voc-datalake/lambda/api/projects_handler.py", line 1627, in api_update_document
     return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace)
   File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
@@ -92,11 +92,11 @@ Traceback (most recent call last):
     raise _refused(REVISION_NOT_FOUND)
 shared.exceptions.ValidationError: That revision was not found in this project
 INFO     test-voc-api:api.py:442 Validation error: That revision was not found in this project
-INFO     test-voc-api:projects_handler.py:6097 Returning response
+INFO     test-voc-api:projects_handler.py:6104 Returning response
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_proposal_pass_saved_in_its_workspace_is_recorded_as_that_revise
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -113,7 +113,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
@@ -126,7 +126,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
@@ -139,7 +139,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -157,3 +157,4 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

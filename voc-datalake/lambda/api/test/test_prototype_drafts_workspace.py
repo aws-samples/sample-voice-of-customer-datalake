@@ -24,7 +24,7 @@ from test_prototype_routes_workspace import BUCKET, SCOPES, ProtoWorld, _doc, de
 from test_prototype_routes_workspace import world as proto_world
 
 import projects_handler
-from shared import assist_jobs, prototype_pins
+from shared import assist_jobs, document_versions, prototype_pins
 from shared import jobs as job_store
 from shared.converse import ConverseResult
 from shared.project_keys import project_pk
@@ -260,6 +260,40 @@ def test_a_members_apply_is_their_workspaces_next_version_with_their_pins_marked
     assert [reply.get('text') for reply in world.pin('A', PIN_NOT_DONE).get('replies', [])] == ['A needs data']
     assert {scope: (world.pin(scope, PIN_DONE), world.pin(scope, PIN_NOT_DONE)) for scope in others} == others
     assert unscoped_pins() == unscoped
+
+
+def test_a_replayed_apply_answers_the_same_version_and_writes_nothing_twice(world):
+    """3h-S7 follow-up (c): a second Apply of the same draft in A finds A's version under its allocation
+    (``apply:{draft}``) and answers it: no version 3, the Not done pin's reply written once."""
+    first = _call(world, 'apply', ED, P_A, WS_A, _doc('A'))
+    assert first[0] == 201, first[1]
+    new_id = _applied_version_two(world, first[1])
+    replies = world.pin('A', PIN_NOT_DONE).get('replies', [])
+    assert len(replies) == 1
+    status, answer = _call(world, 'apply', ED, P_A, WS_A, _doc('A'))
+    assert status == 200, answer  # an Apply already landed: answered, not created
+    assert answer.get('document', {}).get('document_id') == new_id
+    versions = [row for row in world.proto.world.table.scan()['Items']
+                if row['pk'] == f'WS#{WS_A}#PROJECT#{P_A}' and str(row['sk']).startswith('PROTOTYPE#')]
+    assert sorted(int(row.get('version', 0)) for row in versions) == [1, 2]
+    assert world.pin('A', PIN_NOT_DONE).get('replies', []) == replies
+
+
+def test_an_apply_already_landed_in_another_scope_under_the_same_allocation_is_not_this_scopes(world):
+    """3h-S7 follow-up (c): Apply's "already applied" read is its scope's. The deployment's project of A's project id
+    holding a version under the same allocation (``apply:job_d``, as a deployment Apply of a draft of the same id
+    would) is not A's: A's Apply still writes A's own version 2 (red with the allocation read in the deployment's
+    scope, which would answer the deployment's version)."""
+    world.proto.world.table.put_item(Item={'pk': f'PROJECT#{P_A}', 'sk': 'META', 'project_id': P_A, 'name': 'twin',
+                                           'status': 'active', 'document_count': 0})
+    document_versions.persist_versioned_document(
+        world.proto.world.table, P_A, 'prototype', 'Twin', f'apply:{DRAFT_ID}',
+        {'content': '', 'prototype_format': 'html', 'created_at': '2026-11-28T09:00:00+00:00'}, workspace=None)
+    status, answer = _call(world, 'apply', ED, P_A, WS_A, _doc('A'))
+    assert status == 201, answer
+    # A's own version 2, in A's partition (the ids are equal by construction: an id hashes the project, the type and
+    # the allocation, so only the partition tells the two apart).
+    _applied_version_two(world, answer)
 
 
 #: Ed's MCP token, acting for A's editor: an autonomous caller, whose Apply first reads the document's type.

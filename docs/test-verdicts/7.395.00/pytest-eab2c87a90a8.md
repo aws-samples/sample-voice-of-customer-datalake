@@ -1,0 +1,109 @@
+---
+item: 7.395.00
+test: voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_an_agents_session_is_handed_the_scope
+digest: 5b0c598ecf9124cdb1118da03e6129a17aee580b444267af1ac142e5f51688c4
+verdict: ACCEPT
+evaluator: voc-eval3/1
+author: voc-mp-l/author
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering agents per workspace, 3g3-c Option A, part 1: the scope switch.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_an_agents_session_is_handed_the_scope
+```
+
+## Break
+
+the agent's session is never handed the scope (`AgentSpec.environment`'s branch never taken). In my scratch tree at train 16's frozen sha (43aa2230c, voc-mp-work's HEAD); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/lambda/engineering/runtime/interface.py b/voc-datalake/lambda/engineering/runtime/interface.py
+index b2ea06f2d..c3f559c0f 100644
+--- a/voc-datalake/lambda/engineering/runtime/interface.py
++++ b/voc-datalake/lambda/engineering/runtime/interface.py
+@@ -130,7 +130,7 @@ class AgentSpec:
+             env['VOC_BOARD_URL'] = self.board_url
+         if self.broker_url:
+             env['VOC_BROKER_URL'] = self.broker_url
+-        if WORKSPACE != DEFAULT_ENGINEERING_SCOPE:
++        if False:  # voc-eval3 break
+             # The scope the runtime keys this run under (docs/multi-workspace.md 3g3-c): the harness's own
+             # connectors/identity.py reads it, so the agent's keys are the run's. Unset for ``default``, as before.
+             env[WORKSPACE_ENV] = WORKSPACE
+```
+
+## Red
+
+The test file run on this break; its section, red at its own assertion:
+
+```
+_________ test_with_the_variable_an_agents_session_is_handed_the_scope _________
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py:185: in test_with_the_variable_an_agents_session_is_handed_the_scope
+    assert _session_env()[engineering_scope.ENGINEERING_WORKSPACE_ENV] == WORKSPACE_ID
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'ENGINEERING_WORKSPACE'
+
+FAILED voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_the_variable_an_agents_session_is_handed_the_scope
+======================== 1 failed, 171 passed in 31.80s ========================
+```
+
+## Green
+
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
+
+============================== 1 passed in 0.47s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
+
+============================== 1 passed in 0.47s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
+
+============================== 1 passed in 0.48s ===============================
+```
+
+## Reasons
+
+Set, the runtime hands every agent's session the scope, so the harness's own identity reads the run's. Red on this break at its own assertion. Real path: the modules as they import the one read (shared/engineering_scope.py), reloaded with the variable set or unset; nothing of the rule under test mocked. Not a tautology: the expected names are the test's literals (`default`'s, and a made-up workspace id's), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind a setting no deployment sets yet (`ENGINEERING_WORKSPACE`, `-c engineeringWorkspace`): pre-judged on c23d2ef3c with 12 breaks (voc-eval3's 16:35 line in voc-lead.md) and run again here.

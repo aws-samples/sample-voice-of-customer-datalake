@@ -101,11 +101,11 @@ summarises main's releases; they are not repeated as releases of their own.
 - `prototype-walkthrough.ts`'s step fields are their own `JsonSchemaProperties` record: typed inline, the key
   `anchor` resolved to the deprecated `String.prototype.anchor`, which typescript-eslint 8.74's `no-deprecated`
   reports. The same schema, no behaviour change.
-- CodeQL's `py/import-of-mutable-attribute` on `shared.mcp_delegate.call_domain` (from 7.392.00's dry-run check) is
-  accepted with its reason in `scripts/codeql-summary.mjs`: the one rebinding is `migrate_default.py`'s check, which
-  rebinds the importers' name too and restores both. (Dropping that second rebinding instead changes the check and
-  its test, which hold accepted roadmap verdicts: its own slice.)
 - The roadmap item 7.406.00 is `no-behaviour` by a reviewed decision, with a reviewed `no-behaviour` exemption.
+- Train 16 (7.393.00-7.405.00, origin/voc-multiplayer b63e24830) is merged in after main, so this release sits on
+  both; their conflicts were the version, the CHANGELOG's and the roadmap registry's new entries (train 16's items,
+  then 7.406.00), the CDK baseline's template hashes (regenerated) and `scripts/codeql-summary.mjs`, which keeps
+  train 16's own entries for the `py/import-of-mutable-attribute` alerts on `shared.mcp_delegate.call_domain`.
 
 **What it is not:** no behaviour change (dependency, CI, typing and tooling only); main's invitation email and its
 Library review fixes are not in it; no new route, grant, table or resource.
@@ -118,6 +118,610 @@ workspace boundary changes. Trust (T1-T6): no grant or model input changes; the 
 known advisories (the critical `cross-spawn` one), and the one low advisory left is the copy `aws-cdk-lib` bundles,
 as on main. Scale (S1-S7): no route, key or read changes. One suite (O1-O4): untouched. The bet it moves: this branch
 stays mergeable with main, so its carry to main stays one step.
+
+## [7.405.00] - 2026-12-06
+
+3h-M1 item 6, part 1: six scheduled jobs record their runs, so the migration can see one already under way when its
+freeze lands. M3's skips make a job leave the deployment's branch while the freeze is set, and M1 counts a schedule
+that skips as quiet; a run that read "not frozen" just before the freeze was set wrote no row saying so. Now the memory
+scanner and memory retention, the brief dispatch, the agents' heartbeat and the cost and adoption rollups each write a
+running row before they read the freeze and end it after. M1 still refuses on `scheduled_job_runs` (declared) until
+the retention window and the Radar scan record too and M1 reads the rows (the next slices).
+
+### Added
+
+- **`lambda/shared/scheduled_runs.py`:** `deployment_run` (a context manager: the row put, the run, the row put again
+  as ended, whatever happened), `recorded_run` (one Lambda invocation's: its request id, and its deadline as
+  `ends_by`), and `live_runs` (each job's rows not ended and not past `ends_by`, from a strongly consistent Query in
+  bounded pages, for M1's reader). The row: voc-aggregates `MIGRATION#job_runs` / `{job}#{request id}#{random}`,
+  beside the migration's lock and its runs' record (an asynchronous retry reuses a request id: the random part keeps
+  two overlapping invocations two rows), with `job`, `started_at`, `ends_by`, then `ended_at`, and a `ttl` (an hour
+  after the end; a day after `ends_by` for a row a dead run left live, which stops counting at `ends_by`). Not
+  voc-workspaces: its TTL is for invites and the notice guard only (the owner's rule), and the jobs keep to reading
+  its freeze row. A failed first put fails the run (never one unseen), as does a job with no `AGGREGATES_TABLE`; a
+  failed end is logged and the run's outcome stands. `RECORDED_JOBS` names each job with its schedule: the six that
+  record now, and the retention window and the Radar scan, listed ahead of their slice.
+- **`lib/utils/scheduled-run-grant.ts` `grantScheduledRunRecord`:** one PutItem on that partition of voc-aggregates,
+  held to a run row's fields and no returned value; it adds no read and no delete (the rows expire).
+
+### Changed
+
+- The six jobs' entry points (`briefing/handler.py`, `memory/scanner/handler.py`, `memory/retention/handler.py`,
+  `agents/heartbeat/handler.py`, `jobs/cost_rollup/handler.py`, `jobs/adoption_rollup/handler.py`) wrap their
+  scheduled run in `recorded_run`, the freeze read inside it (a rollup's manual backfill records too: it is the
+  deployment's branch as well); the scanner's direct enqueue and the brief's builds from the queue record nothing.
+- Their six roles hold the grant; the memory scanner and memory retention are told `AGGREGATES_TABLE` (for the run
+  row only), and lib/stacks/memory-agents-dynamodb-grants.json names their put, and the heartbeat's.
+- `scripts/workspaces/migration_families.py` places the run rows as kept rows of the deployment's in voc-aggregates
+  (`migration_job_runs`, no person's data), so M1 never refuses them as unplaced.
+- docs/multi-workspace.md's quiescence paragraph says how a run is recorded and what is left.
+
+### Tests
+
+- New: `lambda/shared/test/test_scheduled_runs.py` (the row's life, its end on an error, a failed put and end, the live
+  count, the grant's fields and partition in step with the Python, each job a schedule M1 names, M1's placement);
+  `lambda/briefing/test/test_dispatch_recorded.py` (the row written before the freeze is read);
+  `lambda/agents/heartbeat/test/test_heartbeat_recorded.py`, `lambda/memory/test/test_workers_recorded.py`,
+  `lambda/jobs/test/test_rollups_recorded.py` (each job: its row live during its run and ended after, on an error
+  too, and no table, no run); `lib/stacks/scheduled-run-records.test.ts` (each of the six roles' one put of the runs'
+  partition, on voc-aggregates, and no write of voc-workspaces; the grant's partition in step with the Python's). Each
+  was red before the change. `lambda/shared/test/scheduled_run_support.py` holds their moto table and context.
+- Changed, each because the job now records: the freeze-row statements `memory-agents-stack.test.ts` pins for the
+  scanner, retention and the heartbeat (now with the run row's put), and the roles' voc-aggregates statements in
+  `cost-rollup-worker.test.ts` and `adoption-rollup-worker.test.ts`; `processing-stack-retention.test.ts`'s count of
+  no-returned-value conditions leaves the run rows' out; the heartbeat's entry-point test
+  (`test_heartbeat_handler_mutation.py`) stands the recorder in.
+
+### Tenet check
+
+- **Advances tenet 1** (data first: nothing is lost): the migration can wait for a run that is still writing the
+  deployment's rows before it moves them. **D4** (full audit and lineage): each scheduled run of the deployment's
+  branch leaves a record of when it ran. **D8** holds: the rows are the deployment's operational rows, never a
+  workspace's; each job's role can write only them, and none writes the control plane. **What it is not:** M1 does
+  not read them yet, so it still refuses on `scheduled_job_runs`; no job's behaviour changes but the two puts.
+
+## [7.404.00] - 2026-12-06
+
+3h-M1 item 5, `scheduled_ingestor_runs`: a deployment-wide scheduled ingestor run records itself, so the migration's
+dry run sees one under way. The ingestors' runs write one more row; no route, UI or manual run changes.
+
+### Changed
+
+- **A deployment-wide scheduled ingestor run records itself first** (plugins/_shared/base_ingestor.py
+  `_record_scheduled_run`). Before it fetches, it puts `SCHEDULED_RUN#{plugin}` / `{started_at}#{run id}` in
+  voc-aggregates (`running`, `started_at`, a day's `ttl`, put only if new). At its end it moves that row to
+  `completed` or `error` (the exception type only), through the same update a manual run's `SOURCE_RUN#` row takes
+  (`_run_row_key`).
+  - **A run that cannot record itself is skipped** (`run_not_recorded`): fail-closed, so the migration never misses a
+    run under way, and the next tick runs it. It is said where a scheduled run's other failures are: the
+    `IngestorRunNotRecorded` metric and a `plugin.skipped` audit event (`reason` `run_not_recorded`).
+  - **Written down:** an alarm on `IngestorRunNotRecorded` (site/lib's ingestor alarms) is a follow-up. A marker put
+    that keeps failing stops a plugin's deployment-wide scheduled ingestion until it succeeds again (the watermark
+    keeps every item for the next run).
+  - **Not a `SOURCE_RUN#` row.** That one is a manual run's: `run_status`'s latest run (the Scrapers page) and
+    `run_source`'s already-running check read it, and shared/connector_last_import.py relies on a scheduled import
+    writing none.
+  - A manual run (with an `execution_id`) and a workspace's scheduled run write no marker: the migration reads the
+    deployment's runs only.
+  - An app-review part that hands its apps to the next part ends its own marker as `handed_off`
+    (plugins/_shared/app_reviews_utils.py); the next part records its own. A manual run's one row carries on as before.
+  - **IAM:** none. The ingestor roles' voc-aggregates `PutItem` and `UpdateItem` have no key condition, and the row is
+    never deleted (its `ttl` removes it).
+- **M1 reads them** (scripts/workspaces/migration_quiet.py `scheduled_runs_running`, the work kind `scheduled_runs`,
+  precondition 6). It counts the deployment's `running` `SCHEDULED_RUN#` rows started within `SCHEDULED_RUN_STALE_AFTER`
+  (30 minutes, twice Lambda's cap), so a run its timeout killed ages out instead of refusing for good. A counting Scan,
+  bounded by `--max-pages`, as the other runs' reading.
+  - `scheduled_ingestor_runs` leaves M1's `DECLARED`. `scheduled_job_runs` (the retention window, Radar, the other
+    jobs) stays declared until each has a reader.
+- `SCHEDULED_RUN#` is a ttl form (scripts/workspaces/migration_families.py `scheduled_runs`), never copied.
+
+### Tests
+
+- `plugins/_shared/test/test_base_ingestor_scheduled_run.py` (new, 9 cases, each red before the code):
+  - the marker put before the fetch, only if new, with its ttl;
+  - moved to `completed`, or to `error` with the type only;
+  - a run that cannot record itself skipped and metered, nothing fetched;
+  - no marker for a manual run, a workspace's run, or a run its open breaker skips;
+  - the names held to M1's.
+- `lambda/shared/test/test_migration_scheduled_runs.py` (new, 9 cases): a run under way counted; an ended one not; a
+  stale one not (the window's edge counted); a workspace's row and a manual run's row not; the cap; the verdict.
+- `plugins/_shared/test/test_app_reviews_parts.py`: a scheduled part whose hand-off fails ends its own marker as
+  `error`.
+- `plugins/github_issues/test/github_ingestor_fixtures.py`: its table double also takes a scheduled run's own row (a
+  conditional put, its updates). With `AGGREGATES_TABLE` set, as the whole-suite run sets it, a deployment-wide run
+  there records itself, and the double refused the put's condition.
+- `test_migrate_default_script.py`: the declared-blocker test's rule names the ingestion ticks' reader, and the
+  wiring test holds `scheduled_runs: 1`. `test_app_reviews_parts.py`: a scheduled part's run leaves no `SOURCE_RUN#`
+  row, and its two parts' markers read `handed_off` then `completed`.
+
+### Tenet check
+
+- **Tenet 6, say what you know:** advanced. M1 refused on a declared gap; it now reads the deployment's scheduled
+  ingestor runs.
+- **Tenet 7:** per deployment-wide scheduled run (its schedule's rate), the writes a manual run makes to its own row:
+  a conditional put, the `running` update, one `items_found` update per 100 items, the end. And one bounded Scan in
+  the operator's dry run. No hot key: one partition per plugin, rows with a day's `ttl`.
+- **D1:** nothing deleted. **D5:** the row holds a plugin name, times, counts and the run's warnings (a web_reviews
+  run's target names and addresses), as a manual run's row does: no person's data.
+- **What it is not:** no route, UI, IAM or manual-run change. A workspace's scheduled runs write nothing new. A
+  continuation queued in Lambda's async queue is not seen; M3's freeze settles that queue. github_issues writes its
+  staged repository watermarks and revokes its tokens just after its marker reads `completed`, a sub-second window
+  M3's freeze settles too.
+
+## [7.403.00] - 2026-12-06
+
+Tests and registrations only: an evaluator's asks on 7.397.00 (a prototype built in its workspace) and 7.398.00 (the
+Validate step's testers' card in its workspace). Each scope case is red with the scope it pins read as the
+deployment's. No production file changes; the baseline's template hashes move with the version bump alone.
+
+### Tests
+
+- api/test/test_prototype_build_workspace.py: the build route's refusal of a source only the deployment's project of
+  A's id holds is one named test per source, on one shared check (the registry holds one case of a function per item,
+  and a test per source reports each source a break reaches): the PRD (its registered parametrized case swapped for
+  its named test), the PR/FAQ, a research report, a base prototype and a visual. B's base, another project's id that
+  no scope holds under A's project id, is kept but not registered as a scope case. The visual case names a visual the
+  deployment's project holds, where it named one nobody holds (and so passed with the deployment's project read too).
+- jobs/document_generator/test/test_prototype_build_workspace.py:
+  - a build that names no PRD takes A's newest, never the deployment's newer one of its own id;
+  - a revision with no feedback keeps its base's walkthrough steps, A's object's, never the deployment's object's
+    under the same ids.
+- api/test/test_validation_routes_workspace.py:
+  - the view's results are summed over A's form's own earlier revisions, never the deployment's partition's
+    snapshots under the same form id;
+  - whether the card is drawn in the prototype is read off A's version's own object, in both directions.
+- Registry: 7.397.00 gains four route cases (the PR/FAQ, research, base and visual) and the two generator cases; 7.398.00 gains the moved card's case and
+  the two new card cases.
+
+## [7.402.00] - 2026-12-06
+
+Tests only: 7.397.00's deferred quality gap (a workspace build's visual brief and product context had no case of
+their own against deployment twins). No production file changes; the baseline's four template hashes move with the
+version bump alone.
+
+### Tests
+
+- jobs/document_generator/test/test_prototype_build_workspace.py:
+  - a selected visual under the same doc id in A's project and in the deployment's project of A's id: the brief is
+    A's description, never the deployment's (the fixture keeps A's text under the real `ws/{ws}/` key; the reader
+    takes each row's own key). Red with
+    `build_visual_brief_block` reading the deployment's project, and with the generator passing the deployment's
+    scope. A guard for later: a workspace's image upload is refused today, so no live flow writes A's row.
+  - `use_product_context` with a one-liner in each: the section is A's, never the deployment's. Red with the build's
+    product context read in the deployment's scope.
+  - Neither was held before by more than the required `workspace` keyword and the literal-None ratchet.
+
+## [7.401.00] - 2026-12-06
+
+Two follow-ups to 3h-S7, from train 7's review. No production behaviour change: no draft is applied in a workspace
+with the seam's `RESOLVE` off, and the export's manifest changes only for a run resumed past its entities from a
+checkpoint that cannot say whether it wrote the pins.
+
+### Fixed
+
+- **An export resumed past its entities no longer reads as having found no pins** (`jobs/workspace_export`). An
+  export started before 7.353.00 and already past the entities when it resumed never writes `prototype_pins`, and its
+  manifest gave their usual note with a count of 0, as if the workspace had none. Now `RunState.pins_exported` is
+  carried on every hand-over. For a checkpoint without the flag it is derived: true at any entity (the pins are the
+  last); true past the entities when the carried counts name `prototype_pins` (7.353.00 to 7.400.00 wrote
+  them flagless); false otherwise. Then the manifest's `prototype_pins` note is `PINS_NOT_RUN` and `not_exported`
+  lists it. That note is true either way, since such a run either passed the pins or found none, and it cannot tell
+  which. This is the projects' pattern (7.39.00), with one signal and no extra `exported` key.
+
+### Tests
+
+- jobs/workspace_export/test/test_handler.py:
+  - a checkpoint past the entities says the pins are not in it;
+  - one still at an entity before them writes them and says so;
+  - a checkpoint of a release that wrote the pins flagless (its counts naming them) keeps their usual note. This was
+    the review's case; red without the counts evidence.
+  - the flag survives a hand-over.
+  - The first three are red on 7.400.00.
+- api/test/test_prototype_drafts_workspace.py:
+  - a replayed Apply in A answers the same version and writes nothing twice: no version 3, the reply once;
+  - the deployment's project of A's id holding a version under the same allocation (`apply:job_d`) is not A's: A's
+    Apply still writes A's own version 2. Red with Apply's allocation read in the deployment's scope.
+  - The replay case holds through either of Apply's two replay guards: the read first, and the conflict's re-read.
+
+## [7.400.00] - 2026-12-06
+
+A wording fix to tenet 6's row (3h-S7 follow-up (e), from train 7's review). No behaviour change.
+
+### Changed
+
+- **TENETS.md tenet 6** said the document generator's role reads and puts prototypes "under the same two patterns".
+  Its `s3:ListBucket` is on the raw bucket itself, with no `s3:prefix` condition, so it may list every key name in the
+  bucket: names, never objects. The row now says so, and why it stays that way: a prefix condition would need a
+  statement of its own, and the role's inline policy is near its quota (api-stack-mcp.test.ts). Two comments in
+  `lib/stacks/api-job-lambdas.ts` say the same: the one beside the grant, which called it "not a bucket-wide grant",
+  and the product sources' one, which said the role has no ListBucket and that a missing key answers 403 (it answers
+  404).
+
+## [7.399.00] - 2026-12-06
+
+Two follow-ups to 3h-S7's version store (7.352.00), from train 7's review. No production behaviour change: with the
+seam's `RESOLVE` off no version is saved in a workspace.
+
+### Fixed
+
+- **A version save whose pin form's lookup row cannot be claimed** (`hold_lookup`'s `Unroutable`: a row naming another
+  workspace, which a scoped id rules out, or one gone between the claim and its re-read) is now a 409 ("This
+  version's feedback form could not be saved; try again"), never a 500. Nothing is written: no form, object or
+  version, and the other row is left as it was (`shared/prototype_versions.py` `version_from_html`).
+
+### Tests
+
+- test_document_builder_workspace.py:
+  - the taken form id is a 409 and writes nothing. Red with `Unroutable` left unmapped.
+  - a workspace version's object metadata, through the version's own put, names the workspace's own form's submit
+    URL. Red with the put's metadata built for the deployment. This is voc-eval3's train-7 gap: the metadata test
+    reached only the helper.
+- jobs/document_generator/test/test_prototype_build_workspace.py: 7.397.00's metadata case used an API base the pin
+  submit URL rejects, so it compared `None` with `None` whatever the code did. It now uses a valid base and asserts the
+  URL is there. It is red with the metadata's scope dropped.
+
+## [7.398.00] - 2026-12-06
+
+The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and
+with it the projects API has no route left in `NOT_YET`: every project route acts in the request's workspace. No
+production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), every card
+is the deployment's exactly as before.
+
+### Changed
+
+- **The card** (`PUT /projects/{id}/validation/form`, out of `NOT_YET` into `VALIDATION_ROUTES`) is saved on the
+  version's own pin form: `form_id_of` of the version's row, which in a workspace is its `scoped_pin_form_id`, never
+  `pin_form_id(prototype_id)`. A workspace row naming no form of its own (no workspace save writes one) is the 404
+  of no feedback form, never read with the deployment's formula, whose lookup would route testers to the deployment.
+  Its questions, its open flag and its earlier revisions are in the scope's forms
+  partition. The view reads the card there, with the scope's own testers' answers (the channel index's
+  `WS#{ws}#CHANNEL#form_…`). `_form`'s refusal of a workspace block naming a card is gone.
+- **`shared/prototype_validation.py`**: `form_key`, `revision_key`, `read_pin_form`, `check_questions`,
+  `save_questions`, `close_card`, `revisions_of` and `real_rows` take a required `workspace`. The deployment's callers
+  name `workspace=None` and are unchanged.
+- **`NOT_YET` is empty**, with its unused `_family` helper removed (and `prototype_validation.FORMS_PARTITION`, which
+  nothing read any more). `project_keys.PROTOTYPE_BUILDER_STORE` goes too: nothing refuses a workspace under the
+  Prototype builder's name since this release. M1's `not_yet_empty` check (`scripts/workspaces/migrate_default.py`)
+  now finds the map empty, and its two tests that read it say so. The refusal by name (`not_per_workspace_yet`)
+  stays for any route a later change leaves out of `THREADED_ROUTES`. Its test now puts a real route back for the
+  case.
+- **IAM unchanged:** the projects role already reads and writes the scope's forms partition in voc-aggregates (3h-S7's
+  store) and reads the feedback channel index.
+
+### Tests
+
+- test_validation_routes_workspace.py:
+  - the card joins `ROUTES`, so the outsider, other-member and viewer cases cover it;
+  - A's card is saved on A's version's own form in A's partition, the block names it, and the deployment's form of the
+    same document is left as it was;
+  - the view reads it back, its real answers asked in A's scope;
+  - a card in A with no prototype in A is the 400 of no prototype and writes nothing;
+  - the first save's revision snapshot is in A's partition;
+  - a card moved to A's newer version closes the form it leaves in A, the deployment's untouched;
+  - a workspace version naming no form of its own is refused, never saved on a formula's form copied into A.
+- test_prototype_validation.py: a workspace's real answers are its own channel partition's, never the deployment's.
+  Each new case is red when its read or check is put back.
+  - The cases that pinned the card's refusal are gone. Every new case is red on 7.397.00.
+- test_project_routes_workspace.py: `NOT_YET` names no slice. The flip's "no route waiting" test passes, its strict
+  xfail lifted.
+
+## [7.397.00] - 2026-12-06
+
+A prototype is built in its workspace (3h-S7's build, docs/multi-workspace.md's project plan). No production behaviour
+change: with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), every build is the deployment's
+exactly as before. 3h-S7 has one route left in `NOT_YET`, the Validate step's testers' card (`PUT …/validation/form`),
+which writes the prototype's pin form.
+
+### Changed
+
+- **The build route** (`POST /projects/{id}/build-prototype`, out of `NOT_YET` into `BUILD_ROUTES`) takes the
+  request's scope. Every source id it is sent (`source_prd_id`, `source_prfaq_id`, `base_prototype_id`, the research
+  and the visuals) is checked in the request's own project (`_validated_source_id` and its list forms take a required
+  `workspace`). An id of the deployment's project of the same id, or of another workspace's, is the 404 of an id of
+  no document in this project, before any job row. The job row is in the workspace's jobs partition and its event
+  names the workspace.
+- **The build job** (`jobs/document_generator/handler.py` `_generate_prototype`; `build_prototype` joins
+  `PER_WORKSPACE_WORKS`) runs in its job's scope. It reads the PRD, PR/FAQ, research, visuals
+  (`api/product_context.py` `build_visual_brief_block`) and the base a revision names there, with the project's name,
+  the grounding, the design system and the logo (7.371.00). It writes the version and its listing there, and its
+  object under `ws/{ws}/prototypes/` (the shared `put_prototype_html`, with the workspace's pin submit metadata).
+- **Its pin form** is the workspace's own id (`scoped_pin_form_id`), in the workspace's forms partition, named on the
+  version's row (`PIN_FORM_FIELD`). Its public lookup row in voc-workspaces is claimed first, naming the workspace
+  (`hold_lookup`, as a version's save does), so testers' pins route there. A workspace build without voc-workspaces
+  configured, or whose claim fails, is built without the widget (counted, as a failed form write always was). Its row
+  still names its own form id (a pure id), so a later form write lands at it.
+- **IAM, with no new resource:** the stack's one `PinFormLookupPolicy` (7.360.00) is built once per stack
+  (`lib/utils/workspace-resolution-grants.ts` `grantPinFormLookup`) and attached to the document generator's role as
+  well as the projects role. The generator also gets the workspaces table key's write actions and `WORKSPACES_TABLE`.
+  Nothing is added to its inline policy. Tenet 6's row names it.
+
+### Tests
+
+- api/test/test_prototype_build_workspace.py (new, the family's suite):
+  - a caller outside A gets the one 404 and nothing is touched;
+  - B's member gets the missing project's 404;
+  - a source only another scope holds (the deployment's PRD, PR/FAQ, research or prototype of A's project id, B's
+    prototype, an unknown visual) is refused before any job row. Red with the deployment's project read for the
+    check, at the shared read and at the research call site.
+  - A's build starts in A, its event naming A.
+- jobs/document_generator/test/test_prototype_build_workspace.py (new):
+  - A's build reads A's PRD and name, never the deployment's, and its version and object are A's;
+  - its pin form is A's own id in A's partition, named on the row and in the stored page, and its lookup row names A.
+    Red with the claim removed.
+  - the aimed PRD, the research and a revision's base (its HTML under A's prefix) are A's, never the deployment's of
+    the same ids. Red with each by-id read put back to the deployment's.
+  - a claim refused (a lookup row naming another workspace) or no voc-workspaces gives no widget and no form, and
+    the row still names A's own form id;
+  - the object's metadata names A's own form's submit URL;
+  - a replay writes nothing twice, and a delivery stopped before the row re-claims its one lookup row (no
+    `PrototypePinFormFailed` counted) and keeps the widget.
+  - a base only the deployment's project of A's id holds fails the build before the model. Red with the base's row
+    read in the deployment's project.
+  - The suite is red on 7.372.00's generator.
+- **Not yet pinned by a case of its own (a follow-up):** a workspace build's visual brief and product context against
+  deployment twins of the same ids. They need a ready-image fixture. Today the required `workspace` keyword and the
+  literal-None ratchet hold them.
+- api-stack-lambda-iam.test.ts: one PinFormLookupPolicy, the document generator's too; nothing of voc-workspaces in
+  its inline policy; `WORKSPACES_TABLE` in its environment.
+- The deployment's callers name `workspace=None`, so the generator's suites are unchanged in what they assert.
+  test_product_extract_dispatch.py counts the build among the per-workspace works.
+- The literal-None ratchet goes down: the generator 8 to 1; `projects_handler.py` and `api/product_context.py` none.
+
+## [7.396.00] - 2026-12-06
+
+3g3-c Option A, part 2 (E1): M2's `engineering` step copies the engineering agents' rows into default. It is an
+operator's step, and M1 still refuses a deployment that holds those rows, so no deployment can run it yet. It changes
+nothing the app does.
+
+### Added
+
+- **`migrate_copy.py engineering`** walks voc-engineering's `WS#default#…` rows: runs and their tasks, messages,
+  reports and run lists, spend and budgets, learning, knowledge packs, skills and scorecards, and the agents' memory.
+  Each row is copied to `WS#{d}#…` under default's id. The prefix replaces the old scope (`WS#default#RUN#r` to
+  `WS#{d}#RUN#r`) rather than being added in front of it. Like every copy step it is paged, checkpointed, digested and
+  run under the migration lock. A key without the old scope is refused as `scope_missing` (`migration_copy.py`
+  `SOURCE_SCOPES`), so no key is ever prefixed twice. A deployment without the table (no
+  `-c engineeringAgents=true`) answers `table_not_deployed`. It walks nothing and writes no checkpoint, so if a later
+  deploy adds the table, a rerun copies it.
+- **References to the old scope are rewritten in the copy** (`engineering_item`), through maps, lists and sets. A
+  reference here means a value that begins with `WS#default#` or `ws/default/`. Readers keep only the references under
+  their own scope, so after the cut-over a copy that still named `default` would lose them or walk the wrong scope.
+  These are:
+  - a person's memory's `REF#{partition}` rows and their sort key (the erasure walks them);
+  - a task's `result_keys` and `spec.seed_key`;
+  - a checkpoint's `restore_key`;
+  - a bus message's `ws` and object keys (a `MSG#` row's `message`, an `INBOX#` row's `refs`), written back in the
+    bus's own compact form.
+- **Text that doesn't begin with the scope is never rewritten.** A goal, a title, a summary or a memory that quotes
+  `ws/default/` mid-text, such as a repository's own `src/ws/default/…`, keeps its text. A plain value that does
+  begin with it is taken for a reference.
+- **The copies name default's id (`ws_` and 26 characters).** The engineering bus and its key layout accept that form
+  once the scope switch is in (7.395.00, `bus/schema.py` `WS`).
+- **A message's `EVT#` marker keeps the source body's digest.** An event from before the cut-over names `default`
+  and is appended under `WS#default#`, beside its own marker. The copy's marker is compared only in one case: a
+  change-derived event id (`bus/publish.py` `change_event_id`: the board's, the coach's) whose publish is retried
+  across the cut-over. That retry is told `reused` and dropped, and its rows have already been copied. M3's
+  quiescence, with no run in flight at the cut-over, closes that window.
+- `migrated_from` keeps the source's keys as they are. M2 deletes nothing.
+
+### Changed
+
+- **M1's family placement (`migration_families.py`):**
+  - voc-engineering's `WS#default#…` rows are now their own `engineering` family. It stays a blocker until two things
+    land: default's delete covers voc-engineering (the families-both-ways rule, the 3g3-c sweeps slice), and an
+    erasure by email reaches the copies (E4).
+  - The memory erasure's `AUDIT#` rows (its tombstones and delete records) are the deployment's audit, kept as every
+    table's are.
+  - The voc-engineering forms `CONNECTIONS#default…` and `SETTINGS#engineering` are gone: those rows live in voc-agents,
+    where they stay the `engineering_agents` blocker.
+
+### Not in it, next
+
+- **E2:** voc-eng-workspace's `ws/default/…` objects. Their manifests and seed records name keys too.
+- **E3:** voc-agents' engineering forms (`ISSUE_RUN#`, `ISSUE_TRIAGE#`, `CONNECTIONS#`) and the agents' runs.
+- **E4:** with `-c engineeringWorkspace`, the erasure walks both scopes. This was decided (D5) as recommended:
+  M2 deletes nothing, and the old keys go with M3's cleanup.
+- **Nobody passes the flag before E4 lands.**
+- The raw bucket's `engineering/cache` is a rebuildable checkout cache with a 30-day expiry, so it is left behind. It
+  holds committers' names and addresses, so M3's cleanup should not wait on that expiry.
+
+### Tests
+
+- test_migrate_copy_engineering.py, new (19 cases) against moto:
+  - the dry run;
+  - the keys in the scope's place;
+  - every reference rewritten, the bus JSON in its own form;
+  - free text kept;
+  - the `EVT#` marker kept;
+  - the audit and another workspace's rows left alone;
+  - a redone walk;
+  - `table_not_deployed` with no checkpoint, both ways, while a required table missing is still an error;
+  - `scope_missing`;
+  - only a leading scope rewritten, through every container;
+  - the bus JSON's six shapes, one rewritten from unsorted, non-ASCII input into the bus's own form.
+- test_migrate_default_script.py: the voc-engineering forms' families and M1's message name `engineering`, with the
+  two `AUDIT#` forms kept.
+
+## [7.395.00] - 2026-12-06
+
+The engineering agents per workspace, 3g3-c Option A, part 1: the scope switch. At the cut-over the engineering
+agents become the default workspace's (the maintainers' decision, docs/multi-workspace.md "3g3-c"), so their fixed
+scope, `default`, can now be default's workspace id. No behaviour change: without the new setting, every key, object
+name, session value and IAM statement is byte for byte as before.
+
+### Added
+
+- **One reader of the engineering scope** (`lambda/shared/engineering_scope.py` `engineering_workspace()`, read once
+  at its import as `ENGINEERING_SCOPE`):
+  - `ENGINEERING_WORKSPACE` absent or empty is `default`;
+  - otherwise it must be exactly a workspace id (`ws_` and 26 characters), and anything else fails at start.
+  - `engineering/connectors/identity.py` `WORKSPACE` takes that one value, and so do the shared modules that ship
+    without `engineering/`: `agents_store.py`'s issue claims, `engineering_agent_runs.py`, the knowledge and run
+    routes, and the retention lineage and memory erasure.
+  - The four agent images copy the reader with `identity.py`.
+- **Every place that spelled the scope literally builds it from that constant:**
+  - the run manifests' and transcripts' index keys;
+  - the gate record, shard and submitted-patch patterns (escaped);
+  - readiness's probe and knowledge-pack keys;
+  - `ISSUE_RUN#…` and `ISSUE_TRIAGE#…`;
+  - the connections' partition;
+  - the run routes' scope arguments.
+  - The bus and key-layout check (`bus/schema.py`) takes a workspace id as a `ws`.
+- **The agents' sessions get the scope** at their start (`AgentSpec.environment()`, only when it isn't `default`),
+  through the runner's and the tool server's allowed environment.
+- **CDK: `-c engineeringWorkspace=<default's id>`** (`lib/utils/engineering-workspace.ts`):
+  - a value that isn't a workspace id fails the synth;
+  - the scope is a plain value each grant reads from its construct's context where it is built
+    (`engineeringScopeOf`; the key patterns, core-buckets.ts `engineeringKeysOf`, replacing `ENGINEERING_WORKSPACE`
+    and its constants; retention-worker.ts's erasure partitions too). No token and no rewrite after resolution, so
+    CDK's statement merging, its policy size estimates and its overflow split all see the id's real spelling;
+  - **every Deny that names the scope names both** (`engineeringDenyScopesOf`: `default` and the id): the bus roles'
+    `DenyCostRowWrites` and the board's `NoTranscriptsOrCheckpoints`, so the rows and objects M2 leaves under
+    `default` stay denied as before;
+  - with the flag, every Lambda gets `ENGINEERING_WORKSPACE` (an aspect in `app-aspects.ts`);
+  - without the flag every pattern is the literal `default` one and nothing is added, so the default synth is
+    unchanged.
+- **The flag is guarded like `workspacesNative`** (`lib/utils/engineering-workspace.ts` `engineeringWorkspaceSwitch`,
+  `lib/utils/engineering-workspace-record.ts`):
+  - recorded per deployment prefix in `voc-datalake/cdk.context.json` (`"engineeringWorkspace": {"b": "ws_…"}`, a
+    local edit): a `-c` that contradicts it fails the synth, a `-c` alone warns;
+  - deployed, VocCoreStack writes the SSM parameter `/[<prefix>-]voc/migration/engineering-workspace` = the id
+    (kept on a stack delete as the tables are; not under `voc/engineering/`, whose parameters the Agents API writes);
+  - every synth the CDK CLI runs reads it back, with or without the flag, and stops when it names an id and the
+    synth has none (a dropped flag) or another, or when the read cannot be trusted (as `workspacesNative`'s).
+
+### Upgrade notes
+
+- Nothing to do on a deployment that isn't migrating.
+- At the migration's cut-over, the deploy that opens writes names default's id with `-c engineeringWorkspace=<id>`
+  (M3 prints it), and only:
+  - after M2 has copied the engineering rows and objects into it (the next slices);
+  - with no engineering run in flight (M3's quiescence): the runtime refuses a bus message whose `ws` is not its
+    scope, so a run started under `default` cannot finish under the id;
+  - after the four agent images (`templates/orchestration/images/*`) are rebuilt from this release and their refs
+    updated: an older image has no `engineering_scope.py` and refuses every start that hands it the scope.
+- Record the id in `voc-datalake/cdk.context.json` for the prefix: from that deploy on, a synth without it stops.
+
+### Tests
+
+- `lambda/engineering/connectors/test/test_engineering_workspace_scope.py`:
+  - with no setting, the scope and a sample of keys are as before (the run partition, the seeds' prefix, the run
+    routes' and the memory erasure's scope among them);
+  - with a workspace id, every one is exactly the id's;
+  - a malformed value fails at import;
+  - the bus check takes an id.
+- `lib/utils/engineering-workspace.test.ts`: the flag's parsing and its per-prefix record, a construct's scope and
+  Deny scopes, and the processing stack with the flag: every function names the id, no Allow spells `default`, every
+  Deny that names a scope names both, the template is the unflagged one with the id spelled `default` again, and
+  every role's inline policies and managed policy stay under IAM's 10,240 and 6,144 characters.
+- `lib/utils/engineering-workspace-record.test.ts`: the deployed record, written only with the flag; a dropped flag
+  or another id stops the synth, and so does every read it cannot trust.
+- `test_engineering_images.py` and the harness's isolated import cover the images' new files.
+- Red first: the new tests failed on 7.360.00's code.
+- **Not run on this machine:** the whole-app synth tests (`lib/app-engineering-workspace.test.ts`: the same checks
+  on every stack, the deployed record read back through bin/) and the baseline test. This tree's node_modules lacks
+  `@aws-sdk/client-ssm`; they run at the landing.
+
+**What it is not:** no data moves. M2's engineering copy and the default workspace's export and delete sweeps of
+voc-engineering and voc-eng-workspace are the next slices. Other workspaces keep 7.303.00's 409. Open for the
+maintainers: which tombstones the engineering erasure applies once its scope is default's (today only the
+deployment's). **A gap, written down (D5):** with the flag, the erasure's grants and walk reach the id's partitions
+only. M2's copy leaves the originals under `default` (the Denies name both scopes for that reason), so before any
+deployment passes the flag, either M2's cleanup removes those originals or the erasure walks both scopes. This is part
+of the M2 engineering slice.
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
+## [7.394.00] - 2026-12-06
+
+M1's precondition 2 refuses a family M2 has no step for (voc-mp-e's finding 1, a trust gap, D5). This is the
+operator's dry run only.
+
+### Fixed
+
+- **M1 no longer says ready while a family it places `moves` has no M2 step to copy it.**
+  - Before, precondition 2 (`migrate_default.py` `family_checks`) refused only `blocker` rows, though its own message
+    and `migration_families.py`'s definition of `blocker` say "no workspace form yet, or no M2 step for it".
+  - Seven families were placed `moves` with no step: `projects`, `docshares`, `library`, `agents`, `radar`, `board`,
+    and the MCP tokens, which M3 stamps in place by design and are not a copy. Six S3 prefixes were in the same
+    position: `avatars/`, `library/`, `memory-imports/`, `prototypes/`, `projects/` and the import bucket's
+    `processed/`.
+  - A ready dry run would have let a copy leave all of them behind.
+  - Nothing was lost: M3 isn't built, and M1 refuses today for other reasons.
+- **The rule now:**
+  - **Families:** a family placed `moves` with rows in a table no step copies it from (`migration_families.py`
+    `STEPPED`, by table and family; `MOVED_IN_PLACE` for the MCP tokens) refuses precondition 2 as a blocker's rows do,
+    named in the same line. It goes by table because a family may move in two: `projects` moves in voc-projects and in
+    voc-participants' links, and a step walks one table.
+  - **Prefixes:** objects under a prefix placed `moves` that no step copies (`migration_quiet.py`
+    `STEPPED_PREFIXES`: the objects step's `raw/` and `silver/`) refuse `s3_prefixes`. An empty prefix still passes.
+- **Kept in step by M2's tests:** M1 can't import M2's table (migrate_copy.py imports migrate_default.py), so
+  test_migrate_copy_script.py holds `STEPPED` equal to every `COPY_STEPS` family, and `STEPPED_PREFIXES` equal to
+  the objects step's prefixes, both ways.
+  - A family placed `moves` without its step, or a step M1 still refuses, fails by name.
+  - Each step's commit adds its family or prefix to both lists. voc-mp-c's P1 to P5 add `projects`, `docshares` and
+    `library`; company_personas will add its own.
+- The `s3_prefixes` refusal now reads "objects of a family with no workspace form or no M2 step yet", as the rows'
+  check does.
+- **The report names what waits:** a family or prefix placed `moves` with no step yet carries `awaiting_step: true` in
+  the report's `families` and `prefixes`, beside its kind.
+- **Until those steps land, M1 refuses on every deployment holding projects, agents, Radar or board rows, or such
+  objects.** So does every M2 step, since each runs M1 first (`_own_default_ready`). That is the intended stop.
+
+### Tests
+
+- test_migrate_default_script.py:
+  - a family that moves with no step refuses, named (nine cases: settings passes, the MCP tokens pass, the seven
+    others refuse, voc-participants' project links among them);
+  - a family stepped in one table still waits in another;
+  - the report names a family and a prefix waiting for their step;
+  - both lists name only families placed `moves` (by table), and never both lists;
+  - the ready fixture's row is a stepped family's;
+  - the run-alone case now names `agents` too.
+- test_migration_quiet_script.py:
+  - a prefix that moves with no step refuses, named, and an empty one passes (eight cases);
+  - `STEPPED_PREFIXES` are all placed `moves`;
+  - the import bucket's `processed/` refuses until its step lands.
+- test_migrate_copy_script.py: both lists equal M2's steps, the families by table.
+- Red first: the seven refusing cases (six families) and the six prefixes pass on 0bbf9c489's code.
+
+## [7.393.00] - 2026-12-06
+
+Tooling only: **the roadmap gate counts the ingestion plugins as product code** (voc-eval's 14:28 recommendation, the
+Mac VoC's 14:37 decision under the owner's standing word). A verdict's Break may touch `voc-datalake/plugins/`, as it
+touches `lambda/`: the plugins ship as the ingestion Lambdas (`plugins/<id>/` handlers, `plugins/_shared/
+base_ingestor.py`). It unblocks 7.373.00's four plugin records and the three of voc-mp-j's M1 item 5 (later in this train), whose only honest breaks are in
+`plugins/_shared/`. No product change.
+
+### Changed
+
+- `scripts/feature_gate/verdict.py`: `PRODUCT_ROOTS` gains `voc-datalake/plugins/`. Its tests, their support and
+  fixtures stay out (`is_product_path` already refuses a test folder, a test file, `conftest.py` and a fixture under
+  every root), and `TOOLING_FOLDERS` keeps out by their folders `plugins/web_reviews/evals/` (the Web Reviews eval's
+  seed data, `sites.json`, whose name says neither test nor fixture; review round 1) and `plugins/_template/` (the
+  scaffold, which no bundle ships; round 2). The "not product code" message and docs/feature-tests/README.md's list
+  name the root and both folders.
+- **Digests:** the product files a test imports are not in its digest (resolve.py), so a registered test that imports
+  plugin code gets a new digest: 7.245.00's two handler-mutation tests (accepted by voc-eval3: their acceptances to
+  re-record) and 7.373.00's three base-ingestor freeze tests are moved entries for their evaluators (check: 10
+  problems, all theirs). Not one test file changed.
+
+### Tests
+
+- `scripts/feature_gate/test/test_verdict_plugins.py` (new): `test_the_plugins_are_product_code_and_their_tests_are_not`
+  (13 cases: base_ingestor.py, a handler, a plugin's manifest.json and a sibling of the eval's folder product;
+  test/, tests/conftest.py, a test
+  folder's support file, fixtures/, a `*fixtures*` file, a test beside its handler, the eval's sites.json, the
+  scaffold's handler and `pluginsx/` not), `test_a_plugin_tests_digest_keeps_its_helper_and_leaves_out_the_product_it_imports`,
+  `test_a_break_in_the_shared_base_ingestor_is_accepted` (end to end: accept on a Break in base_ingestor.py). Red on
+  0bbf9c489: the product paths, the digest and the accept (refused "Break: … is not product code").
+- Changed: `test_verdict.py`'s expected refusal message names plugins.
+
+### Tenet check
+
+- **Trust:** T5 (the gate judges what ships: the plugins are code a person's data passes through); nothing loosened:
+  tests and fixtures under plugins/ stay out.
+- **What it is not:** no product change; no other gate rule moves.
 
 ## [7.392.00] - 2026-12-06
 

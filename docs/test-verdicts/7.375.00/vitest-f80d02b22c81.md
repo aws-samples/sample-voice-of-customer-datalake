@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
-digest: 410adf1c34f9dcb1167bf1d37b69dabfb14d7af50b86bd862c2915d0340d3a5a
+digest: 35a910b6cf3a7b0dcf0d465713f5e9e53a92526fb5c52a133e7e6ced7d5836f4
 verdict: ACCEPT
-evaluator: voc-eval/241
+evaluator: voc-eval/245
 author: voc-mp-d/author
-sha: c59e10e5c
-tree: d00f9abe59a032774df1eddacfbb27f478d0f89d
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,14 @@ Memory retention's role gets no read of the freeze row.
 diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks/memory-workers.ts
 --- a/voc-datalake/lib/stacks/memory-workers.ts
 +++ b/voc-datalake/lib/stacks/memory-workers.ts
-@@ -205,7 +205,6 @@
-     }));
+@@ -211,7 +211,6 @@
      // The deployment's sweep is skipped while the migration's freeze is set (retention `sweep`): that one row, its
-     // keys only.
+     // keys only. The sweep is recorded first and ended after (retention `lambda_handler`, shared/scheduled_runs.py):
+     // a run row's put in voc-aggregates, nothing else of it.
 -    grantMigrationFreezeRead(role, workspacesTable);
+     grantScheduledRunRecord(role, aggregatesTable);
  
      const fn = createWorkerFunction(this, 'MemoryRetention', {
-       tree: 'memory',
 ```
 
 ## Red
@@ -54,11 +54,9 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
       Tests  1 failed | 56 skipped (57)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3)
-AssertionError: expected [] to strictly equal [ Array(1) ]
+AssertionError: expected [ Array(1) ] to strictly equal [ { …(2) }, { …(2) } ]
 - Expected
 + Received
-- [
--   {
 -     "Action": "dynamodb:GetItem",
 -     "Condition": {
 -       "ForAllValues:StringEquals": {
@@ -80,32 +78,29 @@ AssertionError: expected [] to strictly equal [ Array(1) ]
 -       },
 -     },
 -   },
-- ]
-+ []
- ❯ expectFreezeReadOnly lib/stacks/memory-agents-stack.test.ts:243:25
- ❯ lib/stacks/memory-agents-stack.test.ts:255:5
+-   {
+ ❯ expectFreezeReadOnly lib/stacks/memory-agents-stack.test.ts:245:25
+ ❯ lib/stacks/memory-agents-stack.test.ts:260:5
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `memory-workers.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
+✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > retention: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
@@ -119,3 +114,4 @@ After `memory-workers.ts` was copied back and compared byte-identical to the sta
 - **Fails on the break.** With the break (memory retention's role gets no read of the freeze row), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's chain, which moved its digest, and moved the lines the earlier Break named (7.405.00's scheduled-run grants beside the freeze reads). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

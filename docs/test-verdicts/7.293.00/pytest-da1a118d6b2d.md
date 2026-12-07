@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
+digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d91705b66407fc98424baee55ad229844
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2 ___
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1806: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1810: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
 E   assert Check(precond...rson's data)") == Check(precond...rson's data)")
 E     
@@ -66,7 +66,7 @@ E     Drill down into differing attribute passed:
 E       passed: True != False
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-============================== 1 failed in 0.39s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
@@ -83,7 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -96,7 +96,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
@@ -109,7 +109,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -131,3 +131,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-digest: 0a2ae11f711190f7901a9dffd9c2e873b86e04d5ab4e91721eb788bf890d0a4d
+digest: 3ac8aa4a5e8803949a3efb5375ee0f2d67cdfedac1207139e65ed12d519494da
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -60,13 +60,13 @@ ___________ test_every_threaded_comment_route_has_its_isolation_case ___________
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py:148: in test_every_threaded_comment_route_has_its_isolation_case
     assert projects_handler.COMMENT_ROUTES.isdisjoint(projects_handler.NOT_YET)
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xe49b4beebd80>({('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('POST', '/projects/<project_id>/build-prototype'): '3h-S...s/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xe49b4beebd80> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xec239bbd82e0>({('GET', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documen...id>'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/replies'): '3h-S5', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xec239bbd82e0> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}) = projects_handler.COMMENT_ROUTES
-E    +    and   {('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('POST', '/projects/<project_id>/build-prototype'): '3h-S...s/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ...} = projects_handler.NOT_YET
+E    +    and   {('GET', '/projects/<project_id>/documents/<document_id>/comments'): '3h-S5', ('POST', '/projects/<project_id>/documen...id>'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/replies'): '3h-S5', ...} = projects_handler.NOT_YET
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-============================== 1 failed in 0.56s ===============================
+============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
@@ -83,33 +83,33 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 
-============================== 1 passed in 0.52s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-
 ============================== 1 passed in 0.50s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -129,3 +129,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

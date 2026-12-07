@@ -45,6 +45,7 @@ from shared.indexes import CONVERSATIONS_BY_KIND_INDEX
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
+from shared.scheduled_runs import recorded_run
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
 from shared.workspace import is_active
@@ -59,6 +60,8 @@ MEMORY_QUEUE_URL = os.environ.get('MEMORY_EXTRACT_QUEUE_URL', '')
 # voc-workspaces: whether a workspace whose sessions are idle is still active (shared/workspace.py ``is_active``),
 # and the migration's freeze row when the window holds a deployment session (``_unless_frozen``).
 WORKSPACES_TABLE = os.environ.get('WORKSPACES_TABLE', '')
+# voc-aggregates: the scheduled scan's run row only (shared/scheduled_runs.py).
+AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
 
 IDLE_MINUTES: Final = 30
 LOOKBACK_DAYS: Final = 7
@@ -330,4 +333,9 @@ warm_at_init(get_dynamodb_resource, get_sqs_client)
 def lambda_handler(event: object, context: Any) -> dict:
     if isinstance(event, dict) and event.get('kind') in DIRECT_KINDS:
         return enqueue_direct(event)
-    return scan_and_enqueue(datetime.now(UTC), context.get_remaining_time_in_millis)
+    now = datetime.now(UTC)
+    # The scheduled scan is recorded in voc-aggregates before it reads the freeze, and ended after it, whatever happened
+    # (shared/scheduled_runs.py): so the migration sees a scan already under way when its freeze lands. Without
+    # ``AGGREGATES_TABLE`` the scan fails before it reads a session.
+    with recorded_run(_table(AGGREGATES_TABLE), 'memory_scanner', context, now):
+        return scan_and_enqueue(now, context.get_remaining_time_in_millis)

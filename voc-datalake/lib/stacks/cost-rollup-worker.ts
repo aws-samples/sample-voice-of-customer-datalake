@@ -30,6 +30,7 @@ import { Construct } from 'constructs';
 import { readsCustomModelRegistry } from '../utils/custom-models';
 import { logGroupArn } from '../utils/lambda-log-grants';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createDailyJob } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN } from './core-buckets';
@@ -77,8 +78,10 @@ export function createCostRollupWorker(scope: Construct, id: string, props: Cost
     grant: (role, worker) => {
       grantUsageSearch(cdk.Stack.of(worker), role, props.lambdaLogGroupPattern);
       grantWorkspaceStatusRead(role, props.workspacesTable);
-      // The deployment's rows are left while the migration's freeze is set (handler.py `handle_event`).
+      // The deployment's rows are left while the migration's freeze is set (handler.py `handle_event`); the run is
+      // recorded first and ended after (handler.py `lambda_handler`, shared/scheduled_runs.py).
       grantMigrationFreezeRead(role, props.workspacesTable);
+      grantScheduledRunRecord(role, props.aggregatesTable);
     },
     environment: {
       AGGREGATES_TABLE: props.aggregatesTable.tableName,

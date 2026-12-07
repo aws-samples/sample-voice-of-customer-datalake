@@ -58,6 +58,7 @@ from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger, metrics
 from shared.metric_keys import CATEGORY_PREFIX, SUBCATEGORY_PREFIX
 from shared.migration_freeze import deployment_frozen
+from shared.scheduled_runs import recorded_run
 from shared.timestamps import parse_iso
 from shared.warm_init import warm_at_init
 
@@ -567,4 +568,9 @@ warm_at_init(get_dynamodb_resource)
 
 @instrumented_handler
 def lambda_handler(_event: dict, context: Any) -> dict:
-    return run_heartbeat(context)
+    # The tick's run is recorded in voc-aggregates before ``run_heartbeat`` reads the freeze, and ended after it,
+    # whatever happened (shared/scheduled_runs.py): so the migration sees a tick already under way when its freeze
+    # lands. Without ``AGGREGATES_TABLE`` the tick fails before it reads an agent.
+    aggregates = _table(AGGREGATES_TABLE) if AGGREGATES_TABLE else None
+    with recorded_run(aggregates, 'agent_heartbeat', context, datetime.now(UTC)):
+        return run_heartbeat(context)

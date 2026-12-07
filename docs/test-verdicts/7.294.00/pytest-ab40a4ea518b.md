@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-digest: 6ee61d00aca50dfeeeae6a08991d259b7aa9d9ff8b6cc2d895b771a7fd2f4e49
+digest: e07e923dcf73bf155c432a19355fc0433b78a8e0ebb0a4ab4981d19e3adc2851
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -53,14 +53,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_the_switch_is_on_only_for_the_deployments_exact_value[true] _______
-voc-datalake/lambda/api/test/test_project_routes_workspace.py:552: in test_the_switch_is_on_only_for_the_deployments_exact_value
+voc-datalake/lambda/api/test/test_project_routes_workspace.py:554: in test_the_switch_is_on_only_for_the_deployments_exact_value
     assert project_request_scope.resolve_switch(env) is on
 E   AssertionError: assert False is True
-E    +  where False = <function resolve_switch at 0xf7553f4cae50>({'PROJECTS_RESOLVE': 'true'})
-E    +    where <function resolve_switch at 0xf7553f4cae50> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
+E    +  where False = <function resolve_switch at 0xffdbd38bee50>({'PROJECTS_RESOLVE': 'true'})
+E    +    where <function resolve_switch at 0xffdbd38bee50> = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.resolve_switch
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_on_only_for_the_deployments_exact_value[true]
-============================== 1 failed in 0.54s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 
-============================== 1 passed in 0.50s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -106,6 +93,19 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 ============================== 1 passed in 0.51s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.52s ===============================
+```
+
 ## Reasons
 
 - **Tests the item.** The switch is on only for the deployments exact value.
@@ -119,3 +119,4 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

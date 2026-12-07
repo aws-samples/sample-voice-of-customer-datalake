@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_logical_id_is_matched_exactly_never_by_its_start[FeedbackTable1A2B3C4DX-False]
-digest: 73003dfe58d1ad8635631b7317f5d170a496814ef80aac65d3bf3c9bb1cd17b9
+digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d91705b66407fc98424baee55ad229844
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 43aa2230cf21bc254688b50abdda96355a069c94
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -54,14 +54,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_logical_id_is_matched_exactly_never_by_its_start[FeedbackTable1A2B3C4DX-False] _
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:213: in test_a_logical_id_is_matched_exactly_never_by_its_start
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:214: in test_a_logical_id_is_matched_exactly_never_by_its_start
     assert script.is_logical(found, 'FeedbackTable') is matches
 E   AssertionError: assert True is False
-E    +  where True = <function is_logical at 0xfc461e173060>('FeedbackTable1A2B3C4DX', 'FeedbackTable')
-E    +    where <function is_logical at 0xfc461e173060> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.is_logical
+E    +  where True = <function is_logical at 0xeb54d2be78a0>('FeedbackTable1A2B3C4DX', 'FeedbackTable')
+E    +    where <function is_logical at 0xeb54d2be78a0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.is_logical
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_logical_id_is_matched_exactly_never_by_its_start[FeedbackTable1A2B3C4DX-False]
-============================== 1 failed in 0.40s ===============================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.34s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

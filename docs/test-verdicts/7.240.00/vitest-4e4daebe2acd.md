@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lib/stacks/api-stack-engagement.test.ts::voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
-digest: ba1bb39e78faf08333858e7623c0d760b9b91112840e6fbbff49ebcb5f5eace7
+digest: 7a041ee16a3851f00b9d7d865c844be03032fde210e8caa59bfaf793bd23eba8
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/245
 author: voc-mp-c/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 43aa2230c
+tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
 checks:
   tests_item: true
   real_path: true
@@ -50,33 +50,44 @@ diff --git a/voc-datalake/lib/stacks/api-participants-lambda.ts b/voc-datalake/l
 ## Red
 
 ```
-   → expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
+     × only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 22 skipped (23)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
 AssertionError: expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
 - Expected
 + Received
++   "dynamodb:BatchGetItem",
++   "dynamodb:ConditionCheckItem",
++   "dynamodb:DescribeTable",
++   "dynamodb:GetRecords",
++   "dynamodb:GetShardIterator",
++   "dynamodb:Query",
++   "dynamodb:Scan",
+ ❯ lib/stacks/api-stack-engagement.test.ts:120:64
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After the file was copied back and compared byte-identical:
 
 ```
-✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
-```
-
-```
-✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ```
 ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 22 skipped (23)
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
+```
+
+```
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 22 skipped (23)
 ```
 
 ## Reasons
@@ -89,3 +100,4 @@ Tests  1 passed | 22 skipped (23)
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator, whose session was unreachable: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -482,13 +482,12 @@ def test_every_route_is_threaded_or_waits_for_a_named_slice():
     # 3h-S3b's routes are threaded since 7.106.00 (its extract waits for its job, 3h-S8), 3h-S5's since its part 2,
     # 3h-S8's since its part 5 (persona generation and research the last), 3h-S4's since its part 2 (the project's
     # delete).
-    # (3h-S3c left whole in its part 5, 3h-S6 whole.)
-    assert set(projects_handler.NOT_YET.values()) == {'3h-S7'}
+    # (3h-S3c left whole in its part 5, 3h-S6 whole, 3h-S7 whole with its card, 7.398.00.)
+    assert set(projects_handler.NOT_YET.values()) == set()
 
 
-@pytest.mark.xfail(strict=True, reason='3h-S12, the flip, needs every project route threaded: it empties NOT_YET and '
-                                       'removes this mark (xfail_strict fails the run the day it passes)')
 def test_the_flip_finds_no_route_waiting_for_a_slice():
+    """Every project route is threaded since 3h-S7's card (7.398.00), which lifted this test's strict xfail."""
     assert projects_handler.NOT_YET == {}
 
 
@@ -506,12 +505,15 @@ def _filled(template: str) -> str:
     return re.sub(r'<[a-z_]+>', 'x1', template.replace('<project_id>', P_A))
 
 
-#: The reviewer routes never resolve a workspace (a reviewer is outside it): they are tested apart.
-REFUSED = sorted(key for key in projects_handler.NOT_YET if not key[1].startswith('/review/'))
+#: ``NOT_YET`` is empty since 3h-S7's card (7.398.00); its refusal stays for any route a later change puts back, so
+#: it is pinned with a real route put back for the case (the reviewer routes never resolve a workspace).
+REFUSED = [('PUT', '/projects/<project_id>/validation/form')]
 
 
 @pytest.mark.parametrize('route', REFUSED, ids=lambda route: f'{route[0]} {route[1]}')
-def test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing(world, route):
+def test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing(world, route, monkeypatch):
+    monkeypatch.setitem(projects_handler.NOT_YET, route, 'a later slice')
+    monkeypatch.setattr(projects_handler, 'THREADED_ROUTES', projects_handler.THREADED_ROUTES - {route})
     # (3h-S12a-1: the switch can be on, so a member reaches these: a 409 that names the route and its slice, never
     # the 500 of a store's refusal; 3h-S12a-2a: every read of the projects table fails meanwhile, not only the gate's)
     method, template = route
