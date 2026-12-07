@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
-digest: a8cb0284d1f8636dc07680a34188171f9e0804f54a645688fb334bd34cbb63f4
+digest: 5f8159b3e4ae2caf685381ebb0ac98a62a58465800ddebc1aa546d850a1ff6c0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py F             [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_forms.py:99: in test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
+voc-datalake/lambda/shared/test/test_migrate_copy_forms.py:100: in test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of set object at 0xfe0cacd4cc80>({'FORM#f1', 'FORM#pf_9bec2f3da3fa36c1', 'FORMFUNNEL#f1#2026-12-01', 'FORMREPORT#f1#rep_1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMREV#f1#000001', ...})
-E    +    where <built-in method isdisjoint of set object at 0xfe0cacd4cc80> = {'FORM#f9', 'FORMDRAFT#sub-1#2026120110', 'FORMDRAFT#sub-1#f1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMSESSION#f1#s1'}.isdisjoint
+E    +  where False = <built-in method isdisjoint of set object at 0xfb09b8321380>({'FORM#f1', 'FORM#pf_9bec2f3da3fa36c1', 'FORMFUNNEL#f1#2026-12-01', 'FORMREPORT#f1#rep_1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMREV#f1#000001', ...})
+E    +    where <built-in method isdisjoint of set object at 0xfb09b8321380> = {'FORM#f9', 'FORMDRAFT#sub-1#2026120110', 'FORMDRAFT#sub-1#f1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMSESSION#f1#s1'}.isdisjoint
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.345.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

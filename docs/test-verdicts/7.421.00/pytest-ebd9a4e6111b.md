@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -55,11 +55,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:523: in test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:558: in test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already
 E   AssertionError: assert 4 == 1
-E    +  where 4 = len([Move(source='avatars/per_1/0123456789abcdef01234567.jpeg', target='ws/ws_01M986022S71W4K27PC5PYZRX5/avatars/per_1/012...totypes/proj_1/doc_2.html', target='ws/ws_01M986022S71W4K27PC5PYZRX5/prototypes/proj_1/doc_2.html', family='projects')])
+E    +  where 4 = len([Move(source='avatars/per_1/0123456789abcdef01234567.jpeg', target='ws/ws_01M986026R2HBEHWNBFXATVTGJ/avatars/per_1/012...totypes/proj_1/doc_2.html', target='ws/ws_01M986026R2HBEHWNBFXATVTGJ/prototypes/proj_1/doc_2.html', family='projects')])
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already
-========================= 1 failed, 1 warning in 0.96s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 1.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_page_backed_prototype_dropping_its_url_keeps_its_html_format
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `changed[PROTOTYP
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -259,7 +259,7 @@
+@@ -267,7 +267,7 @@
          # The generator reads a revision's base from its page on the format or the URL (document_generator/handler.py
          # ``_prior_prototype_html``), else from ``content``: the URL dropped, the format keeps that decision (the
          # page is HTML, always ``….html``; a JSON spec was only ever inline).
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:304: in test_a_page_backed_prototype_dropping_its_url_keeps_its_html_format
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:339: in test_a_page_backed_prototype_dropping_its_url_keeps_its_html_format
 E   AssertionError: assert (None, False) == ('html', False)
 E     
 E     At index 0 diff: None != 'html'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_page_backed_prototype_dropping_its_url_keeps_its_html_format
-========================= 1 failed, 1 warning in 1.04s =========================
+========================= 1 failed, 1 warning in 1.08s =========================
 ```
 
 ## Green
@@ -72,13 +72,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
 The generator reads a revision's base from its page when the row says ``prototype_format: 'html'`` or holds a ``prototype_url`` (jobs/document_generator/handler.py ``_prior_prototype_html``), else from ``content``: a row whose only sign was the URL the copy drops gets the format instead, so a revision in default still builds from its page, never from an empty ``content`` (the page is HTML, whatever format the row says). An inline row, and a page-backed one without a URL, are copied as they are: the generator's decision there does not change. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

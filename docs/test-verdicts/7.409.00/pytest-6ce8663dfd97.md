@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_finds_each_copy_equal_and_writes_none_again
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:161: in test_a_rerun_finds_each_copy_equal_and_writes_none_again
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:162: in test_a_rerun_finds_each_copy_equal_and_writes_none_again
 E   assert (4, 0, 0) == (0, 4, 0)
 E     
 E     At index 0 diff: 4 != 0
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_finds_each_copy_equal_and_writes_none_again
-========================= 1 failed, 1 warning in 1.17s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 ========================= 1 passed, 1 warning in 1.05s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+========================= 1 passed, 1 warning in 1.06s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
 `test_a_rerun_finds_each_copy_equal_and_writes_none_again`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

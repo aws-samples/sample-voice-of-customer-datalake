@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it[replaced]
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e6769b320091ec979e1a95432daaa30db8
-tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `_move_objects(store, ws, 
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index af9384bfa..c760734a3 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1943,9 +1943,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
+@@ -1943,9 +1943,7 @@
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
@@ -45,7 +44,7 @@ index af9384bfa..c760734a3 100644
          listed_in = copier.listing_table(table, name)
          copier.list_page(rows, table, name, ws, at, families[name],
                           put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
-@@ -1953,6 +1951,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
+@@ -1953,6 +1951,7 @@
                           put_new=lambda item: store.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
                           **({'transform': transforms[name]} if name in transforms else {}))
@@ -57,67 +56,42 @@ index af9384bfa..c760734a3 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it[replaced] _
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:599: in test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it
-    assert not any(sk.startswith(('PERSONA#', 'PRODUCT_DOC#')) for _pk, sk in copies_of(deployment, deployment.projects))
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:634: in test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it
 E   assert not True
-E    +  where True = any(<generator object test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it.<locals>.<genexpr> at 0xf9b591c3f880>)
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,573+0000","service":"test-shared","workspace_id":"ws_01M986021T5K8A5FX7PB5G52HM"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
+E    +  where True = any(<generator object test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it.<locals>.<genexpr> at 0xf3132651e5c0>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_replaced_between_its_head_and_its_get_stops_the_page_and_a_rerun_copies_it[replaced]
-============================== 1 failed in 0.87s ===============================
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 0.90s ===============================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 0.86s ===============================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 0.85s ===============================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The engine reads the version its HEAD saw (``IfMatch``): a source replaced or removed in between stops the step by name (``object_changed``), the page's rows unwritten and its checkpoint not moved; a rerun copies it. This case: `replaced`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00, for its own evaluator (voc-eval3, the Mac's 16:36: landings first): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the file as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_legacy_flat_avatar_goes_into_its_personas_folder
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `changed[AVATAR_A
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -248,7 +248,7 @@
+@@ -249,7 +249,7 @@
      avatar = item.get(AVATAR_ATTRIBUTE)
      if isinstance(avatar, str) and avatar.startswith(S3_URI_PREFIX):
          bucket, _, key = avatar[len(S3_URI_PREFIX):].partition('/')
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:324: in test_a_legacy_flat_avatar_goes_into_its_personas_folder
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:359: in test_a_legacy_flat_avatar_goes_into_its_personas_folder
 E   AssertionError: assert 's3://voc-raw...ars/per_2.png' == 's3://voc-raw...r_2/per_2.png'
 E     
 E     Skipping 59 identical leading characters in diff, use -v to show
@@ -58,7 +58,7 @@ E     - tars/per_2/per_2.png
 E     ?           ------
 E     + tars/per_2.png
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_legacy_flat_avatar_goes_into_its_personas_folder
-========================= 1 failed, 1 warning in 1.05s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
 A workspace's persona and project deletes list a persona's avatars in its folder: a flat legacy key is copied there (shared/avatar.py ``avatar_object_keys`` reads no flat key in a workspace). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

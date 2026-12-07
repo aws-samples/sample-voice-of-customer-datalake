@@ -1,12 +1,12 @@
 ---
 item: 7.414.00
 test: voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx::useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way
-digest: 31f0189ad0d453046fa3a1c5a18d290987a6abca7dfef0f11a93859f854d2c1c
+digest: 02fbe9bce0d85dbf04d80f0626f5f641d0ec1f22bda694696fbce7a8148d7d7d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The Library page and an interview's Save to Library follow the projects' switch,
 bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx -t '^useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from `voc-datalake/frontend` of a scratch tree whose `voc-datalake` was made equal to train 18's frozen tip (the `tree` above), recorded at a2c912d05.
+Every run below is this command (the three green runs with `--reporter=verbose` added), from `voc-datalake/frontend` of a scratch tree whose `voc-datalake` was made equal to train 21's frozen tip (the `tree` above), recorded at b57e61415.
 
 ## Break
 
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveIntervie
 ## Red
 
 ```
-     × links the project only where projects can be linked, and saves the transcript either way 223ms
+     × links the project only where projects can be linked, and saves the transcript either way 225ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
 You called act(async () => ...) without await. This could lead to unexpected testing behaviour, interleaving multiple act calls and mixing their scopes. You should - await act(async () => ...);
@@ -71,19 +71,19 @@ The failure is the test's own expectation, shown above.
 After `useSaveInterviewToLibrary.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 219ms
+ ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 221ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 219ms
+ ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 222ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 219ms
+ ✓ src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx > useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way 221ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
@@ -91,7 +91,7 @@ After `useSaveInterviewToLibrary.ts` was copied back and compared byte-identical
 ## Reasons
 
 - **Tests the item.** Links the project only where projects can be linked, and saves the transcript either way.
-- **Real path.** The web app's own Library page, project links rule, Save to Library hook and session dialog, rendered as the app renders them with the API's answers faked at fetch; nothing of the rule under test mocked.
+- **Real path.** The web app's own Save to Library hook, rendered as the app renders it with the API's answers faked at fetch; nothing of the rule under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
 - **Fails on the break.** With the break (the interview's save sends the project link everywhere (the live bug)), the test fails at its own assertion.

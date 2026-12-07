@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_every_copy_is_under_defaults_prefix_and_a_draft_is_not_copied
-digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
+digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `return f'ws/{ws}
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -109,7 +109,7 @@
+@@ -110,7 +110,7 @@
  
  
  def _ws_key(ws: str, key: str) -> str:
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:133: in test_every_copy_is_under_defaults_prefix_and_a_draft_is_not_copied
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:134: in test_every_copy_is_under_defaults_prefix_and_a_draft_is_not_copied
 E   AssertionError: assert set() == {'ws/ws_01M98...1/doc_2.html'}
 E     
 E     Extra items in the right set:
-E     'ws/ws_01M986024EZMSS0H56WQBC404D/projects/proj_1/product_docs/raw/doc_1.md'
-E     'ws/ws_01M986024EZMSS0H56WQBC404D/projects/proj_1/product_docs/extracted/doc_1.txt'
-E     'ws/ws_01M986024EZMSS0H56WQBC404D/avatars/per_1/0123456789abcdef01234567.jpeg'
-E     'ws/ws_01M986024EZMSS0H56WQBC404D/prototypes/proj_1/doc_2.html'
+E     'ws/ws_01M9860281XTYX09CD8PXA1ZWY/avatars/per_1/0123456789abcdef01234567.jpeg'
+E     'ws/ws_01M9860281XTYX09CD8PXA1ZWY/projects/proj_1/product_docs/extracted/doc_1.txt'
+E     'ws/ws_01M9860281XTYX09CD8PXA1ZWY/projects/proj_1/product_docs/raw/doc_1.md'
+E     'ws/ws_01M9860281XTYX09CD8PXA1ZWY/prototypes/proj_1/doc_2.html'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_every_copy_is_under_defaults_prefix_and_a_draft_is_not_copied
 ```
@@ -69,19 +69,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 1.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.33s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
 Default's hard delete sweeps ``ws/{d}/`` whole: every copy is there, reached with or without its row. A draft's page is named only by voc-jobs' job rows, never copied. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (25 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys
-digest: aaf775ae456565732fab9be729a6250e5ff4632e4cc0645bc1a0e5700576aafd
+digest: 9709d1831d6379b8245ded854e46e0ac88a00c7b47f310a6c32e6294d87912e2
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: b57e61415
+tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datalake/lambda/jobs/document_generator/handler.py
-index 992f82ba3..ca374c84e 100644
 --- a/voc-datalake/lambda/jobs/document_generator/handler.py
 +++ b/voc-datalake/lambda/jobs/document_generator/handler.py
-@@ -1146,7 +1146,7 @@ def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str, *, wo
+@@ -1146,7 +1146,7 @@
      document_id = _newest_document_id(projects_table, project_id, sk_prefix, workspace=workspace)
      if not document_id:
          return None
@@ -48,64 +47,43 @@ index 992f82ba3..ca374c84e 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-___ test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys ____
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py F [100%]
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py:93: in test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys
-    assert ('A PRD words' in prompt, 'deployment PRD words' in prompt, 'Shop in A' in prompt) == (True, False, True)
 E   assert (False, True, True) == (True, False, True)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py::test_a_workspaces_build_reads_its_own_prd_and_stores_under_its_own_keys
-========================= 2 failed, 13 passed in 4.29s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-
-============================== 1 passed in 0.64s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/document_generator/test/test_prototype_build_workspace.py . [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A's PRD is the prompt's (never the deployment's of the same id), the version is A's, its object is under A's prefix and the deployment's key of the same ids holds nothing (red with any of them the deployment's). Real path: the route or the job as deployed, over moto and the suite's fixtures; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures (another scope's rows and objects under the same ids), never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Plumbing behind its switch (off in every deployment): every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here (voc-eval3's lines in voc-lead.md).
+- **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.397.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
