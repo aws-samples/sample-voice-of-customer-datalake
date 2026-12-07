@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.430.00] - 2026-12-07
+
+3h-M2's three new copy steps (7.427.00-7.429.00) held to voc-eval3's reading (2026-12-07 20:09) and to their first
+full validate: the board refuses a row whose project default does not hold, the agents' report counts those
+turned off, the Radar refuses settings over a workspace's limits and a lock with a boolean expiry. Only the operator's
+migration scripts change; nothing deployed changes.
+
+### Changed
+
+- **The board's rows held to default's projects** (`scripts/workspaces/migration_board.py` `projects_held`, the step's
+  page guard): a row naming a project whose claim (shared/ws_repo.py `project_claim`, put by the projects step) names
+  another workspace or none refuses the step (`row_project_missing`), one read per project of a page, before
+  anything of it is written, in the dry run too; so the step run before the projects' refuses, named. A row naming
+  no project refuses as a form the board does not have (`unknown_board_row`).
+- **The agents' report counts the agents copied off** (`agents_disabled` in the family's counts and its checkpoint:
+  `scripts/workspaces/migration_copy.py` `COUNTED_MARKS`, `Counts.mark`): each item read whose copy holds
+  `migration_enabled`, for the runbook to say how many 3g3-r turns back on. The copied-off choice is taken
+  (voc-eval3 and voc-lead, 2026-12-07); its alternative's unused constant `ENABLED_AGENT` is gone.
+- **The Radar's settings held to a workspace's limits** (`migration_radar.py` `radar_item`): a `config` that
+  shared/radar_settings.py `validate_settings` refuses (its cadence, `max_brands` from 1 to 25, `query_cap` from 1
+  to 100) or a `brands` row that is not a list or holds more than 25 brands refuses the step
+  (`radar_settings_over_limits`).
+- **A Radar lock whose `expires_at` is a boolean counts as held** (`_expires`): it was read as 1, an expired lock, so
+  the step copied under it. Only a number (an int, a Decimal, a whole-number string) is read as a time, a Decimal's
+  fraction dropped as before.
+- **One base for a family's refusal** (`migration_copy.py` `FamilyRefused`): the Radar's, the agents' and the board's
+  `Refused` name their family in `of`, the same exception as before; a subclass naming none fails at its import.
+
+### Open, for the lead
+
+- **A board row naming no project** refuses (`unknown_board_row`): every writer of a row since the board's first
+  release (api/projects_handler.py `_row_record`) puts its `project_id`, so none is expected; b-'s dry run shows it
+  if one is there, and the operator reports it rather than removes it.
+
+### Tests
+
+- `test_migrate_copy_board.py`: a row whose project's claim is absent, another workspace's or naming none refuses in
+  both modes, nothing written; the step run before the projects step refuses; a row naming no project refuses; on
+  the real store (voc-projects named, no stub), no claim refuses and the store's own `put_claim` lets it copy.
+- `test_migrate_copy_agents.py`: the report's `agents_disabled` (1, the rerun's too).
+- `test_migrate_copy_radar.py`: each limit (cadence, `max_brands`, `query_cap` over and at zero, the brands' count,
+  brands not a list) refuses in both modes, nothing written; a lock with no expiry, a non-numeric one or a boolean
+  refuses as held (voc-eval3's 20:47 ask); every Radar form is personal to M1 (its other ask; it pins 7.460's
+  mark, red with it off).
+- Each other new test red on 7.429.00's code (the boolean lock too; the lock with no or a non-numeric expiry was
+  held already).
+- `test_migration_copy.py`: a family's refusal names its family and reason; one naming none fails where it is
+  defined (red without the check).
+- `migrate_scripts.py`: `counted_then_redone`, `copied` and `defaults_rows_to_m1`, the three steps' shared checks
+  (jscpd), which also use `copies_of` and `recording_puts`; the sweeps' fakes cast for pyright.
+
 ## [7.429.00] - 2026-12-07
 
 3h-M2's copy of the deployment's prioritization board into default: its rows, ballots, scoring setup and legacy

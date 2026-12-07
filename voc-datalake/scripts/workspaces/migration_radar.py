@@ -12,9 +12,10 @@ the decisions, every store injected.
   only through the owner list, ``WS#{d}#RADAR_OWNED`` / ``{partition}`` (jobs/workspace_delete/sweeps.py
   ``_radar_partitions``), so each is listed before any of its rows is written, as the scan lists one before it writes.
 - **Refused before any write** (``radar_item``, in the dry run too): a brand partition whose key is not a brand key
-  (``radar_brand_malformed``: shared/radar_brands.py ``is_brand_key``), and a row form the family does not have
+  (``radar_brand_malformed``: shared/radar_brands.py ``is_brand_key``), a row form the family does not have
   (``unknown_radar_row``: a ``RADARSCAN`` row other than ``LOCK`` / ``LAST``, a brand's scan row other than
-  ``STATE``).
+  ``STATE``), and settings over a workspace's limits (``radar_settings_over_limits``: a ``config`` its routes'
+  ``validate_settings`` refuses, a ``brands`` list of more than ``MAX_LIST_BRANDS``).
 - **A running scan stops the step** (``scan_running``, the step's page guard): a scan writes its brands' state and
   releases while the copy walks them, so every page holding a Radar row reads the deployment's ``LOCK`` (a strongly
   consistent get) and refuses (``radar_scan_running``) while it has not expired, a scan started during the walk
@@ -25,6 +26,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
@@ -32,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 
 import migration_copy as copier
 
-from shared.radar_brands import is_brand_key
+from shared.radar_brands import MAX_LIST_BRANDS, is_brand_key
+from shared.radar_settings import validate_settings
 
 FAMILY: Final = 'radar'
 SCAN_PK: Final = 'RADARSCAN'
@@ -44,15 +47,16 @@ RELEASE_PREFIX: Final = 'RELEASE#'
 RADAR_BRAND_MALFORMED: Final = 'radar_brand_malformed'
 UNKNOWN_RADAR_ROW: Final = 'unknown_radar_row'
 RADAR_SCAN_RUNNING: Final = 'radar_scan_running'
+RADAR_SETTINGS_OVER_LIMITS: Final = 'radar_settings_over_limits'
+#: The settings rows a workspace's routes bound (shared/radar_keys.py ``radar_settings_key``).
+SETTINGS_CONFIG_SK: Final = 'config'
+SETTINGS_BRANDS_SK: Final = 'brands'
 
 
-class Refused(copier.ItemRefused):
-    """A Radar row the step will not copy: the engine's ItemRefused for the family (``radar``), with its ``reason`` (a
-    fixed code), named in migrate_copy.py ``REFUSALS`` too, so the step stops on it by name even when this module and
-    the engine were loaded apart."""
+class Refused(copier.FamilyRefused):
+    """A Radar row the step will not copy (the family ``radar``), named in migrate_copy.py ``REFUSALS``."""
 
-    def __init__(self, reason: str) -> None:
-        super().__init__(FAMILY, reason)
+    of = FAMILY
 
 
 def radar_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -71,7 +75,23 @@ def radar_item(item: dict[str, Any]) -> dict[str, Any]:
             if head == SCAN_BRAND_PREFIX and sk != BRAND_STATE_SK:
                 raise Refused(UNKNOWN_RADAR_ROW)
             return item
+    _within_limits(sk, item)
     return item  # SETTINGS#radar's config, brands and version (the family's forms admit no other)
+
+
+def _within_limits(sk: str, item: Mapping[str, Any]) -> None:
+    """Refused (``radar_settings_over_limits``) for settings a workspace's own routes would not save: a ``config``
+    whose cadence, ``max_brands`` or ``query_cap`` shared/radar_settings.py ``validate_settings`` refuses, or a
+    ``brands`` list that is not one or holds more than ``MAX_LIST_BRANDS`` brands (shared/radar_brands.py)."""
+    if sk == SETTINGS_CONFIG_SK:
+        try:
+            validate_settings(item)
+        except ValueError:
+            raise Refused(RADAR_SETTINGS_OVER_LIMITS) from None
+    elif sk == SETTINGS_BRANDS_SK:
+        brands = item.get('brands', [])
+        if not isinstance(brands, list) or len(brands) > MAX_LIST_BRANDS:
+            raise Refused(RADAR_SETTINGS_OVER_LIMITS)
 
 
 #: The deployment's scan lock (shared/radar_keys.py ``scan_key('LOCK', workspace=None)``).
@@ -95,7 +115,9 @@ def _expires(row: Mapping[str, Any]) -> int:
     """A lock's ``expires_at`` as whole seconds; a lock with none, or one not a number, counts as held (never read as
     expired: the step refuses rather than copy under a scan it cannot tell has ended)."""
     value = row.get('expires_at')
+    if isinstance(value, bool) or not isinstance(value, int | Decimal | str):
+        return sys.maxsize
     try:
-        return int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+        return int(value)
+    except (ValueError, ArithmeticError):  # a string not a whole number; a Decimal NaN or infinity
         return sys.maxsize

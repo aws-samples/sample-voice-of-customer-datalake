@@ -13,17 +13,20 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from boto3.dynamodb.conditions import Key
 
 from shared.radar_keys import radar_owned_pk
 from shared.test.migrate_scripts import (
-    dry_run_on,
+    copied,
+    copies_of,
+    counted_then_redone,
+    defaults_rows_to_m1,
     migrate_copy_script,
     one_row_a_page,
-    redone_families,
+    recording_puts,
     rows_by_key,
     run_copy_step,
     table_deployment,
@@ -61,6 +64,7 @@ def script():
 
 @pytest.fixture
 def deployment(script):
+    """voc-radar holding the family's rows and two rows of other families."""
     yield from table_deployment(script, TABLE, [*ROWS, *LEFT])
 
 
@@ -69,22 +73,17 @@ def _run(script, store, *, apply: bool = True, now: datetime = NOW) -> dict[str,
 
 
 def _copies(dep) -> dict[tuple[str, str], dict[str, Any]]:
-    return {key: row for key, row in rows_by_key(dep.tables[TABLE]).items() if key[0].startswith(f'WS#{dep.ws}#')}
+    return copies_of(dep, dep.tables[TABLE])
 
 
 def test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice(script, deployment):
-    report, unchanged = dry_run_on(script, deployment, TABLE, STEP, HOLDER)
-    assert unchanged
-    assert report.get('families') == {'radar': len(ROWS)}
-    families = redone_families(script, deployment, TABLE, STEP, HOLDER)
-    assert (families['radar']['copied'], families['radar']['already']) == (0, len(ROWS))
+    families = counted_then_redone(script, deployment, TABLE, STEP, HOLDER, 'radar', len(ROWS))
+    assert families['radar']['read'] == len(ROWS)  # the rerun read every row again, writing none
 
 
 def test_every_row_moves_under_defaults_prefix_as_it_is(script, deployment):
-    report = _run(script, deployment.store)
-    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
-    ws = deployment.ws
-    copies = _copies(deployment)
+    copied(_run(script, deployment.store))
+    ws, copies = deployment.ws, _copies(deployment)
     moved = {(f'WS#{ws}#{row["pk"]}', row['sk']) for row in ROWS}
     assert moved <= set(copies)
     release = copies[f'WS#{ws}#RELEASE#acme', '2026-11-30#rel_1']
@@ -115,19 +114,13 @@ def test_default_s_hard_delete_reaches_every_copied_row(script, deployment):
         yield from table.query(KeyConditionExpression=Key(name).eq(value))['Items']
 
     ctx = SimpleNamespace(scope=WorkspaceScope(deployment.ws), radar=SimpleNamespace(iter_query=iter_query))
-    reached = set(sweeps._radar_partitions(ctx))
+    reached = set(sweeps._radar_partitions(cast(Any, ctx)))
     assert {pk for pk, _sk in _copies(deployment)} <= reached
 
 
 def test_each_partition_is_listed_before_any_of_its_rows_is_written(script, deployment):
-    written: list[tuple[str, str]] = []
-    real = deployment.store.put_copy
-
-    def put_copy(table: str, item: dict[str, Any]) -> bool:
-        written.append((str(item['pk']), str(item['sk'])))
-        return real(table, item)
-
-    _run(script, replace(deployment.store, put_copy=put_copy))
+    store, written = recording_puts(deployment.store)
+    _run(script, store)
     ws = deployment.ws
     owner_list = radar_owned_pk(WorkspaceScope(ws))
     for brand_pk in (f'WS#{ws}#RADARSCAN#acme', f'WS#{ws}#RELEASE#acme'):
@@ -192,5 +185,45 @@ def test_a_row_the_family_does_not_have_refuses_the_step(script, deployment, row
 
 def test_the_copies_are_defaults_rows_to_m1(script, deployment):
     _run(script, deployment.store)
-    for pk, sk in _copies(deployment):
-        assert script.m1.families.classify(TABLE, pk, sk) is None
+    assert defaults_rows_to_m1(script, TABLE, _copies(deployment))
+
+
+@pytest.mark.parametrize('row', [
+    {'sk': 'config', 'cadence': 'hourly'},
+    {'sk': 'config', 'max_brands': 26},
+    {'sk': 'config', 'query_cap': 101},
+    {'sk': 'config', 'query_cap': 0},
+    {'sk': 'brands', 'brands': [{'key': f'b{n}', 'label': f'B{n}'} for n in range(26)]},
+    {'sk': 'brands', 'brands': 'acme'},
+], ids=['cadence', 'max-brands', 'query-cap', 'query-cap-zero', 'brands-count', 'brands-not-a-list'])
+@pytest.mark.parametrize('apply', [True, False])
+def test_settings_over_a_workspaces_limits_refuse_the_step_before_any_write(script, deployment, row, apply):
+    """A workspace's routes save no settings past shared/radar_settings.py's and radar_brands.py's limits: such a row
+    copied would be one default's own settings page refuses to save back."""
+    deployment.tables[TABLE].put_item(Item={'pk': 'SETTINGS#radar', **row})
+    report = _run(script, deployment.store, apply=apply)
+    assert (report['status'], report.get('reason')) == ('refused', 'radar_settings_over_limits'), report
+    assert _copies(deployment) == {}
+
+
+@pytest.mark.parametrize('lock', [
+    {'pk': 'RADARSCAN', 'sk': 'LOCK'},
+    {'pk': 'RADARSCAN', 'sk': 'LOCK', 'expires_at': 'soon'},
+    {'pk': 'RADARSCAN', 'sk': 'LOCK', 'expires_at': True},
+], ids=['no-expiry', 'not-a-number', 'a-boolean'])
+def test_a_lock_whose_expiry_is_missing_not_a_number_or_a_boolean_counts_as_held(script, deployment, lock):
+    """A lock the step cannot tell has ended is never read as expired (migration_radar.py ``_expires``)."""
+    deployment.tables[TABLE].put_item(Item=lock)
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason')) == ('refused', 'radar_scan_running'), report
+
+
+@pytest.mark.parametrize(('pk', 'sk'), [
+    ('RADARSCAN', 'LAST'), ('RADARSCAN#acme', 'STATE'), ('RELEASE#acme', '2026-11-30#rel_1'),
+    ('SETTINGS#radar', 'config'), ('SETTINGS#radar', 'brands'), ('SETTINGS#radar', 'version'),
+])
+def test_every_form_of_the_family_is_personal_to_m1(script, pk, sk):
+    """A scan's ``LAST`` names who asked for it (``requested_by``), the settings rows their ``updated_by``: M1 places
+    every Radar form as personal, the mark the D5 check reads (migration_families.py)."""
+    form = script.m1.families.classify(TABLE, pk, sk, {})
+    assert (form.family, form.kind, form.personal) == ('radar', script.m1.families.MOVES, True)

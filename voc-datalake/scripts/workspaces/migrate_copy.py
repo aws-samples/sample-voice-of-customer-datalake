@@ -843,6 +843,7 @@ PERSONA_LIBRARY: Final = 'company_personas'
 RADAR_STEP: Final = 'radar'
 #: The agents' step (migration_agents.py), whose page guard holds each agent's owner to default's members.
 AGENTS_STEP: Final = 'agents'
+BOARD_STEP: Final = 'board'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
@@ -921,7 +922,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # The prioritization board (migration_board.py): its rows, ballots (a room's too), scoring setup and legacy
     # scores, one partition moved to ``WS#{d}#PRIORITIZATION`` as it is, which default's hard delete sweeps whole
     # and the erasure walks: nothing listed.
-    'board': ('voc-aggregates', ('board',)),
+    BOARD_STEP: ('voc-aggregates', ('board',)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
@@ -1246,8 +1247,8 @@ def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] 
     an event), the projects' rows held to the deployment's registries (``ProjectRegistries``), the review links' and
     the library's to theirs (``LinkRegistries``, ``LibraryRegistries``), the persona library's rows and avatars to
     P2's rules (``PersonaLibraryObjects``), the Radar's pages to no running scan (migration_radar.py
-    ``scan_running``), the agents' owners to default's members (migration_agents.py ``owners_are_members``); no
-    check for any other step."""
+    ``scan_running``), the agents' owners to default's members (migration_agents.py ``owners_are_members``), the
+    board's rows to the projects default holds (migration_board.py ``projects_held``); no check for any other step."""
     if step in REGISTERED_STEPS:
         return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
     if step in LIBRARY_STEPS:
@@ -1263,6 +1264,7 @@ STEP_GUARDS: Final[Mapping[str, Callable[[Store, str, Callable[[], datetime]], P
     **{step: (lambda store, _ws, _now: LinkRegistries(store)) for step in LINK_STEPS},
     **{step: (lambda store, ws, _now: PersonaLibraryObjects(store, ws)) for step in PERSONA_LIBRARY_STEPS},
     AGENTS_STEP: lambda store, ws, _now: partial(agent_rules.owners_are_members, store.is_member, ws),
+    BOARD_STEP: lambda store, ws, _now: partial(board_rules.projects_held, store.project_claim, ws),
     RADAR_STEP: lambda store, _ws, now: partial(radar_rules.scan_running, now,
                                                 lambda: store.read_source('voc-radar', radar_rules.LOCK_KEY)),
 }

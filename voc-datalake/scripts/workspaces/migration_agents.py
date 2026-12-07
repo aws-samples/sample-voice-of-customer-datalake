@@ -15,8 +15,9 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
   ``_workspace_agent_fields``: a workspace's agent turned on is a 409, its edits merging the stored value), so a copy
   left on would refuse every edit of it in default. It is copied with ``enabled`` false and ``migration_enabled``
   true, which keeps that it was on, for 3g3-r (the runs in a workspace) to turn it back on; a paused one's pause
-  ends with it, as turning an agent off ends it, kept in ``migration_paused``. The owners' decision,
-  proposed: the other way is ``ENABLED_AGENT`` refusing the step until the operator turns them off.
+  ends with it, as turning an agent off ends it, kept in ``migration_paused``. The step's report counts them
+  (``agents_disabled``). Taken by voc-eval3 and voc-lead (2026-12-07) over refusing the step until the operator turns
+  them off.
 - **Refused before any write** (``agents_item``, in the dry run too): an id not shaped like one (``malformed_id``: the
   delete drops such a registry row and reaches nothing), a row form the family does not have (``unknown_agent_row``),
   a listing index other than its own (``unknown_listing_index``), an engineering agent or flow (``engineering_agent``,
@@ -62,23 +63,19 @@ ENGINEERING_AGENT: Final = 'engineering_agent'
 ENGINEERING_FLOW: Final = 'engineering_flow'
 ACTIVE_RUN: Final = 'active_run'
 OWNER_NOT_MEMBER: Final = 'owner_not_member'
-#: The refusal of an agent turned on, should the owners choose it over copying it off (not used: see the docstring).
-ENABLED_AGENT: Final = 'agent_enabled'
-#: Kept on a copy whose source was on, for 3g3-r to turn it back on.
-MIGRATION_ENABLED: Final = 'migration_enabled'
+#: Kept on a copy whose source was on, for 3g3-r to turn it back on; the step's report counts the copies holding it
+#: (migration_copy.py ``COUNTED_MARKS``: ``agents_disabled``).
+MIGRATION_ENABLED: Final = copier.COUNTED_MARKS[FAMILY][0]
 #: Kept on a copy whose source was paused (when, by whom), for 3g3-r to restore the pause with it.
 MIGRATION_PAUSED: Final = 'migration_paused'
 #: An agent's pause (shared/agents_store.py ``set_paused``), which a copy turned off does not keep.
 PAUSE_FIELDS: Final = ('paused', 'paused_at', 'paused_by')
 
 
-class Refused(copier.ItemRefused):
-    """A row the agents step will not copy: the engine's ItemRefused for the family (``agents``), with its ``reason``,
-    named in migrate_copy.py ``REFUSALS`` too, so the step stops on it by name even when this module and the engine
-    were loaded apart."""
+class Refused(copier.FamilyRefused):
+    """A row the agents step will not copy (the family ``agents``), named in migrate_copy.py ``REFUSALS``."""
 
-    def __init__(self, reason: str) -> None:
-        super().__init__(FAMILY, reason)
+    of = FAMILY
 
 
 def partition_of(pk: str) -> tuple[str, str] | None:

@@ -172,6 +172,34 @@ def redone_families(script: ModuleType, deployment: SimpleNamespace, table: str,
     return run_copy_step(script, step, deployment.store, holder).get('families')
 
 
+def counted_then_redone(script: ModuleType, deployment: SimpleNamespace, table: str, step: str, holder: str,
+                        family: str, count: int) -> Any:
+    """A copy step's dry run, held to count ``count`` rows of ``family`` and write nothing, then a run and a rerun
+    after its checkpoint is removed, held to write nothing twice (every row ``already``): the rerun's families."""
+    report, unchanged = dry_run_on(script, deployment, table, step, holder)
+    _held(unchanged and report.get('families') == {family: count}, report)
+    families = redone_families(script, deployment, table, step, holder)
+    _held((families[family]['copied'], families[family]['already']) == (0, count), families)
+    return families
+
+
+def copied(report: Mapping[str, Any]) -> Mapping[str, Any]:
+    """``report``, held to be a copy step's that copied (``ready``, ``copied``)."""
+    _held((report['status'], report.get('outcome')) == ('ready', 'copied'), report)
+    return report
+
+
+def _held(ok: bool, what: object) -> None:
+    """A helper's own check: an AssertionError naming ``what`` fails the test that called it."""
+    if not ok:
+        raise AssertionError(what)
+
+
+def defaults_rows_to_m1(script: ModuleType, table: str, keys: Iterable[tuple[str, str]]) -> bool:
+    """Whether M1 reads every one of ``keys`` (``table``'s) as default's own row (no family it would place)."""
+    return all(script.m1.families.classify(table, pk, sk) is None for pk, sk in keys)
+
+
 def wired_store(script: ModuleType, s3: Any) -> Any:
     """main's store (migrate_copy.py ``store_for``) over moto, for a deployment whose stacks name the raw data
     bucket ``the-raw-bucket`` and the import bucket, DynamoDB through boto3 and S3 through ``s3`` (inside the

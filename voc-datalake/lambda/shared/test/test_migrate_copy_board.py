@@ -9,12 +9,15 @@ edit's base). Default's hard delete sweeps that partition whole and the erasure 
 no row is listed. A row form the partition does not have refuses the step. The script is loaded by path."""
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import replace
+from typing import Any, cast
 
 import pytest
 
 from shared.test.migrate_scripts import (
+    copied,
     copy_deployment,
+    defaults_rows_to_m1,
     migrate_copy_script,
     rows_by_key,
     run_copy_step,
@@ -23,6 +26,7 @@ from shared.test.migrate_scripts import (
 HOLDER = 'migration-m2-board1'
 STEP = 'board'
 BOARD = 'PRIORITIZATION'
+PROJECT = 'proj_1'
 ROWS = [
     {'pk': BOARD, 'sk': 'ROW#row_proj_1_default', 'row_id': 'row_proj_1_default', 'project_id': 'proj_1',
      'document_ids': ['doc_1'], 'is_default': True, 'first_ballot_at': '2026-11-01T09:00:00+00:00', 'ballot_writes': 3},
@@ -48,8 +52,12 @@ def script():
 
 @pytest.fixture
 def deployment(script):
+    """voc-aggregates holding the board and two rows of other families; default holds the board's project (the
+    projects step ran: its claim names default)."""
     deployments = copy_deployment(script, [*ROWS, *LEFT])
-    yield next(deployments)
+    dep = next(deployments)
+    dep.store = replace(dep.store, project_claim=lambda project: dep.ws if project == PROJECT else None)
+    yield dep
     next(deployments, None)
 
 
@@ -70,8 +78,7 @@ def test_a_dry_run_counts_the_family_and_writes_nothing(script, deployment):
 
 
 def test_every_row_ballot_and_the_setup_move_to_defaults_board_as_they_are(script, deployment):
-    report = _run(script, deployment.store)
-    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
+    copied(_run(script, deployment.store))
     copies = _copies(deployment)
     assert set(copies) == {(f'WS#{deployment.ws}#{BOARD}', row['sk']) for row in ROWS}
     config = copies[f'WS#{deployment.ws}#{BOARD}', 'CONFIG']
@@ -102,7 +109,7 @@ def test_default_s_hard_delete_sweeps_and_the_erasure_walks_the_one_partition_of
 
     _run(script, deployment.store)
     scope = WorkspaceScope(deployment.ws)
-    swept = set(PARTITION_FAMILIES['board'](type('Ctx', (), {'scope': scope})()))
+    swept = set(PARTITION_FAMILIES['board'](cast(Any, type('Ctx', (), {'scope': scope})())))
     pks = {pk for pk, _sk in _copies(deployment)}
     assert pks <= swept
     assert pks == {scoped_pk(scope, PRIORITIZATION_PK)}
@@ -111,6 +118,7 @@ def test_default_s_hard_delete_sweeps_and_the_erasure_walks_the_one_partition_of
 @pytest.mark.parametrize(('sk', 'reason'), [
     ('OTHER', 'unknown_board_row'),
     ('ROW#', 'unknown_board_row'),
+    ('ROW#row_9', 'unknown_board_row'),  # a row naming no project (every row is a project's)
     ('BALLOT#row_1', 'malformed_ballot'),
     ('BALLOT#row_1#member:sub-ada', 'malformed_ballot'),
     ('BALLOT#row#1#user:sub-ada', 'malformed_ballot'),  # a row id with '#', as ROW#row#1 is refused
@@ -148,5 +156,43 @@ def test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step
 
 def test_the_copies_are_defaults_rows_to_m1(script, deployment):
     _run(script, deployment.store)
-    for pk, sk in _copies(deployment):
-        assert script.m1.families.classify('voc-aggregates', pk, sk) is None
+    assert defaults_rows_to_m1(script, 'voc-aggregates', _copies(deployment))
+
+
+@pytest.mark.parametrize('claim', [None, 'ws_another', ''],
+                         ids=['no-claim', 'another-workspace', 'a-claim-naming-none'])
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_row_whose_project_default_does_not_hold_refuses_the_step_before_any_write(script, deployment, claim,
+                                                                                      apply):
+    """A row is a project's: one naming a project whose claim does not name default (the projects step not run for
+    it, or the project another workspace's) refuses, named, rather than copy a row default's board would not show."""
+    deployment.aggregates.put_item(Item={'pk': BOARD, 'sk': 'ROW#row_proj_2_default', 'row_id': 'row_proj_2_default',
+                                         'project_id': 'proj_2', 'document_ids': []})
+    claims = {PROJECT: deployment.ws, 'proj_2': claim}
+    report = _run(script, replace(deployment.store, project_claim=claims.get), apply=apply)
+    assert (report['status'], report.get('reason')) == ('refused', 'row_project_missing'), report
+    assert _copies(deployment) == {}
+
+
+def test_the_step_run_before_the_projects_step_refuses(script, deployment):
+    """No project of the board claimed by default yet: the step refuses on its first row, nothing written."""
+    report = _run(script, replace(deployment.store, project_claim=lambda _project: None))
+    assert (report['status'], report.get('reason')) == ('refused', 'row_project_missing'), report
+    assert _copies(deployment) == {}
+
+
+def test_the_real_store_reads_the_claim_the_projects_step_puts(script, monkeypatch):
+    """No stub: migrate_copy.py's store over moto with voc-projects named, as a deployment holding projects has it
+    (no projects table in the environment, as in the operator's shell). With no claim the step refuses; once the
+    store's own ``put_claim`` (the projects step's) claims the board's project for default, it copies."""
+    monkeypatch.delenv('PROJECTS_TABLE', raising=False)
+    deployments = copy_deployment(script, ROWS, tables={'voc-projects': []})
+    dep = next(deployments)
+    try:
+        refused = _run(script, dep.store)
+        assert (refused['status'], refused.get('reason')) == ('refused', 'row_project_missing'), refused
+        assert dep.store.put_claim(PROJECT, dep.ws, '2026-12-07T09:00:00+00:00')
+        copied(_run(script, dep.store))
+        assert len(_copies(dep)) == len(ROWS)
+    finally:
+        next(deployments, None)

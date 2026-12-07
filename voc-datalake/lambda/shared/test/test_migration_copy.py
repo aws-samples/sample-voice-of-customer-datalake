@@ -266,3 +266,12 @@ def test_defaults_prefix_comes_from_the_workspace_layer(copy):
     assert copy.default_prefix(WS) == f'WS#{WS}#'
     with pytest.raises(ValueError, match='not a workspace id'):
         copy.default_prefix('default')
+
+
+def test_a_familys_refusal_names_its_family_and_reason_and_one_naming_none_fails_at_its_definition(copy):
+    """``FamilyRefused``: a rules module's ``Refused`` gives its reason only, the family from ``of``; a subclass that
+    forgets ``of`` is a TypeError where it is defined, never a refusal of the family ``''``."""
+    refused = type('Refused', (copy.FamilyRefused,), {'of': 'board'})('malformed_ballot')
+    assert (refused.family, refused.reason, isinstance(refused, copy.ItemRefused)) == ('board', 'malformed_ballot', True)
+    with pytest.raises(TypeError, match='names no family'):
+        type('Unnamed', (copy.FamilyRefused,), {})

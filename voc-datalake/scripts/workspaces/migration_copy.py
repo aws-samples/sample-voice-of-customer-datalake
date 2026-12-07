@@ -39,7 +39,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migrate_default.py puts it
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_families, beside this module
@@ -254,8 +254,15 @@ class Counts:
     #: This page's missing objects, each a keyed digest of its copy's key (migration_objects.py ``missing_digest``).
     missing_digests: list[str] = field(default_factory=list)
 
+    #: A family whose copies carry a mark the report counts (``COUNTED_MARKS``: the attribute, the count's name): each
+    #: item read whose copy holds it true, copied or already there; counted, and shown, only for such a family.
+    mark: tuple[str, str] | None = None
+    marked: int = 0
+
     def as_row(self) -> dict[str, int]:
         row = {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
+        if self.mark is not None:
+            row = {**row, self.mark[1]: self.marked}
         if self.lists:
             row = {**row, 'listed': self.listed, 'listed_already': self.listed_already}
         if self.objects:
@@ -332,6 +339,22 @@ class ItemRefused(ValueError):
         self.family, self.reason = family, reason
 
 
+class FamilyRefused(ItemRefused):
+    """A family's ItemRefused, given its ``reason`` only: its rules module subclasses it, naming the family in
+    ``of``, and migrate_copy.py ``REFUSALS`` names the subclass, so the step stops on it by name even when the rules
+    module and the engine were loaded apart."""
+
+    of: ClassVar[str] = ''
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if not cls.of:
+            raise TypeError(f'{cls.__qualname__} names no family (of)')
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(type(self).of, reason)
+
+
 def _unchanged(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
@@ -347,6 +370,8 @@ def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: s
     for item in items:
         counts.read += 1
         copied = transform(copied_item(item, table, family, ws, at))
+        if counts.mark is not None and copied.get(counts.mark[0]) is True:
+            counts.marked += 1
         if put_new(copied):
             counts.copied += 1
             counts.digests.append(keyed_digest(key, canonical(copied)))
@@ -508,6 +533,12 @@ def list_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: s
             counts.listed_already += 1
 
 
+#: The families whose copies carry a mark the step's report counts: the agents' turned off on the way
+#: (migration_agents.py ``MIGRATION_ENABLED``), counted as ``agents_disabled`` for the runbook to say how many 3g3-r
+#: turns back on.
+COUNTED_MARKS: Final[Mapping[str, tuple[str, str]]] = {'agents': ('migration_enabled', 'agents_disabled')}
+
+
 def checkpoint_key(ws: str, table: str, step: str) -> dict[str, str]:
     return {'pk': f'WS#{ws}', 'sk': f'{CHECKPOINT_PREFIX}{table}#{step}'}
 
@@ -549,7 +580,8 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str], *,
                              objects_already=counted(name, 'objects_already'),
                              objects_changed=counted(name, 'objects_changed'),
                              objects_missing=counted(name, 'objects_missing'),
-                             objects_removed=counted(name, 'objects_removed'))
+                             objects_removed=counted(name, 'objects_removed'), mark=COUNTED_MARKS.get(name),
+                             marked=counted(name, COUNTED_MARKS[name][1]) if name in COUNTED_MARKS else 0)
                 for name in names}
     cursor = (row or {}).get('cursor')
     return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),

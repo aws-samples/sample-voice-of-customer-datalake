@@ -18,9 +18,12 @@ import pytest
 from boto3.dynamodb.conditions import Key
 
 from shared.test.migrate_scripts import (
-    dry_run_on,
+    copied,
+    copies_of,
+    counted_then_redone,
+    defaults_rows_to_m1,
     migrate_copy_script,
-    redone_families,
+    recording_puts,
     rows_by_key,
     run_copy_step,
     table_deployment,
@@ -64,27 +67,23 @@ def deployment(script):
         yield dep
 
 
+def _copies(dep) -> dict[tuple[str, str], dict[str, Any]]:
+    return copies_of(dep, dep.tables[TABLE])
+
+
 def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
+    """The agents step on ``store``, after a ready dry run (``apply`` False: a dry run of its own)."""
     return run_copy_step(script, STEP, store, HOLDER, apply=apply)
 
 
-def _copies(dep) -> dict[tuple[str, str], dict[str, Any]]:
-    return {key: row for key, row in rows_by_key(dep.tables[TABLE]).items() if key[0].startswith(f'WS#{dep.ws}#')}
-
-
 def test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice(script, deployment):
-    report, unchanged = dry_run_on(script, deployment, TABLE, STEP, HOLDER)
-    assert unchanged
-    assert report.get('families') == {'agents': len(ROWS)}
-    families = redone_families(script, deployment, TABLE, STEP, HOLDER)
-    assert (families['agents']['copied'], families['agents']['already']) == (0, len(ROWS))
+    families = counted_then_redone(script, deployment, TABLE, STEP, HOLDER, 'agents', len(ROWS))
+    assert families['agents']['agents_disabled'] == 1  # the rerun counts the one turned off again, as already there
 
 
 def test_every_row_moves_under_defaults_prefix_with_its_listing_index(script, deployment):
-    report = _run(script, deployment.store)
-    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
-    ws = deployment.ws
-    copies = _copies(deployment)
+    copied(_run(script, deployment.store))
+    ws, copies = deployment.ws, _copies(deployment)
     assert {(f'WS#{ws}#{row["pk"]}', row['sk']) for row in ROWS} <= set(copies)
     meta = copies[f'WS#{ws}#AGENT#{OFF_AGENT}', 'META']
     assert (meta['gsi1pk'], meta['gsi1sk'], meta['owner_sub']) == (f'WS#{ws}#AGENTS', 'Triage', OWNER)
@@ -99,7 +98,8 @@ def test_an_agent_turned_on_is_copied_off_its_being_on_kept_for_the_runs_slice(s
     """No run starts in a workspace yet (agents_handler.py ``_workspace_agent_fields``: a workspace's agent turned on
     is a 409), so a copy left on would make every edit of it in default a 409: it is copied off, and
     ``migration_enabled`` keeps that it was on, for 3g3-r to turn it back on."""
-    _run(script, deployment.store)
+    report = _run(script, deployment.store)
+    assert report['families']['agents']['agents_disabled'] == 1  # the runbook's count of those 3g3-r turns back on
     ws = deployment.ws
     meta = _copies(deployment)[f'WS#{ws}#AGENT#{AGENT}', 'META']
     assert (meta['enabled'], meta['migration_enabled']) == (False, True)
@@ -132,14 +132,8 @@ def test_an_agents_run_is_left_where_it_is(script, deployment):
 
 
 def test_each_partition_is_registered_in_default_before_its_rows(script, deployment):
-    written: list[tuple[str, str]] = []
-    real = deployment.store.put_copy
-
-    def put_copy(table: str, item: dict[str, Any]) -> bool:
-        written.append((str(item['pk']), str(item['sk'])))
-        return real(table, item)
-
-    _run(script, replace(deployment.store, put_copy=put_copy))
+    store, written = recording_puts(deployment.store)
+    _run(script, store)
     ws = deployment.ws
     registry = agent_registry_pk(WorkspaceScope(ws))
     entries = {sk: row for (pk, sk), row in _copies(deployment).items() if pk == registry}
@@ -189,5 +183,4 @@ def test_a_row_the_copy_cannot_take_refuses_the_step_before_any_write(script, de
 
 def test_the_copies_are_defaults_rows_to_m1(script, deployment):
     _run(script, deployment.store)
-    for pk, sk in _copies(deployment):
-        assert script.m1.families.classify(TABLE, pk, sk) is None
+    assert defaults_rows_to_m1(script, TABLE, _copies(deployment))
