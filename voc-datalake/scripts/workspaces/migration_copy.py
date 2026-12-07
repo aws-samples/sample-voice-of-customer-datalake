@@ -49,6 +49,7 @@ import migration_families  # each table's key attributes, the one map M1 reads t
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.migration_writes import MIGRATED_AT
 from shared.participants_keys import participants_index_key
+from shared.radar_keys import owned_row
 from shared.ws_repo import WorkspaceScope, user_context_owners_pk, watermark_directory_key
 
 #: The copied item's source keys, its table's key attributes (``table_keys``: ``{'pk': …, 'sk': …}``, or
@@ -85,6 +86,8 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-agents (3g3-c Option A, M2's engineering-agents step): ``pk``, and ``gsi1pk``, its listing index's partition
     # (core-stack.ts ``gsi1-by-agents-listing``), which no engineering row sets (a copied one naming none is kept so).
     'voc-agents': ('pk', 'gsi1pk'),
+    # voc-radar (M2's radar step): ``pk`` only; the table has no index (shared/radar_store.py).
+    'voc-radar': ('pk',),
 }
 #: A table whose deployment rows already carry a scope of their own in the partition key: the engineering agents'
 #: literal ``WS#default#…`` (lambda/engineering/connectors/identity.py ``WORKSPACE``), which is no workspace's.
@@ -422,12 +425,30 @@ def _conversants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str,
     return {**_listing_row(conversant_key(WorkspaceScope(ws), sub), item, at), CONVERSANT_FIRST_AT: at}
 
 
+#: The Radar partitions each brand has (a release timeline, a brand's scan state), which a workspace's owner list
+#: names (shared/radar_keys.py ``owned_row``); the scan's and the settings' partitions are fixed, swept whole.
+RADAR_BRAND_HEADS: Final = ('RELEASE#', 'RADARSCAN#')
+
+
+def _radar_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """A brand's Radar partition (``RELEASE#{brand}``, ``RADARSCAN#{brand}``) is listed in default's owner list,
+    ``WS#{d}#RADAR_OWNED`` / ``WS#{d}#{partition}``, the row the scan puts before it writes in one (shared/radar_keys.py
+    ``owned_row``), which default's hard delete reads (jobs/workspace_delete/sweeps.py ``_radar_partitions``); the
+    fixed partitions (``RADARSCAN``, ``SETTINGS#radar``) list nothing: the delete sweeps them whole."""
+    pk = str(item['pk'])
+    if not pk.startswith(RADAR_BRAND_HEADS):
+        return None
+    scope = WorkspaceScope(ws)
+    return _listing_row(owned_row(scope, scope.prefix + pk), item, at)
+
+
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
                                                       ('voc-participants', 'participants'): _participants_listing,
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
-                                                      ('voc-conversations', 'conversations'): _conversants_listing}
+                                                      ('voc-conversations', 'conversations'): _conversants_listing,
+                                                      ('voc-radar', 'radar'): _radar_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.

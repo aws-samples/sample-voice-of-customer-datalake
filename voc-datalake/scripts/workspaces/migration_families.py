@@ -246,11 +246,12 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', TTL, 'engineering_setup_states', 'CONNECTIONS#default#SETUP', personal=True),
     # the engineering agents' hard cap and role models (engineering/settings.py): the deployment's, scope-free
     *_forms('voc-agents', KEPT, 'deployment_settings', 'SETTINGS#engineering', personal=True),
-    *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#'),
+    # (personal: a scan's ``LAST`` names who asked for it, ``requested_by``; the settings rows their ``updated_by``)
+    *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#', personal=True),
     # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker,
     # one a workspace refuses (radar_keys.py)
     *(form for sk in ('config', 'brands', 'version') for form in _forms('voc-radar', MOVES, 'radar', 'SETTINGS#radar',
-                                                                        sk=sk)),
+                                                                        sk=sk, personal=True)),
     *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar'),
     # a brand's reviews, markers and counters: their workspace form exists since R1 (radar_store.py names each
     # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; a blocker until M2
@@ -295,7 +296,10 @@ STEPPED: Final = frozenset({
     ('voc-projects', 'library'),
     # the company persona library (its META, its personas and their avatars): a fixed container of every workspace's,
     # which default's delete, export and retention walk by its id, so no registry row and no claim is put for it
-    ('voc-projects', 'company_personas')})
+    ('voc-projects', 'company_personas'),
+    # the Radar (its scan, each brand's state and releases, its settings; each brand's partitions listed in default's
+    # owner list before its rows, so default's hard delete reaches them)
+    ('voc-radar', 'radar')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})

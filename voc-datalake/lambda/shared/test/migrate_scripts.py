@@ -16,7 +16,7 @@ from shared.test.repo_paths import load_module_from_path, repo_root
 #: one kept past its engine would raise a refusal the next module's migrate_copy.py does not catch.
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
     'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
-    'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects')
+    'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects', 'migration_radar')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:

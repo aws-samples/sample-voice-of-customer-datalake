@@ -2189,7 +2189,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     (('voc-projects', 'PROJECT#proj_1', 'META'), True),  # projects: the projects' wave's P1 copies it
     (('voc-projects', 'DOCSHARE#share_1', 'META'), True),  # docshares: the projects' wave's P3 copies them
     (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
-    (('voc-radar', 'RADARSCAN', 'x'), False),  # radar
+    (('voc-radar', 'RADARSCAN', 'LAST'), True),  # radar: its step copies it
     (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it
     (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), True),  # projects' links: another table, P1's own step

@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.427.00] - 2026-12-07
+
+3h-M2's copy of the deployment's Radar into default: its scan, each brand's scan state and release timeline, and the
+settings a workspace has of its own. M1 no longer refuses the family as one with no M2 step. Only the operator's
+migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The copy step `radar`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-radar, the family `radar`):
+  `RADARSCAN` / `LOCK` and `LAST`, `RADARSCAN#{brand}` / `STATE`, `RELEASE#{brand}` / `{date}#{id}` and
+  `SETTINGS#radar` / `config`, `brands`, `version`, each under default's prefix with every attribute as it is (the
+  table has no index: `pk` alone is rewritten, `migration_copy.py` `TABLE_PARTITION_ATTRIBUTES`).
+- **Listed before the rows** (`migration_copy.py` `_radar_listing`): default's hard delete reaches a brand's
+  partitions only through the owner list (`WS#{d}#RADAR_OWNED` / `{partition}`, jobs/workspace_delete/sweeps.py
+  `_radar_partitions`), so each `RELEASE#` and `RADARSCAN#` partition is listed there before any of its rows is
+  written, as the scan lists one; the fixed partitions are swept whole and list nothing.
+- **What refuses the step, in the dry run too, before anything of the page is written**
+  (`scripts/workspaces/migration_radar.py`, new):
+  - a brand partition whose key is not a brand key (`radar_brand_malformed`, shared/radar_brands.py `is_brand_key`);
+  - a row form the family does not have (`unknown_radar_row`: a `RADARSCAN` row other than `LOCK` / `LAST`, a
+    brand's scan row other than `STATE`);
+  - **a running scan** (`radar_scan_running`, the step's page guard `scan_running`): every page holding a Radar row
+    reads the deployment's `LOCK` (a strongly consistent get, one a page) and refuses while it has not expired, since
+    a scan writes the rows the copy walks; a scan started during the walk stops the next page. An expired lock is
+    copied as it is (default's first scan claims over it).
+  - a row default already holds at a copy's key, as for every family (`family_differs`): default is `migrating`, so
+    no scan of its own runs before the mark (the scan's fan-out takes active workspaces only).
+
+### Changed
+
+- **M1 no longer waits on the Radar** (`scripts/workspaces/migration_families.py` `STEPPED`): `('voc-radar',
+  'radar')`, this step's table, so precondition 2 no longer refuses a deployment's Radar as a family with no step.
+  The reviews (`radar_reviews`) and the other `SETTINGS#radar` rows (`radar_settings_other`) stay blockers.
+- **The family is personal** (`migration_families.py`): a scan's `LAST` names who asked for it (`requested_by`) and
+  the settings rows who saved them (`updated_by`), so M1's per-family personal-data count includes it.
+- `docs/multi-workspace.md`: the row families' "Radar" row names the step.
+- `test_migrate_copy_project_objects.py`: the renamed renewal test has its docstring (train 21's follow-up).
+
+### Open, for the lead and the owner
+
+- **The erasure does not reach the names on these rows** (TENETS.md D5): `requested_by` and `updated_by` are not
+  stripped by an erasure by email, in the deployment or in a copy. The same gap as before the copy, now named.
+- **M3's delta** lists in default's owner list any brand partition made after this step, and copies the rows that
+  keep moving in the deployment (`version`, `LAST`, a brand's `STATE`, new releases) as changed.
+- **The search provider's key stays the deployment's**: a workspace's scan never uses it, so default's scans after the
+  cut-over lose that source unless the design gives default one. An owner question.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_radar.py` (new, against moto): a dry run counts the family and writes
+  nothing, a rerun writes nothing twice; every row moves under default's prefix as it is, the blockers' rows left;
+  each brand's partitions listed in default's owner list, before any of their rows; default's hard delete
+  (`_radar_partitions`) reaches every copy; a scan holding its lock, a malformed brand key and an unknown row form
+  refuse the step in both modes; the lock is read on every page, whichever page holds it, and a scan started during
+  the walk stops the next page; M1 reads the copies as default's. Each red on the code before (no `radar` step; the
+  lock read on its own page only).
+- `test_migrate_default_script.py`: a Radar row now passes precondition 2. `test_migration_copy.py`'s table that is
+  not copied is now voc-feature-requests.
+- `migrate_scripts.py` unloads `migration_radar` with the script, and its refusals are a `Refused` of its own named in
+  `migrate_copy.py` `REFUSALS`, as the other families' rules modules are: a test file loading the script after
+  another one meets the step's refusals by name.
+
 ## [7.426.00] - 2026-12-07
 
 M3's schedule rule: M1's schedules check no longer refuses on the retention window and the trial expiry, the two

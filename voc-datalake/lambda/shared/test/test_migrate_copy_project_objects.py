@@ -522,6 +522,8 @@ def test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows(scri
 
 
 def test_a_held_hold_is_renewed_before_each_write_and_after_each_object(script, deployment):
+    """A first run renews the hold before each object's write (the engine's ``renew``) and after each object, written
+    or found ``already`` (``_move_objects``), so the last renewal comes before the page's rows."""
     asked, renew = _renewals([])
     report = _run(script, replace(deployment.store, renew_lock=renew))
     assert (report['outcome'], report['families']['projects']['objects_copied']) == ('copied', 4)
