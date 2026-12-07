@@ -91,7 +91,7 @@ def test_the_entries_run_in_the_designs_order():
         'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods',
         'board',
         'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares', 'projects',
-        'participants', 'library', 'agents', 'conversations', 'control_rows']
+        'participants', 'library', 'agents', 'engineering', 'conversations', 'control_rows']
 
 
 def test_only_the_feedback_and_the_memory_are_tombstoned():

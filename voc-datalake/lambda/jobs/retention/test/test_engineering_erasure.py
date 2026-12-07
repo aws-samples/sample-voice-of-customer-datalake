@@ -841,11 +841,13 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
 
 def test_the_python_keys_and_attributes_are_the_grants():
     source = RETENTION_WORKER.read_text(encoding='utf-8')
-    assert _ts_partitions(source, 'issueClaims') == [engineering_lineage.CLAIMS_PARTITION]
+    # The keys the walk builds for a scope (``_claims_partition``, ``_runlist_prefix``, ``_run_prefix``), this one's.
+    scope = ENGINEERING_WORKSPACE
+    assert _ts_partitions(source, 'issueClaims') == [engineering_lineage._claims_partition(scope)]
     assert _ts_list(source, 'ISSUE_CLAIM_ATTRIBUTES') == list(engineering_lineage.CLAIM_ATTRIBUTES)
-    assert _ts_partitions(source, 'runReads') == [f'{engineering_lineage.RUNLIST_PREFIX}*',
-                                                  f'{engineering_lineage.RUN_PREFIX}*']
-    assert _ts_partitions(source, 'runUpdates') == [f'{engineering_lineage.RUN_PREFIX}*']
+    assert _ts_partitions(source, 'runReads') == [f'{engineering_lineage._runlist_prefix(scope)}*',
+                                                  f'{engineering_lineage._run_prefix(scope)}*']
+    assert _ts_partitions(source, 'runUpdates') == [f'{engineering_lineage._run_prefix(scope)}*']
     assert _ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES') == list(engineering_lineage.RUN_ATTRIBUTES)
     assert _ts_partitions(source, 'agentMemory') == [f'WS#{ENGINEERING_WORKSPACE}#AMEM#*']
     assert _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS') == [memory_erasure.TOMBSTONE_PK, AUDIT_PK]
@@ -857,9 +859,10 @@ def test_the_python_keys_and_attributes_are_the_grants():
 def test_the_engineering_keys_are_the_engineering_stores_own():
     """The retention bundle holds no runtime module: its keys are spelled again, and held to the runtime's here."""
     assert engineering_lineage.ENGINEERING_SCOPE == ENGINEERING_WORKSPACE
-    assert engineering_lineage.CLAIMS_PARTITION == agents_store.ISSUE_RUN_PK
-    assert engineering_lineage.RUNLIST_PREFIX == engineering_runs.RUNLIST_PREFIX
-    assert f'{engineering_lineage.RUN_PREFIX}{RUN_ERASED}' == engineering_runs.run_pk(RUN_ERASED)
+    scope = engineering_lineage.ERASURE_SCOPES[-1]
+    assert engineering_lineage._claims_partition(scope) == agents_store.ISSUE_RUN_PK
+    assert engineering_lineage._runlist_prefix(scope) == engineering_runs.RUNLIST_PREFIX
+    assert f'{engineering_lineage._run_prefix(scope)}{RUN_ERASED}' == engineering_runs.run_pk(RUN_ERASED)
     assert memory_erasure.person_partition(ENGINEERING_WORKSPACE, 'p-1') == Scope('person', person='p-1').partition(
         ENGINEERING_WORKSPACE)
 

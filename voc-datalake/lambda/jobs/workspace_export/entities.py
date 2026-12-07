@@ -28,7 +28,10 @@ workspace layer (shared/ws_repo.py):
   fields it lists;
 * from voc-aggregates (3h-S7): ``prototype_pins``, the testers' pins (replies included) on each of the workspace's
   prototype pin forms, ``WS#{ws}#PINS#{form}``, the forms found through their ``FORM#pf_…`` rows in its forms
-  partition (which ``feedback_forms`` exports); the pins of the deployment's prototypes are not the workspace's.
+  partition (which ``feedback_forms`` exports); the pins of the deployment's prototypes are not the workspace's;
+* from voc-engineering and voc-eng-workspace (3g3-c part 3, jobs/workspace_export/engineering.py), for the
+  engineering scope's own workspace only: ``engineering`` (its rows, the one Scan of the export: the layer's filter and row check
+  keep it to that workspace's rows) and ``engineering_objects`` (its objects, listed by key and size).
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -47,6 +50,9 @@ from typing import Any, Final
 from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
 from jobs.workspace_export.agents import SKIPPED as AGENT_REGISTRY_SKIPPED
 from jobs.workspace_export.agents import AgentsSource
+from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
+from jobs.workspace_export.engineering import NOT_DEPLOYED as ENGINEERING_NOT_DEPLOYED
+from jobs.workspace_export.engineering import EngineeringSource
 from jobs.workspace_export.library import ENTITIES as LIBRARY_ENTITIES
 from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import ENTITIES as MEMORY_ENTITIES
@@ -88,10 +94,10 @@ __all__ = ['ENTITIES', 'FILE_CAP', 'ExportRefused', 'Source', 'encode_row', 'man
 #: never shifts a running export onto another: one that was past it across a deploy finishes without it (its count
 #: reads 0), one that was before it writes it. A checkpoint from before phases were named is read by the 4b order.
 #: The project entities (7.39.00) come after the memory's; the agents' (7.80.00) after the library's; the
-#: prototypes' pins (7.353.00, 3h-S7) last.
+#: prototypes' pins (7.353.00, 3h-S7), then the engineering scope's (3g3-c part 3) last.
 ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
-                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins')
+                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins', *ENGINEERING_ENTITIES)
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
 FILE_CAP: Final = 256 * 1024 * 1024
 #: What an export never carries of a row: a hash of a person's value (it could confirm a guessed one): an erasure's
@@ -311,7 +317,8 @@ class Source:
 
     def __init__(self, scope: WorkspaceScope, feedback: WorkspaceTable, aggregates: WorkspaceTable,
                  workspaces: Any, memory: WorkspaceTable, projects: ProjectSource,
-                 library: LibrarySource | None = None, agents: AgentsSource | None = None) -> None:
+                 library: LibrarySource | None = None, agents: AgentsSource | None = None,
+                 engineering: EngineeringSource | None = None) -> None:
         self.scope = scope
         self._feedback = feedback
         self._aggregates = aggregates
@@ -320,6 +327,8 @@ class Source:
         self.projects = projects
         self.library = library
         self.agents = agents
+        # (3g3-c part 3) none without its views, as for an older caller: then nothing engineering is read
+        self.engineering = engineering or EngineeringSource(scope, None, None)
 
     # ── Where each entity starts ────────────────────────────────────────────────────────────────────────────
 
@@ -366,6 +375,9 @@ class Source:
         if entity in AGENT_ENTITIES:
             # Already only the fields agents.py lists per row kind; none without its view (an older caller's).
             return self.agents.page(entity, cursor) if self.agents is not None else Page([], None)
+        if entity in ENGINEERING_ENTITIES:
+            # Only the engineering scope's own workspace's, whole but their index keys (engineering.py).
+            return self.engineering.page(entity, cursor)
         if entity in _AGGREGATE_PARTITIONS:
             partition, condition, values = _AGGREGATE_PARTITIONS[entity](self.scope)
             page = self._aggregates.query('pk', partition, **sort_key(condition, values), **start(cursor.get('start')))
@@ -518,7 +530,7 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
              completed_at: str, files: Mapping[str, list[str]], counts: Mapping[str, int],
              daily_total: int, objects: Mapping[str, Any], memory_left_out: Mapping[str, tuple[int, bool]],
              conversations: int | None, memory_exported: bool = True, projects_exported: bool = True,
-             pins_exported: bool = True) -> bytes:
+             pins_exported: bool = True, engineering: Mapping[str, Any] | None = None) -> bytes:
     """``manifest.json``: every entity with its files and count, the counts check against the workspace's
     ``daily_total`` counters, what is not per workspace yet, not exported or excluded, the workspace's objects
     (``objects``: jobs/workspace_export/objects.py ``manifest_section``), and the memory left out (``memory_left_out``:
@@ -529,8 +541,10 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
     from an earlier release's checkpoint past their count (the section then says they were not counted).
     ``projects_exported`` False (a run resumed from a checkpoint of an earlier release past the project entities)
     lists ``projects`` as not exported; the ``projects`` section counts the projects (``_projects_section``).
-    ``pins_exported`` False (the same, past the entities: the pins are the last) lists ``prototype_pins`` as not
-    exported, and its section says so."""
+    ``pins_exported`` False (the same, past the entities: the pins are the last before the engineering ones) lists
+    ``prototype_pins`` as not exported, and its section says so. ``engineering``: ``{exported, note}``
+    (engineering.py ``EngineeringSource``: whether the engineering scope's data is in it, and why not); none given,
+    it is not (no engineering agents)."""
     feedback = int(counts.get('feedback', 0))
     not_exported = dict(NOT_EXPORTED)
     if not memory_exported:
@@ -562,6 +576,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'projects': _projects_section(counts, exported=projects_exported),
         'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0))},
         'prototype_pins': {'note': PINS_NOTE if pins_exported else PINS_NOT_RUN},
+        'engineering': dict(engineering) if engineering is not None else {'exported': False,
+                                                                           'note': ENGINEERING_NOT_DEPLOYED},
         'not_per_workspace': {name: {'status': 'not_per_workspace', 'phase': 3, 'count': 0}
                               for name in NOT_PER_WORKSPACE},
         'not_exported': not_exported,

@@ -139,7 +139,7 @@ import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from './core-buckets';
-import { engineeringScopeOf } from '../utils/engineering-workspace';
+import { DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf } from '../utils/engineering-workspace';
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
@@ -342,14 +342,29 @@ const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
  * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing (since
  *   7.170.00 in the reads policy of every build, `createRetentionWorker`).
  */
-/** The partitions an erasure walks, under the engineering scope `workspace` (`default`, or with
- *  -c engineeringWorkspace the default workspace's id: lib/utils/engineering-workspace.ts). */
+/** The partitions an erasure walks, under one engineering scope `workspace` (`default`, or with
+ *  -c engineeringWorkspace the default workspace's id: lib/utils/engineering-workspace.ts); with the flag the grants
+ *  hold both scopes' (`engineeringErasurePartitionsOf`). */
 const engineeringErasurePartitions = (workspace: string) => ({
   issueClaims: [`ISSUE_RUN#${workspace}`],
   runReads: [`WS#${workspace}#RUNLIST#*`, `WS#${workspace}#RUN#*`],
   runUpdates: [`WS#${workspace}#RUN#*`],
   agentMemory: [`WS#${workspace}#AMEM#*`],
 });
+/** The partitions an erasure walks under every scope it reads (D5, 3g3-c part 3): `default` alone without
+ *  -c engineeringWorkspace (byte for byte the one scope's lists), and with it `default` then the id, because M2 copies
+ *  the engineering rows under the id and leaves the originals under `default` until its cleanup
+ *  (lambda/jobs/retention/engineering_lineage.py `ERASURE_SCOPES`, agent_memory.py). Each list keeps that order. */
+function engineeringErasurePartitionsOf(scope: Construct): ReturnType<typeof engineeringErasurePartitions> {
+  const each = [...new Set([DEFAULT_ENGINEERING_SCOPE, engineeringScopeOf(scope)])]
+    .map((workspace) => engineeringErasurePartitions(workspace));
+  return {
+    issueClaims: each.flatMap((partitions) => partitions.issueClaims),
+    runReads: each.flatMap((partitions) => partitions.runReads),
+    runUpdates: each.flatMap((partitions) => partitions.runUpdates),
+    agentMemory: each.flatMap((partitions) => partitions.agentMemory),
+  };
+}
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
 const ENGINEERING_RUN_ATTRIBUTES = ['pk', 'sk', 'feedback', 'erased_evidence'];
 const AGENT_MEMORY_AUDIT_PARTITIONS = ['AUDIT#tombstone#agent_memory_person', 'AUDIT#delete'];
@@ -463,7 +478,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
         StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       },
     });
-  const partitions = engineeringErasurePartitions(engineeringScopeOf(worker));
+  const partitions = engineeringErasurePartitionsOf(worker);
   walks.addStatements(attributeQuery('QueryIssueRunClaims', agentsTable, partitions.issueClaims,
     ISSUE_CLAIM_ATTRIBUTES));
   walks.addStatements(keyScopedWriteStatement(agentsTable, ['UpdateItem'], partitions.issueClaims,

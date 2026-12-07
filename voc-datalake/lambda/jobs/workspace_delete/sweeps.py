@@ -6,8 +6,16 @@ page at a time from a checkpointed cursor: ``pages(ctx, cursor)`` reads one page
 after them, None when the sweep is done), then ``note`` lists what a later sweep needs (the counter partitions a
 feedback page touched, a form's id), then ``tombstone`` writes one tombstone per item (a conditional put of a new
 key, before any delete), then ``delete`` deletes the page and answers how many rows or objects went. Every read is a
-Query, a GetItem or a listing of ``ws/{ws}/``, never a Scan; every key goes through the workspace layer
-(shared/ws_repo.py), which refuses one outside the workspace before any call.
+Query, a GetItem or a listing of ``ws/{ws}/``, never a Scan, with one exception: the ``engineering`` sweep's keys-only
+Scan of voc-engineering (3g3-c part 3), which runs only when the deleted workspace is the engineering scope
+(shared/engineering_scope.py ``ENGINEERING_SCOPE``, default's id). That table holds no registry the delete could walk
+(about twenty key families under ``WS#<scope>#``). The Scan reads every key of it, the ``default`` originals M2 copies
+and leaves included (other workspaces keep c1's 409), so what holds it to the deleted workspace's own keys is the
+prefix filter on ``WS#{ws}#`` and the check of every key before its delete (``_own_engineering_key``, and the layer's
+own), not the table's contents; keys only, a rare operator job, paged and resumable. Until 3g3-c part 4 that
+workspace's delete is refused before any sweep (shared/workspace_deletes.py ``ENGINEERING_SCOPE_NOT_YET``): the sweep
+is built, and runs once part 4 lifts the refusal. Every key goes through the workspace layer (shared/ws_repo.py), which
+refuses one outside the workspace before any call.
 
 ``WORKSPACE_DELETE_GRANTS`` (lib/utils/workspace-delete-grants.ts) names the same sweeps, each with the grants it
 needs, which each entry also declares beside its code (``Sweep.grants``); a test keeps the two equal and ties them to
@@ -19,7 +27,8 @@ The entry kinds: a fixed set of partitions listed once into the inventory, then 
 (``_partitions_sweep``); an owner list (``owner_list_sweep``: a partition of rows naming further partitions of the same
 table, each deleted in full, then the list itself LAST, so a sweep stopped anywhere resumes from the list: the import
 runs, the members' objectives, the people and lists, the conversations); and entries with their own pages (the feedback, the counters, the
-memory, the objects of each bucket, the projects with each project's comments child, the review links, the control rows). ``Sweep.partitions`` is an entry's enumeration of what it reads, where it has
+memory, the objects of each bucket, the projects with each project's comments child, the review links, the engineering
+scope's rows and objects, the control rows). ``Sweep.partitions`` is an entry's enumeration of what it reads, where it has
 a fixed one; the memory's is shared/memory_partitions.py, the export's too.
 
 What a tombstone or an audit row holds: counts and item ids only (a feedback id, a memory id: ``{ws}#{memory id}``),
@@ -54,6 +63,7 @@ from shared.dimension_config import allowed_values, load_dimensions_config
 from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
 from shared.form_test_responses import TEST_RESPONSES_PK
@@ -153,6 +163,9 @@ __all__ = [
     'OutOfTime',
     'OwnerList',
     'Sweep',
+    'delete_engineering',
+    'engineering_key_page',
+    'engineering_reachable',
     'listed_left',
     'memory_pages',
     'partition_has_rows',
@@ -254,6 +267,11 @@ class Context:
     #: voc-agents (7.80.00): the workspace's registry of its agents' and workflows' partitions
     #: (``WS#{ws}#AGENT_REGISTRY``) and the partitions it names (the ``agents`` entry), read for their keys alone.
     agents: WorkspaceTable
+    #: voc-engineering and voc-eng-workspace (3g3-c part 3, the ``engineering`` entry): the engineering scope's rows
+    #: (``WS#{ws}#…``) and objects (``ws/{ws}/…``), each through the workspace's view; None without the engineering
+    #: agents (the job is told neither table nor bucket).
+    engineering: WorkspaceTable | None = None
+    engineering_objects: WorkspaceObjectVersions | None = None
     counts: dict[str, int] = field(default_factory=dict)
     pacer: Pacer = field(default_factory=Pacer)
     #: Whether the invocation still has its hand-over reserve (handler.py): checked inside a page's tombstones, so
@@ -959,6 +977,112 @@ def _import_objects(ctx: Context) -> WorkspaceObjectVersions:
     return ctx.import_objects
 
 
+# ── engineering (3g3-c part 3: the engineering scope's rows and objects) ──────────────────────────────────────────
+
+#: The keys one page of the engineering Scan evaluates at most (DynamoDB applies it before the filter; a page of keys
+#: alone stays far under its 1 MB): about 4.2k rows in all on a busy deployment, so a handful of pages.
+ENGINEERING_SCAN_LIMIT: Final = 1000
+#: Where an engineering page's rows come from (``_STAGE``, on each row and in the cursor): voc-engineering's rows, then
+#: voc-eng-workspace's object versions.
+_STAGE: Final = 'stage'
+_ROWS: Final = 'rows'
+_OBJECTS: Final = 'objects'
+#: The counts of what the entry deleted, and of a workspace it did not reach.
+ENGINEERING_ROWS: Final = 'engineering_rows'
+ENGINEERING_OBJECTS: Final = 'engineering_objects'
+NOT_ITS_SCOPE: Final = 'engineering_not_its_scope'
+NOT_DEPLOYED: Final = 'engineering_not_deployed'
+
+
+def engineering_reachable(ctx: Context) -> bool:
+    """Whether the workspace is the engineering scope (``ENGINEERING_SCOPE``: default's id once
+    ``ENGINEERING_WORKSPACE`` names it; ``default`` before, which no workspace id is) and the deployment has the
+    engineering agents (the job told their table and bucket). Read at each call, so a test sets the scope."""
+    return (ctx.scope.ws == ENGINEERING_SCOPE and ctx.engineering is not None
+            and ctx.engineering_objects is not None)
+
+
+def _engineering_table(ctx: Context) -> WorkspaceTable:
+    if ctx.engineering is None:
+        raise RuntimeError('the engineering table is not configured')
+    return ctx.engineering
+
+
+def _engineering_objects(ctx: Context) -> WorkspaceObjectVersions:
+    if ctx.engineering_objects is None:
+        raise RuntimeError('the engineering workspace bucket is not configured')
+    return ctx.engineering_objects
+
+
+def _own_engineering_key(ctx: Context, row: Mapping[str, Any]) -> dict[str, Any]:
+    """``row``'s key, only when it is one of the workspace's partitions (``WS#{ws}#…``); ``OutOfScopeError`` for any
+    other (the layer's Scan and batch delete refuse it too: held here once more, before anything is sent)."""
+    if not ctx.scope.owns(row.get('pk')) or not isinstance(row.get('sk'), str):
+        raise OutOfScopeError('an engineering key outside the workspace')
+    return key(row, TABLE_KEY)
+
+
+def engineering_key_page(ctx: Context, cursor_start: object) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """One page of the keys of the workspace's rows in voc-engineering, and where the next page starts (None: done): a
+    keys-only, strongly consistent Scan (``KEYS_ONLY``: the delete role's Scan requires it) through the workspace's
+    view, which filters on ``begins_with(pk, 'WS#{ws}#')`` and refuses any other row it is handed. The cursor is a
+    position in the whole table (often another scope's key: ``Limit`` applies before the filter)."""
+    page = _engineering_table(ctx).scan(Limit=ENGINEERING_SCAN_LIMIT, ConsistentRead=True, **KEYS_ONLY,
+                                        **start(cursor_start))
+    return [_own_engineering_key(ctx, row) for row in items(page)], last_key(page)
+
+
+_engineering_object_pages = _object_pages_for(_engineering_objects, 'engineering_uploads_aborted')
+_delete_engineering_versions = _delete_objects_for(_engineering_objects)
+
+
+def _engineering_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
+    """The engineering scope's own workspace's engineering data; for any other workspace nothing, counted
+    (``NOT_ITS_SCOPE``; ``NOT_DEPLOYED`` for the scope's without the engineering agents), no call sent. Stage
+    ``rows``: the keys of its rows in voc-engineering, a Scan page at a time (``engineering_key_page``, the cursor's
+    ``start``); stage ``objects``: voc-eng-workspace under ``ws/{ws}/`` as the raw bucket's (its open uploads aborted,
+    then every version and delete marker, the cursor's ``objects``)."""
+    if cursor is None:
+        if ctx.scope.ws != ENGINEERING_SCOPE:
+            ctx.count(NOT_ITS_SCOPE)
+            return Batch([], None)
+        if not engineering_reachable(ctx):
+            ctx.count(NOT_DEPLOYED)
+            return Batch([], None)
+        return Batch([], {_STAGE: _ROWS, 'start': None})
+    if cursor.get(_STAGE) == _ROWS:
+        rows, following = engineering_key_page(ctx, cursor.get('start'))
+        return Batch([{**row, _STAGE: _ROWS} for row in rows],
+                     {_STAGE: _ROWS, 'start': following} if following else {_STAGE: _OBJECTS, _OBJECTS: None})
+    if cursor.get(_STAGE) != _OBJECTS:
+        raise ValueError('an engineering cursor names no stage')
+    inner = _engineering_object_pages(ctx, cursor.get(_OBJECTS))
+    if inner.following is None:
+        return Batch([], None)
+    return Batch([{**row, _STAGE: _OBJECTS} for row in inner.rows], {_STAGE: _OBJECTS, _OBJECTS: inner.following})
+
+
+def delete_engineering(ctx: Context, batch: Batch) -> int:
+    """A page of the engineering entry deleted: its rows by their keys (each one of the workspace's, checked first:
+    one outside it refuses the whole page before anything is sent), or its object versions by version id (the layer
+    refuses one outside ``ws/{ws}/``; one S3 would not delete is listed again, as the raw bucket's)."""
+    if not batch.rows:
+        return 0
+    stages = {row.get(_STAGE) for row in batch.rows}
+    if stages == {_ROWS}:
+        keys = [_own_engineering_key(ctx, row) for row in batch.rows]
+        deleted = _remove(_engineering_table(ctx), keys)
+        ctx.count(ENGINEERING_ROWS, deleted)
+        return deleted
+    if stages != {_OBJECTS}:
+        raise ValueError('an engineering page mixes its stages')
+    inner = Batch([{'key': row['key'], 'version_id': row['version_id']} for row in batch.rows],
+                  (batch.following or {}).get(_OBJECTS))
+    deleted = _delete_engineering_versions(ctx, inner)
+    ctx.count(ENGINEERING_OBJECTS, deleted)
+    return deleted
+
+
 # ── projects ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 #: Which table a project page's row came from (its ``ProjectPartition.table_env``), kept beside its key.
@@ -1369,6 +1493,11 @@ SWEEPS: Final = (
     owner_list_sweep('library', OWNER_LISTS['library']),
     # The agents and workflows (7.80.00): each partition the registry names, then the registry LAST (OWNER_LISTS above).
     owner_list_sweep('agents', OWNER_LISTS['agents']),
+    # The engineering scope's rows in voc-engineering and objects in voc-eng-workspace (3g3-c part 3), only when the
+    # deleted workspace is that scope (default's id; its delete refused until part 4): the one Scan of the delete,
+    # keys only, filtered to WS#{ws}# and each key checked (the module docstring says why); for any other workspace a
+    # no-op, counted.
+    Sweep('engineering', 'engineering', _engineering_pages, delete_engineering, grants=('engineering',)),
     # The members' conversations: the owner list in voc-conversations (conversants_pk, one row per sub) names each
     # owner's partition in the workspace, with their conversations and Stop markers. Each listed partition goes in
     # full, then the list LAST, so a stopped sweep resumes from it; every read is of keys alone (KEYS_ONLY, which the

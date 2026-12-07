@@ -239,8 +239,11 @@ ALLOWED_OPTIONS: Final[Mapping[str, frozenset[str]]] = {
     'query': frozenset({'IndexName', 'Limit', 'ExclusiveStartKey', 'ScanIndexForward', 'ConsistentRead',
                         'ProjectionExpression', 'FilterExpression', 'ExpressionAttributeNames',
                         'ExpressionAttributeValues', 'Select', 'ReturnConsumedCapacity'}),
-    # The filter is a boto3 condition (``Attr``), ANDed with the scope's own: no names or values of its own.
-    'scan': frozenset({'Limit', 'ExclusiveStartKey', 'FilterExpression', 'ConsistentRead', 'ReturnConsumedCapacity'}),
+    # The filter is a boto3 condition (``Attr``), ANDed with the scope's own: no values of its own. A projection may
+    # narrow what comes back (the hard delete's keys-only Scan, ``KEYS_ONLY``: its names are the projection's; boto3
+    # adds the filter's own placeholders after them), never what is read: the scope's filter and row check still hold.
+    'scan': frozenset({'Limit', 'ExclusiveStartKey', 'FilterExpression', 'ConsistentRead', 'ReturnConsumedCapacity',
+                       'ProjectionExpression', 'ExpressionAttributeNames', 'Select'}),
 }
 #: DynamoDB's ceiling on the entries of one TransactWriteItems.
 MAX_TRANSACT_ITEMS: Final = 100
@@ -1754,7 +1757,11 @@ class WorkspaceTable:
         is a workspace's category reprocess (jobs/category_reprocess) in two cases only: a job checkpointed with a
         Scan cursor before the reprocess read the workspace's own day partitions (shared/reprocess_slices.py
         ``read_day_page``), and a workspace whose ``META`` names no ``created_at``. Every other workspace job Queries
-        its ``WS#{ws}#DATE#{day}`` partitions of gsi1-by-date.
+        its ``WS#{ws}#DATE#{day}`` partitions of gsi1-by-date. And voc-engineering (3g3-c part 3): the hard delete's
+        keys-only Scan and the export's of the engineering scope's own workspace (jobs/workspace_delete/sweeps.py
+        ``engineering_key_page``, jobs/workspace_export/engineering.py). That table also holds the ``default``
+        originals M2 leaves, so the Scan reads past them: the scope's filter and the row check below (and the
+        delete's check of each key) are what keep its answer to the workspace's own rows.
         """
         self._check_options('scan', kwargs)
         request = dict(kwargs)

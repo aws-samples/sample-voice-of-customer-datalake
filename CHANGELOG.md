@@ -18,6 +18,101 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.424.00] - 2026-12-07
+
+The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its
+engineering rows and lists its objects, an erasure reaches both scopes, and the hard delete's `engineering` sweep is
+built. **The hard delete of that one workspace is refused until part 4**, because neither its export nor its delete
+can yet take all of its engineering data. No behaviour change on a deployment that isn't migrating: with no
+`ENGINEERING_WORKSPACE`, the engineering scope is `default`, which is no workspace's id, so no export or delete reaches
+voc-engineering, no delete is refused, and the erasure walks `default` alone, as before. The new IAM statements and
+variables are given only with `-c engineeringWorkspace`, so without it every role is as before. One visible change on
+every deployment: each workspace's export manifest gains an `engineering` note and two empty entities.
+
+### Added
+
+- **The hard delete of the engineering scope's workspace is refused** (`shared/workspace_deletes.py`
+  `refuse_engineering_scope`, `ENGINEERING_SCOPE_DELETE_REFUSED`):
+  - `POST /me/workspaces/current/delete` answers 409 "the engineering agents' data of this workspace (the deployment's
+    engineering scope) cannot be fully exported and deleted yet (3g3-c part 4)", before any lock, row or invoke;
+  - a platform admin's resume of a delete requested before the setting named the workspace gets the same 409, and the
+    job itself fails such a delete before any sweep (a platform admin cancels it while it is in its fence);
+  - every other workspace's delete is unchanged. Part 4 lifts the refusal.
+  - **Before the first deploy with `-c engineeringWorkspace`:** no delete of the workspace it names may be running or
+    failed past its fence. Finish it or cancel it first: such a job is failed in its phase, its resume is refused, and
+    only a job still in its fence can be cancelled, so it would stay `deleting` until part 4.
+- **The hard delete's `engineering` sweep** (`lambda/jobs/workspace_delete/sweeps.py`, after `agents`), built for
+  part 4 and tested by itself:
+  - It runs only for the workspace whose id is the engineering scope (`shared/engineering_scope.py`
+    `ENGINEERING_SCOPE`). For any other workspace it reads nothing and counts `engineering_not_its_scope`. Where the
+    engineering agents aren't deployed it counts `engineering_not_deployed`.
+  - It does a keys-only, paged Scan of voc-engineering filtered to `WS#{ws}#`, resumable by its cursor, and deletes
+    each key found. Then it deletes every version and delete marker under `ws/{ws}/` in voc-eng-workspace.
+  - Every key is checked inside the workspace's prefix before anything is sent, and the verify pass checks that
+    nothing is left.
+  - **The one Scan the hard delete makes**, and why: voc-engineering has no registry the delete could walk. The Scan
+    reaches every key of the table, the `default` originals M2 leaves included; the prefix filter and the per-key
+    check are what hold it to the workspace's own keys. The sweeps' docstring says so.
+- **The export's `engineering` entities** (`lambda/jobs/workspace_export/engineering.py`, appended last):
+  - the scope's rows, whole but their index keys, across hand-overs;
+  - the bucket's objects, listed by key and size, without their bytes, with the manifest's `engineering` note saying
+    what is in the export and why the rest is not. Their bytes go in with part 4.
+- **The erasure over both scopes:**
+  - with the scope set to default's id, `engineering_lineage.py` and `agent_memory.py` walk `default`, then the id, so
+    an erasure by email reaches the rows M2 leaves under `default` until its cleanup (D5);
+  - the retention worker's grants cover both scopes only then.
+- **IAM, only with the engineering agents and `-c engineeringWorkspace=<id>`**, each bound to that one id:
+  - the delete role takes a keys-only Scan and BatchWriteItem of voc-engineering (`dynamodb:LeadingKeys`
+    `WS#<id>#*`, which binds the write, not the Scan), and the bucket's version listing and deletes under
+    `ws/<id>/*`;
+  - the export role takes a Scan of voc-engineering (IAM can't condition a Scan: the `default` originals are in its
+    reach, held off by the code's filter and row check) and the bucket's listing under `ws/<id>/*`;
+  - both jobs get `ENGINEERING_TABLE` and `ENGINEERING_WORKSPACE_BUCKET` only then.
+- `shared/ws_repo.py`: the workspace view's Scan also takes `ProjectionExpression`, `ExpressionAttributeNames` and
+  `Select`, for the keys-only Scan. Its scope filter and row check are unchanged.
+- `engineering_lineage.py`: the fixed `CLAIMS_PARTITION`, `RUNLIST_PREFIX` and `RUN_PREFIX` are gone; the walk builds
+  each scope's keys (`_claims_partition`, `_runlist_prefix`, `_run_prefix`).
+
+### Upgrade notes
+
+- Nothing to do on a deployment that isn't migrating.
+- With the setting, don't remove `-c engineeringWorkspace` while an erasure is running: its carried cursor names the
+  second scope, which a process without the setting doesn't have, so the job fails (a malformed run state, fail
+  closed) rather than skipping that scope. Put the setting back and resume it.
+
+### Tests
+
+- `test_engineering_sweep.py`, `workspace_export/test/test_engineering.py` and `test_engineering_erasure_scopes.py`,
+  on moto:
+  - with the refusal lifted (as part 4 will), the scope's workspace's delete takes all its rows and objects, and
+    nothing of `default`'s or another workspace's; the cursor resumes; a key outside the prefix is refused;
+  - another workspace's delete reads nothing (with a positive control: the scope's own delete is seen to Scan and
+    BatchWriteItem);
+  - with the refusal on, the scope's workspace's delete fails before any sweep and nothing changes, and another
+    workspace's delete completes;
+  - the export carries each row once across hand-overs;
+  - the erasure reaches both scopes, and without the setting is byte for byte as before.
+- `test_workspaces_delete_routes.py`: the scope's workspace's request and resume are a 409 naming why, nothing
+  written; another workspace's request is a 202.
+- The CDK pins of both roles: with the agents but no `-c engineeringWorkspace`, no engineering statement, no Scan and
+  no variable; with it, every statement names the one id. Red first: the new files failed on 7.395.00's code.
+- With the setting, the delete role's engineering statements come first among its grants, so its object delete under
+  `ws/<id>/` stays in the role's inline policy (CDK moves a role's last statements that don't fit to an overflow
+  managed policy; `lib/customer-data-deletes.test.ts` pins it inline, red before the move).
+- `lib/app-engineering-workspace.test.ts` and `lib/utils/engineering-workspace.test.ts`: with the id spelled
+  `default` again, the flagged synth is the unflagged one except the export's engineering reach (its two statements
+  and two variables, each asserted present). The "no Allow spells `default`" cases now allow voc-retention's erasure
+  statements, which name both scopes. Both were red on the patch before.
+
+**What it is not:** no hard delete of the engineering scope's workspace yet (refused until part 4), and no engineering
+data for other workspaces. Part 4 owes, before it lifts the refusal: voc-agents' `CONNECTIONS#`, `ISSUE_RUN#` and
+`ISSUE_TRIAGE#` families of the scope (in neither the export nor the delete), the connections' SSM credentials, the
+`default` copies M2 leaves (until its cleanup), the engineering objects' bytes in the export, and the tombstones the
+delete would write for engineering data (open for the maintainers, with which tombstones the erasure applies once the
+scope is default's id).
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.423.01] - 2026-12-07
 
 Main's four held-back Python pins, as one slice (7.406.00's "Held back"; the Mac's 02:21 decision and 10:00 and 17:07

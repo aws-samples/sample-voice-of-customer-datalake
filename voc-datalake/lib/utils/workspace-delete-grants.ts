@@ -60,13 +60,20 @@
  *     engineering settings' `WS#{id}#SETTINGS#engineering` and `WS#{id}#SETTINGS#engineering_setup` only, never the
  *     deployment's `AGENT#`, `WORKFLOW#`, `RUN#`, `PLAN#` or engineering rows; every Query for the keys alone
  *     (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no instructions, flow
- *     or history is read; sweeps.py `KEYS_ONLY`).
+ *     or history is read; sweeps.py `KEYS_ONLY`);
+ *   - `engineering` (3g3-c part 3), built only with the engineering agents (-c engineeringAgents=true) and
+ *     -c engineeringWorkspace naming the scope's workspace id: in voc-engineering, a keys-only Scan (`dynamodb:Attributes`
+ *     `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`) and BatchWriteItem of `WS#<that id>#*`
+ *     (`dynamodb:LeadingKeys` binds the BatchWriteItem; a Scan names no partition, so it does not bind the Scan, which
+ *     may read every key of the table, the `default` originals M2 leaves included: the code's prefix filter on
+ *     `WS#{ws}#` and its per-key check hold it to the id's keys, and it runs only for that one workspace, whose delete
+ *     is refused until part 4); in voc-eng-workspace the `objects` statements, under `ws/<that id>/`.
  * Reserved: MCP tokens, once phase 3 pins one to a workspace (sweeps.py says so).
  */
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
-  | 'docshares' | 'participants' | 'conversations' | 'agents';
+  | 'docshares' | 'participants' | 'conversations' | 'agents' | 'engineering';
 
 /** Each sweep (SWEEPS' names, in order) and the grants it needs. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
@@ -99,6 +106,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   participants: ['participants'],
   library: ['projects'],
   agents: ['agents'],
+  engineering: ['engineering'],
   conversations: ['conversations'],
   control_rows: ['controlRows', 'aggregates'],
 };
@@ -113,7 +121,7 @@ export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
   'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares',
-  'projects', 'participants', 'library', 'agents', 'conversations', 'control_rows',
+  'projects', 'participants', 'library', 'agents', 'engineering', 'conversations', 'control_rows',
 ];
 
 /** Throws, naming them, when `registry` lacks any of `REQUIRED_DELETE_SWEEPS`. */

@@ -32808,6 +32808,123 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "a patch release that names no fix"
+    },
+    {
+      "id": "7.424.00",
+      "aliases": [
+        "7.424.0"
+      ],
+      "title": "The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha…",
+      "source": {
+        "changelog": "7.424.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2214a7111452a0a8e89566b68d25269f7417fca538907dc82defb3e0e3c9eb37",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2214a7111452a0a8e89566b68d25269f7417fca538907dc82defb3e0e3c9eb37",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_resumes_its_scan_from_its_cursor_across_hand_overs",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2214a7111452a0a8e89566b68d25269f7417fca538907dc82defb3e0e3c9eb37",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestAKeyOutsideTheWorkspace::test_a_scanned_row_outside_the_workspace_never_reaches_the_delete",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2214a7111452a0a8e89566b68d25269f7417fca538907dc82defb3e0e3c9eb37",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestAnyOtherWorkspacesDelete::test_another_workspaces_delete_reads_and_deletes_nothing_engineering",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2214a7111452a0a8e89566b68d25269f7417fca538907dc82defb3e0e3c9eb37",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_every_engineering_row_of_the_workspace_once",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf767ed07f2e27444f6a4c2faf29d574f5c3a53b4522676d5125ebe387e1c515",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf767ed07f2e27444f6a4c2faf29d574f5c3a53b4522676d5125ebe387e1c515",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9239c8edb61f942838c4ce0202c8012be00f12d52ba2fa8b4f58d273246d6e1f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_an_erased_id_leaves_the_run_meta_m2_left_under_default",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9239c8edb61f942838c4ce0202c8012be00f12d52ba2fa8b4f58d273246d6e1f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9239c8edb61f942838c4ce0202c8012be00f12d52ba2fa8b4f58d273246d6e1f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

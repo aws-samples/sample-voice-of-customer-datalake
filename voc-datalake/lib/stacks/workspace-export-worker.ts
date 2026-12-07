@@ -39,6 +39,10 @@
  *   - the workspace's own objects (slice 4b), read-only: `s3:ListBucket` only with the `s3:prefix` `ws/{one id}/*`,
  *     and `s3:GetObject` on `ws/{one id}/*` (its raw/, silver/ and any other folder; the code skips its exports and
  *     refuses another workspace's key); no write, tag or delete there;
+ *   - with the engineering agents and -c engineeringWorkspace naming an id (3g3-c part 3, `grantEngineeringReads`):
+ *     a Scan of voc-engineering (the one Scan of the job; the `default` originals M2 leaves are in its reach, and the
+ *     code's prefix filter and row check keep the export to that id's rows) and the listing of voc-eng-workspace
+ *     under `ws/<that id>/`;
  *   - KMS; its own invoke; the `jobs` channel's publish (processing-stack-consolidated.ts); no SSM and no Secrets
  *     Manager: a workspace's credentials are never exported.
  *
@@ -71,6 +75,7 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
+import { engineeringObjectsOf, type WorkspaceDeleteEngineering } from './workspace-delete-worker';
 
 /** Path-style handler: the bundle keeps `jobs/workspace_export/` with `shared/` beside `jobs/`. */
 const EXPORT_HANDLER = 'jobs/workspace_export/handler.lambda_handler';
@@ -173,6 +178,33 @@ export interface WorkspaceExportWorkerProps {
   /** voc-agents (7.80.00): the workspace's agents and workflows. */
   agentsTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
+  /** With -c engineeringAgents=true and -c engineeringWorkspace=<id> only (3g3-c part 3): voc-engineering,
+   * voc-eng-workspace and that id, whose rows and objects the scope's own workspace's export carries
+   * (lambda/jobs/workspace_export/engineering.py). */
+  engineering?: WorkspaceDeleteEngineering;
+}
+
+/**
+ * The engineering entities' reads (3g3-c part 3), only with the engineering agents and -c engineeringWorkspace naming
+ * an id: a Scan of voc-engineering, whole rows, which no condition can hold to a partition (`dynamodb:LeadingKeys`
+ * does not bind a Scan). The `default` originals M2 leaves (the scope's rows copied, not moved) sit inside the Scan's
+ * reach too: only the code holds it to the id's rows, its filter on `WS#{ws}#` and its row check (lambda/shared/
+ * ws_repo.py `WorkspaceTable.scan`, which refuses any other row), run for the engineering scope's own workspace alone
+ * (no credential is kept there: the connections' secrets are in SSM, which the job never reads). And the listing of
+ * voc-eng-workspace under `ws/<that id>/` (`s3:prefix`), its keys and sizes only: no object is read yet.
+ */
+function grantEngineeringReads(role: iam.Role, { table, bucket, workspace }: WorkspaceDeleteEngineering): void {
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ScanEngineeringScope',
+    actions: ['dynamodb:Scan'],
+    resources: [table.tableArn],
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    sid: 'ListEngineeringScopeObjects',
+    actions: ['s3:ListBucket'],
+    resources: [bucket.bucketArn],
+    conditions: { StringLike: { 's3:prefix': [engineeringObjectsOf(workspace)] } },
+  }));
 }
 
 /**
@@ -316,6 +348,7 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
     actions: ['s3:GetObject'],
     resources: [rawDataBucket.arnForObjects(WORKSPACE_OBJECTS_PREFIX)],
   }));
+  if (props.engineering !== undefined) grantEngineeringReads(role, props.engineering);
   // Encrypt for the zip and its work objects; decrypt for those and for the workspace's objects (SSE-KMS, through S3).
   kmsKey.grantEncryptDecrypt(role);
   // The hand-over before the 15-minute ceiling, by name (a GetAtt from its own role would be a cycle).
@@ -346,6 +379,12 @@ export function createWorkspaceExportWorker(scope: Construct, id: string,
       PARTICIPANTS_TABLE: participantsTable.tableName,
       AGENTS_TABLE: agentsTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
+      // The engineering entities' table and bucket (lambda/jobs/workspace_export/handler.py), with the agents and
+      // -c engineeringWorkspace only.
+      ...(props.engineering === undefined ? {} : {
+        ENGINEERING_TABLE: props.engineering.table.tableName,
+        ENGINEERING_WORKSPACE_BUCKET: props.engineering.bucket.bucketName,
+      }),
       POWERTOOLS_SERVICE_NAME: WORKSPACE_EXPORT_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',
     },

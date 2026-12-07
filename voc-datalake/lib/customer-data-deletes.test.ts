@@ -606,6 +606,54 @@ describe('voc-retention\'s deletes with the engineering agents (7.84.00)', () =>
   });
 });
 
+// 3g3-c part 3: with the engineering agents, the hard delete and -c engineeringWorkspace naming the scope's workspace
+// id, the workspace delete's `engineering` sweep empties that one workspace of its voc-engineering rows and
+// voc-eng-workspace objects (decision 17; its delete refused until part 4): its BatchWriteItem is pinned by LeadingKeys
+// to that id's partitions, its object deletes to that id's folder, and every delete stays in the role's inline policy.
+// Without -c engineeringWorkspace the delete gets no engineering delete at all. With -c engineeringWorkspace,
+// voc-retention's erasure of the agents' memory deletes in both scopes' memory partitions (D5: M2 leaves the originals
+// under `default`).
+describe('the engineering scope\'s deletes (3g3-c part 3)', () => {
+  const ENGINEERING_SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
+  const deleteGrantsOf = (context: Record<string, unknown>) => templateGrants('TestProcessing',
+    synthProcessingTemplate({ withIndexes: true, context }).toJSON())
+    .filter((grant) => grant.role.startsWith('TestProcessing/WorkspaceDeleteWorker'));
+  const deleteGrants = deleteGrantsOf({ engineeringAgents: true, workspaceHardDelete: true,
+    engineeringWorkspace: ENGINEERING_SCOPE_ID });
+  const s3DeletesOn = (bucket: string) => deleteGrants.filter((grant) => grant.resource.includes(bucket))
+    .filter((grant) => grant.actions.some((action) => S3_DELETE.test(action)));
+
+  it('the workspace delete deletes in voc-engineering only the scope\'s id\'s partitions, inline', () => {
+    expect(deleteGrants.filter(onTable('Engineering'))
+      .filter((grant) => grant.actions.some((action) => DYNAMO_DELETE.test(action)))
+      .map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
+      .toStrictEqual([['TestProcessing/WorkspaceDeleteWorkerDeleteRole', false, ['dynamodb:BatchWriteItem'],
+        [`WS#${ENGINEERING_SCOPE_ID}#*`]]]);
+  });
+
+  it('the workspace delete deletes objects in voc-eng-workspace only under the scope\'s id\'s folder, inline', () => {
+    const grants = s3DeletesOn('EngineeringWorkspace');
+    expect(grants.map((grant) => [grant.managed, [...grant.resource.matchAll(/"\/([^"]*)"/g)].map((match) => match[1])]))
+      .toStrictEqual([[false, [`ws/${ENGINEERING_SCOPE_ID}/*`]]]);
+  });
+
+  it('without -c engineeringWorkspace the workspace delete reaches nothing engineering', () => {
+    expect(deleteGrantsOf({ engineeringAgents: true, workspaceHardDelete: true })
+      .filter((grant) => /Engineering/.test(grant.resource))).toStrictEqual([]);
+  });
+
+  it('with -c engineeringWorkspace, voc-retention deletes in both scopes\' memory partitions only', () => {
+    const template = synthProcessingTemplate({ withIndexes: true,
+      context: { engineeringAgents: true, engineeringWorkspace: ENGINEERING_SCOPE_ID } }).toJSON();
+    const deletes = templateGrants('TestProcessing', template)
+      .filter((grant) => grant.role.startsWith('TestProcessing/RetentionWorker')).filter(onTable('Engineering'))
+      .filter((grant) => grant.actions.some((action) => DYNAMO_DELETE.test(action)));
+    expect(deletes.map((grant) => [grant.role, grant.managed, grant.actions, scopeOf(grant)]))
+      .toStrictEqual([['TestProcessing/RetentionWorkerRetentionRole', false, ['dynamodb:DeleteItem'],
+        [`WS#${ENGINEERING_SCOPE_ID}#AMEM#*`, 'WS#default#AMEM#*'].sort(byCodeUnit)]]);
+  });
+});
+
 describe('the Documents Library is reached by the projects API alone (7.62.00, docs/documents-library.md)', () => {
   const ITEM = 'lib_20261101000000_0000a001';
   const keys = (folder: string) => [`${folder}${ITEM}/original`, `${folder}${ITEM}/extracted`];

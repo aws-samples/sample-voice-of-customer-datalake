@@ -47,6 +47,10 @@ of theirs deleted) and ``agent_memory_people_refused`` (the tombstone only). The
 ``agent_memory_walked`` (the phase ended) and ``agent_memory_complete`` (walked, and no account left unverified): the
 rerun rule is every such erasure whose row does not say ``agent_memory_complete: true``.
 
+Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, each person is erased in every
+scope the lineage pass walks (``erasure_scopes``: ``default``, whose rows M2 leaves until its cleanup, then the id;
+``default`` alone without the setting, byte for byte as before), one person a step.
+
 The cursor: ``{resolved: true, pending: [sub, …]}``; one of the wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
@@ -56,16 +60,16 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from engineering.agent_memory.erasure import erase_person_rows
-from jobs.retention import workspaces
+from jobs.retention import engineering_lineage, workspaces
 from jobs.retention.directory import Directory, PersonPhase, resolve
-from jobs.retention.engineering_lineage import ENGINEERING_SCOPE, STORE_ENGINEERING
+from jobs.retention.engineering_lineage import STORE_ENGINEERING
 from jobs.retention.participants import erasure_actor
 from jobs.retention.runs import AGENT_MEMORY_WALKED, email_without_source, job_scope
 from shared.retention import AGENT_MEMORY_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER, AGENT_MEMORY_REFUSED_COUNTER
 
 # The user directory's lookup and the saved row are directory.py's (7.170.00: shared with board_ballots.py); this
 # module exports only its phase.
-__all__ = ['AgentMemoryEraser', 'applies']
+__all__ = ['AgentMemoryEraser', 'applies', 'erasure_scopes']
 
 #: The saved row's sort key in the deployment's job partition (its string set is ``SAVED_PEOPLE``, as the
 #: participants' row's).
@@ -130,9 +134,21 @@ class AgentMemoryEraser(PersonPhase):
     # ── Erase ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     def _erase(self, sub: str) -> None:
-        """The person erased from the memory (its tombstone and delete record first), then taken off the saved row;
-        counted erased when any row of theirs was deleted, else refused (the tombstone only)."""
-        done = erase_person_rows(self._client, self._table, ENGINEERING_SCOPE, sub, actor=erasure_actor(self._run),
-                                 legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock())
-        workspaces.count(self._run, AGENT_MEMORY_COUNTER if done.deleted else AGENT_MEMORY_REFUSED_COUNTER)
+        """The person erased from the memory of every scope the erasure walks (``erasure_scopes``: ``default``, and
+        the id once the scope is default's; each its tombstone and delete record first, the tombstone once: a second
+        scope's keeps the first), then taken off the saved row; counted erased when any row of theirs was deleted in
+        any scope, else refused (the tombstone only). A step cut short is finished by the next: each erasure reads what
+        is left."""
+        deleted = 0
+        for scope in erasure_scopes():
+            done = erase_person_rows(self._client, self._table, scope, sub, actor=erasure_actor(self._run),
+                                     legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock())
+            deleted += done.deleted
+        workspaces.count(self._run, AGENT_MEMORY_COUNTER if deleted else AGENT_MEMORY_REFUSED_COUNTER)
         self._saved.take_off(sub)
+
+
+def erasure_scopes() -> tuple[str, ...]:
+    """The scopes the memory's erasure walks: the lineage pass's (engineering_lineage.py ``ERASURE_SCOPES``, read at
+    each call), so the two phases and the grants name the same ones."""
+    return engineering_lineage.ERASURE_SCOPES

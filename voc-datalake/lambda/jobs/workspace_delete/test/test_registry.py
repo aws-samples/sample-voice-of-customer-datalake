@@ -236,7 +236,8 @@ TABLE_GRANTS: Final = {'ssm': 'credentials', 'feedback': 'feedback', 'aggregates
                        'watermarks': 'watermarks', 'memory': 'memory', 'bucket': 'objects', 'import_bucket': 'importObjects',
                        'workspaces': 'controlRows',
                        'radar': 'radar', 'projects': 'projects', 'docshares': 'docshares',
-                       'participants': 'participants', 'conversations': 'conversations', 'agents': 'agents'}
+                       'participants': 'participants', 'conversations': 'conversations', 'agents': 'agents',
+                       'engineering': 'engineering'}
 
 
 def _cdk_grants() -> dict[str, list[str]]:

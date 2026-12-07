@@ -182,4 +182,60 @@ describe('the voc-workspace-export job', () => {
   it('invokes only itself, by its unqualified name', () => {
     expectSelfInvokeOnly(statements(), 'voc-workspace-export-');
   });
+
+  it('is told no engineering table or bucket without the engineering agents, and reaches neither', () => {
+    expect(worker().Environment.Variables).not.toHaveProperty('ENGINEERING_TABLE');
+    expect(worker().Environment.Variables).not.toHaveProperty('ENGINEERING_WORKSPACE_BUCKET');
+    expect(allowed().filter((s) => /Engineering/.test(s.resource))).toStrictEqual([]);
+  });
+});
+
+/** The engineering scope's workspace id `-c engineeringWorkspace` names in these tests (a valid ULID id). */
+const SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
+
+// 3g3-c part 3: with the engineering agents alone (the scope `default`, no workspace's id) the export gets nothing
+// engineering: no Scan, no listing, no variable.
+describe('the voc-workspace-export job with the engineering agents but no -c engineeringWorkspace', () => {
+  let agentsOnly: Template;
+  beforeAll(() => {
+    agentsOnly = synthProcessingTemplate({ withIndexes: true, context: { engineeringAgents: true } });
+  });
+
+  it('is told no engineering table or bucket, reaches neither and holds no Scan', () => {
+    const exportRole = findWorkerFunction(agentsOnly, 'voc-workspace-export-');
+    expect(exportRole.Environment.Variables).not.toHaveProperty('ENGINEERING_TABLE');
+    expect(exportRole.Environment.Variables).not.toHaveProperty('ENGINEERING_WORKSPACE_BUCKET');
+    const reach = allowedWithConditions(agentsOnly, exportRole.Role['Fn::GetAtt'][0]);
+    expect(reach.filter((s) => /Engineering/.test(s.resource))).toStrictEqual([]);
+    expect(reach.filter((s) => s.actions.some((action) => /Scan/.test(action)))).toStrictEqual([]);
+  });
+});
+
+// 3g3-c part 3: with -c engineeringAgents=true and -c engineeringWorkspace=<id> that one workspace's export carries its
+// rows and lists its objects (lambda/jobs/workspace_export/engineering.py): a Scan of voc-engineering (LeadingKeys
+// cannot bind a Scan; the code filters it to the workspace's keys and runs it for that one workspace alone) and the
+// listing of voc-eng-workspace under that id's prefix; no write, no object read there.
+describe('the voc-workspace-export job with the engineering agents and -c engineeringWorkspace', () => {
+  let engineering: Template;
+  beforeAll(() => {
+    engineering = synthProcessingTemplate({ withIndexes: true,
+      context: { engineeringAgents: true, engineeringWorkspace: SCOPE_ID } });
+  });
+  const exportRole = () => findWorkerFunction(engineering, 'voc-workspace-export-');
+  const reaching = () => allowedWithConditions(engineering, exportRole().Role['Fn::GetAtt'][0])
+    .filter((s) => /Engineering/.test(s.resource));
+
+  it('is told the engineering table and bucket', () => {
+    expect(Object.keys(exportRole().Environment.Variables)).toStrictEqual(expect.arrayContaining([
+      'ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
+  });
+
+  it('Scans voc-engineering and lists the scope\'s id\'s folder of voc-eng-workspace, nothing else there', () => {
+    expect(reaching().map((s) => ({ actions: [...s.actions].sort(byCodeUnit), condition: s.condition,
+      objects: s.resource.includes('/*') }))).toStrictEqual([
+      { actions: ['dynamodb:Scan'], condition: undefined, objects: false },
+      { actions: ['s3:ListBucket'], condition: { StringLike: { 's3:prefix': [`ws/${SCOPE_ID}/*`] } },
+        objects: false },
+    ]);
+  });
 });

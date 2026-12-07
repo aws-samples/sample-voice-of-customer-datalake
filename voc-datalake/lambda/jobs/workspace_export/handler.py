@@ -45,7 +45,9 @@ lock released, the starter notified. One for another generation, or with no read
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``CONVERSATIONS_TABLE``, ``WORKSPACES_TABLE``,
 ``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE`` (7.39.00: the project entities, projects.py),
-``AGENTS_TABLE`` (7.80.00: the agents and workflows, agents.py), ``RAW_DATA_BUCKET``.
+``AGENTS_TABLE`` (7.80.00: the agents and workflows, agents.py), ``RAW_DATA_BUCKET``; ``ENGINEERING_TABLE`` and
+``ENGINEERING_WORKSPACE_BUCKET`` with the engineering agents only (3g3-c part 3: the engineering scope's own
+workspace's rows and objects, engineering.py).
 """
 from __future__ import annotations
 
@@ -70,6 +72,9 @@ from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.agents import check_cursor as check_agents_cursor
 from jobs.workspace_export.conversations import ConversationCount, carried_state, fresh_state
+from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
+from jobs.workspace_export.engineering import EngineeringSource
+from jobs.workspace_export.engineering import check_cursor as check_engineering_cursor
 from jobs.workspace_export.entities import (
     ENTITIES,
     FILE_CAP,
@@ -135,6 +140,10 @@ PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE = (
     os.environ.get(name, '') for name in (PROJECTS_TABLE_ENV, JOBS_TABLE_ENV, PARTICIPANTS_TABLE_ENV))
 #: voc-agents (7.80.00, agents.py): the workspace's agents and workflows.
 AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
+#: voc-engineering and voc-eng-workspace (3g3-c part 3, engineering.py): set only with the engineering agents; read
+#: only for the engineering scope's own workspace.
+ENGINEERING_TABLE: Final = os.environ.get('ENGINEERING_TABLE', '')
+ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
 
 #: Hand over to a fresh invocation when less than this remains (the 15-minute timeout's reserve: a part of up to
 #: 64 MB, the work objects, the progress write and the invoke all fit in it).
@@ -292,6 +301,8 @@ class RunState:
             check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
         if phase == 'prototype_pins' and isinstance(cursor, Mapping):
             check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
+        if phase in ENGINEERING_ENTITIES and isinstance(cursor, Mapping):
+            check_engineering_cursor(phase, cursor, scope)  # the listing's key (engineering.py, 3g3-c part 3)
         return cls(
             memory_exported=exported, conversations_counted=counted, projects_exported=projects, pins_exported=pins,
             conversation_count=carried_state(carried.get('conversation_count'), scope),
@@ -350,13 +361,16 @@ class ExportRun:
         self.workspaces = get_workspaces_table()
         projects = ProjectSource(scope, *(ingest_table(scope, resource, name)
                                           for name in (PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE)))
+        s3 = get_s3_client()
+        engineering = EngineeringSource(
+            scope, ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
+            WorkspaceObjects(scope, s3, ENGINEERING_WORKSPACE_BUCKET) if ENGINEERING_WORKSPACE_BUCKET else None)
         self.source = Source(scope, ingest_table(scope, resource, FEEDBACK_TABLE), self.jobs, self.workspaces,
                              ingest_table(scope, resource, MEMORY_TABLE), projects,
                              LibrarySource(scope, ingest_table(scope, resource, PROJECTS_TABLE)),
-                             AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)))
+                             AgentsSource(scope, ingest_table(scope, resource, AGENTS_TABLE)), engineering)
         # voc-conversations through the workspace's view (shared/ingest_tables.py: ``ws_table`` in a workspace).
         self.conversations = ConversationCount(scope, ingest_table(scope, resource, CONVERSATIONS_TABLE))
-        s3 = get_s3_client()
         self.objects = ExportObjects(scope, s3, RAW_DATA_BUCKET)
         self.workspace_objects = WorkspaceObjects(scope, s3, RAW_DATA_BUCKET)
         self.zip_key = self.objects.key(export_id, export_jobs.ZIP_NAME)
@@ -618,7 +632,8 @@ class ExportRun:
             objects=manifest_section(self.run.counts.get(OBJECTS, 0), self.run.objects),
             memory_left_out=self._memory_left_out(), memory_exported=self.run.memory_exported,
             conversations=self._conversations_left_out(), projects_exported=self.run.projects_exported,
-            pins_exported=self.run.pins_exported))
+            pins_exported=self.run.pins_exported,
+            engineering={'exported': self.source.engineering.exported(), 'note': self.source.engineering.note()}))
         self._close(entry)
         exported = self.run.counts.get('feedback', 0)
         if exported != daily_total:

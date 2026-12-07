@@ -84,9 +84,10 @@ def _names() -> dict[str, str]:
         'readiness probe': readiness_aws.PROBE_KEY,
         'knowledge routes scope': agents_engineering_knowledge_routes.WS,
         'run routes scope': agents_engineering_run_routes._WS,
-        'retention claims': engineering_lineage.CLAIMS_PARTITION,
-        'retention runs': engineering_lineage.RUN_PREFIX,
-        'retention agent memory scope': agent_memory.ENGINEERING_SCOPE,
+        # The walk's last scope (``ERASURE_SCOPES``: ``default``, then the id with the setting), keys as it builds them.
+        'retention claims': engineering_lineage._claims_partition(engineering_lineage.ERASURE_SCOPES[-1]),
+        'retention runs': engineering_lineage._run_prefix(engineering_lineage.ERASURE_SCOPES[-1]),
+        'retention agent memory scope': agent_memory.erasure_scopes()[-1],
     }
 
 

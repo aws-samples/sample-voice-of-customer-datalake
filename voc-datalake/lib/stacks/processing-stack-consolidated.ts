@@ -28,7 +28,7 @@ import { addProcessingEngineering } from './processing-engineering';
 import { createRadarScanWorker } from './radar-scan-worker';
 import { createRetentionWorker } from './retention-worker';
 import { WORKSPACE_HARD_DELETE_ENV, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
-import { createWorkspaceDeleteWorker, type WorkspaceDeleteWorkerProps } from './workspace-delete-worker';
+import { createWorkspaceDeleteWorker, type WorkspaceDeleteWorkerProps, workspaceEngineeringOf } from './workspace-delete-worker';
 import { createWorkspaceExportWorker, grantWorkspaceDaysQuery } from './workspace-export-worker';
 import { createResearchStateMachine } from './processing-research-workflow';
 import { grantSharedMemoryRecall } from '../utils/memory-recall-grant';
@@ -339,19 +339,21 @@ export class VocProcessingStack extends VocStack {
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).
     grantRealtimePublish(props.realtime, 'jobs', [retentionWorker]);
 
+    // 3g3-c part 3: the scope's workspace's export and delete reach its engineering data, only with -c engineeringWorkspace.
+    const workspaceEngineering = workspaceEngineeringOf(this, engineeringAgentsEnabled(this), props.engineeringTable,
+      props.engineeringWorkspaceBucket);
+
     // ============================================
     // WORKSPACE EXPORT (docs/multi-workspace.md "Export and delete")
     // ============================================
     const workspaceExportWorker = createWorkspaceExportWorker(this, 'WorkspaceExportWorker', {
       uniqueName: (baseName) => this.uniqueName(baseName),
       layer: processingLayer,
-      kmsKey,
-      feedbackTable,
-      aggregatesTable,
+      kmsKey, feedbackTable, aggregatesTable,
       workspacesTable: props.workspacesTable,
       memoryTable: props.memoryTable,
       conversationsTable: props.conversationsTable, projectsTable, jobsTable, participantsTable: props.participantsTable,
-      agentsTable: props.agentsTable, rawDataBucket,
+      agentsTable: props.agentsTable, rawDataBucket, engineering: workspaceEngineering,
     });
     // An export's end reaches the admin who started it (lambda/jobs/workspace_export/handler.py, docs/realtime.md).
     grantRealtimePublish(props.realtime, 'jobs', [workspaceExportWorker]);
@@ -372,7 +374,7 @@ export class VocProcessingStack extends VocStack {
         kmsKey, feedbackTable, aggregatesTable, workspacesTable: props.workspacesTable,
         memoryTable: props.memoryTable, watermarksTable: props.watermarksTable, radarTable: props.radarTable,
         projectsTable, jobsTable, participantsTable: props.participantsTable, s3ImportBucket: props.s3ImportBucket,
-        conversationsTable: props.conversationsTable, agentsTable: props.agentsTable, rawDataBucket,
+        conversationsTable: props.conversationsTable, agentsTable: props.agentsTable, rawDataBucket, engineering: workspaceEngineering,
         pluginIds: loadPlugins(path.join(__dirname, '../../plugins')).map((plugin) => plugin.id),
       });
     }

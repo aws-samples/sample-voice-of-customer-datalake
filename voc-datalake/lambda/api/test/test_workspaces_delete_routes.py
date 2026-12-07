@@ -235,6 +235,37 @@ def test_a_failed_invoke_is_a_500_naming_who_can_act_and_leaves_a_job_a_platform
     assert _meta(world)['status'] == 'active'
 
 
+ENGINEERING_SCOPE_REFUSED = (409, {'success': False, 'error': workspace_deletes.ENGINEERING_SCOPE_NOT_YET})
+
+
+def test_the_engineering_scopes_workspace_is_a_409_naming_why_and_nothing_is_written(world, lambda_context):
+    """3g3-c part 3: with -c engineeringWorkspace naming this workspace, its delete is refused until part 4 (its
+    engineering data cannot yet be fully exported and deleted), before any lock, row or invoke."""
+    with patch.object(workspace_deletes, 'ENGINEERING_SCOPE', WS):
+        assert _call(world, lambda_context) == ENGINEERING_SCOPE_REFUSED
+    assert 'cannot be fully exported and deleted yet' in ENGINEERING_SCOPE_REFUSED[1]['error']
+    _nothing_written(world)
+    assert (_lock(world, 'export'), _lock(world, 'erasure')) == ({}, {})
+
+
+def test_another_workspace_than_the_engineering_scopes_is_not_refused(world, lambda_context):
+    with patch.object(workspace_deletes, 'ENGINEERING_SCOPE', 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA'):
+        assert _call(world, lambda_context)[0] == 202
+
+
+def test_a_delete_of_the_engineering_scopes_workspace_from_before_the_setting_does_not_resume(world, lambda_context):
+    """A delete requested while the scope was ``default``, then failed: once the setting names the workspace, the
+    resume is refused and changes nothing (a platform admin cancels it in its fence)."""
+    _call(world, lambda_context)
+    world.workspaces.put_item(Item={**_job(world), 'status': 'failed'})
+    before = _job(world)
+    world.invoke.reset_mock()
+    with patch.object(workspace_deletes, 'ENGINEERING_SCOPE', WS):
+        assert _call(world, lambda_context, path=RESUME, claims=PAT, ws=None) == ENGINEERING_SCOPE_REFUSED
+    assert _job(world) == before
+    assert world.invoke.call_count == 0
+
+
 def test_a_workspace_changed_meanwhile_is_a_409_and_frees_the_locks(world, lambda_context):
     """The transaction finds META no longer active (another change won): nothing of it is written."""
     real = world.workspaces.meta.client.transact_write_items

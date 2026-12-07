@@ -39,6 +39,8 @@ events older than 40 minutes dropped, at most ``MAX_GENERATIONS``, two invocatio
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``WATERMARKS_TABLE``, ``RADAR_TABLE``,
 ``WORKSPACES_TABLE``, ``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE``, ``CONVERSATIONS_TABLE``,
 ``AGENTS_TABLE`` (7.80.00), ``RAW_DATA_BUCKET``, ``S3_IMPORT_BUCKET`` (the S3 import's staging bucket),
+``ENGINEERING_TABLE`` and ``ENGINEERING_WORKSPACE_BUCKET`` (3g3-c part 3, with the engineering agents only: the
+engineering scope's own workspace's rows and objects, sweeps.py ``engineering``, checked again by the verify pass),
 ``WORKSPACE_PARAMETER_PREFIX``, ``PLUGIN_IDS`` (the deployment's plugin ids, a JSON list),
 ``WORKSPACE_HARD_DELETE`` (``true``: the job is built only with ``-c workspaceHardDelete=true``, and refuses every
 event without it).
@@ -66,6 +68,8 @@ from jobs.workspace_delete.sweeps import (
     OutOfTime,
     OwnerList,
     Sweep,
+    engineering_key_page,
+    engineering_reachable,
     listed_left,
     memory_pages,
     partition_has_rows,
@@ -114,6 +118,10 @@ AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
 #: (sweeps.py ``import_objects``). Empty, the layer refuses it as it does an empty RAW_DATA_BUCKET: the invocation
 #: stops before the fence, deleting nothing, and the job is never completed.
 S3_IMPORT_BUCKET: Final = os.environ.get('S3_IMPORT_BUCKET', '')
+#: voc-engineering and voc-eng-workspace (3g3-c part 3, sweeps.py ``engineering``): set only with the engineering
+#: agents; empty, the entry deletes nothing (counted for the engineering scope's own workspace).
+ENGINEERING_TABLE: Final = os.environ.get('ENGINEERING_TABLE', '')
+ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCKET', '')
 
 #: Hand over to a fresh invocation when less than this remains (a page's tombstones, its deletes, the checkpoint and
 #: the invoke all fit in it).
@@ -247,7 +255,11 @@ class DeleteRun:
             # The registry's read and the ids' claims, each built by the layer (sweeps.py Context.project_claims).
             project_claims=resource.Table(PROJECTS_TABLE),
             conversations=ingest_table(scope, resource, CONVERSATIONS_TABLE),
-            agents=ingest_table(scope, resource, AGENTS_TABLE), counts=run.counts,
+            agents=ingest_table(scope, resource, AGENTS_TABLE),
+            engineering=ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
+            engineering_objects=(WorkspaceObjectVersions(scope, s3, ENGINEERING_WORKSPACE_BUCKET)
+                                 if ENGINEERING_WORKSPACE_BUCKET else None),
+            counts=run.counts,
             time_left=lambda: has_time_left(context, TIME_RESERVE_MS))
         self._take_phase_from_the_row()
 
@@ -501,6 +513,22 @@ def _objects_left(field: str) -> Check:
     return check
 
 
+def engineering_left(run: DeleteRun, start: Any) -> tuple[int, Any]:
+    """The engineering scope's own workspace's rows left in voc-engineering (one keys-only Scan page a step, its
+    position in ``start['rows']``), then its versions, delete markers and open uploads left in voc-eng-workspace; for
+    any other workspace, or without the engineering agents, nothing (no call sent)."""
+    if not engineering_reachable(run.ctx):
+        return 0, None
+    here = start if isinstance(start, Mapping) else {}
+    if not here.get('rows_done'):
+        keys, following = engineering_key_page(run.ctx, here.get('rows'))
+        return len(keys), {'rows': following} if following else {'rows_done': True}
+    bucket = run.ctx.engineering_objects
+    if bucket is None:  # pragma: no cover - engineering_reachable says it is there
+        return 0, None
+    return len(bucket.list_page(None).versions) + len(bucket.open_uploads()), None
+
+
 def _credentials_left(run: DeleteRun, _start: object) -> tuple[int, Any]:
     return len(list_parameter_names(run.ctx.ssm, run.ctx.parameter_prefix, run.scope.ws)), None
 
@@ -540,6 +568,7 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
     ('exports', _exports_left),
     ('objects', _objects_left('objects')),
     ('import_objects', _objects_left('import_objects')),
+    ('engineering', engineering_left),
     ('docshares', _review_links_left),
     ('projects', _projects_left),
     ('persona_library', _library_left),
@@ -576,6 +605,12 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return delete.fail('The job row names another workspace')
     if unreadable:
         return delete.fail('The job row holds a checkpoint this job cannot read')
+    if workspace_deletes.engineering_scope_refused(scope.ws):
+        # 3g3-c part 3: the engineering scope's own workspace is not deleted until part 4 (a job requested before the
+        # setting named it): failed before any sweep, nothing deleted; a platform admin cancels it while it is in its
+        # fence (a job past it stays deleting until part 4: the upgrade note says to finish or cancel it first).
+        logger.error('Workspace delete refused: the engineering scope\'s workspace', extra={'workspace_id': scope.ws})
+        return delete.fail(workspace_deletes.ENGINEERING_SCOPE_NOT_YET)
     return delete.execute()
 
 

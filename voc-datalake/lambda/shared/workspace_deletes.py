@@ -68,6 +68,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.audit_rows import put_new_audit_row
 from shared.aws import consistent_item, is_conditional_check_failure
 from shared.dynamo_values import plain
+from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.erasure_jobs import acquire_lock, lock_holder, release_lock, release_quietly
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.export_jobs import DELETE_HOLDER_PREFIX, ERASURE_HOLDER_PREFIX, progress_stalled
@@ -94,10 +95,12 @@ __all__ = [
     'cancel_delete',
     'claim_generation',
     'count_dropped',
+    'engineering_scope_refused',
     'finish_job',
     'hard_delete_enabled',
     'parse_delete_request',
     'record_progress',
+    'refuse_engineering_scope',
     'request_delete',
     'require_hard_delete',
     'resume_delete',
@@ -154,6 +157,32 @@ _UNFINISHED: Final = (WAITING, RUNNING)
 #: says so before the admin confirms (owner decision, 7.40.00).
 HARD_DELETE_ENV: Final = 'WORKSPACE_HARD_DELETE'
 HARD_DELETE_DISABLED: Final = 'Deleting a workspace is not available in this deployment'
+
+
+#: 3g3-c part 3 (docs/multi-workspace.md): the hard delete of the engineering scope's own workspace (default's id, once
+#: ``-c engineeringWorkspace`` names it) is refused, at the request, at a resume and in the job before any sweep, until
+#: part 4: the workspace's export cannot yet carry all of its engineering data (its objects are listed, not copied) and
+#: its delete cannot yet take all of it (voc-agents' ``CONNECTIONS#``, ``ISSUE_RUN#`` and ``ISSUE_TRIAGE#`` rows of the
+#: scope, the connections' SSM credentials, the ``default`` copies M2 leaves). The ``engineering`` sweep is built
+#: (jobs/workspace_delete/sweeps.py) and runs once part 4 sets this to False. Without the setting the scope is
+#: ``default``, which no workspace id is, so nothing is refused.
+ENGINEERING_SCOPE_DELETE_REFUSED: Final = True
+ENGINEERING_SCOPE_NOT_YET: Final = ("This workspace cannot be deleted yet: the engineering agents' data of this "
+                                    "workspace (the deployment's engineering scope) cannot be fully exported and "
+                                    'deleted yet (3g3-c part 4)')
+
+
+def engineering_scope_refused(ws: object) -> bool:
+    """Whether ``ws``'s hard delete is refused: it is the engineering scope's own workspace (``ENGINEERING_SCOPE``,
+    read at each call so a test sets it) while ``ENGINEERING_SCOPE_DELETE_REFUSED`` holds."""
+    return ENGINEERING_SCOPE_DELETE_REFUSED and ws == ENGINEERING_SCOPE
+
+
+def refuse_engineering_scope(ws: object) -> None:
+    """409 ``ENGINEERING_SCOPE_NOT_YET`` for the engineering scope's own workspace (``engineering_scope_refused``),
+    before anything is read or written; nothing for any other workspace."""
+    if engineering_scope_refused(ws):
+        raise ConflictError(ENGINEERING_SCOPE_NOT_YET)
 
 
 def hard_delete_enabled() -> bool:
@@ -314,7 +343,9 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
 
     ``jobs`` is the workspace's view of voc-aggregates (its export and erasure locks). 400 for a slug that is not
     the workspace's, ``DeleteBlocked`` while an export or an erasure runs, a ``ConflictError`` when the workspace
-    changed meanwhile."""
+    changed meanwhile; 409 ``ENGINEERING_SCOPE_NOT_YET`` for the engineering scope's own workspace, before anything
+    is read or written (3g3-c part 3)."""
+    refuse_engineering_scope(context.ws)
     if request.confirm_slug != context.slug or not context.slug:
         raise ValidationError(SLUG_MISMATCH)
     ws = context.ws
@@ -600,9 +631,12 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
 def resume_delete(workspaces: Any, ws: object, actor: str, invoke: Callable[[dict[str, Any]], Any],
                   now: datetime) -> dict[str, Any]:
     """Invoke a stopped delete again from its checkpoint (the module docstring): 409 for one that is still moving or
-    finished. The resume is recorded on the row (``resumes``) and in a ``resumed`` platform audit row first."""
+    finished. The resume is recorded on the row (``resumes``) and in a ``resumed`` platform audit row first. 409
+    ``ENGINEERING_SCOPE_NOT_YET`` for the engineering scope's own workspace (a delete requested before the setting
+    named it), nothing changed: a platform admin cancels it instead (3g3-c part 3)."""
     row = _platform_job(workspaces, ws)
     scope = stored_scope(row)
+    refuse_engineering_scope(scope.ws)
     # A finished job, or one still moving, first: its answer is NOT_RESUMABLE whatever its resume count.
     stopped = row.get('status') == FAILED or progress_stalled(row, now, _UNFINISHED, 'requested_at')
     if not stopped:

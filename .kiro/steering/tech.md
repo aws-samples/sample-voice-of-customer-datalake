@@ -176,7 +176,10 @@ its own); for its people and lists (7.31.00) Query (keys only) and BatchWriteIte
 only) and BatchWriteItem on `WS#{one id}#CONVERSANTS` and `#USER#*` in voc-conversations; for its agents and
 workflows (7.80.00) Query (keys only) and BatchWriteItem on `WS#{one id}#AGENT_REGISTRY`, `#AGENT#*`, `#WORKFLOW#*`
 and `#RUN#*` in voc-agents (load: one keys-only Query a page per listed partition, then the registry); KMS; invoke
-itself. No Scan.
+itself. No Scan, with one exception (7.424.00, 3g3-c part 3): only with `-c engineeringAgents=true` and
+`-c engineeringWorkspace=<id>`, a keys-only Scan of voc-engineering and BatchWriteItem of `WS#<id>#*` (LeadingKeys
+binds the write, not the Scan; the code's prefix filter and per-key check hold it to the id's keys) and the version
+deletes under `ws/<id>/*` of voc-eng-workspace, for that one workspace, whose delete is refused (409) until part 4.
 
 Not behind API Gateway (Processing stack): `voc-workspace-export` — `lambda/jobs/workspace_export/handler.py`
 (phase 4a, docs/multi-workspace.md "Export and delete"; `lib/stacks/workspace-export-worker.ts`), async invoke by
@@ -217,7 +220,10 @@ partitions, read once an export, none hot); workspaces Query on `WS#{one id}` an
 `ListMultipartUploadParts` under `ws/{one id}/exports/*` only, and `s3:DeleteObject` on its own work objects
 (`ws/{one id}/exports/*/work/*`) only; read-only on the workspace's own objects: `s3:ListBucket` with `s3:prefix`
 `ws/{one id}/*` and `s3:GetObject` on `ws/{one id}/*` (`lambda/shared/ws_repo.py` `WorkspaceObjects` lists and
-reads the event's workspace only, never its exports); KMS; invoke itself; the `jobs` publish policy. No Scan, no other delete, no
+reads the event's workspace only, never its exports); KMS; invoke itself; the `jobs` publish policy. No Scan but one (7.424.00, 3g3-c part 3: only with
+`-c engineeringAgents=true` and `-c engineeringWorkspace=<id>`, a Scan of voc-engineering, which IAM can't condition,
+held by the code's filter on `WS#{ws}#` and its row check to that one workspace's rows, the `default` originals in its
+reach too, and `s3:ListBucket` of voc-eng-workspace with `s3:prefix` `ws/<id>/*`), no other delete, no
 DynamoDB delete, no SSM or Secrets Manager (credentials are never exported). The raw bucket expires objects tagged
 `voc-export=true` after 10 days and denies that tag, and a copy of an export object, outside `ws/{one id}/exports/*`
 (`lib/stacks/core-buckets.ts`).

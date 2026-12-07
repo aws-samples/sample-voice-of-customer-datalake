@@ -160,6 +160,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.397.00 | Phase 3's switch, 3h-S7's build (no production behaviour change): **a prototype is built in its workspace**. `POST …/build-prototype` leaves `NOT_YET` (`BUILD_ROUTES`): its source ids are checked in the request's own project and its job runs there (`build_prototype` in `PER_WORKSPACE_WORKS`), reading its sources, grounding, design system and logo there and writing the version, its object under `ws/{ws}/prototypes/` and its pin form (`scoped_pin_form_id`, named on the row), whose lookup row it claims first (`hold_lookup`). The stack's one `PinFormLookupPolicy` is the document generator's too (no new resource). 3h-S7's last `NOT_YET` route is the Validate step's testers' card (`PUT …/validation/form`). |
 | 7.398.00 | Phase 3's switch, 3h-S7's card (no production behaviour change): **the Validate step's testers' card is saved in its workspace**, on the version's own pin form (`form_id_of`) in the scope's forms partition, its results read from the scope's own channel partition (shared/prototype_validation.py takes the scope). `NOT_YET` is empty: every project route acts in the request's workspace, and the flip's "no route waiting" test passes. |
 | 7.413.00 | 3h-M1 item 6 (`scheduled_job_runs`), the retention window and the Radar scan, on 7.405.00's `lambda/shared/scheduled_runs.py`: **each records its deployment runs, so M1 and M3 see one under way**. The Radar scan of the deployment's brands (the schedule's tick, or a "Scan now" naming no workspace) runs inside `recorded_run('radar_scan', …)`, its row written before the tick reads the freeze, so a scan that read "not frozen" just before M3 set it is already seen; a workspace's own scan writes none. Each invocation of the retention window runs inside `deployment_run('retention_window', …)`, from before its first read to after its last write (the version bumps), the hand-over cap included, its deadline the function's 15-minute timeout; a row that cannot be written runs nothing and fails named (`RunNotRecorded`, its lineage owed); between two invocations the migration lock, held from the window's first step to its last, covers it (precondition 7). An erasure is no schedule and writes none. **IAM**: the Radar role gains `grantScheduledRunRecord` (PutItem of a run row in `MIGRATION#job_runs` only); the retention role already puts in voc-aggregates. **Load**: two PutItems per deployment scan and per window invocation, on the one operational partition; no read on a hot key. M1 still refuses on `scheduled_job_runs` until its reader lands (the next slice of item 6). Tests: `lambda/jobs/radar_scan/test/test_radar_scan_recorded.py`, `lambda/jobs/retention/test/test_retention_recorded.py`, `test_migration_hold.py`'s window between two invocations, `lib/stacks/processing-stack-radar.test.ts`'s run-row grant. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.413.00. |
+| 7.424.00 | 3g3-c Option A, part 3: the engineering scope's workspace's export and erasure, and its hard delete's sweep, built; that delete refused until part 4. **Export** (`lambda/jobs/workspace_export/engineering.py`, entities `engineering` and `engineering_objects`, appended last): the scope's workspace's voc-engineering rows, whole but their index keys, through one Scan filtered to `WS#{ws}#` (the layer refuses any other row), and its voc-eng-workspace objects listed by key and size, without their bytes; every workspace's manifest gains the `engineering` note (for another workspace, or without the agents or the setting, the entities are empty and the note says why). **Erasure**: with the setting, `engineering_lineage.py` and `agent_memory.py` walk `default`, then the id, so an erasure reaches the originals M2 leaves (D5); a carried cursor naming the second scope fails the job if the setting is removed mid-erasure. **Hard delete**: the `engineering` sweep (`lambda/jobs/workspace_delete/sweeps.py`, after `agents`; a keys-only Scan, each key checked, then the bucket's versions under `ws/{ws}/`) is built and tested, but `shared/workspace_deletes.py` `refuse_engineering_scope` answers the scope's workspace's request and resume with a 409 (and the job fails such a delete before any sweep) until part 4, because the export cannot yet carry, nor the delete take, all of its engineering data; every other workspace's delete is unchanged. **IAM** only with the agents and `-c engineeringWorkspace=<id>`, bound to that id (`WS#<id>#*`, `ws/<id>/*`): the delete role's keys-only Scan and BatchWriteItem of voc-engineering and the bucket's version deletes, the export role's Scan and listing; the Scans reach the `default` originals too, held off by the code's prefix filter and row check. Without the setting nothing changes. Part 4 owes: voc-agents' `CONNECTIONS#`, `ISSUE_RUN#` and `ISSUE_TRIAGE#` families of the scope, the connections' SSM credentials, the `default` copies, the objects' bytes and the tombstones. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.424.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1385,39 +1386,28 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   person's memory erasure handing over between partitions (today one step, about 12,500 rows per connection at the
   store's caps; a rerun finishes one the timeout cut); **3g3-b-text**, a run's
   typed `goal` and the agents' session transcripts, which may carry a review's words.
-- **3g3-c, the engineering agents' data per workspace** (c1 done in 7.381.00, the rest planned; behind the projects
-  seam, so it flips with the projects). **The shape** (2026-12-04): the engineering module's fixed workspace,
-  `lambda/engineering/connectors/identity.py` `WORKSPACE = 'default'` (spelled into every voc-engineering key
-  `WS#default#…`, every voc-eng-workspace object `ws/default/…`, the runtime's `ws` session tag and the board's
-  and bus's `ws`), becomes the request's or the run's scope: `default` for the deployment, byte for byte as
-  today, and the workspace's id inside one (a workspace id is never `default`, so the two never meet). voc-agents'
-  engineering rows get `WS#{ws}#…` builders, each partition named by a row of the workspace's agents registry,
-  so the `agents` sweep and the export reach it. The routes take the projects seam (`RESOLVE`): off, nothing
-  changes; on, a moved route acts in the workspace the header names, its admins acting for themselves, and a
-  route not moved yet answers 409 `not_per_workspace_yet` there. A workspace's engineering data starts empty;
-  the deployment's voc-engineering and voc-eng-workspace `WS#default#…` and `ws/default/…` become default's by the
-  migration's re-key of `default` to default's id, and its unprefixed voc-agents rows (`SETTINGS#engineering`,
-  `SETTINGS#engineering_setup`, `CONNECTIONS#default…`, `ISSUE_RUN#default`, `AGENTSEED#…`) are copied to their
-  workspace forms with their `ENGINEERING#…` registry rows; both are c8's, with what a request naming no workspace
-  reads after the cut-over.
-  The slices: c1 the seam, the hard cap and the setup guide (7.381.00); c2 the repository connections, the
-  GitHub Apps and the issues source (SSM `/voc/engineering/{ws}/…`); c3 the knowledge packs, tenets and docs;
-  c4 the runs (the runtime's scope from the run); c5 the engineering agents and flows allowed in a workspace,
-  their seed markers and issue claims, feedback from the workspace's own partitions, the PRD check; c6 the
-  Registry, skills, scorecards, Learn, spend and readiness; c7 the verify pass of every family's export and
-  sweep; c8 the migration's engineering family; c9 the engineering pages in workspace scope. Until each ships, with
-  `-c engineeringAgents=true` the engineering agents are the deployment's. They are for the deployment's
-  administrators only and read no `X-Workspace-Id` until the flip (with the seam on, the hard cap's and the setup
-  guide's routes read it since 7.381.00, and the rest answer 409 there); a workspace may not hold one (refused since
-  7.80.00). **Before the flip** the web app's engineering clients (`frontend/src/api/engineering*Api.ts` and the
+- **3g3-c, the engineering agents' data per workspace** (decided 2026-12-06: Option A; 7.381.00 was c1; 7.395.00 is its first part,
+  the scope switch; 7.424.00 is part 3: the scope's workspace's export carries its voc-engineering rows and lists its
+  voc-eng-workspace objects, an erasure walks both scopes, and the hard delete's `engineering` sweep is built, but the
+  hard delete of that workspace is refused, 409, until part 4; **part 4 owes**, before it lifts the refusal: the
+  voc-agents families of the scope, `CONNECTIONS#<scope>…`, `ISSUE_RUN#<scope>` and `ISSUE_TRIAGE#<scope>`, in the
+  export and the delete, the connections' SSM credentials, the `default` copies M2 leaves, the objects' bytes in the
+  export, and which tombstones apply). **Option A**: at the migration's cut-over the engineering agents become the default
+  workspace's: their scope moves from `default` to default's workspace id (M2 copies their rows and objects, the
+  deploy that opens writes passes `-c engineeringWorkspace=<id>`), and default's export and delete sweeps reach
+  voc-engineering and voc-eng-workspace; every other workspace keeps 7.381.00's 409 refusal; full per-workspace
+  engineering agents come after the flip. Until the cut-over, with `-c engineeringAgents=true` the engineering
+  agents are the deployment's. They are for the deployment's
+  administrators only and read no `X-Workspace-Id`; a workspace may not hold one (refused since 7.80.00). **Before the flip** the web app's engineering clients (`frontend/src/api/engineering*Api.ts` and the
   others on the default `'workspace'` request scope) are pinned to the `'deployment'` scope, or c9 ships: with the
   seam on they send the header inside a workspace, so the deployment's pages there would read the workspace's own
   (empty) settings and every other engineering page would answer the 409. So do the global MCP server's
   engineering tools for a token minted inside a workspace: the flip adds them to
   `NOT_OFFERED_TO_A_WORKSPACE_TOKEN` (`api/mcp_global_handler.py`) or they move first. Their
-  `WS#default#…` rows and `ws/default/…` objects are their own fixed engineering scope
-  (`lambda/engineering/connectors/identity.py` `WORKSPACE`), in tables and a bucket of their own, not a workspace of
-  this design: 3g and 3h must never take them for a workspace's keys or sweep them as one. **Why it follows the
+  `WS#default#…` rows and `ws/default/…` objects are their own engineering scope
+  (`lambda/engineering/connectors/identity.py` `WORKSPACE`, read from `lambda/shared/engineering_scope.py`), in
+  tables and a bucket of their own: 3g and 3h must never take them for another workspace's keys or sweep them as
+  one, and only default's sweeps reach them, once the scope is default's id. **Why it follows the
   switch**: the engineering agents read only the deployment's own data, and the server holds them to it. An
   engineering agent's runs take only the `DATE#` and `CHANNEL#issue` partitions, never a workspace's `WS#{ws}#…` (D8).
   A PRD reaches a run only through a Run now or a run request (the MCP tool `engineering_run_request`, then its
@@ -3695,7 +3685,16 @@ controller's own request, with its stated basis and a tombstone per deleted item
    revision, each row kind only the fields it lists (never an index key, a run lock, a counter, the trigger state or a
    saver's id); no agent run is in a workspace yet. Since 7.353.00 (3h-S7) it also exports the testers' pins on the
    workspace's prototypes (`prototype_pins`: each of its pin forms' `WS#{ws}#PINS#{form}`, the forms found through
-   their `FORM#pf_…` rows, replies included); the deployment's prototypes' pins are never in it.
+   their `FORM#pf_…` rows, replies included); the deployment's prototypes' pins are never in it. Since 7.424.00
+   (3g3-c part 3) every export's manifest has an `engineering` note and two entities, `engineering` and
+   `engineering_objects`: for the engineering scope's own workspace (default's id, with the engineering agents and
+   `-c engineeringWorkspace`) its voc-engineering rows, whole but their index keys, and its voc-eng-workspace objects
+   listed by key and size, without their bytes (part 4); for every other workspace, or without the setting, both are
+   empty and the note says why. The rows come from **the export's one Scan**, of voc-engineering, which has no
+   registry to walk: IAM can't condition a Scan, so it reaches every row of the table, the `default` originals M2
+   leaves included, and only the code's filter on `WS#{ws}#` and the layer's row check keep the export to the
+   workspace's own rows. voc-agents' engineering rows of the scope (`CONNECTIONS#`, `ISSUE_RUN#`, `ISSUE_TRIAGE#`) are
+   not in it yet (part 4).
    **The hard delete's gate, lifted (7.40.00, owner decision 2026-11-15):** from 7.28.00 to 7.37.00 a synth with
    `-c workspaceHardDelete=true` failed (`HARD_DELETE_REFUSED`) until a member could export their own conversations
    and personal memories before the delete. The owner decided the delete does not wait for that per-person export: a
@@ -3724,7 +3723,13 @@ controller's own request, with its stated basis and a tombstone per deleted item
    the table. The slug must be the workspace's exactly and the basis passes the erasure's rule (at most 300 characters,
    no email, phone number or similar: it is kept for good); 400 otherwise, before anything is written. While an export
    or an erasure of the workspace runs the answer is 409 (its export lock, or its erasure lock, or an erasure holding
-   the export lock), and nothing changes. Otherwise the request takes both locks for `delete-{ws}`, then in ONE
+   the export lock), and nothing changes. Since 7.424.00 the engineering scope's own workspace (default's id, once
+   `-c engineeringWorkspace` names it) answers 409 ("the engineering agents' data of this workspace (the deployment's
+   engineering scope) cannot be fully exported and deleted yet (3g3-c part 4)") before anything is read or written,
+   and so does a platform admin's resume of a delete of it; the job fails such a delete before any sweep. Its
+   `engineering` sweep (step 4: **the delete's one Scan**, keys only, of voc-engineering, each key checked inside
+   `WS#{ws}#` before its delete, then the bucket's versions under `ws/{ws}/`) is built and tested, and runs once part 4
+   lifts the refusal; every other workspace's delete is unchanged. Otherwise the request takes both locks for `delete-{ws}`, then in ONE
    transaction moves `META` and the `WORKSPACES` listing row from `active` to `deleting` (with `deleting_at`), writes
    the job row `WSDELETE` / `{ws}` (conditional on no row or a cancelled one, so it is also the one delete per
    workspace) and two audit rows, `AUDIT#WS#{ws}` (kind `workspace_delete_requested`) and the platform's
@@ -3984,7 +3989,11 @@ controller's own request, with its stated basis and a tombstone per deleted item
      workspace's own registry keep it to that workspace's routes; for the people and
      lists (7.31.00), Query and BatchWriteItem on `WS#{id}#PARTICIPANTS`, `WS#{id}#LIST#*`, `WS#{id}#PERSON#*` and
      `WS#{id}#EMAIL#*` in voc-participants, each Query for the keys alone (as the conversations'); KMS
-     for the tables; its own invoke. No Scan anywhere. The workspaces API gains the erasure lock's Put, Update and
+     for the tables; its own invoke. No Scan anywhere, but one since 7.424.00: with the engineering agents and
+     `-c engineeringWorkspace=<id>` only, a keys-only Scan of voc-engineering and BatchWriteItem of `WS#<id>#*`
+     (LeadingKeys binds the write, not the Scan, which reaches the `default` originals too: the code's prefix filter
+     and per-key check hold it), and the version deletes under `ws/<id>/*` of voc-eng-workspace (that workspace's
+     delete refused until 3g3-c part 4). The workspaces API gains the erasure lock's Put, Update and
      Query, an UpdateItem of `status` and `deleting_at` only on `WS#*` and `WORKSPACES`, Put and Update of `WSDELETE`,
      Put of `AUDIT#workspace-deletes`, and the job's invoke (`lib/stacks/api-workspace-delete.ts`).
    - **Load** (S1). A delete is rare and its own: one invocation at a time per workspace, two in the deployment. Its

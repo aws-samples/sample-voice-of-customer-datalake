@@ -55,9 +55,15 @@ anything back. A run partition holds the run's board, conversation and records t
 the Query and the UpdateItem reach any row of a run's partition (for those attributes only); the code reads and
 updates its ``META`` only (the key condition, the update's key).
 
+Both scopes (D5, 3g3-c part 3): once ``ENGINEERING_WORKSPACE`` names default's id, M2 has copied the engineering rows
+under the id and left the originals under ``default`` until its cleanup, so the walk reads every scope of
+``ERASURE_SCOPES`` (``default``, then the id; ``default`` alone without the setting), the claims and the runs of each in
+turn, and the grants hold both scopes' partitions.
+
 The cursor: ``{part: 'claims', start}`` then ``{part: 'runs', month, start}``, each with the ``sources`` once read
-(at most ``MAX_CARRIED_SOURCES``), so the audit rows are read once per job, not once per invocation; one of the wrong
-shape fails the job (ValueError).
+(at most ``MAX_CARRIED_SOURCES``), so the audit rows are read once per job, not once per invocation, and, past the
+first scope, the scope's index in ``ERASURE_SCOPES`` (``scope``: absent for the first, so a walk of ``default`` alone
+carries the cursors of before); one of the wrong shape fails the job (ValueError).
 """
 from __future__ import annotations
 
@@ -73,7 +79,7 @@ from jobs.retention.lineage import MARK_FIELD, erased_ids, erased_mark
 from jobs.retention.runs import AUDIT_PK, MODE_ERASE, job_scope
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
-from shared.engineering_scope import ENGINEERING_SCOPE
+from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
@@ -82,12 +88,32 @@ from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
 #: The walk's tables keys: voc-engineering and voc-agents, configured only with -c engineeringAgents=true.
 STORE_ENGINEERING: Final = 'engineering'
 STORE_AGENTS: Final = 'agents'
-#: The keys under the engineering agents' scope (``ENGINEERING_SCOPE``, shared/engineering_scope.py's one read, as
-#: engineering/connectors/identity.py ``WORKSPACE``): the retention bundle holds no engineering runtime module, so the
-#: keys are built here and a test holds them to the runtime's.
-CLAIMS_PARTITION: Final = f'ISSUE_RUN#{ENGINEERING_SCOPE}'
-RUNLIST_PREFIX: Final = f'WS#{ENGINEERING_SCOPE}#RUNLIST#'
-RUN_PREFIX: Final = f'WS#{ENGINEERING_SCOPE}#RUN#'
+def erasure_scopes(scope: str) -> tuple[str, ...]:
+    """The scopes an erasure walks when the engineering scope is ``scope`` (D5, 3g3-c part 3): ``default`` alone
+    while it is ``default``; with ``ENGINEERING_WORKSPACE`` set, ``default`` then the id, because M2 copies the
+    engineering rows under the id and leaves the originals under ``default`` until its cleanup, and an erasure must
+    reach every copy. In that order, each once."""
+    return tuple(dict.fromkeys((DEFAULT_ENGINEERING_SCOPE, scope)))
+
+
+#: The scopes this process's erasures walk (``erasure_scopes`` of the one scope read at import); lib/stacks/
+#: retention-worker.ts grants each one's partitions. Read at each use, so a test sets both.
+ERASURE_SCOPES: Final = erasure_scopes(ENGINEERING_SCOPE)
+
+
+#: The keys under one engineering scope (each of ``ERASURE_SCOPES``): the retention bundle holds no engineering runtime
+#: module, so the keys are built here and a test holds them to the runtime's (engineering/connectors/identity.py
+#: ``WORKSPACE``, agents_store.py ``ISSUE_RUN_PK``, runtime/runs.py).
+def _claims_partition(scope: str) -> str:
+    return f'ISSUE_RUN#{scope}'
+
+
+def _runlist_prefix(scope: str) -> str:
+    return f'WS#{scope}#RUNLIST#'
+
+
+def _run_prefix(scope: str) -> str:
+    return f'WS#{scope}#RUN#'
 #: The first month a runs list was written in (7.51.00).
 FIRST_MONTH: Final = '2026-11'
 #: What the reads project and the updates name, the key included (the IAM statements' ``dynamodb:Attributes``, held
@@ -154,6 +180,13 @@ def _next_month(month: str) -> str:
     return f'{year + number // 12:04d}-{number % 12 + 1:02d}'
 
 
+def _checked_scope(value: object) -> int:
+    """A carried scope: an index into ``ERASURE_SCOPES`` (ValueError otherwise: a malformed run state)."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < len(ERASURE_SCOPES):
+        raise ValueError(_BAD_CURSOR)
+    return value
+
+
 def _checked_month(value: object) -> str:
     if not isinstance(value, str) or not _MONTH.fullmatch(value) or value < FIRST_MONTH:
         raise ValueError(_BAD_CURSOR)
@@ -194,8 +227,18 @@ class EngineeringLineage:
         return following
 
     def _step(self, here: dict[str, Any]) -> dict[str, Any] | None:
+        """One step in the cursor's scope (``scope``, its index in ``ERASURE_SCOPES``: absent for the first, so a
+        walk of the one scope ``default`` carries the cursors of before), then the next scope's claims."""
+        here = dict(here)   # (the caller's cursor is left as it was)
+        index = _checked_scope(here.pop('scope', 0))
+        following = self._scope_step(ERASURE_SCOPES[index], here)
+        if following is None:
+            return {'part': 'claims', 'start': None, 'scope': index + 1} if index + 1 < len(ERASURE_SCOPES) else None
+        return {**following, 'scope': index} if index else following
+
+    def _scope_step(self, scope: str, here: dict[str, Any]) -> dict[str, Any] | None:
         if here.get('part') == 'claims':
-            following = self._claims_page(checked_key(here.get('start')))
+            following = self._claims_page(scope, checked_key(here.get('start')))
             return {'part': 'claims', 'start': following} if following else {
                 'part': 'runs', 'month': FIRST_MONTH, 'start': None}
         if here.get('part') != 'runs':
@@ -203,7 +246,7 @@ class EngineeringLineage:
         month, last = _checked_month(here.get('month')), max(FIRST_MONTH, self._clock().strftime('%Y-%m'))
         if month > last:
             return None
-        following = self._runs_page(month, checked_key(here.get('start')))
+        following = self._runs_page(scope, month, checked_key(here.get('start')))
         if following:
             return {**here, 'start': following}
         return None if month == last else {'part': 'runs', 'month': _next_month(month), 'start': None}
@@ -235,9 +278,9 @@ class EngineeringLineage:
         found, _ = self._page(table, str(row['pk']), None, projection, sort_key=str(row['sk']))
         return found[0] if found else None
 
-    def _claims_page(self, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        """One page of the issues' run claims and their marks; the next page's key."""
-        rows, following = self._page(self._agents, CLAIMS_PARTITION, start, CLAIM_ATTRIBUTES)
+    def _claims_page(self, scope: str, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        """One page of the issues' run claims of ``scope`` and their marks; the next page's key."""
+        rows, following = self._page(self._agents, _claims_partition(scope), start, CLAIM_ATTRIBUTES)
         cited = [row for row in rows if isinstance(row.get('feedback_id'), str) and row['feedback_id']]
         erased = self._erased([row['feedback_id'] for row in cited])
         for row in cited:
@@ -246,15 +289,17 @@ class EngineeringLineage:
                            str(row.get('engineering_run_id') or 'unnamed'))
         return following
 
-    def _runs_page(self, month: str, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        """One page of a month's runs list, each listed run's ``META`` read and marked; the next page's key."""
-        listed, following = self._page(self._engineering, f'{RUNLIST_PREFIX}{month}', start, ('pk', 'sk'))
+    def _runs_page(self, scope: str, month: str, start: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        """One page of a month's runs list of ``scope``, each listed run's ``META`` read and marked; the next page's
+        key."""
+        listed, following = self._page(self._engineering, f'{_runlist_prefix(scope)}{month}', start, ('pk', 'sk'))
         metas = []
         for row in listed:
             run_id = str(row.get('sk', '')).rsplit('#', 1)[-1]
             if not _RUN_ID.fullmatch(run_id):
                 continue   # a list row that names no run (none is written so): nothing to read
-            found, _ = self._page(self._engineering, f'{RUN_PREFIX}{run_id}', None, RUN_ATTRIBUTES, sort_key=_META)
+            found, _ = self._page(self._engineering, f'{_run_prefix(scope)}{run_id}', None, RUN_ATTRIBUTES,
+                                  sort_key=_META)
             metas.extend((run_id, meta) for meta in found if _ids_of(meta) is not None)
         erased = self._erased([one for _run_id, meta in metas for one in _ids_of(meta) or []])
         for run_id, meta in metas:

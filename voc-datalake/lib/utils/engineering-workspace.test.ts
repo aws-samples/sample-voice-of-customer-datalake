@@ -3,7 +3,8 @@
  * grant names (`engineeringScopeOf`) and a Deny names (`engineeringDenyScopesOf`), and the processing stack (the
  * engineering bus, runtime, broker and retention worker, with every whole-app rewrite) synthesized with the flag: every
  * function gets `ENGINEERING_WORKSPACE`, every Allow names the id, every Deny names both scopes, the template is the
- * unflagged one once the id is mapped back to `default`, and every policy stays under IAM's size quotas. The whole
+ * unflagged one once the id is mapped back to `default` (but the scope's workspace export's engineering reach,
+ * 3g3-c part 3), and every policy stays under IAM's size quotas. The whole
  * app's synth with the flag is lib/app-engineering-workspace.test.ts; the deployed record's check,
  * engineering-workspace-record.test.ts.
  */
@@ -168,6 +169,34 @@ function mappedBack(value: unknown): unknown {
   return value;
 }
 
+/** What the flag alone adds to the scope's workspace export (3g3-c part 3, workspace-export-worker.ts
+ *  `grantEngineeringReads`): its reach into the engineering rows and objects, which no workspace has unflagged. Two
+ *  statements by Sid, two variables by name. */
+const EXPORT_REACH = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ENGINEERING_TABLE',
+  'ENGINEERING_WORKSPACE_BUCKET']);
+const EXPORT_WORKER = /^WorkspaceExportWorker/;
+const SidSchema = z.looseObject({ Sid: z.string() });
+
+/** `value` without the export's engineering reach (`EXPORT_REACH`), each part it took out pushed to `found`. */
+function withoutExportReach(value: unknown, found: string[]): unknown {
+  if (Array.isArray(value)) {
+    return value.filter((entry) => {
+      const sid = SidSchema.safeParse(entry);
+      if (!sid.success || !EXPORT_REACH.has(sid.data.Sid)) return true;
+      found.push(sid.data.Sid);
+      return false;
+    }).map((entry) => withoutExportReach(entry, found));
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => {
+      if (!EXPORT_REACH.has(key)) return true;
+      found.push(key);
+      return false;
+    }).map(([key, entry]) => [key, withoutExportReach(entry, found)]));
+  }
+  return value;
+}
+
 /** A policy document's size as IAM counts it (no whitespace), each token as a resolved ARN of 90 characters
  *  (processing-stack-retention.test.ts's measure). */
 // jscpd:ignore-start: the oracle is written out rather than imported (this file's rule), so these helpers repeat another test's
@@ -188,11 +217,16 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     expect(values('unscoped').filter((value) => value !== undefined)).toStrictEqual([]);
   });
 
-  it('leaves no Allow spelling the default scope, and names the id in the engineering grants', () => {
+  it("leaves no Allow spelling the default scope but voc-retention's erasure's, and names the id in the grants", () => {
     const statements = statementsOf(template('scoped'));
     const allows = statements.filter(({ statement }) => statement.Effect === 'Allow');
-    expect(allows.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement)))
+    // D5 (3g3-c part 3): M2 leaves the engineering rows it copied under `default` until its cleanup, so an erasure
+    // walks both scopes (retention-worker.ts `engineeringErasurePartitionsOf`); every other Allow names the id alone.
+    const spelling = allows.filter(({ statement }) => OLD_SCOPE.test(JSON.stringify(statement)));
+    const erasure = (id: string) => id.startsWith('RetentionWorkerRetention');
+    expect(spelling.filter(({ id, statement }) => !(erasure(id) && NEW_SCOPE.test(JSON.stringify(statement))))
       .map(({ id, statement }) => `${id}/${statement.Sid ?? '?'}`)).toStrictEqual([]);
+    expect(spelling.filter(({ id }) => erasure(id)).length).toBeGreaterThan(0);
     const text = JSON.stringify(allows);
     expect([`/ws/${WORKSPACE_ID}/runs/`, `WS#${WORKSPACE_ID}#RUNLIST#`, `WS#${WORKSPACE_ID}#REPO#*`,
       `ISSUE_RUN#${WORKSPACE_ID}`, `WS#${WORKSPACE_ID}#AMEM#*`].filter((name) => !text.includes(name))).toStrictEqual([]);
@@ -216,8 +250,16 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
       .filter((key) => !transcripts.includes(key))).toStrictEqual([]);
   });
 
-  it('is the unflagged template once the id is spelled default again (nothing else moves)', () => {
-    expect(mappedBack(template('scoped').toJSON())).toStrictEqual(mappedBack(template('unscoped').toJSON()));
+  it("is the unflagged template once the id is spelled default again (but the export's engineering reach)", () => {
+    const found: string[] = [];
+    const flagged = z.looseObject({ Resources: z.record(z.string(), z.unknown()) }).parse(template('scoped').toJSON());
+    const Resources = Object.fromEntries(Object.entries(flagged.Resources).map(([id, resource]) =>
+      [id, EXPORT_WORKER.test(id) ? withoutExportReach(resource, found) : resource]));
+    expect(mappedBack({ ...flagged, Resources })).toStrictEqual(mappedBack(template('unscoped').toJSON()));
+    // The export's engineering reach is there, all of it, and is all that was left out.
+    const byText = (a: string, b: string) => a.localeCompare(b);
+    found.sort(byText);
+    expect(found).toStrictEqual([...EXPORT_REACH].sort(byText));
   });
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {
