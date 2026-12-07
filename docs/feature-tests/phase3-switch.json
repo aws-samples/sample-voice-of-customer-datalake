@@ -32352,6 +32352,29 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "a2c912d05"
       }
+    },
+    {
+      "id": "7.418.01",
+      "aliases": [
+        "7.418.1"
+      ],
+      "title": "7.395.00's identity test now fails when identity reads the engineering scope unchecked (tests only, no behaviour change).",
+      "source": {
+        "changelog": "7.418.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: no product file changes. Its one test is 7.395.00's entry, which voc-eval3 re-records under 7.395.00 at this train (its 12:08).",
+        "proposed_by": "voc-lead/t19",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -18,6 +18,23 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.418.01] - 2026-12-07
+
+7.395.00's identity test now fails when identity reads the engineering scope unchecked (tests only, no behaviour
+change).
+
+### Tests
+
+- `lambda/engineering/connectors/test/test_engineering_workspace_scope.py`: the malformed-scope case drops the
+  checked read from the module cache and reloads `identity` itself, so its `pytest.raises(ValueError)` fails (DID NOT
+  RAISE) when identity reads the scope from the environment on its own instead of through
+  `shared.engineering_scope`. A second, unchecked read added beside the import is not a bypass and still passes: the
+  import alone already refuses a wrong scope.
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.418.00] - 2026-12-07
 
 The voc-projects wave: M2's `company-personas` step copies the deployment's company persona library into default,

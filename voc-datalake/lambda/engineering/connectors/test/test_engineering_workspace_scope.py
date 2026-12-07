@@ -9,6 +9,7 @@ rest of the run.
 from __future__ import annotations
 
 import importlib
+import sys
 from collections.abc import Iterator
 from types import ModuleType
 
@@ -211,14 +212,18 @@ def test_a_malformed_value_raises(value):
 
 
 def test_a_malformed_value_fails_identity_at_import(monkeypatch):
-    # (the one read, shared/engineering_scope.py's ENGINEERING_SCOPE, raises at that module's import, the first thing
-    # identity.py imports, so identity never loads on a wrong scope)
-    saved = dict(engineering_scope.__dict__)
+    """identity.py loaded afresh on a wrong scope fails at its import: it takes the one checked read
+    (shared/engineering_scope.py's ENGINEERING_SCOPE, imported anew here), never a read of its own."""
+    saved = [(module, dict(module.__dict__)) for module in (engineering_scope, identity)]
     monkeypatch.setenv(engineering_scope.ENGINEERING_WORKSPACE_ENV, 'ws_not-an-id')
+    # (the reader dropped from the module cache, so identity's own import runs it again on the wrong value)
+    monkeypatch.delitem(sys.modules, engineering_scope.__name__)
     try:
         with pytest.raises(ValueError, match='not a workspace id'):
-            importlib.reload(engineering_scope)
+            importlib.reload(identity)
     finally:
-        engineering_scope.__dict__.clear()
-        engineering_scope.__dict__.update(saved)
-    assert identity.WORKSPACE == engineering_scope.ENGINEERING_SCOPE
+        sys.modules[engineering_scope.__name__] = engineering_scope
+        for module, namespace in saved:
+            module.__dict__.clear()
+            module.__dict__.update(namespace)
+    assert identity.WORKSPACE == engineering_scope.ENGINEERING_SCOPE == 'default'
