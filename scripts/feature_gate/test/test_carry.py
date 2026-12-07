@@ -19,6 +19,7 @@ TEST = planted.PYTEST_ID
 TEST_FILE = 'voc-datalake/lambda/api/test/test_widget.py'
 SUPPORT = 'voc-datalake/lambda/api/test/support.py'
 DEEP = 'voc-datalake/lambda/api/test/deep.py'   # reached only through SUPPORT: the closure past resolve's one level
+DEEPER = 'voc-datalake/lambda/api/test/deeper.py'   # reached only through DEEP: the closure's own later rounds
 NOW = datetime(2026, 12, 7, 14, 0, 0, tzinfo=UTC)
 LOCK = 'voc-datalake/package-lock.json'
 LOCK_TEXT = ('{\n  "name": "x",\n  "version": "7.76.0",\n  "packages": {"": {"name": "x", "version": "7.76.0"}, '
@@ -103,14 +104,20 @@ def accepted(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
     return repo
 
 
-def plant_accepted(tmp_path: Path, *, before: bool = False, legacy: bool = False) -> Path:
+def plant_accepted(tmp_path: Path, *, before: bool = False, legacy: bool = False,
+                   deeper: bool = False) -> Path:
     """The ``accepted`` repository; ``before``: with a commit of the tree before the release under A (an upstream
-    can then branch from it); ``legacy``: the entry without ``judged``."""
+    can then branch from it); ``legacy``: the entry without ``judged``; ``deeper``: DEEP imports a support module of
+    its own, DEEPER (three imports away from the test)."""
     repo = planted.plant(tmp_path)
     planted.write(repo, TEST_FILE, TEST_TEXT)
     planted.write(repo, SUPPORT, 'from api.test.deep import DEEP  # noqa: F401 — a support module of its own\n\n'
                   'EXPECTED = 2\n')
-    planted.write(repo, DEEP, 'DEEP = 1\n')
+    if deeper:
+        planted.write(repo, DEEP, 'from api.test.deeper import DEEPER  # noqa: F401 — one more level\n\nDEEP = 1\n')
+        planted.write(repo, DEEPER, 'DEEPER = 1\n')
+    else:
+        planted.write(repo, DEEP, 'DEEP = 1\n')
     planted.write(repo, '.nvmrc', '26.13.1\n')
     planted.write(repo, LOCK, LOCK_TEXT)
     git(repo, 'init', '-q', '-b', 'main')
@@ -212,6 +219,19 @@ def test_a_change_the_evidence_depends_on_refuses_the_carry(accepted: Path, caps
     assert f'{ITEM}: {TEST}: moved, for an evaluator:' in out
     assert reason in out
     assert carry.CARRIED_KEY not in entry(accepted)
+
+
+def test_a_change_three_support_modules_away_refuses_the_carry(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    """The closure follows a support module's own support modules to the end (voc-eval's 13:50 (1) and 17:41): the
+    test imports SUPPORT, SUPPORT imports DEEP, DEEP imports DEEPER, and only DEEPER changes."""
+    repo = plant_accepted(tmp_path, deeper=True)
+    edit(repo, TEST_FILE, *ADD_TEST)
+    edit(repo, DEEPER, 'DEEPER = 1', 'DEEPER = 2')
+    commit_all(repo, 'a support module three imports away moves')
+    out = carry_out(repo, capsys, '--write')
+    assert f'{ITEM}: {TEST}: moved, for an evaluator:' in out
+    assert f'a file the test reads {DEEPER} changed' in out
+    assert carry.CARRIED_KEY not in entry(repo)
 
 
 @pytest.mark.parametrize(('old', 'new'), [

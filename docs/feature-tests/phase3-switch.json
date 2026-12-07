@@ -32766,8 +32766,8 @@
         "kind": "no-behaviour",
         "reason": "Tooling only: the roadmap gate's accept and carry (scripts/feature_gate/), tested by its own suite (811 tests, the gate step), which sits outside the product roots the gate registers. No product behaviour changes.",
         "proposed_by": "voc-lead/t22",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "99088cf14"
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
     }
