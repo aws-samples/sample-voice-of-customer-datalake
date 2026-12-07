@@ -76,6 +76,17 @@ regexTarget = "match"
 regexes = ['''key"\s*:\s*"ws/[A-Za-z0-9_./-]+"''']
 
 [[allowlists]]
+description = """The roadmap gate's registry records what each acceptance judged (7.423.00, `judged`): every evidence file
+by its path and the sha256 of its content, so a path ending in `…keys.py` beside a 64-hex value reads as an API key.
+A content hash is not a credential. Only that file, and only a `"<repo path>": "<64 hex>"` pair: the rule still fires
+on anything else there and on a 64-hex value anywhere else."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/feature-tests/phase3-switch\.json$''']
+regexTarget = "line"
+regexes = ['''^\s*"(voc-datalake|scripts|docs|\.)[^"]*": "[0-9a-f]{64}",?$''']
+
+[[allowlists]]
 description = "`logo_pending_s3_key` is a DynamoDB attribute NAME (an S3 object key), not a credential."
 targetRules = ["generic-api-key"]
 regexTarget = "match"
