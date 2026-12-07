@@ -38,6 +38,11 @@ decisions, the S3 client injected.
   read ``PAGE_BYTES`` (its last object may carry it over), the cursor the last key done (``StartAfter``), kept in the
   step's checkpoint (migration_copy.py
   ``checkpoint_row``: secret, it holds keys).
+- **Another bucket's walk** (3g3-c, E2: the engineering workspace bucket's ``ws/default/…`` into ``ws/{d}/…``): the
+  same engine, the caller naming its prefixes (``next_cursor``, ``cursor_family``), each copy's key (``copy_object``'s
+  ``target``) and, for an object whose readers follow the keys it names, its rewritten bytes (``rewrite``: read
+  whole, at most ``SINGLE_PUT_MAX``, and the rewritten bytes hashed, put, compared and read back). The defaults are
+  the raw data bucket's.
 """
 from __future__ import annotations
 
@@ -98,12 +103,20 @@ class ObjectChanged(Exception):
 
 
 class ObjectRefused(ValueError):
-    """A listed key the copy cannot place below default's prefix (a ``//``, ``.`` or ``..`` segment): the step stops,
-    named by prefix, never a copy at another key."""
+    """A listed key the copy cannot place below default's prefix (a ``//``, ``.`` or ``..`` segment), or an object a
+    caller's rewrite cannot copy as its readers need it (``reason``, a fixed code: an object too large to rewrite,
+    the engineering rules' ``unknown_json_form``): the step stops, named by prefix, never a copy at another key or in
+    another form."""
 
-    def __init__(self, family: str) -> None:
-        super().__init__(f'an object under {family}/ has a key the copy cannot place: stopped')
+    def __init__(self, family: str, reason: str | None = None) -> None:
+        super().__init__(f'an object under {family}/ has a key the copy cannot place: stopped' if reason is None
+                         else f'an object under {family}/ cannot be copied ({reason}): stopped')
         self.family = family
+        self.reason = reason
+
+
+#: A rewritten object past ``SINGLE_PUT_MAX``: a rewrite reads the object whole, so a larger one is never rewritten.
+TOO_LARGE_TO_REWRITE: Final = 'object_too_large_to_rewrite'
 
 
 def left_behind(key: str) -> bool:
@@ -145,23 +158,25 @@ def listing_page(s3: Any, bucket: str, prefix: str, after: str | None,
     return found, found[-1].key if more else None
 
 
-def next_cursor(family: str, last: str | None) -> dict[str, str] | None:
+def next_cursor(family: str, last: str | None,
+                prefixes: Mapping[str, str] = COPY_PREFIXES) -> dict[str, str] | None:
     """The walk's cursor after a page of ``family``: within it (``last``, the page's last key), else the next
-    prefix's start, else None (the walk ended)."""
+    prefix's start (of ``prefixes``, in their order: the raw data bucket's by default), else None (the walk ended)."""
     if last is not None:
         return {'family': family, 'after': last}
-    names = list(COPY_PREFIXES)
+    names = list(prefixes)
     following = names.index(family) + 1
     return {'family': names[following]} if following < len(names) else None
 
 
-def cursor_family(cursor: Mapping[str, Any] | None) -> tuple[str, str | None]:
+def cursor_family(cursor: Mapping[str, Any] | None,
+                  prefixes: Mapping[str, str] = COPY_PREFIXES) -> tuple[str, str | None]:
     """The family and the last key copied a cursor names (None: the walk's start). ValueError for a cursor that
-    names no copied prefix (a checkpoint the step did not write)."""
+    names none of ``prefixes`` (a checkpoint the step did not write)."""
     if not cursor:
-        return next(iter(COPY_PREFIXES)), None
+        return next(iter(prefixes)), None
     family = cursor.get('family')
-    if family not in COPY_PREFIXES:
+    if family not in prefixes:
         raise ValueError("the object copy's checkpoint names no copied prefix")
     after = cursor.get('after')
     return str(family), str(after) if after else None
@@ -226,38 +241,70 @@ def _no_renewal() -> None:
     """No hold to renew (a caller outside a step)."""
 
 
+def _listed_version(s3: Any, bucket: str, family: str, listed: Listed) -> Mapping[str, Any]:
+    """The GetObject of the version ``listed`` names (``IfMatch``); ObjectChanged when it was replaced or removed."""
+    try:
+        return s3.get_object(Bucket=bucket, Key=listed.key, IfMatch=listed.etag)
+    except Exception as error:
+        if _error_code(error) in ('PreconditionFailed', '412', 'NoSuchKey', '404'):
+            raise ObjectChanged(family) from error
+        raise
+
+
+def read_listed(s3: Any, bucket: str, family: str, listed: Listed) -> bytes:
+    """The bytes of the version ``listed`` names, read whole (a caller's rewrite checks them before its page writes
+    anything): ObjectRefused (``TOO_LARGE_TO_REWRITE``) past ``SINGLE_PUT_MAX``, ObjectChanged when it is gone."""
+    if listed.size > SINGLE_PUT_MAX:
+        raise ObjectRefused(family, TOO_LARGE_TO_REWRITE)
+    body = _listed_version(s3, bucket, family, listed)['Body']
+    try:
+        return bytes(body.read())
+    finally:
+        body.close()
+
+
 def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
                 renew: Callable[[], None] = _no_renewal, *, target: str | None = None,
-                changed_ok: bool = False) -> Copied:
+                placed: Callable[[str, str], str] | None = None, changed_ok: bool = False,
+                rewrite: Callable[[bytes], bytes] | None = None) -> Copied:
     """Copy one listed object into default (the module docstring): the GET of the version listed; a HEAD of its key
     in default, where a copy already there is compared (never uploaded again); else a conditional PUT carrying the
     bytes' SHA-256 (S3 refuses bytes that do not match it), or past ``SINGLE_PUT_MAX`` a conditional multipart upload,
     each part with its SHA-256, ``renew`` called before each write (it raises when the caller's hold is lost, and the
     upload is aborted); a 412 (a copy put between the HEAD and the put) compared too; then the new copy's headers and
-    tags read back and compared. ``target``: the copy's own key instead of ``copy_key``'s (a project's row object,
-    P2: ``row_target`` holds it under default's prefix). ``changed_ok``: a copy there that differs is ``changed``
-    (``CHANGED``), never ObjectDiffers."""
+    tags read back and compared.
+
+    ``target``: the copy's own key instead of ``copy_key``'s, checked by ``placed`` (ValueError: ObjectRefused); by
+    default ``row_target``, which holds it under default's row prefixes (a project's row object, P2); a caller whose
+    own rule placed it already names its check (the engineering objects, E2: ``placed_by_caller``, the key below
+    default's prefix in the same bucket). ``changed_ok``: a copy there that differs is ``changed`` (``CHANGED``),
+    never ObjectDiffers. ``rewrite``: the bytes the copy holds instead of the source's (the engineering objects'
+    re-keyed JSON): the object is read whole (past ``SINGLE_PUT_MAX`` it is refused, ``TOO_LARGE_TO_REWRITE``),
+    rewritten, and the rewritten bytes are what is hashed, put, compared with a copy already there and read back
+    (their size)."""
     try:
-        target = copy_key(ws, listed.key) if target is None else row_target(ws, target)
+        target = copy_key(ws, listed.key) if target is None else (placed or row_target)(ws, target)
     except ValueError as error:
         raise ObjectRefused(family) from error
-    try:
-        source = s3.get_object(Bucket=bucket, Key=listed.key, IfMatch=listed.etag)
-    except Exception as error:
-        if _error_code(error) in ('PreconditionFailed', '412', 'NoSuchKey', '404'):
-            raise ObjectChanged(family) from error
-        raise
+    if rewrite is not None and listed.size > SINGLE_PUT_MAX:
+        raise ObjectRefused(family, TOO_LARGE_TO_REWRITE)
+    source = _listed_version(s3, bucket, family, listed)
     headers, tags = _headers(source), _tags(s3, bucket, listed.key)
     header_sha = headers_digest(headers, tags)
     body, size = source['Body'], int(source.get('ContentLength', listed.size))
     try:
+        data: bytes | None = None
+        if rewrite is not None:  # its size checked against the listing's above; IfMatch reads that same version
+            data = rewrite(_whole(body.read(), size, family))
+            size = len(data)
         if object_exists(s3, bucket, target):
-            return _compared(s3, bucket, target, family, _read_digest(body).hexdigest(), header_sha,
-                             changed_ok=changed_ok)
+            source_sha = hashlib.sha256(data).hexdigest() if data is not None else _read_digest(body).hexdigest()
+            return _compared(s3, bucket, target, family, source_sha, header_sha, changed_ok=changed_ok)
         digest = _Hashed()
         try:
-            if size <= SINGLE_PUT_MAX:
-                data = _whole(body.read(), size, family)
+            if data is not None or size <= SINGLE_PUT_MAX:  # a rewritten body is put once, whatever it grew to
+                if data is None:
+                    data = _whole(body.read(), size, family)
                 digest.update(data)
                 renew()  # the hold still the caller's, right before the write
                 s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
@@ -428,6 +475,12 @@ def row_target(ws: str, key: str) -> str:
     rest = key[len(prefix):] if key.startswith(prefix) else ''
     if not rest.startswith(ROW_PREFIXES) or not has_plain_segments(rest):
         raise ValueError("a row object's copy is under default's own row prefixes, its segments plain")
+    return key
+
+
+def placed_by_caller(_ws: str, key: str) -> str:
+    """A copy key the caller's own rule placed and checked before (E2: migrate_copy.py ``_engineering_target``,
+    migration_engineering_objects.py ``moved_key``), taken as it is."""
     return key
 
 

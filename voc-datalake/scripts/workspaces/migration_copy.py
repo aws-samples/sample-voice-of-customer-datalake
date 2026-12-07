@@ -64,7 +64,8 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # (shared/participants_keys.py), so a copied list or person is found in default's own listing.
     'voc-participants': ('pk', 'gsi1pk'),
     # voc-projects (the projects' wave, P1): ``pk``, and ``gsi1pk``, its one index's partition (``TYPE#PROJECT``, a
-    # project's ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS``: migration_projects.py ``check_listing_index``).
+    # project's ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS``: migration_projects.py ``check_listing_index``; the company
+    # persona library's personas ``PROJECT#company_personas#PERSONAS``, its ``META`` none, left without one).
     'voc-projects': ('pk', 'gsi1pk'),
     # voc-memory (M2 #3): ``pk``, and ``gsi1pk``, a memory's status partition (shared/memory_store.py
     # ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and list in default's
@@ -81,6 +82,9 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     'voc-feedback': ('pk', 'gsi1pk', 'gsi2pk', 'gsi3pk', 'gsi4pk', 'gsi5pk'),
     # voc-engineering (3g3-c Option A, M2's engineering step): ``pk`` only; the table has no index.
     'voc-engineering': ('pk',),
+    # voc-agents (3g3-c Option A, M2's engineering-agents step): ``pk``, and ``gsi1pk``, its listing index's partition
+    # (core-stack.ts ``gsi1-by-agents-listing``), which no engineering row sets (a copied one naming none is kept so).
+    'voc-agents': ('pk', 'gsi1pk'),
 }
 #: A table whose deployment rows already carry a scope of their own in the partition key: the engineering agents'
 #: literal ``WS#default#…`` (lambda/engineering/connectors/identity.py ``WORKSPACE``), which is no workspace's.
@@ -88,6 +92,18 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
 #: partition value without that scope is refused (``scope_missing``), never prefixed twice.
 SOURCE_SCOPES: Final[Mapping[str, str]] = {'voc-engineering': 'WS#default#'}
 SCOPE_MISSING: Final = 'scope_missing'
+#: A family whose partition names the engineering scope after a head of its own, not as ``WS#``: voc-agents'
+#: ``CONNECTIONS#default…``, ``ISSUE_RUN#default`` and ``ISSUE_TRIAGE#default`` (shared/engineering_agent_runs.py,
+#: shared/agents_store.py). The copy puts default's id in the scope's place in ``pk`` (``CONNECTIONS#default#CI#c`` to
+#: ``CONNECTIONS#{d}#CI#c``), the form those modules build once the scope switch is in (it builds every one of these
+#: literals, ``identity.WORKSPACE``, agents_store.py's ``ISSUE_RUN_PK`` and ``ISSUE_TRIAGE_PK``,
+#: engineering_agent_runs.py's ``CONNECTIONS_PARTITION``, from the one scope); a ``pk`` no head with the scope begins
+#: is refused (``scope_missing``), and so is any other partition attribute such a row holds (``index_not_placed``: no
+#: engineering row sets the listing index, so one that does is not this rule's).
+SCOPED_HEADS: Final[Mapping[tuple[str, str], tuple[str, ...]]] = {
+    ('voc-agents', 'engineering'): ('CONNECTIONS#', 'ISSUE_RUN#', 'ISSUE_TRIAGE#')}
+ENGINEERING_SCOPE: Final = 'default'
+INDEX_NOT_PLACED: Final = 'index_not_placed'
 DEFAULT_TABLE_KEYS: Final = migration_families.DEFAULT_KEYS
 
 
@@ -126,6 +142,16 @@ class ItemNamesWorkspace(ValueError):
         self.family = family
 
 
+def _head_rescoped(value: str, heads: Sequence[str], family: str, ws: str) -> str:
+    """``value`` with ``ws`` in place of the engineering scope after its head (``SCOPED_HEADS``); ItemRefused
+    (``scope_missing``) for a value no head with the scope begins, whole or followed by ``#``."""
+    for head in heads:
+        named = f'{head}{ENGINEERING_SCOPE}'
+        if value == named or value.startswith(f'{named}#'):
+            return f'{head}{ws}{value[len(named):]}'
+    raise ItemRefused(family, SCOPE_MISSING)
+
+
 def default_prefix(ws: str) -> str:
     """Default's key prefix, as the workspace layer builds every key of a scope (shared/ws_repo.py
     ``WorkspaceScope.prefix``); ValueError for a text that is not a workspace id."""
@@ -136,11 +162,15 @@ def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: s
     """The item as default holds it: each of ``table``'s partition attributes that is text under default's prefix,
     every other attribute as it is (a copy's own two replaced), then the migration's two attributes."""
     prefix, rewritten = default_prefix(ws), TABLE_PARTITION_ATTRIBUTES[table]
-    scope = SOURCE_SCOPES.get(table)
+    scope, heads = SOURCE_SCOPES.get(table), SCOPED_HEADS.get((table, family))
     copied: dict[str, Any] = {}
     for name, value in item.items():
         if name in rewritten and isinstance(value, str):
-            if scope is not None:
+            if heads is not None:
+                if name != 'pk':
+                    raise ItemRefused(family, INDEX_NOT_PLACED)
+                copied[name] = _head_rescoped(value, heads, family, ws)
+            elif scope is not None:
                 if not value.startswith(scope):
                     raise ItemRefused(family, SCOPE_MISSING)
                 copied[name] = prefix + value[len(scope):]

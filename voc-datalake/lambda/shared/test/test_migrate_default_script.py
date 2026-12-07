@@ -316,6 +316,33 @@ def test_the_import_buckets_counts_come_from_the_import_bucket(script):
     assert counts['import:processed/'].current == 1
 
 
+@pytest.mark.parametrize(('rules', 'kind', 'passed'), [
+    ([{'Status': 'Enabled', 'Prefix': 'engineering/cache/', 'Expiration': {'Days': 30},
+       'NoncurrentVersionExpiration': {'NoncurrentDays': 1}}], 'ttl', True),
+    ([], 'blocker', False),  # the engineering agents turned off: the rule is gone, the cache stays
+])
+def test_the_raw_buckets_cache_counts_as_expiring_only_while_its_rule_is_there(script, rules, kind, passed):
+    s3 = MagicMock()
+    s3.list_object_versions.side_effect = lambda **call: (
+        {'CommonPrefixes': [{'Prefix': 'engineering/'}] if call['Bucket'] == 'raw' else [], 'IsTruncated': False}
+        if call.get('Delimiter') else
+        {'Versions': [{'Key': 'engineering/cache/c1/abc/g1/READY', 'IsLatest': True}], 'IsTruncated': False})
+    s3.get_bucket_lifecycle_configuration.return_value = {'Rules': rules}
+    counts = script.object_counts(s3, {'raw': 'raw', 'import': 'imp'}, 5)
+    assert counts['engineering/cache/'].kind == kind
+    assert script.prefixes_check(lambda _pages: counts, 5)[0].passed is passed
+    assert s3.get_bucket_lifecycle_configuration.call_args.kwargs == {'Bucket': 'raw'}
+    # a blocker or left to its expiry: never shown as waiting for an M2 step
+    assert 'awaiting_step' not in script.prefixes_block(counts)['engineering/cache/']
+
+
+def test_no_cache_reads_no_lifecycle(script):
+    s3 = MagicMock()
+    s3.list_object_versions.return_value = {'IsTruncated': False}
+    script.object_counts(s3, {'raw': 'raw', 'import': 'imp'}, 5)
+    s3.get_bucket_lifecycle_configuration.assert_not_called()
+
+
 def test_a_wait_past_an_hour_is_refused_by_the_parser(script):
     with pytest.raises(SystemExit):
         script.parse_args(['--wait', '999999'])
@@ -1744,7 +1771,8 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-aggregates', 'MIGRATION#lock', 'migration_lock', 'kept'),  # the lock's own row: never unplaced
     ('voc-aggregates', 'MIGRATION#runs', 'migration_runs', 'kept'),  # M2's run records: never unplaced either
     ('voc-projects', 'PROJECT#proj_1', 'projects', 'moves'),
-    ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'blocker'),  # the longer form wins
+    # the longer form wins; it moves, by M2's company-personas step
+    ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'moves'),
     ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),
     ('voc-projects', 'VOICE#vs_1', 'voice_sessions', 'kept'),  # decided by its copied pointer; M3 stamps default
     ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
@@ -1865,6 +1893,31 @@ WORKSPACE_ONLY: Mapping[str, str] = {
     'reprocess_jobs': "the deployment's are kept records (JOB#category_reprocess): jobs_records",
     'plugin_configs': "the deployment's plugin configuration lives in its shared secret, not a table: M1b-2",
 }
+#: A family M1 places by its own name that the workspace delete registers under another: the company persona
+#: library's partition in a workspace (``WS#{ws}#PROJECT#company_personas``) is built by shared/project_keys.py
+#: ``project_pk``, the ``projects`` family's builder (jobs/workspace_delete/test/families.py), and swept with the
+#: projects as a fixed container (jobs/workspace_delete/sweeps.py ``_library_page``). No builder of its own exists, so
+#: the delete's registry cannot name it apart (its test_registry.py refuses an entry no code builds).
+SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects'}
+
+
+def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
+    """``SWEPT_AS`` is held by code, not by its comment: the persona library's partition in a workspace is the one the
+    projects' builder makes for the library's container (``project_pk``), that builder is the ``projects`` family in
+    the delete's registry, and the delete's sweep walks the library through it (sweeps.py ``_library_page``)."""
+    from jobs.workspace_delete.test import families as registry
+    from shared.company_personas import COMPANY_PERSONAS_CONTAINER
+    from shared.project_keys import project_pk
+    from shared.test.repo_paths import repo_root
+    from shared.ws_repo import WorkspaceScope
+
+    assert SWEPT_AS == {'company_personas': 'projects'}
+    assert registry.FAMILIES['project_pk'] == SWEPT_AS['company_personas']
+    assert COMPANY_PERSONAS_CONTAINER == 'company_personas'
+    assert project_pk(COMPANY_PERSONAS_CONTAINER, workspace=WorkspaceScope(WS)) == f'WS#{WS}#PROJECT#company_personas'
+    sweeps = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
+    library = sweeps[sweeps.index('def _library_page('):]
+    assert 'project_partitions(COMPANY_PERSONAS_CONTAINER' in library[:library.index('\ndef ', 1)]
 
 
 def test_the_families_are_the_workspace_deletes_both_ways(script):
@@ -1875,7 +1928,8 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
 
     registered = {value for value in registry.FAMILIES.values()
                   if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
-    moved = {form.family for form in script.families.FORMS if form.kind == 'moves'} | {'watermarks'}
+    moved = {SWEPT_AS.get(form.family, form.family) for form in script.families.FORMS
+             if form.kind == 'moves'} | {'watermarks'}
     assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}  # not moved
     assert moved - registered == {'mcp_tokens'}
 
@@ -1938,15 +1992,20 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
 @pytest.mark.parametrize(('table', 'pk', 'sk', 'family', 'kind'), [
     ('voc-agents', 'AGENT#a1', 'META', 'agents', 'moves'),
     ('voc-agents', 'AGENT#a1', 'RUN#r1', 'agent_runs', 'blocker'),  # a run's own row, in its agent's partition
-    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'agent_runs', 'blocker'),
-    ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'agent_runs', 'blocker'),
+    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'engineering', 'blocker'),  # the engineering agents' claims
+    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1#triage', 'engineering', 'blocker'),
+    ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'engineering', 'blocker'),
+    ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'agent_runs', 'blocker'),  # any other scope: the agents' runs'
     ('voc-aggregates', 'ADOPTION#ROLLUP', 'latest', 'adoption_rollup', 'rebuilt'),
     ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'blocker'),  # an ask's mirror
     ('voc-participants', 'PERSON#p1', 'META', 'participants', 'moves'),
-    ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering_agents', 'blocker'),
-    ('voc-agents', 'CONNECTIONS#default#CI#c1', 'ATTEST#1', 'engineering_agents', 'blocker'),
-    ('voc-agents', 'CONNECTIONS#default#SETUP', 'STATE#x', 'engineering_agents', 'blocker'),
-    ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'engineering_agents', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default', 'GITHUB_APP#1', 'engineering', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default', 'LOG#2026-12-06T09:00:00+00:00#ab', 'engineering', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default#CI#c1', 'V#1', 'engineering', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default#SETUP', 'STATE#x', 'engineering_setup_states', 'ttl'),
+    ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'deployment_settings', 'kept'),
+    ('voc-agents', 'SETTINGS#engineering', 'ROLE_MODELS', 'deployment_settings', 'kept'),
     ('voc-projects', 'MCPTOKEN', 'TOKEN#t1', 'retired_mcp_tokens', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'CREATOR#sub#TOKEN#t1', 'mcp_token_index', 'kept'),
     ('voc-projects', 'MCPGTOKEN', 'MIGRATION#creator-index', 'mcp_token_index', 'kept'),
@@ -1966,6 +2025,20 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
 def test_a_partition_the_design_splits_is_placed_by_its_sort_key(script, table, pk, sk, family, kind):
     form = script.families.classify(table, pk, sk)
     assert (form.family, form.kind) == (family, kind)
+
+
+@pytest.mark.parametrize('pk', [f'CONNECTIONS#{WS}', f'CONNECTIONS#{WS}#CI#c1', f'ISSUE_RUN#{WS}', f'ISSUE_TRIAGE#{WS}'])
+def test_the_engineering_agents_rows_under_a_workspace_id_are_that_workspaces(script, pk):
+    """3g3-c: M2's engineering-agents copies (and, after the cut-over, the engineering agents' own rows) name default's
+    id after their head, not as ``WS#``: a workspace's, never the deployment's, in voc-agents only."""
+    assert script.families.classify('voc-agents', pk, 'x') is None
+    assert script.families.classify('voc-aggregates', pk, 'x') is not None
+
+
+@pytest.mark.parametrize('pk', ['CONNECTIONS#default', 'CONNECTIONS#ws_short', 'CONNECTIONSX#' + WS, f'ISSUE_RUNS#{WS}',
+                                f'CONNECTIONS#{WS}X', f'ISSUE_TRIAGE#{WS}X#1'])  # an id with more after it
+def test_a_scope_that_is_no_workspace_id_is_the_deployments(script, pk):
+    assert script.families.classify('voc-agents', pk, 'x') is not None
 
 
 def test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key(script, monkeypatch):
@@ -2091,6 +2164,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
 
 @pytest.mark.parametrize(('row', 'passed'), [
     (('voc-aggregates', 'SETTINGS#brand', 'config'), True),  # settings: its step copies it
+    (('voc-projects', 'PROJECT#company_personas', 'PERSONA#p1'), True),  # the persona library: its step copies it
     (('voc-projects', 'PROJECT#proj_1', 'META'), True),  # projects: the projects' wave's P1 copies it
     (('voc-projects', 'DOCSHARE#share_1', 'META'), True),  # docshares: the projects' wave's P3 copies them
     (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
@@ -2119,7 +2193,8 @@ def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(scr
         placed.setdefault(form.kind, set()).add((form.table, form.family))
     moves = placed['moves']
     assert moves | placed['blocker'] >= script.families.STEPPED
-    assert script.families.STEPPED & placed['blocker'] == {('voc-engineering', 'engineering')}
+    assert script.families.STEPPED & placed['blocker'] == {('voc-engineering', 'engineering'),
+                                                           ('voc-agents', 'engineering')}
     assert {family for _table, family in moves} >= script.families.MOVED_IN_PLACE
     assert not {family for _table, family in script.families.STEPPED} & script.families.MOVED_IN_PLACE
 

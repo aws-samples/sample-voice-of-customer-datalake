@@ -31571,6 +31571,70 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.415.00",
+      "aliases": [
+        "7.415.0"
+      ],
+      "title": "3g3-c Option A, E2, rebuilt on the current object copy: M2's engineering-objects step copies the engineering workspace bucket's ws/default/… objects to default's ws/{d}/… in the same bucket.",
+      "source": {
+        "changelog": "7.415.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.416.00",
+      "aliases": [
+        "7.416.0"
+      ],
+      "title": "3g3-c Option A: M1 counts the raw bucket's engineering checkout cache apart, and leaves it to its expiry only when the bucket truly expires it.",
+      "source": {
+        "changelog": "7.416.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.417.00",
+      "aliases": [
+        "7.417.0"
+      ],
+      "title": "3g3-c Option A, part 2 (E3): M2's engineering-agents step copies the engineering agents' rows in voc-agents into default.",
+      "source": {
+        "changelog": "7.417.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.418.00",
+      "aliases": [
+        "7.418.0"
+      ],
+      "title": "The voc-projects wave: M2's company-personas step copies the deployment's company persona library into default, with each persona's avatar.",
+      "source": {
+        "changelog": "7.418.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

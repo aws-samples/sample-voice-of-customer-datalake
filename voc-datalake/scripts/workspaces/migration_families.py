@@ -50,6 +50,10 @@ UNPLACED: Final = 'unplaced'
 
 #: A workspace's row: never the deployment's (the engineering agents' literal ``WS#default#`` is not one).
 WORKSPACE_KEY: Final = re.compile(rf'^WS#{WORKSPACE_ID_TEXT}(#|$)')
+#: The engineering agents' rows in voc-agents name their scope after their own head, not as ``WS#``
+#: (``CONNECTIONS#{ws}``, ``ISSUE_RUN#{ws}``, ``ISSUE_TRIAGE#{ws}``, built from engineering/connectors/identity.py
+#: ``WORKSPACE``): a workspace's when that scope is a workspace id, as M2's ``engineering-agents`` copies are.
+ENGINEERING_WORKSPACE_KEY: Final = re.compile(rf'^(CONNECTIONS|ISSUE_RUN|ISSUE_TRIAGE)#{WORKSPACE_ID_TEXT}(#|$)')
 
 #: Each table's key attributes, partition then sort (``pk``, ``sk`` when not named; the CDK's, core-stack.ts).
 KEY_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {'voc-watermarks': ('source',), 'voc-idempotency': ('id',)}
@@ -166,7 +170,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT_IDS', 'COMMENT_SERIES_IDS'),
-    *_forms(_PRJ, BLOCKER, 'company_personas', 'PROJECT#company_personas'),
+    # the company persona library (shared/company_personas.py): its META and its personas, copied with each avatar by
+    # M2's ``company-personas`` step; personal: a copied persona's ``copied_from`` names who copied it (``copied_by``)
+    *_forms(_PRJ, MOVES, 'company_personas', 'PROJECT#company_personas', personal=True),
     *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE#', personal=True, owner='workspace_id'),
     *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE_IDS'),
     # the review registries' backfill marker (scripts/projects/backfill_review_registries.py, in the link registry's
@@ -227,10 +233,19 @@ FORMS: Final[tuple[Form, ...]] = (
             personal=True),
     # a run's own row sits in its agent's partition (agents_store.py run_key: AGENT#{id} / RUN#{run})
     *_forms('voc-agents', BLOCKER, 'agent_runs', 'AGENT#', sk='RUN#', personal=True),
-    # the engineering agents' connections, their CI attestations and setup states, and the hard cap live in
-    # voc-agents (core-stack.ts, engineering/settings.py, engineering/connectors/): 3g3-c's, a blocker
-    *_forms('voc-agents', BLOCKER, 'engineering_agents', 'CONNECTIONS#default', 'CONNECTIONS#default#',
-            'SETTINGS#engineering', personal=True),
+    # the engineering agents' rows in voc-agents under their literal scope (3g3-c Option A; engineering/connectors/,
+    # shared/agents_store.py): the connections, the deployment's Apps, the issue switches and their audit rows
+    # (``CONNECTIONS#default``), the CI attestations (``CONNECTIONS#default#CI#{connection}``), and the issue run and
+    # triage claims (``ISSUE_RUN#default``, ``ISSUE_TRIAGE#default``: create-only and kept, or an issue would run
+    # again). M2's ``engineering-agents`` step copies them into default's id; a blocker, as voc-engineering's, until
+    # default's delete sweeps them and the erasure reaches the copies (E4)
+    *_forms('voc-agents', BLOCKER, 'engineering', 'CONNECTIONS#default', 'CONNECTIONS#default#CI#',
+            'ISSUE_RUN#default', 'ISSUE_TRIAGE#default', personal=True),
+    # the connect flow's single-use setup states: claimable 30 minutes, expired by their ttl a day after (github_apps.py
+    # ``STATE_SECONDS``, ``STATE_TTL_SECONDS``); never copied
+    *_forms('voc-agents', TTL, 'engineering_setup_states', 'CONNECTIONS#default#SETUP', personal=True),
+    # the engineering agents' hard cap and role models (engineering/settings.py): the deployment's, scope-free
+    *_forms('voc-agents', KEPT, 'deployment_settings', 'SETTINGS#engineering', personal=True),
     *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#'),
     # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker,
     # one a workspace refuses (radar_keys.py)
@@ -268,15 +283,19 @@ STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
     ('voc-feedback', 'feedback'),
-    # 3g3-c E1's step: its family stays a blocker (M1 refuses it) until default's delete and the erasure reach it
-    ('voc-engineering', 'engineering'),
+    # 3g3-c E1's and E3's steps: their family stays a blocker (M1 refuses it) until default's delete and the erasure
+    # reach it
+    ('voc-engineering', 'engineering'), ('voc-agents', 'engineering'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)
     ('voc-projects', 'projects'), ('voc-participants', 'projects'),
     # P3: the review links (each one's registry row put in default before it)
     ('voc-projects', 'docshares'),
     # P4: the documents library (each passage's item row, and the item's files, put in default before it)
-    ('voc-projects', 'library')})
+    ('voc-projects', 'library'),
+    # the company persona library (its META, its personas and their avatars): a fixed container of every workspace's,
+    # which default's delete, export and retention walk by its id, so no registry row and no claim is put for it
+    ('voc-projects', 'company_personas')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
@@ -322,7 +341,7 @@ def classify(table: str, pk: str, sk: str = '', owners: Mapping[str, object] | N
     """The form a row of ``table`` is, the most specific match; None for a workspace's row (its key, or the owner
     attribute its form names holding a workspace id); an unplaced Form else (an owner attribute holding anything but
     a workspace id too: a row its readers refuse, never the deployment's)."""
-    if WORKSPACE_KEY.match(pk):
+    if WORKSPACE_KEY.match(pk) or (table == 'voc-agents' and ENGINEERING_WORKSPACE_KEY.match(pk)):
         return None
     matches = [form for form in FORMS if form.table == table and form.matches(pk, sk)]
     if not matches:

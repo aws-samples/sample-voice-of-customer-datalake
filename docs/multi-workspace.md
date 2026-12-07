@@ -1477,8 +1477,22 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   keys, and a bus message's `ws` and object keys. Text that doesn't begin with the scope is never rewritten. The copies
   name default's id in the form the engineering bus accepts once the scope switch (7.395.00) is in. The family
   `engineering` stays an M1 blocker until default's delete covers voc-engineering and the erasure reaches the copies. The memory erasure's
-  `AUDIT#` rows are kept. Next: the bucket's objects (E2), the voc-agents forms and the agents' runs (E3), and the
-  erasure walking both scopes with the flag (E4). D5 was decided as recommended: M2 deletes nothing, and the old keys
+  `AUDIT#` rows are kept. **The bucket's objects (E2, 7.415.00):** `migrate_copy.py engineering-objects` copies the
+  engineering workspace bucket's `ws/default/…` objects to `ws/{d}/…` in the same bucket, by the raw data bucket's
+  object walk (the `objects` step's, given the bucket, the prefix, each copy's key and a rewrite): each object read at
+  the version listed and put only if new, its headers, tags and encryption kept, a copy already there compared
+  (`already`, or the step stops on `object_differs` and the object there is kept), paged, checkpointed and digested
+  under the migration lock. A JSON object whose readers follow the keys it names (a manifest, a seed record, a
+  checkpoint, a report) has each reference under the old scope re-keyed by E1's rule and is written back in its
+  writer's own form (and a report's `ws` renamed); one that would change in none of the writers' forms stops the step
+  (`unknown_json_form`) before its page writes anything; every other object, a transcript among them, is copied byte
+  for byte. A deployment without the bucket answers `bucket_not_deployed` and keeps nothing. The bucket stays an M1
+  blocker until default's delete and the erasure reach the copies (E4). **E3 (7.417.00):** `migrate_copy.py
+  engineering-agents` copies voc-agents' engineering rows with default's id in the scope's place after their head
+  (`CONNECTIONS#{d}…`, `ISSUE_RUN#{d}`, `ISSUE_TRIAGE#{d}`): the connections, the Apps, the issue switches and their
+  audit rows, the CI attestations, and the issue claims. The setup states are left to their ttl and the hard cap stays
+  the deployment's; M1 reads the copies as default's. The general agents' runs are another step's. Next: the erasure
+  walking both scopes with the flag (E4). D5 was decided as recommended: M2 deletes nothing, and the old keys
   go with M3's cleanup. Nobody passes `-c engineeringWorkspace` before E4.
 - **3h, the switch** (no longer blocked by 3g-pin, done in 7.98.00 (an erasure by email reaches a prototype pin's reply
   written before 7.48.00 that names a member by address); 3g-pin2 is not a blocker: a pin a workspace holds is written
@@ -2256,8 +2270,10 @@ families, so each needs its slice first, and M1 names each one it finds: email i
 still the deployment's (phase 2); the design system's rows (`SETTINGS#design_system`: its `config` and its
 references' `REF#{id}` rows hold object keys under the raw bucket's company-context design prefix, which M2 must copy
 under `ws/{d}/` and rewrite on every row, the logo's, a reference's `s3_key` and its extracted previews and icons;
-7.300.00 and company context's part 2a give it the workspace form, no step moves its objects yet; M1b-4, 7.314.00); the company persona library (3h-S3c; the prioritization rows and ballots have
-had their workspace form, `WS#{ws}#PRIORITIZATION`, and their delete family since 7.123.00); the feedback boards (voc-feature-requests); the category
+7.300.00 and company context's part 2a give it the workspace form, no step moves its objects yet; M1b-4, 7.314.00)
+(the company persona library is no longer one: it moves by M2's `company-personas` step since 7.418.00, below; the
+prioritization rows and ballots have had their workspace form, `WS#{ws}#PRIORITIZATION`, and their delete family
+since 7.123.00); the feedback boards (voc-feature-requests); the category
 access rows (`CATEGORY_ACCESS` / `USER#{sub}`); the agents' runs (3g3-r); Radar's reviews in a workspace (no
 producer may name a Radar brand there yet, TENETS.md D8's gap) and the `SETTINGS#radar` sort keys other than
 `config`, `brands` and `version`, which a workspace refuses (`shared/radar_keys.py`); the slice that gives Radar's
@@ -2938,6 +2954,15 @@ link's id.
       pages, superseded avatars no row names, noncurrent versions). Two readers still read the deployment's keys
       whatever the scope (lambda/agents/artifacts.py, lambda/api/product_context.py's visual brief, `workspace=None`):
       the cleanup keeps those keys until they read default's.
+  - **The company persona library (7.418.00):** `migrate_copy.py company-personas` copies the deployment's library
+    (`PROJECT#company_personas`: its `META`, which has no `gsi1pk`, and each `PERSONA#{id}`, listed under
+    `#PERSONAS`) into `WS#{d}#PROJECT#company_personas`, `gsi1pk` under default's prefix, every other attribute kept.
+    Each persona's avatar is copied under `ws/{d}/avatars/{id}/` (a legacy flat one into its persona's folder) before
+    its row, its owner stamp and headers kept, and `avatar_url` rewritten to name the copy, by P2's own rules and
+    engine above; a reference it cannot follow refuses before any write. The library is a fixed container, not a
+    project: default's delete, export and retention walk it by its id, so the step puts no registry row and no claim
+    (its guard, `PersonaLibraryObjects`, holds the rows to P1's listing-index and object rules without P1's
+    registry pass). M1 places the family `moves`, stepped, no longer a blocker.
   - **The review links (P3, 7.410.00):** `migrate_copy.py docshares` copies each deployment link
     (`DOCSHARE#{id}` / `META`, its `ttl` kept) and its registry row (`DOCSHARE_IDS` / `{id}`) under default's prefix
     (`scripts/workspaces/migration_links.py`; the step's page guard is `LinkRegistries`), each link's registry row

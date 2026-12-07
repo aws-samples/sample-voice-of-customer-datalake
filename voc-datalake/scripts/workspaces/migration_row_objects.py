@@ -1,6 +1,7 @@
 """3h-M2, the voc-projects wave, P2 (docs/multi-workspace.md, "What moves" and its S3 table): the objects a project's
 rows name, copied under default's ``ws/{d}/`` prefix before the rows that name them, and those rows rewritten to name
-the copies. The step is scripts/workspaces/migrate_copy.py's ``projects``; this module holds the rules, and each object
+the copies. The step is scripts/workspaces/migrate_copy.py's ``projects`` (and ``company-personas``, the company
+persona library's: the same avatar rules, its rows a fixed container's); this module holds the rules, and each object
 is copied by M2g2's engine (migration_objects.py ``copy_object``, given the move's own target), the S3 client
 injected.
 

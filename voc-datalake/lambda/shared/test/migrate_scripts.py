@@ -147,6 +147,30 @@ def run_copy_step(script: ModuleType, step: str, store: Any, holder: str, *, app
                                   now=now or script.m1.utc_now, max_pages=max_pages)
 
 
+def table_deployment(script: ModuleType, table: str, rows: Iterable[Mapping[str, Any]]) -> Iterator[SimpleNamespace]:
+    """``copy_deployment`` with one family table, ``table``, holding ``rows`` (nothing in voc-aggregates), for a copy
+    step's fixture to yield from."""
+    deployments = copy_deployment(script, (), tables={table: list(rows)})
+    yield next(deployments)
+    next(deployments, None)  # runs the shared fixture to its end: out of moto
+
+
+def dry_run_on(script: ModuleType, deployment: SimpleNamespace, table: str, step: str,
+               holder: str) -> tuple[dict[str, Any], bool]:
+    """A copy step's dry run on ``deployment``, and whether ``table`` holds exactly what it held before."""
+    before = rows_by_key(deployment.tables[table])
+    report = run_copy_step(script, step, deployment.store, holder, apply=False)
+    return report, rows_by_key(deployment.tables[table]) == before
+
+
+def redone_families(script: ModuleType, deployment: SimpleNamespace, table: str, step: str,
+                    holder: str) -> Any:
+    """A copy step run, its checkpoint removed, and run again: the second run's families (every row ``already``)."""
+    run_copy_step(script, step, deployment.store, holder)
+    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{table}#{step}'})
+    return run_copy_step(script, step, deployment.store, holder).get('families')
+
+
 def wired_store(script: ModuleType, s3: Any) -> Any:
     """main's store (migrate_copy.py ``store_for``) over moto, for a deployment whose stacks name the raw data
     bucket ``the-raw-bucket`` and the import bucket, DynamoDB through boto3 and S3 through ``s3`` (inside the

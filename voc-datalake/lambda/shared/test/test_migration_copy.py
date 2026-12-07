@@ -56,7 +56,8 @@ def test_a_source_attribute_is_data_in_voc_aggregates_never_a_key(copy):
 
 def test_a_table_without_its_attributes_listed_is_never_copied(copy):
     with pytest.raises(KeyError):
-        copy.copied_item(RUN, 'voc-agents', 'agents', WS, AT)  # voc-projects is listed since 7.408.00 (P1)
+        # voc-projects is listed since 7.408.00 (P1), voc-agents since 7.417.00 (E3)
+        copy.copied_item(RUN, 'voc-radar', 'radar_settings', WS, AT)
 
 
 def test_the_copy_is_the_migrations_own_write_to_the_stream_consumers(copy):

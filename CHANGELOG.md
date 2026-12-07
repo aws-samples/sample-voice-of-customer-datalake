@@ -18,6 +18,251 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.418.00] - 2026-12-07
+
+The voc-projects wave: M2's `company-personas` step copies the deployment's company persona library into default,
+with each persona's avatar. It is an operator's step and changes nothing the app does.
+
+### Added
+
+- **`migrate_copy.py company-personas`** walks voc-projects for the library (`PROJECT#company_personas`): its `META`
+  and each `PERSONA#{id}`. Each row goes to `WS#{d}#PROJECT#company_personas`, its `gsi1pk` (a persona's
+  `#PERSONAS` listing) under default's prefix too; the `META` has none and gets none, so no project list shows it.
+  Every other attribute is kept, and `migrated_from` names the source row.
+- **Each persona's avatar** is copied under `ws/{d}/avatars/{id}/` before its row, by the projects step's own rules
+  and engine (`migration_row_objects.py`: the same target, the same copy, its headers and the library's owner stamp
+  kept). A legacy flat avatar goes into its persona's folder. The row's `avatar_url` is rewritten to name the copy,
+  since a workspace's readers sign only avatars under their own prefix. A persona with no avatar, or with a value
+  that names no object, is copied as it is.
+- **No registry row and no claim.** The library is a fixed container, not a project: default's delete, export and
+  retention walk it by its id. Its page guard (`PersonaLibraryObjects`) holds every row to the projects' listing
+  index and object rules, and refuses an avatar the copy cannot follow, before anything of the page is written, in
+  the dry run too.
+- **The library's own listing-index rule** (`check_library_index`), stricter than a project's: a `META` naming any
+  index refuses (`library_index_refused`), since no project list may show the library; so does a persona naming any
+  but its personas' `PROJECT#company_personas#PERSONAS`.
+- Like every copy step, it is paged, checkpointed, digested and run under the lock; a rerun writes nothing twice, and
+  another row at a copy's key stops the step and is kept.
+
+### Changed
+
+- **M1's placement** (`migration_families.py`): the `company_personas` family moves (it was a blocker), and may hold
+  a person's data (a copied persona names who copied it). `STEPPED` gains `('voc-projects', 'company_personas')`.
+- `migrate_copy.py`: its docstring says the per-page guard runs before the page's rows are written, and that the
+  feedback step's rule may copy an object before it; lines a merge left over 120 characters are wrapped.
+- `docs/multi-workspace.md`: the library left the list of M2's blockers, and the step is described with the
+  projects' steps.
+
+### Tests
+
+- `voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py` (new, 23 cases, moto): a dry run counts
+  the rows and avatars and writes nothing; every row copied under default's prefix with its listing index, every
+  other attribute and `migrated_from` kept; each avatar, in a persona's folder and in the flat form, copied with its
+  metadata and before its row, `avatar_url` rewritten; no registry row and no claim; a redone walk writes nothing
+  twice; another row at a copy's key stops the step and is kept, and another object at an avatar's key is kept and
+  counted changed; an avatar the copy cannot follow and a row the rules refuse (a `META` or persona naming another
+  index among them) stop the step before any write; a
+  persona without an avatar copied as it is; a missing avatar counted; the projects step leaves the library alone.
+- `test_migrate_default_script.py`: the library's placement pin is now `moves`. The families-both-ways test maps
+  the family to `projects`, the delete family whose key builder makes the library's workspace partition, since the
+  delete's registry cannot name a family no builder of its own makes. A new test holds that mapping by code: the
+  registry's `project_pk` is `projects`, it builds the library's workspace partition, and the delete's
+  `_library_page` sweeps it through `project_partitions`. M1's placement table gains a library row.
+- `test_migrate_copy_library.py`: the row-object steps include the persona library's.
+
+## [7.417.00] - 2026-12-07
+
+3g3-c Option A, part 2 (E3): M2's `engineering-agents` step copies the engineering agents' rows in voc-agents into
+default. It is an operator's step, and M1 still refuses a deployment holding those rows, so no deployment can run it
+yet. It changes nothing the app does.
+
+### Added
+
+- **`migrate_copy.py engineering-agents`** walks voc-agents for the engineering agents' rows. Each is copied with
+  default's id in the scope's place, after the row's own head: `CONNECTIONS#default…` to `CONNECTIONS#{d}…`,
+  `ISSUE_RUN#default` to `ISSUE_RUN#{d}`, `ISSUE_TRIAGE#default` to `ISSUE_TRIAGE#{d}`. Those are the forms the
+  engineering modules build once the scope switch is in: its patch builds every one of these literals from the one
+  scope (`identity.WORKSPACE`, `agents_store.py`'s `ISSUE_RUN_PK` and `ISSUE_TRIAGE_PK`, `engineering_agent_runs.py`'s
+  `CONNECTIONS_PARTITION`, the retention lineage's partitions and grant).
+  - **Copied:**
+    - the connections, the deployment's Apps, the issue switches and their audit rows (`CONNECTIONS#default`);
+    - the CI attestations (`CONNECTIONS#default#CI#{connection}`);
+    - the issue run and triage claims. These are create-only and kept for good; without them an issue would run
+      again, or lose its triage gate.
+  - **How:** the sort key and every other attribute are kept as they are. No row of these sets the listing index or
+    stores the scope in a value. It is paged, checkpointed, digested and run under the lock, like every copy step.
+    E1's row rule (`engineering_item`, by the family's name) applies to these rows too.
+  - **`scope_missing`:** a row of the family whose `pk` doesn't carry the scope after its head is refused
+    (`migration_copy.py` `SCOPED_HEADS`). A row of it holding the listing index's partition is refused too
+    (`index_not_placed`), since no engineering row sets one. The voc-agents table's other families keep default's
+    `WS#{d}#` prefix rule (`TABLE_PARTITION_ATTRIBUTES` gains voc-agents: `pk` and `gsi1pk`).
+
+### Changed
+
+- **M1's placement (`migration_families.py`) in voc-agents:**
+  - The engineering rows above are the `engineering` family, beside voc-engineering's, and still a blocker until
+    default's delete sweeps them and the erasure reaches them (E4).
+  - M1's list of stepped families, `STEPPED`, gains `('voc-agents', 'engineering')`: the family has its step, but
+    stays a blocker M1 refuses, as voc-engineering's does.
+  - The connect flow's setup states (`CONNECTIONS#default#SETUP`, claimable for 30 minutes, gone a day later by their
+    `ttl`) are `ttl` and never copied.
+  - The hard cap and role models (`SETTINGS#engineering`) are the deployment's settings, kept.
+  - The `engineering_agents` family is gone. `ISSUE_RUN#` and `ISSUE_TRIAGE#` under any other scope stay
+    `agent_runs`.
+- **M1 reads the copies as default's** (`ENGINEERING_WORKSPACE_KEY`): in voc-agents, `CONNECTIONS#`, `ISSUE_RUN#` or
+  `ISSUE_TRIAGE#` followed by a workspace id, whole or before a `#`. A later step's dry run never refuses them.
+- **Test helpers** (`lambda/shared/test/migrate_scripts.py`): `table_deployment`, `dry_run_on` and `redone_families`,
+  shared by E1's and E3's tests.
+
+### Not in it
+
+- The general agents' rows and their runs (`AGENT#`, `WORKFLOW#`, `agent_runs`): another copy step's.
+- The SSM parameter names (`/voc/engineering/{connection_id}`, the Apps' keys): no row stores them, so their later
+  `{workspace_id}/` prefix is the code's.
+- The engineering setup's config (`SETTINGS#engineering_setup` and its log rows): still unplaced, so M1 refuses it, as
+  before.
+- **For E4:** an erasure made after the copy leaves an erased `feedback_id` on the copied claims (`ISSUE_RUN#{d}`),
+  which the lineage phase reaches only once it walks both scopes, its grant widened with it. A rerun of the copy then
+  counts that claim as `changed`, for M3's delta.
+
+### Tests
+
+- test_migrate_copy_engineering_agents.py, new (18 cases) against moto:
+  - the dry run writes nothing, and a redone walk writes nothing twice;
+  - each row moves with every attribute kept, and the sources stay;
+  - the setup states, the hard cap and the general agents are left;
+  - M1 reads every copy as default's;
+  - another row at a key the step writes stops it and is kept;
+  - the scope after each head;
+  - `scope_missing` (six shapes), and `index_not_placed`;
+  - another voc-agents family keeps the prefix rule.
+- test_migrate_copy_engineering.py (E1): its fixture, dry run and redone walk use the shared helpers, and every
+  top-level report read but `status` is a `.get`, so a missing field fails as a mismatch.
+- test_migrate_default_script.py:
+  - the voc-agents forms by their sort keys, the attestations' real `V#` among them;
+  - the copies' forms are a workspace's in voc-agents only;
+  - a scope that is no workspace id (or one with more after it) is the deployment's;
+  - the stepped families that are still blockers are voc-engineering's and voc-agents' `engineering`.
+
+## [7.416.00] - 2026-12-07
+
+3g3-c Option A: M1 counts the raw bucket's engineering checkout cache apart, and leaves it to its expiry only when
+the bucket truly expires it. This is an operator's check; it changes nothing the app does.
+
+### Changed
+
+- **`migration_quiet.py` `engineering_split`:** `engineering/cache/` is counted as its own entry (`SPLITS`, beside
+  `projects/`'s split), still the engineering agents' blocker by default.
+  - What it is: a rebuildable copy of repository code at a commit, keyed by connection and never by scope. It expires
+    30 days after it is written (lib/stacks/core-buckets.ts).
+  - It is not copied. The runs after the cut-over keep using it, since its S3 key names no scope. The committers'
+    names and addresses it holds expire with it.
+  - **The expiry is the bucket's rule only with the engineering agents on.** A deployment that turned them off keeps
+    its cache with no expiry. So the cache is counted under its own name but stays the blocker, like the rest. M1
+    makes it `ttl` (`cache_left_to_expiry`) only once the raw bucket's lifecycle is read to expire it
+    (`cache_expires`); `migrate_default.py` `object_counts` reads it only when there is a cache.
+    - That takes an enabled rule on exactly that prefix, at the rule's top or in its filter, that expires every
+      version the stack's way: an `Expiration` of 1 to 30 days and, the raw bucket being versioned, a noncurrent
+      expiry of 1 day for every noncurrent version. Without the noncurrent expiry, or with `NewerNoncurrentVersions`
+      (which keeps that many for good), an expired version would stay, the committers' names with it.
+    - A delete-marker-only expiry doesn't count, and neither does a date, a longer expiry, a missing or longer
+      noncurrent expiry, a tag or size filter, or a wider prefix. Each of those fails to the safe side.
+    - The operator's role needs `s3:GetLifecycleConfiguration` on the raw bucket. Any refusal other than "no
+      lifecycle" fails the run, named.
+  - Either way the cache never awaits an M2 step (`awaiting_step`, `STEPPED_PREFIXES`, is for `moves` only): as the
+    blocker it is refused with the blockers' objects in `s3_prefixes`, and once left to its expiry it passes; the
+    report's `prefixes` block shows no `awaiting_step` for it.
+  - Any other object under `engineering/` is still the engineering agents' blocker.
+
+### Tests
+
+- test_migration_quiet_script.py:
+  - a cache alone is counted apart and still refuses, named, and awaits no step;
+  - left to its expiry it passes as `ttl`, with its noncurrent versions counted, in a copy of the counts;
+  - any other `engineering/` object still refuses beside it, and so do `engineering/cachex/` and a key that only
+    contains the prefix;
+  - the prefix and both days are the stack's own, and its expiry rule is built on them (read from core-buckets.ts);
+  - the cache expires only by an enabled rule on its prefix that expires every version within the stack's days (22
+    cases), and another read fault is raised;
+  - only the cache is left to its expiry.
+- test_migrate_default_script.py: M1's counts count the cache as `ttl` while its rule is there and as the blocker
+  without it (the lifecycle read of the raw bucket), with no `awaiting_step` in the report either way. With no cache,
+  the lifecycle isn't read.
+
+## [7.415.00] - 2026-12-07
+
+3g3-c Option A, E2, rebuilt on the current object copy: M2's `engineering-objects` step copies the engineering
+workspace bucket's `ws/default/…` objects to default's `ws/{d}/…` in the same bucket. It is not a second walk: the
+raw data bucket's `objects` step (M2g2) now runs from a small plan (which bucket, which prefixes, each copy's key, an
+optional rewrite, what is left behind), and the engineering step is that walk with its own plan. The raw step's
+behaviour, names, checkpoint and report are unchanged. M1 still refuses the bucket as a blocker until default's
+delete and the erasure reach the copies (E4).
+
+### Added
+
+- **`scripts/workspaces/migration_engineering_objects.py`:** the rules, with no AWS in them. A key moves from
+  `ws/default/…` to `ws/{d}/…` (`moved_key`). A key with a `//`, `.` or `..` segment is refused, as the raw copy's is. A `.json` object's references under the old scope are re-keyed by
+  E1's anchored rule and written back in its writer's own JSON form (`moved_body`, `JSON_FORMS`: compact and sorted
+  for a seed record, sorted for a manifest, sorted and indented by one for a report, as written for an agent's
+  checkpoint, each also with non-ASCII text kept for the writers that keep it), and a report's `ws` (only under `ws/default/reports/`) names default's id. A body that would change
+  and is in none of those forms is refused (`unknown_json_form`). Every other object, and a JSON one with nothing
+  to re-key, is copied byte for byte.
+- **`migrate_copy.py engineering-objects`** (`ENGINEERING_PLAN`): the step, in `STEP_RUNS` and in the steps given
+  `--max-pages` (`PAGED_STEPS`). Its checkpoint and digest records are `MIGRATION#eng-workspace-bucket#engineering-objects`,
+  its one family `engineering`, nothing left behind. Each object is read at the version listed and put only if new,
+  its headers, tags and encryption kept; a copy already there is compared (`already`, or `object_differs`, the object
+  there kept). The JSON objects of a page are read and checked against the rules first, so a refusal comes before
+  the page writes anything. A deployment without the bucket (it is made only with `-c engineeringAgents=true`)
+  answers `bucket_not_deployed` and writes no checkpoint. The dry run lists and counts, reads only the JSON objects
+  (to apply the rules' refusal) and never a target.
+- **`migrate_default.py` `blocker_bucket`:** a blocker bucket of the stacks by its M1 name, or none; the step finds
+  the engineering workspace bucket by its logical id, as M1 does.
+
+### Changed
+
+- **The object walk takes a plan** (`migrate_copy.py` `ObjectPlan`, `RAW_PLAN`): `_count_objects`,
+  `_copy_objects`, `_copy_objects_page` and `_left_behind` read the step, the store's name, the prefixes, the
+  bucket, the target, the rewrite and the left-behind rule from it. `RAW_PLAN` is the `objects` step as it was.
+- **`migration_objects.py`:** `next_cursor` and `cursor_family` take the prefixes (by default the raw data
+  bucket's), and `copy_object` an optional `target` and `rewrite`. With a rewrite the object is read whole (one
+  past `SINGLE_PUT_MAX` is refused, `object_too_large_to_rewrite`), and the rewritten bytes are what is hashed, put
+  once, compared with a copy already there and read back. `ObjectRefused` carries an optional reason; `read_listed`
+  reads a listed version whole for the rules' check.
+- The store gains the engineering bucket and reads and copies on a named bucket (`engineering_bucket`,
+  `bucket_page`, `bucket_object`, `bucket_copy`), each harmless when unwired.
+- docs/multi-workspace.md's 3g3-c paragraph says what E2 copies and how.
+
+### Tests
+
+- New: `lambda/shared/test/test_migration_engineering_objects.py` (the rules: only a key under the old scope moves;
+  a manifest, a seed record, a checkpoint and a report each in its writer's form, the checkpoint's key order kept;
+  the `ws` renamed only in a report naming `default`; a non-ASCII writer's form kept; a key with a `//`, `.` or
+  `..` segment never placed; a transcript, a diff and notes byte for byte; a JSON object with nothing to re-key as
+  it is; a body in no writer's form refused; 23 cases).
+- New: `lambda/shared/test/test_migrate_copy_engineering_objects.py` (the step on moto: the dry run counts and writes
+  nothing; each object moved and re-keyed, the others byte for byte, nothing deleted; the content type kept; a
+  report in its form with its scope renamed; paged, resumed and redone writes nothing twice; a digest record per
+  page, the same when redone; a checkpoint another run moved and a hold lost stop it; the dry run past its page cap
+  refuses; the dry run reads only the JSON objects and never a target, and a JSON object changed after its listing
+  refuses it (`object_changed`); another object at a key, or the same body
+  under another content type, stops it on `object_differs` and is kept; `unknown_json_form` and a rewritten object
+  past the single-put size refused before any write, with and without `--apply`; the rewritten bytes are what is
+  put, compared and read back; no bucket, `bucket_not_deployed` both ways; the bucket found by its exact logical id;
+  main's wiring on a named bucket; the raw plan's names unchanged; 28 cases). Eight mutants over the new and
+  changed lines, all killed.
+- Unchanged and passing: the raw data bucket's objects step's tests (`test_migrate_copy_objects.py`) and the rest
+  of the migration set.
+
+### Tenet check
+
+- **Advances tenet 1** (data first: nothing is lost): the engineering agents' objects get their copies under
+  default's id, each put only if new, compared when one is there, and every old key kept for M3's cleanup. **D4**
+  (full audit and lineage): every copied object has its keyed digest per page, and each applied run is recorded.
+  **S1:** one listing page per hold of the migration lock, bounded by its keys and bytes; no new route family or hot
+  key; one object copy engine serves both buckets. **What it is not:** M1 still blocks on the
+  engineering workspace bucket, so the step cannot run on a deployment yet; it deletes nothing, and the voc-agents
+  forms, the agents' runs (E3) and the erasure across both scopes (E4) are still to come.
+
 ## [7.414.01] - 2026-12-07
 
 Tooling only: **a trust fix in the AI review step** (a trust bug, top of the bug

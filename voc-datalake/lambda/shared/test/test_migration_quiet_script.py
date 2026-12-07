@@ -599,6 +599,113 @@ def test_a_prefix_whose_objects_were_all_deleted_still_counts_its_versions(quiet
     assert quiet.prefixes_verdict(counts)[0] is False
 
 
+def test_the_engineering_checkout_cache_is_counted_apart_and_still_the_blocker(quiet):
+    """3g3-c: ``engineering/cache/`` (a rebuildable copy of repository code) is counted under its own name, still the
+    engineering agents' blocker until M1 reads the bucket's lifecycle to expire it (``cache_left_to_expiry``); any
+    other object under ``engineering/`` is the blocker either way. Neither awaits an M2 step."""
+    cache = [('engineering/cache/c1/abc/g1/READY', True), ('engineering/cache/c1/abc/g1/repo.git/HEAD', False)]
+    counts = quiet.bucket_counts(_Bucket(cache), 'raw', quiet.RAW_PREFIXES, quiet.UNPLACED, 10)
+    assert {name: (entry.kind, entry.current, entry.noncurrent) for name, entry in counts.items()} == {
+        'engineering/cache/': ('blocker', 1, 1)}
+    passed, detail = quiet.prefixes_verdict(counts)
+    assert passed is False
+    assert 'engineering/cache/ (2 versions)' in detail
+    expiring = quiet.cache_left_to_expiry(counts)
+    assert {name: (entry.kind, entry.current, entry.noncurrent) for name, entry in expiring.items()} == {
+        'engineering/cache/': ('ttl', 1, 1)}
+    assert quiet.prefixes_verdict(expiring)[0] is True
+    assert not quiet.awaiting_step('engineering/cache/', expiring['engineering/cache/'].kind)
+    assert not quiet.awaiting_step('engineering/cache/', counts['engineering/cache/'].kind)
+    assert counts['engineering/cache/'].kind == 'blocker'  # a copy: the counts it was given are as they were
+    counts = quiet.bucket_counts(_Bucket([*cache, ('engineering/other/x', True), ('engineering/cachex/y', True),
+                                          ('engineering/x/engineering/cache/y', True)]),
+                                 'raw', quiet.RAW_PREFIXES, quiet.UNPLACED, 10)
+    expiring = quiet.cache_left_to_expiry(counts)
+    assert {name: (entry.kind, entry.current) for name, entry in expiring.items()} == {
+        'engineering/cache/': ('ttl', 1), 'engineering/': ('blocker', 3)}
+    assert quiet.prefixes_verdict(expiring)[0] is False
+
+
+def test_the_cache_prefix_and_its_days_are_the_stacks_own(quiet):
+    """core-buckets.ts ``ENGINEERING_CACHE_PREFIX`` and ``ENGINEERING_CACHE_EXPIRATION_DAYS``, which the bucket's
+    Deny and expiry rule (``engineeringExpiryRules``) are built on."""
+    source = (repo_root() / 'lib' / 'stacks' / 'core-buckets.ts').read_text(encoding='utf-8')
+    prefix = re.search(r"export const ENGINEERING_CACHE_PREFIX = '([^']+)'", source)
+    days = re.search(r'export const ENGINEERING_CACHE_EXPIRATION_DAYS = (\d+);', source)
+    noncurrent = re.search(r'const ENGINEERING_NONCURRENT_DAYS = (\d+);', source)
+    assert prefix is not None
+    assert days is not None
+    assert noncurrent is not None
+    assert (prefix[1], int(days[1]), int(noncurrent[1])) == (
+        quiet.ENGINEERING_CACHE_PREFIX, quiet.ENGINEERING_CACHE_EXPIRATION_DAYS, quiet.ENGINEERING_NONCURRENT_DAYS)
+    assert 'noncurrentVersionExpiration: cdk.Duration.days(ENGINEERING_NONCURRENT_DAYS)' in source
+    assert "prefix: ENGINEERING_CACHE_PREFIX,\n    expiration: cdk.Duration.days(ENGINEERING_CACHE_EXPIRATION_DAYS)" in source
+
+
+def _lifecycle(rules=None, code: str | None = None, answer: dict | None = None) -> MagicMock:
+    s3 = MagicMock()
+    if code is not None:
+        from botocore.exceptions import ClientError
+        s3.get_bucket_lifecycle_configuration.side_effect = ClientError({'Error': {'Code': code}}, 'Get')
+    else:
+        s3.get_bucket_lifecycle_configuration.return_value = answer if answer is not None else {'Rules': rules}
+    return s3
+
+
+#: The stack's rule as S3 answers it (core-buckets.ts ``engineeringExpiryRules``).
+EXPIRY = {'ID': 'engineering-cache-expiry', 'Status': 'Enabled', 'Expiration': {'Days': 30},
+          'NoncurrentVersionExpiration': {'NoncurrentDays': 1}}
+CACHE_FILTER = {'Filter': {'Prefix': 'engineering/cache/'}}
+
+
+@pytest.mark.parametrize(('s3', 'expires'), [
+    (_lifecycle([{**EXPIRY, 'Prefix': 'engineering/cache/'}]), True),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER}]), True),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Expiration': {'Days': 1}}]), True),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Status': 'Disabled'}]), False),
+    (_lifecycle([{**{k: v for k, v in EXPIRY.items() if k != 'Status'}, **CACHE_FILTER}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Expiration': {'ExpiredObjectDeleteMarker': True}}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Expiration': {'Days': 3650}}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Expiration': {'Days': 0}}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'Expiration': {'Date': '2027-01-01T00:00:00Z'}}]), False),
+    (_lifecycle([{'ID': 'x', 'Status': 'Enabled', **CACHE_FILTER,
+                  'NoncurrentVersionExpiration': {'NoncurrentDays': 1}}]), False),
+    (_lifecycle([{**EXPIRY, 'Filter': {'And': {'Prefix': 'engineering/cache/', 'Tags': [{'Key': 'a', 'Value': 'b'}]}}}]),
+     False),
+    (_lifecycle([{**EXPIRY, 'Filter': {'Prefix': 'engineering/'}}]), False),
+    (_lifecycle([{**EXPIRY, 'Filter': None}]), False),
+    # the versioned bucket: an expired version stays for good without a noncurrent expiry, or with a longer one
+    (_lifecycle([{**{k: v for k, v in EXPIRY.items() if k != 'NoncurrentVersionExpiration'}, **CACHE_FILTER}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'NoncurrentVersionExpiration': {'NoncurrentDays': 2}}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER, 'NoncurrentVersionExpiration': {'NoncurrentDays': 0}}]), False),
+    (_lifecycle([{**EXPIRY, **CACHE_FILTER,  # keeps the newest noncurrent version of every key for good
+                  'NoncurrentVersionExpiration': {'NoncurrentDays': 1, 'NewerNoncurrentVersions': 1}}]), False),
+    (_lifecycle([{**EXPIRY, 'Prefix': '', **CACHE_FILTER}]), False),  # the rule's own prefix first: the whole bucket
+    (_lifecycle([{**EXPIRY, 'Filter': {'Prefix': 'scratch/'}}, {**EXPIRY, **CACHE_FILTER}]), True),
+    (_lifecycle([]), False),
+    (_lifecycle(answer={}), False),
+    (_lifecycle(code='NoSuchLifecycleConfiguration'), False),
+])
+def test_the_cache_expires_only_by_an_enabled_expiry_of_days_on_its_prefix(quiet, s3, expires):
+    assert quiet.cache_expires(s3, 'raw') is expires
+
+
+def test_a_lifecycle_read_that_fails_otherwise_is_raised(quiet):
+    from botocore.exceptions import ClientError
+
+    with pytest.raises(ClientError):
+        quiet.cache_expires(_lifecycle(code='AccessDenied'), 'raw')
+
+
+def test_only_the_cache_is_left_to_its_expiry(quiet):
+    counts = quiet.cache_left_to_expiry({'engineering/cache/': quiet.PrefixCount('blocker', current=2),
+                                         'engineering/': quiet.PrefixCount('blocker', current=1),
+                                         'raw/': quiet.PrefixCount('moves', current=1)})
+    assert {name: entry.kind for name, entry in counts.items()} == {
+        'engineering/cache/': 'ttl', 'engineering/': 'blocker', 'raw/': 'moves'}
+    assert quiet.cache_left_to_expiry({}) == {}
+
+
 def test_a_blocker_buckets_objects_are_counted_together_and_refuse(quiet):
     bucket = _Bucket([('inbound/m1', True), ('inbound/m1', False), ('loose', True)], markers=('inbound-raw/r',))
     total = quiet.blocker_bucket_count(bucket, 'mail', 10)

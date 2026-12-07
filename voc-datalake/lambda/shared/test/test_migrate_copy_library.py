@@ -272,7 +272,7 @@ def test_an_item_row_gone_since_its_page_was_read_refuses_by_its_own_name(script
 def test_the_windows_and_the_copys_prefix_hold_to_the_app(script):
     """The upload window is the app's own; an item's files are copied under a row prefix the engine allows (the
     engine streams any size, multipart past a single put: no cap); every row-object step's objects come from its guard
-    (``_guard_moves``: the projects' and the library's)."""
+    (``_guard_moves``: the projects', the library's and the persona library's)."""
     from shared.library_store import STALE_UPLOAD_SECONDS
 
     rules = script.library_rules
@@ -280,7 +280,8 @@ def test_the_windows_and_the_copys_prefix_hold_to_the_app(script):
     assert rules.EXTRACTION_WINDOW_SECONDS == (60 + 15 + 1) * 60  # maxEventAge, the worker's timeout, the clocks
     assert rules.READY_OVERLAP_SECONDS == (15 + 1) * 60  # a duplicate delivery's timeout, the clocks
     assert 'library/' in script.objects.ROW_PREFIXES
-    assert set(script.ROW_OBJECT_STEPS) <= script.REGISTERED_STEPS | script.LIBRARY_STEPS
+    assert set(script.ROW_OBJECT_STEPS) <= (script.REGISTERED_STEPS | script.LIBRARY_STEPS
+                                            | script.PERSONA_LIBRARY_STEPS)
 
 
 def test_a_stale_item_is_copied_as_it_is_and_its_missing_text_counted(script, deployment):

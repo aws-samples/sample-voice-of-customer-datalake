@@ -14,7 +14,9 @@ What it checks (the design's preconditions, by number):
 0. every row of the deployment's scope is placed in a family (``families_placed``: migration_families.py, a Scan of
    each family table's keys, bounded by ``--max-pages`` per table); a row no form claims refuses, named by its form;
    and every object of the raw data and import buckets is under a prefix the design places (``s3_prefixes``,
-   migration_quiet.py, counted per prefix, current and noncurrent);
+   migration_quiet.py, counted per prefix, current and noncurrent; the engineering checkout cache is left to its
+   expiry only when the raw bucket's lifecycle is read to expire it: the operator needs ``s3:GetLifecycleConfiguration``
+   on that bucket);
 1. S0's check passes (switch_projects.py ``run_check``, a dry run: nothing is written); on a deployment that switched
    already, whose check stops before its walk, S0's gap check is walked again (``gap_check``);
 2. (part) no family with no workspace form yet holds rows (``families_have_workspace_forms``: each named);
@@ -1042,6 +1044,12 @@ def _bucket(resources: Iterable[Mapping[str, Any]], logical: str) -> str | None:
     return _resource(resources, 'AWS::S3::Bucket', logical)
 
 
+def blocker_bucket(resources: Iterable[Mapping[str, Any]], name: str) -> str | None:
+    """A blocker bucket of the stacks by its name (``quiet.BLOCKER_BUCKETS``), or None when it is not deployed (its
+    feature off): M2's engineering objects step finds the engineering workspace bucket as ``bucket_names`` does."""
+    return _bucket(resources, quiet.BLOCKER_BUCKETS[name])
+
+
 def bucket_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """The raw data and the import buckets of the stacks, by their logical ids (each required), and the blocker
     buckets that are deployed (their features on), by name."""
@@ -1059,6 +1067,8 @@ def object_counts(s3: Any, buckets: Mapping[str, str], max_pages: int) -> dict[s
     """The raw data bucket's prefixes and the import bucket's, by name (the import bucket's prefixed ``import:``), and
     each deployed blocker bucket's objects together, by the bucket's name."""
     raw = quiet.bucket_counts(s3, buckets['raw'], quiet.RAW_PREFIXES, quiet.UNPLACED, max_pages)
+    if quiet.ENGINEERING_CACHE_PREFIX in raw and quiet.cache_expires(s3, buckets['raw']):
+        raw = quiet.cache_left_to_expiry(raw)  # else the cache stays the engineering agents' blocker
     imported = quiet.bucket_counts(s3, buckets['import'], quiet.IMPORT_PREFIXES, quiet.KEPT, max_pages)
     blocked = {f'{name}:': quiet.blocker_bucket_count(s3, buckets[name], max_pages)
                for name in quiet.BLOCKER_BUCKETS if name in buckets}

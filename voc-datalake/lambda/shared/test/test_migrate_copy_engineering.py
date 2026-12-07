@@ -19,9 +19,12 @@ from shared.migration_writes import MIGRATED_AT
 from shared.test.migrate_scripts import (
     copies_of,
     copy_deployment,
+    dry_run_on,
     migrate_copy_script,
+    redone_families,
     rows_by_key,
     run_copy_step,
+    table_deployment,
 )
 
 HOLDER = 'migration-m2-eng123'
@@ -57,9 +60,7 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    deployments = copy_deployment(script, (), tables={TABLE: [*ROWS, AUDIT, OTHER]})
-    yield next(deployments)
-    next(deployments, None)  # runs the shared fixture to its end: out of moto
+    yield from table_deployment(script, TABLE, [*ROWS, AUDIT, OTHER])
 
 
 def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
@@ -76,16 +77,16 @@ def _defaults(dep) -> dict[tuple[str, str], dict[str, Any]]:
 
 
 def test_a_dry_run_counts_the_engineering_rows_only_and_writes_nothing(script, deployment):
-    before = rows_by_key(deployment.tables[TABLE])
-    report = _run(script, deployment.store, apply=False)
-    assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'engineering': len(ROWS)})
-    assert rows_by_key(deployment.tables[TABLE]) == before
+    report, unchanged = dry_run_on(script, deployment, TABLE, 'engineering', HOLDER)
+    assert (report['status'], report.get('outcome'), report.get('families'), unchanged) == (
+        'ready', 'would_copy', {'engineering': len(ROWS)}, True)
 
 
 def test_each_row_moves_to_defaults_id_in_the_scopes_place(script, deployment):
     report = _run(script, deployment.store)
-    assert (report['status'], report['outcome']) == ('ready', 'copied')
-    assert report['families'] == {'engineering': {'read': len(ROWS), 'copied': len(ROWS), 'already': 0, 'changed': 0}}
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied')
+    assert report.get('families') == {
+        'engineering': {'read': len(ROWS), 'copied': len(ROWS), 'already': 0, 'changed': 0}}
     ws = deployment.ws
     assert set(_defaults(deployment)) == {
         *((_moved(deployment, row['pk']), row['sk']) for row in ROWS if not row['sk'].startswith('REF#')),
@@ -139,10 +140,8 @@ def test_the_audit_and_another_workspaces_rows_are_never_copied(script, deployme
 
 
 def test_a_walk_redone_without_its_checkpoint_writes_nothing_twice(script, deployment):
-    _run(script, deployment.store)
-    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#{TABLE}#engineering'})
-    redone = _run(script, deployment.store)
-    assert redone['families'] == {'engineering': {'read': len(ROWS), 'copied': 0, 'already': len(ROWS), 'changed': 0}}
+    assert redone_families(script, deployment, TABLE, 'engineering', HOLDER) == {
+        'engineering': {'read': len(ROWS), 'copied': 0, 'already': len(ROWS), 'changed': 0}}
 
 
 @pytest.mark.parametrize('apply', [True, False])
@@ -153,7 +152,7 @@ def test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint(script, 
     dep = next(deployments)
     try:
         report = _run(script, dep.store, apply=apply)
-        assert (report['status'], report['outcome'], 'families' in report, report['workspace_id']) == (
+        assert (report['status'], report.get('outcome'), 'families' in report, report.get('workspace_id')) == (
             'ready', 'table_not_deployed', False, dep.ws)
         assert not any(sk.startswith('MIGRATION#voc-engineering') for _pk, sk in rows_by_key(dep.workspaces))
     finally:

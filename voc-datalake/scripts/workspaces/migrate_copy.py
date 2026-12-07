@@ -8,19 +8,29 @@ responses and the prototypes' pins, without the short-lived rows: a visit's dedu
 ``ws/{d}/silver/``, at the same keys, as they were; the engine is migration_objects.py, beside this script; an
 erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
 their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
-watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
-watermarks: ``COPY_STEPS``' notes), ``projects`` and ``project_links`` (the projects' wave, P1: each row's project
+watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``,
+``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
+``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
+``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
+``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
+``objects`` step's walk, ``ENGINEERING_PLAN``; the rules are migration_engineering_objects.py), ``projects`` and
+``project_links`` (the projects' wave, P1: each row's project
 registered in default, with its id's claim, before the row; the rules are migration_projects.py, beside this script,
 and the step's page guard is ``ProjectRegistries``), ``docshares`` (P3: each review link's registry row put before the
 link; migration_links.py, its guard ``LinkRegistries``), ``library`` (P4: each passage's item row put before it,
-each item's files copied under ``ws/{d}/library/`` once a run; migration_library.py, its guard ``LibraryRegistries``);
-then ``plugins`` (each plugin's settings and its enable in default:
+each item's files copied under ``ws/{d}/library/`` once a run; migration_library.py, its guard ``LibraryRegistries``),
+``company-personas`` (the company persona library, a fixed container: its ``META`` and personas, each avatar copied
+under ``ws/{d}/avatars/`` before its row by P2's rules, no registry row and no claim; its guard
+``PersonaLibraryObjects``); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
 (``memory_item``, ``EventMemories``); ``conversations`` copies each person's conversations, each owner listed in
 ``WS#{d}#CONVERSANTS`` first and refused unless default's member (``owners_are_members``). Each step's whole-page rule
-is its ``page_guard``, run after the transforms and before any write, in the dry run too.
+is its ``page_guard``, run after the transforms and before the page's rows are written, in the dry run too; one
+transform writes before it: with ``--apply``, ``feedback``'s copies an item's object written since the ``objects``
+walk as it meets the item (``_object_ready``), so a page the guard or a later item refuses may leave such a copy
+(put only if new, under default's prefix, where the hard delete and the erasure reach it).
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -79,8 +89,10 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,engineering,projects,project_links,docshares,library,plugins,design-tools} [--apply]
-        [--prefix PREFIX] [--report PATH]
+         watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
+         company-personas,plugins,design-tools} [--apply]
+        [--prefix PREFIX]
+        [--report PATH]
 """
 from __future__ import annotations
 
@@ -91,7 +103,7 @@ import secrets
 import sys
 from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -101,6 +113,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
+import migration_engineering_objects as eng_objects  # this folder too: the engineering objects' rules (E2)
 import migration_library as library_rules  # this folder too: the documents library's checks (P4)
 import migration_links as link_rules  # this folder too: the review links' registry and checks (P3)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
@@ -221,7 +234,8 @@ class Store:
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
     #: Whether an erasure of the deployment's scope is waiting for the migration lock (it was refused it lately: the
-    #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page, or before the member pass.
+    #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page, or before the
+    #: member pass.
     erasure_waiting: Callable[[], bool] = lambda: False
     #: Renew the lock's ``locked_at`` while the holder still has it (shared/migration_lock.py ``renew``): the member
     #: pass's one hold, every ``RENEW_EVERY`` adds, so a long pass never lets its lock go stale; False when the hold
@@ -251,7 +265,8 @@ class Store:
     save_design_tools: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _tokens: None
     #: M2g2: one listing page of the raw data bucket's current objects under a prefix after a key (None: its start),
     #: and the last key when more follow (migration_objects.py ``listing_page``).
-    object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = lambda _prefix, _after: ([], None)
+    object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = (
+        lambda _prefix, _after: ([], None))
     #: A workspace's ``META`` ``created_at`` (strongly consistent), or None: default's is backdated (create-default).
     created_at: Callable[[str], str | None] = lambda _ws: None
     #: M2h2: the raw data bucket's name (the feedback items' ``s3_raw_uri`` names it); whether a key in it holds a
@@ -284,6 +299,18 @@ class Store:
     #: ``copy_row_object``).
     copy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
         lambda _ws, _move, _key, _renew: (row_objects.COPIED, ''))
+    #: 3g3-c, E2: the engineering workspace bucket's name, or None when the deployment has none (it is made only with
+    #: -c engineeringAgents=true: migrate_default.py ``blocker_bucket``). Unwired, none: the step copies nothing.
+    engineering_bucket: Callable[[], str | None] = lambda: None
+    #: E2, on a bucket the caller names: one listing page (``object_page``'s), a listed object's bytes read whole
+    #: (migration_objects.py ``read_listed``: the rules' check before a page writes), and one object's copy at its
+    #: key in default with its bytes rewritten (migration_objects.py ``copy_object``'s ``target`` and ``rewrite``).
+    bucket_page: Callable[[str, str, str | None], tuple[list[objects.Listed], str | None]] = (
+        lambda _bucket, _prefix, _after: ([], None))
+    bucket_object: Callable[[str, str, objects.Listed], bytes] = lambda _bucket, _family, _listed: b''
+    bucket_copy: Callable[[str, str, str, objects.Listed, Callable[[], None], str,
+                           Callable[[bytes], bytes] | None], objects.Copied] = (
+        lambda _bucket, _ws, _family, _listed, _renew, _target, _rewrite: objects.Copied(objects.COPIED, '', ''))
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -460,7 +487,8 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled', 'tokens', 'copied')
+                     'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
+                     'tokens', 'copied')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -796,14 +824,18 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
 
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
 #: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
-#: settings' ``sources``). Only ``feedback`` holds object keys (rewritten to the objects' copies, ``feedback_item``);
-#: an import's page is named by its id (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
+#: settings' ``sources``). ``feedback``'s rows hold object keys (rewritten to the objects' copies, ``feedback_item``),
+#: and so do the row-object steps' (``ROW_OBJECT_STEPS``); an import's page is named by its id
+#: (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
 #: each form, its revisions, funnel counters and saved AI reports, the prototypes' pin forms; ``FEEDBACK_FORM_TEST``:
 #: the test responses) and the pins (``PINS#{form}``), their ids as they are: every deployment form id is the one its
 #: row or prototype names (shared/prototype_pins.py ``form_id_of``). The short-lived rows (``form_sessions``, ttl: a
 #: visit's dedupe, a person's hourly AI counters) are placed apart and never copied.
 #: The feedback items' step (M2h2): the one whose rule copies objects now and whose report counts them.
 FEEDBACK_STEP: Final = 'feedback'
+#: The company persona library's step and its family (migration_families.py).
+PERSONA_LIBRARY_STEP: Final = 'company-personas'
+PERSONA_LIBRARY: Final = 'company_personas'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
@@ -837,10 +869,16 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # 3g3-c Option A, M2's engineering step (E1): the engineering agents' rows (voc-engineering ``WS#default#…``: runs,
     # their tasks, messages and reports, spend, learning, knowledge packs, skills, the agents' memory) under default's
     # id, every value naming the old scope with them (``engineering_item``). Only with -c engineeringAgents=true: a
-    # deployment without the table copies nothing. Their objects (voc-eng-workspace ``ws/default/…``), the voc-agents
-    # forms and the agents' runs are the next steps; M1 refuses the family until default's delete sweeps it and the
-    # erasure reaches it (E4).
+    # deployment without the table copies nothing. Their objects (voc-eng-workspace ``ws/default/…``) are
+    # ``engineering-objects``' (E2, ``ENGINEERING_PLAN``); the voc-agents forms are ``engineering-agents``' (E3); M1
+    # refuses the family until default's delete sweeps it and the erasure reaches it (E4).
     'engineering': ('voc-engineering', ('engineering',)),
+    # 3g3-c Option A, E3: the engineering agents' rows in voc-agents (their connections, the deployment's Apps, the
+    # issue switches and their audit rows, the CI attestations, the issue run and triage claims) under default's id
+    # in the scope's place (migration_copy.py ``SCOPED_HEADS``: ``CONNECTIONS#{d}…``, ``ISSUE_RUN#{d}``,
+    # ``ISSUE_TRIAGE#{d}``). The setup states are left to their ttl; the hard cap is the deployment's. M1 refuses the
+    # family until default's delete sweeps it and the erasure reaches it (E4).
+    'engineering-agents': ('voc-agents', ('engineering',)),
     # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
     # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
@@ -856,9 +894,18 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # P4 (migration_library.py): the documents library, each passage's item row put in default before it
     # (``LibraryRegistries``), each item's files copied under ``ws/{d}/library/`` before its rows, once a run.
     'library': ('voc-projects', ('library',)),
+    # The company persona library (shared/company_personas.py): ``PROJECT#company_personas`` / ``META`` (no
+    # ``gsi1pk``) and each ``PERSONA#{id}`` (``gsi1pk`` its ``#PERSONAS`` listing) under default's prefix, each
+    # persona's avatar copied under ``ws/{d}/avatars/{id}/`` before its row and ``avatar_url`` rewritten, by P2's rules
+    # (migration_row_objects.py ``moves_of``, ``rewritten``, ``copy_row_object``; ``PersonaLibraryObjects``). A
+    # fixed container, not a project: default's delete, export and retention walk it by its id, so no registry row
+    # and no claim is put (a registry row naming it would be dropped as ``project_ids_malformed``).
+    PERSONA_LIBRARY_STEP: ('voc-projects', (PERSONA_LIBRARY,)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
+#: The steps whose rows' objects are copied by P2's rules with no registry pass (``PersonaLibraryObjects``).
+PERSONA_LIBRARY_STEPS: Final = frozenset({PERSONA_LIBRARY_STEP})
 #: The steps whose passages' item rows are registered before each page (migration_library.py ``register_page``).
 LIBRARY_STEPS: Final = frozenset({'library'})
 #: The steps whose family is registered before each page (migration_projects.py ``register_page``), from the
@@ -871,10 +918,12 @@ PROJECTS_TABLE: Final = 'voc-projects'
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
                    library_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
-#: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages); a
-#: project's links name none. Never the ``objects`` step's prefix walk (``raw/``, ``silver/``).
+#: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
+#: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
+#: ``objects`` step's prefix walk (``raw/``, ``silver/``).
 ROW_OBJECT_STEPS: Final[Mapping[str, frozenset[str]]] = {'projects': frozenset({'projects'}),
-                                                         'library': frozenset({'library'})}
+                                                         'library': frozenset({'library'}),
+                                                         PERSONA_LIBRARY_STEP: frozenset({PERSONA_LIBRARY})}
 
 
 # A source profile's window fields (shared/retention_defaults.py ``WINDOW_FIELDS``, imported): a workspace's profile
@@ -1127,7 +1176,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'conversations': conversations_item,
                                                           'engineering': engineering_item,
                                                           'projects': project_rules.projects_item,
-                                                          'library': library_rules.library_item}
+                                                          'library': library_rules.library_item,
+                                                          PERSONA_LIBRARY: row_objects.rewritten}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -1169,8 +1219,9 @@ def _no_guard(_by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
 def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] = m1.utc_now) -> PageGuard:
     """The step's page guard, built once per run: the conversations' members check (``owners_are_members``), the
     memory's events held to the deployment's memories (``EventMemories``, which reads their ids only when a page holds
-    an event), the projects' rows held to the deployment's registries (``ProjectRegistries``); no check for any other
-    step."""
+    an event), the projects' rows held to the deployment's registries (``ProjectRegistries``), the review links' and
+    the library's to theirs (``LinkRegistries``, ``LibraryRegistries``), the persona library's rows and avatars to
+    P2's rules (``PersonaLibraryObjects``); no check for any other step."""
     if step == 'conversations':
         return partial(owners_are_members, store, ws)
     if step == 'memory':
@@ -1181,7 +1232,63 @@ def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] 
         return LinkRegistries(store)
     if step in LIBRARY_STEPS:
         return LibraryRegistries(store, ws, now)
+    if step in PERSONA_LIBRARY_STEPS:
+        return PersonaLibraryObjects(store, ws)
     return _no_guard
+
+
+#: The library's one listing-index partition: its personas' (shared/project_keys.py ``persona_keys``). Its META has
+#: none on purpose (shared/company_personas.py: no project list shows the library), so a META naming any, the
+#: projects' ``TYPE#PROJECT`` included, refuses; and a persona naming any other (its ``#DOCUMENTS``) refuses too.
+LIBRARY_PERSONAS_INDEX: Final = 'PROJECT#company_personas#PERSONAS'
+LIBRARY_INDEX_REFUSED: Final = 'library_index_refused'
+
+
+def check_library_index(row: Mapping[str, Any]) -> None:
+    """The library's own listing-index rule, stricter than a project's (``LIBRARY_PERSONAS_INDEX``): ItemRefused
+    (``library_index_refused``) for a ``META`` with any ``gsi1pk``, or a ``PERSONA#`` row with another than its
+    personas' partition."""
+    index, sk = row.get('gsi1pk'), str(row.get('sk', ''))
+    if sk == 'META' and index is not None:
+        raise copier.ItemRefused(PERSONA_LIBRARY, LIBRARY_INDEX_REFUSED)
+    if sk.startswith('PERSONA#') and index not in (None, LIBRARY_PERSONAS_INDEX):
+        raise copier.ItemRefused(PERSONA_LIBRARY, LIBRARY_INDEX_REFUSED)
+
+
+class PersonaLibraryObjects:
+    """The company persona library's step's guard: P1's and P2's row rules without the registry pass (the library is a
+    fixed container, never registered nor claimed). Every row of the page is held to the projects' listing index
+    (migration_projects.py ``check_listing_index``: ``META`` has none, a persona its own ``#PERSONAS``) and to the
+    objects the step follows (``check_objects``: an avatar at a row's top level, nothing deeper), and its avatar is
+    gathered (migration_row_objects.py ``moves_of``, refusing what the copy cannot follow: another bucket, a key that
+    is not plain, an avatar outside its own persona's folder), before anything of the page is written. A refusal names
+    the library's family; each move is the library's (a stop of its copy names it too). The raw bucket is read once,
+    on the first page that holds a row."""
+
+    def __init__(self, store: Store, ws: str) -> None:
+        self._store, self._ws = store, ws
+        self._bucket: str | None = None
+        self.moves: dict[str, list[row_objects.Move]] = {}
+
+    def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+        self.moves = {}  # never a page's moves left from another: set only once this page passed
+        moves: dict[str, list[row_objects.Move]] = {}
+        for name, rows in by_family.items():
+            for row in rows:
+                check_library_index(row)  # the library's own rule first: no project list may show it
+                try:
+                    project_rules.check_listing_index(row)
+                    project_rules.check_objects(row, follows_objects=True)
+                    found = row_objects.moves_of(row, self._ws, self._raw_bucket())
+                except REFUSALS as refused:
+                    raise copier.ItemRefused(name, refused.reason) from refused
+                moves.setdefault(name, []).extend(replace(move, family=name) for move in found)
+        self.moves = moves
+
+    def _raw_bucket(self) -> str:
+        if self._bucket is None:
+            self._bucket = self._store.raw_bucket_name()
+        return self._bucket
 
 
 class LibraryRegistries:
@@ -1775,7 +1882,8 @@ def _stopped_fields(stopped: Exception) -> dict[str, Any]:
 
 
 def _refused_stop(report: Callable[..., dict[str, Any]], lock: LockState, **fields: Any) -> dict[str, Any]:
-    """A copy step's stop: refused, with ``fields`` and a failed release said (``lock_released``), read when it stops."""
+    """A copy step's stop: refused, with ``fields`` and a failed release said (``lock_released``), read when it
+    stops."""
     return report(m1.REFUSED, **fields, **lock.shown())
 
 
@@ -1873,8 +1981,9 @@ def _register_before(store: Store, ws: str, at: str, rows: Sequence[Mapping[str,
 
 
 def _guard_moves(guard: PageGuard) -> Mapping[str, Sequence[row_objects.Move]]:
-    """The page's row objects its guard gathered (P2's projects, P4's library), none for any other guard."""
-    return guard.moves if isinstance(guard, (ProjectRegistries, LibraryRegistries)) else {}
+    """The page's row objects its guard gathered (P2's projects, P4's library, the persona library's avatars), none
+    for any other guard."""
+    return guard.moves if isinstance(guard, (ProjectRegistries, LibraryRegistries, PersonaLibraryObjects)) else {}
 
 
 def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key: bytes, counts: copier.Counts,
@@ -1916,7 +2025,7 @@ def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
     return {name: counts.as_row() for name, counts in by_family.items()}
 
 
-# ── M2g2: the raw data bucket's objects ──────────────────────────────────────
+# ── M2g2 and E2: the object walks (the raw data bucket's, the engineering workspace bucket's) ─
 
 OBJECTS: Final = 'objects'
 #: The checkpoint's and the digest records' name for the walked store (migration_copy.py ``checkpoint_key``): the raw
@@ -1925,6 +2034,73 @@ OBJECTS_STORE: Final = 'raw-bucket'
 OBJECT_DIFFERS: Final = 'object_differs'
 OBJECT_CHANGED: Final = 'object_changed'
 OBJECT_REFUSED: Final = 'object_refused'
+#: 3g3-c Option A, M2's engineering objects (E2): the step, its walked store's name in its checkpoint and digest
+#: records, the bucket as M1 names it (migration_quiet.py ``BLOCKER_BUCKETS``), and its one family (the prefix).
+ENGINEERING_OBJECTS: Final = 'engineering-objects'
+ENGINEERING_OBJECTS_STORE: Final = 'eng-workspace-bucket'
+ENGINEERING_BUCKET: Final = 'engineering workspace'
+ENGINEERING_FAMILY: Final = 'engineering'
+#: The step's bucket is one the deployment may leave out and has not (-c engineeringAgents=true off): nothing to
+#: copy, nothing kept.
+BUCKET_NOT_DEPLOYED: Final = 'bucket_not_deployed'
+
+
+@dataclass(frozen=True)
+class ObjectPlan:
+    """What one object walk copies; the walk is the same for every plan (``_object_step``, ``_copy_objects``): page by
+    page under the migration lock, checkpointed, digested, resumable (migration_objects.py says how each object is
+    copied).
+
+    ``step`` and ``store_name`` name its checkpoint and digest records; ``prefixes`` its families in the walk's order
+    (each a prefix of the bucket); ``bucket`` the bucket's name from the store (None: not deployed, the step answers
+    ``bucket_not_deployed`` and keeps nothing); ``target`` each copy's key in default (ValueError: ObjectRefused);
+    ``page`` and ``copy`` the store's listing page and one object's copy, on that bucket; ``rewrite`` the bytes a
+    copy holds instead of its source's, for each key ``rewritten`` names (a refusal of the rules,
+    migration_engineering_objects.py ``ObjectRefused``, stops the step by its reason before the page writes
+    anything); ``left_behind`` the keys left with the deployment's keys and counted (None: none, and no count)."""
+
+    step: str
+    store_name: str
+    prefixes: Mapping[str, str]
+    bucket: Callable[[Store], str | None]
+    target: Callable[[str, str], str]
+    page: Callable[[Store, str, str, str | None], tuple[list[objects.Listed], str | None]]
+    copy: Callable[[Store, str, str, str, objects.Listed, Callable[[], None], str, Callable[[bytes], bytes] | None],
+                   objects.Copied]
+    rewrite: Callable[[str, bytes, str], bytes] | None = None
+    rewritten: Callable[[str], bool] = lambda _key: False
+    left_behind: Callable[[str], bool] | None = None
+
+
+#: M2g2: the raw data bucket's ``raw/`` and ``silver/`` into ``ws/{d}/raw/`` and ``ws/{d}/silver/``, as they were,
+#: the S3 import originals left behind. The bucket is always deployed: the store reads its name itself (M1's lookup).
+RAW_PLAN: Final = ObjectPlan(
+    step=OBJECTS, store_name=OBJECTS_STORE, prefixes=objects.COPY_PREFIXES, bucket=lambda _store: '',
+    target=objects.copy_key, page=lambda store, _bucket, prefix, after: store.object_page(prefix, after),
+    copy=lambda store, _bucket, ws, family, listed, renew, _target, _rewrite: store.copy_object(ws, family, listed,
+                                                                                               renew),
+    left_behind=objects.left_behind)
+
+
+def _engineering_target(ws: str, key: str) -> str:
+    """An engineering object's key in default (migration_engineering_objects.py ``moved_key``); ValueError for a key
+    not under the old scope."""
+    moved = eng_objects.moved_key(key, ws)
+    if moved is None:
+        raise ValueError('only ws/default/ objects are moved')
+    return moved
+
+
+#: E2: the engineering workspace bucket's ``ws/default/…`` into ``ws/{d}/…`` in the same bucket, each JSON object's
+#: references re-keyed in its writer's form (migration_engineering_objects.py ``moved_body``, with this script's
+#: anchored rule, ``_rescoped``); nothing left behind.
+ENGINEERING_PLAN: Final = ObjectPlan(
+    step=ENGINEERING_OBJECTS, store_name=ENGINEERING_OBJECTS_STORE,
+    prefixes={ENGINEERING_FAMILY: eng_objects.SOURCE_PREFIX}, bucket=lambda store: store.engineering_bucket(),
+    target=_engineering_target, page=lambda store, bucket, prefix, after: store.bucket_page(bucket, prefix, after),
+    copy=lambda store, bucket, ws, family, listed, renew, target, rewrite: store.bucket_copy(
+        bucket, ws, family, listed, renew, target, rewrite),
+    rewrite=lambda key, body, ws: eng_objects.moved_body(key, body, ws, _rescoped), rewritten=eng_objects.rewritten)
 
 
 def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -1933,79 +2109,148 @@ def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     ``raw/`` and ``silver/`` objects into default's ``ws/{d}/raw/`` and ``ws/{d}/silver/``, the migration lock taken
     per listing page, resumable from the checkpoint. A dry run lists and counts, objects and bytes per prefix, and
     reads no object."""
-    report = Reporter(OBJECTS, apply, now)
+    return _object_step(RAW_PLAN, store, dry_run, apply=apply, holder=holder, now=now, max_pages=max_pages)
+
+
+def engineering_objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                             now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+    """3g3-c Option A, E2, ``engineering-objects``: the engineering workspace bucket's current ``ws/default/…``
+    objects into ``ws/{d}/…`` in the same bucket (``ENGINEERING_PLAN``), by the raw data bucket's walk: each put only
+    if new, a copy already there compared (``already``, or ``object_differs`` and the object there kept), paged,
+    checkpointed and digested, each page under the migration lock. A JSON object's references re-keyed in its
+    writer's form; one the rules refuse (``unknown_json_form``) stops the step before its page writes anything. A
+    deployment without the bucket: ``bucket_not_deployed``, nothing kept. The dry run lists, counts and reads the
+    JSON objects only (the rules' refusal), never a target: ``object_differs`` is found by ``--apply``."""
+    return _object_step(ENGINEERING_PLAN, store, dry_run, apply=apply, holder=holder, now=now, max_pages=max_pages)
+
+
+def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
+                 holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+    report = Reporter(plan.step, apply, now)
     found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
+    bucket = plan.bucket(store)
+    if bucket is None:  # nothing walked and no checkpoint written: a deploy that adds the bucket is copied by a rerun
+        return report(m1.READY, outcome=BUCKET_NOT_DEPLOYED, workspace_id=found)
     if not apply:  # the dry run refuses what --apply would, before it writes
-        return _dry_run(report, found, lambda: _count_objects(store, found, max_pages), (objects.ObjectRefused,),
-                        lambda stopped: {'reason': OBJECT_REFUSED, 'family': stopped.family})
-    return _recorded(store, holder, report, lambda: _copy_objects(store, found, holder, report, now, max_pages))
+        return _dry_run(report, found, lambda: _count_objects(store, plan, bucket, found, max_pages),
+                        (objects.ObjectRefused, objects.ObjectChanged), _object_stop)
+    return _recorded(store, holder, report,
+                     lambda: _copy_objects(store, plan, bucket, found, holder, report, now, max_pages))
 
 
-def _count_objects(store: Store, ws: str, max_pages: int) -> dict[str, dict[str, int]] | None:
+def _object_stop(stopped: Exception) -> dict[str, Any]:
+    """An object walk's stop as its report names it: its reason (a refusal's own, else ``object_refused``) and the
+    family (the prefix)."""
+    if isinstance(stopped, objects.ObjectRefused):
+        return {'reason': stopped.reason or OBJECT_REFUSED, 'family': stopped.family}
+    reasons = {objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED}
+    return {'reason': reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
+
+
+def _placed(plan: ObjectPlan, ws: str, family: str, key: str) -> str:
+    """The copy's key in default for a listed ``key`` (``plan.target``); ObjectRefused when it has none."""
+    try:
+        return plan.target(ws, key)
+    except ValueError as error:
+        raise objects.ObjectRefused(family) from error
+
+
+def _rewrite_for(plan: ObjectPlan, family: str, key: str, ws: str) -> Callable[[bytes], bytes] | None:
+    """The rewrite of the object at ``key``'s bytes (None: copied as it is), a refusal of the rules raised as the
+    object copy's ObjectRefused, by its reason."""
+    rule = plan.rewrite
+    if rule is None or not plan.rewritten(key):
+        return None
+
+    def rewrite(body: bytes) -> bytes:
+        try:
+            return rule(key, body, ws)
+        except eng_objects.ObjectRefused as refused:
+            raise objects.ObjectRefused(family, refused.reason) from refused
+    return rewrite
+
+
+def _checked_rules(store: Store, plan: ObjectPlan, bucket: str, ws: str, family: str,
+                   entry: objects.Listed) -> None:
+    """The listed object's bytes read whole and rewritten when the plan rewrites it (nothing kept, nothing
+    written), so a refusal of the rules comes before its page writes anything: those it reads are small (a manifest,
+    a seed record); every other object is read only when it is copied."""
+    rewrite = _rewrite_for(plan, family, entry.key, ws)
+    if rewrite is not None:
+        rewrite(store.bucket_object(bucket, family, entry))
+
+
+def _left(plan: ObjectPlan, key: str) -> bool:
+    return plan.left_behind is not None and plan.left_behind(key)
+
+
+def _left_fields(plan: ObjectPlan, left: Mapping[str, int]) -> dict[str, Any]:
+    """The report's and the checkpoint's count of what the walk left behind: only for a plan that leaves any."""
+    return {LEFT_BEHIND_FIELD: dict(left)} if plan.left_behind is not None else {}
+
+
+def _count_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str,
+                   max_pages: int) -> dict[str, dict[str, int]] | None:
     """Each prefix's current objects to copy and their bytes, and those left with the deployment's keys
-    (``left_behind``), or None when the listing did not end within ``max_pages``; ObjectRefused for a key the copy
-    cannot place, as ``--apply`` would refuse it."""
-    counts = {family: {'objects': 0, 'bytes': 0, 'left_behind': 0} for family in objects.COPY_PREFIXES}
+    (``left_behind``, for a plan that leaves any), or None when the listing did not end within ``max_pages``;
+    ObjectRefused for a key the copy cannot place, or an object the rules refuse (read whole, as ``--apply`` reads
+    it before its page writes), as ``--apply`` would refuse it."""
+    counts = {family: {'objects': 0, 'bytes': 0, **({'left_behind': 0} if plan.left_behind is not None else {})}
+              for family in plan.prefixes}
     cursor: Mapping[str, Any] | None = None
     for _page in range(max_pages):
-        family, after = objects.cursor_family(cursor)
-        listed, last = store.object_page(objects.COPY_PREFIXES[family], after)
+        family, after = objects.cursor_family(cursor, plan.prefixes)
+        listed, last = plan.page(store, bucket, plan.prefixes[family], after)
         for entry in listed:
-            if objects.left_behind(entry.key):
+            if _left(plan, entry.key):
                 counts[family]['left_behind'] += 1
                 continue
-            try:
-                objects.copy_key(ws, entry.key)
-            except ValueError as error:
-                raise objects.ObjectRefused(family) from error
+            _placed(plan, ws, family, entry.key)
+            _checked_rules(store, plan, bucket, ws, family, entry)
             counts[family]['objects'] += 1
             counts[family]['bytes'] += entry.size
-        cursor = objects.next_cursor(family, last)
+        cursor = objects.next_cursor(family, last, plan.prefixes)
         if cursor is None:
             return counts
     return None
 
 
-def _copy_objects(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
-                  now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+def _copy_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: str,
+                  report: Callable[..., dict[str, Any]], now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     """The object walk from its checkpoint, a listing page under each hold of the migration lock, as
-    ``_copy_families`` walks a table: done when both prefixes ended; a stop reports the last checkpoint's counts and
+    ``_copy_families`` walks a table: done when every prefix ended; a stop reports the last checkpoint's counts and
     keeps it, so a rerun redoes that page whole (each put conditional, each copy there compared). A walk that ended is
     not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows."""
-    names = tuple(objects.COPY_PREFIXES)
+    names = tuple(plan.prefixes)
     key = store.migration_key(ws, True)
-    row = store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS))
+    row = store.checkpoint(copier.checkpoint_key(ws, plan.store_name, plan.step))
     state = copier.resumed(row, names)
-    families, cursor, pages, left = state.families, state.cursor, state.pages, _left_behind(row)
+    families, cursor, pages, left = state.families, state.cursor, state.pages, _left_behind(row, plan)
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
-                      left_behind=left)
+                      **_left_fields(plan, left))
     lock = LockState()
     for _page in range(max_pages):
         stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages,
-                             left_behind=left)  # the checkpoint's counts: a page that stops changes only its own copy
+                             **_left_fields(plan, left))  # the checkpoint's counts: a stopped page changes only its own
         try:
             after, left = _held_for_a_page(store, holder, partial(
-                _copy_objects_page, store, ws, holder, key, families, cursor, pages + 1, now, left), lock)
+                _copy_objects_page, store, plan, bucket, ws, holder, key, families, cursor, pages + 1, now, left), lock)
         except PageLockHeld as yielded:
             return stopped_at(reason=yielded.reason)
         except CheckpointMoved:
             return stopped_at(reason=CHECKPOINT_MOVED)
-        except objects.ObjectDiffers as stopped:
-            return stopped_at(reason=OBJECT_DIFFERS, family=stopped.family)
-        except objects.ObjectChanged as stopped:
-            return stopped_at(reason=OBJECT_CHANGED, family=stopped.family)
-        except objects.ObjectRefused as stopped:
-            return stopped_at(reason=OBJECT_REFUSED, family=stopped.family)
+        except (objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused) as stopped:
+            return stopped_at(**_object_stop(stopped))
         pages += 1
         if after is None:
             return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
-                          left_behind=left, **lock.shown())
+                          **_left_fields(plan, left), **lock.shown())
         cursor = after
     return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages,
-                  left_behind=left, **lock.shown())
+                  **_left_fields(plan, left), **lock.shown())
 
 
 #: The checkpoint's count of the objects each prefix left with the deployment's keys (migration_objects.py
@@ -2013,25 +2258,27 @@ def _copy_objects(store: Store, ws: str, holder: str, report: Callable[..., dict
 LEFT_BEHIND_FIELD: Final = 'left_behind'
 
 
-def _left_behind(row: Mapping[str, Any] | None) -> dict[str, int]:
+def _left_behind(row: Mapping[str, Any] | None, plan: ObjectPlan = RAW_PLAN) -> dict[str, int]:
     """The objects each prefix left behind so far, as the checkpoint ``row`` holds them (none: zero each)."""
     found = (row or {}).get(LEFT_BEHIND_FIELD) or {}
-    return {family: int(found.get(family, 0)) for family in objects.COPY_PREFIXES}
+    return {family: int(found.get(family, 0)) for family in plan.prefixes}
 
 
-def _copy_objects_page(store: Store, ws: str, holder: str, key: bytes, families: Mapping[str, copier.Counts],
-                       cursor: Mapping[str, Any] | None, page: int, now: Callable[[], datetime],
+def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: str, key: bytes,
+                       families: Mapping[str, copier.Counts], cursor: Mapping[str, Any] | None, page: int,
+                       now: Callable[[], datetime],
                        left: Mapping[str, int]) -> tuple[dict[str, Any] | None, dict[str, int]]:
-    """Under the lock: the checkpoint read again (CheckpointMoved when another run moved it), one listing page copied
-    object by object (up to ``PAGE_BYTES``; the S3 import originals left behind and counted), the hold renewed
+    """Under the lock: the checkpoint read again (CheckpointMoved when another run moved it), one listing page read,
+    the objects the plan rewrites checked against its rules first (a refusal before any write of the page), then
+    copied object by object (up to ``PAGE_BYTES``; the S3 import originals left behind and counted), the hold renewed
     before each write (PageLockHeld when it was lost), then its digest records and the checkpoint written; the next
     cursor (None at the walk's end) and the left-behind counts the checkpoint now holds."""
-    names = tuple(objects.COPY_PREFIXES)
-    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS)), names)
+    names = tuple(plan.prefixes)
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, plan.store_name, plan.step)), names)
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
         raise CheckpointMoved
-    family, after = objects.cursor_family(cursor)
-    listed, last = store.object_page(objects.COPY_PREFIXES[family], after)
+    family, after = objects.cursor_family(cursor, plan.prefixes)
+    listed, last = plan.page(store, bucket, plan.prefixes[family], after)
     counts = families[family]
 
     def renew() -> None:
@@ -2042,12 +2289,17 @@ def _copy_objects_page(store: Store, ws: str, holder: str, key: bytes, families:
         if not store.renew_lock(holder):
             raise PageLockHeld(MIGRATION_LOCK)
 
+    if plan.rewrite is not None:
+        for entry in listed:  # the rules first: an object they refuse stops the page before it writes anything
+            if not _left(plan, entry.key):
+                _checked_rules(store, plan, bucket, ws, family, entry)
     copied_bytes, kept = 0, dict(left)  # a page that stops leaves the checkpoint's counts as they were
     for index, entry in enumerate(listed):
-        if objects.left_behind(entry.key):
+        if _left(plan, entry.key):
             kept[family] += 1  # the S3 import originals stay with the deployment's keys (migration_objects.py)
             continue
-        done = store.copy_object(ws, family, entry, renew)
+        target = _placed(plan, ws, family, entry.key)
+        done = plan.copy(store, bucket, ws, family, entry, renew, target, _rewrite_for(plan, family, entry.key, ws))
         counts.read += 1
         if done.outcome == objects.COPIED:
             counts.copied += 1
@@ -2058,12 +2310,12 @@ def _copy_objects_page(store: Store, ws: str, holder: str, key: bytes, families:
         if copied_bytes >= objects.PAGE_BYTES and index + 1 < len(listed):
             last = entry.key  # the page ends here: an erasure that waits takes the lock before the rest
             break
-    following = objects.next_cursor(family, last)
+    following = objects.next_cursor(family, last, plan.prefixes)
     renew()  # held still, or the page's checkpoint is not written (an empty page's one check)
-    row = copier.checkpoint_row(ws, OBJECTS_STORE, OBJECTS, families, following, pages=page,
+    row = copier.checkpoint_row(ws, plan.store_name, plan.step, families, following, pages=page,
                                 release=m1.checkout_version(), at=now().isoformat())
-    store.put_checkpoint({**row, LEFT_BEHIND_FIELD: kept},
-                         copier.digest_records(ws, OBJECTS_STORE, OBJECTS, page, families))
+    store.put_checkpoint({**row, **_left_fields(plan, kept)},
+                         copier.digest_records(ws, plan.store_name, plan.step, page, families))
     for each in families.values():
         each.digests.clear()  # each page's digests are written once, in its own records
     return following, kept
@@ -2072,7 +2324,10 @@ def _copy_objects_page(store: Store, ws: str, holder: str, key: bytes, families:
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                     **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
-                    DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step}
+                    DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
+                    ENGINEERING_OBJECTS: engineering_objects_step}
+#: The steps that walk pages, given the operator's ``--max-pages``.
+PAGED_STEPS: Final = frozenset({*COPY_STEPS, OBJECTS, ENGINEERING_OBJECTS})
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -2249,6 +2504,13 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         read_source=lambda table, key: read_item(dynamodb.Table(deployment.family_tables[table]), key),
         copy_row_object=lambda ws, move, key, renew: row_objects.copy_row_object(aws.client('s3'), raw_bucket(), ws,
                                                                                  move, key, renew),
+        # E2: the engineering workspace bucket M1 finds (its blocker bucket, by its logical id; None when not deployed).
+        engineering_bucket=lambda: m1.blocker_bucket(deployment.resources, ENGINEERING_BUCKET),
+        bucket_page=lambda bucket, prefix, after: objects.listing_page(aws.client('s3'), bucket, prefix, after),
+        bucket_object=lambda bucket, family, listed: objects.read_listed(aws.client('s3'), bucket, family, listed),
+        bucket_copy=lambda bucket, ws, family, listed, renew, target, rewrite: objects.copy_object(
+            aws.client('s3'), bucket, ws, family, listed, renew, target=target, placed=objects.placed_by_caller,
+            rewrite=rewrite),
     )
 
 
@@ -2465,7 +2727,7 @@ def main(argv: list[str] | None = None) -> int:
         store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages,
                           prefix=options.prefix)
         step = STEP_RUNS[options.step]
-        paged = {'max_pages': options.max_pages} if options.step in (*COPY_STEPS, OBJECTS) else {}
+        paged = {'max_pages': options.max_pages} if options.step in PAGED_STEPS else {}
         report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged), **context}
     except m1.SetupError as error:
         report = {**m1.error_report(context, str(error)), 'step': options.step}

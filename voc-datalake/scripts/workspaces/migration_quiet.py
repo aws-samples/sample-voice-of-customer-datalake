@@ -11,10 +11,12 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
+
+from botocore.exceptions import ClientError
 
 from shared.import_runs import IMPORT_COMPLETED
 from shared.import_runs import LIST_PK as IMPORT_RUN_PK  # the deployment's import-history summaries
@@ -447,7 +449,8 @@ MOVES, TTL, KEPT, BLOCKER, UNPLACED, WORKSPACES = 'moves', 'ttl', 'kept', 'block
 #: The raw data bucket's top-level prefixes (lib/stacks/core-buckets.ts ``RAW_LAYER_PREFIX``, the Silver history and
 #: ``RAW_BUCKET_WORKSPACE_PREFIXES``), each with its kind for the migration: ``projects/`` moves only its product
 #: documents (``projects/{id}/product_docs/``), so anything else under it is unplaced; ``scratch/`` is the workflows'
-#: claim-checks, which expire; ``engineering/`` is the engineering agents' (3g3-c, a blocker); ``company-context/`` is
+#: claim-checks, which expire; ``engineering/`` is the engineering agents' (3g3-c, a blocker), but for its checkout
+#: cache (``engineering_split``); ``company-context/`` is
 #: not in the design's table (unplaced until it is); ``ws/`` holds the workspaces' own.
 RAW_PREFIXES: Final[Mapping[str, str]] = {
     'raw/': MOVES, 'silver/': MOVES, 'avatars/': MOVES, 'library/': MOVES, 'memory-imports/': MOVES,
@@ -547,6 +550,80 @@ def projects_split(key: str) -> str:
     return 'projects/' if len(parts) > 3 and parts[2] == 'product_docs' else 'projects/:other'
 
 
+#: The engineering agents' checkout cache in the raw bucket (lib/stacks/core-buckets.ts ``ENGINEERING_CACHE_PREFIX``):
+#: a rebuildable copy of a repository's code at a commit (engineering/connectors/cache_layout.py), keyed by connection,
+#: never by scope in its S3 key, that expires 30 days after it was written (its noncurrent versions a day later). Not
+#: copied: left where it is, to its expiry, as ``scratch/`` is; the runs after the cut-over keep using it. It holds
+#: committers' names and addresses, which expire with it. The expiry is the bucket's rule only with the engineering
+#: agents on (core-buckets.ts ``engineeringExpiryRules``): a deployment that turned them off keeps its cache with no
+#: expiry. So the cache is counted apart but stays the engineering agents' blocker (``bucket_counts``), and M1 makes
+#: it ``ttl`` only once the bucket's lifecycle is read to expire it (``cache_expires``, ``cache_left_to_expiry``).
+#: Either way it never awaits an M2 step (``awaiting_step`` is for ``moves`` only): refused as the blocker until
+#: then, left to its expiry after.
+ENGINEERING_CACHE_PREFIX: Final = 'engineering/cache/'
+#: The longest expiries M1 takes for the cache's: of its current versions and, the raw bucket being versioned, of its
+#: noncurrent ones (core-buckets.ts ``ENGINEERING_CACHE_EXPIRATION_DAYS``, ``ENGINEERING_NONCURRENT_DAYS``).
+ENGINEERING_CACHE_EXPIRATION_DAYS: Final = 30
+ENGINEERING_NONCURRENT_DAYS: Final = 1
+
+
+def engineering_split(key: str) -> str:
+    """The checkout cache apart from the rest of ``engineering/``, under its own name (the kind is still the prefix's,
+    the blocker, until M1 reads the bucket's lifecycle)."""
+    return ENGINEERING_CACHE_PREFIX if key.startswith(ENGINEERING_CACHE_PREFIX) else 'engineering/'
+
+
+#: S3's answer for a bucket with no lifecycle rule at all.
+NO_LIFECYCLE: Final = 'NoSuchLifecycleConfiguration'
+
+
+def _rule_prefix(rule: Mapping[str, Any]) -> str | None:
+    """A rule's prefix as S3 answers it: at the rule's top (the older form) or in its filter. A rule that filters by
+    tags or size too (``Filter.And``) has none here: it expires only some objects, so it never counts."""
+    top = rule.get('Prefix')
+    return top if top is not None else (rule.get('Filter') or {}).get('Prefix')
+
+
+def _within(value: object, most: int) -> bool:
+    return isinstance(value, int) and 0 < value <= most
+
+
+def _expires_every_version(rule: Mapping[str, Any]) -> bool:
+    """Whether a rule expires every version: its current ones within ``ENGINEERING_CACHE_EXPIRATION_DAYS`` (an
+    ``Expiration`` with ``Days``: ``ExpiredObjectDeleteMarker`` alone expires nothing, a ``Date`` is not the stack's
+    form) and its noncurrent ones within ``ENGINEERING_NONCURRENT_DAYS``, every one of them (without it, or with
+    ``NewerNoncurrentVersions``, which keeps that many for good, an expired version stays in the versioned bucket,
+    the committers' names with it)."""
+    noncurrent = rule.get('NoncurrentVersionExpiration') or {}
+    return (_within((rule.get('Expiration') or {}).get('Days'), ENGINEERING_CACHE_EXPIRATION_DAYS)
+            and _within(noncurrent.get('NoncurrentDays'), ENGINEERING_NONCURRENT_DAYS)
+            and 'NewerNoncurrentVersions' not in noncurrent)
+
+
+def cache_expires(s3: Any, bucket: str) -> bool:
+    """Whether the raw bucket's lifecycle expires ``engineering/cache/``: an enabled rule on exactly that prefix that
+    expires its current and noncurrent versions within the stack's days. A rule over the whole bucket would too, but
+    none is the stack's, so it is not taken (the cache stays the blocker: the safe side)."""
+    try:
+        rules = s3.get_bucket_lifecycle_configuration(Bucket=bucket).get('Rules') or []
+    except ClientError as error:
+        if error.response.get('Error', {}).get('Code') == NO_LIFECYCLE:
+            return False
+        raise
+    return any(rule.get('Status') == 'Enabled' and _rule_prefix(rule) == ENGINEERING_CACHE_PREFIX
+               and _expires_every_version(rule) for rule in rules)
+
+
+def cache_left_to_expiry(counts: Mapping[str, PrefixCount]) -> dict[str, PrefixCount]:
+    """A copy of ``counts`` with the cache counted as left to its expiry (``ttl``): its bucket expires it."""
+    return {name: replace(entry, kind=TTL) if name == ENGINEERING_CACHE_PREFIX else entry
+            for name, entry in counts.items()}
+
+
+#: The raw bucket's prefixes counted per part (``bucket_counts``).
+SPLITS: Final[Mapping[str, Callable[[str], str]]] = {'projects/': projects_split, 'engineering/': engineering_split}
+
+
 #: The buckets that hold only a blocker family's objects, when their feature is on (lib/stacks/email-intake.ts,
 #: core-buckets.ts): the inbound mail of email intake and the engineering agents' workspace. Any object refuses.
 BLOCKER_BUCKETS: Final[Mapping[str, str]] = {'inbound email': 'InboundEmailBucket',
@@ -578,7 +655,7 @@ def bucket_counts(s3: Any, bucket: str, kinds: Mapping[str, str], other: str, ma
         if kind == WORKSPACES:
             continue
         name = top if top in kinds else (HIDDEN_PREFIX if other == UNPLACED else IMPORT_SOURCE)
-        split = projects_split if top == 'projects/' and top in kinds else None  # the raw bucket's projects/ only
+        split = SPLITS.get(top) if top in kinds else None  # the raw bucket's projects/ and engineering/ only
         found = count_versions(s3, bucket, top, kind, max_pages, split)
         for key, entry in found.items():
             _add(counts, name if key == top else key, entry)
