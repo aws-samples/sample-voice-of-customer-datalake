@@ -32,8 +32,8 @@ def assert_loading_puts_root_first(load: Callable[[], object], original_path: li
     """`plugins/conftest.py` already has ``root`` at `sys.path[0]`, which would hide an insert at any
     index; start from a path whose front is a sentinel, ``load()``, and require ``root`` then the sentinel.
     The caller restores `sys.path` (``original_path`` is its snapshot)."""
-    sentinel = '/not-the-plugins-root'
-    sys.path[:] = [sentinel, *(entry for entry in original_path if entry != root)]
+    marker = '/not-the-plugins-root'
+    sys.path[:] = [marker, *(entry for entry in original_path if entry != root)]
     load()
-    if sys.path[:2] != [root, sentinel]:
-        raise AssertionError(f'sys.path starts {sys.path[:2]!r}, expected {[root, sentinel]!r}')
+    if sys.path[:2] != [root, marker]:
+        raise AssertionError(f'sys.path starts {sys.path[:2]!r}, expected {[root, marker]!r}')

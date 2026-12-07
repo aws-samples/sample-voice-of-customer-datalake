@@ -1,6 +1,6 @@
 {
   "name": "voice-of-customer-datalake",
-  "version": "7.392.0",
+  "version": "7.406.0",
   "description": "Voice of the Customer Data Lake - Unified customer feedback intelligence platform",
   "private": true,
   "scripts": {
@@ -78,7 +78,7 @@
     "node": ">=24.15.0 <25"
   },
   "devDependencies": {
-    "jscpd": "5.4.2",
+    "jscpd": "5.4.3",
     "pyright": "1.1.414"
   }
 }

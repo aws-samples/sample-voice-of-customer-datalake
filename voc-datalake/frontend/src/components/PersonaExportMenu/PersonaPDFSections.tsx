@@ -150,7 +150,7 @@ function TriggerOutcome({ scenario }: Readonly<{ scenario: NonNullable<ProjectPe
     <div data-pdf-section style={{
       display: 'flex',
       gap: '16px',
-      pageBreakInside: 'avoid',
+      breakInside: 'avoid',
     }}>
       {parts.trigger === null ? null : <ScenarioDetail label="Trigger" text={parts.trigger} />}
       {parts.outcome === null ? null : <ScenarioDetail label="Desired Outcome" text={parts.outcome} />}
@@ -182,7 +182,7 @@ export function ScenarioSection({ persona }: PersonaPDFContentProps) {
   return (
     <div data-pdf-section style={{
       marginBottom: '24px',
-      pageBreakInside: 'avoid',
+      breakInside: 'avoid',
     }}>
       <PdfSectionHeading color={PDF_TONES.ok.color}><PdfIcon icon={BookOpen} />Scenario</PdfSectionHeading>
       <ScenarioBody scenario={persona.scenario} />

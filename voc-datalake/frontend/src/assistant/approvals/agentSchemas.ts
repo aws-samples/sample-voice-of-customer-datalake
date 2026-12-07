@@ -46,7 +46,7 @@ const approvalWorkflowDefinitionSchema = buildWorkflowDefinitionSchema(
  */
 const newWorkflowDefinitionSchema = approvalWorkflowDefinitionSchema.refine(
   (definition) => definition.schema !== WORKFLOW_SCHEMA_V2 || isEngineeringAvailable(),
-  { message: 'engineering flows are created only where the engineering module is deployed', path: ['schema'] },
+  { error: 'engineering flows are created only where the engineering module is deployed', path: ['schema'] },
 )
 
 const agentFields = buildAgentFieldsShape(STREAM_AGENT_LIMITS, idSchema)

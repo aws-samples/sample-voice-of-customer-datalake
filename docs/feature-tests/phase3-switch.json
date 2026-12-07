@@ -28916,6 +28916,29 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.406.00",
+      "aliases": [
+        "7.406.0"
+      ],
+      "title": "Merge of main's 7.02.00 to 7.07.00 (50 commits, up to 1e53ba99a, #588): main's runtime, dependency and CI work comes in; main's own ports of features this branch already has, with workspaces, do not.",
+      "source": {
+        "changelog": "7.406.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change behaves as before: dependency updates (npm, Actions; lockfiles regenerated, npm audit fixes), Zod 4 error option for the deprecated message on the same refinements and texts, CSS breakInside, prototype-walkthrough.ts's step fields as their own record (the same JSON schema), Python annotation and test-variable renames, docs, the CodeQL acceptance and the version. Its checks: tsc (CDK app, frontend app and specs, stream), eslint, the vitest suites (CDK app, frontend, stream), pytest and the audits in validate.sh, and scripts/dependency-overrides.test.mjs for the two new overrides.",
+        "proposed_by": "voc-mp-e/main-merge",
+        "reviewed_by": "voc-eval/mp-e-merge-r1",
+        "reviewed_at": "0bbf9c489857c76a391c256072ac561b4c1b5de6"
+      }
     }
   ]
 }

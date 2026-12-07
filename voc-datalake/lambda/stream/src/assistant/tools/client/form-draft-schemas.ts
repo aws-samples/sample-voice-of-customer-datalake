@@ -118,7 +118,7 @@ const draftForm = z.strictObject({
   }).optional(),
   questions: z.array(question).min(1).max(FORM_DRAFT_LIMITS.maxQuestions),
   hidden_fields: z.array(z.strictObject({
-    id: z.string().regex(HIDDEN_ID).refine((id) => !RESERVED_HIDDEN_IDS.includes(id), { message: 'is a reserved name; choose another' }),
+    id: z.string().regex(HIDDEN_ID).refine((id) => !RESERVED_HIDDEN_IDS.includes(id), { error: 'is a reserved name; choose another' }),
     label: z.string().max(64).optional(),
   })).max(FORM_DRAFT_LIMITS.maxHiddenFields).optional(),
   endings: z.array(ending).min(1).max(FORM_DRAFT_LIMITS.maxEndings),

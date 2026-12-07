@@ -127,9 +127,9 @@ export function buildWorkflowDefinitionSchema(
     inputs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
   }).refine((definition) => jsonLength(definition) <= limits.maxDefinitionJsonChars, 'the definition is too large')
     .refine((definition) => definition.budget === undefined || definition.schema === WORKFLOW_SCHEMA_V2,
-      { message: 'only an engineering flow has a budget', path: ['budget'] })
+      { error: 'only an engineering flow has a budget', path: ['budget'] })
     .refine((definition) => definition.inputs === undefined || definition.schema === WORKFLOW_SCHEMA_V2,
-      { message: 'only an engineering flow declares inputs', path: ['inputs'] })
+      { error: 'only an engineering flow declares inputs', path: ['inputs'] })
 }
 
 /** The editor's mirror of the server's definition shape. */

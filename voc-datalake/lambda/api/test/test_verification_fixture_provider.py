@@ -342,9 +342,9 @@ class TestLambdaHandler:
         self, operation, target, lambda_context,
     ):
         request = _request(operation)
-        sentinel = {'schema': RESULT_SCHEMA, 'operation': operation, 'success': True}
+        marker = {'schema': RESULT_SCHEMA, 'operation': operation, 'success': True}
         with patch(
             'verification_fixture_provider.parse_provider_request', return_value=request,
-        ), patch(f'verification_fixture_provider.{target}', return_value=sentinel) as dispatched:
-            assert lambda_handler(request, lambda_context) is sentinel
+        ), patch(f'verification_fixture_provider.{target}', return_value=marker) as dispatched:
+            assert lambda_handler(request, lambda_context) is marker
         dispatched.assert_called_once_with(request)

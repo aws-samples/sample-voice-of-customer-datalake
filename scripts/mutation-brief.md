@@ -1,6 +1,6 @@
 # Mutation hardening — agent brief (one Python module or slice per agent; TypeScript jobs: see the last section)
 
-Repo: VoC Data Lake. `voc-datalake/lambda` and `voc-datalake/plugins` are Python 3.12 Lambdas; the
+Repo: VoC Data Lake. `voc-datalake/lambda` and `voc-datalake/plugins` are Python 3.15 Lambdas; the
 tests are pytest. Steering in `.kiro/steering/*.md` applies. You get ONE module (or one line slice of a
 big module), its existing test files, and the name of the new test file you create. Goal: every mutant
 mutmut can make in your lines is killed by a test that asserts the exact behaviour, the test suite

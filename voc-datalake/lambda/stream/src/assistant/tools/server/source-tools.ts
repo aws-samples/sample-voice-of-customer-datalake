@@ -85,7 +85,7 @@ const MAX_SOURCE_RUNS = 10;
 const sourceRunsInput = z.object({
   source: z.enum(RUN_SOURCE_IDS).optional(),
   limit: z.number().int().min(1).max(MAX_SOURCE_RUNS).optional(),
-}).strict().refine((args) => args.limit === undefined || args.source !== undefined, { message: 'limit needs a source' });
+}).strict().refine((args) => args.limit === undefined || args.source !== undefined, { error: 'limit needs a source' });
 
 /**
  * A run still `running` an hour after it started: it may have stopped without saying, or still be going (app and web

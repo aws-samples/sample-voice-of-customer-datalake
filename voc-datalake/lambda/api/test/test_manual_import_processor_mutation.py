@@ -129,10 +129,10 @@ class TestColdStart:
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
         lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(p.__file__)))
-        sentinel = os.path.join(os.sep, 'elsewhere-with-its-own-shared')
-        sys.path[:] = [sentinel] + [entry for entry in sys.path if entry != lambda_root]
+        marker = os.path.join(os.sep, 'elsewhere-with-its-own-shared')
+        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
         reload_with_env(AGGREGATES_TABLE='t-1')
-        assert sys.path[:2] == [lambda_root, sentinel]
+        assert sys.path[:2] == [lambda_root, marker]
 
     def test_the_module_talks_to_bedrock_runtime_and_dynamodb(self):
         assert p.bedrock.meta.service_model.service_name == 'bedrock-runtime'

@@ -7,7 +7,9 @@
  *   11.0.9 (alert #226, closed by 7.104.00's upgrade; it was 10.2.6 through 2.277.0);
  * - every glob that resolves to minimatch 11 is glob 14 or newer (glob 10 on minimatch 11 silently
  *   matches nothing);
- * - quick-temp is still the release whose `rimraf.sync` call the rimraf 6 override was checked against.
+ * - quick-temp is still the release whose `rimraf.sync` call the rimraf 6 override was checked against;
+ * - broccoli-plugin gets rimraf 6 too (rimraf 3 pulls glob 7, GHSA-c6wh-w8c3-cv3g), and i18next-parser
+ *   resolves the app's i18next 26 instead of its own 24 (GHSA-6jcc-5g8w-32mx; CHANGELOG 7.05.03).
  *
  * A failure here means an install changed what the overrides cover: re-audit before relaxing the test.
  */
@@ -29,6 +31,8 @@ const LOCKFILES = [
 ];
 /** quick-temp releases whose rimraf use (`rimraf.sync(path)`) works on rimraf 6. */
 const AUDITED_QUICK_TEMP = new Set(['0.1.9']);
+/** broccoli-plugin releases whose rimraf use (`rimraf.sync(path)` in dist/read_compat.js) works on rimraf 6. */
+const AUDITED_BROCCOLI_PLUGIN = new Set(['4.0.7']);
 
 /** @param {string} file @returns {Record<string, {version?: string, inBundle?: boolean}>} */
 function packagesOf(file) {
@@ -102,14 +106,39 @@ for (const file of LOCKFILES) {
   });
 }
 
-test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6', () => {
+/**
+ * Every install of `name` in the frontend lockfile is an audited release and resolves rimraf 6
+ * (its `rimraf.sync(path)` call was checked against rimraf 6).
+ * @param {string} name @param {Set<string>} audited
+ */
+function assertAuditedOnRimraf6(name, audited) {
   const packages = packagesOf('voc-datalake/frontend/package-lock.json');
-  const quickTemp = installsOf(packages, 'quick-temp');
-  for (const [path, entry] of quickTemp) {
-    assert.ok(AUDITED_QUICK_TEMP.has(entry.version), `${path}@${entry.version} is not an audited quick-temp release`);
+  const installs = installsOf(packages, name);
+  assert.ok(installs.length > 0, `${name} is no longer installed: re-audit and drop its override`);
+  for (const [path, entry] of installs) {
+    assert.ok(audited.has(entry.version), `${path}@${entry.version} is not an audited ${name} release`);
     const rimraf = resolveFrom(packages, path, 'rimraf');
     assert.ok(rimraf, `${path} resolves no rimraf`);
     assert.equal(parseVersion(packages[rimraf].version)[0], 6, `${path} resolves ${rimraf}@${packages[rimraf].version}`);
+  }
+}
+
+test('voc-datalake/frontend: quick-temp is the audited release and gets rimraf 6', () => {
+  assertAuditedOnRimraf6('quick-temp', AUDITED_QUICK_TEMP);
+});
+
+test('voc-datalake/frontend: broccoli-plugin is the audited release and gets rimraf 6', () => {
+  assertAuditedOnRimraf6('broccoli-plugin', AUDITED_BROCCOLI_PLUGIN);
+});
+
+test('voc-datalake/frontend: i18next-parser resolves the app i18next, outside GHSA-6jcc-5g8w-32mx', () => {
+  const packages = packagesOf('voc-datalake/frontend/package-lock.json');
+  const parsers = installsOf(packages, 'i18next-parser');
+  assert.ok(parsers.length > 0, 'i18next-parser is no longer installed: re-audit and drop its override');
+  for (const [path] of parsers) {
+    const i18next = resolveFrom(packages, path, 'i18next');
+    assert.equal(i18next, 'node_modules/i18next', `${path} resolves its own ${i18next}`);
+    assert.ok(compareVersions(packages[i18next].version, '26.3.4') >= 0, `${i18next}@${packages[i18next].version}`);
   }
 });
 

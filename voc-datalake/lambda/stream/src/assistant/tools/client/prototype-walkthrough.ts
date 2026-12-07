@@ -27,25 +27,29 @@ const stepSchema = z.object({
     bbox: z.object({ x: share, y: share, w: share, h: share }).strict(),
   }).strict().optional(),
 }).strict().refine((step) => step.selector !== undefined || step.anchor !== undefined, {
-  message: 'Each step needs a selector or an anchor.',
+  error: 'Each step needs a selector or an anchor.',
 });
+
+// Typed inline, the key `anchor` resolved to the deprecated String.prototype.anchor, which typescript-eslint 8.74's
+// no-deprecated reports; its own JsonSchemaProperties record fixes it.
+const STEP_FIELDS: JsonSchemaProperties = {
+  title: { type: 'string', maxLength: WALKTHROUGH_LIMITS.titleChars },
+  body: { type: 'string', maxLength: WALKTHROUGH_LIMITS.bodyChars, description: 'Plain text.' },
+  selector: { type: 'string', maxLength: WALKTHROUGH_LIMITS.selectorChars },
+  anchor: {
+    type: 'object',
+    description: 'When no selector fits: route = the hash of the prototype’s location without "#" ("" for any '
+      + 'screen; leave it "" unless you know it), and a box as shares (0 to 1) of the viewport.',
+    properties: {
+      route: { type: 'string', maxLength: WALKTHROUGH_LIMITS.routeChars },
+      bbox: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' } } },
+    },
+  },
+};
 
 const STEP_PROPERTIES: JsonSchemaProperties[string] = {
   type: 'object',
-  properties: {
-    title: { type: 'string', maxLength: WALKTHROUGH_LIMITS.titleChars },
-    body: { type: 'string', maxLength: WALKTHROUGH_LIMITS.bodyChars, description: 'Plain text.' },
-    selector: { type: 'string', maxLength: WALKTHROUGH_LIMITS.selectorChars },
-    anchor: {
-      type: 'object',
-      description: 'When no selector fits: route = the hash of the prototype’s location without "#" ("" for any '
-        + 'screen; leave it "" unless you know it), and a box as shares (0 to 1) of the viewport.',
-      properties: {
-        route: { type: 'string', maxLength: WALKTHROUGH_LIMITS.routeChars },
-        bbox: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' } } },
-      },
-    },
-  },
+  properties: STEP_FIELDS,
   required: ['title', 'body'],
 };
 

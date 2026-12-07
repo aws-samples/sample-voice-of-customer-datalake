@@ -82,7 +82,7 @@ export const createUserArgs = z.strictObject({
 export const createUsersArgs = z.strictObject({
   users: z.array(createUserArgs).min(1).max(SPA_USER_LIMITS.maxUsersPerCard).refine(
     (users) => new Set(users.map((user) => user.email.toLowerCase())).size === users.length,
-    { message: 'each email may appear only once' },
+    { error: 'each email may appear only once' },
   ),
 })
 
@@ -93,7 +93,7 @@ export const updateUserArgs = z.strictObject({
     family_name: nameArg.optional(),
     role: roleArg.optional(),
     enabled: z.boolean().optional(),
-  }).refine((u) => Object.keys(u).length > 0, { message: 'updates must change at least one field' }),
+  }).refine((u) => Object.keys(u).length > 0, { error: 'updates must change at least one field' }),
 })
 
 export const setUserAccessArgs = z.strictObject({

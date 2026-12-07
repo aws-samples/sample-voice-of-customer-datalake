@@ -145,7 +145,7 @@ class DeferredXRayProvider(BaseProvider):
     # -- BaseProvider -------------------------------------------------------
 
     @contextmanager
-    def in_subsegment(self, name: str | None = None, **kwargs: Any) -> Generator[Any, None, None]:
+    def in_subsegment(self, name: str | None = None, **kwargs: Any) -> Generator[Any]:
         if not self._active():
             yield _NOOP_SUBSEGMENT
             return
@@ -153,7 +153,7 @@ class DeferredXRayProvider(BaseProvider):
             yield subsegment
 
     @asynccontextmanager
-    async def in_subsegment_async(self, name: str | None = None, **kwargs: Any) -> AsyncGenerator[Any, None]:
+    async def in_subsegment_async(self, name: str | None = None, **kwargs: Any) -> AsyncGenerator[Any]:
         if not self._active():
             yield _NOOP_SUBSEGMENT
             return

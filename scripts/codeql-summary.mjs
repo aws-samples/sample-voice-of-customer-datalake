@@ -93,6 +93,12 @@ const ACCEPTED = [
     prefix: 'scripts/feature_gate/registry.py',
     reason: 'the roadmap gate writes tracked repository files (the registry slices, verdicts, decision records): 0o644 under the umask, as every other source file in a checkout; nothing secret is in them',
   },
+  ...['voc-datalake/lambda/agents/principal.py', 'voc-datalake/lambda/api/mcp_global_handler.py',
+    'voc-datalake/lambda/shared/test/test_mcp_delegate_mutation.py'].map((prefix) => ({
+    rule: 'py/import-of-mutable-attribute',
+    prefix,
+    reason: 'the one rebinding of shared.mcp_delegate.call_domain is the migration dry run\'s S12a-2 check (voc-datalake/scripts/workspaces/migrate_default.py _agent_call_missing, 7.392.00), which rebinds principal.call_domain with it and restores both in its finally; no Lambda rebinds it, so the imported value is the module\'s',
+  })),
   {
     rule: 'py/file-not-closed',
     prefix: 'scripts/feature_gate/test/test_lock.py',

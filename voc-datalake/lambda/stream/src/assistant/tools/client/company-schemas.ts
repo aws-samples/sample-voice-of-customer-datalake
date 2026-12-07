@@ -68,7 +68,7 @@ export function buildCompanyArgSchemas(idSchema: z.ZodString) {
     horizon: z.enum(OBJECTIVE_HORIZONS),
     due: isoDateSchema.optional(),
   }).strict().refine((objective) => objective.horizon !== 'date' || objective.due !== undefined, {
-    message: 'an objective with horizon "date" needs due', path: ['due'],
+    error: 'an objective with horizon "date" needs due', path: ['due'],
   });
 
   const personalObjectiveSchema = z.object({

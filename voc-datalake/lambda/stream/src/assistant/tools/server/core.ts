@@ -33,7 +33,7 @@ const metricsInput = z.object({
   key: z.string().trim().regex(DIMENSION_KEY_PATTERN).optional(),
   ...itemFilterShape,
 }).strict().refine((args) => args.metric !== 'dimensions' || args.key !== undefined, {
-  message: 'the dimensions metric needs `key` (a dimension key from list_dimensions)',
+  error: 'the dimensions metric needs `key` (a dimension key from list_dimensions)',
   path: ['key'],
 });
 

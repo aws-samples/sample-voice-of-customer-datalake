@@ -99,12 +99,12 @@ export const createScraperShape = z.strictObject({
 })
 
 export const createScraperArgs = createScraperShape
-  .refine((a) => (a.base_url ?? '') !== '' || (a.urls ?? []).length > 0, { message: 'give base_url or at least one url' })
-  .refine((a) => scraperRecordProblem(createdScraperRecord(a)) === null, { message: 'the scraper config is incomplete or too large' })
+  .refine((a) => (a.base_url ?? '') !== '' || (a.urls ?? []).length > 0, { error: 'give base_url or at least one url' })
+  .refine((a) => scraperRecordProblem(createdScraperRecord(a)) === null, { error: 'the scraper config is incomplete or too large' })
 
 export const updateScraperArgs = z.strictObject({
   scraper_id: scraperIdArg,
-  updates: z.strictObject(editableFields).refine((u) => Object.keys(u).length > 0, { message: 'updates must change at least one field' }),
+  updates: z.strictObject(editableFields).refine((u) => Object.keys(u).length > 0, { error: 'updates must change at least one field' }),
 })
 
 export type CreateScraperArgs = z.infer<typeof createScraperShape>

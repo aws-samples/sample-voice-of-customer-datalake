@@ -179,10 +179,10 @@ class TestColdStart:
 
     def test_the_lambda_root_is_put_ahead_of_whatever_was_first_on_sys_path(self, reload_with_env):
         lambda_root = os.path.dirname(os.path.dirname(os.path.abspath(h.__file__)))
-        sentinel = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
-        sys.path[:] = [sentinel] + [entry for entry in sys.path if entry != lambda_root]
+        marker = os.path.join(os.sep, 'somewhere-else-with-its-own-shared')
+        sys.path[:] = [marker] + [entry for entry in sys.path if entry != lambda_root]
         reload_with_env(AGGREGATES_TABLE='t-1')
-        assert sys.path[:2] == [lambda_root, sentinel]
+        assert sys.path[:2] == [lambda_root, marker]
         assert os.path.isdir(os.path.join(lambda_root, 'shared'))
 
     def test_the_bounds_and_tables_are_the_documented_literals(self):
@@ -737,7 +737,7 @@ ONE_OF_TWO_FAILED = {'Successful': [{'Id': '1'}], 'Failed': [{'Id': '0', 'Messag
 
 
 @contextmanager
-def _upload_clients() -> Generator[tuple[MagicMock, MagicMock], None, None]:
+def _upload_clients() -> Generator[tuple[MagicMock, MagicMock]]:
     """The upload routes wired to a queue and a bucket: the patched `s3` and batch-answering `sqs`."""
     with patch.object(h, 'PROCESSING_QUEUE_URL', QUEUE_URL), patch.object(h, 'RAW_DATA_BUCKET', BUCKET), \
             patch.object(h, 's3') as s3, patch.object(h, 'sqs', _batch_sqs()) as sqs:

@@ -25,7 +25,7 @@ const draftSchema = z.object({
   instruction: z.string().trim().min(1).max(MAX_DRAFT_INSTRUCTION_CHARS).optional(),
   pin_ids: z.array(idSchema).min(1).max(MAX_DRAFT_PINS).optional(),
 }).strict().refine((args) => (args.instruction === undefined) !== (args.pin_ids === undefined), {
-  message: 'Give either instruction or pin_ids.',
+  error: 'Give either instruction or pin_ids.',
 });
 
 export function createPrototypeDraftClientTools(): ClientToolDefinition[] {

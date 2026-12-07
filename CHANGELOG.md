@@ -18,6 +18,107 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.406.00] - 2026-12-06
+
+Merge of main's 7.02.00 to 7.07.00 (50 commits, up to 1e53ba99a, #588): main's runtime, dependency and CI work comes
+in; main's own ports of features this branch already has, with workspaces, do not. Section "From main" below
+summarises main's releases; they are not repeated as releases of their own.
+
+### From main
+
+- **Taken: 7.05.03, 7.07.00 and the Dependabot updates after them, but their Python pins** (#576 and #580-#582,
+  #585, #586; 7.05.01 was Python pins only, held back below with #577-#579):
+  - Python: the `boto3` / `boto3-stubs` floors 1.44.9 (`requirements-dev.txt`). Main's other Python pins wait for a
+    slice of their own (below, "Held back").
+  - npm, with main's in-range lockfile refresh: each lockfile is main's, regenerated with Node 24's npm (the engines'
+    Node) for this branch's `package.json`, so main's resolved versions stay wherever they meet this branch's ranges,
+    and this branch's own dependencies (tiptap, `@aws-sdk/client-ssm`, `@types/ws`, `@types/node` 24) keep the
+    versions it had; no lockfile takes a version that neither side had, and none newer than the 7-day cooldown but
+    main's own four (lucide-react 1.84.0, recharts 3.11.3, glob 14.0.7, minimatch 11.0.10). The stream Lambda keeps
+    its exact Vite 8.3.5 (so its rolldown 1.2.16) and its ESLint floor 10.15:
+    ESLint 10.16, typescript-eslint 8.74, Vitest 5.1.2, knip 6.49, Vite 8.4 (`^8.3.8`), TanStack Query 5.108, React Router
+    7.18.6, Recharts 3.11.3, Zustand 5.1, Tailwind CSS 4.3.5, lucide-react 1.84, i18next 26.7.2, `@ag-ui/core` 1.0.5,
+    jscpd 5.4.3, `ws` 8.23.1 in `tools/kiro-acp-bridge`; the assistant stream's AWS SDK clients 3.1175 floors and
+    `@aws-sdk/client-lambda` exactly 3.1179.0; `actions/dependency-review-action` 5.0.1.
+  - Security (npm audit): `cross-spawn` 7.1.1 (critical, Windows only, dev tooling), `minimatch` 11.0.10,
+    `fast-xml-parser` 5.12.1 and `glob` 14.0.7 in the frontend; `i18next-parser` on the app's `i18next` 26 and
+    `broccoli-plugin` on `rimraf` 6 (two `overrides` in `voc-datalake/frontend/package.json`, pinned by
+    `scripts/dependency-overrides.test.mjs`, whose override tests now fail when the audited package is gone).
+  - Zod 4's `error` option instead of the deprecated `message` (typescript-eslint 8.74 reports it), on main's sites
+    and on this branch's own (`agentSchemas.ts`, `workflowsApi.ts`, the stream's `source-tools.ts`,
+    `prototype-walkthrough.ts`, `prototype-draft.ts`); CSS `breakInside` for `pageBreakInside` (the test
+    `IntersectionObserver` stub's two-argument constructor this branch already had).
+  - 7.07.00's Python 3.15 work, where this branch did not already have it: the steering's CDK example on
+    `PYTHON_3_15`, the scripts' and tests' runtime names, the `sentinel` builtin no longer shadowed in tests, and one
+    more JWT segment case (`'YW i'`). This branch had the
+    rest (the runtimes, `.python-version`, the build image, the layer audit's 3.15 facts, the JWT alphabet check, the
+    catalogue's union names, `aws-cdk-lib` 2.278.0).
+- **Not taken: main's ports of this branch's features, 7.02.00 to 7.05.00** (the Documents Library, ported from
+  this branch's 7.62.00 without workspaces; Feedback Forms v2; their CI and review rounds). This branch's versions are
+  the newer, workspace-aware ones and stay as they are. Three of their review fixes apply to this branch's code too
+  and wait for a small Library slice of their own, so this merge changes no behaviour: `#` in the composer is full
+  when only the project's documents are left and the Library is off (main's `atLimit(..., withLibrary)`, 7.05.00
+  C4); the retry refusal says which items can be read again ("Only a failed item, or one whose reading stopped, can
+  be read again.", C8/C9; its test file holds an accepted roadmap verdict); the dev mock's page error says "from 1"
+  (C6). Main's test that an MCP token never deletes a library item, even its minter's own or as an admin's (7.05.00
+  T5), goes with them: `_may_delete`'s delegated guard has no such test here, the port onto this branch's fixtures
+  (deployment-wide and inside a workspace) fails with the guard removed, and it lands in the same test file.
+- **Not taken, open for the owner: main's invitation email (7.02.00, 7.03.00)**: the Cognito invitation naming the
+  inviter, the brand's workspace and what VoC Analytics is (`lambda/auth/user_messages.py`), and the company logo
+  through a signed-only CloudFront path (`logo_signing.py`, `/company-context/design/logo_*`). This branch has no
+  such email (its pool still sends the inline invitation; 7.92.00's member notice is another email), so this is a
+  product change, not a port, and its brand and logo would have to be the workspace's here. Left for its own item.
+- **Kept from this branch on purpose (the owner's decision):** ruff's `py312` and pyright's `3.12` targets (main
+  moved both to 3.15; this branch keeps 3.12 as the local tooling floor and judges the images' code as 3.11). So in
+  the 60 files where main's only change was ruff `py315`'s autofix, this branch's code stays as it is: the unquoted
+  annotations and the `annotationlib` `FORWARDREF` reads they need are not taken. The one-argument `Generator[T]` /
+  `AsyncGenerator[T]` form is taken where it came with main's other changes to a file (`shared/tracing.py`,
+  `test_tracing_mutation.py`, `test_manual_import_handler_mutation.py`): valid on 3.12 too. **Follow-up slice:** move
+  ruff to `py315` and pyright to `3.15`, as main, with `ruff check --fix` across this branch's code.
+- **Held back, a follow-up slice (main's Python pins):** `aws-lambda-powertools` 3.41.0 (#577; it stays 3.39.0),
+  `pydantic` 2.14.4 (#578; stays 2.14.2), `ruff` 0.17.6 (stays 0.17.3) and `mutmut` 3.9.0 with main's `--lines` hook
+  for it (`scripts/mutmut_run.py`, its regression test; stays 3.8.1 and its hook). Two reasons: this branch's
+  engineering cache image (`voc-datalake/engineering-cache/requirements.txt`) pins Powertools by sha256 and must
+  equal the processing layer's (`test_cache_image.py`), and its hashes are regenerated in that image's base
+  (`pip download`); and the gates judge the pins against the venv they run in (`py_layers`, pyright, pytest), whose
+  refresh did not run with this merge. The slice regenerates the image's requirements, then moves the layers,
+  `requirements-dev.txt` and the venv together.
+- main's JWT-alphabet / import-folder row in `scripts/audit/allowlists/py_shared_constants.json` is not taken: this
+  branch has no `_SOURCE_NAME` (its S3 import uses `_NOT_SOURCE_NAME`), so the row would excuse no pair.
+- **Node:** every Node pin stays 24 in this release; 7.407.00 moves them to 26.13.1 (7.291.00's exact-pin rule
+  kept: CI `'26.13.1'`, `engines` `>=26.13.0 <27`), once this machine's Node moves to 26.13.1.
+
+### Upgrade notes
+
+- `npm ci` in each package directory (Playwright 1.65.1 in the e2e suite: `npx playwright install` for its browser
+  build). No layer pin moves, so the layers and the venv stay as they are.
+- As on every release, the version moves the `APP_VERSION` of the Lambdas, so their template hashes in
+  `voc-datalake/lib/test-support/baseline.json` change (the stream Lambda's lockfile too); every resource name is
+  unchanged, so nothing is replaced.
+
+### Also in this release
+
+- `prototype-walkthrough.ts`'s step fields are their own `JsonSchemaProperties` record: typed inline, the key
+  `anchor` resolved to the deprecated `String.prototype.anchor`, which typescript-eslint 8.74's `no-deprecated`
+  reports. The same schema, no behaviour change.
+- CodeQL's `py/import-of-mutable-attribute` on `shared.mcp_delegate.call_domain` (from 7.392.00's dry-run check) is
+  accepted with its reason in `scripts/codeql-summary.mjs`: the one rebinding is `migrate_default.py`'s check, which
+  rebinds the importers' name too and restores both. (Dropping that second rebinding instead changes the check and
+  its test, which hold accepted roadmap verdicts: its own slice.)
+- The roadmap item 7.406.00 is `no-behaviour` by a reviewed decision, with a reviewed `no-behaviour` exemption.
+
+**What it is not:** no behaviour change (dependency, CI, typing and tooling only); main's invitation email and its
+Library review fixes are not in it; no new route, grant, table or resource.
+
+### Tenet check
+
+Tenets touched: 6, 7 (TENETS.md). 6: built as a service, the platform keeps its dependencies
+current and audited with main's. 7: no new fixed cost. No data tenet (D1-D8) is touched: no data path, key or
+workspace boundary changes. Trust (T1-T6): no grant or model input changes; the npm audit fixes and the floors close
+known advisories (the critical `cross-spawn` one), and the one low advisory left is the copy `aws-cdk-lib` bundles,
+as on main. Scale (S1-S7): no route, key or read changes. One suite (O1-O4): untouched. The bet it moves: this branch
+stays mergeable with main, so its carry to main stays one step.
+
 ## [7.392.00] - 2026-12-06
 
 S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes
