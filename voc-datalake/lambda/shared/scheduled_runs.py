@@ -15,9 +15,10 @@ invocation's deadline). Ended, it also holds ``ended_at`` and is no longer count
 stops counting at ``ends_by``. ``ttl`` lets DynamoDB remove a row later (soon after an end, a day after ``ends_by`` for
 a row never ended; voc-aggregates keeps TTL for its operational rows, voc-workspaces only for invites), so the job needs
 no delete: it holds PutItem on this partition only, a run row's fields only (lib/utils/scheduled-run-grant.ts
-``grantScheduledRunRecord``). A failed first put raises (the job fails and is retried, never runs the deployment's
-branch unseen), and so does a job with no table to record in; a failed end is logged and the run's own outcome stands
-(its row then counts until ``ends_by``).
+``grantScheduledRunRecord``). A failed first put raises (the job fails, never runs the deployment's branch unseen;
+the retention window instead returns failed and audited, jobs/retention/handler.py ``_not_recorded``), and so does a
+job with no table to record in; a failed end is logged and the run's own outcome stands (its row then counts until
+``ends_by``).
 """
 from __future__ import annotations
 
@@ -38,8 +39,8 @@ RUNS_PARTITION: Final = 'MIGRATION#job_runs'
 TTL_MARGIN_SECONDS: Final = 24 * 3600
 #: How long after its end an ended row is kept (it no longer counts): enough to read what ran last.
 ENDED_TTL_SECONDS: Final = 3600
-#: Each job that records its deployment runs (six since 7.405.00; the retention window and the Radar scan listed ahead
-#: of their slice), with its schedule's logical id (the one migration_quiet.py ``SCHEDULE_SKIPS`` names; the retention
+#: Each job that records its deployment runs (six since 7.405.00; the retention window and the Radar scan listed since
+#: 7.405.00, recording since 7.413.00), with its schedule's logical id (the one migration_quiet.py ``SCHEDULE_SKIPS`` names; the retention
 #: window's is deferred, not skipped): a job not listed is refused, so a typo never writes a row nobody reads by name.
 RECORDED_JOBS: Final[Mapping[str, str]] = {
     'memory_scanner': 'MemoryWorkersMemoryScannerSchedule',

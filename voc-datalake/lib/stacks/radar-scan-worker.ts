@@ -19,7 +19,8 @@
  *     (`grantWorkspaceStatusRead`: a workspace's scan writes only while it is active), and the migration's freeze
  *     row's GetItem, its keys only (`grantMigrationFreezeRead`: the tick skips the deployment's scan while frozen);
  *   - lambda:InvokeFunction on this function only (the tick's per-workspace runs);
- *   - aggregates: GetItem (source profiles, our brand name, the model picker);
+ *   - aggregates: GetItem (source profiles, our brand name, the model picker), and PutItem of the deployment's scan's
+ *     run row in `MIGRATION#job_runs` only (`grantScheduledRunRecord`: the migration sees a scan under way);
  *   - Bedrock: the allowlisted text models ('utility' surface) + the Titan embedder;
  *   - bedrock-agentcore:InvokeGateway on the web-search gateway, when deployed;
  *   - ssm:GetParameter on exactly the Exa key parameter (`lib/utils/radar-exa-parameter.ts`), read
@@ -43,6 +44,7 @@ import { grantCacheVersionBump, grantWorkspaceRadarVersionBump, RADAR_VERSION_PA
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantEmbeddingModel } from '../utils/memory-recall-grant';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
+import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
@@ -112,6 +114,9 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
     })],
   }));
   aggregatesTable.grant(role, 'dynamodb:GetItem');
+  // The deployment's scan records its run for the migration before it reads the freeze (handler.py `handle_event`,
+  // lambda/shared/scheduled_runs.py: 3h-M1 item 6): PutItem of a run row in `MIGRATION#job_runs` only.
+  grantScheduledRunRecord(role, aggregatesTable);
   kmsKey.grantEncryptDecrypt(role);
   role.addToPolicy(radarExaParameterStatement(cdk.Stack.of(worker), props.deploymentPrefix, ['ssm:GetParameter']));
 

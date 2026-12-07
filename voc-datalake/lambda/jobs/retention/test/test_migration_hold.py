@@ -12,7 +12,9 @@ import pytest
 from jobs.retention import handler, migration_hold
 from jobs.retention.test.conftest import erasure_job, put_feedback
 from shared import migration_lock
+from shared.export_jobs import ERASURE_HOLDER_PREFIX
 from shared.retention import ERASURE_JOB_PK
+from shared.scheduled_runs import live_runs
 
 MIGRATION = 'migration-m2-page-1'
 JOB_ID = 'er_00000000a7a7'
@@ -306,6 +308,27 @@ def test_a_retention_window_releases_the_lock_when_it_ends(aws, worker_context):
     row = _lock_row(aws)
     assert row['job_id'] == f"erasure-{result['run_id']}"
     assert row.get('released_at')
+
+
+@pytest.mark.usefixtures('invoke_mock')
+def test_a_retention_window_between_two_invocations_is_seen_by_the_migration_lock(aws, worker_context):
+    """M1 item 6 (``scheduled_job_runs``): each invocation of the daily window writes its run row
+    (test_retention_recorded.py), and between two invocations the migration lock covers it. A window that handed over
+    is between two invocations, with no Lambda of it running and no live row, and the lock still names it, live:
+    the holder migrate_default.py's ``migration_lock_check`` (precondition 7) refuses on as "an erasure or a retention
+    window of the deployment", and M3 cannot take the lock while the window holds it."""
+    with patch.object(handler, '_retention_setup', return_value=None), \
+            patch.object(handler.registries, 'owes', return_value=True), \
+            patch.object(handler, '_walk_phases', side_effect=lambda walk: handler._hand_over(walk, 'items', None)):
+        result = handler.handle_event({'mode': 'retention'}, worker_context)
+    assert result['status'] == 'continued'
+    holder = migration_lock.holder(aws['aggregates'], datetime.now(UTC))
+    assert holder == f"erasure-{result['run_id']}"
+    assert holder.startswith(ERASURE_HOLDER_PREFIX)
+    assert 'released_at' not in _lock_row(aws)
+    assert live_runs(aws['aggregates'], datetime.now(UTC), 100) == {}  # no row between invocations: the lock alone
+    with pytest.raises(migration_lock.MigrationLockHeld):
+        migration_lock.take(aws['aggregates'], MIGRATION, datetime.now(UTC))  # M3 cannot take it meanwhile
 
 
 @pytest.mark.usefixtures('invoke_mock')

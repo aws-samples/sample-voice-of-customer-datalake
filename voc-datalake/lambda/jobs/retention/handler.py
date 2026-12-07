@@ -119,8 +119,9 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar, Final, NoReturn
 
 from boto3.dynamodb.conditions import ConditionBase
@@ -190,6 +191,7 @@ from shared.retention import (
     WORKSPACE_RADAR_COUNTER,
 )
 from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, load_windows
+from shared.scheduled_runs import deployment_run
 from shared.source_erasure import refresh_source_lock, release_source_lock
 from shared.source_profiles import SOURCE_ID_RE
 from shared.warm_init import warm_at_init
@@ -226,6 +228,9 @@ _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 PAGE_SIZE: Final = 100
 # Hand over to a fresh invocation when less than this remains of the budget.
 TIME_RESERVE_MS: Final = 60 * 1000
+#: The longest one invocation can run: the function's timeout (lib/stacks/retention-worker.ts, Lambda's 15-minute
+#: cap), so a window's run row (shared/scheduled_runs.py) stops counting by then even if the invocation died.
+RUN_DEADLINE: Final = timedelta(minutes=15)
 # A runaway guard: a chain this long means something is wrong (the table would
 # have to hold millions of matching items); it stops and fails loudly instead.
 MAX_GENERATIONS: Final = 500
@@ -1092,6 +1097,38 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         logger.error('Retention event with an unknown mode', extra={'mode': str(mode)[:32]})
         return {'status': 'ignored'}
     tables = _tables()
+    if mode == MODE_ERASE:
+        return _invocation(tables, event, context, mode)
+    # Each invocation of the daily window is recorded for the migration (shared/scheduled_runs.py, 3h-M1 item 6),
+    # from before its first read to after its last write (the version bumps included), ended however it ends; between
+    # two invocations the migration lock covers it (migration_hold). An erasure is no schedule and records nothing.
+    # Its deadline is the function's timeout, not the invocation's remaining time: the run's own budget reads
+    # (``_time_left``) stay the walk's alone.
+    now = datetime.now(UTC)
+    with ExitStack() as recorded:
+        try:
+            recorded.enter_context(deployment_run(tables['aggregates'], 'retention_window',
+                                                  str(context.aws_request_id), now=now, ends_by=now + RUN_DEADLINE))
+        except _AWS_ERRORS as error:
+            return _not_recorded(tables, event, mode, error)
+        return _invocation(tables, event, context, mode)
+
+
+def _not_recorded(tables: dict[str, Any], event: dict[str, Any], mode: str, error: Exception) -> dict:
+    """A window invocation whose run row could not be written (shared/scheduled_runs.py): it runs nothing, never
+    unseen by the migration, and fails like any other failure (round 2, R2-1 and R2-2): counted by the alarm, its
+    lineage owed (a later generation of the chain may have deleted), its audit row written."""
+    state = new_run(event, mode)
+    message_scope({})
+    logger.error('Retention window: its run could not be recorded for the migration; it ran nothing',
+                 extra={'error_type': type(error).__name__})
+    registries.emit(registries.FAILED_METRIC, 'RunNotRecorded')
+    _owe_after_failure(tables, state)
+    return _finish(tables['aggregates'], state, STATUS_FAILED, 'The run could not be recorded for the migration')
+
+
+def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mode: str) -> dict:
+    """One invocation's run, its hand-over cap and its version bumps (``handle_event``, inside the window's record)."""
     state = new_run(event, mode)
     if mode == MODE_ERASE:
         _workspace_job(event, state)

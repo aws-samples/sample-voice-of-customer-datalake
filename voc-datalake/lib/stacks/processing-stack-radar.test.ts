@@ -7,7 +7,7 @@ import type { Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { allowedActions, roleStatements } from '../test-support/iam-statements';
+import { allowedActions, allowedWithConditions, roleStatements } from '../test-support/iam-statements';
 import { findWorkerFunction } from '../test-support/worker-function';
 
 /** The radar schedule's expression and its target's input event. */
@@ -37,10 +37,23 @@ describe('voc-radar-scan worker', () => {
     expect(Object.keys(scanner().Environment.Variables)).toStrictEqual(expect.arrayContaining(['RADAR_TABLE', 'AGGREGATES_TABLE']));
   });
 
-  it('holds exactly GetItem/PutItem/Query (+ the version bump) on voc-radar and GetItem on aggregates — never a delete', () => {
+  it('holds exactly GetItem/PutItem/Query (+ the version bump) on voc-radar and GetItem (+ its run row\'s put) on aggregates — never a delete', () => {
     expect(allowedActions(scannerStatements(), 'dynamodb:', 'Radar'))
       .toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem']);
-    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem']);
+    expect(allowedActions(scannerStatements(), 'dynamodb:', 'Aggregates')).toStrictEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+  });
+
+  it('puts on aggregates only its run row in MIGRATION#job_runs, its fields only (3h-M1 item 6, scheduled_runs.py)', () => {
+    const puts = allowedWithConditions(template, scanner().Role['Fn::GetAtt'][0])
+      .filter((s) => s.resource.includes('Aggregates') && s.actions.includes('dynamodb:PutItem'));
+    expect(puts.map((s) => ({ actions: s.actions, condition: s.condition }))).toStrictEqual([{
+      actions: ['dynamodb:PutItem'],
+      condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MIGRATION#job_runs'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'job', 'started_at', 'ends_by', 'ended_at', 'ttl'] },
+        StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+      },
+    }]);
   });
 
   it('cannot reach our feedback or any other customer table', () => {

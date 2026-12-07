@@ -39,7 +39,8 @@
  *     is filed under the one source its upload named, shared/retention.py);
  *   - aggregates: GetItem / PutItem / UpdateItem / Query (source profiles, the
  *     erasure job row, the AUDIT#retention rows, the migration lock's row `MIGRATION#lock` / `LOCK` (7.316.00,
- *     lambda/shared/migration_lock.py: no new grant), one PutItem per tombstone: no BatchWriteItem, which
+ *     lambda/shared/migration_lock.py: no new grant), the daily window's run rows `MIGRATION#job_runs` (7.413.00,
+ *     lambda/shared/scheduled_runs.py: no new grant), one PutItem per tombstone: no BatchWriteItem, which
  *     would also allow deletes; since 7.98.00, projects 3g-pin, an erasure by email's Queries of the pin forms and the
  *     pins, `FEEDBACK_FORM` and `PINS#*` and one workspace's `WS#{ws}#…` copies, and the UpdateItem of a pin's
  *     `replies`, lambda/jobs/retention/pins.py: no new grant, these actions were the table's already) and BatchGetItem

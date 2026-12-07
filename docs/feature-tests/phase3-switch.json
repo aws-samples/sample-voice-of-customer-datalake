@@ -30073,6 +30073,103 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.413.00",
+      "aliases": [
+        "7.413.0"
+      ],
+      "title": "3h-M1 item 6 (scheduled_job_runs), the retention window and the Radar scan, on 7.405.00's run rows (lambda/shared/scheduled_runs.py).",
+      "source": {
+        "changelog": "7.413.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_row_is_written_before_the_freeze_is_read_and_a_frozen_tick_ends_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_ticks_deployment_scan_is_live_while_it_scans_and_ended_after",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_a_workspaces_own_scan_writes_no_run_row[workspace-tick]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_a_tick_whose_row_cannot_be_written_scans_nothing_and_reads_no_freeze",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_invocation_is_live_while_it_works_and_ended_after",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9c3307041400fdaf23b9b684db82fad95668634f13101e484333201ba3883c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9c3307041400fdaf23b9b684db82fad95668634f13101e484333201ba3883c78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9c3307041400fdaf23b9b684db82fad95668634f13101e484333201ba3883c78",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

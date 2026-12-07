@@ -18,6 +18,71 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.413.00] - 2026-12-07
+
+3h-M1 item 6 (`scheduled_job_runs`), the retention window and the Radar scan, on 7.405.00's run rows
+(`lambda/shared/scheduled_runs.py`). (It was the working 7.402.00 and 7.402.01, rebuilt on train 16.)
+
+### Changed
+
+- **The Radar scan records its deployment runs** (`lambda/jobs/radar_scan/handler.py` `handle_event`). A scan of the
+  deployment's brands, the schedule's tick or a "Scan now" naming no workspace, runs inside
+  `recorded_run('radar_scan', …)`. Its row is written **before** the tick reads the migration's freeze, so a scan that
+  read "not frozen" just before M3 set it is already seen. The row is ended however the scan ends: a frozen tick, a
+  completed scan or a failure. A workspace's own scan writes none: its rows are `WS#…`, which the cut-over never
+  copies. No `AGGREGATES_TABLE`: the scan fails before it reads the freeze, never scanning unrecorded.
+- **The retention window records each invocation** (`lambda/jobs/retention/handler.py` `handle_event`,
+  `_invocation`, `_not_recorded`, `RUN_DEADLINE`). Each invocation of the daily window (`mode: retention`) runs inside
+  `deployment_run('retention_window', …)`, from before its first read (the migration lock's take, the nothing-retained
+  audit) to after its last write (the version bumps), ended however it ends: a hand-over, a failure and the hand-over
+  cap included. Its deadline is the function's 15-minute timeout, not the invocation's remaining time, so the walk's
+  own budget reads stay its own. A row that cannot be written runs nothing and fails like any failure: counted by the
+  alarm (`RunNotRecorded`), its lineage owed, its audit row written, the chain's hold released. Unlike the helper's
+  other jobs, it does not raise: the function is never retried (`retryAttempts: 0`), and the next day's window covers
+  the same windows, as for a window that finds the lock held (TENETS.md D5 names this delay). Between two invocations
+  no row is live; the migration lock, held from the window's first step to its last, covers that gap (precondition 7).
+  An erasure is no schedule and writes none. The retention window reads no freeze (the lock defers it).
+
+### IAM
+
+- The Radar scan's role gains `grantScheduledRunRecord` (PutItem of a run row in voc-aggregates `MIGRATION#job_runs`
+  only, its fields only, nothing returned). The retention role already holds PutItem on voc-aggregates.
+
+### Tests
+
+- `lambda/jobs/radar_scan/test/test_radar_scan_recorded.py`:
+  - a tick's deployment scan is live while it scans, then ended;
+  - the row is live when the freeze is read, and a frozen tick ends it;
+  - a tick whose run row cannot be written (the real helper, its first put refused) scans nothing and reads no freeze;
+  - the freeze read inside the record is strongly consistent (`ConsistentRead=True`, `shared/migration_freeze.py`);
+  - a failed scan ends it;
+  - a "Scan now" naming no workspace is recorded;
+  - a workspace's scan writes none;
+  - no `AGGREGATES_TABLE` fails before the freeze read;
+  - the row's deadline is the invocation's.
+- `lambda/jobs/retention/test/test_retention_recorded.py`:
+  - a window invocation is live while it works, then ended;
+  - a hand-over and a failure end it;
+  - it is live at the lock's take, at a nothing-retained window's audit, in the hand-over cap and at the version bump;
+  - its deadline is the function's timeout, even with less time left in the invocation;
+  - a raise out of the run still ends it;
+  - a row that cannot be written (its put refused) runs nothing and fails named: its lineage owed, its audit row
+    failed, the lock never taken, the chain's carried hold released;
+  - an erasure writes none.
+- `lib/stacks/processing-stack-radar.test.ts`: the scan's role puts on voc-aggregates only its run row in
+  `MIGRATION#job_runs`, its fields only.
+- `test_migration_hold.py`: a window between two invocations, with no live row, still holds the migration lock, the
+  holder M1's precondition 7 refuses on, and M3 cannot take it.
+
+### Load
+
+- Two PutItems per deployment scan and per window invocation, on the one operational partition; no new read.
+
+### Upgrade notes
+
+- Deploy VocProcessingStack (the Radar role's new grant). M1 refuses on `scheduled_job_runs` until its reader lands
+  (the next slice of item 6).
+
 ## [7.412.00] - 2026-12-06
 
 The voc-projects wave's P5, a blocker of the flip: the Documents Library links a workspace's own projects once the
