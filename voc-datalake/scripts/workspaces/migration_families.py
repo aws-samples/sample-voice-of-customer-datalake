@@ -279,7 +279,7 @@ FORMS: Final[tuple[Form, ...]] = (
 #: and a step walks one. M1 cannot read that table (migrate_copy.py imports migrate_default.py), so a test on M2's
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
-                       'feedback_forms', 'prototype_pins', 'user_contexts')
+                       'feedback_forms', 'prototype_pins', 'user_contexts', 'board')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),

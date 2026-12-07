@@ -90,7 +90,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,agents,plugins,design-tools} [--apply]
+         company-personas,radar,agents,board,plugins,design-tools} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -113,6 +113,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
+import migration_board as board_rules  # this folder too: the prioritization board's checks
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_engineering_objects as eng_objects  # this folder too: the engineering objects' rules (E2)
 import migration_library as library_rules  # this folder too: the documents library's checks (P4)
@@ -917,6 +918,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
     # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
     AGENTS_STEP: ('voc-agents', ('agents',)),
+    # The prioritization board (migration_board.py): its rows, ballots (a room's too), scoring setup and legacy
+    # scores, one partition moved to ``WS#{d}#PRIORITIZATION`` as it is, which default's hard delete sweeps whole
+    # and the erasure walks: nothing listed.
+    'board': ('voc-aggregates', ('board',)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
@@ -932,7 +937,7 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
-                   library_rules.Refused, radar_rules.Refused, agent_rules.Refused)
+                   library_rules.Refused, radar_rules.Refused, agent_rules.Refused, board_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -1195,7 +1200,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'library': library_rules.library_item,
                                                           PERSONA_LIBRARY: row_objects.rewritten,
                                                           'radar': radar_rules.radar_item,
-                                                          'agents': agent_rules.agents_item}
+                                                          'agents': agent_rules.agents_item,
+                                                          'board': board_rules.board_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses

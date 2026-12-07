@@ -2271,7 +2271,9 @@ under `ws/{d}/` and rewrite on every row, the logo's, a reference's `s3_key` and
 7.300.00 and company context's part 2a give it the workspace form, no step moves its objects yet; M1b-4, 7.314.00)
 (the company persona library is no longer one: it moves by M2's `company-personas` step since 7.418.00, below; the
 prioritization rows and ballots have had their workspace form, `WS#{ws}#PRIORITIZATION`, and their delete family
-since 7.123.00); the feedback boards (voc-feature-requests); the category
+since 7.123.00, and move by M2's `board` step since 7.429.00: rows, ballots, a room's too, the scoring setup and the
+legacy scores, as they are, into the one partition default's delete sweeps whole); the feedback boards
+(voc-feature-requests); the category
 access rows (`CATEGORY_ACCESS` / `USER#{sub}`); the agents' runs (3g3-r); Radar's reviews in a workspace (no
 producer may name a Radar brand there yet, TENETS.md D8's gap) and the `SETTINGS#radar` sort keys other than
 `config`, `brands` and `version`, which a workspace refuses (`shared/radar_keys.py`); the slice that gives Radar's

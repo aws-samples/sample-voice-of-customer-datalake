@@ -1,0 +1,152 @@
+"""``scripts/workspaces/migrate_copy.py board``: M2's copy of the deployment's prioritization board into default
+(docs/multi-workspace.md, the row families' "Prioritization"), against moto (DynamoDB and KMS).
+
+The family ``board`` in voc-aggregates, one partition (``PRIORITIZATION``): each row (``ROW#{row}``: a project's
+documents), each ballot (``BALLOT#{row}#user:{sub}`` signed in, ``#anon:{id}`` a room's), the scoring setup
+(``CONFIG``) and the legacy scores (``SCORES``). Each moves to ``WS#{d}#PRIORITIZATION`` with every attribute as it is
+(a row keeps its project and document ids, as the projects step keeps them; ``config_version`` stays the next
+edit's base). Default's hard delete sweeps that partition whole and the erasure by email walks default's board, so
+no row is listed. A row form the partition does not have refuses the step. The script is loaded by path."""
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from shared.test.migrate_scripts import (
+    copy_deployment,
+    migrate_copy_script,
+    rows_by_key,
+    run_copy_step,
+)
+
+HOLDER = 'migration-m2-board1'
+STEP = 'board'
+BOARD = 'PRIORITIZATION'
+ROWS = [
+    {'pk': BOARD, 'sk': 'ROW#row_proj_1_default', 'row_id': 'row_proj_1_default', 'project_id': 'proj_1',
+     'document_ids': ['doc_1'], 'is_default': True, 'first_ballot_at': '2026-11-01T09:00:00+00:00', 'ballot_writes': 3},
+    {'pk': BOARD, 'sk': 'BALLOT#row_proj_1_default#user:sub-ada', 'row_id': 'row_proj_1_default',
+     'reviewer': 'user:sub-ada', 'impact': 4, 'notes': 'worth it'},
+    {'pk': BOARD, 'sk': 'BALLOT#row_proj_1_default#anon:b0a1', 'row_id': 'row_proj_1_default', 'reviewer': 'anon:b0a1',
+     'voting_session': 'vs_1', 'impact': 3},
+    {'pk': BOARD, 'sk': 'CONFIG', 'axes': [{'id': 'impact', 'weight': 1}], 'config_version': 4,
+     'updated_by': 'ada', 'updated_by_sub': 'sub-ada'},
+    {'pk': BOARD, 'sk': 'SCORES', 'scores': {'doc_9': 3}},
+]
+#: Not this step's: a room vote's session (voting_sessions, TTL) and another aggregates family's row.
+LEFT = [
+    {'pk': 'VOTING_SESSION', 'sk': 'SESSION#vs_1', 'ttl': 1767225600},
+    {'pk': 'SETTINGS#brand', 'sk': 'config', 'name': 'Acme'},
+]
+
+
+@pytest.fixture(scope='module')
+def script():
+    yield from migrate_copy_script()
+
+
+@pytest.fixture
+def deployment(script):
+    deployments = copy_deployment(script, [*ROWS, *LEFT])
+    yield next(deployments)
+    next(deployments, None)
+
+
+def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
+    return run_copy_step(script, STEP, store, HOLDER, apply=apply)
+
+
+def _copies(dep) -> dict[tuple[str, str], dict[str, Any]]:
+    return {key: row for key, row in rows_by_key(dep.aggregates).items() if key[0] == f'WS#{dep.ws}#{BOARD}'}
+
+
+def test_a_dry_run_counts_the_family_and_writes_nothing(script, deployment):
+    before = rows_by_key(deployment.aggregates)
+    report = _run(script, deployment.store, apply=False)
+    assert (report['status'], report.get('outcome'), report.get('families')) == ('ready', 'would_copy',
+                                                                                 {'board': len(ROWS)})
+    assert rows_by_key(deployment.aggregates) == before
+
+
+def test_every_row_ballot_and_the_setup_move_to_defaults_board_as_they_are(script, deployment):
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
+    copies = _copies(deployment)
+    assert set(copies) == {(f'WS#{deployment.ws}#{BOARD}', row['sk']) for row in ROWS}
+    config = copies[f'WS#{deployment.ws}#{BOARD}', 'CONFIG']
+    assert (config['config_version'], config['axes']) == (4, [{'id': 'impact', 'weight': 1}])
+    row = copies[f'WS#{deployment.ws}#{BOARD}', 'ROW#row_proj_1_default']
+    assert (row['project_id'], row['document_ids'], row['ballot_writes']) == ('proj_1', ['doc_1'], 3)
+    room = copies[f'WS#{deployment.ws}#{BOARD}', 'BALLOT#row_proj_1_default#anon:b0a1']
+    assert (room['voting_session'], room['impact']) == ('vs_1', 3)  # a room's ballot keeps the board's scores whole
+    assert all((row['pk'], row['sk']) in rows_by_key(deployment.aggregates) for row in [*ROWS, *LEFT])
+
+
+def test_a_rerun_writes_nothing_twice(script, deployment):
+    _run(script, deployment.store)
+    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': f'MIGRATION#voc-aggregates#{STEP}'})
+    families = _run(script, deployment.store)['families']
+    assert (families['board']['copied'], families['board']['already']) == (0, len(ROWS))
+
+
+def test_default_s_hard_delete_sweeps_and_the_erasure_walks_the_one_partition_of_every_copy(script, deployment):
+    """jobs/workspace_delete/sweeps.py ``PARTITION_FAMILIES['board']`` sweeps ``WS#{d}#PRIORITIZATION`` whole, and the
+    erasure by email (jobs/retention/board_ballots.py ``_board_page``) queries a workspace's board at
+    ``scoped_pk(scope, PRIORITIZATION_PK)``: every copy is in that one partition. The erasure's own tests run it on a
+    workspace's board; a room's ``display_name`` it reaches in neither scope (the CHANGELOG's D5 gap)."""
+    from jobs.workspace_delete.sweeps import PARTITION_FAMILIES
+    from shared.prioritization_keys import PRIORITIZATION_PK
+    from shared.scoped_keys import scoped_pk
+    from shared.ws_repo import WorkspaceScope
+
+    _run(script, deployment.store)
+    scope = WorkspaceScope(deployment.ws)
+    swept = set(PARTITION_FAMILIES['board'](type('Ctx', (), {'scope': scope})()))
+    pks = {pk for pk, _sk in _copies(deployment)}
+    assert pks <= swept
+    assert pks == {scoped_pk(scope, PRIORITIZATION_PK)}
+
+
+@pytest.mark.parametrize(('sk', 'reason'), [
+    ('OTHER', 'unknown_board_row'),
+    ('ROW#', 'unknown_board_row'),
+    ('BALLOT#row_1', 'malformed_ballot'),
+    ('BALLOT#row_1#member:sub-ada', 'malformed_ballot'),
+    ('BALLOT#row#1#user:sub-ada', 'malformed_ballot'),  # a row id with '#', as ROW#row#1 is refused
+])
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_row_form_the_board_does_not_have_refuses_the_step_before_any_write(script, deployment, sk, reason, apply):
+    deployment.aggregates.put_item(Item={'pk': BOARD, 'sk': sk})
+    report = _run(script, deployment.store, apply=apply)
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'board'), report
+    assert _copies(deployment) == {}
+
+
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_board_row_holding_an_index_attribute_refuses_the_step(script, deployment, apply):
+    """No board writer sets a ``gsi*`` attribute (voc-aggregates has no such index): a row holding one was not the
+    board's."""
+    deployment.aggregates.put_item(Item={'pk': BOARD, 'sk': 'ROW#row_2', 'gsi1pk': 'SOMETHING'})
+    report = _run(script, deployment.store, apply=apply)
+    assert (report['status'], report.get('reason')) == ('refused', 'index_not_placed'), report
+    assert _copies(deployment) == {}
+
+
+@pytest.mark.parametrize('fixture', [
+    {'verification_fixture_id': 'vf_1'},  # the fixture provider's marker (shared/project_writes.py)
+    {'project_id': 'proj_vf_0123456789abcdef01234567'},  # a fixture project's id, as the projects step refuses
+])
+@pytest.mark.parametrize('apply', [True, False])
+def test_a_verification_fixtures_board_row_refuses_the_step_as_the_projects_step_does(script, deployment, fixture,
+                                                                                     apply):
+    deployment.aggregates.put_item(Item={'pk': BOARD, 'sk': 'ROW#row_vf', **fixture})
+    report = _run(script, deployment.store, apply=apply)
+    assert (report['status'], report.get('reason')) == ('refused', 'verification_fixture_project'), report
+    assert _copies(deployment) == {}
+
+
+def test_the_copies_are_defaults_rows_to_m1(script, deployment):
+    _run(script, deployment.store)
+    for pk, sk in _copies(deployment):
+        assert script.m1.families.classify('voc-aggregates', pk, sk) is None

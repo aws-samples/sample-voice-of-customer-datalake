@@ -1,0 +1,84 @@
+"""3h-M2, the prioritization board (docs/multi-workspace.md, the row families' "Prioritization"): the rules of the
+``board`` copy step that the generic engine (migration_copy.py) does not hold. The step is
+scripts/workspaces/migrate_copy.py's; this module holds the decisions.
+
+- **The rows** (voc-aggregates, the family ``board``, one partition ``PRIORITIZATION``; shared/prioritization_keys.py):
+  each row ``ROW#{row}`` (a project's documents: its ``project_id`` and ``document_ids``, its freeze mark and ballot
+  count), each ballot ``BALLOT#{row}#user:{sub}`` (a signed-in reviewer's) or ``#anon:{id}`` (a room's), the scoring
+  setup ``CONFIG`` (``config_version``, the next edit's base, shared/prioritization_axes.py) and the legacy scores
+  ``SCORES``. Each moves to ``WS#{d}#PRIORITIZATION`` with every attribute as it is (``board_item``): the ids stay,
+  as the projects step keeps a project's; a room's ballot is copied too, so default's board scores what the
+  deployment's does (its session, ``voting_session``, is a TTL row never copied, as it expires in the deployment).
+  A ballot of a reviewer who will not be default's member is copied as a comment by anyone is (P1): the board is
+  shared, its ballots shown to every reader.
+- **Reached with no listing:** default's hard delete sweeps ``WS#{d}#PRIORITIZATION`` whole
+  (jobs/workspace_delete/sweeps.py ``PARTITION_FAMILIES['board']``) and the erasure by email walks default's board
+  (jobs/retention/board_ballots.py), so no row is listed.
+- **Refused before any write** (``board_item``, in the dry run too): a row form the partition does not have
+  (``unknown_board_row``), a ballot key that names no row or no reviewer of a kind the board writes
+  (``malformed_ballot``, a row id with ``#`` too, as ``ROW#`` refuses one), an index attribute on any row
+  (``index_not_placed``: a ``gsi*`` attribute, which voc-aggregates has no index for and no board writer sets, so
+  such a row was not the board's; the table's one index, ``metric_type``, the engine places under default's prefix),
+  and a verification fixture's row (``verification_fixture_project``, by
+  the fixture provider's marker or a ``proj_vf_`` project id, as the projects step refuses that project's rows: the
+  operator removes the fixture data first).
+- **Not reached, said:** a room's ballot may hold the voter's own free text ``display_name``, which the erasure by
+  email reaches in neither scope (jobs/retention/board_ballots.py, TENETS.md D5's gap): the copy makes a second one
+  of it, in default's board, which default's hard delete sweeps.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any, Final
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
+
+import migration_copy as copier
+
+from shared.prioritization_axes import CONFIG_SK
+from shared.prioritization_keys import BALLOT_SK_PREFIX, ROW_SK_PREFIX, parse_ballot_sk
+from shared.project_writes import is_verification_fixture, is_verification_fixture_project
+
+FAMILY: Final = 'board'
+#: The legacy scores' one row (api/projects_handler.py ``LEGACY_SCORES_SK``), read when a row has no ballots.
+LEGACY_SCORES_SK: Final = 'SCORES'
+#: The reviewer kinds the board writes: a signed-in person's (``user:{sub}``) and a room's (``anon:{ballot id}``).
+REVIEWER_KINDS: Final = ('user:', 'anon:')
+UNKNOWN_BOARD_ROW: Final = 'unknown_board_row'
+MALFORMED_BALLOT: Final = 'malformed_ballot'
+INDEX_NOT_PLACED: Final = 'index_not_placed'
+#: The projects step's reason for a fixture project's rows (migration_projects.py ``VERIFICATION_FIXTURE``).
+VERIFICATION_FIXTURE: Final = 'verification_fixture_project'
+
+
+class Refused(copier.ItemRefused):
+    """A board row the step will not copy: the engine's ItemRefused for the family (``board``), with its ``reason``,
+    named in migrate_copy.py ``REFUSALS`` too, so the step stops on it by name even when this module and the engine
+    were loaded apart."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(FAMILY, reason)
+
+
+def board_item(item: dict[str, Any]) -> dict[str, Any]:
+    """A copied board row as it is; Refused for a form the partition does not have (the module docstring)."""
+    if any(str(name).startswith('gsi') for name in item):
+        raise Refused(INDEX_NOT_PLACED)
+    if is_verification_fixture(item) or is_verification_fixture_project(item.get('project_id')):
+        raise Refused(VERIFICATION_FIXTURE)
+    sk = str(item[copier.MIGRATED_FROM]['sk'])
+    if sk in (CONFIG_SK, LEGACY_SCORES_SK):
+        return item
+    if sk.startswith(ROW_SK_PREFIX):
+        row_id = sk.removeprefix(ROW_SK_PREFIX)
+        if not row_id or '#' in row_id:
+            raise Refused(UNKNOWN_BOARD_ROW)
+        return item
+    if sk.startswith(BALLOT_SK_PREFIX):
+        parsed = parse_ballot_sk(sk)
+        if (parsed is None or '#' in parsed[0] or not parsed[1].startswith(REVIEWER_KINDS)
+                or parsed[1] in REVIEWER_KINDS):
+            raise Refused(MALFORMED_BALLOT)
+        return item
+    raise Refused(UNKNOWN_BOARD_ROW)

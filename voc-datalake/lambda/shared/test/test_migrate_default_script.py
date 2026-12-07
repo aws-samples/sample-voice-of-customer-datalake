@@ -2190,7 +2190,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     (('voc-projects', 'DOCSHARE#share_1', 'META'), True),  # docshares: the projects' wave's P3 copies them
     (('voc-agents', 'AGENT#a1', 'META'), True),  # agents: its step copies it
     (('voc-radar', 'RADARSCAN', 'LAST'), True),  # radar: its step copies it
-    (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
+    (('voc-aggregates', 'PRIORITIZATION', 'ROW#r1'), True),  # board: its step copies it
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it
     (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), True),  # projects' links: another table, P1's own step
     (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
@@ -2232,7 +2232,10 @@ def test_a_family_stepped_in_one_table_still_waits_in_another(script):
     assert not script.families.awaiting_step('anything', 'blocker', ['voc-projects'])  # a blocker refuses as one
 
 
-def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script):
+def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script, monkeypatch):
+    """Every family placed ``moves`` has its step now (the board's the last): the report is held to a ``STEPPED`` with
+    the board's taken out, the shape a family placed later would have until its step lands."""
+    monkeypatch.setattr(script.families, 'STEPPED', script.families.STEPPED - {('voc-aggregates', 'board')})
     counts = script.families.count(_rows(script, ('voc-aggregates', 'PRIORITIZATION', 'x'),
                                          ('voc-aggregates', 'SETTINGS#brand', 'config')))
     shown = script.families_block(counts)

@@ -17,7 +17,7 @@ from shared.test.repo_paths import load_module_from_path, repo_root
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
     'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
     'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects', 'migration_radar',
-    'migration_agents')
+    'migration_agents', 'migration_board')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:

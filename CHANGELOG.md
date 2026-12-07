@@ -18,6 +18,66 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.429.00] - 2026-12-07
+
+3h-M2's copy of the deployment's prioritization board into default: its rows, ballots, scoring setup and legacy
+scores. M1 no longer refuses the family as one with no M2 step; with it, every family placed `moves` has its step.
+Only the operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The copy step `board`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-aggregates, the family `board`):
+  the one partition `PRIORITIZATION` to `WS#{d}#PRIORITIZATION`, every row as it is
+  (`scripts/workspaces/migration_board.py` `board_item`, new):
+  - each row `ROW#{row}`, its `project_id` and `document_ids` kept (the projects step keeps a project's ids), its
+    freeze mark `first_ballot_at` and count `ballot_writes` too;
+  - each ballot, a signed-in reviewer's (`BALLOT#{row}#user:{sub}`) and a room's (`#anon:{id}`), so default's board
+    scores what the deployment's does; a room's session (`voting_session`) is a TTL row never copied, as it
+    expires in the deployment;
+  - the scoring setup `CONFIG`, its `config_version` the next edit's base as it is, and the legacy `SCORES`.
+- **Reached with no listing:** default's hard delete sweeps `WS#{d}#PRIORITIZATION` whole
+  (jobs/workspace_delete/sweeps.py `PARTITION_FAMILIES['board']`), and the erasure by email walks default's board
+  (jobs/retention/board_ballots.py: a person's ballots, their row acknowledgements, the setup's `updated_by`).
+- **What refuses the step, in the dry run too, before anything of the page is written:** a row form the partition
+  does not have (`unknown_board_row`), a ballot key naming no row or no reviewer of a kind the board writes
+  (`malformed_ballot`, a row id with `#` too), a `gsi*` attribute on any row (`index_not_placed`: the table has
+  no such index and no board writer sets one; its one index, `metric_type`, the engine places under default's
+  prefix), and a verification fixture's row (`verification_fixture_project`, its marker or a `proj_vf_` project, as
+  the projects step refuses that project's rows).
+
+### Changed
+
+- **M1 no longer waits on the board** (`scripts/workspaces/migration_families.py` `_AGG_STEPPED`): `board`, so
+  precondition 2 no longer refuses it. Every family placed `moves` now has its step (the MCP tokens move in place).
+- `docs/multi-workspace.md`: the board's line names the step.
+
+### Not changed, said
+
+- **A ballot of a reviewer who will not be default's member is copied**, as P1 copies a comment by anyone: the board
+  is shared and its ballots shown to every reader; the erasure by email reaches each ballot by its sub there.
+- **A room's ballot's `display_name`** (the voter's own free text) is copied with it: the erasure by email reaches
+  it in neither scope (jobs/retention/board_ballots.py, TENETS.md D5's gap), so the copy is a second one, in
+  default's board, swept by default's hard delete. The gap is the erasure's, as before.
+
+### Open, for the lead
+
+- **M3's delta** copies the ballots and rows saved since this step as changed (a ballot raises its row's
+  `ballot_writes`).
+- **A row naming a project default does not hold** is copied as the deployment holds it (the board's reads show a
+  row only for a project its reader can see): run this step after the projects', as the CHANGELOGs order them.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_board.py` (new, against moto): a dry run counts the family and writes nothing;
+  every row, ballot (a room's too) and the setup move as they are, the other families' rows left; a rerun writes
+  nothing twice; every copy is in the one partition default's hard delete sweeps and the erasure queries; an
+  unknown row form, a malformed ballot key (a row id with `#` too), a `gsi*` attribute and a verification fixture's
+  row refuse in both modes; M1 reads the copies as default's. Each red on the code before (no `board` step; the
+  fixture and `#` cases on review round 1's).
+- `test_migrate_default_script.py`: a board row now passes precondition 2; the report's waiting example is held to a
+  `STEPPED` with the board's pair taken out, no real family being left waiting. `migrate_scripts.py` unloads
+  `migration_board` with the script.
+
 ## [7.428.00] - 2026-12-07
 
 3h-M2's copy of the deployment's agents and workflows into default (their runs stay a blocker until 3g3-r). M1 no
