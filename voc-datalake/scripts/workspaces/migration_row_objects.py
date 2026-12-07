@@ -59,6 +59,7 @@ import migration_objects as engine  # this folder too: M2g2's object copy
 from shared.product_sources import product_doc_extracted_key, product_doc_raw_key, product_doc_source_key
 from shared.project_keys import PRODUCT_DOC_SK_PREFIX, PROJECT_PREFIX
 from shared.project_keys import PROTOTYPE_SK_PREFIX as PROTOTYPE_ROW_PREFIX
+from shared.prototype_pins import PIN_FORM_FIELD, form_id_of
 from shared.prototypes import prototype_s3_key
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.ws_repo import has_plain_segments
@@ -255,6 +256,13 @@ def rewritten(item: dict[str, Any]) -> dict[str, Any]:
             changed[name] = _ws_key(ws, key)
     for name in dropped_attributes(item, source_pk):
         changed.pop(name, None)
+    if is_prototype(item, source_pk) and str(item.get('sk', '')).startswith(PROTOTYPE_SK_PREFIX) \
+            and item.get('document_id'):
+        # A version made before 3h-S7's store names no pin form (the deployment reads it by its formula); in default a
+        # version without one is refused its testers' card (project_validation_routes.py ``save_validation_form``).
+        # The forms step copies the form under the formula's id: the copy names it. ``form_id_of`` gives a version
+        # already naming a valid form that form, unchanged, and every other one the formula's.
+        changed[PIN_FORM_FIELD] = form_id_of(item)
     if has_page(item, source_pk) and item.get(PROTOTYPE_URL) and item.get(PROTOTYPE_FORMAT) != HTML_FORMAT:
         # The generator reads a revision's base from its page on the format or the URL (document_generator/handler.py
         # ``_prior_prototype_html``), else from ``content``: the URL dropped, the format keeps that decision (the

@@ -32712,6 +32712,40 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.422.00",
+      "aliases": [
+        "7.422.0"
+      ],
+      "title": "3h-M2, the voc-projects wave: a prototype version moved into default names the pin form its copy keeps.",
+      "source": {
+        "changelog": "7.422.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_moved_prototype_version_names_the_pin_form_its_copy_keeps",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ed3307806f9e238ea6044a1c8d730842b62068190da131bd7dfa520d2e459ec0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration step (scripts/workspaces/migrate_copy.py projects, P2's rewrite): no page or route a person reaches changes; the card a moved version then saves in default is the Validate step's own flow, which runs only after the flip.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

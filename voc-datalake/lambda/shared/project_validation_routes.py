@@ -485,7 +485,9 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
         prototype_id = _prototype_of(block, rows)
     # The version's own form (its stored ``pin_form_id``; a deployment row made before 3h-S7's store has none and is
     # read with the deployment's formula, ``form_id_of``). A workspace row without one has no form of its own, so it is
-    # refused rather than read with the deployment's formula, whose lookup no workspace form has (3h-S7's card).
+    # refused rather than read with the deployment's formula, whose lookup no workspace form has (3h-S7's card). A
+    # version M2 moved into default names the formula's id (the one its copied form keeps, 7.422.00): its form's lookup
+    # is written only by M3, so its testers' pins reach default only from M3 on (docs/multi-workspace.md, M3).
     version = _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
     if workspace is not None and not is_pin_form_id(version.get(PIN_FORM_FIELD)):
         raise NotFoundError('This prototype has no feedback form: build a new version of it first')

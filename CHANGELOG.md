@@ -18,6 +18,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.422.00] - 2026-12-07
+
+3h-M2, the voc-projects wave: a prototype version moved into default names the pin form its copy keeps. Before, a
+moved version made before 3h-S7's store (no `pin_form_id`) was refused its testers' card in default: the Validate
+step's 404 "This prototype has no feedback form: build a new version of it first" (7.373.00's refusal of a workspace
+version without its own form). The migration lane's pin-forms fix, slice B (voc-mp-g's 06:45 and 07:10, the Mac's
+16:53). The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`scripts/workspaces/migration_row_objects.py` `rewritten`** (P2's rewrite of a copied project row): a
+  `PROTOTYPE#` version row with a `document_id` gets `pin_form_id` = `form_id_of` the row. For a row with no valid
+  `pin_form_id` that is the deployment's formula's id, the one M2's `forms` step copies the form under into default's
+  forms partition; a row already naming a valid form keeps it (`form_id_of` returns it, so no guard of its
+  own). Deterministic, so a rerun's copy compares equal. Nothing else changes: no lookup row is written (M3 routes
+  the pin forms; 7.421.04's guard and M3 note), and the deployment's row stays as it is.
+- **Until M3, the card works only half:** a moved version's card saves on default's copy of its form, but that form
+  has no lookup row until M3 writes it, so testers' pins keep going to the deployment's form. The cut-over (M3)
+  therefore has to come before anyone relies on a moved version's card in default. The Validate route's comment
+  (`project_validation_routes.py` `save_validation_form`) now says so; no code there changes.
+- **A default already copied by an earlier M2 run** keeps its unstamped copies: a rerun counts them `changed` and
+  leaves them for M3's delta, never overwriting. Such a default needs its projects copy redone. No deployment has
+  run M2 for real yet (b- waits for the owner).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_project_objects.py`: a moved version names the formula's form, `pf_` and 16
+  hex; a version already naming a form of its own (not the formula's, so keeping it and overwriting it tell apart)
+  keeps it; one holding a value that is no pin form id gets the formula's; a version without a document id and a
+  `DOC#` row of the prototype type get none; the deployment's row is left without one. Red before
+  (`assert None == 'pf_…'`). The file: 70 pass.
+
+### Docs
+
+- `docs/multi-workspace.md`, M3's verify: a moved version whose deployment never saved its testers' card had no
+  form, and passes; M2 stamps it the formula's id all the same, which its card's first save in default creates.
+
 ## [7.421.05] - 2026-12-07
 
 Tests only: 7.414.00's (the Library page) train-19 follow-up, as voc-eval asked (07:49, 08:2x). Its e2e cases 2 and 3

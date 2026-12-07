@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from shared import prototype_pins
 from shared.test.migrate_scripts import (
     RAW_BUCKET,
     copies_of,
@@ -286,6 +287,40 @@ def test_a_prototype_series_bookkeeping_and_an_inline_prototype_name_no_object(s
     assert (report['outcome'], counts['objects_copied'], counts['objects_missing']) == ('copied', 4, 0)
     inline = copies_of(deployment, deployment.projects)[f'WS#{deployment.ws}#PROJECT#proj_1', 'DOC#doc_8']
     assert (inline['content'], 'prototype_url' in inline) == ('<html>inline</html>', False)
+
+
+def test_a_moved_prototype_version_names_the_pin_form_its_copy_keeps(script, deployment):
+    """A version made before 3h-S7's store names no pin form (the deployment read it by its formula, ``form_id_of``);
+    in default a version without one is refused its testers' card (project_validation_routes.py
+    ``save_validation_form``, 7.373.00). The copy names the id the forms step copies its form under, the formula's, so
+    the moved version's card saves in default; a version already naming its form keeps it."""
+    # (a valid id that is not the formula's, so keeping it and overwriting it with the formula's tell apart)
+    own_form = 'pf_00000000000000a3'
+    assert own_form != prototype_pins.pin_form_id('doc_3')
+    deployment.projects.put_item(Item={'pk': 'PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_3', 'document_id': 'doc_3',
+                                       'document_type': 'prototype', 'title': 'Named form',
+                                       prototype_pins.PIN_FORM_FIELD: own_form})
+    # A version holding a value that is no pin form id gets the formula's; one without a document id gets none.
+    deployment.projects.put_item(Item={'pk': 'PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_4', 'document_id': 'doc_4',
+                                       'document_type': 'prototype', 'title': 'Bad form id',
+                                       prototype_pins.PIN_FORM_FIELD: 'pf_bad'})
+    deployment.projects.put_item(Item={'pk': 'PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_5', 'document_type': 'prototype',
+                                       'title': 'No document id'})
+    # An older document row of the prototype type (``DOC#``, never a version the Validate step reads): no stamp.
+    deployment.projects.put_item(Item={'pk': 'PROJECT#proj_1', 'sk': 'DOC#doc_8', 'document_type': 'prototype',
+                                       'document_id': 'doc_8', 'content': '<html>inline</html>'})
+    _run(script, deployment.store)
+    copies = copies_of(deployment, deployment.projects)
+    assert prototype_pins.PIN_FORM_FIELD not in copies[f'WS#{deployment.ws}#PROJECT#proj_1', 'DOC#doc_8']
+    moved = copies[f'WS#{deployment.ws}#PROJECT#proj_1', 'PROTOTYPE#doc_2']
+    assert moved.get(prototype_pins.PIN_FORM_FIELD) == prototype_pins.pin_form_id('doc_2')
+    assert prototype_pins.is_pin_form_id(moved[prototype_pins.PIN_FORM_FIELD])
+    named = copies[f'WS#{deployment.ws}#PROJECT#proj_1', 'PROTOTYPE#doc_3']
+    assert named[prototype_pins.PIN_FORM_FIELD] == own_form
+    bad = copies[f'WS#{deployment.ws}#PROJECT#proj_1', 'PROTOTYPE#doc_4']
+    assert bad[prototype_pins.PIN_FORM_FIELD] == prototype_pins.pin_form_id('doc_4')
+    assert prototype_pins.PIN_FORM_FIELD not in copies[f'WS#{deployment.ws}#PROJECT#proj_1', 'PROTOTYPE#doc_5']
+    assert prototype_pins.PIN_FORM_FIELD not in rows_by_key(deployment.projects)['PROJECT#proj_1', 'PROTOTYPE#doc_2']
 
 
 def test_a_page_backed_prototype_dropping_its_url_keeps_its_html_format(script, deployment):
