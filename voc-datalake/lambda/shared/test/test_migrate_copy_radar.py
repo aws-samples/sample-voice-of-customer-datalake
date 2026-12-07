@@ -181,6 +181,7 @@ def test_a_row_the_family_does_not_have_refuses_the_step(script, deployment, row
     deployment.tables[TABLE].put_item(Item=row)
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'radar'), report
+    assert _copies(deployment) == {}   # refused before anything of its page is written
 
 
 def test_the_copies_are_defaults_rows_to_m1(script, deployment):
