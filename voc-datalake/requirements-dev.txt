@@ -20,7 +20,7 @@ pytest-xdist==3.8.0
 # The suite's clock is moved to 12:00 UTC of the run's own day (conftest.py), so a run that crosses
 # midnight UTC cannot split "today" between a fixture and the handler under test. Pinned exactly.
 time-machine==3.6.0
-moto[dynamodb,s3,sqs,secretsmanager]>=5.2.5
+moto[dynamodb,s3,sqs,secretsmanager]>=5.2.6
 # Draft-4 JSON Schema validator: lambda/api/test/test_public_body_models_parity.py checks the API Gateway request
 # models against the handlers with it (pinned to the version moto / Powertools already resolve).
 jsonschema==4.26.0
