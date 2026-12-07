@@ -69,6 +69,7 @@ def test_module_level():
 '''
 
 
+# jscpd:ignore-start — the git helpers as test_history.py has them, kept per file (no shared test module here)
 @pytest.fixture(autouse=True)
 def _isolated_git(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv('GIT_CONFIG_GLOBAL', '/dev/null')
@@ -79,6 +80,7 @@ def git(repo: Path, *args: str) -> str:
     done = subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],  # noqa: S603, S607 — git from PATH, fixed words
                           check=True, capture_output=True, text=True)
     return done.stdout.strip()
+# jscpd:ignore-end of the restated git helpers
 
 
 def commit_all(repo: Path, message: str) -> str:
@@ -338,6 +340,7 @@ def test_revert_moves_a_trains_carries_back_and_they_stay_moved(accepted: Path, 
     assert 'its carry was reverted at' in capsys.readouterr().out
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_a_replay_accept_drops_the_carried_record(accepted: Path, capsys: pytest.CaptureFixture[str]):
     edit(accepted, TEST_FILE, *ADD_TEST)
     sha = commit_all(accepted, 'another test')
@@ -349,6 +352,7 @@ def test_a_replay_accept_drops_the_carried_record(accepted: Path, capsys: pytest
     assert carry.CARRIED_KEY not in entry(accepted)
     capsys.readouterr()
     assert run(accepted, 'check') == 0
+# jscpd:ignore-end of the restated carry cases
 
 
 def test_a_lockfile_whose_only_change_is_the_releases_version_carries(accepted: Path,
@@ -461,6 +465,7 @@ def test_an_older_acceptance_carries_from_its_verdicts_sha_and_then_from_its_rec
     assert f'carried, but no longer carries: a file the test reads {DEEP} changed' in capsys.readouterr().out
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_an_older_acceptance_judged_on_a_staged_tree_is_replayed_once(tmp_path: Path,
                                                                       capsys: pytest.CaptureFixture[str]):
     """The fallback takes the verdict's sha as what was judged only when it gives back the verdict's digest."""
@@ -499,8 +504,10 @@ def test_accept_records_what_was_judged_and_an_edit_to_it_is_refused(accepted: P
     registry.save(accepted, reg)
     commit_all(accepted, 'a change and a judged to fit it')
     assert 'entry.judged changed since the acceptance was recorded' in carry_out(accepted, capsys)
+# jscpd:ignore-end of the restated carry cases
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_accept_records_nothing_as_judged_when_the_evidence_cannot_be_compared(tmp_path: Path,
                                                                                capsys: pytest.CaptureFixture[str]):
     repo = planted.plant(tmp_path)
@@ -517,6 +524,7 @@ def test_accept_records_nothing_as_judged_when_the_evidence_cannot_be_compared(t
     assert run(repo, 'accept', ITEM, TEST, '--verdict', rel, '--session', 'eval-1/a') == 0
     assert 'nothing recorded as judged' in capsys.readouterr().out
     assert carry.JUDGED_KEY not in entry(repo)
+# jscpd:ignore-end of the restated carry cases
 
 
 def test_an_upstream_change_to_the_break_target_at_landing_is_refused(tmp_path: Path,
@@ -541,6 +549,7 @@ def test_an_upstream_change_to_the_break_target_at_landing_is_refused(tmp_path: 
             in capsys.readouterr().out)
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_a_first_carry_after_a_landing_whose_upstream_moved_a_deep_support_file_refuses(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """Round 3's blocker (quality, first-principles): the support file two imports away changed upstream, the train
@@ -575,6 +584,7 @@ def test_a_decision_recorded_upstream_and_landed_with_the_train_refuses_the_carr
     drop_unreachable(repo)
     out = carry_out(repo, capsys, '--write')
     assert f'docs/test-verdicts/{ITEM}/decision.md changed since the acceptance was recorded' in out
+# jscpd:ignore-end of the restated carry cases
 
 
 def test_an_older_acceptance_refuses_an_upstream_decision_landed_with_its_train(
@@ -753,6 +763,7 @@ def test_a_deleted_toolchain_file_carries_nothing(accepted: Path, capsys: pytest
     assert 'the toolchain changed since' in carry_out(accepted, capsys)
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_carry_lists_a_carried_entry_that_no_longer_carries(accepted: Path, capsys: pytest.CaptureFixture[str]):
     edit(accepted, TEST_FILE, *ADD_TEST)
     commit_all(accepted, 'another test')
@@ -763,6 +774,7 @@ def test_carry_lists_a_carried_entry_that_no_longer_carries(accepted: Path, caps
     out = carry_out(accepted, capsys, '--write')
     assert f"{ITEM}: {TEST}: moved, for an evaluator: the break's target" in out
     assert '0 carried, 1 moved' in out
+# jscpd:ignore-end of the restated carry cases
 
 
 def test_an_older_acceptances_record_that_does_not_match_its_verdicts_sha_is_refused(
@@ -864,6 +876,7 @@ def test_a_vitest_test_refuses_on_its_file_or_its_configs_imports(tmp_path: Path
     assert f'a file the test reads {rel} changed since' in carry_out(repo, capsys)
 
 
+# jscpd:ignore-start — the carry cases restate the planted repository and its edit-and-carry steps, kept per case so each reads alone
 def test_a_later_carry_run_keeps_the_train_that_made_a_carry(accepted: Path, capsys: pytest.CaptureFixture[str]):
     edit(accepted, TEST_FILE, *ADD_TEST)
     first = commit_all(accepted, 'another test')
@@ -874,6 +887,7 @@ def test_a_later_carry_run_keeps_the_train_that_made_a_carry(accepted: Path, cap
     assert 'feature_gate carry: 0 carried, 0 moved' in carry_out(accepted, capsys, '--write')
     assert entry(accepted)[carry.CARRIED_KEY]['to'] == first   # --revert of that train still finds it
     assert f'moved again, for an evaluator: {TEST}' in carry_out(accepted, capsys, '--revert', first)
+# jscpd:ignore-end of the restated carry cases
 
 
 def test_a_file_joining_the_digest_after_a_carry_refuses_it_though_the_record_is_there(
