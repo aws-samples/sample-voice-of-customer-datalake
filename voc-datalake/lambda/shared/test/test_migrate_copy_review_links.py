@@ -3,9 +3,11 @@ into default (docs/multi-workspace.md, the row families' "Review links"), agains
 
 Default's hard delete reaches a link only through its workspace's registry (``WS#{d}#DOCSHARE_IDS``), so each link's
 registry row is put in default before the link, copied from the deployment's own registry. A link the registry does not
-hold, an id not shaped like one, a link of a project the project registry does not hold, or a listing index refuses the
-step. The backfill's marker and a workspace's routing rows are not this step's; routing to default is M3's. The script
-is loaded by path."""
+hold, an id not shaped like one, a link of a project the project registry does not hold, a link of a project the
+deployment deleted (``deleted_project_link``), a row of a link's partition other than its META or naming another
+project or series (``unknown_link_row``), a listing index, or a registry row at default's key that differs
+(``registry_differs``) refuses the step. The backfill's marker and a workspace's routing rows are not this step's;
+routing to default is M3's. The script is loaded by path."""
 from __future__ import annotations
 
 from dataclasses import replace

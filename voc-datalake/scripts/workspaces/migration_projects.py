@@ -32,6 +32,11 @@ the decisions, every store injected; the objects themselves are migration_row_ob
   copied under ``ws/{d}/`` before their row, and the row rewritten to name the copies; any other object reference
   (``check_objects``: one nested in a map or list, another attribute naming an ``s3://`` URI) is refused
   (``object_not_moved``).
+- **A voice session's pointer** (``PROJECT#{id}`` / ``VOICE#{session}``) moves with its project; the session's own row
+  (``VOICE#{session}`` / ``SESSION``, the relay's partition, the kept family ``voice_sessions``) does not. A row
+  naming no workspace is decided by its pointer alone (shared/voice_sessions.py ``session_row``), and M3 stamps
+  default's id on each such row after the mark, so default's hard delete reaches it from then: a precondition of M3
+  (docs/multi-workspace.md, "The voice sessions"). Until then nothing of the session is default's.
 - **The listing index** (``check_listing_index``): a row's ``gsi1pk`` is ``TYPE#PROJECT`` on a project's ``META``, or
   its own project's ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS``, or absent; anything else refuses
   (``unknown_listing_index``).

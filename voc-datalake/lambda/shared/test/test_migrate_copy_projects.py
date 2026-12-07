@@ -120,6 +120,24 @@ def test_every_row_moves_under_defaults_keys_and_the_registries_first(script, de
     assert not any(pk.startswith(f'WS#{ws}#PROJECTS_SWITCH') for pk, _sk in copies)
 
 
+def test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays(script, deployment):
+    """The voice sessions (docs/multi-workspace.md, placed in 7.343.00): a project's pointer ``VOICE#{session}`` moves
+    with its project, and the session's own row (``VOICE#{session}`` / ``SESSION``, the relay's partition by IAM, its
+    own family ``voice_sessions``, kept) is neither copied nor changed: a row naming no workspace is decided by its
+    pointer alone (shared/voice_sessions.py ``session_row``), and M3 stamps default's id on it after the mark, so
+    default's hard delete reaches it from then (until M3, nothing of it is default's)."""
+    pointer = {'pk': 'PROJECT#proj_1', 'sk': 'VOICE#vs_1', 'persona_id': 'per_1', 'created_at': CREATED}
+    session = {'pk': 'VOICE#vs_1', 'sk': 'SESSION', 'project_id': 'proj_1', 'persona_id': 'per_1', 'status': 'ended'}
+    for row in (pointer, session):
+        deployment.projects.put_item(Item=row)
+    assert _run(script, deployment.store)['outcome'] == 'copied'
+    ws = deployment.ws
+    copies = copies_of(deployment, deployment.projects)
+    assert (f'WS#{ws}#PROJECT#proj_1', 'VOICE#vs_1') in copies
+    assert not any(pk.endswith('VOICE#vs_1') for pk, _sk in copies)
+    assert rows_by_key(deployment.projects)['VOICE#vs_1', 'SESSION'] == session  # no workspace_id until M3
+
+
 def test_the_series_registry_becomes_the_projects_list_of_its_series(script, deployment):
     """A workspace lists a commented series in its project's partition (shared/project_keys.py
     ``comment_series_item``); a copy under ``WS#{d}#COMMENT_SERIES_IDS`` would be a partition the delete never reads."""

@@ -1991,12 +1991,11 @@ def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key:
     """A page's row objects (P2), each copied under default's prefix before any row naming it is written (default's
     hard delete reaches each copy by its ``ws/{d}/`` prefix sweep, rows or not), counted and its keyed digest kept for
     the page's record; one named twice on the page (two rows of one prototype, say) is copied once. The hold is renewed
-    before each write (the engine's ``renew``) and once more after the last object, before the rows: a hold lost stops
-    the page there (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep."""
-    unique = list(dict.fromkeys(moves))
-    for move in unique:
+    before each write (the engine's ``renew``) and after each object, written or found ``already`` (a rerun's compare
+    reads the source and the copy whole), so the last renewal comes before the rows: a hold lost stops the page there
+    (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep."""
+    for move in dict.fromkeys(moves):
         _count_object(counts, *store.copy_row_object(ws, move, key, renew))
-    if unique:
         renew()
 
 

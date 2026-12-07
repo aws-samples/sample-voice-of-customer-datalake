@@ -3165,7 +3165,13 @@ queued in Lambda's async queue between two is not seen until it starts.
    metadata as it was, 7.409.00) posts from `ws/{d}/` only once 7.356.00's Open item is decided, so the mark's
    release needs that too: either the copied pages and their forms rewritten to default's scoped form ids, or the
    CSP function accepting a deployment pin form id under default's one id only (never under any `/ws/` path, which
-   would let one workspace's page post to another's form). The schedules still
+   would let one workspace's page post to another's form). **The deployment's library and its project links**
+   (7.412.00): with the switch on, a request naming no workspace still lists, creates and edits the deployment's
+   library items, yet every project link it sends gets the projects API's 409 (`workspace_required`); the
+   Library page already offers the project field inside a workspace once the switch is on (7.414.00,
+   `workspace/projectLinks.ts`), default included. So the flip needs the library's routes outside a workspace
+   settled (read-only after the mark, as the design keeps the old keys, or refused as the project routes are) before
+   the switch turns on. The schedules still
    skip the deployment and do not yet
    take default, and public, form, token and webhook writes keep answering 503.
 6. **Hold.** `--hold` stops here: the operator checks default's reads. Nothing can write in default or the

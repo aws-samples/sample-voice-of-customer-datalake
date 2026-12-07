@@ -23,7 +23,7 @@ a workspace) or the person who uploaded it (while they still write there) delete
 
 Project links (``_check_project``): a project the caller can see in the request's scope, as the project routes decide
 it; a workspace's own projects only once the projects' switch is on (``PROJECTS_RESOLVE``), until then a link from a
-workspace's library is refused by name.
+workspace's library is refused by name and code (``NOT_IN_A_WORKSPACE_CODE``, 400 ``project_link_unavailable``).
 """
 from __future__ import annotations
 
@@ -92,7 +92,9 @@ NEEDS_AN_EDITOR: Final = 'Adding or changing library items needs the editor or a
 DELETE_REFUSED: Final = 'Only an admin or the person who uploaded it can delete this item'
 #: A project link from a workspace's library while the projects' switch is off: a workspace holds no project yet.
 NOT_IN_A_WORKSPACE: Final = 'Linking a library item to a project is not available in a workspace yet.'
-#: Its code, which the Library page reads (never the words above).
+#: Its code, for the frontend to read rather than the words above. Until the frontend matches it (a follow-up: the
+#: Library page's ``BY_CODE`` in src/pages/Library/libraryErrors.ts, and ``isLinkRefusedHere`` in
+#: workspace/projectLinks.ts), the interview save matches the words and the item editor shows its generic refusal.
 NOT_IN_A_WORKSPACE_CODE: Final = 'project_link_unavailable'
 _SORTS: Final = ('newest', 'oldest', 'title', 'doc_date')
 _WORD: Final = re.compile(r'[\w-]{3,}', re.UNICODE)

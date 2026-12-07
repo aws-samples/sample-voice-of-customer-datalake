@@ -6,9 +6,9 @@ scripts/workspaces/migrate_copy.py's; this module holds the decisions, every sto
   workspace's registry, ``WS#{d}#DOCSHARE_IDS`` / ``{id}`` (jobs/workspace_delete/sweeps.py ``_review_link_pages``),
   and a workspace's per-project delete through the same rows' ``project_id``. So before a page's links are copied,
   each one's registry row is put in default first, copied from the deployment's own registry (``DOCSHARE_IDS`` /
-  ``{id}``, read whole under each page's lock): the same row the Scan copies when it reaches the registry (a
-  deployment's and a workspace's registry rows hold the same fields, shared/document_share.py ``_deployment_rows``,
-  ``_workspace_rows``), so the Scan counts it ``already`` then.
+  ``{id}``, read whole with each page, under its lock in ``--apply``): the same row the Scan copies when it reaches
+  the registry (a deployment's and a workspace's registry rows hold the same fields, shared/document_share.py
+  ``_deployment_rows``, ``_workspace_rows``), so the Scan counts it ``already`` then.
 - **Nothing unregistered is copied** (``check_row``): a link row whose id the registry does not hold refuses
   (``unregistered_link``); an id not shaped like a link id refuses (``malformed_id``: the delete drops such a
   registry row and reaches nothing); a registry row of a project the project registry never held refuses

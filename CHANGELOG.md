@@ -18,6 +18,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.00] - 2026-12-07
+
+The follow-ups train 18's reviews left the voc-projects wave (7.408.00 to 7.412.00): the M3 and flip preconditions
+named, one hold renewal made true, 7.412.00's two tests made registrable, and the wave's docstrings and entries
+tidied. Only the operator's migration scripts and tests change, with comments and docs; nothing deployed changes.
+
+### Changed
+
+- **The row objects renew the hold after each object** (`scripts/workspaces/migrate_copy.py` `_move_objects`,
+  7.409.00): before each write, as before, and now after each object too, written or found `already`. A rerun writes
+  no object yet compares each source with its copy, both read whole, so 7.409.00's renewal once after the last
+  object let a page of many large objects hold the lock unrenewed. A page's object bytes still have no cap of their
+  own (a follow-up, below).
+- **The voice sessions' pointers, said** (`migration_projects.py`'s rules, 7.408.00): a project's `VOICE#{session}`
+  pointer moves with it and the session's own row stays (the kept family `voice_sessions`), as the design places
+  them ("The voice sessions", 7.343.00): a row naming no workspace is decided by its pointer, and M3 stamps default's
+  id on it after the mark, so default's hard delete reaches it from then. A precondition of M3, now pinned by a test.
+- **The library's code, said truly** (`lambda/shared/library_routes.py`, 7.412.00): `project_link_unavailable` is
+  for the frontend to read, and the Library page's `BY_CODE` is to match it (a frontend follow-up); until then the
+  page shows its generic refusal. The module docstring names the code.
+- **The flip needs the deployment's library settled** (`docs/multi-workspace.md`, the cut-over mark's step 5): with
+  the switch on, a request naming no workspace still serves the deployment's library, whose every project link gets
+  the 409 (the page already offers the field inside a workspace once the switch is on, 7.414.00).
+- `migration_links.py`'s docstring: the registry is read whole with each page, under its lock in `--apply` (the dry
+  run holds none). `test_migrate_copy_review_links.py`'s docstring names every refusal it tests.
+- The wave's CHANGELOG entries: their Tests bullets carry no commit hashes (the steering's rule), and two broken
+  wraps are mended.
+
+### Not changed
+
+- **M1 and the objects under `projects/` outside a product document** (a review's should-fix, answered): M1 counts
+  them apart as `projects/:other`, unplaced (`migration_quiet.py` `projects_split`), and refuses on any, as
+  `test_the_raw_buckets_objects_are_counted_by_prefix_and_kind` pins with `projects/` stepped. So 7.409.00's
+  CHANGELOG is right that the rest of `projects/` stays unplaced.
+
+### Open
+
+- **A page's row object bytes have no cap** (Scale, S1): a projects page is up to 5,000 rows and its objects are
+  copied under one hold, renewed after each, so an erasure waiting for the lock waits that page. Recommended still:
+  end a projects page at the `objects` step's byte total.
+- **The renewals double on a first run** (one before each write, one after each object): a conditional write on
+  the one lock row each, for an operator's script; bounded by the page's objects.
+
+### Tests
+
+- `test_migrate_copy_project_objects.py`: a rerun renews the hold after each object it finds `already` (red before:
+  once); a first run renews before each write and after each object.
+- `test_migrate_copy_projects.py`: a voice session's pointer moves with its project, and its session row is neither
+  copied nor changed.
+- `test_project_routes_workspace.py`: 7.412.00's two tests of the projects a workspace's library never links carry
+  their parametrize mark written out (the feature gate reads a test's cases from its own mark, never from one held in
+  a variable), so their eight cases can be registered.
+
 ## [7.420.00] - 2026-12-07
 
 The conductor's pin calls are pinned as the migration's blocker clause assumes (7.391.00's review, voc-eval's
@@ -659,16 +712,15 @@ projects' switch is on. Nothing deployed changes until then: every deployment's 
 - `voc-datalake/lambda/api/test/test_project_routes_workspace.py`, the switch on: a workspace's library links and
   relinks its own project and stores it, B's alike; another workspace's, the deployment's, a deleted or an unknown
   project is the one 404 on a create and on an edit, the item as it was; a member who cannot see the project, also in
-  the deployment's `admins`, gets the same 404; an agent links none; default's library links a project copied under
-  its deployment id; outside a workspace, the 409; a link cleared after, the switch on and off (an empty id never
-  checked). Each red on the code before (a 400, or the 201 outside a workspace; the cleared link's only by the link
-  its setup makes). Pinned, green before: with the switch off, the refusal by name and the deployment's link as
-  before; the refusal's code, red before (it had none).
-- P5 was judged GO on d68983b55 (ceefe5582, an earlier working number) and carried here onto the rebuilt P1 to P4,
-  unchanged but for the refusal's code (fa7d67c49); then carried onto train 16 with them, unchanged. P5's suites
-  pass there: train 16 leaves the library's routes and the scope decision they share with the project routes as
-  they were (`project_request_scope`, `project_gate`, `request_workspace`, `_request_scope_of`); its S7 stack
-  changes other project routes only.
+  the deployment's `admins`, gets the same 404; an agent links none; default's library links a project copied under its
+  deployment id; outside a workspace, the 409; a link cleared after, the switch on and off (an empty id never checked).
+  Each red on the code before (a 400, or the 201 outside a workspace; the cleared link's only by the link its setup
+  makes). Pinned, green before: with the switch off, the refusal by name and the deployment's link as before; the
+  refusal's code, red before (it had none).
+- P5 was judged GO before (an earlier working number) and carried here onto the rebuilt P1 to P4, unchanged but for the
+  refusal's code; then carried onto train 16 with them, unchanged. P5's suites pass there: train 16 leaves the library's
+  routes and the scope decision they share with the project routes as they were (`project_request_scope`,
+  `project_gate`, `request_workspace`, `_request_scope_of`); its S7 stack changes other project routes only.
 
 ## [7.411.00] - 2026-12-07
 
@@ -770,21 +822,20 @@ changes.
 
 ### Tests
 
-- `lambda/shared/test/test_migrate_copy_library.py` (new: P4's 43 cases, its order test on the engine's path, its
-  limits test without P2's cap and its read test reading the page's items only; 10 new: the step failing closed
-  without its guard in both modes, the ready and failed windows either side of 16 minutes, zoned and not, a walk
-  resumed mid-way finding its objects already, an item changed during the run having its new text copied), against
-  moto
-  DynamoDB, KMS and S3: the passages met before their item row, the windows at the run's own clock either side of
-  16 and 76 minutes, zoned and not; `migrate_scripts.py` `run_copy_step` takes a clock;
-  `test_project_workspace_keyword.py`: the ratchet's +4 for the item's row and source keys. P4 was judged GO on P3's old
-  base (6a09b1b6b, an earlier working number) and rebuilt on the page guards and the objects step's engine; then
-  carried onto train 16 with P1 to P3, and given M1's stepped pair and prefix (above).
+- `lambda/shared/test/test_migrate_copy_library.py` (new: P4's 43 cases, its order test on the engine's path, its limits
+  test without P2's cap and its read test reading the page's items only; 10 new: the step failing closed without its
+  guard in both modes, the ready and failed windows either side of 16 minutes, zoned and not, a walk resumed mid-way
+  finding its objects already, an item changed during the run having its new text copied), against moto DynamoDB, KMS
+  and S3: the passages met before their item row, the windows at the run's own clock either side of 16 and 76 minutes,
+  zoned and not; `migrate_scripts.py` `run_copy_step` takes a clock; `test_project_workspace_keyword.py`: the ratchet's
+  +4 for the item's row and source keys. P4 was judged GO on P3's old base (an earlier working number) and rebuilt on
+  the page guards and the objects step's engine; then carried onto train 16 with P1 to P3, and given M1's stepped pair
+  and prefix (above).
 - `test_migrate_default_script.py` and `test_migration_quiet_script.py`, M1's waiting families and prefixes: a library
   item's row and `library/`'s objects now pass (red without them, as are the two list tests in
   `test_migrate_copy_script.py`).
-- `test_migrate_copy_library.py`'s rerun case also asserts the item row its passages register found equal and never
-  put again (`listed` 0, `listed_already` 1): no case pinned `register_rows`' `already` count.
+- `test_migrate_copy_library.py`'s rerun case also asserts the item row its passages register found equal and never put
+  again (`listed` 0, `listed_already` 1): no case pinned `register_rows`' `already` count.
 
 ## [7.410.00] - 2026-12-07
 
@@ -842,15 +893,15 @@ default, the registry row put first. Only the operator's migration scripts chang
 
 ### Tests
 
-- `lambda/shared/test/test_migrate_copy_review_links.py` (new: P3's 30 cases and 9 new: the step failing closed
-  without its guard in both modes, `unknown_link_row` in the dry run too, a page without a link reading nothing, a
-  page reading its own links' projects' `META` only, a deleted project's link refused on its own page in both
-  modes), against moto; `test_migrate_copy_projects.py`: the projects' steps fail closed in the dry run too (2 new
-  cases); `test_project_workspace_keyword.py`: the ratchet's +1 for the linked project's META read. P3 was judged GO
-  on P2's old base (24ac3e885, 7.389.00) and rebuilt on the page guards; then carried onto train 16 with P1 and P2,
-  and given M1's stepped pair (above).
-- `test_migrate_default_script.py`, M1's waiting families: a review link's row now passes precondition 2 (red
-  without the pair, as is `test_m1s_stepped_families_are_exactly_the_copy_steps_families`).
+- `lambda/shared/test/test_migrate_copy_review_links.py` (new: P3's 30 cases and 9 new: the step failing closed without
+  its guard in both modes, `unknown_link_row` in the dry run too, a page without a link reading nothing, a page reading
+  its own links' projects' `META` only, a deleted project's link refused on its own page in both modes), against moto;
+  `test_migrate_copy_projects.py`: the projects' steps fail closed in the dry run too (2 new cases);
+  `test_project_workspace_keyword.py`: the ratchet's +1 for the linked project's META read. P3 was judged GO on P2's old
+  base (7.389.00) and rebuilt on the page guards; then carried onto train 16 with P1 and P2, and given M1's stepped pair
+  (above).
+- `test_migrate_default_script.py`, M1's waiting families: a review link's row now passes precondition 2 (red without
+  the pair, as is `test_m1s_stepped_families_are_exactly_the_copy_steps_families`).
 
 ### For M3 (docs/multi-workspace.md)
 
@@ -936,8 +987,7 @@ document's files and a prototype's page. Only the operator's migration scripts c
     completion) and once more after the last object, before the rows: a page of many large objects never lets it go
     stale, and a hold lost stops the page there (`migration_lock`), its rows unwritten;
   - `objects_copied`, `objects_already`, `objects_changed`, `objects_missing` and `objects_removed` counted,
-    checkpointed and shown for
-    the `projects` step only;
+    checkpointed and shown for the `projects` step only;
   - the dry run checks each source with a HEAD, each once in its walk, and reports `objects` (`would_copy`,
     `missing`). It does not read the copies' keys: an earlier copy there shows only in `--apply` (`objects_already`
     or `objects_changed`).
@@ -1025,21 +1075,20 @@ document's files and a prototype's page. Only the operator's migration scripts c
 ### Tests
 
 - `lambda/shared/test/test_migrate_copy_project_objects.py` (new), against moto DynamoDB, KMS and S3 (versioned,
-  KMS-encrypted objects), its digests checked against HMACs worked out in the test; P2's tests of its own copy (its
-  64 MiB cap, its 412 read back, its renewal every 25) replaced by the engine's path: the copy key held under default's
-  row prefixes (11 cases), a renewal before each write, a source replaced or removed between its HEAD and its GET
-  (stopped by name, rows unwritten, a rerun copies it), a read shorter than its object never put, a refused put or
-  get and a 409 raised as the step's error, an earlier copy changed since (other bytes, other headers) counted
-  `objects_changed` and never overwritten, a source removed since its copy counted `objects_removed`.
-  `test_migrate_copy_projects.py`: the objects' refusals
-  name what the copy cannot follow, and `project_links` refuses every object reference (3 new). P2 was judged GO on
-  P1's old base (65b52ac85, 7.388.00) and rebuilt on the copy engine landed since; then carried onto train 16 with
-  P1, and given M1's stepped prefixes (above).
+  KMS-encrypted objects), its digests checked against HMACs worked out in the test; P2's tests of its own copy (its 64
+  MiB cap, its 412 read back, its renewal every 25) replaced by the engine's path: the copy key held under default's row
+  prefixes (11 cases), a renewal before each write, a source replaced or removed between its HEAD and its GET (stopped
+  by name, rows unwritten, a rerun copies it), a read shorter than its object never put, a refused put or get and a 409
+  raised as the step's error, an earlier copy changed since (other bytes, other headers) counted `objects_changed` and
+  never overwritten, a source removed since its copy counted `objects_removed`. `test_migrate_copy_projects.py`: the
+  objects' refusals name what the copy cannot follow, and `project_links` refuses every object reference (3 new). P2 was
+  judged GO on P1's old base (7.388.00) and rebuilt on the copy engine landed since; then carried onto train 16 with P1,
+  and given M1's stepped prefixes (above).
 - `test_migration_quiet_script.py`, M1's waiting prefixes: `avatars/`, `projects/` and `prototypes/` now pass
-  `s3_prefixes` (red without them, and `test_migrate_copy_script.py`'s list test, which now holds `STEPPED_PREFIXES`
-  to the `objects` step's prefixes and `ROW_PREFIXES` together); the report's waiting example is `memory-imports/`.
-- `test_migrate_copy_project_objects.py`: a page-backed prototype that drops its URL gets `prototype_format: 'html'`;
-  an inline one and one that says its format are copied as before (red before: the format was dropped with the URL).
+  `s3_prefixes` (red without them, and `test_migrate_copy_script.py`'s list test, which now holds `STEPPED_PREFIXES` to
+  the `objects` step's prefixes and `ROW_PREFIXES` together); the report's waiting example is `memory-imports/`.
+- `test_migrate_copy_project_objects.py`: a page-backed prototype that drops its URL gets `prototype_format: 'html'`; an
+  inline one and one that says its format are copied as before (red before: the format was dropped with the URL).
 
 ## [7.408.00] - 2026-12-07
 
@@ -1142,16 +1191,15 @@ in default before it. Only the operator's migration scripts change; nothing depl
 
 ### Tests
 
-- `lambda/shared/test/test_migrate_copy_projects.py` (new) and `test_migrate_default_script.py` (the claims stubs
-  take default's id; 2 new tests), against moto; `test_migrate_copy_runs.py`: a page with an item naming a workspace
-  writes none of its rows in `--apply` (red on 8db835d12: four runs copied first); `test_migration_copy.py`'s table
-  that is not copied is now
-  voc-agents (voc-projects is). P1 was judged GO on 7a017e7e8 (5a2d89bae, 7.378.00) and rebuilt on 8db835d12,
-  merged with the M2 steps landed since (the page guard, the objects and feedback steps); then carried onto train 16
-  (43aa2230c), merged with E1's `engineering` step and M1's `s12a` check, and given M1's stepped pairs (above).
+- `lambda/shared/test/test_migrate_copy_projects.py` (new) and `test_migrate_default_script.py` (the claims stubs take
+  default's id; 2 new tests), against moto; `test_migrate_copy_runs.py`: a page with an item naming a workspace writes
+  none of its rows in `--apply` (red on the code before: four runs copied first); `test_migration_copy.py`'s table that
+  is not copied is now voc-agents (voc-projects is). P1 was judged GO before (7.378.00) and rebuilt, merged with the M2
+  steps landed since (the page guard, the objects and feedback steps); then carried onto train 16, merged with E1's
+  `engineering` step and M1's `s12a` check, and given M1's stepped pairs (above).
 - `test_migrate_default_script.py`, M1's waiting families: a project's row and its link now pass precondition 2 (red
-  without the pairs: `test_m1s_stepped_families_are_exactly_the_copy_steps_families` and both rows), and a family's
-  step covers its own tables only (`projects`' two, and still waiting in a third).
+  without the pairs: `test_m1s_stepped_families_are_exactly_the_copy_steps_families` and both rows), and a family's step
+  covers its own tables only (`projects`' two, and still waiting in a third).
 
 ## [7.407.00] - 2026-12-07
 

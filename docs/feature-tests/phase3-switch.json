@@ -31240,6 +31240,26 @@
           "digest": "c402e0c7352fc0cfa0c064b0cc81c9113449090ec10550b8342d711d37737293",
           "verdict": "docs/test-verdicts/7.412.00/pytest-b82aa0b52880.md",
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_workspace_library_never_links_a_project_that_is_not_its_own[another-workspaces-project]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "02a966715d26db085e5203a2176ca37c55f44fca130d0a6952672022376ccf8b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_an_edit_never_relinks_a_project_that_is_not_its_own[another-workspaces-project]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "02a966715d26db085e5203a2176ca37c55f44fca130d0a6952672022376ccf8b",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -32503,6 +32523,60 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.421.00",
+      "aliases": [
+        "7.421.0"
+      ],
+      "title": "The follow-ups train 18's reviews left the voc-projects wave (7.408.00 to 7.412.00): the M3 and flip preconditions named, one hold renewal made true, 7.412.00's two tests made registrable, and the wa…",
+      "source": {
+        "changelog": "7.421.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b08944ea1f58afecc61dbe092d5241f4693ab747808f33001b0c9d832d30a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b08944ea1f58afecc61dbe092d5241f4693ab747808f33001b0c9d832d30a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a56a9369f0df1c39a63dfa25ed50487fa060828807b2b9d3d903197a0a0c2675",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the migration copy is an operator script run from a checkout against a deployment (no route, no page, no user flow); its renewals and the voice pointers are covered by unit tests against moto DynamoDB, KMS and S3, red on the code before them where they change behaviour.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

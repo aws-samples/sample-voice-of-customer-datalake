@@ -476,9 +476,9 @@ def test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows(scri
     """The hold is renewed before each object's write (the engine's ``renew``): a hold lost stops the page there,
     nothing more written, its rows unwritten (every copy so far under default's prefix, which the hard delete
     sweeps)."""
-    asked, renew = _renewals([True, False])
+    asked, renew = _renewals([True, True, False])  # before the first write, after the first object, before the second
     report = _run(script, replace(deployment.store, renew_lock=renew))
-    assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER, HOLDER])
+    assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER] * 3)
     assert not any(sk.startswith(('PERSONA#', 'PRODUCT_DOC#', 'PROTOTYPE#'))
                    for _pk, sk in copies_of(deployment, deployment.projects))
     made = {key for key in _keys(deployment) if key.startswith('ws/')}
@@ -486,11 +486,34 @@ def test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows(scri
     assert made <= {f'ws/{deployment.ws}/{key}' for key in OBJECTS}
 
 
-def test_a_held_hold_is_renewed_before_each_write_and_once_more_before_the_rows(script, deployment):
+def test_a_held_hold_is_renewed_before_each_write_and_after_each_object(script, deployment):
     asked, renew = _renewals([])
     report = _run(script, replace(deployment.store, renew_lock=renew))
     assert (report['outcome'], report['families']['projects']['objects_copied']) == ('copied', 4)
-    assert asked == [HOLDER] * 5  # one before each of the four writes, one after the last, before the rows
+    assert asked == [HOLDER] * 8  # one before each of the four writes and one after each object, the last before rows
+
+
+def test_a_rerun_renews_the_hold_after_each_object_it_finds_already(script, deployment):
+    """A rerun writes no object (each ``already``), yet compares each source with its copy, both read whole: the hold
+    is renewed after each object all the same, so a page of many large objects never lets it go stale."""
+    _run(script, deployment.store)
+    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
+    asked, renew = _renewals([])
+    report = _run(script, replace(deployment.store, renew_lock=renew))
+    assert (report['outcome'], report['families']['projects']['objects_already']) == ('copied', 4)
+    assert asked == [HOLDER] * 4  # one after each object, none before a write (none is made)
+
+
+def test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already(script, deployment):
+    """A rerun writes no object: its first renewal, after the first object it finds ``already``, finding the hold
+    lost stops the page there, nothing more compared and no row written again."""
+    _run(script, deployment.store)
+    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
+    before = copies_of(deployment, deployment.projects)
+    asked, renew = _renewals([False])
+    report = _run(script, replace(deployment.store, renew_lock=renew))
+    assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER])
+    assert copies_of(deployment, deployment.projects) == before
 
 
 def test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta(script, deployment):

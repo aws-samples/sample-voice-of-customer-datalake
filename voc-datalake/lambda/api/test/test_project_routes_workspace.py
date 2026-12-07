@@ -262,8 +262,11 @@ FAY_ADMIN = {**FAY, 'cognito:groups': '[admins, users]'}
 #: A project of A its delete finished, with A's editor still among its members.
 P_DELETED = 'proj_20261127090000_cccc2222'
 _FILE = {'filename': 'notes.pdf', 'content_type': 'application/pdf', 'bytes': 10}
-_NOT_ITS_OWN = pytest.mark.parametrize('project_id', [P_B, P_DEP, UNKNOWN, P_DELETED], ids=[
-    'another-workspaces-project', 'the-deployments-project', 'a-project-nowhere', 'its-own-project-deleted'])
+#: The projects a workspace's library never links, each a case of the tests below. The marks are written out on each
+#: test (never one mark in a variable): the feature gate reads a test's cases from its own parametrize mark.
+NOT_ITS_OWN = [P_B, P_DEP, UNKNOWN, P_DELETED]
+NOT_ITS_OWN_IDS = ['another-workspaces-project', 'the-deployments-project', 'a-project-nowhere',
+                   'its-own-project-deleted']
 
 
 def _library(world: World, monkeypatch: pytest.MonkeyPatch) -> World:
@@ -309,7 +312,7 @@ def test_a_workspace_library_links_and_relinks_one_of_its_own_projects(world, mo
     assert _links(world.table, WS_B) == [P_B]
 
 
-@_NOT_ITS_OWN
+@pytest.mark.parametrize('project_id', NOT_ITS_OWN, ids=NOT_ITS_OWN_IDS)
 def test_a_workspace_library_never_links_a_project_that_is_not_its_own(world, monkeypatch, project_id):
     """B's project, the deployment's and A's deleted one are exactly the 404 of an id that exists nowhere, and no
     item is made."""
@@ -320,7 +323,7 @@ def test_a_workspace_library_never_links_a_project_that_is_not_its_own(world, mo
     assert _library_items(world.table, WS_A) == []
 
 
-@_NOT_ITS_OWN
+@pytest.mark.parametrize('project_id', NOT_ITS_OWN, ids=NOT_ITS_OWN_IDS)
 def test_an_edit_never_relinks_a_project_that_is_not_its_own(world, monkeypatch, project_id):
     """The edit's link is decided as the create's: the one 404, and the item as it was."""
     library = _library(world, monkeypatch)
