@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_stepped_in_one_table_still_waits_in_another
-digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
+digest: ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: c9289346d
+tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:2207: in test_a_family_stepped_in_one_table_still_waits_in_another
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:2209: in test_a_family_stepped_in_one_table_still_waits_in_another
 E   AssertionError: assert False
-E    +  where False = <function awaiting_step at 0xe17d16e4a610>('projects', 'moves', ['voc-projects', 'voc-agents'])
-E    +    where <function awaiting_step at 0xe17d16e4a610> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.awaiting_step
+E    +  where False = <function awaiting_step at 0xe309dcd796f0>('projects', 'moves', ['voc-projects', 'voc-agents'])
+E    +    where <function awaiting_step at 0xe309dcd796f0> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.awaiting_step
 E    +      where <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.families
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_stepped_in_one_table_still_waits_in_another
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.394.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

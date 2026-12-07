@@ -1,12 +1,12 @@
 ---
 item: 7.395.00
 test: voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_a_malformed_value_fails_identity_at_import
-digest: 5b0c598ecf9124cdb1118da03e6129a17aee580b444267af1ac142e5f51688c4
+digest: cf29d57e6f9a55c9f41c492d30acf6f6b9c4bae5a7b493c253dd99fa56875a92
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
+tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
 checks:
   tests_item: true
   real_path: true
@@ -48,22 +48,22 @@ index 9f73a89d2..c5a66facb 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______________ test_a_malformed_value_fails_identity_at_import ________________
-voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py:219: in test_a_malformed_value_fails_identity_at_import
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py:222: in test_a_malformed_value_fails_identity_at_import
     with pytest.raises(ValueError, match='not a workspace id'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_a_malformed_value_fails_identity_at_import
-======================== 7 failed, 165 passed in 32.78s ========================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.45s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -101,9 +88,23 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
 
 A malformed value raises `ValueError` (`not a workspace id`) at the one read's import, so nothing starts on a wrong scope. Recorded for what it checks: the one read's import failing closed. It does not import `identity` itself (a second, unchecked read there passes it): voc-mp-l's follow-up from my 16:35 line. Red on this break at its own assertion. Real path: the modules as they import the one read (shared/engineering_scope.py), reloaded with the variable set or unset; nothing of the rule under test mocked. Not a tautology: the expected names are the test's literals (`default`'s, and a made-up workspace id's), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind a setting no deployment sets yet (`ENGINEERING_WORKSPACE`, `-c engineeringWorkspace`): pre-judged on c23d2ef3c with 12 breaks (voc-eval3's 16:35 line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

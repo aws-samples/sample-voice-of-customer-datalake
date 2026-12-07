@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_names_a_family_and_a_prefix_waiting_for_its_step
-digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
+digest: ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: c9289346d
+tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The report never marks a waiting family.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -761,7 +761,7 @@
+@@ -783,7 +783,7 @@
      return {name: {'kind': entry.kind, 'rows': entry.rows, 'personal': entry.personal,
                     'tables': dict(sorted(entry.tables.items())),
                     # moves, but no M2 step copies it yet: refused with the blockers (precondition 2)
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:2218: in test_the_report_names_a_family_and_a_prefix_waiting_for_its_step
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:2220: in test_the_report_names_a_family_and_a_prefix_waiting_for_its_step
 E   assert (None, False) == (True, False)
 E     
 E     At index 0 diff: None != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_names_a_family_and_a_prefix_waiting_for_its_step
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.394.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

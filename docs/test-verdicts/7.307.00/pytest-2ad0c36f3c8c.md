@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
-digest: 1a695ef67090180435fcf8bffb7cf2fab57cbdf2cdee0bf7a5e25e7bb9fa42fb
+digest: a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f7af9095dcfea897c690ac27b7a7d72b712d6a08
-tree: 6ec8e31ed274884e8345cae6bdb1d0e40d8efa92
+sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
+tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read _
-voc-datalake/lambda/shared/test/test_migration_people_script.py:699: in test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
+voc-datalake/lambda/shared/test/test_migration_people_script.py:700: in test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
     assert people.webhooks_verdict({'a': 0, 'b': 3, 'c': 1}) == (
 E   AssertionError: assert (False, 'deli...ead: a, b, c') == (True, '3 plu...0 days: b, c')
 E     
@@ -61,7 +61,7 @@ E     At index 0 diff: False != True
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_webhooks_pass_naming_each_that_delivered_and_refuse_on_one_not_read
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -117,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migration_people_script.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
+digest: ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: c9289346d
+tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The handler is imported without the API folder on the path (an operator's shell 
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -230,8 +230,6 @@
+@@ -235,8 +235,6 @@
  def handler_not_yet() -> Mapping[Any, Any]:
      """api/projects_handler.py's ``NOT_YET``, as the checkout builds it (it is built from calls, so it is imported,
      never parsed); raises SetupError when the module or the map cannot be read (never a pass)."""
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:634: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:636: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
 E   AssertionError: lt; print(len(migrate_default.handler_not_yet()))
 E                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
-E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 236, in handler_not_yet
+E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 241, in handler_not_yet
 E         raise SetupError(f'api/projects_handler.py could not be imported: {type(error).__name__}') from error
 E     migrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError
 E     
@@ -70,19 +70,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -110,3 +110,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.286.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

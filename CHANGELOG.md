@@ -22,6 +22,12 @@ the platform package version.
 
 The python and rust agent images build again on Node 26.
 
+### Changed
+
+- The roadmap gate counts `templates/orchestration/images/` as product code (`scripts/feature_gate/verdict.py`
+  `PRODUCT_ROOTS`, as `plugins/` since 7.393.00): the images' build files ship as those images, so a test that
+  reads them can be accepted. Pinned by `scripts/feature_gate/test/test_verdict_images.py`.
+
 ### Fixed
 
 - **The python and rust agent images build again on Node 26:**

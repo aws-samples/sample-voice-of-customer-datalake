@@ -33,8 +33,10 @@ OPERATOR_FOLDERS = ('conversations', 'mcp_tokens', 'memory', 'project_bundle', '
                     'workspaces')   # under voc-datalake/scripts/, the scripts that change a deployment's data
 OPERATOR_FILES = ('voc-datalake/scripts/project-import.py',)   # the bundle import's entry point: it writes
 # The plugins ship as the ingestion Lambdas (plugins/<id>/ handlers, plugins/_shared/base_ingestor.py): product code as
-# lambda/'s (voc-eval 2026-12-06 14:28, the Mac VoC 14:37).
+# lambda/'s (voc-eval 2026-12-06 14:28, the Mac VoC 14:37). The engineering agent images' build files ship as those
+# images (templates/orchestration/images/<lang>/Dockerfile, common/install-node.sh): product code too (7.419.01's fix).
 PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/', 'voc-datalake/plugins/',
+                 'voc-datalake/templates/orchestration/images/',
                  *(f'voc-datalake/scripts/{folder}/' for folder in OPERATOR_FOLDERS))
 # Test tooling inside a product root, by its exact path: the stream suite's vitest config sits under lambda/ (its
 # package is lambda/stream), but it is test tooling as the frontend's and the CDK app's configs are, and in its tests'
