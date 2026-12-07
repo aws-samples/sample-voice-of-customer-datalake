@@ -187,6 +187,8 @@ def test_a_rerun_finds_every_row_and_object_and_writes_none_again(script, deploy
     report = _run(script, deployment.store)
     counts = report['families']['library']
     assert (counts['copied'], counts['already'], counts['objects_copied'], counts['objects_already']) == (0, 5, 0, 2)
+    # the item row its passages register before them is found equal, never put again (register_rows' already)
+    assert (counts['listed'], counts['listed_already']) == (0, 1)
 
 
 def _recent() -> str:

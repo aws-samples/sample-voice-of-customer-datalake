@@ -98,7 +98,7 @@ the platform package version.
 - Deploy VocProcessingStack (the Radar role's new grant). M1 refuses on `scheduled_job_runs` until its reader lands
   (the next slice of item 6).
 
-## [7.412.00] - 2026-12-06
+## [7.412.00] - 2026-12-07
 
 The voc-projects wave's P5, a blocker of the flip: the Documents Library links a workspace's own projects once the
 projects' switch is on. Nothing deployed changes until then: every deployment's switch is off today.
@@ -156,7 +156,7 @@ projects' switch is on. Nothing deployed changes until then: every deployment's 
   they were (`project_request_scope`, `project_gate`, `request_workspace`, `_request_scope_of`); its S7 stack
   changes other project routes only.
 
-## [7.411.00] - 2026-12-06
+## [7.411.00] - 2026-12-07
 
 3h-M2's copy of the documents library (the voc-projects wave, P4): its items, slug guards, count and passages into
 default, each item's objects under `ws/{d}/library/`. Only the operator's migration scripts change; nothing deployed
@@ -269,8 +269,10 @@ changes.
 - `test_migrate_default_script.py` and `test_migration_quiet_script.py`, M1's waiting families and prefixes: a library
   item's row and `library/`'s objects now pass (red without them, as are the two list tests in
   `test_migrate_copy_script.py`).
+- `test_migrate_copy_library.py`'s rerun case also asserts the item row its passages register found equal and never
+  put again (`listed` 0, `listed_already` 1): no case pinned `register_rows`' `already` count.
 
-## [7.410.00] - 2026-12-06
+## [7.410.00] - 2026-12-07
 
 3h-M2's copy of the review links (the voc-projects wave, P3): each deployment review link and its registry row into
 default, the registry row put first. Only the operator's migration scripts change; nothing deployed changes.
@@ -350,7 +352,7 @@ default, the registry row put first. Only the operator's migration scripts chang
   `deleted_project_link` until the sweep has run. That fails safe; counting those links in M1 would tell the operator
   before M2.
 
-## [7.409.00] - 2026-12-06
+## [7.409.00] - 2026-12-07
 
 3h-M2's copy of the projects' objects (the voc-projects wave, P2): each object a project's rows name is copied
 under default's `ws/{d}/` prefix before the row, and the row rewritten to name the copy, each object copied by the
