@@ -1,0 +1,96 @@
+---
+item: 7.431.00
+test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+digest: 70478535c51ef8ca14919327206706ff99c8577c354253d448c0ba2e4f001ec9
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-e/m3
+sha: 5a95690b7
+tree: a146758e98259fba4ca1c8521c569b725010e725
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3, the cut-over, slice M3-1: the freeze and its lift (docs/multi-workspace.md, "The cut-over mark", step 1).
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to 5a95690b7 with voc-mp-e-merge's staged files copied in (the item's staged tree, c62a1aa1), on Python 3.15.2. The author's tree was not edited. Recorded for voc-eval2, whose session was not running.
+
+## Break
+
+Under its freeze the cut-over asks M1 again with no holder of its own, so M1 refuses on the cut-over's own lock.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+--- a/voc-datalake/scripts/workspaces/migrate_cutover.py
++++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
+@@ -252,7 +252,7 @@
+     held = {**shown, 'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
+     if not _wait_frozen(store, holder, wait):
+         return report(m1.REFUSED, reason=LOCK_LOST, **held)
+-    under = dry_run(holder)
++    under = dry_run(None)
+     under_freeze = {'status': under.get('status'), 'refused': m2.failed_checks(under)}
+     if under.get('status') == m1.ERROR:
+         return report(m1.ERROR, error_code=under.get('error_code'), under_freeze=under_freeze, **held)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:174: in test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+E   AssertionError: assert [None, None] == [None, 'migration-m3-abc123']
+E     
+E     At index 1 diff: None != 'migration-m3-abc123'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_own_holder
+========================= 1 failed, 1 warning in 0.56s =========================
+```
+
+## Green
+
+After `migrate_cutover.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Apply takes the lock writes the row waits and checks again under its own holder.
+- **Real path.** The real cut-over script (scripts/workspaces/migrate_cutover.py) and M1's lock check (migrate_default.py), driven through their own store and against moto for the row's put and delete; only the clock, the sleep and M1's dry run are injected.
+- **Not a tautology.** The expected reasons, outcomes and rows are the test's literals or read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (under its freeze the cut-over asks M1 again with no holder of its own, so M1 refuses on the cut-over's own lock), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): re-recorded, since the rounds changed the code under this test (the freeze split into its opening and its held part, the mark and the row read again under the lock, the hold read again after M1, the command line's refusal, the drain's cap). The Break, Red and Green above are this run's.

@@ -6,8 +6,10 @@ While the row is there, every scheduled job of the deployment's scope skips **th
 workspace's: the schedules are shared, one rule per job or plugin that fans out to the deployment and to each
 workspace, and after the mark the deployment has no branch at all (default runs as one of the workspaces).
 
-Only M3 writes the row (scripts/workspaces/, not built yet): until it is, nothing sets it, and no job skips anything
-in production. A reader holds GetItem on this one key, its keys only (lib/utils/workspace-resolution-grants.ts
+Only M3 writes the row: scripts/workspaces/migrate_cutover.py's freeze (7.431.00), which runs only as part of the
+whole cut-over, under one hold of the migration lock (its command line refuses ``freeze --apply`` until that one
+process is built), and ``unfreeze``, which lifts M3's own row before any mark. Until a cut-over runs, nothing sets
+it, and no job skips anything in production. A reader holds GetItem on this one key, its keys only (lib/utils/workspace-resolution-grants.ts
 ``grantMigrationFreezeRead``, LOCKSTEP with ``FREEZE_READ_ATTRIBUTES``).
 """
 from __future__ import annotations

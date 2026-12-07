@@ -460,13 +460,17 @@ def s12a_check(judged: bool) -> Check:
     return Check(3, 's12a', True, S12A_CONFIRMED)
 
 
-def migration_lock_check(read: Callable[[], str | None]) -> Check:
+def migration_lock_check(read: Callable[[], str | None], own: str | None = None) -> Check:
     """Precondition 7: the migration lock (shared/migration_lock.py) is free: no erasure or retention window of the
     deployment's scope and no migration step holds it. A held lock refuses, naming the kind of holder only (a run's
-    id is no one's, but the operator needs only to wait); a failed read is the run's AWS error, never free."""
+    id is no one's, but the operator needs only to wait); a failed read is the run's AWS error, never free. ``own``:
+    the holder of the run asking, M3's cut-over, which checks every precondition again under its own freeze and lock
+    (scripts/workspaces/migrate_cutover.py); that one holder passes, any other still refuses."""
     held = read()
     if held is None:
         return Check(7, 'migration_lock', True, 'free')
+    if own is not None and held == own:
+        return Check(7, 'migration_lock', True, "held by this cut-over's own run")
     who = ('an erasure or a retention window of the deployment' if held.startswith(ERASURE_HOLDER_PREFIX)
            else 'a migration step' if held.startswith(migration_lock.MIGRATION_HOLDER_PREFIX) else 'an unknown holder')
     return Check(7, 'migration_lock', False, f'held by {who}: run the dry run again once it ends')
@@ -819,10 +823,11 @@ def sampler(readers: Readers, max_pages: int
 def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[str], now: Callable[[], datetime],
                 max_pages: int = MAX_PAGES, prefix: str = '', context: Mapping[str, Any] | None = None,
                 wait: float = 0, clock: Callable[[], float] = time.monotonic,
-                sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+                sleep: Callable[[float], None] = time.sleep, own_lock_holder: str | None = None) -> dict[str, Any]:
     """The report: every check in order, each kept whatever the others answered, then the overall status (ready only
     when every one passed). A failed release check leaves the code checks not judged, and the data ones still run.
-    ``wait`` seconds (``--wait``) let the queues and the running work be sampled again until they are quiet."""
+    ``wait`` seconds (``--wait``) let the queues and the running work be sampled again until they are quiet.
+    ``own_lock_holder``: M3's run, checking again under its own lock (``migration_lock_check``)."""
     def report(status: str, checks: list[Check], **more: Any) -> dict[str, Any]:
         return {'status': status, 'checked_at': now().isoformat(), 'version': version, **(context or {}),
                 'checks': [as_row(check) for check in checks], **more}
@@ -842,7 +847,8 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
                   claims_check(readers.claims, max_pages, holder if ours else None),
                   queues_check(depths, prefix, samples), work_check(work, samples),
-                  schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),
+                  schedules_check(readers.schedules, max_pages),
+                  migration_lock_check(readers.lock_holder, own_lock_holder),
                   erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
         counts, why = family_counts(readers.family_rows, max_pages)
         prefixes, objects = prefixes_check(readers.prefixes, max_pages)
@@ -1229,9 +1235,11 @@ def read_deployment(aws: Any, prefix: str) -> Deployment:
     return Deployment(core + rest, table_names(core), family_table_names(core))
 
 
-def wired_dry_run(options: argparse.Namespace, context: dict[str, Any]) -> dict[str, Any]:
+def wired_dry_run(options: argparse.Namespace, context: dict[str, Any],
+                  own_lock_holder: str | None = None) -> dict[str, Any]:
     """The dry run on the boto3 readers, from this checkout (its commit and region put in ``context``): ``main``'s,
-    and M2's steps' (scripts/workspaces/migrate_copy.py)."""
+    M2's steps' (scripts/workspaces/migrate_copy.py) and M3's (scripts/workspaces/migrate_cutover.py, which passes its
+    own lock holder when it checks again under its freeze)."""
     import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
 
     sha, clean = checkout_commit()
@@ -1242,7 +1250,8 @@ def wired_dry_run(options: argparse.Namespace, context: dict[str, Any]) -> dict[
     deployment = read_deployment(aws, options.prefix)
     readers = readers_for(aws, deployment.resources, deployment.tables, options.prefix, deployment.family_tables)
     return run_dry_run(readers, version=checkout_version(), clean=clean, not_yet=not_yet, now=utc_now,
-                       max_pages=options.max_pages, prefix=options.prefix, context=context, wait=options.wait)
+                       max_pages=options.max_pages, prefix=options.prefix, context=context, wait=options.wait,
+                       own_lock_holder=own_lock_holder)
 
 
 def main(argv: list[str] | None = None) -> int:

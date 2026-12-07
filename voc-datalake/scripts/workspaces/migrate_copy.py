@@ -392,6 +392,13 @@ def _under_lock(store: Store, holder: str, report: Callable[..., dict[str, Any]]
     return result if released else {**result, 'lock_released': False}
 
 
+def under_lock(store: Any, holder: str, report: Callable[..., dict[str, Any]],
+               work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """``_under_lock`` for M3's steps (scripts/workspaces/migrate_cutover.py), whose store has the same lock, operator
+    and record callables: one hold of the migration lock, the run recorded, the lock released whatever happened."""
+    return _under_lock(store, holder, report, work)
+
+
 def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
               work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     """``work``'s report with who ran it (``operator``) and the run recorded in the deployment (``record_run``), a
@@ -494,18 +501,22 @@ RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'works
                      'tokens', 'copied')
 
 
-def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
-    """The run's row: its key, the release the step ran from, and ``RUN_FIELDS`` as the report has them."""
-    kept = {name: report[name] for name in RUN_FIELDS if report.get(name) is not None}
+def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
+               fields: Iterable[str] = RUN_FIELDS) -> dict[str, Any]:
+    """The run's row: its key, the release the step ran from, and ``fields`` (M2's ``RUN_FIELDS``; M3's its own) as
+    the report has them."""
+    kept = {name: report[name] for name in fields if report.get(name) is not None}
     return {'pk': MIGRATION_RUNS_PARTITION, 'sk': f'{at}#{holder}', 'holder': holder, 'release': release, 'at': at,
             **kept}
 
 
-def record_run(table: Any, holder: str, report: Mapping[str, Any], release: str, at: str) -> bool:
+def record_run(table: Any, holder: str, report: Mapping[str, Any], release: str, at: str,
+               fields: Iterable[str] = RUN_FIELDS) -> bool:
     """Put the run's row (on a new key only); False, said on stderr, when it could not be written: the step's outcome
     stands (its writes are made) and the report says the record is missing (``run_recorded: false``)."""
     try:
-        table.put_item(Item=run_record(holder, report, release, at), ConditionExpression='attribute_not_exists(pk)')
+        table.put_item(Item=run_record(holder, report, release, at, fields),
+                       ConditionExpression='attribute_not_exists(pk)')
     except (ClientError, BotoCoreError) as error:
         print(f'the run could not be recorded in the deployment ({m1.s0.error_code(error)}): keep this report',
               file=sys.stderr)
@@ -2429,6 +2440,23 @@ def _not_deployed(deployment: m1.Deployment, table: str) -> bool:
     return table in m1.OPTIONAL_FAMILY_TABLES and table not in deployment.family_tables
 
 
+@dataclass(frozen=True)
+class LockWiring:
+    """A store's migration lock on boto3 (shared/migration_lock.py, voc-aggregates): its take, release and renewal."""
+
+    take: Callable[[str], None]
+    release: Callable[[str], None]
+    renew: Callable[[str], bool]
+
+
+def lock_wiring(aggregates: Any, now: Callable[[], datetime]) -> LockWiring:
+    """M2's and M3's stores' lock. A step stops when refused (never tries again), so it never marks the row: it would
+    overwrite the mark of an erasure that waits."""
+    return LockWiring(take=lambda holder: migration_lock.take(aggregates, holder, now(), mark=False),
+                      release=lambda holder: migration_lock.release(aggregates, holder, now()),
+                      renew=lambda holder: migration_lock.renew(aggregates, holder, now()))
+
+
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now,
               max_pages: int = m1.MAX_PAGES, prefix: str = '') -> Store:
     dynamodb = aws.resource('dynamodb')
@@ -2437,6 +2465,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     feedback = deployment.family_tables['voc-feedback']
     pool = m1.user_pool(deployment.resources)
     parameters = parameter_prefix(prefix)
+    lock = lock_wiring(aggregates, now)
 
     def core_key() -> str:
         cmk = m1.kms_key(deployment.resources)
@@ -2483,11 +2512,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
         first_item_time=lambda: first_item_time(aws.client('dynamodb').describe_table(TableName=feedback)['Table']),
         operator=lambda: m1.s0.applied_by(str(aws.client('sts').get_caller_identity()['Arn'])),
-        # A step stops when refused (never tries again), so it never marks the row: it would overwrite the mark of an
-        # erasure that waits.
-        take_lock=lambda holder: migration_lock.take(aggregates, holder, now(), mark=False),
-        release_lock=lambda holder: migration_lock.release(aggregates, holder, now()),
-        renew_lock=lambda holder: migration_lock.renew(aggregates, holder, now()),
+        take_lock=lock.take, release_lock=lock.release, renew_lock=lock.renew,
         create=lambda created_at: create_default(workspaces, created_at),
         members=members,
         add_member=lambda ws, account, role: add_migration_member(
@@ -2728,17 +2753,55 @@ def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Ma
     workspaces.put_item(Item=dict(row))
 
 
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="The migration's copy into default, one step a run.")
-    parser.add_argument('step', choices=tuple(STEP_RUNS))
+#: The report's file name, before its step and time (M3's steps give their own: scripts/workspaces/migrate_cutover.py).
+REPORT_NAME: Final = 'migrate-copy-m2'
+
+
+def step_arguments(description: str, steps: Iterable[str], report_name: str) -> argparse.ArgumentParser:
+    """A migration script's arguments: its step, ``--apply`` and M1's (``add_dry_run_arguments``); M2's and M3's."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('step', choices=tuple(steps))
     parser.add_argument('--apply', action='store_true', help='write (default: a dry run of the step, nothing written)')
-    return m1.add_dry_run_arguments(parser, 'migrate-copy-m2-<step>').parse_args(argv)
+    return m1.add_dry_run_arguments(parser, f'{report_name}-<step>')
 
 
-def report_path(report: Mapping[str, Any], path: str | None, reports_dir: Path = m1.REPORTS_DIR) -> Path:
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    return step_arguments("The migration's copy into default, one step a run.", STEP_RUNS,
+                          REPORT_NAME).parse_args(argv)
+
+
+def report_path(report: Mapping[str, Any], path: str | None, reports_dir: Path = m1.REPORTS_DIR,
+                name: str = REPORT_NAME) -> Path:
     if path:
         return Path(path)
-    return reports_dir / f"migrate-copy-m2-{report['step']}-{str(report['checked_at']).replace(':', '')}.json"
+    return reports_dir / f"{name}-{report['step']}-{str(report['checked_at']).replace(':', '')}.json"
+
+
+def run_and_report(options: argparse.Namespace, context: dict[str, Any], run: Callable[[Any], dict[str, Any]],
+                   name: str = REPORT_NAME) -> int:
+    """``run(aws)``'s report on boto3 (M1's wiring: the commit and region in ``context``), an error's too, printed
+    and written on every outcome; the exit status as M1's (2 when the report could not be written)."""
+    try:
+        import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
+
+        context['commit'] = m1.checkout_commit()[0]  # in every report, a setup error's too, as M1's
+        aws = boto3.session.Session(region_name=options.region)
+        context['region'] = aws.region_name
+        report = {**run(aws), **context}
+    except m1.SetupError as error:
+        report = {**m1.error_report(context, str(error)), 'step': options.step}
+    except (ClientError, BotoCoreError) as error:
+        report = {**m1.error_report(context, m1.s0.error_code(error)), 'step': options.step}
+    except Exception as error:  # noqa: BLE001  anything else: its type only, exit 2
+        report = {**m1.error_report(context, type(error).__name__), 'step': options.step}
+    print(f"{report['step']}: {report['status']} {report.get('outcome') or report.get('reason') or ''}".rstrip())
+    try:
+        written = m1.write_report(report, report_path(report, options.report, name=name))
+        print('report: ' + m1.shown_path(written))
+    except OSError as error:
+        print(f'the report could not be written: {type(error).__name__}', file=sys.stderr)
+        return 2
+    return m1.exit_code(report)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2750,31 +2813,14 @@ def main(argv: list[str] | None = None) -> int:
     def dry_run() -> Mapping[str, Any]:  # its own session and stack reads: M1's, unchanged (a few calls more)
         return m1.wired_dry_run(options, context)
 
-    try:
-        import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
-
-        context['commit'] = m1.checkout_commit()[0]  # in every report, a setup error's too, as M1's
-        aws = boto3.session.Session(region_name=options.region)
-        context['region'] = aws.region_name
+    def run(aws: Any) -> dict[str, Any]:
         store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages,
                           prefix=options.prefix)
         step = STEP_RUNS[options.step]
         paged = {'max_pages': options.max_pages} if options.step in PAGED_STEPS else {}
-        report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged), **context}
-    except m1.SetupError as error:
-        report = {**m1.error_report(context, str(error)), 'step': options.step}
-    except (ClientError, BotoCoreError) as error:
-        report = {**m1.error_report(context, m1.s0.error_code(error)), 'step': options.step}
-    except Exception as error:  # noqa: BLE001  anything else: its type only, exit 2
-        report = {**m1.error_report(context, type(error).__name__), 'step': options.step}
-    print(f"{report['step']}: {report['status']} {report.get('outcome') or report.get('reason') or ''}".rstrip())
-    try:
-        written = m1.write_report(report, report_path(report, options.report))
-        print('report: ' + m1.shown_path(written))
-    except OSError as error:
-        print(f'the report could not be written: {type(error).__name__}', file=sys.stderr)
-        return 2
-    return m1.exit_code(report)
+        return step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged)
+
+    return run_and_report(options, context, run)
 
 
 if __name__ == '__main__':

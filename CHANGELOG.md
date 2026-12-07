@@ -18,6 +18,77 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.431.00] - 2026-12-07
+
+3h-M3, the cut-over, slice M3-1: the freeze and its lift (docs/multi-workspace.md, "The cut-over mark", step 1),
+in the operator's `scripts/workspaces/migrate_cutover.py`. The freeze is built as the engine the cut-over's one
+process calls (`freeze_step`), and its command line runs the freeze's dry run only; `unfreeze` lifts M3's own
+freeze before any mark. Nothing changes for anyone until an operator runs it.
+
+### Added
+
+- **The cut-over runs as one process, under one hold of the migration lock, from the freeze to the opening of
+  writes** (shared/migration_lock.py: "M3 from its freeze to its last step before writes open"). The erasure and the
+  retention window never read the freeze row, they take the lock, so the lock stays held, renewed, for as long as the
+  row stands, and only a live process can hold it. So **the command line refuses `freeze --apply`**
+  (`freeze_runs_with_the_cut_over`, before it reads anything, exit 1) until that one process exists (M3-3 joins the delta and verify to the freeze under
+  the same hold), and until the deployment's writes answer 503 under the row (M3-2).
+- **`migrate_cutover.py freeze`** (from `voc-datalake/`, a clean checkout of the deployed release), the dry run:
+  no mark yet (`marked`); default the migration's own, still `migrating` (`no_default`, `default_taken`); a freeze
+  row already there only M3's own, to resume, never put twice (anyone else's: `freeze_foreign`, never touched); the
+  stacks' longest function timeout known (`timeout_unknown`); M1's dry run ready (`dry_run_refused`, each failed
+  check named). Then `would_freeze`, with the wait it would take.
+- **`freeze_step` applied** (the engine), under the lock held as `migration-m3-<run>` (held by another:
+  `migration_lock`):
+  - the mark and the row read again under the lock (a mark set meanwhile: `marked`; a row an unfreeze lifted
+    meanwhile is put again; one not M3's: `freeze_foreign`);
+  - the freeze row `MIGRATION#freeze` / `freeze` in voc-workspaces, put only if absent, with its holder, time,
+    release and operator. Every scheduled job's skip (3h-M3s-1 to -6) reads its presence;
+  - the wait: the longest function timeout plus twice the design's 30-second cache of the row, slept in parts of at
+    most 5 minutes with the lock renewed after each, the last right before M1 (a lost hold: `lock_lost`, the freeze
+    kept);
+  - M1 again, under the freeze: its precondition 7 passes this run's own lock holder alone (`migrate_default.py`
+    `migration_lock_check(..., own=)`, `run_dry_run`/`wired_dry_run`'s `own_lock_holder`; any other holder still
+    refuses), its drain (`--wait`) capped at 30 minutes, well under the lock's hour. The queues and dead-letter
+    queues drained, quiescence and every precondition again: anything but ready refuses (`refused_under_freeze`, its
+    failed checks named; an AWS error, the step's error), the freeze kept. Then the lock's holder read again (M1's
+    scans run after the last renewal and may outlast it): not this run's, `lock_lost`, the freeze kept. Ready:
+    `frozen`.
+  - **Its parts, for the cut-over's one process:** `freeze_opening` (the opening checks, nothing written) and
+    `freeze_held` (the rest, inside a hold its caller already has: it takes and releases no lock). `freeze_step`
+    composes them under a hold of its own; M3-3's process calls them inside the hold it keeps through the delta.
+- **`migrate_cutover.py unfreeze [--apply]`**: no freeze, `not_frozen`; a mark, `marked` (after it only M4's
+  rollback, during the hold); a freeze M3 did not write, `freeze_foreign`; with `--apply`, under the lock, the mark
+  read again and the row deleted only while its holder is M3's (`unfrozen`; a delete that loses its condition,
+  `freeze_foreign`). Default stays `migrating` with M2's copy.
+- Every applied run is recorded in voc-aggregates `MIGRATION#runs` (as M2's steps'), with the operator. The report,
+  under `~/voc-migrate-reports/` as M1's and M2's, holds the step, its outcome or reason, default's id, the freeze's
+  holder and time, the wait and M1's answers before and under the freeze: no sub, no name. Exit status as M1's.
+- `migrate_copy.py` shares with M3 its lock wrapper (`under_lock`), its arguments (`step_arguments`), its report path
+  (`report_path(name=)`), its run and report (`run_and_report`), its run record (`run_record`/`record_run(fields=)`)
+  and its lock wiring (`lock_wiring`, `LockWiring`); M2's behaviour is unchanged.
+- shared/migration_freeze.py's docstring names the row's one writer.
+
+**What it is not:** no freeze can be applied from the command line yet (above). While a freeze row stands, the
+retention window waits too: it is deferred (the design's step 7, "a retention run the freeze deferred runs now"), so
+a freeze lasts the cut-over only, and one that does not go on is lifted (`unfreeze`). The deployment's writes do not
+yet answer a retryable 503 under the row (M3-2). The delta and verify (M3-3), the mark and the routes (M3-4), and the
+hold and opening writes (M3-5) are their own slices. No route, stack, grant or Lambda changes: the operator's own
+credentials write the row.
+
+### Tenet check
+
+Tenets touched: 1 (data first: the cut-over's freeze is what lets M3's copy be verified while nothing writes) and 6
+(built as a service: the migration runs only through the operator's script, never a route). Data tenets: D8 (a
+workspace's data stays in its scope: the freeze holds the deployment still while it moves into default); D5 (the
+erasure and the retention window are kept out by the lock, which is why the freeze applies only within the cut-over's
+one held process, and the retention window's deferral is bounded by the cut-over and said above); D4 (who froze and
+when is recorded in the deployment). Trust (T1-T6): no grant or model input changes; the row is put and deleted only
+conditionally, never over another's, read again under the lock, and M1's lock rule passes M3's own holder alone.
+Scale (S1-S7): one row, read by GetItem on its key by each job (built in 3h-M3s); no new read path. One suite
+(O1-O4): untouched. The bet it moves: the cut-over's first step is built and pinned, for the single-process run and
+the rehearsal on a staged stack.
+
 ## [7.430.00] - 2026-12-07
 
 3h-M2's three new copy steps (7.427.00-7.429.00) held to voc-eval3's reading (2026-12-07 20:09) and to their first

@@ -1,0 +1,96 @@
+---
+item: 7.431.00
+test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
+digest: 70478535c51ef8ca14919327206706ff99c8577c354253d448c0ba2e4f001ec9
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-e/m3
+sha: 5a95690b7
+tree: a146758e98259fba4ca1c8521c569b725010e725
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3, the cut-over, slice M3-1: the freeze and its lift (docs/multi-workspace.md, "The cut-over mark", step 1).
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to 5a95690b7 with voc-mp-e-merge's staged files copied in (the item's staged tree, c62a1aa1), on Python 3.15.2. The author's tree was not edited. Recorded for voc-eval2, whose session was not running.
+
+## Break
+
+The unfreeze lifts a freeze after the mark is set (the rollback's to do), its first mark check gone.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+--- a/voc-datalake/scripts/workspaces/migrate_cutover.py
++++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
+@@ -269,8 +269,6 @@
+     frozen = store.freeze_row()
+     if frozen is None:
+         return report(m1.READY, outcome=NOT_FROZEN)
+-    if store.mark_row() is not None:
+-        return report(m1.REFUSED, reason=MARKED)
+     if not is_m3s(frozen):
+         return report(m1.REFUSED, reason=FREEZE_FOREIGN)
+     shown = {'freeze_holder': frozen['holder'], 'frozen_at': frozen.get('frozen_at')}
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:245: in test_unfreeze_after_the_mark_refuses_naming_the_rollback
+E   AssertionError: assert [('take', 'mi...3', 'marked')] == []
+E     
+E     Left contains 2 more items, first extra item: ('take', 'migration-m3-abc123')
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
+========================= 1 failed, 1 warning in 0.54s =========================
+```
+
+## Green
+
+After `migrate_cutover.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Unfreeze after the mark refuses naming the rollback.
+- **Real path.** The real cut-over script (scripts/workspaces/migrate_cutover.py) and M1's lock check (migrate_default.py), driven through their own store and against moto for the row's put and delete; only the clock, the sleep and M1's dry run are injected.
+- **Not a tautology.** The expected reasons, outcomes and rows are the test's literals or read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (the unfreeze lifts a freeze after the mark is set (the rollback's to do), its first mark check gone), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): re-recorded, since the rounds changed the code under this test (the freeze split into its opening and its held part, the mark and the row read again under the lock, the hold read again after M1, the command line's refusal, the drain's cap). The Break, Red and Green above are this run's.
