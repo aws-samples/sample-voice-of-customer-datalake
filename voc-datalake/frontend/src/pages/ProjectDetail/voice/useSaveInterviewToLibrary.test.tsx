@@ -92,16 +92,14 @@ describe('useSaveInterviewToLibrary', () => {
     expect(linked).toStrictEqual(['proj_1', null, null, 'proj_1'])
   })
 
-  it.each([
-    ['the library\'s 400 for a link in a workspace', new ApiError(400, LINK_NOT_IN_A_WORKSPACE)],
-  ])('saves without the link, and says so, when the server refuses the link here (%s)', async (_what, refusal) => {
+  it('saves without the link, and says so, when the library refuses the link in a workspace (its 400)', async () => {
     const sent: Array<string | null> = []
     routeFetchApi({
       'GET /projects/proj_1': PROJECT,
       'POST /projects/library': (body) => {
         const projectId = projectIdSent(body)
         sent.push(projectId)
-        if (projectId !== null) throw refusal
+        if (projectId !== null) throw new ApiError(400, LINK_NOT_IN_A_WORKSPACE)
         return { item: libraryItem({ status: 'pending' }), upload: { url: 'https://s3.example.com/put', headers: {}, expires_in: 900 } }
       },
       // jscpd:ignore-start
@@ -116,21 +114,27 @@ describe('useSaveInterviewToLibrary', () => {
     expect(sent).toStrictEqual(['proj_1', null])
   })
 
-  it.each([
-    ['another 400', new ApiError(400, 'This file type cannot be added to the library')],
-    // Outside a workspace after the switch: an unlinked save would land in the deployment's library.
-    ['the 409 workspace_required', new ApiError(409, 'Projects are kept in workspaces on this deployment: open a workspace first.', 'workspace_required')],
-  ])('keeps any other refusal of the save an error, never retried (%s)', async (_what, refusal) => {
-    const sent: Array<string | null> = []
-    routeFetchApi({
-      'GET /projects/proj_1': PROJECT,
-      'POST /projects/library': (body) => {
-        sent.push(projectIdSent(body))
-        throw refusal
-      },
-    })
-    const { result } = renderHook(() => useSaveInterviewToLibrary('proj_1', 'doc_9'), { wrapper: createQueryWrapper() })
-    await expect(act(() => result.current.mutateAsync())).rejects.toThrow(refusal.message)
-    expect(sent).toStrictEqual(['proj_1'])
+  it('keeps another 400 of the save an error, never retried', async () => {
+    await expectRefusedOnce(new ApiError(400, 'This file type cannot be added to the library'))
+  })
+
+  it('keeps the 409 workspace_required an error, never retried (an unlinked save would land in the deployment)', async () => {
+    await expectRefusedOnce(new ApiError(409, 'Projects are kept in workspaces on this deployment: open a workspace first.',
+      'workspace_required'))
   })
 })
+
+/** The save refused with ``refusal`` at its create: the error stands, the create sent once with the link. */
+async function expectRefusedOnce(refusal: ApiError): Promise<void> {
+  const sent: Array<string | null> = []
+  routeFetchApi({
+    'GET /projects/proj_1': PROJECT,
+    'POST /projects/library': (body) => {
+      sent.push(projectIdSent(body))
+      throw refusal
+    },
+  })
+  const { result } = renderHook(() => useSaveInterviewToLibrary('proj_1', 'doc_9'), { wrapper: createQueryWrapper() })
+  await expect(act(() => result.current.mutateAsync())).rejects.toThrow(refusal.message)
+  expect(sent).toStrictEqual(['proj_1'])
+}

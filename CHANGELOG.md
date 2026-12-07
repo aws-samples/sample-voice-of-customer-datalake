@@ -18,6 +18,33 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.05] - 2026-12-07
+
+Tests only: 7.414.00's (the Library page) train-19 follow-up, as voc-eval asked (07:49, 08:2x). Its e2e cases 2 and 3
+tested the dev mock's library API, so no product file was on their path; both now drive the page. Its two `it.each`
+tables registered under a template the registry never sees printed; both are named tests now. No product file
+changes. The number is a working one, mapped at the carry.
+
+### Tests
+
+- `frontend/e2e/tests/library.spec.ts`, every case through the page:
+  - case 2: before the switch, an item edited in acme (the drawer's Edit details) offers no project field, and the
+    edit saves (read back through the library API: the mock keeps one library for every scope, so this shows the
+    save, not where it lives; the server's scope rule is P5's pytest, test_project_routes_workspace.py);
+  - case 3, tagged `@switched` (7.421.04's second pass: the SPA built with `VITE_PROJECTS_PER_WORKSPACE=true`):
+    after the switch, acme's item offers "No project" and acme's own project only, the link saves, and outside a
+    workspace no project is offered, in the list's filter or the item's editor. `projectsLinkable` is now on the
+    e2e path. It is the first `@switched` test,
+    so 7.421.04's second pass now runs a real case.
+  - each edit case checks a value of its own run (a source with the run's time; the link removed and seen gone
+    before it is made), so a second run against the same mock never passes on an earlier one's edit.
+  - the seeded item is unlinked again after the spec, so a later run starts from it as seeded.
+- `useSaveInterviewToLibrary.test.tsx`: the two tables are three named tests (the library's 400 retried without the
+  link; another 400, and the 409 `workspace_required`, kept as errors, on one helper). The `jscpd:ignore` markers
+  train 18 added stay.
+- Registry 7.414.00: the four entries swapped for the tests that replace them, and the 409's test registered; each
+  was unaccepted.
+
 ## [7.421.04] - 2026-12-07
 
 Tooling only: the dev-mock e2e run (`scripts/mock-e2e.sh`, validate.sh's `e2e: dev mock`) runs in two passes, so a

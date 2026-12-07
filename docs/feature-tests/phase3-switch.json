@@ -31488,15 +31488,15 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
-          "name": "useSaveInterviewToLibrary > keeps any other refusal of the save an error, never retried (%s)",
+          "name": "useSaveInterviewToLibrary > keeps another 400 of the save an error, never retried",
           "written_by": "voc-mp-g/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "52faa378952e5b2487c89a237de3ad817ebd83c89d1d0754d66c02bb00402a28",
+          "digest": "02fbe9bce0d85dbf04d80f0626f5f641d0ec1f22bda694696fbce7a8148d7d7d",
           "verdict": null,
           "rejections": [],
           "replaced_by": "voc-mp-g/author",
-          "replaces": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx::useSaveInterviewToLibrary > keeps any other refusal of the save an error, never retried"
+          "replaces": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx::useSaveInterviewToLibrary > keeps any other refusal of the save an error, never retried (%s)"
         },
         {
           "runner": "vitest",
@@ -31528,11 +31528,25 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
-          "name": "useSaveInterviewToLibrary > saves without the link, and says so, when the server refuses the link here (%s)",
+          "name": "useSaveInterviewToLibrary > saves without the link, and says so, when the library refuses the link in a workspace (its 400)",
           "written_by": "voc-mp-g/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "2086ef1598cb8bfb5c6838cf2d7cccda9bdf558d3848f36fd392273c44ae5335",
+          "digest": "02fbe9bce0d85dbf04d80f0626f5f641d0ec1f22bda694696fbce7a8148d7d7d",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx::useSaveInterviewToLibrary > saves without the link, and says so, when the server refuses the link here (%s)"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
+          "name": "useSaveInterviewToLibrary > keeps the 409 workspace_required an error, never retried (an unlinked save would land in the deployment)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "02fbe9bce0d85dbf04d80f0626f5f641d0ec1f22bda694696fbce7a8148d7d7d",
           "verdict": null,
           "rejections": []
         }
@@ -31552,24 +31566,28 @@
         {
           "runner": "playwright",
           "spec": "voc-datalake/frontend/e2e/tests/library.spec.ts",
-          "title": "library > before the switch, a link inside acme is refused by name and an item without one is saved",
+          "title": "library > before the switch, an item edited in acme offers no project and saves",
           "written_by": "voc-mp-g/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "c5213b3df1c449528a0c25968a03439dbb5c50a4bd01d27ec38e46f3d49df944",
+          "digest": "f56980d1b2d29b33d8431bfc397445e92d8ef509cc3a6f3df8de72e9e81629b0",
           "verdict": null,
-          "rejections": []
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/frontend/e2e/tests/library.spec.ts::library > before the switch, a link inside acme is refused by name and an item without one is saved"
         },
         {
           "runner": "playwright",
           "spec": "voc-datalake/frontend/e2e/tests/library.spec.ts",
-          "title": "library > after the switch, acme links its own project only, and a link outside a workspace is the 409",
+          "title": "library > after the switch, acme links an item to its own project only, and outside a workspace none is offered",
           "written_by": "voc-mp-g/author",
           "accepted_by": null,
           "accepted_at": null,
-          "digest": "c5213b3df1c449528a0c25968a03439dbb5c50a4bd01d27ec38e46f3d49df944",
+          "digest": "f56980d1b2d29b33d8431bfc397445e92d8ef509cc3a6f3df8de72e9e81629b0",
           "verdict": null,
-          "rejections": []
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/frontend/e2e/tests/library.spec.ts::library > after the switch, acme links its own project only, and a link outside a workspace is the 409"
         }
       ],
       "exemption": null
@@ -32670,6 +32688,30 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.421.05",
+      "aliases": [
+        "7.421.5"
+      ],
+      "title": "Tests only: 7.414.00's (the Library page) train-19 follow-up, as voc-eval asked (07:49, 08:2x).",
+      "source": {
+        "changelog": "7.421.05",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: 7.414.00's e2e cases 2 and 3 rewritten through the page and its hook tables split, registered under 7.414.00 itself; no product file changes, so nothing executable can turn red on this release.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
