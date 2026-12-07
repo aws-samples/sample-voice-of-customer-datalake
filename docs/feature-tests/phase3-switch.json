@@ -32597,8 +32597,8 @@
         "kind": "no-behaviour",
         "reason": "Tooling only: one test file of validate.sh's scheduling (node:test, which the gate does not register) reads the CPUs when used. Proven by the repo lane under the supervisor's re-pinning: red before (3 failed), green after.",
         "proposed_by": "voc-lead/t20",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "6fb5eda3a"
       }
     }
   ]
