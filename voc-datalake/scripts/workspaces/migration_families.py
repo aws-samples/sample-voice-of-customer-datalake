@@ -299,7 +299,10 @@ STEPPED: Final = frozenset({
     ('voc-projects', 'company_personas'),
     # the Radar (its scan, each brand's state and releases, its settings; each brand's partitions listed in default's
     # owner list before its rows, so default's hard delete reaches them)
-    ('voc-radar', 'radar')})
+    ('voc-radar', 'radar'),
+    # the agents and workflows (each partition registered in default's AGENT_REGISTRY before its rows, so default's
+    # hard delete and export reach them); their runs stay agent_runs', a blocker until 3g3-r
+    ('voc-agents', 'agents')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})

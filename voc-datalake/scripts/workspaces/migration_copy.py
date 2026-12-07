@@ -46,11 +46,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_fami
 
 import migration_families  # each table's key attributes, the one map M1 reads them from
 
+from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.migration_writes import MIGRATED_AT
 from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
-from shared.ws_repo import WorkspaceScope, user_context_owners_pk, watermark_directory_key
+from shared.ws_repo import WorkspaceScope, agent_registry_pk, user_context_owners_pk, watermark_directory_key
 
 #: The copied item's source keys, its table's key attributes (``table_keys``: ``{'pk': …, 'sk': …}``, or
 #: ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest reads either.
@@ -442,13 +443,33 @@ def _radar_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] 
     return _listing_row(owned_row(scope, scope.prefix + pk), item, at)
 
 
+#: An agent's and a workflow's partition heads in voc-agents, each with its id's shape and the registry row's id field
+#: (shared/agents_store.py ``_registry_entry``).
+AGENT_REGISTRY_HEADS: Final = (('AGENT#', AGENT_ID_RE, 'agent_id'), ('WORKFLOW#', WORKFLOW_ID_RE, 'workflow_id'))
+
+
+def _agents_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """An agent's or a workflow's partition is registered in default's ``WS#{d}#AGENT_REGISTRY`` / ``AGENT#{id}`` or
+    ``WORKFLOW#{id}`` with its id and ``created_at``, the row agents_store.py puts with its first row and default's
+    hard delete and export read (``created_at`` the copy's time, when default came to hold it). An id not shaped like
+    one lists nothing: the family's rule refuses it before anything is written."""
+    pk = str(item['pk'])
+    for head, shape, id_field in AGENT_REGISTRY_HEADS:
+        row_id = pk.removeprefix(head)
+        if pk.startswith(head) and shape.fullmatch(row_id):
+            key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': pk}
+            return {**_listing_row(key, item, at), id_field: row_id, 'created_at': at}
+    return None
+
+
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
                                                       ('voc-participants', 'participants'): _participants_listing,
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
                                                       ('voc-conversations', 'conversations'): _conversants_listing,
-                                                      ('voc-radar', 'radar'): _radar_listing}
+                                                      ('voc-radar', 'radar'): _radar_listing,
+                                                      ('voc-agents', 'agents'): _agents_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.

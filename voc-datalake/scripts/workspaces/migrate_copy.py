@@ -90,7 +90,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,plugins,design-tools} [--apply]
+         company-personas,radar,agents,plugins,design-tools} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -112,6 +112,7 @@ from typing import Any, Final
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, beside this script
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
+import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_engineering_objects as eng_objects  # this folder too: the engineering objects' rules (E2)
 import migration_library as library_rules  # this folder too: the documents library's checks (P4)
@@ -839,6 +840,8 @@ PERSONA_LIBRARY_STEP: Final = 'company-personas'
 PERSONA_LIBRARY: Final = 'company_personas'
 #: The Radar's step (migration_radar.py), whose page guard refuses while a scan holds its lock.
 RADAR_STEP: Final = 'radar'
+#: The agents' step (migration_agents.py), whose page guard holds each agent's owner to default's members.
+AGENTS_STEP: Final = 'agents'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
@@ -909,6 +912,11 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (``WS#{d}#RADAR_OWNED``, migration_copy.py ``_radar_listing``), which default's hard delete reads. A running
     # scan refuses the step (``radar_scan_running``).
     'radar': ('voc-radar', ('radar',)),
+    # The agents and workflows (migration_agents.py): each agent's META and LOG# rows, each workflow's CURRENT and
+    # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
+    # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
+    # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
+    AGENTS_STEP: ('voc-agents', ('agents',)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
@@ -924,7 +932,7 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
-                   library_rules.Refused, radar_rules.Refused)
+                   library_rules.Refused, radar_rules.Refused, agent_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -1186,7 +1194,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'projects': project_rules.projects_item,
                                                           'library': library_rules.library_item,
                                                           PERSONA_LIBRARY: row_objects.rewritten,
-                                                          'radar': radar_rules.radar_item}
+                                                          'radar': radar_rules.radar_item,
+                                                          'agents': agent_rules.agents_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -1231,23 +1240,26 @@ def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] 
     an event), the projects' rows held to the deployment's registries (``ProjectRegistries``), the review links' and
     the library's to theirs (``LinkRegistries``, ``LibraryRegistries``), the persona library's rows and avatars to
     P2's rules (``PersonaLibraryObjects``), the Radar's pages to no running scan (migration_radar.py
-    ``scan_running``); no check for any other step."""
-    if step == 'conversations':
-        return partial(owners_are_members, store, ws)
-    if step == 'memory':
-        return EventMemories(store)
+    ``scan_running``), the agents' owners to default's members (migration_agents.py ``owners_are_members``); no
+    check for any other step."""
     if step in REGISTERED_STEPS:
         return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
-    if step in LINK_STEPS:
-        return LinkRegistries(store)
     if step in LIBRARY_STEPS:
         return LibraryRegistries(store, ws, now)
-    if step in PERSONA_LIBRARY_STEPS:
-        return PersonaLibraryObjects(store, ws)
-    if step == RADAR_STEP:
-        return partial(radar_rules.scan_running, now,
-                       lambda: store.read_source('voc-radar', radar_rules.LOCK_KEY))
-    return _no_guard
+    built = STEP_GUARDS.get(step)
+    return built(store, ws, now) if built is not None else _no_guard
+
+
+#: The guards of one step each, built from the run's store, default's id and its clock (``page_guard``).
+STEP_GUARDS: Final[Mapping[str, Callable[[Store, str, Callable[[], datetime]], PageGuard]]] = {
+    'conversations': lambda store, ws, _now: partial(owners_are_members, store, ws),
+    'memory': lambda store, _ws, _now: EventMemories(store),
+    **{step: (lambda store, _ws, _now: LinkRegistries(store)) for step in LINK_STEPS},
+    **{step: (lambda store, ws, _now: PersonaLibraryObjects(store, ws)) for step in PERSONA_LIBRARY_STEPS},
+    AGENTS_STEP: lambda store, ws, _now: partial(agent_rules.owners_are_members, store.is_member, ws),
+    RADAR_STEP: lambda store, _ws, now: partial(radar_rules.scan_running, now,
+                                                lambda: store.read_source('voc-radar', radar_rules.LOCK_KEY)),
+}
 
 
 #: The library's one listing-index partition: its personas' (shared/project_keys.py ``persona_keys``). Its META has

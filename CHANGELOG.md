@@ -18,6 +18,69 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.428.00] - 2026-12-07
+
+3h-M2's copy of the deployment's agents and workflows into default (their runs stay a blocker until 3g3-r). M1 no
+longer refuses the family as one with no M2 step. Only the operator's migration scripts change; nothing deployed
+changes.
+
+### Added
+
+- **The copy step `agents`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-agents, the family `agents`): an
+  agent's `AGENT#{id}` / `META` and `LOG#…` rows, a workflow's `WORKFLOW#{id}` / `CURRENT` and `REV#…` rows, each under
+  default's prefix, the listing index's partition too (`WS#{d}#AGENTS`, `#WORKFLOWS`), every other attribute as it is.
+- **Registered before the rows** (`scripts/workspaces/migration_copy.py` `_agents_listing`): default's hard delete and
+  export reach an agent's or a workflow's partition only through `WS#{d}#AGENT_REGISTRY` / `AGENT#{id}` or
+  `WORKFLOW#{id}`, so each is registered (its id, `created_at` the copy's time) before any of its rows is written, as
+  shared/agents_store.py writes one with its first row.
+- **An agent turned on is copied off** (`scripts/workspaces/migration_agents.py` `agents_item`, new): no run starts in
+  a workspace yet, and a workspace's agent turned on makes each of its edits a 409, so a copy left on could never be
+  edited in default. It is copied with `enabled` false and `migration_enabled` true, which keeps that it was on, for
+  3g3-r (the runs in a workspace) to turn it back on. A paused one's pause ends with it, as turning an agent off
+  ends it (a paused agent is always an enabled one), kept in `migration_paused` for 3g3-r; no history row is made for
+  either. The deployment's own row is left as it is.
+- **What refuses the step, in the dry run too, before anything of the page is written:**
+  - an id not shaped like an agent's or a workflow's (`malformed_id`: the delete drops such a registry row);
+  - a row form the family does not have (`unknown_agent_row`) or a listing index other than its own
+    (`unknown_listing_index`);
+  - an engineering agent or an engineering flow (`engineering_agent`, `engineering_flow`: the deployment's until
+    3g3-c, which a workspace refuses);
+  - an agent with a live run (`active_run`);
+  - an agent whose owner will not be default's member (`owner_not_member`, the step's page guard: its runs act as
+    its `owner_sub`, one read per distinct owner).
+
+### Changed
+
+- **M1 no longer waits on the agents** (`scripts/workspaces/migration_families.py` `STEPPED`): `('voc-agents',
+  'agents')`. Their runs (`agent_runs`) stay a blocker until 3g3-r.
+- `docs/multi-workspace.md`: the row families' "Agents and workflows" row names the step.
+- `migrate_copy.py` `page_guard`: the guards of one step each come from a table (`STEP_GUARDS`), every step's guard
+  as before.
+
+### Open, for the lead and the owner
+
+- **The owners' call:** copying an agent that is on as off (above), or refusing the step until the operator turns
+  them off (`ENABLED_AGENT`, named, not used). I propose the first: nothing runs in a workspace before 3g3-r either
+  way, and the copy keeps what it was.
+- **The erasure does not reach the people's names on these rows** (TENETS.md D5): `owner_sub`, `owner_username`,
+  `created_by`, `updated_by`, `paused_by` (and a copy's `migration_paused`), a LOG row's `by` and `username`, a
+  workflow's `saved_by`, `updated_by_username` and a revision's `saved_by_username`, in the deployment as in a
+  workspace. The same gap as before the copy, now named.
+- **For 3g3-r and M3:** the deployment's agents left behind must not run after the cut-over (the freeze covers them
+  only while it stands); copied agents back on (`migration_enabled`); an agent's fixed personas checked against
+  default at its run's start; its runs copied with their registry rows.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_agents.py` (new, against moto): a dry run counts the family and writes nothing,
+  a rerun writes nothing twice; every row moves under default's prefix with its listing index, the kept families'
+  rows left, an agent's run among them; an agent turned on copied off with `migration_enabled`, the deployment's
+  left on, a paused one's pause ended and kept; each partition
+  registered before its rows; default's hard delete (its registry) reaches every copy; each refusal above, in both
+  modes, writes nothing; M1 reads the copies as default's. Each red on the code before (no `agents` step).
+- `test_migrate_default_script.py`: an agent's row now passes precondition 2, a run alone names `agent_runs` only, and
+  the report's waiting example is the board. `migrate_scripts.py` unloads `migration_agents` with the script.
+
 ## [7.427.00] - 2026-12-07
 
 3h-M2's copy of the deployment's Radar into default: its scan, each brand's scan state and release timeline, and the

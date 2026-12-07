@@ -2180,7 +2180,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     forms = script.family_checks(counts, '')[1]
     assert not forms.passed
     assert forms.detail == ("rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may "
-                            "hold a person's data), agents (1 rows, 1 may hold a person's data)")
+                            "hold a person's data)")  # the agent's META its step copies (agents)
 
 
 @pytest.mark.parametrize(('row', 'passed'), [
@@ -2188,7 +2188,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     (('voc-projects', 'PROJECT#company_personas', 'PERSONA#p1'), True),  # the persona library: its step copies it
     (('voc-projects', 'PROJECT#proj_1', 'META'), True),  # projects: the projects' wave's P1 copies it
     (('voc-projects', 'DOCSHARE#share_1', 'META'), True),  # docshares: the projects' wave's P3 copies them
-    (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
+    (('voc-agents', 'AGENT#a1', 'META'), True),  # agents: its step copies it
     (('voc-radar', 'RADARSCAN', 'LAST'), True),  # radar: its step copies it
     (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it
@@ -2233,10 +2233,10 @@ def test_a_family_stepped_in_one_table_still_waits_in_another(script):
 
 
 def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script):
-    counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'PRIORITIZATION', 'x'),
                                          ('voc-aggregates', 'SETTINGS#brand', 'config')))
     shown = script.families_block(counts)
-    assert (shown['agents'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
+    assert (shown['board'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
     prefixes = script.prefixes_block({'memory-imports/': script.quiet.PrefixCount('moves', current=1),
                                       'raw/': script.quiet.PrefixCount('moves', current=1)})
     assert (prefixes['memory-imports/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
