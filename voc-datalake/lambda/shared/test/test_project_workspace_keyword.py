@@ -400,6 +400,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +4 (7.409.00, the projects' objects): the copy reads a deployment project's objects at the deployment's keys
     # (a product document's raw, source and extracted keys; a prototype's page), each copied under default's prefix.
     'scripts/workspaces/migration_row_objects.py': 4,
+    # +1 (7.410.00, the review links): the copy reads a linked project's META at the deployment's key, whether the
+    # deployment deleted the project (its links are then refused, never copied into default).
+    'scripts/workspaces/migrate_copy.py': 1,
     # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
     # +1: the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': 1,

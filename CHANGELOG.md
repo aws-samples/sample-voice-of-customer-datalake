@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.410.00] - 2026-12-06
+
+3h-M2's copy of the review links (the voc-projects wave, P3): each deployment review link and its registry row into
+default, the registry row put first. Only the operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The copy step `docshares`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-projects, the family
+  `docshares`): each link's row (`DOCSHARE#{id}` / `META`: its audience, expiry and `ttl` kept, so a copy expires as
+  its link does) and its registry row (`DOCSHARE_IDS` / `{id}`: `created_at`, `project_id`, `series_id`) under
+  default's prefix, a workspace's own form of both (shared/project_keys.py `review_link_key`,
+  `review_link_registry_key`).
+- **Registered before the link** (`scripts/workspaces/migration_links.py`, new): default's hard delete reaches a link
+  only through `WS#{d}#DOCSHARE_IDS` (jobs/workspace_delete/sweeps.py `_review_link_pages`), and a workspace's
+  per-project delete through the same rows' `project_id`. So before a page is copied, each link's registry row is put
+  in default first, copied from the deployment's registry (read whole under each page's lock), the same row the Scan
+  copies when it reaches the registry (counted `listed` / `listed_already`, then `already`).
+- **What refuses the step, in the dry run too, before anything of the page is written:**
+  - a link of a project the deployment deleted (`deleted_project_link`: its `META` a tombstone, or gone). The project
+    registry keeps a deleted project's id, so its leftover links (a project deleted before 7.148.00 left them, each
+    with its secret id and its reviewers' addresses) would otherwise be copied where M3 routes them: the step refuses
+    until `scripts/projects/sweep_deleted_project_reviews.py` has removed them, a checked precondition;
+  - a link the registry does not hold (`unregistered_link`): default's delete would never find its copy;
+  - a row of a link's partition other than its `META`, or a link row naming another project or series than its
+    registry row (`unknown_link_row`): default's delete removes `META` alone;
+  - a link id not shaped like one (`malformed_id`, the link's or the registry's): the delete drops such a registry
+    row and reaches nothing;
+  - a link of a project the project registry never held (`orphan_review_link`): default's per-project delete could
+    not reach it;
+  - a listing index on any row of the family (`unknown_listing_index`: none carries one).
+- **In `--apply` only:** a registry row at default's key that is neither equal nor the migration's own earlier copy
+  refuses (`registry_differs`; only a write racing the step reaches it), after the page's earlier registry rows.
+- **Not this step's:**
+  - the review registries' backfill rows (`DOCSHARE_IDS` / `MIGRATION#…`: its marker, and its progress while it
+    runs), now their own kept form (`migration_families.py`, `review_registries_marker`): never a link;
+  - a workspace's routing rows (`DOCSHARE#{id}` naming a workspace: its own, by their owner attribute).
+- **Routing stays M3's:** no route to default is written. The deployment's link rows keep serving their reviewers
+  until the mark, where M3 makes each `DOCSHARE#{id}` default's routing row (`route_share_id`, the link's own `ttl`).
+  Until then default's copies are reached by nothing but default's delete. P1's copied threads' `SHARE` pointers now
+  name links default holds, so M3's verify can run after this step.
+- **Its checks are the step's page guard** (`migrate_copy.py` `LinkRegistries`, beside the projects'
+  `ProjectRegistries`): the link registry, the project registry's ids and the `META` of the projects the page's links
+  name (migration_links.py `linked_projects`: a row is judged by its own link's project alone) read with each page
+  (under its lock in `--apply`), every row checked before any write, in the dry run and `--apply` alike; the registry
+  rows it read are put in default before the page's links (`_register_links`). The step fails closed
+  (`registries_unread`) when its guard read none, in the dry run too (and so do the projects' steps now), and a page
+  with no row of the family reads nothing.
+
+### Changed
+
+- **M1 no longer waits on the review links** (`scripts/workspaces/migration_families.py` `STEPPED`, train 16's
+  7.394.00): `('voc-projects', 'docshares')`, this step's table, so precondition 2 no longer refuses a deployment's
+  links as a family with no step.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_review_links.py` (new: P3's 30 cases and 9 new: the step failing closed
+  without its guard in both modes, `unknown_link_row` in the dry run too, a page without a link reading nothing, a
+  page reading its own links' projects' `META` only, a deleted project's link refused on its own page in both
+  modes), against moto; `test_migrate_copy_projects.py`: the projects' steps fail closed in the dry run too (2 new
+  cases); `test_project_workspace_keyword.py`: the ratchet's +1 for the linked project's META read. P3 was judged GO
+  on P2's old base (24ac3e885, 7.389.00) and rebuilt on the page guards; then carried onto train 16 with P1 and P2,
+  and given M1's stepped pair (above).
+- `test_migrate_default_script.py`, M1's waiting families: a review link's row now passes precondition 2 (red
+  without the pair, as is `test_m1s_stepped_families_are_exactly_the_copy_steps_families`).
+
+### For M3 (docs/multi-workspace.md)
+
+- The mark's Routes step keeps each overwritten deployment link row in `WS#{d}` / `MIGRATION#docshare#{id}`, which
+  holds a link's secret and its reviewers' addresses: the 30 days' mirrored deletes remove it with its project, and
+  default's hard delete reaches it with default's control rows.
+- The verify compares links one way: every link (default's and the deployment's) has a registry row and the two
+  registries' ids are equal (the backfill's rows left out), each row's `project_id`, `series_id` and `created_at`
+  equal and its project in default's registry; a registry row whose link expired (`ttl`) is no mismatch.
+- The verify, under the freeze before Routes, also refuses a link of a project the deployment deleted since its
+  page's `META` read (the deployment's delete takes no migration lock), so a deleted project's link is never routed.
+- Follow-up (not built): M1 says ready while a deleted project's leftover links exist, and this step then stops on
+  `deleted_project_link` until the sweep has run. That fails safe; counting those links in M1 would tell the operator
+  before M2.
+
 ## [7.409.00] - 2026-12-06
 
 3h-M2's copy of the projects' objects (the voc-projects wave, P2): each object a project's rows name is copied

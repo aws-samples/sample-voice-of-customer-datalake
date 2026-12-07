@@ -363,8 +363,8 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
 LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
 LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates'}
 #: The families whose rows' registry rows the step puts in default before each page (migration_projects.py
-#: ``register_page``), counted as listings are (``listed``, ``listed_already``).
-REGISTERED_FAMILIES: Final = frozenset({'projects'})
+#: ``register_page``, migration_links.py ``register_links``), counted as listings are (``listed``, ``listed_already``).
+REGISTERED_FAMILIES: Final = frozenset({'projects', 'docshares'})
 
 
 def listing_table(table: str, family: str) -> str:

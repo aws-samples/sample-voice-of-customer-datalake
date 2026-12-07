@@ -104,6 +104,16 @@ def projects_deployment(script: ModuleType, monkeypatch: Any,
         yield dep
 
 
+def one_row_a_page(scan_page: Any) -> Any:
+    """A store's ``scan_page`` answering one row a page (moto's small tables come back whole), for a walk over many
+    pages: each page's cursor is the next row's index."""
+    def paged(table: str, cursor: Mapping[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+        items, _after = scan_page(table, None)
+        start = int((cursor or {}).get('at', 0))
+        return items[start:start + 1], ({'at': start + 1} if start + 1 < len(items) else None)
+    return paged
+
+
 def unpacked(record: Mapping[str, Any], digest_bytes: int = 32) -> list[str]:
     """A digest record's digests as hex, in order (migration_copy.py ``digest_records`` packs them; boto3 answers the
     bytes as a Binary). M3's verify will read them the same way."""

@@ -2222,7 +2222,7 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | A person's own objectives | voc-aggregates | `USERCTX#{sub}` / `config` (the onboarding and briefing preferences stay the person's, deployment-wide, as built) | `WS#{d}#USERCTX#{sub}`, listed in `WS#{d}#USERCTX_SUBS` | `shared/company_context.py` (joined the guard in S1c-b, 7.224.00) | rows per person |
 | Projects | voc-projects | `PROJECT#{id}` (its `META` and every child: personas, documents, prototypes, research, the product context, sources, proposals, decisions; `gsi1pk` `TYPE#PROJECT`, `PROJECT#{id}#DOCUMENTS`, `#PERSONAS`); `DOCUMENT_VERSIONS#PROJECT#{id}`; the registry `PROJECT_IDS` | `project_pk`, `project_type_pk`, `version_partition_key` with default's scope; the registry `WS#{d}#PROJECT_IDS` (`project_registry_key`); each id's claim `PROJECT_ID#{id}` / `CLAIM` naming default (`claim_project_id`), written in the project's own transaction at M2. Until the mark a claim naming default must reach nothing: a reader that resolves by claim treats a claim naming a workspace that is not `active` (`workspace_is_active`) as no claim. The product-doc extractor checks so; the public links' readers check the same in substance since 3h-S5 (7.132.00: the routing row's workspace must be `active` before its link, document or threads are read, so a link routed to default stays dark until the mark), and the MCP pins' readers check it since S9 (7.268.00: a workspace credential's workspace, pinned or not, must be `active` before any of its calls; precondition 2); the rehearsal checks a public link and an MCP pin before the mark | the seam's routes (S3a to S8) | the registry's ids equal the live projects on the index and default's; a digest per project partition |
 | Comment threads | voc-projects | `DCOMMENTS#{project}#{series}`; the registry `COMMENT_SERIES_IDS` | `WS#{d}#DCOMMENTS#…` (`comments_pk`); each series listed in its project's partition (`comment_series_key`), a workspace's form of the list | 3e (7.37.00), S5 | threads per series; the series listed equal the registry's |
-| Review links | voc-projects | `DOCSHARE#{id}` / `META`; the registry `DOCSHARE_IDS` | `WS#{d}#DOCSHARE#{id}` (`review_link_key`), `WS#{d}#DOCSHARE_IDS`; at M3 the `DOCSHARE#{id}` row becomes default's routing row (`route_share_id`, the link's own `ttl`) | S5 | links equal the registry's rows; each route read back after M3 |
+| Review links | voc-projects | `DOCSHARE#{id}` / `META`; the registry `DOCSHARE_IDS` | `WS#{d}#DOCSHARE#{id}` (`review_link_key`), `WS#{d}#DOCSHARE_IDS`; at M3 the `DOCSHARE#{id}` row becomes default's routing row (`route_share_id`, the link's own `ttl`) | S5 | every link has a registry row, and the two registries' ids are equal (the backfill's rows left out; a link past its `ttl` no mismatch); each route read back after M3 |
 | Participants | voc-participants | `LIST#…`, `PERSON#…`, `EMAIL#…`, the `LISTS` and `PEOPLE` index partitions; a project's links in `PROJECT#{id}` | `WS#{d}#…` (`participants_partition`), each listed in `WS#{d}#PARTICIPANTS`; a project's links in `WS#{d}#PROJECT#{id}` | 3d (7.31.00); the six participants' stores (`participants_keys.py`, `_store`, `_lists`, `_asks`, `_intake`, `_erasure`) joined the guard (S1c-a, 7.219.00) | rows per partition; people with an address counted as personal data |
 | Documents Library | voc-projects | `LIBRARY`, `LIBRARY_CHUNKS#{item}` | `WS#{d}#LIBRARY`, `WS#{d}#LIBRARY_CHUNKS#{item}` (`shared/library_keys.py`) | 7.62.00; the library's keys joined the guard (S1c-a, 7.219.00) | items and passages; a digest per item |
 | Agents and workflows | voc-agents | `AGENT#{id}`, `WORKFLOW#{id}`, `RUN#{id}` and their listings | `WS#{d}#AGENT#…`, `#WORKFLOW#…`, `#RUN#…` (`agent_pk`, `workflow_pk`, `agent_run_pk`, `agents_index_pk`), each listed in `WS#{d}#AGENT_REGISTRY` | 3g3-a (7.80.00) for the agents and workflows; their runs only with 3g3-r | per partition; no active run |
@@ -2937,6 +2937,25 @@ link's id.
       pages, superseded avatars no row names, noncurrent versions). Two readers still read the deployment's keys
       whatever the scope (lambda/agents/artifacts.py, lambda/api/product_context.py's visual brief, `workspace=None`):
       the cleanup keeps those keys until they read default's.
+  - **The review links (P3, 7.410.00):** `migrate_copy.py docshares` copies each deployment link
+    (`DOCSHARE#{id}` / `META`, its `ttl` kept) and its registry row (`DOCSHARE_IDS` / `{id}`) under default's prefix
+    (`scripts/workspaces/migration_links.py`; the step's page guard is `LinkRegistries`), each link's registry row
+    put first, from the deployment's registry,
+    since default's hard delete reaches a link only through `WS#{d}#DOCSHARE_IDS`. Refused, in the dry run too: a
+    link of a project the deployment deleted (`deleted_project_link`: `sweep_deleted_project_reviews.py` removes
+    them, a checked precondition), a link the registry does not hold (`unregistered_link`), an id not shaped like one
+    (`malformed_id`), a link of a project the registry never held (`orphan_review_link`), a row of a link's partition
+    other than its `META` or naming another project or series than its registry row (`unknown_link_row`), a listing
+    index; in `--apply`, another row at default's registry key (`registry_differs`). The backfill's marker is
+    a kept form of its own, and a workspace's routing rows are its own. No route to default is written: the
+    deployment's links serve their reviewers until M3 makes each `DOCSHARE#{id}` default's routing row at the mark.
+    The copied threads' `SHARE` pointers (P1) name links default holds from here on, so M3's verify can follow it.
+    For M3: the Routes step's `MIGRATION#docshare#{id}` records (each a link's secret and reviewers' addresses) are
+    removed by the 30 days' mirrored deletes with their project and reached by default's hard delete with its control
+    rows; the verify compares links one way (every link has a registry row; the registries' ids equal, the backfill's
+    rows left out), a link past its `ttl` no mismatch; and, under the freeze before Routes, it refuses a link of a
+    project the deployment deleted since its page's `META` read (the deployment's delete takes no migration lock), so
+    a deleted project's link is never routed.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

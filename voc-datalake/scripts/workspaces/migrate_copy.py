@@ -11,7 +11,8 @@ their partitions under default's prefix, their object links rewritten to the cop
 watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
 watermarks: ``COPY_STEPS``' notes), ``projects`` and ``project_links`` (the projects' wave, P1: each row's project
 registered in default, with its id's claim, before the row; the rules are migration_projects.py, beside this script,
-and the step's page guard is ``ProjectRegistries``); then ``plugins`` (each plugin's settings and its enable in default:
+and the step's page guard is ``ProjectRegistries``), ``docshares`` (P3: each review link's registry row put before the
+link; migration_links.py, its guard ``LinkRegistries``); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
@@ -76,8 +77,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,engineering,projects,project_links,plugins,design-tools} [--apply] [--prefix PREFIX]
-        [--report PATH]
+         watermarks,engineering,projects,project_links,docshares,plugins,design-tools} [--apply]
+        [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
 
@@ -98,6 +99,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
+import migration_links as link_rules  # this folder too: the review links' registry and checks (P3)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
 import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
 import migration_row_objects as row_objects  # this folder too: the objects the projects' rows name (P2)
@@ -118,6 +120,7 @@ from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.project_writes import is_project_tombstone, project_meta_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
@@ -271,6 +274,8 @@ class Store:
     put_registered: Callable[[Mapping[str, Any], str, str, str], bool] = lambda _item, _project, _ws, _at: True
     project_claim: Callable[[str], str | None] = lambda _project: None
     put_claim: Callable[[str, str, str], bool] = lambda _project, _ws, _at: True
+    #: P3: a deployment row by its key in a family table (a project's ``META``), strongly consistent, or None.
+    read_source: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _key: None
     #: The projects' objects (P2): one row object's copy into default under the migration's data key, the hold renewed
     #: by the callable before each write (its outcome and keyed digest, migration_row_objects.py ``copy_row_object``).
     copy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
@@ -841,7 +846,12 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # ``objects`` step copies ``raw/`` and ``silver/`` only, never these. A reference the copy cannot follow refuses.
     'projects': ('voc-projects', ('projects',)),
     'project_links': ('voc-participants', ('projects',)),
+    # P3 (migration_links.py): the review links, each one's registry row (``WS#{d}#DOCSHARE_IDS``) put in default
+    # before the link (``LinkRegistries``); routing a link to default is M3's.
+    'docshares': ('voc-projects', ('docshares',)),
 }
+#: The steps whose links are registered before each page (migration_links.py ``register_links``).
+LINK_STEPS: Final = frozenset({'docshares'})
 #: The steps whose family is registered before each page (migration_projects.py ``register_page``), from the
 #: deployment's registries in voc-projects.
 REGISTERED_STEPS: Final = frozenset({'projects', 'project_links'})
@@ -849,7 +859,7 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: A family's refusal, the engine's and the projects' rules' by name: migration_projects.py's ``Refused`` is the
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
-REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused)
+REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages); a
 #: project's links name none. Never the ``objects`` step's prefix walk (``raw/``, ``silver/``).
@@ -1155,7 +1165,77 @@ def page_guard(store: Store, step: str, ws: str) -> PageGuard:
         return EventMemories(store)
     if step in REGISTERED_STEPS:
         return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
+    if step in LINK_STEPS:
+        return LinkRegistries(store)
     return _no_guard
+
+
+class LinkRegistries:
+    """The review links' step's guard (P3): each page's rows held to the deployment's link registry (voc-projects'
+    ``DOCSHARE_IDS``, the backfill's own rows left out), its project registry's ids, and which of the projects the
+    page's links name the deployment deleted (each one's ``META`` read once, strongly consistent: a tombstone or none,
+    shared/project_writes.py ``is_project_tombstone``), every row through migration_links.py ``check_row`` before
+    anything of the page is written. Read with each page (under its lock in ``--apply``), so a long walk judges fresh
+    ones: pages x (the two registries + a META per project the page's links name) reads, accepted for this one-off
+    operator step; nothing for a page with no row of the family. What it read is the page's (``state``), from which
+    ``_register_links`` puts each link's registry row in default before the link."""
+
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self.state: link_rules.LinkState | None = None
+
+    def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+        self.state = None  # never a page's state left from another: set only once this page passed
+        if not any(by_family.values()):
+            self.state = link_rules.LinkState({}, frozenset(), frozenset())
+            return
+        store = self._store
+        projects = frozenset(str(row['sk']) for row in store.query_partition(PROJECTS_TABLE,
+                                                                              project_rules.PROJECT_REGISTRY_PK))
+        links = link_rules.registry(store.query_partition(PROJECTS_TABLE, link_rules.LINK_REGISTRY_PK))
+        # Only the projects this page's links name: a row is judged by its own link's project alone (check_row).
+        named = link_rules.linked_projects((row for rows in by_family.values() for row in rows), links)
+        deleted = frozenset(project for project in named
+                            if project in projects and _deleted_in_the_deployment(store, project))
+        state = link_rules.LinkState(links, projects, deleted)
+        for rows in by_family.values():
+            for row in rows:
+                link_rules.check_row(row, state)
+        self.state = state
+
+
+def _deleted_in_the_deployment(store: Store, project: str) -> bool:
+    """Whether the deployment deleted ``project``: its ``META`` a tombstone (shared/project_writes.py
+    ``is_project_tombstone``), or gone."""
+    meta = store.read_source(PROJECTS_TABLE, project_meta_key(project, workspace=None))  # deployment: the source's
+    return meta is None or is_project_tombstone(dict(meta))
+
+
+def _links_read(step: str, guard: PageGuard) -> link_rules.LinkState | None:
+    """The link registry a link step's guard read for this page (``LINK_STEPS``), None for any other step;
+    ItemRefused (``registries_unread``) when the step's guard read none: it fails closed, as a registered step does."""
+    if step not in LINK_STEPS:
+        return None
+    state = guard.state if isinstance(guard, LinkRegistries) else None
+    if state is None:
+        raise copier.ItemRefused(link_rules.FAMILY, REGISTRIES_UNREAD)
+    return state
+
+
+def _register_links(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, Any]], state: link_rules.LinkState,
+                    counts: copier.Counts) -> None:
+    """A link step's page: each link's registry row put in default before the rows (migration_links.py
+    ``register_links``), counted as listings are (``listed``, ``listed_already``: for docshares, as for the projects
+    step's registries, the rows put before the page, which the Scan then counts ``already``)."""
+    def copy_of(row: Mapping[str, Any]) -> dict[str, Any]:
+        return copier.copied_item(row, PROJECTS_TABLE, link_rules.FAMILY, ws, at)
+
+    done = link_rules.register_links(rows, state.links, copy_of,
+                                     put_new=lambda item: store.put_copy(PROJECTS_TABLE, item),
+                                     existing=lambda item: store.read_copy(PROJECTS_TABLE, item),
+                                     same=copier.same_or_ours)
+    counts.listed += done.put
+    counts.listed_already += done.already
 
 
 class ProjectRegistries:
@@ -1465,7 +1545,8 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)
         if not apply:  # the dry run refuses what --apply would, before it writes, as it names it
             seen: dict[str, int] = {'would_copy': 0, 'missing': 0}  # the row objects (P2), each looked at once
-            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard, seen),
+            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard, seen,
+                                                                step=step),
                             _PAGE_STOPS, _stopped_fields,
                             shown={'objects': seen} if step in ROW_OBJECT_STEPS else {})
         # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
@@ -1500,7 +1581,8 @@ def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence
 
 
 def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pages: int,
-                guard: PageGuard, objects_seen: dict[str, int] | None = None) -> dict[str, int] | None:
+                guard: PageGuard, objects_seen: dict[str, int] | None = None, *,
+                step: str) -> dict[str, int] | None:
     """The rows each family would copy (a dry run: nothing written) over the whole table, or None when its walk did
     not end within ``max_pages`` pages. Each row goes through its family's rewrite as ``--apply`` would (the keys'
     and the family's transform), so a row the copy would refuse refuses here too (ItemNamesWorkspace, ItemRefused),
@@ -1516,6 +1598,8 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
         for name, rows in by_family.items():
             counts[name] += len(rows)
         guard(by_family)  # after the rules, as --apply's page checks them
+        _registries_read(step, guard)  # a registered or link step fails closed here too, as in --apply
+        _links_read(step, guard)
         _see_objects(store, guard, objects_seen, looked)
         if cursor is None:
             return counts
@@ -1659,10 +1743,13 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         # the aggregator, which lowers it for every other write, never wakes for the migration's (MIGRATED_AT).
         store.lower_earliest_date(ws, min(days))
     registered = _registries_read(step, guard)
+    links = _links_read(step, guard)  # the link registry the guard read (P3)
     moves = guard.moves if isinstance(guard, ProjectRegistries) else {}  # the page's row objects (P2)
     for name, rows in by_family.items():
         if registered is not None:  # registered before anything they name (P1)
             _register(store, ws, at, rows, registered, families[name])
+        if links is not None:  # each link's registry row before the link (P3)
+            _register_links(store, ws, at, rows, links, families[name])
         # The objects before the rows that name them (P2: each reached by default's prefix sweep, rows or not).
         _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
@@ -2054,6 +2141,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         put_registered=lambda item, project, ws, at: put_registered(projects(), item, project, ws, at),
         project_claim=lambda project: claim_workspace(projects(), project),
         put_claim=lambda project, ws, at: put_claim(projects(), project, ws, at),
+        read_source=lambda table, key: read_item(dynamodb.Table(deployment.family_tables[table]), key),
         copy_row_object=lambda ws, move, key, renew: row_objects.copy_row_object(aws.client('s3'), raw_bucket(), ws,
                                                                                  move, key, renew),
     )

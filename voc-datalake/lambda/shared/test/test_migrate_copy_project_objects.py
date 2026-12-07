@@ -21,6 +21,7 @@ from shared.test.migrate_scripts import (
     RAW_BUCKET,
     copies_of,
     migrate_copy_script,
+    one_row_a_page,
     projects_deployment,
     rows_by_key,
     run_copy_step,
@@ -259,14 +260,7 @@ def test_an_object_named_twice_on_a_page_is_copied_once(script, deployment):
 
 def test_each_page_records_its_own_objects_and_a_resume_carries_the_counts(script, deployment):
     """One row a page: each page's record holds that page's objects only, and the counts carry across runs."""
-    real_scan = deployment.store.scan_page
-
-    def one_row(table: str, cursor: Any) -> tuple[list[dict[str, Any]], Any]:
-        items, _after = real_scan(table, None)
-        start = int((cursor or {}).get('at', 0))
-        return items[start:start + 1], ({'at': start + 1} if start + 1 < len(items) else None)
-
-    store = replace(deployment.store, scan_page=one_row)
+    store = replace(deployment.store, scan_page=one_row_a_page(deployment.store.scan_page))
     first = run_copy_step(script, 'projects', store, HOLDER, max_pages=3)
     assert first['outcome'] == 'more_pages'
     rest = run_copy_step(script, 'projects', store, HOLDER, max_pages=10)

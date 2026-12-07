@@ -169,6 +169,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_PRJ, BLOCKER, 'company_personas', 'PROJECT#company_personas'),
     *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE#', personal=True, owner='workspace_id'),
     *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE_IDS'),
+    # the review registries' backfill marker (scripts/projects/backfill_review_registries.py, in the link registry's
+    # partition): the deployment's own record that its registries are complete, M1's S0 check reads it; never a link
+    *_forms(_PRJ, KEPT, 'review_registries_marker', 'DOCSHARE_IDS', sk='MIGRATION#'),
     *_forms(_PRJ, TTL, 'reviewer_rates', 'DCRATE#'),
     *_forms(_PRJ, MOVES, 'library', 'LIBRARY', 'LIBRARY_CHUNKS#'),
     *_forms(_PRJ, MOVES, 'mcp_tokens', 'MCPGTOKEN', personal=True, owner='workspace'),
@@ -268,7 +271,9 @@ STEPPED: Final = frozenset({
     ('voc-engineering', 'engineering'),
     # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
     # default before its page, so default's hard delete reaches them)
-    ('voc-projects', 'projects'), ('voc-participants', 'projects')})
+    ('voc-projects', 'projects'), ('voc-participants', 'projects'),
+    # P3: the review links (each one's registry row put in default before it)
+    ('voc-projects', 'docshares')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
