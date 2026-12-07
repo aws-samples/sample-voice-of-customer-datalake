@@ -18,6 +18,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.420.00] - 2026-12-07
+
+The conductor's pin calls are pinned as the migration's blocker clause assumes (7.391.00's review, voc-eval's
+should-fix): tests only, no behaviour change.
+
+### Added
+
+- `voc-datalake/lambda/shared/test/test_conductor_run_claims_pin.py`: the conductor's two calls with an agent run's
+  claims (its resolve of a passed review's tester pins, its verify of a step's claimed result) build them with no
+  workspace, each handed exactly `principal.agent_claims(agent)` (claims merged with a workspace or built elsewhere
+  fail it), and they are its only two; and both refusals of a run that names a workspace stand, the conductor's own
+  `_scope_gate` and the runtime's `build_context` (`require_deployment(..., AGENT_RUNS_STORE)`). The code is read as
+  parsed calls, so a comment naming them does not count. The migration dry run's blocker clause "the agents' runs
+  until 3g3-r" (`voc-datalake/scripts/workspaces/migrate_default.py`) stands on these facts: 3g3-r passes the run's
+  workspace to both calls when it lifts the refusals, this test fails then, and the clause is revisited with it. Red
+  when either call names the run's workspace or is handed other claims, a third claims call appears, or either
+  refusal goes. Its own file, so
+  `test_migrate_default_script.py`'s accepted verdicts keep their digests.
+
+**What it is not:** no code path, route, data or stack change; the CDK baseline
+(`voc-datalake/lib/test-support/baseline.json`) moves only by the version's template hashes (the Lambdas'
+`APP_VERSION`), as every release's does.
+
+### Tenet check
+
+Tenets touched: none of the product tenets; Trust T5 (a claim the migration's dry run makes is held by a test). Data
+tenets (D1-D8), Scale (S1-S7) and One suite (O1-O4): untouched. The bet it moves: 3g3-r's change of the conductor's
+calls is caught by a test, not by a reader.
+
 ## [7.419.01] - 2026-12-07
 
 The python and rust agent images build again on Node 26.

@@ -32476,6 +32476,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.420.00",
+      "aliases": [
+        "7.420.0"
+      ],
+      "title": "The conductor's pin calls are pinned as the migration's blocker clause assumes (7.391.00's review, voc-eval's should-fix): tests only, no behaviour change.",
+      "source": {
+        "changelog": "7.420.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_conductor_run_claims_pin.py::test_the_conductors_pin_calls_name_no_workspace_while_runs_carry_none",
+          "written_by": "voc-mp-e/conductor-pin",
+          "accepted_by": "voc-eval/247",
+          "accepted_at": "e88ced591",
+          "digest": "2211bafdbd8048ca5a534bf41a0fae9b663be75be255d2fd5cb08bdb8d0a07cb",
+          "verdict": "docs/test-verdicts/7.420.00/pytest-781aa3e8c8cf.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
