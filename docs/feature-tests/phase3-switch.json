@@ -32770,6 +32770,44 @@
         "reviewed_at": "99088cf14"
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.423.01",
+      "aliases": [
+        "7.423.1"
+      ],
+      "title": "Main's four held-back Python pins, as one slice (7.406.00's \"Held back\"; the Mac's 02:21 decision and 10:00 and 17:07 orders): 7.05.01 to 7.05.03's Powertools, pydantic and ruff (#571, #565, #564, th…",
+      "source": {
+        "changelog": "7.423.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mutmut_run_lines.py::test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_reads_them",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c2a5421c276c2dafe7a2509fceaa95c171869ea427b938be8ca87c12101b1fa8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_images_dev_pins.py::test_every_exact_pin_ready_sh_prefetches_is_requirements_devs_own_where_it_pins_it_exactly",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "620c78ed00b0b72d40820fa09993eb1dfd3983ecb5338f8634a3fab5f13003f0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "a patch release that names no fix"
     }
   ]
 }

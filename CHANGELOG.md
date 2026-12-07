@@ -18,6 +18,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.423.01] - 2026-12-07
+
+Main's four held-back Python pins, as one slice (7.406.00's "Held back"; the Mac's 02:21 decision and 10:00 and 17:07
+orders): 7.05.01 to 7.05.03's Powertools, pydantic and ruff (#571, #565, #564, then #577 to #579), and 7.07.00's mutmut
+(#585, #586) with its hook.
+
+### Changed
+
+- `aws-lambda-powertools` 3.39.0 -> 3.41.0 and `pydantic` 2.14.2 -> 2.14.4 in the ingestion and processing
+  layers; `aws-lambda-powertools` 3.41.0, `ruff` 0.17.3 -> 0.17.6 and `mutmut` 3.8.1 -> 3.9.0 in `requirements-dev.txt`.
+- The engineering cache image's Powertools pin (`engineering-cache/requirements.txt`) is 3.41.0, sha256
+  `1a3a2cef…8deb`: PyPI's published hash of the `py3-none-any` wheel (the platform does not change it), as
+  `test_cache_image.py` needs it to equal the processing layer's. The image's other pins are unchanged (`--no-deps`).
+- mutmut 3.9's `--lines` hook (main's 2f34bf7cd, 9fdd31afd): `scripts/mutmut_run.py` keys the chosen lines by the
+  RESOLVED path of the file's copy in the mutants directory (`get_mutants_dir()`), as 3.9 reads them; the stage's
+  `mutants` is a symlink, so 3.8's absolute key made no mutant.
+- The python image's `templates/orchestration/images/python/ready.sh` prefetches `ruff` 0.17.6, the gate's own pin (it
+  had stayed at 0.17.3). Left on purpose: the skill templates' dated `ruff` 0.17.3 notes for target repositories
+  (`templates/orchestration/skills/quality-gates/references/`, as `gates/briefs/RECONCILIATION.md` leaves them) and
+  the mutation notes' records of past runs on mutmut 3.8.1.
+
+### Tests
+
+- `lambda/shared/test/test_mutmut_run_lines.py` (new): `test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_reads_them`
+  (main's 9fdd31afd, in a file of its own). It needs mutmut 3.9 (`get_mutants_dir`): on the shared venv's 3.8.1 it
+  fails at that import; it passes once the venv is refreshed at the carry.
+- `lambda/engineering/runtime/test/test_engineering_images_dev_pins.py` (new):
+  `test_every_exact_pin_ready_sh_prefetches_is_requirements_devs_own_where_it_pins_it_exactly` (red with ready.sh's
+  old ruff 0.17.3: nothing tied the two before).
+- `test_cache_image.py` (5) and `test_mutmut_run.py` (13) pass with the new pins on the current venv; ruff is clean on
+  the slice's Python files.
+
+### Upgrade notes
+
+- Refresh `voc-datalake/.venv` from `requirements-dev.txt` and the layers' requirements at the carry, before the gates
+  and before the next batch (`py_layers`, pyright and pytest judge the pins against it; the new hook test fails on
+  mutmut 3.8.1 until then).
+- When main's `test_mutmut_run.py` is merged, it brings the same hook test under the same name: keep the one in
+  `test_mutmut_run_lines.py` (new tests go in new files) and drop main's copy.
+- The Powertools sha256 is PyPI's published one as read on the Mac (2026-12-07); `--require-hashes` refuses a wheel
+  that differs. Check that the cache image still builds (`pip install --require-hashes --no-deps` in its
+  Dockerfile): Powertools 3.41.0 must need nothing the image does not already pin.
+
+### Tenet check
+
+- Tenet 6 advanced: the gate gives the same answer on any host, its tools pinned exactly (ready.sh now tied to
+  requirements-dev.txt by a test); D1-D8 untouched (no data path, key or read changes).
+- What it is not: no behaviour change in the product; the dependency updates main already shipped, nothing newer.
+
 ## [7.423.00] - 2026-12-07
 
 The roadmap gate carries a verdict forward with no replay (the owner's approval, the Mac's 13:39 rule with voc-eval's

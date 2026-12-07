@@ -1,11 +1,12 @@
 # voc-engineering-cache's Python packages, every one pinned by version and sha256 (pip --require-hashes): the
 # Powertools of the processing layer, the signing primitive of the signing layer, boto3, and what they need, resolved
 # for linux/arm64 and CPython 3.15 wheels only (pip download --only-binary=:all: --no-deps in the Dockerfile's base
-# image, 2026-11-26). Regenerate them all together when a pin or the base's Python moves.
+# image, 2026-11-26; aws-lambda-powertools 3.41.0's, a py3-none-any wheel, from PyPI's published sha256, 2026-12-07).
+# Regenerate them all together when a pin or the base's Python moves.
 aws-xray-sdk==2.16.0 \
     --hash=sha256:d2ae9400654369cbce65f6402276b211afd8fd0931e208e6199a20dc1e01a5da
-aws-lambda-powertools==3.39.0 \
-    --hash=sha256:dc47690e0a3ced07bfe463a8bb6d1d3945b98bdc21e825196d37e9a3c9707f9f
+aws-lambda-powertools==3.41.0 \
+    --hash=sha256:1a3a2cef8a7e6e4d460d48a2ed16ae9b0b12bd574697f23d03d14119951d8deb
 boto3==1.44.3 \
     --hash=sha256:8c9c4844c7ce184494b102983696d6cdb09f5307ec7f238ca4ad5849fb14e26b
 botocore==1.44.3 \
