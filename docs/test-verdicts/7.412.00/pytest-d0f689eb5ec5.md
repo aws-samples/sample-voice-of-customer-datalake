@@ -1,12 +1,12 @@
 ---
 item: 7.412.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_member_who_cannot_see_the_project_does_not_link_it[an-editor-off-the-project]
-digest: c402e0c7352fc0cfa0c064b0cc81c9113449090ec10550b8342d711d37737293
+digest: 02a966715d26db085e5203a2176ca37c55f44fca130d0a6952672022376ccf8b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/lambda/shared/library_routes.py`, `_check_project(validated_tex
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/library_routes.py b/voc-datalake/lambda/shared/library_routes.py
-index 45c90bd88..f7b17c447 100644
 --- a/voc-datalake/lambda/shared/library_routes.py
 +++ b/voc-datalake/lambda/shared/library_routes.py
-@@ -384,7 +384,7 @@ def update_library_item(item_id: str):
+@@ -386,7 +386,7 @@
      item = store.require_item(_table(), scope, item_id, consistent=True)
      body = json_object_body(app)
      if 'project_id' in body:
@@ -48,64 +47,43 @@ index 45c90bd88..f7b17c447 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_a_member_who_cannot_see_the_project_does_not_link_it[an-editor-off-the-project] _
-voc-datalake/lambda/api/test/test_project_routes_workspace.py:345: in test_a_member_who_cannot_see_the_project_does_not_link_it
-    assert relink == nowhere
+collected 1 item
+voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
+voc-datalake/lambda/api/test/test_project_routes_workspace.py:348: in test_a_member_who_cannot_see_the_project_does_not_link_it
 E   AssertionError: assert (200, {'item'...e': '', ...}}) == (404, {'succe...t not found'})
 E     
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_member_who_cannot_see_the_project_does_not_link_it[an-editor-off-the-project]
-======================== 6 failed, 625 passed in 25.37s ========================
+========================= 1 failed, 1 warning in 1.04s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `library_routes.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-
-============================== 1 passed in 0.77s ===============================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-
-============================== 1 passed in 0.76s ===============================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-
-============================== 1 passed in 0.75s ===============================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Fay edits A's library but is on none of A's projects, and A's project is private: the one 404, as for a project that is not there, on a create and an edit; the deployment's ``admins`` group grants nothing in A. This case: `an-editor-off-the-project`. Real path: the Documents Library's routes through the API's handler (shared/library_routes.py) over moto's tables, the projects' switch on or off as each case sets it; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.412.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-digest: c5df5f1f4b1be568b6f18ebea32ea51868d862a3d85e749bec824bad11b4cc01
+digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `return copier.ke
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
-index fc5fc1b62..e74cb5b1a 100644
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -268,7 +268,7 @@ def missing_digest(data_key: bytes, move: Move, kind: str = MISSING) -> str:
+@@ -268,7 +268,7 @@
      M3's verify can tell an object the deployment no longer held from a copy lost since, without the key stored; a
      ``removed`` one's of its own kind (``{"removed": key}``), so the verify tells it, an earlier copy left at its key,
      from one never copied."""
@@ -48,64 +47,43 @@ index fc5fc1b62..e74cb5b1a 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-______ test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta ______
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:508: in test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-    assert _parts(deployment, 'missing') == [_hmac(deployment, {'removed': f'ws/{deployment.ws}/{EXTRACTED}'})]
-E   AssertionError: assert ['92bfd3ecfa1...f9edadbf025c'] == ['1474de485f1...6517185ed565']
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:539: in test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
+E   AssertionError: assert ['0866180e474...cc9db698eefd'] == ['f7341bc67b7...0eef5062ce3c']
 E     
-E     At index 0 diff: '92bfd3ecfa1e50220f3006805f03dd5c9e028f2c7b129423e11bf9edadbf025c' != '1474de485f157e41d4b3b25c5b01e7e4490b6483f7184eeda3a46517185ed565'
+E     At index 0 diff: '0866180e4744eb2ef18d32c727a9ea30eb0ddefc0b8a45c429dacc9db698eefd' != 'f7341bc67b7edb715b868f633fdbe11cba0db95fcfe5f21322110eef5062ce3c'
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta
-======================== 1 failed, 164 passed in 29.89s ========================
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migration_row_objects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.10s ===============================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.04s ===============================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.39s ===============================
+========================= 1 passed, 1 warning in 1.15s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A source the owner deleted after an earlier run copied it: the copy stays (never read as missing), counted ``objects_removed``, and its key's digest recorded of its own kind (``removed``), for M3's delta to drop it as the design says and its verify to tell it from an object never copied. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

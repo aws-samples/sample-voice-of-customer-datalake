@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-digest: 7607bf918a6c693a3336471de6e813326e808fd17a4346ce3ad5e562badc1202
+digest: e517536b12a4127b08a427c8c26782f522c8f123ef6f34f12c95cb4f5461ba8f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e6769b320091ec979e1a95432daaa30db8
+tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
 checks:
   tests_item: true
   real_path: true
@@ -48,22 +48,52 @@ index 2477fa222..313c5a71e 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __ test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar] ___
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:299: in test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:318: in test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made
     assert (report['status'], report['reason']) == ('refused', 'object_not_moved')
                               ^^^^^^^^^^^^^^^^
 E   KeyError: 'reason'
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,563+0000","service":"test-shared","workspace_id":"ws_01M986021E4F7AWXAE7DM9GCTH"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made[an-avatar]
-=================== 3 failed, 700 passed in 62.78s (0:01:02) ===================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+
+============================== 1 passed in 0.83s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+
+============================== 1 passed in 0.81s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -78,32 +108,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ============================== 1 passed in 0.80s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.75s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.76s ===============================
-```
-
 ## Reasons
 
 ``project_links`` copies no objects (migrate_copy.py ``ROW_OBJECT_STEPS``): a row of it naming one is refused, never copied naming a copy nobody made. This case: `an-avatar`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.

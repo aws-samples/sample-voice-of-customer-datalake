@@ -130,7 +130,8 @@ def test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_sta
     session = {'pk': 'VOICE#vs_1', 'sk': 'SESSION', 'project_id': 'proj_1', 'persona_id': 'per_1', 'status': 'ended'}
     for row in (pointer, session):
         deployment.projects.put_item(Item=row)
-    assert _run(script, deployment.store)['outcome'] == 'copied'
+    report = _run(script, deployment.store)
+    assert report.get('outcome') == 'copied', report  # a refusal (the session row in a moving family) fails here
     ws = deployment.ws
     copies = copies_of(deployment, deployment.projects)
     assert (f'WS#{ws}#PROJECT#proj_1', 'VOICE#vs_1') in copies

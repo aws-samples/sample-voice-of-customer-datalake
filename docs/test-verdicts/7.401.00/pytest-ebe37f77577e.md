@@ -1,12 +1,12 @@
 ---
 item: 7.401.00
 test: voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_an_apply_already_landed_in_another_scope_under_the_same_allocation_is_not_this_scopes
-digest: 8d745b4c7c8d1b57f1f7e338cadb9fbcb634e41626e9cb0580788f830c6ea686
+digest: 0ee014f9036c54bba418ce98bd1148f8dec5f8cd2532e6738f8d0d28abfa8389
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -53,12 +53,12 @@ voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py:296: in test_an_apply_already_landed_in_another_scope_under_the_same_allocation_is_not_this_scopes
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py:151: in _applied_version_two
 E   AssertionError: assert None == 2
-E    +  where None = <built-in method get of dict object at 0xf1c5bec9aa40>('version')
-E    +    where <built-in method get of dict object at 0xf1c5bec9aa40> = {}.get
-E    +      where {} = <built-in method get of dict object at 0xf1c5bef1ab00>('Item', {})
-E    +        where <built-in method get of dict object at 0xf1c5bef1ab00> = {'ResponseMetadata': {'RequestId': 'rxI7Vv40Q3xwgpV8GuxKwthBlUrvNaa2yGOgCe9iNoZX7vT7ENPa', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +  where None = <built-in method get of dict object at 0xeb3015c3b4c0>('version')
+E    +    where <built-in method get of dict object at 0xeb3015c3b4c0> = {}.get
+E    +      where {} = <built-in method get of dict object at 0xeb3015cf0100>('Item', {})
+E    +        where <built-in method get of dict object at 0xeb3015cf0100> = {'ResponseMetadata': {'RequestId': 'HdNdOCyaxt2txnvElFtpMKgi4mFmPfXmzb5vSiX4WUkWnXajaeKI', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:01 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
 FAILED voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_an_apply_already_landed_in_another_scope_under_the_same_allocation_is_not_this_scopes
-========================= 1 failed, 1 warning in 1.02s =========================
+========================= 1 failed, 1 warning in 1.14s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `prototype_versions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py .        [100%]
 
 3h-S7 follow-up (c): Apply's "already applied" read is its scope's. The deployment's project of A's project id holding a version under the same allocation (``apply:job_d``, as a deployment Apply of a draft of the same id would) is not A's: A's Apply still writes A's own version 2 (red with the allocation read in the deployment's scope, which would answer the deployment's version). Real path: the route or the job as deployed, over moto and the suite's fixtures; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures (another scope's rows and objects under the same ids), never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Plumbing behind its switch (off in every deployment): every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here (voc-eval3's lines in voc-lead.md).
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.401.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.401.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

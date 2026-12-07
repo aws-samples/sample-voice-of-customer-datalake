@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_product_documents_key_not_its_own_refuses[another-documents]
-digest: c5df5f1f4b1be568b6f18ebea32ea51868d862a3d85e749bec824bad11b4cc01
+digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e6769b320091ec979e1a95432daaa30db8
+tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index fc5fc1b62..93b203b06 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____ test_a_product_documents_key_not_its_own_refuses[another-documents] ______
@@ -56,14 +56,18 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:442: in tes
     assert (report['status'], report['reason']) == ('refused', 'object_elsewhere')
                               ^^^^^^^^^^^^^^^^
 E   KeyError: 'reason'
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,552+0000","service":"test-shared","workspace_id":"ws_01M98602146PC0JX9K30A3J611"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_product_documents_key_not_its_own_refuses[another-documents]
-========================= 1 failed, 5 passed in 1.63s ==========================
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.77s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
@@ -101,9 +92,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
 
 The readers build a document's keys from its ids (shared/product_sources.py): a stored key naming any other object is one they never ask for, refused rather than copied. This case: `another-documents`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.

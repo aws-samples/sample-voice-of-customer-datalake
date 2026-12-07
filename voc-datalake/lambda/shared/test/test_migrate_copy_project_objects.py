@@ -511,8 +511,16 @@ def test_a_hold_lost_on_a_rerun_stops_the_page_after_the_object_it_found_already
     deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
     before = copies_of(deployment, deployment.projects)
     asked, renew = _renewals([False])
-    report = _run(script, replace(deployment.store, renew_lock=renew))
+    compared: list[Any] = []
+    real_object = deployment.store.copy_row_object
+
+    def copy_row_object(ws: str, move: Any, key: bytes, renew_hold: Any) -> tuple[str, str]:
+        compared.append(move)
+        return real_object(ws, move, key, renew_hold)
+
+    report = _run(script, replace(deployment.store, renew_lock=renew, copy_row_object=copy_row_object))
     assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER])
+    assert len(compared) == 1  # of the page's 4 objects: the lost hold stops it after the first
     assert copies_of(deployment, deployment.projects) == before
 
 

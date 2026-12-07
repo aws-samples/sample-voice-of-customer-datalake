@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_prototype_series_bookkeeping_and_an_inline_prototype_name_no_object
-digest: c5df5f1f4b1be568b6f18ebea32ea51868d862a3d85e749bec824bad11b4cc01
+digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `return is_protot
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
-index fc5fc1b62..9f6501465 100644
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -147,7 +147,7 @@ def has_page(item: Mapping[str, Any], pk: object | None = None) -> bool:
+@@ -147,7 +147,7 @@
      """Whether a prototype row has a page object: an S3-backed one, with its ``document_id``; the oldest kept their
      HTML inline in ``content`` and have none (api/projects.py ``_with_signed_prototype_url``: ``content`` is the
      discriminator)."""
@@ -48,64 +47,43 @@ index fc5fc1b62..9f6501465 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-__ test_a_prototype_series_bookkeeping_and_an_inline_prototype_name_no_object __
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:286: in test_a_prototype_series_bookkeeping_and_an_inline_prototype_name_no_object
-    assert (report['outcome'], counts['objects_copied'], counts['objects_missing']) == ('copied', 4, 0)
 E   AssertionError: assert ('copied', 4, 1) == ('copied', 4, 0)
 E     
 E     At index 2 diff: 1 != 0
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_prototype_series_bookkeeping_and_an_inline_prototype_name_no_object
-======================== 2 failed, 163 passed in 30.01s ========================
+========================= 1 failed, 1 warning in 1.02s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migration_row_objects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.42s ===============================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.57s ===============================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.02s ===============================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Only an S3-backed prototype of a project's partition has a page: a series' counter and allocations in its versions partition carry the same type, and the oldest prototypes keep their HTML inline (``content``). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

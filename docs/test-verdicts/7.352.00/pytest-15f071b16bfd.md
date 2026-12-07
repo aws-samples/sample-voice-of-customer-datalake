@@ -1,12 +1,12 @@
 ---
 item: 7.352.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace
-digest: e07b52b34b42f0c6496ca8c0d5d8a7b656afdd3dc67ed711b8e22f0c9b393f21
+digest: b8b33a9328c97552a233d9afbba1ca49b96abd08bd08c88c197c9b3f2421a46b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:393: in test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace
 E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-E    +  where None = <built-in method get of dict object at 0xfc8461fa5b40>('workspace_id')
-E    +    where <built-in method get of dict object at 0xfc8461fa5b40> = {}.get
-E    +      where {} = <built-in method get of dict object at 0xfc8461f08140>('Item', {})
-E    +        where <built-in method get of dict object at 0xfc8461f08140> = {'ResponseMetadata': {'RequestId': 'iGr0RvLenjAMsKQT03q28Hm6s8qpl26eHgrvx6bzHETx1fqzEq5W', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +          where {'ResponseMetadata': {'RequestId': 'iGr0RvLenjAMsKQT03q28Hm6s8qpl26eHgrvx6bzHETx1fqzEq5W', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'FORM#pf_1b46d37ea284c365', 'sk': 'META'})
+E    +  where None = <built-in method get of dict object at 0xeff823d19c80>('workspace_id')
+E    +    where <built-in method get of dict object at 0xeff823d19c80> = {}.get
+E    +      where {} = <built-in method get of dict object at 0xeff823d60a40>('Item', {})
+E    +        where <built-in method get of dict object at 0xeff823d60a40> = {'ResponseMetadata': {'RequestId': 'lAEts14uRw0uo55XKSSF7YGrM6swiwPosQU5GUSUUGGul0IqKCWy', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +          where {'ResponseMetadata': {'RequestId': 'lAEts14uRw0uo55XKSSF7YGrM6swiwPosQU5GUSUUGGul0IqKCWy', 'HTTPStatusCode': 200, 'HTT...n, 07 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'FORM#pf_1b46d37ea284c365', 'sk': 'META'})
 E    +            where get_item = dynamodb.Table(name='workspaces').get_item
-E    +            and   {'pk': 'FORM#pf_1b46d37ea284c365', 'sk': 'META'} = <function lookup_key at 0xfc846749ddd0>('pf_1b46d37ea284c365')
+E    +            and   {'pk': 'FORM#pf_1b46d37ea284c365', 'sk': 'META'} = <function lookup_key at 0xeff829116140>('pf_1b46d37ea284c365')
 FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace
 ```
 
@@ -69,19 +69,19 @@ After `prototype_versions.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 What it asserts: A save in A makes a form with A's own id and its public lookup row naming A; a tester's pin through the public submit lands in A's pin partition, never the deployment's, and A's member lists it. Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: a workspace version's pin form claims no public lookup row: the `hold_lookup(store.lookups, …)` call in `shared/prototype_versions.py` replaced by `pass`. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.352.00, for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.352.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.352.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-digest: bb85a142f38e172e228447ceb33d4bc69fcbf022fc0b573f3ddb3db678bc2d43
+digest: 2dccd6d28643ccacd5516bdea93746311ff9924091039edaa3f0bdacca7a5fc7
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -55,12 +55,12 @@ collected 1 item
 voc-datalake/lambda/api/test/test_review_links_workspace.py F            [100%]
 voc-datalake/lambda/api/test/test_review_links_workspace.py:90: in test_every_threaded_link_route_has_its_isolation_case
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xf969f1373060>({('GET', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('DELETE', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5'})
-E    +    where <built-in method isdisjoint of frozenset object at 0xf969f1373060> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xf91c94e1eea0>({('POST', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('GET', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('DELETE', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5'})
+E    +    where <built-in method isdisjoint of frozenset object at 0xf91c94e1eea0> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}) = projects_handler.LINK_ROUTES
-E    +    and   {('GET', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('DELETE', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('POST', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5'} = projects_handler.NOT_YET
+E    +    and   {('POST', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('GET', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5', ('DELETE', '/projects/<project_id>/documents/<document_id>/share'): '3h-S5'} = projects_handler.NOT_YET
 FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.74s =========================
+========================= 1 failed, 1 warning in 0.66s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -105,3 +105,4 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.132.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.132.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

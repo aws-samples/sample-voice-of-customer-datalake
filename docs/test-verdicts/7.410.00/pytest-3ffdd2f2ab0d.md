@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_dry_run_counts_the_links_and_writes_nothing
-digest: 9658127a46498196946c6b87772c5a489c6b5a05a343b4738b48f94f4f5246ad
+digest: 182afb1a2a0248ada061eb6361cea1b5062d3e3cf3ff6085f465e6bb7616271e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e6769b320091ec979e1a95432daaa30db8
+tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
 checks:
   tests_item: true
   real_path: true
@@ -79,24 +79,28 @@ index da092e919..ac4f37ca1 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_a_dry_run_counts_the_links_and_writes_nothing ______________
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:63: in test_a_dry_run_counts_the_links_and_writes_nothing
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:65: in test_a_dry_run_counts_the_links_and_writes_nothing
     assert (report['status'], report['outcome'], report['families']) == ('ready', 'would_copy', {'docshares': 2})
 E   AssertionError: assert ('ready', 'wo...ocshares': 3}) == ('ready', 'wo...ocshares': 2})
 E     
 E     At index 2 diff: {'docshares': 3} != {'docshares': 2}
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,590+0000","service":"test-shared","workspace_id":"ws_01M986022AAB0RN06A3M5TBXGW"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_dry_run_counts_the_links_and_writes_nothing
-========================= 7 failed, 32 passed in 8.63s =========================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -121,7 +125,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -134,9 +138,10 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ## Reasons
 
 `test_a_dry_run_counts_the_links_and_writes_nothing`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (7 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_an_earlier_copy_of_a_source_changed_since_is_counted_and_never_overwritten[other-bytes]
-digest: c5df5f1f4b1be568b6f18ebea32ea51868d862a3d85e749bec824bad11b4cc01
+digest: 367ab5abfa8b92c2dc677d1ef91f9d1ac4107e2c49b512726906ede02c6fc59b
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `counts.objects_changed +=
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index af9384bfa..bb23ae2b1 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2015,7 +2015,7 @@ def _count_object(counts: copier.Counts, outcome: str, digest: str) -> None:
+@@ -2014,7 +2014,7 @@
      if outcome == row_objects.ALREADY:
          counts.objects_already += 1
      elif outcome == row_objects.CHANGED:
@@ -48,64 +47,43 @@ index af9384bfa..bb23ae2b1 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_an_earlier_copy_of_a_source_changed_since_is_counted_and_never_overwritten[other-bytes] _
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:540: in test_an_earlier_copy_of_a_source_changed_since_is_counted_and_never_overwritten
-    assert (report['outcome'], counts['objects_changed'], counts['objects_copied']) == ('copied', 1, 3)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:571: in test_an_earlier_copy_of_a_source_changed_since_is_counted_and_never_overwritten
 E   AssertionError: assert ('copied', 0, 4) == ('copied', 1, 3)
 E     
 E     At index 1 diff: 0 != 1
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_an_earlier_copy_of_a_source_changed_since_is_counted_and_never_overwritten[other-bytes]
-======================== 2 failed, 163 passed in 30.86s ========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.19s ===============================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 1.16s ===============================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-
-============================== 1 passed in 2.25s ===============================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Nothing but the migration writes under a migrating default's prefix: a copy there that is not the source's now is the migration's own earlier one of a source changed since (a page redone after a stop, a prototype's page republished at its key). It is counted ``objects_changed`` and left as it is for M3's delta, as a row's ``changed``; the step goes on (the engine's ``changed_ok``). This case: `other-bytes`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

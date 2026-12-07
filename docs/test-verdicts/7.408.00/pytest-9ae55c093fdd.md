@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten[True]
-digest: 7607bf918a6c693a3336471de6e813326e808fd17a4346ce3ad5e562badc1202
+digest: e517536b12a4127b08a427c8c26782f522c8f123ef6f34f12c95cb4f5461ba8f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migration_projects.py`, `raise Refused(CLAIM
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalake/scripts/workspaces/migration_projects.py
-index 2477fa222..4d7a8474c 100644
 --- a/voc-datalake/scripts/workspaces/migration_projects.py
 +++ b/voc-datalake/scripts/workspaces/migration_projects.py
-@@ -276,7 +276,7 @@ def check_claims(projects: Iterable[str], ws: str, claim_of: Callable[[str], str
+@@ -281,7 +281,7 @@
      for project in projects:
          claim = claim_of(project)
          if claim is not None and claim != ws:
@@ -48,13 +47,10 @@ index 2477fa222..4d7a8474c 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten[True] _
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:237: in test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten
-    assert rows_by_key(deployment.projects) == before  # proj_1's registry row and claim not written either
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:256: in test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten
 E   AssertionError: assert {('COMMENT_SE...T', ...}, ...} == {('COMMENT_SE...T', ...}, ...}
 E     
 E     Omitting 10 identical items, use -vv to show
@@ -62,57 +58,35 @@ E     Left contains 2 more items:
 E     {('PROJECT_ID#proj_1', 'CLAIM'): {'claimed_at': '2025-01-02T09:00:00+00:00',
 E                                       'pk': 'PROJECT_ID#proj_1',
 E                                       'sk': 'CLAIM',
-E                                       'workspace_id': 'ws_01M9860C5CQTM2R4W0GS58J6EG'},...
-E     
-E     ...Full output truncated, use '-vv' to show
-
+E                                       'workspace_id': 'ws_01M986024BZ0QJJV2SW8NDA2F6'},...
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten[True]
-======================== 2 failed, 432 passed in 25.78s ========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migration_projects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 1.25s ===============================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 2.40s ===============================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 2.78s ===============================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The page's claims are read before anything of it is written, in the dry run too: a page holding a project claimed elsewhere (proj_2, sorted after proj_1) leaves no project of it registered. This case: `True`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.408.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

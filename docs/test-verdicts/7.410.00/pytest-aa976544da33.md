@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-digest: 9658127a46498196946c6b87772c5a489c6b5a05a343b4738b48f94f4f5246ad
+digest: 182afb1a2a0248ada061eb6361cea1b5062d3e3cf3ff6085f465e6bb7616271e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e6769b320091ec979e1a95432daaa30db8
+tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
 checks:
   tests_item: true
   real_path: true
@@ -48,22 +48,26 @@ index af9384bfa..71a8cdc89 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ________ test_a_deleted_projects_link_on_its_own_page_is_refused[True] _________
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:284: in test_a_deleted_projects_link_on_its_own_page_is_refused
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:286: in test_a_deleted_projects_link_on_its_own_page_is_refused
     assert (report['status'], report['reason']) == ('refused', 'deleted_project_link')
                               ^^^^^^^^^^^^^^^^
 E   KeyError: 'reason'
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,587+0000","service":"test-shared","workspace_id":"ws_01M9860227HAJMXG6AVE8KXFES"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-========================= 6 failed, 33 passed in 7.66s =========================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 2.35s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-
-============================== 1 passed in 1.76s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
@@ -101,9 +92,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 0.94s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
+
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
 
 One row a page: the deleted project's link refuses when its own page is judged (its project's META read for that page), before anything of that page is written. This case: `True`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.

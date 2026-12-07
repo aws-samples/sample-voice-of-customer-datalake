@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-digest: 7607bf918a6c693a3336471de6e813326e808fd17a4346ce3ad5e562badc1202
+digest: e517536b12a4127b08a427c8c26782f522c8f123ef6f34f12c95cb4f5461ba8f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: 23b785e67
+tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ In `voc-datalake/scripts/workspaces/migration_projects.py`, `return True` became
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalake/scripts/workspaces/migration_projects.py
-index 2477fa222..136e59a07 100644
 --- a/voc-datalake/scripts/workspaces/migration_projects.py
 +++ b/voc-datalake/scripts/workspaces/migration_projects.py
-@@ -336,7 +336,7 @@ def register_project(copy: Mapping[str, Any], project: str, ws: str, at: str, wr
+@@ -341,7 +341,7 @@
      anything was written. Refused (``claimed_elsewhere``) when the claim names another workspace, (``registry_differs``)
      when default's key holds another row; both are put together when neither exists, else what is missing alone."""
      if writes.put_together(copy, project, at):
@@ -48,65 +47,44 @@ index 2477fa222..136e59a07 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-______ test_a_projects_registration_writes_only_what_is_missing[both-new] ______
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:431: in test_a_projects_registration_writes_only_what_is_missing
-    assert script.project_rules.register_project(COPY, 'proj_1', WS_ID, CREATED, _writes(script, **changed)) is wrote
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:450: in test_a_projects_registration_writes_only_what_is_missing
 E   AssertionError: assert False is True
-E    +  where False = <function register_project at 0xf9b0edf266c0>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xf9b0ef2cd2d0>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf9b0e8df4bf0>, same=<function _writes.<locals>.<lambda> at 0xf9b0e8df6a30>))
-E    +    where <function register_project at 0xf9b0edf266c0> = <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
+E    +  where False = <function register_project at 0xeb2606a716f0>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xeb2607270f60>, claim_of=<function _writes.<locals>.<lambda> at 0xe...ng=<function _writes.<locals>.<lambda> at 0xeb260
+E    +    where <function register_project at 0xeb2606a716f0> = <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
 E    +      where <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.project_rules
-E    +    and   RegistryWrites(put_together=<function <lambda> at 0xf9b0ef2cd2d0>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf9b0e8df4bf0>, same=<function _writes.<locals>.<lambda> at 0xf9b0e8df6a30>) = _writes(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <function <lambda> at 0xf9b0ef2cd2d0>})
-
+E    +    and   RegistryWrites(put_together=<function <lambda> at 0xeb2607270f60>, claim_of=<function _writes.<locals>.<lambda> at 0xe...ng=<function _writes.<locals>.<lambda> at 0xeb2605ed2cf0>, same=<function _writes.<locals>.<lambda> at 0xeb2605ed2da0>) = _writes(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-======================== 3 failed, 431 passed in 26.17s ========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migration_projects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_a_projects_registration_writes_only_what_is_missing`: as its name says. This case: `both-new`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.408.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
