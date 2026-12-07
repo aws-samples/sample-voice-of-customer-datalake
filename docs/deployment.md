@@ -665,7 +665,7 @@ aws cognito-idp admin-create-user --user-pool-id <BoardUserPoolId> --username <e
   --user-attributes Name=email,Value=<email> Name=email_verified,Value=true --message-action SUPPRESS
 # a random password nobody keeps: it only confirms the account (the sign-in replaces it each time)
 aws cognito-idp admin-set-user-password --user-pool-id <BoardUserPoolId> --username <email> --permanent \
-  --password "Aa1!$(openssl rand -base64 24)"
+  --password 'Aa1!'"$(openssl rand -base64 24)"  # (the ! in single quotes: no history expansion)
 ```
 
 For a reviewer admitted only by a review link, add `--client-metadata share_id=<share id>` (the `shr_…` id at the
