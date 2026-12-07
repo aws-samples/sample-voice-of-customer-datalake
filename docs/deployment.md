@@ -657,10 +657,19 @@ email features:
 Off by default since 7.09.00: the board pool is **admin-create only**. People signed in to the app use the
 boards and review links with their app session, as before. Someone from outside the company signs in only
 with a board account an administrator created for an address a board audience, the company domains or an active
-review link admits (the PreSignUp trigger checks an administrator's account the same way), for example
-`aws cognito-idp admin-create-user --user-pool-id <BoardUserPoolId> --username <email> --user-attributes
-Name=email,Value=<email> Name=email_verified,Value=true --message-action SUPPRESS`; their first sign-in then
-emails them a code like any returning person's. The board's sign-in page says sign-in is by invitation, because
+review link admits (the PreSignUp trigger checks an administrator's account the same way). Two commands create
+it confirmed, so the board's sign-in treats the person as returning and emails them a code:
+
+```bash
+aws cognito-idp admin-create-user --user-pool-id <BoardUserPoolId> --username <email> \
+  --user-attributes Name=email,Value=<email> Name=email_verified,Value=true --message-action SUPPRESS
+# a random password nobody keeps: it only confirms the account (the sign-in replaces it each time)
+aws cognito-idp admin-set-user-password --user-pool-id <BoardUserPoolId> --username <email> --permanent \
+  --password "Aa1!$(openssl rand -base64 24)"
+```
+
+For a reviewer admitted only by a review link, add `--client-metadata share_id=<share id>` (the `shr_…` id at the
+end of the link) to `admin-create-user`: the trigger checks that link. Nobody is emailed until they sign in. The board's sign-in page says sign-in is by invitation, because
 an address without an account gets no code (the pool does not reveal which addresses exist).
 
 Deploy with `-c boardSelfSignUp=true` (or `"boardSelfSignUp": true` in `cdk.context.json`, kept on every

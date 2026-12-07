@@ -123,6 +123,8 @@ export class VocCoreStack extends VocStack {
   /** The board pool (feedback boards and review links) and its client, on every deployment (core-board-auth.ts). */
   public readonly boardUserPool: cognito.UserPool;
   public readonly boardUserPoolClient: cognito.UserPoolClient;
+  /** Whether the board pool takes self sign-ups (`-c boardSelfSignUp`, core-board-auth.ts). */
+  public readonly boardSelfSignUp: boolean;
   /** The app pool's hosted-UI domain prefix (`<prefix>.auth.<region>.amazoncognito.com`); MCP OAuth forwards to it. */
   public readonly userPoolDomainPrefix: string;
   /** The AppSync Events API's hosts and per-namespace publish policies (core-realtime.ts, docs/realtime.md). */
@@ -542,6 +544,7 @@ export class VocCoreStack extends VocStack {
     });
     this.boardUserPool = board.userPool;
     this.boardUserPoolClient = board.userPoolClient;
+    this.boardSelfSignUp = board.selfSignUp;
     new cdk.CfnOutput(this, 'BoardUserPoolId', { value: board.userPool.userPoolId, description: 'Board and review-link user pool ID' });
     new cdk.CfnOutput(this, 'BoardUserPoolClientId', { value: board.userPoolClient.userPoolClientId, description: 'Board and review-link client ID' });
     new cdk.CfnOutput(this, 'BoardSignInMode', { value: board.signIn, description: 'Board sign-in: email_otp (SES, -c emailFrom) or code (Cognito default email)' });

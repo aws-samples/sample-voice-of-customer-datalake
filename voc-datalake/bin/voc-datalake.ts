@@ -294,6 +294,7 @@ const apiStack = new VocApiStack(app, stackId('VocApiStack'), {
   identityPool: coreStack.identityPool,
   boardUserPool: coreStack.boardUserPool,
   boardUserPoolClient: coreStack.boardUserPoolClient,
+  boardSelfSignUp: coreStack.boardSelfSignUp,
   userPoolDomainPrefix: coreStack.userPoolDomainPrefix,
   realtime: coreStack.realtime,
   companyLogoReadPolicy: coreStack.companyLogoReadPolicy,
