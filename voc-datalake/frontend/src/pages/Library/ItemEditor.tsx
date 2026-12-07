@@ -1,6 +1,6 @@
 /**
- * @fileoverview A library item's details, edited: its title, short name, source, date, tags and (outside a
- * workspace) its project. Saved with the version it was opened at (`expected_version`): when someone changed it
+ * @fileoverview A library item's details, edited: its title, short name, source, date, tags and (where projects can
+ * be linked) its project. Saved with the version it was opened at (`expected_version`): when someone changed it
  * meanwhile the server answers 409 `stale`, the editor says so and offers to reload it; a short name another item
  * has is said beside the field.
  *

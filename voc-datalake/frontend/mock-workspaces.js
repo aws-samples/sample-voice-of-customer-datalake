@@ -92,7 +92,7 @@ const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true,
 export const resolving = () => state.resolve;
 
 /** project_request_scope.py WORKSPACE_REQUIRED and its code: a projects request naming no workspace, the switch on. */
-const WORKSPACE_REQUIRED = 'Projects are kept in workspaces on this deployment: open a workspace first.';
+export const WORKSPACE_REQUIRED = 'Projects are kept in workspaces on this deployment: open a workspace first.';
 const WORKSPACE_REQUIRED_CODE = 'workspace_required';
 
 const daysAgo = (days) => new Date(Date.now() - days * DAY_MS).toISOString();

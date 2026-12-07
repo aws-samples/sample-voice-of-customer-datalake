@@ -1166,6 +1166,7 @@
       "saveToLibrary": "ライブラリに保存",
       "savingToLibrary": "ライブラリに保存しています…",
       "savedToLibrary": "ライブラリに保存しました。",
+      "savedToLibraryUnlinked": "ライブラリに保存しました。このプロジェクトにはリンクされていません。ワークスペースのライブラリはまだプロジェクトにリンクできません。",
       "libraryFailed": "ライブラリに保存できませんでした。"
     },
     "product": {

@@ -18,6 +18,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.414.00] - 2026-12-06
+
+The Library page and an interview's **Save to Library** follow the projects' switch, and Save to Library no longer
+fails inside a workspace. Before the switch (every deployment today) nothing changes outside a workspace. Inside one,
+an interview is now saved to the workspace's library without a project link, where the library answered its 400
+("Linking a library item to a project is not available in a workspace yet") and nothing was saved. After the switch, a
+workspace's Library page offers its own projects, and none outside a workspace.
+
+**Carried after voc-mp-c's P5** (the library routes in the request's workspace: `_check_project` takes a link to the
+workspace's own project once the switch is on, and answers 409 `workspace_required` outside one). Without P5 the
+server still refuses every link inside a workspace, so with the switch on the page would offer a link the server
+refuses. The switch is off on every deployment, so nothing changes until both have landed.
+
+### Fixed
+
+- **Save to Library from a voice interview inside a workspace** (`frontend/src/pages/ProjectDetail/voice/
+  useSaveInterviewToLibrary.ts`): it always sent `project_id`, which a workspace's library refuses before the
+  projects' switch (`lambda/shared/library_routes.py` `_check_project`), so the save failed with "It could not be
+  saved to the Library". It now links the project only where projects can be linked, and saves without a link
+  elsewhere; the dialog then says so ("Saved to the Library, not linked to this project: a workspace's library can't
+  link projects yet.", in every language), where it said only "Saved to the Library." (`VoiceSessionModal.tsx`
+  `LibraryOutcome`). The same holds while the SPA's config says the switch is on and the Lambdas' is not yet (a
+  cached config.json, a deploy between the two): the library's 400 for a link in a workspace (`workspace/
+  projectLinks.ts` `isLinkRefusedHere`, by the server's exact reason) is saved without it and said. Any other
+  refusal stays the failed save, never retried; the 409 `workspace_required` among them (outside a workspace the
+  project's own read answers it first, and an unlinked save would land in the deployment's library).
+
+### Changed
+
+- **One rule for where projects can be linked** (`frontend/src/workspace/projectLinks.ts`): before the switch,
+  outside a workspace only; after it, inside a workspace (its own projects, read with its `X-Workspace-Id`), never
+  outside one, where the projects API answers its 409 `workspace_required`. The Library page's project filter, an
+  item's project field and the preview drawer (`frontend/src/pages/Library/Library.tsx`), and Save to Library, take it.
+  The Library's projects are read under a key naming the workspace (`[...projectsKey(), workspace id]`), so a switch
+  lists the new workspace's projects, never the cached ones of the one it left.
+- **config.json `features.projectsPerWorkspace`** (`frontend/src/runtimeConfig.ts` `isProjectsPerWorkspace`): the
+  projects' switch in the SPA's words, from the same decision as every Lambda's `PROJECTS_RESOLVE`
+  (`lib/stacks/api-projects-switch.ts`: `workspacesNativeOf` the app, the `workspacesNativeSwitch` bin/ takes on the
+  same context and prefix; bin/'s recorded value only refuses a contradicting `-c`, never changes the answer). It is
+  always written, true or false. VocApiStack's `ProjectsPerWorkspace` output (only when on) feeds
+  `frontend/scripts/deploy.sh`'s config.json, the same keys. An older config.json without it reads as off.
+  `VITE_PROJECTS_PER_WORKSPACE=true` sets it against the dev mock. To keep api-stack.ts under its 400 lines, the
+  hard delete's `WorkspaceDeleteAvailable` output moved, unchanged, into `lib/utils/workspace-hard-delete.ts`
+  (`addWorkspaceDeleteAvailableOutput`), pinned by a test now.
+- **The dev mock's library** (`frontend/mock-library.js` `linkRefusal`) answers a project link as `_check_project`
+  does with P5, on the mock's one projects switch (`PUT /__mock/workspaces {"enabled": true, "resolve": true}`,
+  mock-workspaces.js `resolving`): before it, the 400 inside a workspace; after it, the workspace's own project
+  linked, another's the one 404, and outside a workspace the 409 `workspace_required`. (Outside a workspace before
+  the switch it takes any id: the mock models no deployment project gate.)
+
+### Tests
+
+- `frontend/src/workspace/projectLinks.test.ts`: the rule in its four states, and the hook reading the current
+  workspace and the deployment's switch.
+- `useSaveInterviewToLibrary.test.tsx`: the link is sent outside a workspace before the switch and inside one after
+  it, and never otherwise, with the transcript saved each time (red before the fix: the link was sent in all four).
+- `Library.test.tsx`: an editor in a workspace gets no project filter before the switch and reads no projects; after
+  it, the editor filters by the workspace's projects, and outside a workspace there is no filter and no read (these
+  two red before; the first pins today's behaviour).
+- `runtimeConfig.test.ts`: `features.projectsPerWorkspace` read only as true, with its env fallback.
+- `lib/stacks/api-projects-per-workspace.test.ts`: off with no output by default; on, with the output, with
+  `-c workspacesNative=true`; the hard delete's output still only with `-c workspaceHardDelete=true`.
+  `deploy-scripts.test.ts` holds the CDK, deploy.sh and schema keys as one.
+- `VoiceSessionModal.test.tsx`: inside a workspace before the switch, the dialog says the transcript was saved
+  without a link (red before: it said "Saved to the Library.").
+- `useSaveInterviewToLibrary.test.tsx`: the library's 400 for a link saves without it, the result `linked: false`;
+  another 400 and the 409 are not retried. `projectLinks.lockstep.test.ts` holds the reason to library_routes.py.
+- `Library.test.tsx`: after a workspace switch the field lists the new workspace's projects, never the old one's (red
+  before: the cached list stayed).
+- `frontend/e2e/tests/library.spec.ts` (mock only): the page's project filter outside a workspace and none inside
+  acme; the mock library's answers to a link before and after the switch (acme's own project, juniper's the 404,
+  the 409 outside). With the switch on, the page needs the SPA built with it, so the vitest cases above hold that
+  state. Its 3 cases passed in the full mock run (`validate.sh --only e2e-mock`, 2026-12-06 17:59); that run's other
+  reds are in specs this release does not reach (the document canvas, concurrency, the agents pages), red in every
+  run of the day.
+
+### Not in this release
+
+- The library outside a workspace after the switch still writes the deployment's `LIBRARY` (voc-mp-c's P5 note, a
+  server change for M3's library).
+- The projects list's shared query key (`api/projectQueryKeys.ts` `projectsKey`, `['projects']`) still names no
+  workspace for the other pages that list projects (the Library's names it now): the switch's own work.
+- The other project pickers (the Promote panel, an agent's personas, the OAuth consent's and a token's project, the
+  validation link picker) do not take `projectLinks.ts` yet, and `workspace/sharedUntilSwitched.ts` is a second
+  rule about the same switch: a follow-up for the switch, to bring them to one.
+- The library's 400 for a link in a workspace carries no `code`, so the SPA knows it by its words (held to the server
+  by a lockstep test). A code on it (`library_routes.py`, the library routes' owner) would let the SPA, the API and
+  MCP clients read it by code alone.
+
 ## [7.413.01] - 2026-12-07
 
 7.373.00's plugin list test pins M1's reader (tests only, no behaviour change).

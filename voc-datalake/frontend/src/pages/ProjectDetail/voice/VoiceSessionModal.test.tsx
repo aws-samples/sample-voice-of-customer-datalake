@@ -6,7 +6,7 @@
  * the page's going sends no End (the relay finishes the session); once it ended, an End not yet recorded is sent with
  * keepalive.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '@test/test-utils'
@@ -14,6 +14,7 @@ import { fakeXhrPerTest } from '@test/fakeXhr'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { FakeSocket, fakeAudio, stubWebSocket } from '@test/voiceDoubles'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 import { Q3_ID, libraryItem } from '../../Library/library-fixtures'
 import VoiceSessionModal from './VoiceSessionModal'
 
@@ -100,6 +101,26 @@ describe('VoiceSessionModal', () => {
     act(() => { xhr.last().respond(200) })
     expect(await screen.findByText('Saved to the Library.')).toBeInTheDocument()
     expect(screen.getByText('The session reached its time limit.')).toBeInTheDocument()
+  })
+
+  it('says the transcript was saved without a link inside a workspace before the projects\' switch', async () => {
+    setCurrentWorkspace({ id: 'ws_a', slug: 'a', name: 'A', role: 'editor' })
+    onTestFinished(() => { setCurrentWorkspace(null) })
+    serve({
+      'GET /projects/proj_1': () => ({ project: { project_id: 'proj_1', name: 'P' }, personas: [], documents: [
+        { document_id: 'doc_9', document_type: 'persona_interview', title: 'Interview with Ada', content: '## Summary', synthetic: true }] }),
+      'POST /projects/library': () => ({ item: libraryItem({ status: 'pending' }), upload: { url: 'https://s3.example.com/put', headers: {}, expires_in: 900 } }),
+      [`POST /projects/library/${Q3_ID}/uploaded`]: () => ({ item: libraryItem({ status: 'extracting' }) }),
+    })
+    const user = userEvent.setup()
+    const { socket } = renderSession()
+    relay(socket, { type: 'ended', reason: 'session_limit' })
+    await user.click(await screen.findByRole('button', { name: 'Save to Library' }))
+    await vi.waitFor(() => { expect(xhr.sent).toHaveLength(1) })
+    act(() => { xhr.last().respond(200) })
+    expect(await screen.findByText(
+      "Saved to the Library, not linked to this project: a workspace's library can't link projects yet.")).toBeInTheDocument()
+    expect(screen.queryByText('Saved to the Library.')).not.toBeInTheDocument()
   })
 
   it('words the relay\'s cost_limit end (7.71.02)', async () => {

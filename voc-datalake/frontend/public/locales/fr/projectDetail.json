@@ -1206,6 +1206,7 @@
       "saveToLibrary": "Enregistrer dans la Bibliothèque",
       "savingToLibrary": "Enregistrement dans la Bibliothèque…",
       "savedToLibrary": "Enregistré dans la Bibliothèque.",
+      "savedToLibraryUnlinked": "Enregistré dans la Bibliothèque, sans lien avec ce projet : la bibliothèque d’un espace de travail ne peut pas encore lier de projets.",
       "libraryFailed": "Impossible de l’enregistrer dans la Bibliothèque."
     },
     "product": {

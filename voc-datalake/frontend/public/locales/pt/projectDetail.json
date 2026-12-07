@@ -1206,6 +1206,7 @@
       "saveToLibrary": "Salvar na Biblioteca",
       "savingToLibrary": "Salvando na Biblioteca…",
       "savedToLibrary": "Salvo na Biblioteca.",
+      "savedToLibraryUnlinked": "Salvo na Biblioteca, sem vínculo com este projeto: a biblioteca de um espaço de trabalho ainda não pode vincular projetos.",
       "libraryFailed": "Não foi possível salvar na Biblioteca."
     },
     "product": {

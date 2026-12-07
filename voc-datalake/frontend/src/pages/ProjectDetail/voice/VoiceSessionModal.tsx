@@ -171,9 +171,21 @@ function TranscriptOutcome({ projectId, status, endFailed, onRetryEnd }: Readonl
           <Library size={14} aria-hidden />{t(library.isPending ? 'voice.session.savingToLibrary' : 'voice.session.saveToLibrary')}
         </button>
       </div>
-      {library.isSuccess ? <p className="text-xs text-muted">{t('voice.session.savedToLibrary')}</p> : null}
-      {library.isError ? <p role="alert" className="text-xs text-danger">{t('voice.session.libraryFailed')}</p> : null}
+      <LibraryOutcome library={library} />
     </div>
+  )
+}
+
+/** Save to Library's result: saved (and whether without its project link, which a workspace's library refuses before
+ *  the projects' switch), or failed. */
+function LibraryOutcome({ library }: Readonly<{ library: ReturnType<typeof useSaveInterviewToLibrary> }>) {
+  const { t } = useTranslation('projectDetail')
+  if (library.isError) return <p role="alert" className="text-xs text-danger">{t('voice.session.libraryFailed')}</p>
+  if (!library.isSuccess) return null
+  return (
+    <p className="text-xs text-muted">
+      {t(library.data?.linked === false ? 'voice.session.savedToLibraryUnlinked' : 'voice.session.savedToLibrary')}
+    </p>
   )
 }
 

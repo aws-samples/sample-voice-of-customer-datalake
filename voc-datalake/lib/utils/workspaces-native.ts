@@ -136,7 +136,7 @@ export function workspacesNativeSwitch(context: unknown, recorded: unknown,
 }
 
 /** Whether `scope`'s app turned the projects seam on, from its context alone (a fixture's app; bin/ passes its own). */
-function workspacesNativeOf(scope: IConstruct): boolean {
+export function workspacesNativeOf(scope: IConstruct): boolean {
   const prefix = validateDeploymentPrefix(scope.node.tryGetContext('deploymentPrefix'));
   return workspacesNativeSwitch(scope.node.tryGetContext(CONTEXT_KEY), undefined, prefix).on;
 }

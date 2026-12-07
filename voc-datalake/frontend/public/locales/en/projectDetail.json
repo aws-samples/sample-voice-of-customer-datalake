@@ -1166,6 +1166,7 @@
       "saveToLibrary": "Save to Library",
       "savingToLibrary": "Saving to the Library…",
       "savedToLibrary": "Saved to the Library.",
+      "savedToLibraryUnlinked": "Saved to the Library, not linked to this project: a workspace's library can't link projects yet.",
       "libraryFailed": "It could not be saved to the Library."
     },
     "product": {

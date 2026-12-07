@@ -1166,6 +1166,7 @@
       "saveToLibrary": "In der Bibliothek speichern",
       "savingToLibrary": "Wird in der Bibliothek gespeichert…",
       "savedToLibrary": "In der Bibliothek gespeichert.",
+      "savedToLibraryUnlinked": "In der Bibliothek gespeichert, ohne Verknüpfung mit diesem Projekt: Die Bibliothek eines Workspaces kann noch keine Projekte verknüpfen.",
       "libraryFailed": "Es konnte nicht in der Bibliothek gespeichert werden."
     },
     "product": {

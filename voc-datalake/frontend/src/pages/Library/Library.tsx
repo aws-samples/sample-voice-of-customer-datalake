@@ -4,9 +4,10 @@
  * basename): the list with its search, tag, project and sort, the upload sheet, and the preview drawer of one item,
  * which `?item=<id>&page=<n>` opens (libraryParams.ts).
  *
- * The scope is the request's (`X-Workspace-Id`): a workspace's library is its own, else the deployment's. A project
- * link is the deployment's alone (projects are not yet per workspace), so the project filter and field are offered
- * outside a workspace only. A viewer reads; the server decides every write.
+ * The scope is the request's (`X-Workspace-Id`): a workspace's library is its own, else the deployment's. The
+ * project filter and field are offered where projects can be linked (workspace/projectLinks.ts): outside a workspace
+ * before the projects' switch, a workspace's own projects inside it after. A viewer reads; the server decides every
+ * write.
  *
  * @module pages/Library
  */
@@ -20,6 +21,7 @@ import { PageTitle } from '../../components/PageTitle/PageTitle'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { useConfigStore } from '../../store/configStore'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useProjectsLinkable } from '../../workspace/projectLinks'
 import LibraryIntro from './LibraryIntro'
 import LibraryList from './LibraryList'
 import LibraryToolbar from './LibraryToolbar'
@@ -30,9 +32,10 @@ import UploadSheet from './UploadSheet'
 import { usePreviewParams } from './libraryParams'
 import { useLibraryList } from './useLibraryList'
 
-/** The deployment's projects to filter by and link to, or null inside a workspace (no project link there). */
-function useProjectOptions(enabled: boolean): readonly ProjectOption[] | null {
-  const projects = useQuery({ queryKey: projectsKey(), queryFn: projectsApi.getProjects, enabled })
+/** The projects to filter by and link to (the request's scope's: keyed by the workspace, so a switch never shows the
+ *  one it left), or null where none can be linked. */
+function useProjectOptions(enabled: boolean, workspaceId: string | null): readonly ProjectOption[] | null {
+  const projects = useQuery({ queryKey: [...projectsKey(), workspaceId], queryFn: projectsApi.getProjects, enabled })
   return useMemo(() => {
     if (!enabled) return null
     return (projects.data?.projects ?? []).map((project) => ({ id: project.project_id, name: project.name }))
@@ -43,7 +46,7 @@ function LibraryContent() {
   const { t } = useTranslation('library')
   const workspace = useCurrentWorkspace()
   const canWrite = workspace?.role !== 'viewer'
-  const projects = useProjectOptions(workspace === null)
+  const projects = useProjectOptions(useProjectsLinkable(), workspace?.id ?? null)
   const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS)
   const [uploading, setUploading] = useState(false)
   const search = useDebouncedValue(filters.search.trim())

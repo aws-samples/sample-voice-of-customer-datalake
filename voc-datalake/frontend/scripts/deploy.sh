@@ -84,6 +84,8 @@ ENGINEERING_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="E
 WORKSPACE_DELETE_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="WorkspaceDeleteAvailable") | .OutputValue // "false"')
 # "true" only on a deployment with -c voicePersonas=true (VocApiStack's VoiceAvailable).
 VOICE_AVAILABLE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="VoiceAvailable") | .OutputValue // "false"')
+# "true" only with the projects' switch on (-c workspacesNative=true; VocApiStack's ProjectsPerWorkspace).
+PROJECTS_PER_WORKSPACE=$(echo "$API_OUTPUTS" | jq -r '.[] | select(.OutputKey=="ProjectsPerWorkspace") | .OutputValue // "false"')
 BOARD_USER_POOL_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolId") | .OutputValue // empty')
 BOARD_CLIENT_ID=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardUserPoolClientId") | .OutputValue // empty')
 BOARD_SIGN_IN=$(echo "$CORE_OUTPUTS" | jq -r '.[] | select(.OutputKey=="BoardSignInMode") | .OutputValue // "email_otp"')
@@ -154,6 +156,7 @@ jq -n \
   --argjson engineering "$([ "$ENGINEERING_AVAILABLE" = "true" ] && echo true || echo false)" \
   --argjson workspaceDelete "$([ "$WORKSPACE_DELETE_AVAILABLE" = "true" ] && echo true || echo false)" \
   --argjson voice "$([ "$VOICE_AVAILABLE" = "true" ] && echo true || echo false)" \
+  --argjson projectsPerWorkspace "$([ "$PROJECTS_PER_WORKSPACE" = "true" ] && echo true || echo false)" \
   --arg boardUserPoolId "$BOARD_USER_POOL_ID" \
   --arg boardClientId "$BOARD_CLIENT_ID" \
   --arg boardSignIn "$BOARD_SIGN_IN" \
@@ -174,7 +177,8 @@ jq -n \
       passkey: $passkey,
       engineering: $engineering,
       workspaceDelete: $workspaceDelete,
-      voice: $voice
+      voice: $voice,
+      projectsPerWorkspace: $projectsPerWorkspace
     }
   } + (if $boardUserPoolId != "" and $boardClientId != "" then {
     board: {

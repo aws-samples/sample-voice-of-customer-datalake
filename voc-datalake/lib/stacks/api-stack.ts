@@ -44,7 +44,8 @@ import { createDataLambdas } from './api-data-lambdas';
 import { createEngagementLambdas } from './api-engagement-lambdas';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { wireGitHubAppWebhook } from './engineering-app-tokens';
-import { workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
+import { addWorkspaceDeleteAvailableOutput, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
+import { projectsSwitchFeature } from './api-projects-switch';
 import { addVoiceAvailableOutput, voiceFeature } from './api-voice-sessions';
 import { createVerificationFixtureProvider } from './api-fixture-provider';
 import { createApiGateway, restApiBaseUrl } from './api-gateway';
@@ -437,8 +438,9 @@ export class VocApiStack extends VocStack {
         engineering: engineeringAgentsEnabled(this),
         // A workspace's hard delete (-c workspaceHardDelete=true): Workspace settings offers "Delete workspace" only then.
         workspaceDelete: workspaceHardDeleteEnabled(this),
-        // Talk to the personas by voice (-c voicePersonas=true, 7.69.00): a persona offers Talk only then.
-        ...voiceFeature(this),
+        // Talk to the personas by voice (-c voicePersonas=true, 7.69.00): a persona offers Talk only then. Projects per
+        // workspace (-c workspacesNative=true, the Lambdas' PROJECTS_RESOLVE): api-projects-switch.ts.
+        ...voiceFeature(this), ...projectsSwitchFeature(this),
       },
       // The board pool (/board and /review): its ids and how it emails sign-in codes.
       ...boardRuntimeConfig(props, emailSenderOf(this.node) !== undefined),
@@ -503,12 +505,7 @@ export class VocApiStack extends VocStack {
       });
     }
     // Only with -c workspaceHardDelete=true (deploy.sh reads a missing output as false).
-    if (workspaceHardDeleteEnabled(this)) {
-      new cdk.CfnOutput(this, 'WorkspaceDeleteAvailable', {
-        value: 'true',
-        description: 'A workspace can be hard deleted (drives the frontend features.workspaceDelete flag)',
-      });
-    }
+    addWorkspaceDeleteAvailableOutput(this);
     // Only with -c voicePersonas=true (deploy.sh reads a missing output as false).
     addVoiceAvailableOutput(this);
   }

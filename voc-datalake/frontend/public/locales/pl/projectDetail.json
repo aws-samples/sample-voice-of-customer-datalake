@@ -1262,6 +1262,7 @@
       "saveToLibrary": "Zapisz w Bibliotece",
       "savingToLibrary": "Zapisywanie w Bibliotece…",
       "savedToLibrary": "Zapisano w Bibliotece.",
+      "savedToLibraryUnlinked": "Zapisano w Bibliotece, bez powiązania z tym projektem: biblioteka obszaru roboczego nie może jeszcze powiązywać elementów z projektami.",
       "libraryFailed": "Nie udało się zapisać w Bibliotece."
     },
     "product": {

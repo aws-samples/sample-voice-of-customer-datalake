@@ -1166,6 +1166,7 @@
       "saveToLibrary": "라이브러리에 저장",
       "savingToLibrary": "라이브러리에 저장하는 중…",
       "savedToLibrary": "라이브러리에 저장했습니다.",
+      "savedToLibraryUnlinked": "라이브러리에 저장했습니다. 이 프로젝트에는 연결되지 않았습니다. 워크스페이스의 라이브러리는 아직 프로젝트를 연결할 수 없습니다.",
       "libraryFailed": "라이브러리에 저장하지 못했습니다."
     },
     "product": {

@@ -175,6 +175,7 @@ describe('isWebSearchAvailable', () => {
     ['engineering', 'isEngineeringAvailable', 'VITE_ENABLE_ENGINEERING'],
     ['workspaceDelete', 'isWorkspaceDeleteAvailable', 'VITE_ENABLE_WORKSPACE_DELETE'],
     ['voice', 'isVoiceAvailable', 'VITE_ENABLE_VOICE'],
+    ['projectsPerWorkspace', 'isProjectsPerWorkspace', 'VITE_PROJECTS_PER_WORKSPACE'],
   ] as const)('reads features.%s only as true (%s), and %s on the mock-only path', async (flag, reader, envName) => {
     const answers = []
     for (const features of [{ [flag]: true }, { [flag]: false }, undefined]) {

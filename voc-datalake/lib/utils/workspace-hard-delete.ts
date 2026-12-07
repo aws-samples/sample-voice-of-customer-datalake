@@ -14,6 +14,7 @@
  * and write nothing (lambda/shared/workspace_deletes.py `require_hard_delete`); the cancel works whatever the flag (it
  * only restores a workspace). On: everything as the job needs.
  */
+import * as cdk from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 
 import { booleanContextFlag } from './context-flag';
@@ -26,4 +27,14 @@ export const WORKSPACE_HARD_DELETE_ENV = 'WORKSPACE_HARD_DELETE';
 export function workspaceHardDeleteEnabled(scope: Construct): boolean {
   return booleanContextFlag(scope.node.tryGetContext(WORKSPACE_HARD_DELETE_CONTEXT), WORKSPACE_HARD_DELETE_CONTEXT,
     false, 'Use -c workspaceHardDelete=true|false.');
+}
+
+/** VocApiStack's `WorkspaceDeleteAvailable` output, only with the hard delete on: frontend/scripts/deploy.sh writes
+ *  config.json's `features.workspaceDelete` from it (and reads a missing one as false). */
+export function addWorkspaceDeleteAvailableOutput(stack: cdk.Stack): void {
+  if (!workspaceHardDeleteEnabled(stack)) return;
+  new cdk.CfnOutput(stack, 'WorkspaceDeleteAvailable', {
+    value: 'true',
+    description: 'A workspace can be hard deleted (drives the frontend features.workspaceDelete flag)',
+  });
 }

@@ -1206,6 +1206,7 @@
       "saveToLibrary": "Guardar en la Biblioteca",
       "savingToLibrary": "Guardando en la Biblioteca…",
       "savedToLibrary": "Guardado en la Biblioteca.",
+      "savedToLibraryUnlinked": "Guardado en la Biblioteca, sin vínculo con este proyecto: la biblioteca de un espacio de trabajo aún no puede vincular proyectos.",
       "libraryFailed": "No se pudo guardar en la Biblioteca."
     },
     "product": {

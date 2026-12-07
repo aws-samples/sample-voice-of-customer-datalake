@@ -1,6 +1,6 @@
 /**
  * @fileoverview The Library list's toolbar: search (title, short name, source, file name and tags), a tag, a
- * project (outside a workspace only: a library item links to a deployment project) and the sort.
+ * project (where projects can be linked: workspace/projectLinks.ts) and the sort.
  *
  * @module pages/Library/LibraryToolbar
  */
@@ -27,7 +27,7 @@ export default function LibraryToolbar({ filters, onChange, tags, projects }: Re
   filters: LibraryFilters
   onChange: (filters: LibraryFilters) => void
   tags: readonly string[]
-  /** The projects to filter by; null: no project filter (inside a workspace). */
+  /** The projects to filter by; null: no project filter (where none can be linked). */
   projects: readonly ProjectOption[] | null
 }>) {
   const { t } = useTranslation('library')

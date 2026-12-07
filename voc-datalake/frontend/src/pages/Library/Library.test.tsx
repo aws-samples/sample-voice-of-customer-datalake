@@ -12,17 +12,24 @@ import LocationSearch from '@test/LocationSearch'
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
-import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { currentWorkspace, setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { Q3_ID, SURVEY_ID, detailOf, libraryItem, libraryPage, surveyItem } from './library-fixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
+const perWorkspace = { on: false }
+vi.mock('../../runtimeConfig', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../runtimeConfig')>(),
+  isProjectsPerWorkspace: () => perWorkspace.on,
+}))
 
 const { default: Library } = await import('./Library')
 
 const PROJECTS = { projects: [{ project_id: 'p_1', name: 'Onboarding revamp' }] }
+const EDITOR_IN_A = { id: 'ws_1', slug: 'example-ltd', name: 'Example Ltd', role: 'editor' } as const
 
 const route = (routes: Record<string, RouteHandler>) => routeFetchApi({ 'GET /projects': () => PROJECTS, ...routes }, { ignoreQuery: true })
 const listCalls = () => fetchApi.mock.calls.map(([path]) => path).filter((path) => path.startsWith('/projects/library') && !path.startsWith('/projects/library/'))
+const projectReads = () => fetchApi.mock.calls.filter(([path]) => path === '/projects')
 
 function renderPage(entry = '/library') {
   return render(<><Library /><LocationSearch /></>, { initialEntries: [entry] })
@@ -34,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setCurrentWorkspace(null)
+  perWorkspace.on = false
 })
 
 describe('the list', () => {
@@ -164,6 +172,58 @@ describe('in a workspace', () => {
     expect(screen.queryByRole('button', { name: 'Upload files' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('needs the editor or admin role')
+  })
+
+  it('offers an editor no project filter before the projects\' switch, and reads no projects', async () => {
+    setCurrentWorkspace(EDITOR_IN_A)
+    route({ 'GET /projects/library': () => libraryPage([libraryItem()]) })
+    renderPage()
+    await screen.findByRole('button', { name: /Q3 market report/ })
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
+    expect(projectReads()).toHaveLength(0)
+  })
+
+  it('filters by the workspace\'s own projects once projects are per workspace', async () => {
+    perWorkspace.on = true
+    setCurrentWorkspace(EDITOR_IN_A)
+    route({ 'GET /projects/library': () => libraryPage([libraryItem()]) })
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('button', { name: /Q3 market report/ })
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Project' }), 'Onboarding revamp')
+    await waitFor(() => expect(listCalls().at(-1)).toBe('/projects/library?project_id=p_1&sort=newest'))
+    expect(projectReads()).not.toHaveLength(0)
+  })
+})
+
+describe('a workspace switch once projects are per workspace', () => {
+  it('lists the new workspace\'s projects, never the cached ones of the workspace it left', async () => {
+    perWorkspace.on = true
+    setCurrentWorkspace(EDITOR_IN_A)
+    route({
+      'GET /projects': () => ({ projects: [currentWorkspace()?.id === 'ws_2'
+        ? { project_id: 'p_2', name: 'Field kit refresh' } : { project_id: 'p_1', name: 'Onboarding revamp' }] }),
+      'GET /projects/library': () => libraryPage([libraryItem()]),
+    })
+    renderPage()
+    const field = await screen.findByRole('combobox', { name: 'Project' })
+    await within(field).findByRole('option', { name: 'Onboarding revamp' })
+    act(() => { setCurrentWorkspace({ ...EDITOR_IN_A, id: 'ws_2', slug: 'second' }) })
+    expect(await within(screen.getByRole('combobox', { name: 'Project' })).findByRole('option', { name: 'Field kit refresh' }))
+      .toBeInTheDocument()
+    expect(within(screen.getByRole('combobox', { name: 'Project' })).queryByRole('option', { name: 'Onboarding revamp' }))
+      .not.toBeInTheDocument()
+  })
+})
+
+describe('outside a workspace once projects are per workspace', () => {
+  it('offers no project filter and reads no projects (the projects API answers 409 there)', async () => {
+    perWorkspace.on = true
+    route({ 'GET /projects/library': () => libraryPage([libraryItem()]) })
+    renderPage()
+    await screen.findByRole('button', { name: /Q3 market report/ })
+    expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
+    expect(projectReads()).toHaveLength(0)
   })
 })
 

@@ -30200,6 +30200,181 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.414.00",
+      "aliases": [
+        "7.414.0"
+      ],
+      "title": "The Library page and an interview's Save to Library follow the projects' switch, and Save to Library no longer fails inside a workspace.",
+      "source": {
+        "changelog": "7.414.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
+          "name": "useSaveInterviewToLibrary > links the project only where projects can be linked, and saves the transcript either way",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "32db6aefa0fed42cbf13f6c0fc1229c990830a228ae7a44fe7566db12ea3d49d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Library/Library.test.tsx",
+          "name": "in a workspace > filters by the workspace's own projects once projects are per workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8dcd03a9abeabeb8384a7c8319a147f41b34b33f32bfc544afc6ca5fbf8e159",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Library/Library.test.tsx",
+          "name": "outside a workspace once projects are per workspace > offers no project filter and reads no projects (the projects API answers 409 there)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c8dcd03a9abeabeb8384a7c8319a147f41b34b33f32bfc544afc6ca5fbf8e159",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/projectLinks.test.ts",
+          "name": "projectsLinkable > is outside a workspace before the switch, inside one after it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d28d712a9abf0f7955e199f9bcc1c1ded1783d9cd9093bd5d30fe793c90a032a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-projects-per-workspace.test.ts",
+          "name": "the web app's projects switch > is on, with the ProjectsPerWorkspace output deploy.sh reads, with -c workspacesNative=true",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7e3deeb226c893f61c5ecd0d57f3a6005ca9979975701c5ebd1ef370eca542ed",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx",
+          "name": "VoiceSessionModal > says the transcript was saved without a link inside a workspace before the projects' switch",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13b1723c34c04e3e945cfc0567479d99b0b57295c58e381591b2ee595c719926",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
+          "name": "useSaveInterviewToLibrary > keeps any other refusal of the save an error, never retried (%s)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "52faa378952e5b2487c89a237de3ad817ebd83c89d1d0754d66c02bb00402a28",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx::useSaveInterviewToLibrary > keeps any other refusal of the save an error, never retried"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/projectLinks.lockstep.test.ts",
+          "name": "the project link refusals, in step with the server > reads the library's refusal in a workspace as the server raises it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "db84fd002bc0b33e477c6fc710324c7d524580f5da418d0d4b049937fb5855f7",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/frontend/src/workspace/projectLinks.lockstep.test.ts::the project link refusals, in step with the server > reads the library's refusal in a workspace and the projects API's code as the server raises them"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Library/Library.test.tsx",
+          "name": "a workspace switch once projects are per workspace > lists the new workspace's projects, never the cached ones of the workspace it left",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "037f9ec5774cd170d8ce7e881cb2ee200cfb278f11d0a9a0237300928c9197bd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.test.tsx",
+          "name": "useSaveInterviewToLibrary > saves without the link, and says so, when the server refuses the link here (%s)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2086ef1598cb8bfb5c6838cf2d7cccda9bdf558d3848f36fd392273c44ae5335",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/library.spec.ts",
+          "title": "library > the page offers its project filter outside a workspace and none inside acme",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8822c9ffc777e4d64a97577b1eb26575084d94800dce4e6a122bbca8526ecc7e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/library.spec.ts",
+          "title": "library > before the switch, a link inside acme is refused by name and an item without one is saved",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c5213b3df1c449528a0c25968a03439dbb5c50a4bd01d27ec38e46f3d49df944",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/library.spec.ts",
+          "title": "library > after the switch, acme links its own project only, and a link outside a workspace is the 409",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c5213b3df1c449528a0c25968a03439dbb5c50a4bd01d27ec38e46f3d49df944",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

@@ -1166,6 +1166,7 @@
       "saveToLibrary": "保存到资料库",
       "savingToLibrary": "正在保存到资料库…",
       "savedToLibrary": "已保存到资料库。",
+      "savedToLibraryUnlinked": "已保存到资料库，但未关联到此项目：工作区的资料库暂时无法关联项目。",
       "libraryFailed": "无法保存到资料库。"
     },
     "product": {

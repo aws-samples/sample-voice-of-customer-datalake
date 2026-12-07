@@ -79,6 +79,12 @@ const RuntimeConfigSchema = z.object({
     workspaceDelete: z.boolean().optional(),
     /** Talk to the personas by voice (-c voicePersonas=true, 7.69.00); otherwise no Talk on a persona. */
     voice: z.boolean().optional(),
+    /**
+     * Projects are per workspace (-c workspacesNative=true: the Lambdas' `PROJECTS_RESOLVE`, docs/multi-workspace.md
+     * "3h, the switch"), so a workspace's pages offer its own projects and none outside a workspace; otherwise, as
+     * before the switch, projects are the deployment's and are offered outside a workspace only.
+     */
+    projectsPerWorkspace: z.boolean().optional(),
   }).optional(),
   /**
    * The feature-request board's own Cognito user pool (docs/feature-requests.md), present only when
@@ -174,6 +180,15 @@ export function isVoiceAvailable(): boolean {
 }
 
 /**
+ * Whether projects are per workspace (`features.projectsPerWorkspace`, the deployment's `-c workspacesNative=true`):
+ * a workspace's projects are its own. The projects API decides either way (its 409 `workspace_required` outside a
+ * workspace once on). Safe to call before config load (returns false, as an older config.json does).
+ */
+export function isProjectsPerWorkspace(): boolean {
+  return configState.config?.features?.projectsPerWorkspace === true
+}
+
+/**
  * Whether the app user pool takes passkeys (`features.passkey`, set by every deployment since 5.65).
  * Says nothing about the browser: services/passkey.ts `passkeySupported()` checks that.
  * Safe to call before config load (returns false).
@@ -263,6 +278,9 @@ function getEnvConfig(): RuntimeConfig {
     workspaceDelete: getEnvString('VITE_ENABLE_WORKSPACE_DELETE') === 'true',
     // VITE_ENABLE_VOICE=true offers Talk on a persona against the dev mock's fake voice session (mock-voice.js).
     voice: getEnvString('VITE_ENABLE_VOICE') === 'true',
+    // VITE_PROJECTS_PER_WORKSPACE=true runs the SPA as after the projects' switch against the dev mock (with the
+    // mock's own, `PUT /__mock/workspaces {"enabled": true, "resolve": true}`, mock-workspaces.js).
+    projectsPerWorkspace: getEnvString('VITE_PROJECTS_PER_WORKSPACE') === 'true',
   }
   const envConfig = {
     apiEndpoint: getEnvString('VITE_API_ENDPOINT'),

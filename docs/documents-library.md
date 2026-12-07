@@ -18,7 +18,8 @@ Since 7.62.00 ([GitHub issue #566](https://github.com/aws-samples/sample-voice-o
   (newest, oldest, title, document date).
 - **Upload** one or more files at a time, each with a progress bar. Each item has a title (the file name by default),
   a short name (`slug`, lower-case letters, digits and hyphens, unique in the library; the title by default), a
-  source (where it comes from), a document date, up to 10 tags and, outside a workspace, an optional project.
+  source (where it comes from), a document date, up to 10 tags and, where projects can be linked (below), an
+  optional project.
 - After the upload the file's text is read once (**extracting**, usually seconds, up to a few minutes for a long
   PDF); the item is then **ready**. A file that cannot be read is **failed**, with the reason, and can be retried.
   A reading that has not finished after 16 minutes has stopped (the worker runs 15 at most): the item reads `stale`,
@@ -115,6 +116,11 @@ decide it. A workspace holds projects of its own only once the deployment's proj
   (another workspace's project, the deployment's, a deleted one or an unknown one is the same "not found"; the
   deployment's `admins` group grants nothing there, an agent links none). Outside a workspace the projects API's
   "open a workspace first" (409 `workspace_required`): the deployment holds no project then.
+
+The page's project filter and field, and a voice interview's **Save to Library**, follow the same rule
+(`frontend/src/workspace/projectLinks.ts`, config.json `features.projectsPerWorkspace`, the same decision as the
+Lambdas' `PROJECTS_RESOLVE`): where no link can be made, the interview is saved to the library without one, and the
+dialog says it is not linked to the project.
 
 Clearing a link (an empty project) is never checked. An item linked to a private project stays visible in the library
 to everyone who can read the library; the link names the project's id only.
