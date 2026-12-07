@@ -2339,7 +2339,7 @@ project's partition, moves with the projects.
 | `raw/` (the raw data bucket, Bronze) | `ws/{d}/raw/` | phase 2's data path (7.00.00 to 7.14.00) |
 | `silver/` | `ws/{d}/silver/` | the feedback edits and the Data Explorer (7.04.00, 7.90.00) |
 | `projects/{id}/product_docs/` | `ws/{d}/projects/{id}/product_docs/` (`product_docs_prefix`) | S3b (done, 7.106.00) |
-| `prototypes/{id}/`, its `drafts/` | `ws/{d}/prototypes/{id}/…` | S6, S7 (served since 7.356.00; before M2 moves them, a moved prototype's standalone pin widget needs its scoped form or the CSP function to accept its row's form: CHANGELOG 7.356.00, Open) |
+| `prototypes/{id}/`, its `drafts/` | `ws/{d}/prototypes/{id}/…` | S6, S7 (served since 7.356.00; M2 copies each prototype row's page, 7.409.00, its pin metadata as it was, and no draft: a moved prototype's standalone pin widget needs its scoped form or the CSP function to accept its row's form before it posts: CHANGELOG 7.356.00, Open) |
 | `avatars/…` | `ws/{d}/avatars/…` | S6 (3e's checks, 7.37.00) |
 | `library/{item}/` | `ws/{d}/library/{item}/` | 7.62.00 |
 | `memory-imports/` | `ws/{d}/memory-imports/` | 7.15.00 (a page import's original) |
@@ -2833,8 +2833,9 @@ link's id.
     `rebuild_aggregates.py --workspace {d}`).
 
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
-    or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,
-    avatars, library, memory imports, the import bucket's `processed/`) follow, each with its family.
+    or `.md`, and its full-match key pattern drops the copy. The other prefixes follow, each with its family: the
+    projects' objects (product documents, prototypes, avatars) with the projects (P2, below), and the library,
+    memory imports and the import bucket's `processed/` each with theirs.
   - **The projects (the voc-projects wave's P1, 7.408.00):** `migrate_copy.py projects` copies voc-projects'
     `projects` family (each project's partition, its document versions, its comment threads, the two registries),
     `pk` and `gsi1pk` under default's prefix; `migrate_copy.py project_links` copies a project's links in
@@ -2850,9 +2851,9 @@ link's id.
     - **The series registry becomes each project's list** (`comment_series_item`): no copy under
       `WS#{d}#COMMENT_SERIES_IDS`, a partition nothing in a workspace reads.
     - **Refused, in the dry run too, before anything of the page is written** (its rows, its registries and every
-      needed project's claim read first, in both modes): a row with an object (`object_not_moved`: a prototype's or
-      product document's row, an avatar, a stored key, an `s3://` value; the wave's P2 rewrites them under
-      `ws/{d}/` and copies the objects, which the `objects` step, `raw/` and `silver/` only, never does), a
+      needed project's claim read first, in both modes): an object reference the step does not follow
+      (`object_not_moved`; since P2, 7.409.00, the projects step copies a persona's avatar, a product document's
+      files and a prototype's page, below; the `objects` step, `raw/` and `silver/` only, never does), a
       verification fixture's project (`verification_fixture_project`), an
       unregistered project or series (`unregistered_partition`), a malformed id (`malformed_id`), a registry row it
       cannot rebuild (`malformed_registry`), an unknown `gsi1pk` (`TYPE#PROJECT` only on a project's `META`), a claim
@@ -2874,6 +2875,68 @@ link's id.
       partition), checks default's `PROJECT_IDS` equals the deployment's with one claim naming default per id and
       none outside it, and runs after the review links' copy (the copied threads' `SHARE` pointers name links default
       holds only then).
+  - **The projects' objects (P2, 7.409.00):** `migrate_copy.py projects` copies each object a project's rows name
+    under `ws/{d}/`, before the row, and rewrites the row to name the copy. The rules are in
+    `scripts/workspaces/migration_row_objects.py`; each object is copied by the `objects` step's own engine
+    (`migration_objects.py` `copy_object`), given the move's own target:
+    - **Which objects:** a persona's `avatar_url` (a legacy flat avatar of its own persona's goes into its folder,
+      where a workspace's deletes list it; a value that is no `s3://` URI names none and is copied as it is), a
+      product document's `s3_raw_key` and `s3_extracted_key` (each exactly a key its readers build from its ids), and
+      an S3-backed prototype's page (built from its ids: a prototype as the app reads one, `document_type` `prototype`
+      or a legacy `PROTOTYPE#` sort key, in a project's partition, with a `document_id` and no inline `content`; a
+      series' bookkeeping rows in its versions partition name none). A prototype draft's page is not
+      one: only voc-jobs' job rows name it, and they expire, never copied. The steps' page guard gathers them, so a
+      reference the copy cannot follow refuses before any write, in the dry run too.
+    - **The copy** is the engine's (above): a HEAD of the source for its ETag, a GET of that version, a PUT or a
+      multipart upload with `If-None-Match: *` and each part's SHA-256, the headers, user metadata, tags and
+      encryption kept, the new copy's size, headers and tags read back; the hold renewed before each write and once
+      more before the page's rows. The engine's two options for row objects only: the copy's key is the move's own
+      (`row_target`: under `ws/{d}/` and a row prefix only, `avatars/`, `projects/`, `prototypes/`, every segment a
+      name), and a copy there that differs is counted
+      `objects_changed` and left for M3's delta (`changed_ok`: nothing else writes under a `migrating` default's
+      prefix, and a prototype's page is republished at its key), never the `object_differs` stop the prefix walk
+      makes. A copy equal is `objects_already`, a source gone `objects_missing` (or, with an earlier copy at its key,
+      `objects_removed`, its digest of its own kind); a source replaced or removed between its HEAD and its GET, or a
+      read shorter than its object, stops the step before any write (`object_changed`), and a 409 is the step's AWS
+      error (rerun). Each copy's keyed digest is of the engine's record of it (its key, its bytes' and headers'
+      digests, the copy default holds for a changed one), each missing object's of its copy's key, in part records
+      beside the page's digest record, which counts them (`object_parts`, `missing_parts`: at most 5,000 digests a
+      part). `objects_changed` rests on nothing but the migration writing under a `migrating` default's prefix (an
+      object copy carries no stamp of its own), so every writer under `ws/{ws}/` keeps checking that its workspace is
+      `active`, M3's mark holds the migration lock, and M3's verify takes a digest mismatch as work for the delta,
+      never a pass.
+    - **Default's hard delete** reaches each copy by its `ws/{d}/` prefix sweep, rows or not. **An erasure** (TENETS.md
+      D5) reaches each copy it would reach in the deployment: the deployment's erasure by email walks every workspace
+      the platform lists, default too while it is `migrating`, through its registry and its own keys (a product
+      document's text at its copy); no erasure reads an avatar or a prototype's page, in either scope. **The gap,
+      named** (TENETS.md D5's row): a page stopped between its objects and its rows leaves copies no row of default's
+      names, which that walk does not list until the rerun writes the rows; the fix, not built, is the deployment's
+      erasure listing `ws/{d}/` and the key too while default is `migrating`, as its feedback copies are (7.386.00).
+    - **Not bounded yet (Scale):** a page's object bytes; a projects page is up to 5,000 rows, its objects copied
+      under one hold, so an erasure waiting for the lock waits that page (the `objects` step ends a page at 1 GiB).
+      Recommended: the same byte cut for a projects page.
+    - **The rows:** `avatar_url` and the product document's keys under `ws/{d}/`; a prototype row without its
+      deployment object's `prototype_etag`, `prototype_version_id` and `prototype_url` (the API signs its own URL;
+      the generator's one read of it, whether there is one, kept as the format: below).
+    - **The extractor** fires on a copied upload under `ws/`, and writes nothing while default is `migrating` (its
+      `workspace_not_active` refusals show in its log during the step).
+    - **A copied prototype page keeps its pin metadata** (its bytes and headers are its digest's). Its standalone pin
+      widget posts in default only once 7.356.00's Open item is decided: a precondition of the mark (below).
+    - **Refused:** a reference the copy cannot follow (`object_elsewhere`: another bucket or project, a key that is
+      not plain, a prototype id not shaped like one); any other object reference (`object_not_moved`); and in
+      `project_links`, which copies no objects, every object reference.
+    - **Open (the lead and the owner): unapplied drafts.** A finished draft nobody applied (its job row lives up to 7
+      days) cannot be applied after the mark, its job row not copied. Recommended: M1 counts finished, unapplied
+      drafts, and the operator waits for them to be applied or to expire before M3. A precondition of M3: M1's
+      prefix check (`STEPPED_PREFIXES`) passes `prototypes/` once this step lands, drafts included.
+    - **A page-backed prototype row whose only sign of its page was `prototype_url`** gets `prototype_format: 'html'`
+      in its copy, so the generator still reads a revision's base from the page.
+    - **For M3's verify and the cleanup:** the object digests compared against default's copies read back; the
+      missing digests told apart from copies lost, a step's object digests read as a set (an object named on two
+      pages is digested on both); what is deliberately not copied listed for the cleanup (drafts'
+      pages, superseded avatars no row names, noncurrent versions). Two readers still read the deployment's keys
+      whatever the scope (lambda/agents/artifacts.py, lambda/api/product_context.py's visual brief, `workspace=None`):
+      the cleanup keeps those keys until they read default's.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
@@ -3018,7 +3081,11 @@ queued in Lambda's async queue between two is not seen until it starts.
    deployment project's registry row in default gets its `deleted_at`** now (its `META`'s delete start, as a
    workspace's delete marks it, `_mark_registry_row_deleted`): M2's projects copy leaves it out (P1, 7.408.00), and
    without it the export and the adoption roll-up would read a deleted project as live once default is active, so the
-   mark's release needs it. The schedules still
+   mark's release needs it. **A copied prototype page's standalone pin widget** (M2 copies its page with its pin
+   metadata as it was, 7.409.00) posts from `ws/{d}/` only once 7.356.00's Open item is decided, so the mark's
+   release needs that too: either the copied pages and their forms rewritten to default's scoped form ids, or the
+   CSP function accepting a deployment pin form id under default's one id only (never under any `/ws/` path, which
+   would let one workspace's page post to another's form). The schedules still
    skip the deployment and do not yet
    take default, and public, form, token and webhook writes keep answering 503.
 6. **Hold.** `--hold` stops here: the operator checks default's reads. Nothing can write in default or the

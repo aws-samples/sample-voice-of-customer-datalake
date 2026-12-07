@@ -16,7 +16,7 @@ from shared.test.repo_paths import load_module_from_path, repo_root
 #: one kept past its engine would raise a refusal the next module's migrate_copy.py does not catch.
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
     'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
-    'migration_copy', 'migration_projects')
+    'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:
@@ -43,12 +43,18 @@ def rows_by_key(table: Any) -> dict[tuple[str, str], dict[str, Any]]:
 OPERATOR_ARN: str = 'arn:aws:sts::111122223333:assumed-role/Operator/someone@example.com'
 
 
+#: The raw data bucket a copy step's tests make with ``raw_bucket=True`` (versioned, as the stack's).
+RAW_BUCKET: str = 'voc-raw-data-test'
+
+
 def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
-                    tables: Mapping[str, Iterable[Mapping[str, Any]]] | None = None) -> Iterator[SimpleNamespace]:
-    """Inside moto (DynamoDB and KMS): voc-workspaces holding the migration's own default, voc-aggregates holding
+                    tables: Mapping[str, Iterable[Mapping[str, Any]]] | None = None,
+                    raw_bucket: bool = False) -> Iterator[SimpleNamespace]:
+    """Inside moto (DynamoDB, KMS and S3): voc-workspaces holding the migration's own default, voc-aggregates holding
     ``rows``, the core stack's key, and migrate_copy.py's store wired to them, for a copy step's fixture to yield
-    from: ``store``, ``ws`` (default's id), ``workspaces``, ``aggregates``; and each of ``tables`` (another family
-    table's name: its rows, M2 #6's voc-participants) made too, in ``tables`` by name."""
+    from: ``store``, ``ws`` (default's id), ``workspaces``, ``aggregates``; each of ``tables`` (another family
+    table's name: its rows, M2 #6's voc-participants) made too, in ``tables`` by name; with ``raw_bucket``, the raw
+    data bucket (``RAW_BUCKET``, versioned, in the stacks' resources with the import bucket), ``s3`` and ``cmk``."""
     import boto3
     from moto import mock_aws
 
@@ -67,16 +73,35 @@ def copy_deployment(script: ModuleType, rows: Iterable[Mapping[str, Any]], *,
         cmk = kms.create_key()['KeyMetadata']['KeyId']
         ws = create_default(workspaces, '2025-03-01T10:00:00+00:00')
         dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
-        clients = {'kms': kms, 'sts': SimpleNamespace(get_caller_identity=lambda: {'Arn': OPERATOR_ARN})}
+        s3 = boto3.client('s3', region_name='us-east-1')
+        clients = {'kms': kms, 's3': s3, 'sts': SimpleNamespace(get_caller_identity=lambda: {'Arn': OPERATOR_ARN})}
         aws = SimpleNamespace(resource=lambda _name: dynamodb, client=clients.__getitem__)
+        resources = [{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D',
+                      'PhysicalResourceId': cmk}]
+        if raw_bucket:
+            s3.create_bucket(Bucket=RAW_BUCKET)
+            s3.put_bucket_versioning(Bucket=RAW_BUCKET, VersioningConfiguration={'Status': 'Enabled'})
+            resources += [{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucket1A2B3C4D',
+                           'PhysicalResourceId': RAW_BUCKET},
+                          {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucket1A2B3C4D',
+                           'PhysicalResourceId': 'voc-import-test'}]
         found = script.m1.Deployment(
-            resources=[{'ResourceType': 'AWS::KMS::Key', 'LogicalResourceId': 'VocKmsKey1A2B3C4D',
-                        'PhysicalResourceId': cmk}],
-            tables={'workspaces': 'voc-workspaces'},
+            resources=resources, tables={'workspaces': 'voc-workspaces'},
             family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback',
                            **{name: name for name in others}})
         yield SimpleNamespace(store=script.store_for(aws, found), ws=ws, workspaces=workspaces, aggregates=aggregates,
-                              tables=others)
+                              tables=others, **({'s3': s3, 'cmk': cmk} if raw_bucket else {}))
+
+
+def projects_deployment(script: ModuleType, monkeypatch: Any,
+                        tables: Mapping[str, Iterable[Mapping[str, Any]]]) -> Iterator[SimpleNamespace]:
+    """``copy_deployment`` for the projects' steps: ``tables`` and the raw data bucket, with no projects table named in
+    the environment (the operator's shell names none; lambda/conftest.py names one for the handlers' tests, and the
+    step names voc-projects for each claim's write alone), and ``projects`` the voc-projects table."""
+    monkeypatch.delenv('PROJECTS_TABLE', raising=False)
+    for dep in copy_deployment(script, (), tables=tables, raw_bucket=True):
+        dep.projects = dep.tables['voc-projects']
+        yield dep
 
 
 def unpacked(record: Mapping[str, Any], digest_bytes: int = 32) -> list[str]:

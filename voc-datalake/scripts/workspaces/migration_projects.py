@@ -1,6 +1,7 @@
-"""3h-M2, the voc-projects wave, P1 (docs/multi-workspace.md, the row families' "Projects" and "Comment threads"): the
-rules of the ``projects`` and ``project_links`` copy steps that the generic engine (migration_copy.py) does not hold.
-The steps are scripts/workspaces/migrate_copy.py's; this module holds the decisions, every store injected.
+"""3h-M2, the voc-projects wave, P1, and P2's rules for rows naming objects (docs/multi-workspace.md, the row
+families' "Projects" and "Comment threads"): the rules of the ``projects`` and ``project_links`` copy steps that the
+generic engine (migration_copy.py) does not hold. The steps are scripts/workspaces/migrate_copy.py's; this module holds
+the decisions, every store injected; the objects themselves are migration_row_objects.py's.
 
 - **Registered before anything they name** (``Registries``, ``register_page``): default's hard delete reaches a
   project's partitions only through its registry row, ``WS#{d}#PROJECT_IDS`` / ``{id}`` (jobs/workspace_delete/
@@ -27,9 +28,10 @@ The steps are scripts/workspaces/migrate_copy.py's; this module holds the decisi
   (``malformed_registry``). A registered series of a project the registry does not hold is a deleted project's
   leftover threads (``orphan_comment_series``: scripts/projects/sweep_deleted_project_reviews.py removes them), and a
   verification fixture's project is named apart (``verification_fixture_project``).
-- **No object** (``check_objects``): a row with an object in the raw bucket (a prototype's, a product document's, an
-  avatar, a stored key or ``s3://`` URI) is refused (``object_not_moved``) until the objects' slice rewrites its keys
-  under ``ws/{d}/`` and copies the objects.
+- **Objects** (P2, migration_row_objects.py): a persona's avatar, a product document's two keys and a prototype's page are
+  copied under ``ws/{d}/`` before their row, and the row rewritten to name the copies; any other object reference
+  (``check_objects``: one nested in a map or list, another attribute naming an ``s3://`` URI) is refused
+  (``object_not_moved``).
 - **The listing index** (``check_listing_index``): a row's ``gsi1pk`` is ``TYPE#PROJECT`` on a project's ``META``, or
   its own project's ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS``, or absent; anything else refuses
   (``unknown_listing_index``).
@@ -52,9 +54,10 @@ from typing import Any, Final
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
 
 import migration_copy as copier
+import migration_row_objects as objects
 
 from shared.migration_writes import MIGRATED_AT
-from shared.project_keys import PRODUCT_DOC_SK_PREFIX, PROTOTYPE_SK_PREFIX, SERIES_ID_RE, comment_series_item
+from shared.project_keys import SERIES_ID_RE, comment_series_item
 from shared.project_writes import is_verification_fixture_project
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.ws_repo import WorkspaceScope
@@ -62,7 +65,7 @@ from shared.ws_repo import WorkspaceScope
 FAMILY: Final = 'projects'
 PROJECT_REGISTRY_PK: Final = 'PROJECT_IDS'
 SERIES_REGISTRY_PK: Final = 'COMMENT_SERIES_IDS'
-PROJECT_PREFIX: Final = 'PROJECT#'
+PROJECT_PREFIX: Final = objects.PROJECT_PREFIX
 VERSIONS_PREFIX: Final = 'DOCUMENT_VERSIONS#PROJECT#'
 COMMENTS_PREFIX: Final = 'DCOMMENTS#'
 PROJECT_TYPE_INDEX: Final = 'TYPE#PROJECT'
@@ -75,26 +78,23 @@ MALFORMED_REGISTRY: Final = 'malformed_registry'
 CLAIMED_ELSEWHERE: Final = 'claimed_elsewhere'
 #: Default's key for a registry row is taken by another item (neither equal nor the migration's own earlier copy).
 REGISTRY_DIFFERS: Final = 'registry_differs'
-#: A row of a project's that has an object in the raw bucket under the deployment's prefixes (a persona's avatar, a
-#: product document's files, a prototype's page): docs/multi-workspace.md's "What moves" rewrites each such key under
-#: ``ws/{d}/`` with its object copied, a slice of its own (the objects'). Until it is built such a row is refused, never
-#: copied naming an object default does not own and whose readers refuse the deployment's key.
+#: A row naming an object no rewrite follows: the three a project's rows name (a persona's avatar, a product
+#: document's two keys, a prototype's page) are copied under ``ws/{d}/`` and their rows rewritten (P2,
+#: migration_row_objects.py); any other reference (one nested in a map or list, another attribute naming an ``s3://``
+#: URI) is refused, never copied naming an object default does not own (docs/multi-workspace.md's "What moves": an
+#: attribute holding a deployment key no rewrite lists is named and refused).
 OBJECT_NOT_MOVED: Final = 'object_not_moved'
 #: A verification fixture's project (``proj_vf_…``, shared/project_writes.py ``is_verification_fixture_project``):
 #: never registered by design, so its rows would be ``unregistered_partition``; named apart, for the operator to
 #: remove the fixture data before the migration.
 VERIFICATION_FIXTURE: Final = 'verification_fixture_project'
-#: The sort keys of a project's rows whose object lives at a key built from the row's ids (shared/prototypes.py
-#: ``prototype_s3_key``, shared/product_sources.py's raw, source and extracted keys).
-OBJECT_ROWS: Final = (PROTOTYPE_SK_PREFIX, PRODUCT_DOC_SK_PREFIX)
 #: The attributes that hold an object's key or URL on a project's rows (shared/avatar.py ``avatar_url``; a product
-#: document's ``s3_raw_key`` and ``s3_extracted_key``).
-OBJECT_ATTRIBUTES: Final = ('avatar_url', 's3_raw_key', 's3_extracted_key')
-S3_URI_PREFIX: Final = 's3://'
+#: document's ``s3_raw_key`` and ``s3_extracted_key``), the copy's own at a row's top level (migration_row_objects.py
+#: ``moves_of``), refused anywhere deeper.
+OBJECT_ATTRIBUTES: Final = (objects.AVATAR_ATTRIBUTE, *objects.DOCUMENT_KEY_ATTRIBUTES)
+S3_URI_PREFIX: Final = objects.S3_URI_PREFIX
 #: The names an attribute holding an object's key or URL ends with (``s3_raw_key``, ``prototype_url``, ``…_uri``).
 OBJECT_NAME_SUFFIXES: Final = ('_key', '_uri', '_url')
-#: A prototype's ``document_type`` (api/projects.py, agents/artifacts.py read a prototype by it too).
-PROTOTYPE_TYPE: Final = 'prototype'
 #: How deep ``check_objects`` reads a row's maps and lists (DynamoDB's own limit is 32).
 OBJECT_WALK_DEPTH: Final = 32
 #: A commented series whose project the project registry does not hold: threads a project deleted before 7.200.00
@@ -196,22 +196,28 @@ def _unregistered_project(project: str, reason: str) -> None:
     raise Refused(VERIFICATION_FIXTURE if is_verification_fixture_project(project) else reason)
 
 
-def check_objects(item: Mapping[str, Any]) -> None:
-    """Refused (``object_not_moved``) for a row with an object in the raw bucket: a prototype's or a product document's
-    row (its object at a key built from its ids; a prototype known by its sort key or its ``document_type``), or one
-    holding an object's key or URL at any depth (``OBJECT_ATTRIBUTES`` set, or an attribute named like a key, a URI or
-    a URL, ``OBJECT_NAME_SUFFIXES``, naming an ``s3://`` URI). People's text (a comment, a version's body) is never
-    read for a URI: an attribute is judged by its name. The objects' slice rewrites them under ``ws/{d}/`` and copies
-    the objects."""
-    if str(item.get('sk', '')).startswith(OBJECT_ROWS) or item.get('document_type') == PROTOTYPE_TYPE:
-        raise Refused(OBJECT_NOT_MOVED)
-    if _names_an_object(item, OBJECT_WALK_DEPTH):
+def check_objects(item: Mapping[str, Any], *, follows_objects: bool = False) -> None:
+    """Refused (``object_not_moved``) for a row naming an object the step does not follow: one of
+    ``OBJECT_ATTRIBUTES`` anywhere, or any other attribute named like a key, a URI or a URL (``OBJECT_NAME_SUFFIXES``)
+    naming an ``s3://`` URI, at any depth. In a step that copies objects (``follows_objects``: migrate_copy.py
+    ``ROW_OBJECT_STEPS``) the copy's own references are its to follow: those three at a project row's top level and a
+    prototype row's object attributes, which it drops (migration_row_objects.py ``moves_of``, which refuses what it
+    cannot). Any other step (``project_links``) refuses them all, as no copy of theirs is made. People's text (a
+    comment, a version's body) is never read for a URI: an attribute is judged by its name."""
+    if not follows_objects:
+        if _names_an_object(item, OBJECT_WALK_DEPTH) or any(item.get(name) for name in objects.dropped_attributes(item)):
+            raise Refused(OBJECT_NOT_MOVED)
+        return
+    top = {name: value for name, value in item.items()
+           if name not in (*OBJECT_ATTRIBUTES, *objects.dropped_attributes(item))}
+    if _names_an_object(top, OBJECT_WALK_DEPTH, top_level=True):
         raise Refused(OBJECT_NOT_MOVED)
 
 
-def _names_an_object(value: Any, depth: int) -> bool:
+def _names_an_object(value: Any, depth: int, *, top_level: bool = False) -> bool:
     """Whether a map (or a list of maps) holds an object's key or URL under one of its names, ``depth`` levels down at
-    most (bounded: DynamoDB nests 32 levels; deeper is refused too, never read past)."""
+    most (bounded: DynamoDB nests 32 levels; deeper is refused too, never read past). At ``top_level`` the copy's own
+    names were taken out by the caller; below it, they too are an object the copy does not follow."""
     if depth <= 0:
         return isinstance(value, (Mapping, list))
     if isinstance(value, list):
@@ -219,7 +225,7 @@ def _names_an_object(value: Any, depth: int) -> bool:
     if not isinstance(value, Mapping):
         return False
     for name, member in value.items():
-        if name in OBJECT_ATTRIBUTES and member:
+        if not top_level and name in OBJECT_ATTRIBUTES and member:
             return True
         if (isinstance(member, str) and str(name).endswith(OBJECT_NAME_SUFFIXES)
                 and member.startswith(S3_URI_PREFIX)):
@@ -245,13 +251,13 @@ def check_listing_index(item: Mapping[str, Any]) -> None:
         raise Refused(UNKNOWN_LISTING_INDEX)
 
 
-def check_row(item: Mapping[str, Any], found: Registries) -> None:
+def check_row(item: Mapping[str, Any], found: Registries, *, follows_objects: bool = False) -> None:
     """Every rule a source row of the family must pass before anything of its page is written: its partition
-    registered (``needs``), its listing index, no object (``check_objects``), and its registry rows rebuildable
-    (``claimed_at``, ``series_listing``)."""
+    registered (``needs``), its listing index, no object the step does not follow (``check_objects``), and its
+    registry rows rebuildable (``claimed_at``, ``series_listing``)."""
     wanted = needs(item, found)
     check_listing_index(item)
-    check_objects(item)
+    check_objects(item, follows_objects=follows_objects)
     if wanted.project is not None:
         claimed_at(found.projects[wanted.project])
     if wanted.series is not None:
@@ -298,10 +304,10 @@ def series_listing(row: Mapping[str, Any]) -> tuple[str, str, str]:
 def projects_item(item: dict[str, Any]) -> dict[str, Any]:
     """The family's rewrite after the keys' (migration_copy.py ``Transform``): a series registry row becomes its
     project's list row in default (``comment_series_item``, with the migration's two attributes); every other row as
-    the keys' rewrite left it."""
+    the keys' rewrite left it, naming default's copies of its objects (migration_row_objects.py ``rewritten``)."""
     source = item[copier.MIGRATED_FROM]
     if source['pk'] != SERIES_REGISTRY_PK:
-        return item
+        return objects.rewritten(item)  # naming default's copies of its objects (P2), if it names any
     project, series, listed_at = series_listing({**item, 'sk': source['sk']})
     scope = WorkspaceScope(str(item['pk']).split('#', 2)[1])
     return {**comment_series_item(project, series, listed_at, workspace=scope),

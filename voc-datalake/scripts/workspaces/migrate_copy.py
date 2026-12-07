@@ -100,6 +100,7 @@ import migrate_default as m1  # this folder, on the path just above (it puts lam
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
 import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
+import migration_row_objects as row_objects  # this folder too: the objects the projects' rows name (P2)
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import memory_store, migration_lock
@@ -270,6 +271,10 @@ class Store:
     put_registered: Callable[[Mapping[str, Any], str, str, str], bool] = lambda _item, _project, _ws, _at: True
     project_claim: Callable[[str], str | None] = lambda _project: None
     put_claim: Callable[[str, str, str], bool] = lambda _project, _ws, _at: True
+    #: The projects' objects (P2): one row object's copy into default under the migration's data key, the hold renewed
+    #: by the callable before each write (its outcome and keyed digest, migration_row_objects.py ``copy_row_object``).
+    copy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
+        lambda _ws, _move, _key, _renew: (row_objects.COPIED, ''))
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -362,7 +367,8 @@ def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
 
 
 def _dry_run(report: Callable[..., dict[str, Any]], found: str, count: Callable[[], dict[str, Any] | None],
-             stops: tuple[type[Exception], ...], fields: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
+             stops: tuple[type[Exception], ...], fields: Callable[[Any], dict[str, Any]],
+             shown: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """A copy step's dry run: ``count()``'s families, ready; refused by ``fields(stopped)`` when it meets one of
     ``stops`` (what --apply would stop on, named as it would), or ``PAGE_CAP`` when its walk did not end within
     --max-pages (never a part count). Writes nothing."""
@@ -372,7 +378,7 @@ def _dry_run(report: Callable[..., dict[str, Any]], found: str, count: Callable[
         return report(m1.REFUSED, **fields(stopped), workspace_id=found)
     if counted is None:
         return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
-    return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+    return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted, **(shown or {}))
 
 
 class PageLockHeld(Exception):
@@ -830,9 +836,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
     # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
     # then a project's links in voc-participants, registered the same way (the hard delete reaches them through that
-    # registry). No object moves yet: a row naming one refuses (migration_projects.py ``check_objects``,
-    # ``object_not_moved``) until the wave's P2 (the projects' objects: prototype pages, product documents, avatars)
-    # rewrites it under ``ws/{d}/``; the ``objects`` step copies ``raw/`` and ``silver/`` only, never these.
+    # registry). P2 (migration_row_objects.py, ``ROW_OBJECT_STEPS``): the objects ``projects``' rows name (prototype
+    # pages, product documents, avatars) copied under ``ws/{d}/`` before the rows, which name the copies; the
+    # ``objects`` step copies ``raw/`` and ``silver/`` only, never these. A reference the copy cannot follow refuses.
     'projects': ('voc-projects', ('projects',)),
     'project_links': ('voc-participants', ('projects',)),
 }
@@ -843,7 +849,11 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: A family's refusal, the engine's and the projects' rules' by name: migration_projects.py's ``Refused`` is the
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
-REFUSALS: Final = (copier.ItemRefused, project_rules.Refused)
+REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused)
+#: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
+#: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages); a
+#: project's links name none. Never the ``objects`` step's prefix walk (``raw/``, ``silver/``).
+ROW_OBJECT_STEPS: Final[Mapping[str, frozenset[str]]] = {'projects': frozenset({'projects'})}
 
 
 # A source profile's window fields (shared/retention_defaults.py ``WINDOW_FIELDS``, imported): a workspace's profile
@@ -1144,7 +1154,7 @@ def page_guard(store: Store, step: str, ws: str) -> PageGuard:
     if step == 'memory':
         return EventMemories(store)
     if step in REGISTERED_STEPS:
-        return ProjectRegistries(store, ws)
+        return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
     return _no_guard
 
 
@@ -1154,25 +1164,40 @@ class ProjectRegistries:
     the page's lock in ``--apply``, so a long walk judges fresh ones), every row through migration_projects.py
     ``check_row`` and every project the page needs through its claim (``check_claims``), before anything of the page
     is written: ItemRefused. The registries it read are the page's (``found``), which ``_register`` puts in default
-    before the page's rows."""
+    before the page's rows. For a step whose rows name objects it copies (``ROW_OBJECT_STEPS``, P2), each row's
+    objects too (migration_row_objects.py ``moves_of``, refusing what the copy cannot follow), the page's ``moves`` by
+    family, in the page's order; a family whose objects the step does not copy refuses every object reference
+    (``check_row``'s ``follows_objects``: ``project_links`` copies none). The raw bucket is read once, on the first
+    page that holds such a row."""
 
-    def __init__(self, store: Store, ws: str) -> None:
-        self._store, self._ws = store, ws
+    def __init__(self, store: Store, ws: str, object_families: frozenset[str] = frozenset()) -> None:
+        self._store, self._ws, self._object_families = store, ws, object_families
+        self._bucket: str | None = None
         self.found: project_rules.Registries | None = None
+        self.moves: dict[str, list[row_objects.Move]] = {}
 
     def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
-        self.found = None  # never a page's state left from another: set only once this page passed
+        self.found, self.moves = None, {}  # never a page's state left from another: set only once this page passed
         if not any(by_family.values()):  # nothing to judge or register (a page of another family): no read
             self.found = project_rules.Registries({}, {})
             return
         store = self._store
         found = project_rules.registries(store.query_partition(PROJECTS_TABLE, project_rules.PROJECT_REGISTRY_PK),
                                          store.query_partition(PROJECTS_TABLE, project_rules.SERIES_REGISTRY_PK))
-        for rows in by_family.values():
+        moves: dict[str, list[row_objects.Move]] = {}
+        for name, rows in by_family.items():
+            follows = name in self._object_families
             for row in rows:
-                project_rules.check_row(row, found)
+                project_rules.check_row(row, found, follows_objects=follows)
+                if follows:
+                    moves.setdefault(name, []).extend(row_objects.moves_of(row, self._ws, self._raw_bucket()))
             project_rules.check_claims(project_rules.page_projects(rows, found), self._ws, store.project_claim)
-        self.found = found
+        self.found, self.moves = found, moves
+
+    def _raw_bucket(self) -> str:
+        if self._bucket is None:
+            self._bucket = self._store.raw_bucket_name()
+        return self._bucket
 
 
 #: A registered step's page whose registries its guard did not read (another guard than ``ProjectRegistries``): never
@@ -1439,8 +1464,10 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
             return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)
         if not apply:  # the dry run refuses what --apply would, before it writes, as it names it
-            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard),
-                            _PAGE_STOPS, _stopped_fields)
+            seen: dict[str, int] = {'would_copy': 0, 'missing': 0}  # the row objects (P2), each looked at once
+            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard, seen),
+                            _PAGE_STOPS, _stopped_fields,
+                            shown={'objects': seen} if step in ROW_OBJECT_STEPS else {})
         # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
         return _recorded(store, holder, report,
                          lambda: _copy_families(store, step, found, holder, report, now, max_pages, guard))
@@ -1473,7 +1500,7 @@ def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence
 
 
 def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pages: int,
-                guard: PageGuard) -> dict[str, int] | None:
+                guard: PageGuard, objects_seen: dict[str, int] | None = None) -> dict[str, int] | None:
     """The rows each family would copy (a dry run: nothing written) over the whole table, or None when its walk did
     not end within ``max_pages`` pages. Each row goes through its family's rewrite as ``--apply`` would (the keys'
     and the family's transform), so a row the copy would refuse refuses here too (ItemNamesWorkspace, ItemRefused),
@@ -1481,6 +1508,7 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
     counts = dict.fromkeys(names, 0)
     cursor: Mapping[str, Any] | None = None
     transforms = _transforms(store, ws)
+    looked: set[str] = set()  # the row objects already looked at (P2)
     for _page in range(max_pages):
         items, cursor = store.scan_page(table, cursor)
         by_family = _family_rows(items, table, names)
@@ -1488,9 +1516,23 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
         for name, rows in by_family.items():
             counts[name] += len(rows)
         guard(by_family)  # after the rules, as --apply's page checks them
+        _see_objects(store, guard, objects_seen, looked)
         if cursor is None:
             return counts
     return None
+
+
+def _see_objects(store: Store, guard: PageGuard, seen: dict[str, int] | None, looked: set[str]) -> None:
+    """A dry run's page's row objects (P2, the guard's ``moves``), each looked at once in the walk by a HEAD: one there
+    counted ``would_copy``, one not there ``missing`` (as ``--apply`` counts it)."""
+    if seen is None or not isinstance(guard, ProjectRegistries):
+        return
+    for move in (move for family in guard.moves.values() for move in family):
+        if move.source in looked:
+            continue
+        looked.add(move.source)
+        outcome = 'missing' if store.object_listed(move.source) is None else 'would_copy'
+        seen[outcome] = seen.get(outcome, 0) + 1
 
 
 def _rewrite_page(by_family: Mapping[str, Sequence[Mapping[str, Any]]], transforms: Mapping[str, copier.Transform],
@@ -1515,7 +1557,8 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
     that page whole."""
     table, names = COPY_STEPS[step]
     key = store.migration_key(ws, True)
-    state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
+    state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names,
+                           objects=ROW_OBJECT_STEPS.get(step, frozenset()))
     families, cursor, pages = state.families, state.cursor, state.pages
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
@@ -1588,7 +1631,8 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). After
     any object copied now, the hold is renewed before the page's items and again before its checkpoint."""
     table, names = COPY_STEPS[step]
-    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names,
+                           objects=ROW_OBJECT_STEPS.get(step, frozenset()))
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
         raise CheckpointMoved
     items, after = store.scan_page(table, cursor)
@@ -1615,9 +1659,12 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         # the aggregator, which lowers it for every other write, never wakes for the migration's (MIGRATED_AT).
         store.lower_earliest_date(ws, min(days))
     registered = _registries_read(step, guard)
+    moves = guard.moves if isinstance(guard, ProjectRegistries) else {}  # the page's row objects (P2)
     for name, rows in by_family.items():
         if registered is not None:  # registered before anything they name (P1)
             _register(store, ws, at, rows, registered, families[name])
+        # The objects before the rows that name them (P2: each reached by default's prefix sweep, rows or not).
+        _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
         copier.list_page(rows, table, name, ws, at, families[name],
@@ -1633,7 +1680,44 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         copier.digest_records(ws, table, step, page, families))
     for counts in families.values():
         counts.digests.clear()  # each page's digests are written once, in its own records
+        counts.object_digests.clear()
+        counts.missing_digests.clear()
     return after
+
+
+def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key: bytes, counts: copier.Counts,
+                  renew: Callable[[], None]) -> None:
+    """A page's row objects (P2), each copied under default's prefix before any row naming it is written (default's
+    hard delete reaches each copy by its ``ws/{d}/`` prefix sweep, rows or not), counted and its keyed digest kept for
+    the page's record; one named twice on the page (two rows of one prototype, say) is copied once. The hold is renewed
+    before each write (the engine's ``renew``) and once more after the last object, before the rows: a hold lost stops
+    the page there (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep."""
+    unique = list(dict.fromkeys(moves))
+    for move in unique:
+        _count_object(counts, *store.copy_row_object(ws, move, key, renew))
+    if unique:
+        renew()
+
+
+def _count_object(counts: copier.Counts, outcome: str, digest: str) -> None:
+    """One object's outcome in its family's counts, and its digest in the page's: a missing source's (by its copy's
+    key, for M3's verify) apart, among them one gone since the migration copied it (``removed``: the earlier copy left
+    at its key for M3's delta, counted on its own, its digest of its own kind: migration_row_objects.py
+    ``missing_digest``)."""
+    if outcome in (row_objects.MISSING, row_objects.REMOVED):
+        if outcome == row_objects.MISSING:
+            counts.objects_missing += 1
+        else:
+            counts.objects_removed += 1
+        counts.missing_digests.append(digest)
+        return
+    if outcome == row_objects.ALREADY:
+        counts.objects_already += 1
+    elif outcome == row_objects.CHANGED:
+        counts.objects_changed += 1  # the migration's own earlier copy, left for M3's delta
+    else:
+        counts.objects_copied += 1
+    counts.object_digests.append(digest)
 
 
 def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
@@ -1970,6 +2054,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         put_registered=lambda item, project, ws, at: put_registered(projects(), item, project, ws, at),
         project_claim=lambda project: claim_workspace(projects(), project),
         put_claim=lambda project, ws, at: put_claim(projects(), project, ws, at),
+        copy_row_object=lambda ws, move, key, renew: row_objects.copy_row_object(aws.client('s3'), raw_bucket(), ws,
+                                                                                 move, key, renew),
     )
 
 

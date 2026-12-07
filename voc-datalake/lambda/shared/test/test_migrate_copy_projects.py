@@ -19,7 +19,13 @@ import pytest
 
 from shared.migration_writes import MIGRATED_AT
 from shared.project_keys import comments_pk, project_partitions, project_registry_pk
-from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
+from shared.test.migrate_scripts import (
+    copies_of,
+    migrate_copy_script,
+    projects_deployment,
+    rows_by_key,
+    run_copy_step,
+)
 from shared.ws_repo import WorkspaceScope
 
 HOLDER = 'migration-m2-prj123'
@@ -41,6 +47,9 @@ ROWS = [
 KEPT = [{'pk': 'PROJECTS_SWITCH', 'sk': 'STATE', 'on': False}]
 LINK = {'pk': 'PROJECT#proj_1', 'sk': 'LIST#lst_1', 'added_by': 'sub-ada'}
 OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+#: The projects step's object counts when no row names an object (P2's own tests copy them).
+NO_OBJECTS = {'objects_copied': 0, 'objects_already': 0, 'objects_changed': 0, 'objects_missing': 0,
+              'objects_removed': 0}
 
 
 @pytest.fixture(scope='module')
@@ -50,11 +59,8 @@ def script():
 
 @pytest.fixture
 def deployment(script, monkeypatch):
-    # The operator's shell names no projects table (lambda/conftest.py names one for the handlers' tests): the step
-    # names voc-projects for each claim's write alone.
-    monkeypatch.delenv('PROJECTS_TABLE', raising=False)
-    for dep in copy_deployment(script, (), tables={'voc-projects': [*ROWS, *KEPT], 'voc-participants': [LINK]}):
-        dep.projects, dep.participants = dep.tables['voc-projects'], dep.tables['voc-participants']
+    for dep in projects_deployment(script, monkeypatch, {'voc-projects': [*ROWS, *KEPT], 'voc-participants': [LINK]}):
+        dep.participants = dep.tables['voc-participants']
         yield dep
 
 
@@ -99,7 +105,7 @@ def test_every_row_moves_under_defaults_keys_and_the_registries_first(script, de
     assert (report['status'], report['outcome']) == ('ready', 'copied')
     # The two registry rows are put before the page (listed); the Scan finds them there (already).
     assert report['families']['projects'] == {'read': 6, 'copied': 4, 'already': 2, 'changed': 0,
-                                              'listed': 2, 'listed_already': 0}
+                                              'listed': 2, 'listed_already': 0, **NO_OBJECTS}
     ws = deployment.ws
     copies = copies_of(deployment, deployment.projects)
     moved = [row for row in ROWS if row['pk'] != 'COMMENT_SERIES_IDS']
@@ -182,17 +188,21 @@ def test_a_projects_registry_row_and_series_list_are_put_before_any_row_they_nam
     ({'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#per_2', 'gsi1pk': 'TYPE#PROJECT'}, 'unknown_listing_index'),
     ({'pk': 'DOCUMENT_VERSIONS#PROJECT#proj_1', 'sk': 'REVISION#doc_1#000002', 'gsi1pk': 'TYPE#PROJECT'},
      'unknown_listing_index'),  # the projects' list names a project's META only
-    ({'pk': 'PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_3', 'name': 'Landing page'}, 'object_not_moved'),
-    ({'pk': 'PROJECT#proj_1', 'sk': 'PRODUCT_DOC#doc_4', 'status': 'done'}, 'object_not_moved'),
-    ({'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#per_3', 'avatar_url': 's3://raw/avatars/per_3.png'}, 'object_not_moved'),
-    ({'pk': 'PROJECT#proj_1', 'sk': 'SOURCE#src_1', 's3_raw_key': 'projects/proj_1/x'}, 'object_not_moved'),
+    # The three references the copy follows (P2, migration_objects.py) refuse only when it cannot follow them.
+    ({'pk': 'PROJECT#proj_1', 'sk': 'DOC#doc_3', 'document_type': 'prototype', 'document_id': 'drafts/job_1'},
+     'object_elsewhere'),  # an id not shaped like one would name another object
+    ({'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#per_3', 'avatar_url': 's3://another-bucket/avatars/per_3.png'},
+     'object_elsewhere'),
+    ({'pk': 'PROJECT#proj_1', 'sk': 'SOURCE#src_1', 's3_raw_key': 'projects/proj_1/x'}, 'object_elsewhere'),
     ({'pk': 'PROJECT#proj_1', 'sk': 'RESEARCH#r_1', 'report_uri': 's3://raw/research/r_1.md'}, 'object_not_moved'),
-    ({'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#per_4', 'avatar_url': 'https://cdn.example.com/a.png'},
-     'object_not_moved'),  # an avatar is refused whatever its form
-    ({'pk': 'PROJECT#proj_1', 'sk': 'SOURCE#src_2', 's3_extracted_key': 'projects/proj_1/y.txt'}, 'object_not_moved'),
+    ({'pk': 'PROJECT#proj_1', 'sk': 'PERSONA#per_4', 'avatar_url': {'s3': 'avatars/per_4/x.jpeg'}},
+     'object_elsewhere'),  # an avatar that is not a URI the copy can read is refused
+    ({'pk': 'PROJECT#proj_1', 'sk': 'SOURCE#src_2', 's3_extracted_key': 'projects/proj_2/product_docs/y.txt'},
+     'object_elsewhere'),  # another project's folder
     ({'pk': 'PROJECT#proj_1', 'sk': 'DOC#doc_5', 'versions': [{'snapshot': {'html_key': 's3://raw/p/x.html'}}]},
      'object_not_moved'),  # at any depth
-    ({'pk': 'PROJECT#proj_1', 'sk': 'DOC#doc_6', 'document_type': 'prototype'}, 'object_not_moved'),
+    ({'pk': 'PROJECT#proj_1', 'sk': 'DOC#doc_6', 'prototype_url': 's3://raw/prototypes/proj_1/doc_6.html'},
+     'object_not_moved'),  # a prototype's attribute on a row that is not one is not the copy's to drop
     ({'pk': 'DOCUMENT_VERSIONS#PROJECT#proj_1', 'sk': 'META', 'gsi1pk': 'TYPE#PROJECT'}, 'unknown_listing_index'),
     ({'pk': 'PROJECT#proj_vf_' + 'e' * 24, 'sk': 'META', 'name': 'Fixture'}, 'verification_fixture_project'),
     ({'pk': 'COMMENT_SERIES_IDS', 'sk': f'proj_vf_{"e" * 24}#ser_{"f" * 24}', 'series_id': f'ser_{"f" * 24}',
@@ -200,10 +210,10 @@ def test_a_projects_registry_row_and_series_list_are_put_before_any_row_they_nam
 ], ids=['a-project', 'its-versions', 'a-series', 'a-series-of-an-unregistered-project', 'another-projects-index',
         'an-unknown-index', 'a-malformed-project-id', 'a-malformed-series-id', 'a-registry-row-without-its-time',
         'a-series-row-without-its-time', 'a-series-row-naming-another-series', 'a-series-row-naming-another-project',
-        'the-projects-list-on-a-persona', 'the-projects-list-on-a-version', 'a-prototype', 'a-product-document',
-        'an-avatar', 'a-stored-object-key', 'an-s3-uri', 'an-avatar-not-in-s3', 'an-extracted-key', 'a-nested-key',
-        'a-prototype-by-its-type', 'the-projects-list-on-a-versions-meta', 'a-verification-fixture',
-        'a-fixtures-series'])
+        'the-projects-list-on-a-persona', 'the-projects-list-on-a-version', 'a-prototype-id-not-shaped-like-one',
+        'an-avatar-in-another-bucket', 'a-key-outside-its-documents-folder', 'an-s3-uri', 'an-avatar-not-a-uri',
+        'another-projects-key', 'a-nested-key', 'a-prototype-attribute-on-another-row',
+        'the-projects-list-on-a-versions-meta', 'a-verification-fixture', 'a-fixtures-series'])
 @pytest.mark.parametrize('apply', [True, False])
 def test_a_row_default_s_delete_could_not_reach_refuses_the_step(script, deployment, apply, row, reason):
     deployment.projects.put_item(Item=row)
@@ -245,7 +255,7 @@ def test_a_rerun_after_a_stop_finds_its_registry_rows_and_claims_and_writes_none
     again = _run(script, deployment.store)
     assert (first['outcome'], again['outcome']) == ('copied', 'copied')
     assert again['families']['projects'] == {'read': 6, 'copied': 0, 'already': 6, 'changed': 0,
-                                             'listed': 0, 'listed_already': 2}
+                                             'listed': 0, 'listed_already': 2, **NO_OBJECTS}
     assert _claimed_by(deployment) == deployment.ws
 
 
@@ -273,6 +283,21 @@ def test_a_projects_links_move_with_its_registry_even_before_the_projects_step(s
     assert (link['added_by'], link['migrated_from']) == ('sub-ada', {'pk': 'PROJECT#proj_1', 'sk': 'LIST#lst_1'})
     assert (f'WS#{ws}#PROJECT_IDS', 'proj_1') in rows_by_key(deployment.projects)
     assert _claimed_by(deployment) == ws
+
+
+@pytest.mark.parametrize('named', [
+    {'avatar_url': 's3://raw/avatars/per_1/x.jpeg'},
+    {'s3_raw_key': 'projects/proj_1/product_docs/raw/doc_1.md'},
+    {'document_type': 'prototype', 'prototype_url': 'https://cdn.example.com/p.html'},
+], ids=['an-avatar', 'a-document-key', 'a-prototypes-object-attribute'])
+def test_a_link_naming_an_object_refuses_as_no_copy_of_its_is_made(script, deployment, named):
+    """``project_links`` copies no objects (migrate_copy.py ``ROW_OBJECT_STEPS``): a row of it naming one is refused, never
+    copied naming a copy nobody made."""
+    deployment.participants.put_item(Item={**LINK, **named})
+    before = (rows_by_key(deployment.projects), rows_by_key(deployment.participants))
+    report = _run(script, deployment.store, 'project_links')
+    assert (report['status'], report['reason']) == ('refused', 'object_not_moved')
+    assert (rows_by_key(deployment.projects), rows_by_key(deployment.participants)) == before
 
 
 def test_a_link_of_an_unregistered_project_refuses(script, deployment):

@@ -2141,9 +2141,9 @@ def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script):
                                          ('voc-aggregates', 'SETTINGS#brand', 'config')))
     shown = script.families_block(counts)
     assert (shown['agents'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
-    prefixes = script.prefixes_block({'avatars/': script.quiet.PrefixCount('moves', current=1),
+    prefixes = script.prefixes_block({'memory-imports/': script.quiet.PrefixCount('moves', current=1),
                                       'raw/': script.quiet.PrefixCount('moves', current=1)})
-    assert (prefixes['avatars/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
+    assert (prefixes['memory-imports/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
 
 
 @pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [

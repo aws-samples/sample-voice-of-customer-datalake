@@ -45,10 +45,16 @@ import base64
 import contextlib
 import hashlib
 import json
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
+
+from shared.ws_repo import has_plain_segments
 
 #: The prefixes the step copies, in the walk's order, each the name of its "family" in the checkpoint and the report.
 COPY_PREFIXES: Final[Mapping[str, str]] = {'raw': 'raw/', 'silver': 'silver/'}
@@ -200,6 +206,10 @@ class Copied:
 
 COPIED: Final = 'copied'
 ALREADY: Final = 'already'
+#: A copy already there that differs, taken as the migration's own earlier copy of a source changed since: only for a
+#: caller that asks (``changed_ok``: a project's row objects, P2, whose prototype pages are republished at their keys),
+#: left as it is for M3's delta, never overwritten.
+CHANGED: Final = 'changed'
 
 
 def _error_code(error: Exception) -> str | None:
@@ -217,15 +227,18 @@ def _no_renewal() -> None:
 
 
 def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
-                renew: Callable[[], None] = _no_renewal) -> Copied:
+                renew: Callable[[], None] = _no_renewal, *, target: str | None = None,
+                changed_ok: bool = False) -> Copied:
     """Copy one listed object into default (the module docstring): the GET of the version listed; a HEAD of its key
     in default, where a copy already there is compared (never uploaded again); else a conditional PUT carrying the
     bytes' SHA-256 (S3 refuses bytes that do not match it), or past ``SINGLE_PUT_MAX`` a conditional multipart upload,
     each part with its SHA-256, ``renew`` called before each write (it raises when the caller's hold is lost, and the
     upload is aborted); a 412 (a copy put between the HEAD and the put) compared too; then the new copy's headers and
-    tags read back and compared."""
+    tags read back and compared. ``target``: the copy's own key instead of ``copy_key``'s (a project's row object,
+    P2: ``row_target`` holds it under default's prefix). ``changed_ok``: a copy there that differs is ``changed``
+    (``CHANGED``), never ObjectDiffers."""
     try:
-        target = copy_key(ws, listed.key)
+        target = copy_key(ws, listed.key) if target is None else row_target(ws, target)
     except ValueError as error:
         raise ObjectRefused(family) from error
     try:
@@ -239,11 +252,12 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
     body, size = source['Body'], int(source.get('ContentLength', listed.size))
     try:
         if object_exists(s3, bucket, target):
-            return _compared(s3, bucket, target, family, _read_digest(body).hexdigest(), header_sha)
+            return _compared(s3, bucket, target, family, _read_digest(body).hexdigest(), header_sha,
+                             changed_ok=changed_ok)
         digest = _Hashed()
         try:
             if size <= SINGLE_PUT_MAX:
-                data = body.read()
+                data = _whole(body.read(), size, family)
                 digest.update(data)
                 renew()  # the hold still the caller's, right before the write
                 s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
@@ -256,7 +270,7 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
             # then is the copy there compared (any other 412, or one before the whole body, is raised as it is).
             if not _is_precondition_failed(error) or digest.length != size:
                 raise
-            return _compared(s3, bucket, target, family, digest.hexdigest(), header_sha)
+            return _compared(s3, bucket, target, family, digest.hexdigest(), header_sha, changed_ok=changed_ok)
     finally:
         body.close()
     _read_back(s3, bucket, target, family, header_sha, size)
@@ -280,6 +294,14 @@ class _Hashed:
 def _b64_sha256(data: bytes) -> str:
     """The SHA-256 of ``data`` as S3's ``ChecksumSHA256`` header takes it (base64)."""
     return base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+
+def _whole(data: bytes, size: int, family: str) -> bytes:
+    """``data``, a single put's whole read of its object of ``size`` bytes; ObjectChanged for a read that ended early
+    (never a part put: the version listed, a rerun reads it again)."""
+    if len(data) != size:
+        raise ObjectChanged(family)
+    return data
 
 
 def object_exists(s3: Any, bucket: str, key: str) -> bool:
@@ -373,17 +395,40 @@ def _multipart(s3: Any, bucket: str, key: str, chunks: Iterator[bytes], digest: 
         raise
 
 
-def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, header_sha: str) -> Copied:
+def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, header_sha: str, *,
+              changed_ok: bool = False) -> Copied:
     """The copy already at ``target`` read whole and compared with the source (its bytes' and headers' digests):
-    ``already`` when equal, else ObjectDiffers."""
+    ``already`` when equal, else ObjectDiffers; or, with ``changed_ok``, ``changed`` with the digests of the copy
+    default holds (as a row's ``changed`` is digested: M3's verify reads default back, its delta the source)."""
     there = s3.get_object(Bucket=bucket, Key=target)
     try:
         there_sha = _read_digest(there['Body']).hexdigest()
     finally:
         there['Body'].close()
-    if there_sha != source_sha or headers_digest(_headers(there), _tags(s3, bucket, target)) != header_sha:
-        raise ObjectDiffers(family)
+    there_headers = headers_digest(_headers(there), _tags(s3, bucket, target))
+    if there_sha != source_sha or there_headers != header_sha:
+        if not changed_ok:
+            raise ObjectDiffers(family)
+        return Copied(CHANGED, there_sha, there_headers)
     return Copied(ALREADY, there_sha, header_sha)
+
+
+#: The prefixes a row object's copy may sit under, below default's own (P2's avatars, product documents and
+#: prototype pages): never ``raw/`` or ``silver/`` (the prefix walk's, ``raw/s3_import/`` among them, where no delete
+#: reaches) nor any other.
+ROW_PREFIXES: Final = ('avatars/', 'projects/', 'prototypes/')
+
+
+def row_target(ws: str, key: str) -> str:
+    """A row object's copy key as its caller gives it (P2: default's prefix and the deployment's key), held under
+    default's prefix and one of ``ROW_PREFIXES``, every segment a name (shared/ws_repo.py ``has_plain_segments``: none
+    empty, ``.`` or ``..``); ValueError otherwise, so no caller writes another workspace's keys, outside default's
+    row prefixes, or at a key that names another place than it reads."""
+    prefix = f'ws/{ws}/'
+    rest = key[len(prefix):] if key.startswith(prefix) else ''
+    if not rest.startswith(ROW_PREFIXES) or not has_plain_segments(rest):
+        raise ValueError("a row object's copy is under default's own row prefixes, its segments plain")
+    return key
 
 
 def object_record(key: str, copied: Copied) -> str:

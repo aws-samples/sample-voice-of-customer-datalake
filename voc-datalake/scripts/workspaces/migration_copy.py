@@ -97,11 +97,17 @@ def table_keys(table: str) -> tuple[str, ...]:
     return migration_families.KEY_ATTRIBUTES.get(table, DEFAULT_TABLE_KEYS)
 #: The checkpoint row's sort key in default's control partition: ``MIGRATION#{table}#{step}``.
 CHECKPOINT_PREFIX: Final = 'MIGRATION#'
-#: The items one Scan page reads at most (``Limit``), so one page's digests of a family fit one record: 5,000 x 32
+#: The items one Scan page reads at most (``Limit``), so one page's row digests of a family fit one record: 5,000 x 32
 #: bytes is 160 KB, far under DynamoDB's 400 KB item. One record per page and family, never split in parts, so a
-#: page redone overwrites its records exactly and leaves none behind.
+#: page redone overwrites its records exactly and leaves none behind (its object parts aside: a page redone with
+#: fewer leaves its earlier last part, which its record's part count leaves unread). A family's object digests, which
+#: one page's rows may name more of than there are rows, go in part records of their own (``OBJECT_PART``,
+#: ``digest_records``).
 SCAN_LIMIT: Final = 5000
 DIGEST_BYTES: Final = 32
+#: The object (or missing object) digests one part record holds at most: as many as a page's rows, 160 KB, since one
+#: page's rows may name more objects than there are rows (``digest_records``).
+OBJECT_PART: Final = SCAN_LIMIT
 
 
 class FamilyDiffers(Exception):
@@ -200,10 +206,29 @@ class Counts:
     listed: int = 0
     listed_already: int = 0
     digests: list[str] = field(default_factory=list)
+    #: A family whose rows name objects the step copies (migration_objects.py): each object copied, already there
+    #: (equal), changed since an earlier copy (left for M3's delta), or missing in the deployment, and this page's
+    #: object digests; counted, and shown, only for such a step.
+    objects: bool = False
+    objects_copied: int = 0
+    objects_already: int = 0
+    objects_changed: int = 0
+    objects_missing: int = 0
+    #: Gone from the deployment since an earlier run copied it: its copy left at its key for M3's delta.
+    objects_removed: int = 0
+    object_digests: list[str] = field(default_factory=list)
+    #: This page's missing objects, each a keyed digest of its copy's key (migration_objects.py ``missing_digest``).
+    missing_digests: list[str] = field(default_factory=list)
 
     def as_row(self) -> dict[str, int]:
         row = {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
-        return {**row, 'listed': self.listed, 'listed_already': self.listed_already} if self.lists else row
+        if self.lists:
+            row = {**row, 'listed': self.listed, 'listed_already': self.listed_already}
+        if self.objects:
+            row = {**row, 'objects_copied': self.objects_copied, 'objects_already': self.objects_already,
+                   'objects_changed': self.objects_changed, 'objects_missing': self.objects_missing,
+                   'objects_removed': self.objects_removed}
+        return row
 
 
 def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
@@ -394,8 +419,10 @@ class Resumed:
     done: bool
 
 
-def resumed(row: Mapping[str, Any] | None, names: Sequence[str]) -> Resumed:
-    """``row`` (or none) as the walk resumes it; every count an int (DynamoDB answers numbers as Decimal)."""
+def resumed(row: Mapping[str, Any] | None, names: Sequence[str], *,
+            objects: frozenset[str] = frozenset()) -> Resumed:
+    """``row`` (or none) as the walk resumes it; every count an int (DynamoDB answers numbers as Decimal).
+    ``objects``: the step's families whose rows name objects it copies (their object counts kept)."""
     found = (row or {}).get('families') or {}
 
     def counted(name: str, field_name: str) -> int:
@@ -404,7 +431,12 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str]) -> Resumed:
     families = {name: Counts(read=counted(name, 'read'), copied=counted(name, 'copied'),
                              already=counted(name, 'already'), changed=counted(name, 'changed'),
                              lists=name in LISTING_FAMILIES | REGISTERED_FAMILIES, listed=counted(name, 'listed'),
-                             listed_already=counted(name, 'listed_already'))
+                             listed_already=counted(name, 'listed_already'), objects=name in objects,
+                             objects_copied=counted(name, 'objects_copied'),
+                             objects_already=counted(name, 'objects_already'),
+                             objects_changed=counted(name, 'objects_changed'),
+                             objects_missing=counted(name, 'objects_missing'),
+                             objects_removed=counted(name, 'objects_removed'))
                 for name in names}
     cursor = (row or {}).get('cursor')
     return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),
@@ -415,11 +447,32 @@ def digest_records(ws: str, table: str, step: str, page: int, families: Mapping[
     """A page's digest records, one per family of the step, an empty one too (``count`` 0): a page redone after its
     rows of a family went overwrites that family's earlier record rather than leaving it.
     ``MIGRATION#{table}#{step}#digests#{page}#{family}``, the digests packed as bytes (``DIGEST_BYTES`` each, in order)
-    and counted. ValueError for a digest of another length: packed, it would shift every digest after it."""
+    and counted. A family whose rows name objects (``Counts.objects``) counts its page's object digests and missing
+    objects' there too (``object_count``, ``missing_count``) and keeps them in part records of their own
+    (``…#{family}#objects#{part}``, ``…#missing#{part}``, ``OBJECT_PART`` digests each at most, so each stays under
+    DynamoDB's 400 KB item however many objects a page's rows name), their number in ``object_parts`` and
+    ``missing_parts``: a reader reads those parts only (a page redone with fewer leaves its earlier last part behind,
+    never read). ValueError for a digest of another length: packed, it would shift every digest after it."""
     base = checkpoint_key(ws, table, step)
-    return [{'pk': base['pk'], 'sk': f"{base['sk']}#digests#{page:06}#{name}", 'family': name,
-             'count': len(counts.digests), 'digests': b''.join(_digest_bytes(digest) for digest in counts.digests)}
-            for name, counts in families.items()]
+    records: list[dict[str, Any]] = []
+    for name, counts in families.items():
+        sk = f"{base['sk']}#digests#{page:06}#{name}"
+        record: dict[str, Any] = {'pk': base['pk'], 'sk': sk, 'family': name, 'count': len(counts.digests),
+                                  'digests': _packed(counts.digests)}
+        parts: list[dict[str, Any]] = []
+        if counts.objects:
+            for kind, label, digests in (('objects', 'object', counts.object_digests),
+                                         ('missing', 'missing', counts.missing_digests)):
+                chunks = [digests[start:start + OBJECT_PART] for start in range(0, len(digests), OBJECT_PART)]
+                record[f'{label}_count'], record[f'{label}_parts'] = len(digests), len(chunks)
+                parts += [{'pk': base['pk'], 'sk': f'{sk}#{kind}#{index:03}', 'family': name, 'kind': kind,
+                           'count': len(chunk), 'digests': _packed(chunk)} for index, chunk in enumerate(chunks)]
+        records += [record, *parts]
+    return records
+
+
+def _packed(digests: Sequence[str]) -> bytes:
+    return b''.join(_digest_bytes(digest) for digest in digests)
 
 
 def _digest_bytes(digest: str) -> bytes:

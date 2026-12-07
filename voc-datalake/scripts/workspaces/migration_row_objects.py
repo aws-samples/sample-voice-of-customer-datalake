@@ -1,0 +1,284 @@
+"""3h-M2, the voc-projects wave, P2 (docs/multi-workspace.md, "What moves" and its S3 table): the objects a project's
+rows name, copied under default's ``ws/{d}/`` prefix before the rows that name them, and those rows rewritten to name
+the copies. The step is scripts/workspaces/migrate_copy.py's ``projects``; this module holds the rules, and each object
+is copied by M2g2's engine (migration_objects.py ``copy_object``, given the move's own target), the S3 client
+injected.
+
+- **Which objects** (``moves_of``), all in the raw data bucket:
+  - a persona's ``avatar_url``, an ``s3://{raw}/avatars/…`` URI (shared/avatar.py);
+  - a product document's ``s3_raw_key`` and ``s3_extracted_key``, bare keys under its own project's
+    ``projects/{id}/product_docs/`` (shared/product_sources.py);
+  - an S3-backed prototype's page, ``prototypes/{project}/{document_id}.html`` (shared/prototypes.py
+    ``prototype_s3_key``: built from the row's ids, none stored), for a ``document_type`` ``prototype`` row of a
+    project's own partition (``has_page``: the oldest keep their HTML inline in ``content`` and have none; a series'
+    bookkeeping rows in its versions partition carry the same type and are none). A draft's page is not one: only
+    voc-jobs' job rows name drafts, and those expire, never copied.
+  A reference the copy cannot follow refuses (``object_elsewhere``): another bucket, another project's folder, a key
+  that is not plain (the readers' rule, ``_plain``), a prototype's id not shaped like one.
+- **The rows rewritten** (``rewritten``): the same keys under ``ws/{d}/`` (a legacy flat avatar into its persona's
+  folder, ``avatar_target``, where a workspace's deletes list it), and every prototype row (an inline one too) without
+  ``prototype_etag``, ``prototype_version_id`` and ``prototype_url`` (the deployment's object's ETag, version and an
+  old unsigned URL: the API signs its own on each read, shared/prototype_versions.py, and the copy has its own;
+  ``dropped_attributes``). The generator reads only whether a URL is there, to take a revision's base from its page:
+  a page-backed row whose only sign of that was the URL gets ``prototype_format: 'html'`` instead.
+  Deterministic, so a rerun's copy compares equal. Only each object's current version is copied, the design's rule:
+  its noncurrent versions stay with the deployment's keys, for the cleanup's report.
+- **The copy** (``copy_row_object``): the object at the move's source as it is now (a HEAD: its size and ETag), then
+  M2g2's engine (the GET of that version, a PUT or a multipart upload with ``If-None-Match: *`` and each part's
+  SHA-256, its headers, user metadata, tags and encryption kept, the copy's size, headers and tags read back) to the
+  move's own target (``target``). A copy already there is compared: equal is ``already``; otherwise it is the
+  migration's own copy of a source changed since (nothing else writes under a ``migrating`` default's prefix; a
+  prototype's page is republished at its key), counted ``changed`` and left for M3's delta, never overwritten
+  (``changed_ok``). A source gone from the deployment is counted ``missing`` (or ``removed``, an earlier copy at its
+  key), by a keyed digest of its copy's key. Each copy's digest is keyed with the migration's data key over the
+  engine's record of it (``object_record``: its key and its bytes' and headers' digests), as the ``objects`` step's.
+- **The extractor:** a copied product-document upload under ``ws/`` fires it, and it writes nothing while default is
+  ``migrating`` (product_doc_extractor ``_require_admitted``); M1 refuses while any document is pending or extracting.
+- **The erasure** (TENETS.md D5): the deployment's erasure by email walks every workspace the platform lists, default
+  too while it is ``migrating`` (jobs/retention/workspaces.py), through its registry and its own keys: a product
+  document's text at its copy (shared/project_keys.py ``product_docs_prefix`` in default's scope) is reached as the
+  deployment's is. No erasure reads an avatar or a prototype's page, in either scope. The gap, named in TENETS.md D5's
+  row: a copy no row of default's names yet (a page stopped between its objects and its rows) is not listed by that
+  walk until the rerun writes its row.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Final
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migration_copy.py puts it
+
+import migration_copy as copier
+import migration_objects as engine  # this folder too: M2g2's object copy
+
+from shared.product_sources import product_doc_extracted_key, product_doc_raw_key, product_doc_source_key
+from shared.project_keys import PRODUCT_DOC_SK_PREFIX, PROJECT_PREFIX
+from shared.project_keys import PROTOTYPE_SK_PREFIX as PROTOTYPE_ROW_PREFIX
+from shared.prototypes import prototype_s3_key
+from shared.row_ids import LONG_OPAQUE_ID_RE
+from shared.ws_repo import has_plain_segments
+
+FAMILY: Final = 'projects'
+PROTOTYPE_SK_PREFIX: Final = PROTOTYPE_ROW_PREFIX
+PROTOTYPE_TYPE: Final = 'prototype'
+AVATAR_ATTRIBUTE: Final = 'avatar_url'
+#: A persona's row in its project's partition (``PERSONA#{id}``).
+PERSONA_SK_PREFIX: Final = 'PERSONA#'
+AVATAR_PREFIX: Final = 'avatars/'
+#: A product document's two keys (bare), each under its own project's ``projects/{id}/product_docs/``.
+DOCUMENT_KEY_ATTRIBUTES: Final = ('s3_raw_key', 's3_extracted_key')
+#: A prototype row's attributes about the deployment's object, never the copy's (the API signs its own URL on each
+#: read; only the generator reads whether a URL is there, which ``rewritten`` keeps as the format).
+PROTOTYPE_URL: Final = 'prototype_url'
+PROTOTYPE_OBJECT_ATTRIBUTES: Final = ('prototype_etag', 'prototype_version_id', PROTOTYPE_URL)
+PROTOTYPE_FORMAT: Final = 'prototype_format'
+HTML_FORMAT: Final = 'html'
+S3_URI_PREFIX: Final = 's3://'
+OBJECT_ELSEWHERE: Final = 'object_elsewhere'
+#: The characters no plain key holds (shared/avatar.py ``_NOT_IN_A_KEY``).
+NOT_IN_A_KEY: Final = frozenset('%\\?')
+COPIED: Final = engine.COPIED
+ALREADY: Final = engine.ALREADY
+#: The migration's own earlier copy of a source changed since (a page redone after a stop): left for M3's delta.
+CHANGED: Final = engine.CHANGED
+MISSING: Final = 'missing'
+#: A source gone from the deployment whose earlier copy the migration made is still at its key: left for M3's delta.
+REMOVED: Final = 'removed'
+
+
+class Refused(copier.ItemRefused):
+    """An object the projects step will not copy: the engine's ItemRefused for the family, with its ``reason``."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(FAMILY, reason)
+
+
+@dataclass(frozen=True)
+class Move:
+    """One object: its key in the deployment and its copy's under default's prefix."""
+
+    source: str
+    target: str
+
+
+def _ws_key(ws: str, key: str) -> str:
+    return f'ws/{ws}/{key}'
+
+
+def _project_of_pk(pk: object) -> str | None:
+    """The project a source partition is (``PROJECT#{id}``), else None (its versions, threads, registries)."""
+    text = str(pk)
+    rest = text[len(PROJECT_PREFIX):] if text.startswith(PROJECT_PREFIX) else ''
+    return rest if rest and '#' not in rest else None
+
+
+def _plain(key: str) -> bool:
+    """Whether ``key`` names only what it reads, the rule of the readers it will meet (shared/avatar.py
+    ``is_plain_key``: shared/ws_repo.py ``has_plain_segments`` and none of ``%``, ``\\``, ``?``)."""
+    return has_plain_segments(key) and not NOT_IN_A_KEY.intersection(key)
+
+
+def is_prototype(item: Mapping[str, Any], pk: object | None = None) -> bool:
+    """Whether a row is a prototype document of a project's, as the app reads one (api/projects.py ``_is_prototype``,
+    shared/document_versions.py ``managed_document_type``): ``document_type`` ``prototype``, or a legacy row's
+    ``PROTOTYPE#`` sort key (legacy rows carry no type), in its ``PROJECT#{id}`` partition. A prototype series'
+    bookkeeping rows in its versions partition (its counter, allocations, legacy assignments) carry the same type and
+    are none. ``pk``: the source partition when ``item`` is a copy (its own ``pk`` is default's)."""
+    partition = item.get('pk') if pk is None else pk
+    typed = item.get('document_type') == PROTOTYPE_TYPE or str(item.get('sk', '')).startswith(PROTOTYPE_SK_PREFIX)
+    return typed and _project_of_pk(partition) is not None
+
+
+def dropped_attributes(item: Mapping[str, Any], pk: object | None = None) -> tuple[str, ...]:
+    """The attributes the copy drops from a row (every prototype row's ``PROTOTYPE_OBJECT_ATTRIBUTES``, inline ones'
+    too: they name the deployment's object; ``rewritten`` keeps the generator's one read of the URL as the format),
+    the one list ``rewritten`` drops and migration_projects.py ``check_objects`` lets pass."""
+    return PROTOTYPE_OBJECT_ATTRIBUTES if is_prototype(item, pk) else ()
+
+
+def has_page(item: Mapping[str, Any], pk: object | None = None) -> bool:
+    """Whether a prototype row has a page object: an S3-backed one, with its ``document_id``; the oldest kept their
+    HTML inline in ``content`` and have none (api/projects.py ``_with_signed_prototype_url``: ``content`` is the
+    discriminator)."""
+    return is_prototype(item, pk) and bool(item.get('document_id')) and not item.get('content')
+
+
+def avatar_target(key: str) -> str:
+    """Where an avatar's copy goes under ``avatars/`` (default's prefix added by the caller): its own path, but a
+    legacy flat ``avatars/{persona}.{ext}`` goes into the persona's folder (``avatars/{persona}/{persona}.{ext}``),
+    where a workspace's persona and project deletes list a persona's avatars (shared/avatar.py ``avatar_object_keys``
+    reads no flat key in a workspace)."""
+    rest = key[len(AVATAR_PREFIX):]
+    if '/' in rest:
+        return key
+    persona = rest.rsplit('.', 1)[0]
+    return f'{AVATAR_PREFIX}{persona}/{rest}'
+
+
+def _own_avatar_target(item: Mapping[str, Any], key: str) -> str:
+    """``avatar_target`` of a persona row's avatar, Refused (``object_elsewhere``) unless the row is a persona
+    (``PERSONA#{id}``) and the copy lands in that persona's own folder (``avatars/{id}/``): a legacy flat key of
+    another persona's, or a key in another persona's folder, would be a copy that persona's delete removes, or two
+    personas' copies at one key. Every writer puts a persona's avatar in its own folder (shared/avatar.py
+    ``avatar_object_key``, shared/persona_copy.py)."""
+    sk = str(item.get('sk', ''))
+    persona = sk.removeprefix(PERSONA_SK_PREFIX)
+    target = avatar_target(key)
+    if persona == sk or not LONG_OPAQUE_ID_RE.fullmatch(persona) or not target.startswith(
+            f'{AVATAR_PREFIX}{persona}/'):
+        raise Refused(OBJECT_ELSEWHERE)
+    return target  # plain: the key was (``_avatar_key``), and a flat one's folder is the persona's id
+
+
+def _own_document_key(item: Mapping[str, Any], project: str, name: str, key: str) -> bool:
+    """Whether a product document's stored key is exactly one of the keys its readers build from its ids
+    (shared/product_sources.py): ``s3_raw_key`` its raw or source key with an extension of its own, ``s3_extracted_key``
+    its extracted key, on its own ``PRODUCT_DOC#{doc}`` row. Any other names an object the readers never ask for."""
+    sk = str(item.get('sk', ''))
+    document = sk.removeprefix(PRODUCT_DOC_SK_PREFIX)
+    if sk == document or not LONG_OPAQUE_ID_RE.fullmatch(document) or not _plain(key):
+        return False
+    if name == 's3_extracted_key':
+        return key == product_doc_extracted_key(project, document, workspace=None)  # deployment: the source's key
+    stem, _, ext = key.rpartition('.')
+    if not ext or not ext.isalnum() or not stem:
+        return False
+    return key in (product_doc_raw_key(project, document, ext, workspace=None),  # deployment: the source's keys
+                   product_doc_source_key(project, document, ext, workspace=None))  # deployment: the source's keys
+
+
+def _avatar_key(uri: object, bucket: str) -> str | None:
+    """The key of an avatar URI in the raw bucket; None for no avatar, or for one that names no object of the
+    bucket's (a URL someone typed: the readers answer any non-``s3://`` value as none, so it is copied as it is);
+    Refused (``object_elsewhere``) for any other value (another bucket, another prefix, a key that is not plain)."""
+    if uri is None or uri == '' or (isinstance(uri, str) and not uri.startswith(S3_URI_PREFIX)):
+        return None
+    prefix = f'{S3_URI_PREFIX}{bucket}/{AVATAR_PREFIX}'
+    if not isinstance(uri, str) or not uri.startswith(prefix) or len(uri) == len(prefix):
+        raise Refused(OBJECT_ELSEWHERE)
+    key = uri[len(f'{S3_URI_PREFIX}{bucket}/'):]
+    if not _plain(key):
+        raise Refused(OBJECT_ELSEWHERE)
+    return key
+
+
+def moves_of(item: Mapping[str, Any], ws: str, bucket: str) -> list[Move]:
+    """The objects a source row of the family names, each with its copy's key (none for most rows). Refused
+    (``object_elsewhere``) for a reference the copy cannot follow: another bucket, another project's folder, a key
+    that is not plain, a prototype's id not shaped like one."""
+    project = _project_of_pk(item.get('pk'))
+    moves: list[Move] = []
+    avatar = item.get(AVATAR_ATTRIBUTE)
+    if avatar not in (None, ''):
+        if project is None:
+            raise Refused(OBJECT_ELSEWHERE)
+        key = _avatar_key(avatar, bucket)
+        if key is not None:
+            moves.append(Move(key, _ws_key(ws, _own_avatar_target(item, key))))
+    for name in DOCUMENT_KEY_ATTRIBUTES:
+        key = item.get(name)
+        if key in (None, ''):
+            continue
+        if project is None or not isinstance(key, str) or not _own_document_key(item, project, name, key):
+            raise Refused(OBJECT_ELSEWHERE)
+        moves.append(Move(key, _ws_key(ws, key)))
+    if project is not None and has_page(item):
+        document = item['document_id']
+        if not isinstance(document, str) or not LONG_OPAQUE_ID_RE.fullmatch(document):
+            raise Refused(OBJECT_ELSEWHERE)
+        key = prototype_s3_key(project, document, workspace=None)  # deployment: the source's page
+        moves.append(Move(key, _ws_key(ws, key)))
+    return moves
+
+
+def rewritten(item: dict[str, Any]) -> dict[str, Any]:
+    """A copied row (the keys' rewrite done) naming default's copies of its objects: an avatar URI and a product
+    document's keys under ``ws/{d}/``, a prototype row without the deployment object's attributes. Every other row as
+    it is."""
+    ws = str(item['pk']).split('#', 2)[1]
+    source_pk = item[copier.MIGRATED_FROM]['pk']
+    changed = dict(item)
+    avatar = item.get(AVATAR_ATTRIBUTE)
+    if isinstance(avatar, str) and avatar.startswith(S3_URI_PREFIX):
+        bucket, _, key = avatar[len(S3_URI_PREFIX):].partition('/')
+        changed[AVATAR_ATTRIBUTE] = f'{S3_URI_PREFIX}{bucket}/{_ws_key(ws, avatar_target(key))}'
+    for name in DOCUMENT_KEY_ATTRIBUTES:
+        key = item.get(name)
+        if isinstance(key, str) and key:
+            changed[name] = _ws_key(ws, key)
+    for name in dropped_attributes(item, source_pk):
+        changed.pop(name, None)
+    if has_page(item, source_pk) and item.get(PROTOTYPE_URL) and item.get(PROTOTYPE_FORMAT) != HTML_FORMAT:
+        # The generator reads a revision's base from its page on the format or the URL (document_generator/handler.py
+        # ``_prior_prototype_html``), else from ``content``: the URL dropped, the format keeps that decision (the
+        # page is HTML, always ``….html``; a JSON spec was only ever inline).
+        changed[PROTOTYPE_FORMAT] = HTML_FORMAT
+    return changed
+
+
+def missing_digest(data_key: bytes, move: Move, kind: str = MISSING) -> str:
+    """A missing object's keyed digest: HMAC-SHA-256 under the migration's data key of the key it was copied to, so
+    M3's verify can tell an object the deployment no longer held from a copy lost since, without the key stored; a
+    ``removed`` one's of its own kind (``{"removed": key}``), so the verify tells it, an earlier copy left at its key,
+    from one never copied."""
+    return copier.keyed_digest(data_key, json.dumps({kind: move.target}, separators=(',', ':')))
+
+
+def copy_row_object(s3: Any, bucket: str, ws: str, move: Move, data_key: bytes,
+                    renew: Callable[[], None]) -> tuple[str, str]:
+    """Copy one row's object (the module docstring): ``copied``, ``already``, ``changed`` (the migration's own earlier
+    copy of a source changed since, left for M3's delta), or the source gone (``missing``; ``removed`` when an earlier
+    copy is at its key), with its keyed digest (a missing one's: ``missing_digest``). The engine's own stops pass
+    through: ObjectChanged (the source replaced between its HEAD and its GET: rerun), ObjectRefused (a target outside
+    default's prefix), ObjectDiffers (a new copy read back unlike its source)."""
+    listed = engine.listed_object(s3, bucket, move.source)
+    if listed is None:
+        there = engine.object_exists(s3, bucket, move.target)
+        outcome = REMOVED if there else MISSING
+        return outcome, missing_digest(data_key, move, outcome)
+    copied = engine.copy_object(s3, bucket, ws, FAMILY, listed, renew, target=move.target, changed_ok=True)
+    return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.target, copied))

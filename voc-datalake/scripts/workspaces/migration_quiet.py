@@ -455,9 +455,14 @@ RAW_PREFIXES: Final[Mapping[str, str]] = {
     'ws/': WORKSPACES,
 }
 #: The prefixes an M2 step copies (migrate_copy.py's ``objects`` step, migration_objects.py ``COPY_PREFIXES``: the raw
-#: bucket's ``raw/`` and ``silver/``; a test on M2's side holds the two equal). Any other prefix placed ``moves``, the
-#: import bucket's included (named ``import:…``), refuses as a blocker's until its step lands with its name here.
-STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/'})
+#: bucket's ``raw/`` and ``silver/``), and the prefixes whose objects the projects' rows name, which the projects
+#: step copies before the rows (the projects' wave, P2, migration_objects.py ``ROW_PREFIXES``; an object no row names
+#: is deliberately not copied, listed for the cleanup; a finished draft nobody applied, named only by its expiring job
+#: row, is one, and this list no longer holds M1 on it: M1 counting those drafts is the design's Open item, before
+#: M3); a test on M2's side holds the lists equal. Any other prefix
+#: placed ``moves``, the import bucket's included (named ``import:…``), refuses as a blocker's until its step lands
+#: with its name here.
+STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/', 'prototypes/'})
 
 
 def awaiting_step(name: str, kind: str) -> bool:

@@ -102,7 +102,9 @@ def test_m1s_stepped_families_are_exactly_the_copy_steps_families(script):
 
 
 def test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes(script):
-    assert set(script.objects.COPY_PREFIXES.values()) == script.m1.quiet.STEPPED_PREFIXES
+    """M1's list holds the ``objects`` step's prefixes and the row-object steps' (P2: the objects a row names)."""
+    stepped = set(script.objects.COPY_PREFIXES.values()) | set(script.objects.ROW_PREFIXES)
+    assert stepped == script.m1.quiet.STEPPED_PREFIXES
 
 
 # ── The decision ─────────────────────────────────────────────────────────────
