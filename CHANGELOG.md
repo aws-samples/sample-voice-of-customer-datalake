@@ -18,6 +18,36 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.419.01] - 2026-12-07
+
+The python and rust agent images build again on Node 26.
+
+### Fixed
+
+- **The python and rust agent images build again on Node 26:**
+  `templates/orchestration/images/common/install-node.sh` installs `libatomic1`, which Node 26's linux-arm64 binary
+  loads and the slim bases lack. Before, both images failed at `node --version` with "libatomic.so.1: cannot open
+  shared object file", which blocked redeploying the engineering images since 7.407.00. Installed by name, apt marks
+  it manual, so the script's purge of curl and its autoremove keep it. The node image (node:26.13.1-bookworm-slim)
+  was not affected.
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_images.py`
+  `test_the_node_installer_keeps_the_shared_library_node_26_loads`: the install line names libatomic1, the purge of
+  curl, the autoremove and `node --version` come after it, and no other apt line touches it. It was red before the
+  fix (the line missing) and passes after (161 passed).
+
+### Upgrade notes
+
+- Rebuild and push the python and rust agent images, then deploy their digests.
+
+### Tenet check
+
+- **Trust:** the engineering images can be rebuilt and redeployed on Node 26 again, and the test pins the shared
+  library Node needs, so a later installer change cannot drop it unnoticed.
+- **What it is not:** no change to Node's version, to the node image, or to any Lambda.
+
 ## [7.419.00] - 2026-12-07
 
 3h-M1 counts a deleted project's leftover review links (the voc-projects wave's P3 follow-up, the Mac's 10:00): the

@@ -32375,6 +32375,107 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.419.00",
+      "aliases": [
+        "7.419.0"
+      ],
+      "title": "3h-M1 counts a deleted project's leftover review links (the voc-projects wave's P3 follow-up, the Mac's 10:00): the dry run says before M2 that the review links' copy would stop on a deleted project'…",
+      "source": {
+        "changelog": "7.419.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_links_of_a_deleted_project_are_counted_by_project_never_by_link",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_people_script.py::test_the_deleted_projects_links_reader_past_its_cap_refuses",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5b198575370f4fc4e924b2370d7fafa25418f79e69f10a3f909629d856dfb77",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_deleted_projects_leftover_links_refuse_by_project_and_say_to_sweep",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_leftover_link_passes_and_a_reading_not_made_refuses",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M1 is an operator dry run from a checkout against a deployment (no route, no page, no user flow); its no_deleted_project_links check and reader are covered by unit tests against moto DynamoDB and the dry run with stand-in readers, red on the code before them.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.419.01",
+      "aliases": [
+        "7.419.1"
+      ],
+      "title": "The python and rust agent images build again on Node 26.",
+      "source": {
+        "changelog": "7.419.01",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_images.py::test_the_node_installer_keeps_the_shared_library_node_26_loads",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "be82b3c1d314548bf42e0bc365ac256cfb963dd22c047fbe59785ee064eafcaf",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

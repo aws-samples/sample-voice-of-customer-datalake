@@ -440,6 +440,18 @@ def test_the_python_and_rust_images_install_one_checked_node_tarball():
     assert 'install-node.sh' not in _dockerfile('node')   # (its base image is Node's own)
 
 
+def test_the_node_installer_keeps_the_shared_library_node_26_loads():
+    """Node 26's linux-arm64 binary loads libatomic.so.1, which the python and rust images' slim bases do not ship
+    (Node 24's did not need it; the python image's build failed at `node --version`, exit 127). install-node.sh
+    installs libatomic1 by name with curl: apt marks it manual, so the purge of curl and the autoremove after it keep
+    it, and the check `node --version` runs last."""
+    lines = [line.strip() for line in (IMAGES / 'common' / 'install-node.sh').read_text().splitlines()]
+    install = lines.index('apt-get install -y --no-install-recommends curl libatomic1')
+    purge = lines.index('apt-get purge -y curl')
+    assert install < purge < lines.index('apt-get autoremove -y') < lines.index('node --version')
+    assert not [line for line in lines if line.startswith('apt-get') and 'libatomic1' in line and line != lines[install]]
+
+
 def test_the_java_image_checks_maven_and_gradle_against_their_published_checksums():
     tools = re.search(r'install-build-tools\.sh (\S+) \\\n\s+(\S+) \\\n\s+(\S+) (\S+) ', _dockerfile('java'))
     assert tools is not None

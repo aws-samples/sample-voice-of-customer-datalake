@@ -15,7 +15,9 @@ case "$(dpkg --print-architecture)" in
   *) echo 'the Node.js tarball pinned here is for linux-arm64 (AgentCore Runtime V2 runs arm64)' >&2; exit 1 ;;
 esac
 apt-get update
-apt-get install -y --no-install-recommends curl
+# libatomic1: Node 26's linux-arm64 binary loads libatomic.so.1, which the slim bases do not ship. Installed by name, so
+# apt marks it manual and the purge of curl and the autoremove below keep it.
+apt-get install -y --no-install-recommends curl libatomic1
 curl -fsSLo /tmp/node.tar.gz "https://nodejs.org/dist/v${version}/node-v${version}-linux-${arch}.tar.gz"
 echo "${expected}  /tmp/node.tar.gz" | sha256sum -c -
 mkdir -p /opt/node
