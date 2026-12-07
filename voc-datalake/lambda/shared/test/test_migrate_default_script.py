@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -446,7 +447,7 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2, 6}
+            {name for _n, name, _w in script.DECLARED}} == {2}  # 6's job runs read since 7.425.00
     assert _check(report, 's12a')['passed'] is True  # 3: S12a's parts, its agent part too, judged from the checkout
     assert _check(report, 'stream_consumers_skip')['passed'] is True  # 0: the consumers skip (7.318.00)
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
@@ -658,22 +659,37 @@ def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
     monkeypatch.setattr(builtins, '__import__', failing)
 
 
+#: Each recorded job's handler (shared/scheduled_runs.py RECORDED_JOBS), whose source wraps its deployment branch.
+_RECORDING_HANDLERS = {
+    'memory_scanner': 'lambda/memory/scanner/handler.py', 'memory_retention': 'lambda/memory/retention/handler.py',
+    'briefing_dispatch': 'lambda/briefing/handler.py', 'agent_heartbeat': 'lambda/agents/heartbeat/handler.py',
+    'cost_rollup': 'lambda/jobs/cost_rollup/handler.py', 'adoption_rollup': 'lambda/jobs/adoption_rollup/handler.py',
+    'retention_window': 'lambda/jobs/retention/handler.py', 'radar_scan': 'lambda/jobs/radar_scan/handler.py',
+}
+
+
 def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    assert {name for _number, name, _why in script.DECLARED} == {'family_forms', 'scheduled_job_runs'}
-    # 6: a scheduled job's run under way is unseen, and M3's skips (the ingestion ticks since 7.373.00, Radar since
-    # 7.374.00) count a skipping schedule as quiet: so the entry stays declared, and M1 refuses on it, until each
-    # skipping job's runs have a reader. The slice that gives them one removes the entry.
-    skipping = script.quiet.default_skips()
-    assert 'RadarScanWorkerRadarScanSchedule' in skipping
-    # While any schedule skips, each skipping job needs a reader: the ingestion ticks' runs have theirs since 7.404.00
-    # (the ingestor's SCHEDULED_RUN# row, M1's work ``scheduled_runs``); the other jobs' do not, so their entry stays.
-    declared = {name for _number, name, _why in script.DECLARED}
-    assert not skipping or 'scheduled_job_runs' in declared
-    assert 'scheduled_runs' in script.quiet.WORK
+    assert {name for _number, name, _why in script.DECLARED} == {'family_forms'}
+    # 6 (no longer declared since 7.425.00): M3's skips count a skipping schedule as quiet, so each skipping job's run
+    # already under way has a reader. The ingestion ticks' runs: the ingestor's SCHEDULED_RUN# row (M1's work
+    # ``scheduled_runs``, since 7.404.00). Every other skipping schedule's job, and the retention window (deferred, not
+    # skipped): a job of shared/scheduled_runs.py RECORDED_JOBS whose handler records its run (M1's work ``job_runs``).
+    # A new skip with no recording job, or a job whose handler stops recording, fails here.
+    from shared.scheduled_runs import RECORDED_JOBS
+
+    assert {'scheduled_runs', 'job_runs'} <= set(script.quiet.WORK)
     ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
     assert 'if not self._record_scheduled_run():' in ingestor
+    assert script.quiet.SCHEDULE_SKIPS | {'RetentionWorkerRetentionSchedule'} == set(RECORDED_JOBS.values())
+    for job, handler in _RECORDING_HANDLERS.items():
+        source = (repo_root() / handler).read_text('utf-8')
+        # The call that opens the record around the branch (a `with`, or the retention window's ExitStack), never a
+        # comment or a docstring naming it.
+        assert re.search(rf"^\s*(with recorded_run|recorded\.enter_context\(deployment_run)\(.*'{job}'", source,
+                         re.MULTILINE), (job, handler)
+    assert set(_RECORDING_HANDLERS) == set(RECORDED_JOBS)
     # 2: a family without its workspace form: the engineering agents and flows are the deployment's until 3g3-c (the
     # Agents API still refuses an engineering flow in a workspace's library; Radar's reviews have their workspace form
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
@@ -1652,7 +1668,10 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
                                 'progress_at': fresh.isoformat()}),
             ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'}),
             ('voc-aggregates', {'pk': 'SCHEDULED_RUN#app', 'sk': f'{fresh.isoformat()}#r1', 'status': 'running',
-                                'started_at': fresh.isoformat()})]
+                                'started_at': fresh.isoformat()}),
+            ('voc-aggregates', {'pk': 'MIGRATION#job_runs', 'sk': 'radar_scan#r1#n1', 'job': 'radar_scan',
+                                'started_at': fresh.isoformat(),
+                                'ends_by': (fresh + timedelta(minutes=10)).isoformat()})]
     for table, item in rows:
         tables.Table(table).put_item(Item=item)
     deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
@@ -1666,7 +1685,7 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
     assert readers.work(10, script.quiet.WORK) == {
         'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
         'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3,  # one running execution of each machine
-        'import_files': 1, 'scheduled_runs': 1}
+        'import_files': 1, 'scheduled_runs': 1, 'job_runs': 1}
     assert listing.call_args.kwargs['Bucket'] == script.bucket_names(resources)['import']
 
 

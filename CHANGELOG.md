@@ -18,6 +18,63 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.425.00] - 2026-12-07
+
+3h-M1 item 6's last slice: M1 reads the scheduled jobs' run rows, so `scheduled_job_runs` is no longer one of its
+declared refusals.
+
+### Changed
+
+- **M1 counts the scheduled jobs' runs under way** (`scripts/workspaces/migration_quiet.py` `job_runs_live`, the work
+  `job_runs` in `WORK`, wired in `scripts/workspaces/migrate_default.py` `readers_for`). It covers the memory scanner
+  and memory retention, the brief dispatch, the agents' heartbeat, the cost and adoption rollups, the retention window
+  and the Radar scan. Each job's live rows (`shared/scheduled_runs.py` `live_runs`: one strongly consistent, bounded
+  Query of voc-aggregates `MIGRATION#job_runs`) are summed. A run under way refuses precondition 6, and `--wait`
+  samples it as every other kind. Past its cap the reading is not made, so the check refuses, never a partial count.
+- **`scheduled_job_runs` leaves `DECLARED`:** every job whose schedule M1 counts as skipping, and the retention
+  window, now records its runs (7.405.00, 7.413.00) and has this reader.
+- **No row counts past its start plus Lambda's 15 minutes** (`shared/scheduled_runs.py` `MAX_RUN`, `live_runs`),
+  whatever its `ends_by` says. No invocation runs longer, so such a row is no run's, and it never holds the migration
+  longer than a run could. A real run's row counts to its `ends_by` as before (the retention window's deadline is the
+  function's 15-minute timeout; the other jobs', the invocation's remaining time).
+- **Design (docs/multi-workspace.md, "The scheduled jobs' runs, recorded"):** M3 does not wait on these rows while it
+  holds the migration lock itself. A retention window of a later invocation that waits for the lock keeps its row live
+  meanwhile, so waiting on it under M3's own lock would wait for nothing. This is for M3's slice; M1 holds no lock.
+
+### Tests
+
+- `lambda/shared/test/test_migration_job_runs.py` (each red before the change):
+  - `MAX_RUN` is 15 minutes;
+  - a row with a far `ends_by` stops counting at its start plus 15 minutes, while a real run's window still counts to
+    its `ends_by`;
+  - `job_runs` is a kind of work that refuses running or not read;
+  - M1's reader sums every job's live rows and leaves out the ended and the expired;
+  - past its cap it raises `CapReached`.
+- `test_migrate_default_script.py`:
+  - the declared blockers are `family_forms` alone;
+  - every schedule M1 counts as skipping, plus the retention window's, is a job of `RECORDED_JOBS`, and each job's
+    handler wraps its run in `recorded_run` or `deployment_run` with its name;
+  - the wiring test reads a live run row from voc-aggregates as `job_runs: 1`;
+  - today's refusals are precondition 2's alone.
+
+### Load
+
+- One strongly consistent Query of one small operational partition per M1 sample, paged up to its cap (ended rows
+  waiting for their TTL may take more than one page); nothing on a hot key, no write.
+
+### Upgrade notes
+
+- None: M1 is run by hand from a checkout; nothing is deployed.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** M1 no longer reports ready over a scheduled job still working on the deployment's
+  rows, so the copy never starts under a run that read "not frozen".
+- **Build it as if it is already a service (tenet 6):** the reader fails closed: a reading past its cap or not made
+  refuses, a row that claims a longer window than any run could take counts only as long as a run could, and a
+  row whose times cannot be read stops the dry run with an error (never a pass).
+- **What it is not:** no change to any job, stack, grant or route; M3 and its freeze are not built here.
+
 ## [7.424.01] - 2026-12-07
 
 7.423.01's mutmut hook test passes wherever pytest starts (tests only, no behaviour change).

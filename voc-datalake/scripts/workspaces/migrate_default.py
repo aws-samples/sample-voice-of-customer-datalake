@@ -145,9 +145,6 @@ DECLARED: Final = (
     (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (the engineering '
                          "agents' until 3g3-c; the agents' runs until 3g3-r; Radar's reviews have theirs since R1); "
                          "S1c's readers are guarded since 7.305.00")),
-    (6, 'scheduled_job_runs', ('a scheduled job already running (the retention window, Radar, the memory and briefing '
-                               'workers, the heartbeat, the rollups) writes no row saying so, and M3\'s skips (since '
-                               '7.373.00) count a skipping schedule as quiet: each needs a reader before M3')),
 )
 #: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
 #: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).
@@ -1121,6 +1118,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
             'reprocess': lambda: quiet.reprocess_held(aggregates),
             'runs': lambda: quiet.runs_running(aggregates, pages),
             'scheduled_runs': lambda: quiet.scheduled_runs_running(aggregates, pages, now()),
+            'job_runs': lambda: quiet.job_runs_live(aggregates, pages, now()),
             'executions': lambda: quiet.executions_running(aws.client('stepfunctions'), resources, pages, prefix),
             'import_files': lambda: quiet.import_files_waiting(aws.client('s3'), buckets['import'], aggregates, pages,
                                                                now())}

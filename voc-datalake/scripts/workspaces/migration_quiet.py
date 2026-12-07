@@ -20,6 +20,7 @@ from botocore.exceptions import ClientError
 
 from shared.import_runs import IMPORT_COMPLETED
 from shared.import_runs import LIST_PK as IMPORT_RUN_PK  # the deployment's import-history summaries
+from shared.scheduled_runs import RowsExceeded, live_runs  # the scheduled jobs' own run rows
 from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
 
 #: A page of a Query, a Scan or a listing, and the error past a cap (the caller's check refuses, never a part count).
@@ -77,7 +78,7 @@ PLAN_PK: Final = 'PLAN#'
 PLAN_LIVE: Final = ('approved', 'running')
 #: The kinds of work, in the report's order.
 WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
-               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs')
+               'reprocess', 'runs', 'executions', 'import_files', 'scheduled_runs', 'job_runs')
 
 
 def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
@@ -292,6 +293,17 @@ def scheduled_runs_running(aggregates: Any, max_pages: int, now: datetime) -> in
         'ExpressionAttributeNames': {'#p': 'pk', '#s': 'status', '#t': 'started_at'},
         'ExpressionAttributeValues': {':scheduled': SCHEDULED_RUN_PREFIX, ':running': 'running', ':since': since},
         'Limit': PAGE}, max_pages, 'the scheduled runs')
+
+
+def job_runs_live(aggregates: Any, max_pages: int, now: datetime, page: int = PAGE) -> int:
+    """The scheduled jobs' runs of the deployment's branch under way (the memory and briefing workers, the heartbeat,
+    the rollups, the retention window and the Radar scan: shared/scheduled_runs.py ``RECORDED_JOBS``), each job's
+    live rows summed (``live_runs``: a strongly consistent read of voc-aggregates ``MIGRATION#job_runs``, at most
+    ``max_pages`` pages of ``page`` rows; past them, CapReached)."""
+    try:
+        return sum(live_runs(aggregates, now, max_rows=max_pages * page).values())
+    except RowsExceeded as exceeded:
+        raise CapReached(str(exceeded)) from exceeded
 
 
 def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pages: int,
