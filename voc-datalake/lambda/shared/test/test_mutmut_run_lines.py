@@ -25,10 +25,19 @@ def test_limit_mutations_to_answers_only_the_chosen_lines_keyed_the_way_mutmut_r
     """mutmut 3.9 reads a file's covered lines under the RESOLVED path of its copy in the mutants directory, and
     the stage's `mutants` is a symlink (scripts/mutate-python.sh), so the path resolves to its target; the
     absolute, unresolved key of mutmut 3.8 matched nothing there, and a `--lines` run made no mutant at all."""
+    # mutmut 3.9 reads its config once, at import (mutmut/utils/safe_setproctitle.py calls config()), from the cwd:
+    # pyproject.toml's [tool.mutmut], else setup.cfg's [mutmut], else a guess of the source paths there (lib/, src/,
+    # a folder or .py named after the cwd), which raises where none exists: the repository root, where train 23's
+    # landing run found this test red on 2026-12-07. So the test gives its own cwd a config before mutmut is
+    # imported, and runs on a fresh config, restored after it.
+    from mutmut import configuration
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / 'setup.cfg').write_text('[mutmut]\nsource_paths=lambda\n', encoding='utf-8')
+    monkeypatch.setattr(configuration, '_config', None)
     import mutmut.__main__ as mutmut_main
     from mutmut.code_coverage import get_covered_lines_for_file
 
-    monkeypatch.chdir(tmp_path)
     # As scripts/mutate-python.sh builds the stage: `mutants` is a symlink to the copy of the import root.
     copy_root = tmp_path / 'repo' / 'voc-datalake'
     (copy_root / 'lambda' / 'shared').mkdir(parents=True)

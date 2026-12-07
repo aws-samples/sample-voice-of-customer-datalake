@@ -18,6 +18,23 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.424.01] - 2026-12-07
+
+7.423.01's mutmut hook test passes wherever pytest starts (tests only, no behaviour change).
+
+### Tests
+
+- `lambda/shared/test/test_mutmut_run_lines.py`: mutmut 3.9 loads its config at import, from the working directory
+  (pyproject's `[tool.mutmut]`, else setup.cfg's `[mutmut]`, else a guess from `lib/` or `src/`). So the test passed
+  from `voc-datalake/`, which has `lib/`, and failed from the repo root with a FileNotFoundError. It now chdirs to
+  its tmp_path, writes its own `[mutmut] source_paths=lambda` setup.cfg there, and resets mutmut's cached
+  configuration through monkeypatch, so the old value comes back after it. It was red from the repo root before
+  and passes from the root and from `voc-datalake/` after (14, with test_mutmut_run.py's 13).
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.424.00] - 2026-12-07
 
 The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its

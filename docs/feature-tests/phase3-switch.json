@@ -34455,6 +34455,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.424.01",
+      "aliases": [
+        "7.424.1"
+      ],
+      "title": "7.423.01's mutmut hook test passes wherever pytest starts (tests only, no behaviour change).",
+      "source": {
+        "changelog": "7.424.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: one test file's setup; its test targets tooling (scripts/mutmut_run.py), outside the registered product roots, so it stays an unregistered guard.",
+        "proposed_by": "voc-lead/t24",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
