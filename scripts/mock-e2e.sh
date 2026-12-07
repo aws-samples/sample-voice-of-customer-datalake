@@ -3,7 +3,8 @@
 # run (voc-datalake/frontend/e2e/lib/mock-specs.ts MOCK_SPEC_NAMES) against the dev mock and Vite, started here and stopped
 # here.
 #
-#   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs, stop both; Playwright's exit code
+#   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs (two passes, below), stop them; the
+#                                       first pass's Playwright exit code, else the second's
 #   bash scripts/mock-e2e.sh --plan     print the ports, the commands and the environment; start nothing
 #
 # - Both servers bind 127.0.0.1 only, on a port each picks itself and names in its ready line (the mock's "Mock API
@@ -14,6 +15,12 @@
 #   strict).
 # - The mock starts first: Vite takes its port (VITE_API_ENDPOINT), and Playwright both.
 # - Vite runs with the flags the mock serves (workspace delete, engineering): every mock spec has its pages.
+# - Two passes. The first runs every mock spec's tests but those tagged @switched. The second runs only those, against a
+#   second Vite (the first one stopped; the same asked port) built with VITE_PROJECTS_PER_WORKSPACE=true: a page as it
+#   is after the projects' switch, which the SPA reads once, when Vite starts. The same mock serves both (a spec sets
+#   its own switch, `PUT /__mock/workspaces {"enabled": true, "resolve": true}`). The second pass runs whatever the
+#   first's outcome, and the step fails when either does. Its output is MOCK_E2E_OUT/switched, its log
+#   playwright-switched.log.
 # - Each server must name its port and answer on it within MOCK_E2E_START_SECONDS (default 90), else the step fails
 #   saying which one did not.
 # - Playwright runs the mock project with one worker (its config: the specs share the mock's state), so the step needs
@@ -24,8 +31,9 @@
 # - Output: the run's own folder MOCK_E2E_OUT (default .cache/mock-e2e/<time>), its servers' logs beside it.
 #
 # For its tests (scripts/mock-e2e.test.mjs), each command can be replaced: MOCK_E2E_MOCK_CMD, MOCK_E2E_VITE_CMD,
-# MOCK_E2E_PLAYWRIGHT_CMD (run with `bash -c`). A stub server's command reads the port it is to bind from
-# MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT (0: its own choice) and prints its real server's ready line. The default
+# MOCK_E2E_PLAYWRIGHT_CMD, MOCK_E2E_SWITCHED_VITE_CMD, MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD (run with `bash -c`). A stub
+# server's command reads the port it is to bind from MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT (0: its own choice) and
+# prints its real server's ready line. The default
 # commands read the same variables when they run: the mock's its asked port, Vite's the mock's bound port (its API
 # endpoint), Playwright's both bound ports; Vite's own port is in its flags (none, or --port <given> --strictPort).
 set -euo pipefail
@@ -57,32 +65,45 @@ MOCK_CMD="${MOCK_E2E_MOCK_CMD:-cd '$FRONTEND' && PORT=\$MOCK_E2E_API_PORT exec n
 VITE_CMD="${MOCK_E2E_VITE_CMD:-cd '$FRONTEND' && NO_COLOR=1 VITE_ENABLE_WORKSPACE_DELETE=true VITE_ENABLE_ENGINEERING=true \
 VITE_API_ENDPOINT=http://127.0.0.1:\$MOCK_E2E_API_PORT exec npx vite --host 127.0.0.1$SITE_FLAGS}"
 PLAYWRIGHT_CMD="${MOCK_E2E_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 E2E_SITE=http://127.0.0.1:\$MOCK_E2E_SITE_PORT \
-E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT' npx playwright test -c playwright.config.ts --reporter=line}"
+E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT' npx playwright test -c playwright.config.ts --reporter=line \
+--grep-invert '@switched( |$)'}"
+# The second pass: the tests tagged @switched (a page as it is after the projects' switch), against a second Vite built
+# with VITE_PROJECTS_PER_WORKSPACE=true (the SPA reads it once, when Vite starts: runtimeConfig.ts) and the same mock.
+# The first pass leaves them out; with none tagged, the second passes.
+SWITCHED_VITE_CMD="${MOCK_E2E_SWITCHED_VITE_CMD:-cd '$FRONTEND' && NO_COLOR=1 VITE_ENABLE_WORKSPACE_DELETE=true \
+VITE_ENABLE_ENGINEERING=true VITE_PROJECTS_PER_WORKSPACE=true VITE_API_ENDPOINT=http://127.0.0.1:\$MOCK_E2E_API_PORT \
+exec npx vite --host 127.0.0.1$SITE_FLAGS}"
+SWITCHED_PLAYWRIGHT_CMD="${MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 \
+E2E_SITE=http://127.0.0.1:\$MOCK_E2E_SITE_PORT E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT/switched' \
+npx playwright test -c playwright.config.ts --reporter=line --grep '@switched( |$)' --pass-with-no-tests}"
 
 if [[ "$PLAN" -eq 1 ]]; then
   api='127.0.0.1:0 (the mock picks a free port and names it)'
   [[ "$API_ASK" == 0 ]] || api="127.0.0.1:$API_ASK"
   site='127.0.0.1:5173 or the next free port (Vite picks it and names it)'
   [[ "$SITE_ASK" == 0 ]] || site="127.0.0.1:$SITE_ASK"
-  printf 'mock-e2e plan\n  api   %s\n  site  %s\n  out   %s\n  mock  %s\n  vite  %s\n  run   %s\n' \
-    "$api" "$site" "$OUT" "$MOCK_CMD" "$VITE_CMD" "$PLAYWRIGHT_CMD"
+  printf 'mock-e2e plan\n  api   %s\n  site  %s\n  out   %s\n  mock  %s\n  vite  %s\n  run   %s\n  vite2 %s\n  run2  %s\n' \
+    "$api" "$site" "$OUT" "$MOCK_CMD" "$VITE_CMD" "$PLAYWRIGHT_CMD" "$SWITCHED_VITE_CMD" "$SWITCHED_PLAYWRIGHT_CMD"
   exit 0
 fi
 
 mkdir -p "$OUT"
 PIDS=()
-stop_started() {
+stop_groups() {
   local pid waited
-  for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+  for pid in "$@"; do
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   done
   # (at most MOCK_E2E_STOP_SECONDS, 10, for the groups to go; then KILL: a server that ignores TERM never holds the exit)
-  for pid in "${PIDS[@]+"${PIDS[@]}"}"; do
+  for pid in "$@"; do
     waited=0
     while kill -0 -- "-$pid" 2>/dev/null && (( waited < STOP_SECONDS * 10 )); do sleep 0.1; waited=$((waited + 1)); done
     kill -KILL -- "-$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   done
+}
+stop_started() {
+  stop_groups "${PIDS[@]+"${PIDS[@]}"}"
   PIDS=()
 }
 trap stop_started EXIT
@@ -150,7 +171,33 @@ set +e
 wait "$!"
 status=$?
 set -e
-if [[ "$status" -ne 0 ]] && grep -q "Executable doesn't exist\|npx playwright install" "$OUT/playwright.log"; then
-  printf 'mock-e2e: a Playwright browser is missing: run `cd voc-datalake/frontend/e2e && npx playwright install chromium`\n' >&2
+
+# The second pass (the @switched tests): the first Vite stopped, a second one on the port asked for (a fixed pair keeps
+# its site port), built as after the projects' switch; the same mock. It runs whatever the first pass's outcome.
+stop_groups "${PIDS[1]}" "${PIDS[2]}"
+PIDS=("${PIDS[0]}")  # (only the mock is still running: the exit trap never signals a stopped group's id again)
+export MOCK_E2E_SITE_PORT="$SITE_ASK"
+start vite-switched "$SWITCHED_VITE_CMD"
+if ! port_of vite-switched "${PIDS[1]}" 'Local: +http://127\.0\.0\.1:[0-9]+'; then
+  # (the first pass's own failure, when it failed, is the step's code; else the switched Vite's)
+  [[ "$status" -ne 0 ]] && exit "$status"
+  exit 1
 fi
-exit "$status"
+export MOCK_E2E_SITE_PORT="$PORT_FOUND"
+setsid bash -c "set -o pipefail; { $SWITCHED_PLAYWRIGHT_CMD
+} 2>&1 | tee '$OUT/playwright-switched.log'" &
+PIDS+=("$!")
+set +e
+wait "$!"
+switched=$?
+set -e
+
+for log in playwright playwright-switched; do
+  if grep -q "Executable doesn't exist\|npx playwright install" "$OUT/$log.log" 2>/dev/null; then
+    printf 'mock-e2e: a Playwright browser is missing: run `cd voc-datalake/frontend/e2e && npx playwright install chromium`\n' >&2
+    break
+  fi
+done
+# (the step fails when either pass does: the first pass's code, else the second's)
+[[ "$status" -ne 0 ]] && exit "$status"
+exit "$switched"

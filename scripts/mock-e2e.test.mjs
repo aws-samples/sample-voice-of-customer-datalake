@@ -21,11 +21,16 @@ const READY = { MOCK_E2E_API_PORT: 'Mock API server running at http://localhost:
 const listens = (portVar) => `const s=require('net').createServer();s.listen(Number(process.env.${portVar}),'127.0.0.1',()=>console.log('${READY[portVar]}'.replace('%d',s.address().port)))`;
 /** A stub server: as listens(), until it is stopped. */
 const server = (portVar) => `exec node -e "${listens(portVar)}"`;
-const STUBS = { MOCK_E2E_MOCK_CMD: server('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: server('MOCK_E2E_SITE_PORT') };
+/** The second pass (the @switched tests), stubbed: its Vite as the first's, its Playwright a pass. */
+const SWITCHED = { MOCK_E2E_SWITCHED_VITE_CMD: server('MOCK_E2E_SITE_PORT'), MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'exit 0' };
+const STUBS = { MOCK_E2E_MOCK_CMD: server('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: server('MOCK_E2E_SITE_PORT'), ...SWITCHED };
 
+/** The script with `env` (a plan shows the real commands; a run gets the second pass's stubs unless `env` names its own). */
 function run(env, args = []) {
+  const passes = args.includes('--plan') ? {} : SWITCHED;
   return spawnSync('/bin/bash', [SCRIPT, ...args], {
-    encoding: 'utf8', timeout: 60_000, env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')), ...env },
+    encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')), ...passes, ...env },
   });
 }
 
@@ -33,6 +38,9 @@ function run(env, args = []) {
 function answers(port) {
   return spawnSync('node', ['-e', `require('net').connect(${port},'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))`]).status === 0;
 }
+
+/** A port free on 127.0.0.1 now (asked of the OS, then let go). */
+const freePort = () => Number(spawnSync('node', ['-e', "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"], { encoding: 'utf8' }).stdout.trim());
 
 const planned = (stdout) => Object.fromEntries([...stdout.matchAll(/^ {2}(\w+) +(.*)$/gm)].map((m) => [m[1], m[2]]));
 
@@ -47,6 +55,15 @@ describe('mock-e2e.sh --plan', () => {
     assert.match(plan.mock, /PORT=\$MOCK_E2E_API_PORT exec node mock-server\.js$/);
     assert.match(plan.vite, /VITE_ENABLE_ENGINEERING=true VITE_API_ENDPOINT=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT exec npx vite --host 127\.0\.0\.1$/);
     assert.match(plan.run, /E2E_MOCK=1 E2E_SITE=http:\/\/127\.0\.0\.1:\$MOCK_E2E_SITE_PORT E2E_API=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT /);
+  });
+
+  it('runs the @switched tests apart: the first pass leaves them out, the second runs only them on a switched Vite', () => {
+    const plan = planned(run({}, ['--plan']).stdout);
+    assert.match(plan.run, / --grep-invert '@switched\( \|\$\)'$/);
+    assert.match(plan.vite2, /VITE_PROJECTS_PER_WORKSPACE=true VITE_API_ENDPOINT=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT exec npx vite --host 127\.0\.0\.1$/);
+    assert.doesNotMatch(plan.vite, /VITE_PROJECTS_PER_WORKSPACE/);
+    assert.match(plan.run2, /E2E_MOCK=1 E2E_SITE=http:\/\/127\.0\.0\.1:\$MOCK_E2E_SITE_PORT E2E_API=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT /);
+    assert.match(plan.run2, / --grep '@switched\( \|\$\)' --pass-with-no-tests$/);
   });
 
   it('keeps a port it is given (MOCK_E2E_API_PORT, MOCK_E2E_SITE_PORT), for a fixed pair; Vite strict on it', () => {
@@ -138,6 +155,44 @@ describe('mock-e2e.sh run', () => {
     assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' }).status, 0);
   });
 
+  it('runs the second pass on a second Vite with the mock\'s port, the first Vite already gone, whatever the first pass did', () => {
+    const out = mkdtempSync(join(work, 'second-'));
+    const first = `echo "FIRST $MOCK_E2E_SITE_PORT" > '${join(out, 'first')}'; exit 1`;
+    // (the second pass's stub probes the first Vite's port while the run still runs: it must be closed by then)
+    const probe = `node -e "require('net').connect(Number(require('fs').readFileSync('${join(out, 'first')}','utf8').split(' ')[1]),'127.0.0.1').on('connect',()=>{console.log('FIRST_UP');process.exit(0)}).on('error',()=>{console.log('FIRST_GONE');process.exit(0)})"`;
+    const second = `echo "SECOND $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; ${probe}; cat "$MOCK_E2E_OUT/vite-switched.log"`;
+    const { status, stdout, stderr } = run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: first, MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: second,
+      MOCK_E2E_SWITCHED_VITE_CMD: `echo "SWITCHED_VITE_SAW $MOCK_E2E_API_PORT"; ${server('MOCK_E2E_SITE_PORT')}` });
+    assert.equal(status, 1, stderr);  // the first pass's failure stands
+    const [, api, secondSite] = /SECOND (\d+) (\d+)/.exec(stdout) ?? [];
+    assert.ok(api && secondSite, stdout);
+    assert.notEqual(secondSite, '0');
+    assert.match(stdout, /FIRST_GONE/);
+    assert.match(readFileSync(join(out, 'first'), 'utf8'), /^FIRST \d+/);
+    assert.match(stdout, new RegExp(`SWITCHED_VITE_SAW ${api}\\b`));  // the switched Vite's API endpoint is the mock's
+  });
+
+  it('keeps a fixed site port for both passes (MOCK_E2E_SITE_PORT): the second Vite binds it once the first let it go', () => {
+    const site = String(freePort());
+    const { status, stdout, stderr } = run({ ...STUBS, MOCK_E2E_SITE_PORT: site,
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "FIRST $MOCK_E2E_SITE_PORT"', MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'echo "SECOND $MOCK_E2E_SITE_PORT"' });
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, new RegExp(`FIRST ${site}\\b`));
+    assert.match(stdout, new RegExp(`SECOND ${site}\\b`));
+  });
+
+  it('keeps the first pass\'s failure when the switched Vite does not start, naming it', () => {
+    const failed = run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 2', MOCK_E2E_SWITCHED_VITE_CMD: 'exit 7' });
+    assert.equal(failed.status, 2);
+    assert.match(failed.stderr, /the vite-switched exited before it named the port it bound/);
+    assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0', MOCK_E2E_SWITCHED_VITE_CMD: 'exit 7' }).status, 1);
+  });
+
+  it('fails the step when only the second pass fails, and passes when both pass', () => {
+    assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0', MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'exit 3' }).status, 3);
+    assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0', MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'exit 0' }).status, 0);
+  });
+
   it('fails, naming the server, when one does not name its port in time', () => {
     const { status, stderr } = run({ ...STUBS, MOCK_E2E_VITE_CMD: 'exec sleep 30', MOCK_E2E_START_SECONDS: '2',
       MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
@@ -161,7 +216,7 @@ describe('mock-e2e.sh run', () => {
   it('stops a server\'s children too, and the servers on a TERM mid-run', () => {
     // (a server that forks a grandchild, as npx forks vite: the group goes, the grandchild with it)
     const forking = (portVar) => `node -e "${listens(portVar)}" & wait`;
-    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...SWITCHED, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
       MOCK_E2E_MOCK_CMD: forking('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: forking('MOCK_E2E_SITE_PORT'),
       MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const began = Date.now();
@@ -184,9 +239,33 @@ describe('mock-e2e.sh run', () => {
     });
   });
 
+  it('stops the mock and the switched Vite on a TERM during the second pass', () => {
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...STUBS, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
+      MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0',
+      MOCK_E2E_SWITCHED_PLAYWRIGHT_CMD: 'echo "SECOND_UP $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' },
+    stdio: ['ignore', 'pipe', 'pipe'] });
+    const began = Date.now();
+    let out = '';
+    return new Promise((resolve, reject) => {
+      child.stdout.on('data', (data) => {
+        out += String(data);
+        if (/SECOND_UP \d+ \d+/.test(out)) child.kill('SIGTERM');
+      });
+      child.on('exit', (code) => {
+        try {
+          const [, api, site] = /SECOND_UP (\d+) (\d+)/.exec(out) ?? [];
+          assert.equal(code, 143);
+          assert.deepEqual([answers(Number(api)), answers(Number(site))], [false, false]);
+          assert.ok(Date.now() - began < 15_000, 'the TERM stopped the second pass at once, not after its 30 s');
+          resolve();
+        } catch (error) { reject(error); }
+      });
+    });
+  });
+
   it('stops at once on a TERM while a server is still starting (not after its start time)', () => {
     const out = mkdtempSync(join(work, 'out-'));
-    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, MOCK_E2E_OUT: out,
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, ...STUBS, MOCK_E2E_OUT: out,
       MOCK_E2E_MOCK_CMD: 'exec sleep 60', MOCK_E2E_START_SECONDS: '60', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' },
     stdio: ['ignore', 'ignore', 'ignore'] });
     const began = Date.now();

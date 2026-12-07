@@ -147,13 +147,26 @@ Each model call sees the whole conversation, so the assistant specs never contin
 cd voc-datalake/frontend
 PORT=3417 node mock-server.js &   VITE_ENABLE_WORKSPACE_DELETE=true VITE_ENABLE_ENGINEERING=true VITE_API_ENDPOINT=http://localhost:3417 npx vite --port 5417 --strictPort &
 cd e2e && E2E_MOCK=1 E2E_SITE=http://localhost:5417 E2E_API=http://localhost:3417 E2E_OUT=/tmp/e2e-mock \
-  npx playwright test -c playwright.config.ts            # or name spec files to run only those
+  npx playwright test -c playwright.config.ts --grep-invert '@switched( |$)'   # or name spec files to run only those
 ```
+
+(the script's first pass; its second pass, the `@switched` tests on a Vite built as after the projects' switch, is
+below)
 
 The same run as one command (7.185.00): `bash scripts/mock-e2e.sh` from the repo root starts the mock and Vite on
 ports the OS hands out on 127.0.0.1, runs every mock spec, and stops what it started (`--plan` prints what it would
 run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock`), opt-in for now:
 `bash scripts/validate.sh --only e2e-mock`. A full run takes about 70 minutes on its one worker.
+
+It runs in two passes. A test tagged `@switched` (`test('…', { tag: '@switched' }, …)`: a page as it is after the
+projects' switch) is left out of the first pass and runs in the second, against a second Vite built with
+`VITE_PROJECTS_PER_WORKSPACE=true`, beside the same mock. The SPA reads that flag once, when Vite starts, so one pass
+can't show a page both ways. The spec sets the mock's own side itself (`PUT /__mock/workspaces {"enabled": true, "resolve": true}`).
+With no test tagged, the second pass passes. By hand, beside a running mock: start Vite with
+`VITE_ENABLE_WORKSPACE_DELETE=true VITE_ENABLE_ENGINEERING=true VITE_PROJECTS_PER_WORKSPACE=true
+VITE_API_ENDPOINT=http://127.0.0.1:<MP> npx vite --host 127.0.0.1 --port <VP> --strictPort` (the script's own
+second Vite), then
+`E2E_MOCK=1 E2E_SITE=http://127.0.0.1:<VP> E2E_API=http://127.0.0.1:<MP> npx playwright test -c playwright.config.ts --grep '@switched( |$)'`.
 
 `sharing.spec.ts` skips there (it needs two real users), as does the `/mcp/global` call of `connect.spec.ts` (the mock does not serve it).
 

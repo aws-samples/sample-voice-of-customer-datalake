@@ -1975,7 +1975,11 @@ builds them, which says so.
 - **M3, the cut-over.** Freezes the deployment's writes, copies what changed since M2 (the delta), verifies every
   family again, then sets the mark with one conditional write, writes the routes while default is still read-only
   (among them, the voice session rows its pointers name get default's id: "The voice sessions" in
-  [what moves](#what-moves-the-row-families)),
+  [what moves](#what-moves-the-row-families); and each copied prototype pin form's lookup row, naming default, beside
+  the survey forms' routes: a deployment's pin form has none, and M2 must not claim one, since the public route
+  refuses a form routed to a workspace that is not `active` and testers' pins would be refused from M2 to M3. M3's
+  verify then refuses a moved prototype version whose `pin_form_id` names no form in default with a lookup naming
+  default, and M1's `review_links_and_forms` counts an enabled `pf_` form as one to route only once this step is built),
   and only then opens its writes ([below](#the-cut-over-mark)); opening them also removes `migration_pending` from
   each of default's `USER#` rows (M2c's mark, [the members](#the-members)), so default shows in "my workspaces"
   only from then. From then on the seam

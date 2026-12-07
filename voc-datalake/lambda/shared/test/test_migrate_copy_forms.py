@@ -18,6 +18,7 @@ from shared.test.migrate_scripts import (
     rows_by_key,
 )
 from shared.test.repo_paths import repo_root
+from shared.workspace_routing import lookup_key, route_public_id
 from shared.ws_repo import WorkspaceScope
 
 _SCRIPT = repo_root() / 'scripts' / 'workspaces' / 'migrate_copy.py'
@@ -113,6 +114,16 @@ def test_defaults_code_finds_the_copied_pin_form_its_pins_and_test_responses(scr
     tests = deployment.aggregates.query(KeyConditionExpression='pk = :pk',
                                         ExpressionAttributeValues={':pk': tests_partition(scope)})['Items']
     assert [row['sk'] for row in tests] == [row['sk'] for row in FORMS if row['pk'] == 'FEEDBACK_FORM_TEST']
+
+
+def test_the_step_routes_no_form_so_testers_pins_stay_the_deployments_until_m3(script, deployment):
+    """The copy claims no lookup row: default is ``migrating`` until M3, and the public route refuses a form routed to
+    a workspace that is not active (``route_public_id``'s ``Unroutable``, a 404), so a lookup written here would turn
+    every tester's pin on a prototype into a refusal between M2 and M3. Until M3 routes the forms (the live links and
+    forms M1 counts, "each to route at M3"), a pin on the copied form is the deployment's, as before."""
+    _run(script, deployment.store)
+    assert [route_public_id(deployment.workspaces, form) for form in (PIN_FORM, 'f1')] == [None, None]
+    assert deployment.workspaces.get_item(Key=lookup_key(PIN_FORM)).get('Item') is None
 
 
 def test_a_rerun_writes_nothing_and_finds_every_copy_already_there(script, deployment):

@@ -280,7 +280,8 @@ def web  frontend,frontend-tests            "vitest: frontend"                  
 # Run nowhere before 7.239.00, five of them had gone red unseen.
 def web  frontend,frontend-tests            "playwright: e2e suite's own checks" 'cd "$FRONTEND/e2e" && npx playwright test -c playwright.unit.config.ts --reporter=line'
 # The dev-mock e2e run (7.185.00, scripts/mock-e2e.sh): every MOCK_SPEC_NAMES spec against the mock and Vite it starts on
-# OS-chosen 127.0.0.1 ports, and stops; a lane of its own (one Playwright worker, browser-bound). OPT-IN for now: it runs
+# OS-chosen 127.0.0.1 ports, and stops; in two passes (7.421.04: the @switched tests on a Vite built as after the
+# projects' switch); a lane of its own (one Playwright worker, browser-bound). OPT-IN for now: it runs
 # only when asked for by name (`--only e2e-mock`, `--lane e2e`; `--failed` after such a run), since a full run takes
 # about 70 min on its one worker and its first run had 43 reds in its first 73 tests (CHANGELOG 7.185.00); any other
 # run leaves it out (selected() below). Not in CI.

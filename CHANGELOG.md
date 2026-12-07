@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.04] - 2026-12-07
+
+Tooling only: the dev-mock e2e run (`scripts/mock-e2e.sh`, validate.sh's `e2e: dev mock`) runs in two passes, so a
+page can be checked as it is after the projects' switch. The SPA reads `VITE_PROJECTS_PER_WORKSPACE` once, when
+Vite starts, so one pass can't show a page both ways. Nothing in the product changes. **Carried after 7.414.00**
+(the Library page, train 18): it brings the flag's reader (`runtimeConfig.ts` `isProjectsPerWorkspace`). On an older
+tree the second Vite is built like the first.
+
+### Changed
+
+- **Two passes.** The first runs every mock spec's tests except those tagged `@switched`
+  (`--grep-invert '@switched( |$)'`, the tag matched exactly). The second runs only those
+  (`--grep '@switched( |$)' --pass-with-no-tests`), against a second Vite built with
+  `VITE_PROJECTS_PER_WORKSPACE=true`. That Vite starts after the first one stopped, on the same asked port, so a fixed
+  port pair keeps working, beside the same mock. The second pass runs whatever the first's outcome, and the step fails
+  when either does: the first pass's code first, which a switched Vite that doesn't start also keeps. Its output is `MOCK_E2E_OUT/switched`, its log `playwright-switched.log`, and `--plan` shows both
+  passes.
+- **A tag, not a second spec list:** `mock-specs.ts` may hold only `MOCK_SPEC_NAMES` (the roadmap gate's rule), and a
+  tag isn't part of a test's title, so no registration moves. No test is tagged yet; 7.414.00's e2e case 3 (the
+  Library page after the switch) will be the first. Until then the second pass costs about 20 s of Vite startup.
+- The e2e README's mock section says how to tag a test and run the second pass by hand.
+- **Riding along, from the pins slice (voc-mp-g's 07:10 correction):** a guard test and a doc note. Tests and docs
+  only:
+  - `lambda/shared/test/test_migrate_copy_forms.py`: M2's `forms` step routes no form. Default is `migrating` until
+    M3, and the public route refuses a form routed to a workspace that isn't active, so a lookup claimed at M2 would
+    refuse testers' pins until M3. A tester's pin stays the deployment's until then. It moves the digests of
+    7.345.00's accepted tests in that file.
+  - `docs/multi-workspace.md`, M3: M3 writes each copied pin form's lookup, naming default, beside the survey forms'
+    routes. Its verify refuses a moved version whose `pin_form_id` names no routed form in default. M1 counts an
+    enabled `pf_` form as one to route only once that step is built.
+
+### Tests
+
+- `scripts/mock-e2e.test.mjs` (23 pass), six new cases:
+  - the plan's two passes (the first leaves `@switched` out, the second runs only it, on a switched Vite);
+  - the second pass on a second Vite with the mock's port, the first Vite already closed while the run still runs (the
+    second pass's stub probes its port), the first pass's failure standing;
+  - a fixed site port kept for both passes;
+  - the first pass's failure kept when the switched Vite doesn't start, which is named;
+  - a failure of the second pass alone fails the step;
+  - a TERM during the second pass stops the mock and the switched Vite.
+  The two TERM tests that start the script themselves now pass the second pass's stubs too.
+
 ## [7.421.03] - 2026-12-07
 
 Tooling only: `node: validate.sh scheduling` no longer goes red when the shared host changes a run's CPU affinity

@@ -32647,6 +32647,29 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.421.04",
+      "aliases": [
+        "7.421.4"
+      ],
+      "title": "Tooling only: the dev-mock e2e run (scripts/mock-e2e.sh, validate.sh's e2e: dev mock) runs in two passes, so a page can be checked as it is after the projects' switch.",
+      "source": {
+        "changelog": "7.421.04",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling, tests and docs only: scripts/mock-e2e.sh's second pass, held by scripts/mock-e2e.test.mjs (six new cases, run as the repo gate's node tests), and a guard test and a doc note riding along; no shipped file changes, so nothing in the product can turn red on it.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
