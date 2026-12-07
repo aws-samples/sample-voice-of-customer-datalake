@@ -89,6 +89,7 @@ def _readers(script, **override: Any):
         'project_people': lambda _pages: [('proj_1', frozenset({'sub-a'}))],
         'tokens': lambda _pages: [],
         'links': lambda _pages: [],
+        'deleted_links': lambda _pages: {},
         'forms': lambda _pages: [],
         'webhook_plugins': lambda: ['github_issues'],
         'deliveries': lambda _plugin: 0,
@@ -119,7 +120,8 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
         'quiescence_work', 'schedules', 'migration_lock', 'erasure_migrating', 'retention_home_stripped',
         'families_placed',
         'families_have_workspace_forms',
-        's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders',
+        's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'no_deleted_project_links',
+        'webhook_senders',
         'public_senders_retry', 'freeze_estimate', 'stream_consumers_skip']
 
 
@@ -546,7 +548,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 22 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 23 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -1442,8 +1444,8 @@ def test_main_runs_s0s_real_dry_run_wires_each_reader_to_its_table_and_writes_no
     # (the link registry holds S0's marker alone); the github_issues webhook delivered, so it is named; the freeze
     # estimated from the families' rows and the prefixes' objects. Counts only: no sub and no username anywhere.
     assert [_check(report, name)['passed'] for name in (
-        'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders', 'public_senders_retry',
-        'freeze_estimate')] == [True] * 6
+        'members', 'tokens_and_grants', 'review_links_and_forms', 'no_deleted_project_links', 'webhook_senders',
+        'public_senders_retry', 'freeze_estimate')] == [True] * 7
     assert report['members'] == {'admin': 1, 'editor': 1, 'disabled': 0, 'enabled_admin': 1, 'neither_group': 1,
                                  'neither_group_owning_rows': 0, 'projects': 0, 'projects_naming_non_members': 0,
                                  'first_projects': []}
@@ -2261,3 +2263,26 @@ def test_the_family_tables_are_found_by_logical_id_and_an_optional_one_may_be_ab
     for required in ('FeedbackTable', 'FeatureRequestsTable'):  # the boards' table is always deployed
         with pytest.raises(script.SetupError, match=f'no {required}'):
             script.family_table_names([r for r in every if not r['LogicalResourceId'].startswith(required)])
+
+
+# ── A deleted project's leftover review links (precondition 0) ───────────────
+
+def test_a_deleted_projects_leftover_links_refuse_by_project_and_say_to_sweep(script):
+    report = _run(script, _readers(script, deleted_links=lambda _pages: {'proj_a': 2, 'proj_b': 1}))
+    check = next(row for row in report['checks'] if row['name'] == 'no_deleted_project_links')
+    assert (report['status'], check['passed'], check['precondition']) == ('refused', False, 0)
+    assert check['detail'].startswith('3 review links of 2 deleted projects (proj_a, proj_b): run '
+                                      'scripts/projects/sweep_deleted_project_reviews.py first')
+
+
+def test_no_leftover_link_passes_and_a_reading_not_made_refuses(script):
+    passed = _run(script, _readers(script))
+    assert next(row for row in passed['checks'] if row['name'] == 'no_deleted_project_links')['passed'] is True
+
+    def capped(_pages: int) -> dict[str, int]:
+        raise script.quiet.CapReached('more than 3 pages of the review links registry')
+
+    refused = _run(script, _readers(script, deleted_links=capped))
+    check = next(row for row in refused['checks'] if row['name'] == 'no_deleted_project_links')
+    assert (refused['status'], check['passed']) == ('refused', False)
+    assert 'more than 3 pages of the review links registry' in check['detail']

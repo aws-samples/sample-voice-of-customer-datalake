@@ -42,7 +42,9 @@ What it checks (the design's preconditions, by number):
    accounts; refuses with no enabled admin to be, or while an account in neither group owns deployment rows; the
    projects naming someone who will not be a member, counted); the deployment's tokens and grants
    (``tokens_and_grants``, counted); its live review links and enabled forms (``review_links_and_forms``: refuses on
-   an enabled form whose id no public route routes); the webhook senders of the last 30 days (``webhook_senders``);
+   an enabled form whose id no public route routes); the review links of a project the deployment deleted
+   (``no_deleted_project_links``: refuses until the sweep removed them, by project, never a link's id); the webhook
+   senders of the last 30 days (``webhook_senders``);
    the public senders against the freeze (``public_senders_retry``) and the freeze's lower bound
    (``freeze_estimate``);
 0. (cont.) the stream consumers skip the migration's own writes and only those (``stream_consumers_skip``:
@@ -203,6 +205,9 @@ class Readers:
     project_people: Callable[[int], Iterable[tuple[str, frozenset[str]]]]
     tokens: Callable[[int], Iterable[Mapping[str, Any]]]
     links: Callable[[int], Iterable[Mapping[str, Any]]]
+    #: The deployment's review links whose project it deleted, by project (migration_people.py
+    #: ``deleted_project_links``): their links' counts, never a link's id.
+    deleted_links: Callable[[int], Mapping[str, int]]
     forms: Callable[[int], Iterable[tuple[str, bool]]]
     webhook_plugins: Callable[[], Iterable[str]]
     deliveries: Callable[[str], int | None]
@@ -697,6 +702,23 @@ def links_and_forms_check(readers: Readers, max_pages: int, now: datetime) -> tu
     return Check(0, 'review_links_and_forms', passed, detail), block
 
 
+def deleted_links_check(read: Callable[[int], Mapping[str, int]], max_pages: int) -> Check:
+    """Precondition 0: no review link of a project the deployment deleted. The projects' wave's ``docshares`` step
+    refuses each (``deleted_project_link``: its secret id and its reviewers' addresses must never be copied where M3
+    routes them), so M1 names them first, by project (never a link's id): the sweep removes them."""
+    try:
+        found = read(max_pages)
+    except (quiet.CapReached, people.NotRead) as bound:
+        return Check(0, 'no_deleted_project_links', False, _not_read(bound))
+    if not found:
+        return Check(0, 'no_deleted_project_links', True, 'no review link of a deleted project')
+    first = ', '.join(list(found)[:FIRST_IDS])
+    return Check(0, 'no_deleted_project_links', False,
+                 f'{sum(found.values())} review links of {len(found)} deleted projects ({first}): run '
+                 f'scripts/projects/sweep_deleted_project_reviews.py first (a project with no META: with '
+                 f'--include-missing-meta, once no project import runs)')
+
+
 def senders_checks(readers: Readers, counts: Mapping[str, families.FamilyCount] | None,
                    objects: Mapping[str, quiet.PrefixCount] | None) -> tuple[list[Check], dict[str, Any]]:
     """The webhook senders of the last 30 days, the public senders against the freeze, and the freeze's lower bound
@@ -830,8 +852,9 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         members, member_subs, members_info = members_check(readers, max_pages)
         tokens, tokens_info = tokens_check(readers, max_pages, member_subs, now())
         links, links_info = links_and_forms_check(readers, max_pages, now())
+        leftovers = deleted_links_check(readers.deleted_links, max_pages)
         senders, freeze_info = senders_checks(readers, counts, objects)
-        checks += [*family_checks(counts, why), prefixes, members, tokens, links, *senders,
+        checks += [*family_checks(counts, why), prefixes, members, tokens, links, leftovers, *senders,
                    consumers_skip_check(release.passed), *declared_checks(), *not_built_checks()]
     except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
         return report(ERROR, [], error_code=s0.error_code(error))
@@ -1124,6 +1147,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         project_people=lambda pages: people.project_people(dynamodb, projects, pages),
         tokens=lambda pages: people.token_rows(projects, pages),
         links=lambda pages: people.link_rows(dynamodb, projects, pages),
+        deleted_links=lambda pages: people.deleted_project_links(dynamodb, projects, pages),
         forms=lambda pages: people.form_rows(aggregates, pages),
         webhook_plugins=lambda: people.webhook_plugins(PLUGINS_DIR),
         deliveries=lambda plugin: people.deliveries(aws.client('cloudwatch'), plugin, now()),

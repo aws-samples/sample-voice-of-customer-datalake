@@ -395,8 +395,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # the deployment's projects).
     'scripts/projects/backfill_project_delete_audit.py': 1,
     # +2 (3h-M1b-3): the migration's dry run asks whether an account owns deployment rows (its objectives' key, its
-    # personal memories' partition): the deployment's rows are what it counts, by design.
-    'scripts/workspaces/migration_people.py': 2,
+    # personal memories' partition): the deployment's rows are what it counts, by design. +1 (7.419.00): its count
+    # of a deleted project's leftover links reads the deployment project's META.
+    'scripts/workspaces/migration_people.py': 3,
     # +4 (7.409.00, the projects' objects): the copy reads a deployment project's objects at the deployment's keys
     # (a product document's raw, source and extracted keys; a prototype's page), each copied under default's prefix.
     'scripts/workspaces/migration_row_objects.py': 4,

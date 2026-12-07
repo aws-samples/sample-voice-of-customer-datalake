@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -22,6 +23,7 @@ from typing import Any, Final
 import migration_quiet as quiet  # this folder, on the path migrate_default.py sets
 
 from shared.company_context import my_context_key
+from shared.company_personas import is_company_container
 from shared.conversations import conversation_partition
 from shared.mcp_global_tokens import (
     GLOBAL_TOKEN_PK,
@@ -36,6 +38,7 @@ from shared.memory_policy import SCOPE_PERSONAL
 from shared.memory_store import scope_pk
 from shared.project_access import ADMIN_GROUP, ROLE_ADMIN, ROLE_EDITOR, is_synthetic_subject, project_members
 from shared.project_keys import DEPLOYMENT_LINK_REGISTRY_PK
+from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
 from shared.review_share_audience import is_active, is_share_id, routing_of, share_key
 
 #: How many project or form ids a detail names (the count is always whole).
@@ -295,6 +298,34 @@ def live_links(rows: Iterable[Mapping[str, Any]], now: datetime) -> int:
     live (``is_active``): each needs its route at M3."""
     epoch = int(now.timestamp())
     return sum(1 for row in rows if (own := routing_of(dict(row))[0]) is not None and is_active(own, epoch))
+
+
+def deleted_project_links(dynamodb: Any, projects: Any, max_pages: int) -> dict[str, int]:
+    """The deployment's review links whose project it deleted, by project: each link the registry lists
+    (``DOCSHARE_IDS`` / ``{share id}``, its ``project_id``; the marker and any key not shaped like a link left out)
+    whose project's ``META`` is a tombstone (shared/project_writes.py ``is_project_tombstone``: a finished or a
+    stopped delete) or missing, as the projects' wave's ``docshares`` step judges it (``deleted_project_link``) and
+    scripts/projects/sweep_deleted_project_reviews.py finds them; the persona library's container is never a project.
+    Reads the registry in bounded pages and each named project's ``META`` (a hundred a call); answers the projects'
+    ids and link counts alone, never a link's id (its secret)."""
+    rows = quiet.query_items(projects, {
+        'KeyConditionExpression': '#p = :p', 'ProjectionExpression': '#s, #j',
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk', '#j': 'project_id'},
+        'ExpressionAttributeValues': {':p': DEPLOYMENT_LINK_REGISTRY_PK}}, max_pages, 'the review links registry')
+    links = Counter(str(row['project_id']) for row in rows
+                    if is_share_id(row.get('sk')) and _registered_project(row.get('project_id')))
+    keys = [project_meta_key(project, workspace=None) for project in sorted(links)]
+    metas = {str(item['pk']).removeprefix('PROJECT#'): item
+             for item in _batch_items(dynamodb, projects.name, keys, ('pk', 'status', PROJECT_DELETION_ATTRIBUTE))}
+    return {project: count for project, count in sorted(links.items())
+            if project not in metas or is_project_tombstone(metas[project])}
+
+
+def _registered_project(project_id: object) -> bool:
+    """A link registry row's project, as the sweep reads it: a non-empty id with no ``#``, never the persona
+    library's container."""
+    return isinstance(project_id, str) and bool(project_id) and '#' not in project_id \
+        and not is_company_container(project_id)
 
 
 def form_rows(aggregates: Any, max_pages: int) -> list[tuple[str, bool]]:

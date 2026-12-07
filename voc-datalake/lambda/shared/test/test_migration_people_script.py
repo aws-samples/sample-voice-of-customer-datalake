@@ -21,6 +21,7 @@ from unittest.mock import MagicMock
 import pytest
 from moto import mock_aws
 
+from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.repo_paths import load_module_from_path, repo_root
 
@@ -822,3 +823,51 @@ def test_the_service_subjects_are_the_access_modules():
     from shared.project_access import SYNTHETIC_SUBJECT_PREFIXES
 
     assert set(SYNTHETIC_SUBJECT_PREFIXES) == {'mcp:', 'agent:'}
+
+
+def test_the_links_of_a_deleted_project_are_counted_by_project_never_by_link(people, tables):
+    """A link whose project's META is a tombstone (a finished or a stopped delete) or missing is one the projects'
+    wave's docshares step refuses (deleted_project_link): counted by project. A live project's link, the persona
+    library's container, the registry's marker and a row not shaped like a link or a project are not."""
+    import boto3
+
+    projects = tables['projects']
+    shares = ['shr_' + letter * 32 for letter in 'abcdef']
+    for item in [
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[0], 'project_id': 'proj_live'},
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[1], 'project_id': 'proj_gone'},
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[2], 'project_id': 'proj_gone'},
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[3], 'project_id': 'proj_missing'},
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[4], 'project_id': 'proj_stopped'},
+            {'pk': 'DOCSHARE_IDS', 'sk': shares[5], 'project_id': COMPANY_PERSONAS_CONTAINER},
+            {'pk': 'DOCSHARE_IDS', 'sk': 'MIGRATION#review-registries', 'project_id': 'proj_gone'},
+            {'pk': 'DOCSHARE_IDS', 'sk': 'shr_short', 'project_id': 'proj_gone'},
+            {'pk': 'DOCSHARE_IDS', 'sk': 'shr_' + '1' * 32, 'project_id': 'a#b'},  # a link, its project malformed
+            {'pk': 'PROJECT#proj_live', 'sk': 'META', 'status': 'active'},
+            {'pk': 'PROJECT#proj_gone', 'sk': 'META', 'status': 'deleted', 'deletion_started_at': NOW.isoformat()},
+            {'pk': 'PROJECT#proj_stopped', 'sk': 'META', 'status': 'active', 'deletion_started_at': NOW.isoformat()}]:
+        projects.put_item(Item=item)
+    found = people.deleted_project_links(boto3.resource('dynamodb', region_name='us-east-1'), projects, 5)
+    assert found == {'proj_gone': 2, 'proj_missing': 1, 'proj_stopped': 1}
+    assert not any(share in json.dumps(found) for share in shares)
+
+
+def test_the_deleted_projects_links_reader_reads_only_ids_and_the_delete_marks(people):
+    """The registry's sort key and project alone; each META's key, status and deletion mark alone (never a name)."""
+    dynamodb, projects = MagicMock(), MagicMock()
+    projects.name = 'voc-projects'
+    projects.query.return_value = {'Items': [{'sk': SHARE, 'project_id': 'p1'}]}
+    dynamodb.batch_get_item.return_value = {'Responses': {'voc-projects': [{'pk': 'PROJECT#p1', 'status': 'deleted'}]}}
+    assert people.deleted_project_links(dynamodb, projects, 5) == {'p1': 1}
+    query = projects.query.call_args.kwargs
+    assert (query['ProjectionExpression'], set(query['ExpressionAttributeNames'].values())) == (
+        '#s, #j', {'pk', 'sk', 'project_id'})
+    got = dynamodb.batch_get_item.call_args.kwargs['RequestItems']['voc-projects']
+    assert set(got['ExpressionAttributeNames'].values()) == {'pk', 'status', 'deletion_started_at'}
+
+
+def test_the_deleted_projects_links_reader_past_its_cap_refuses(people):
+    projects = MagicMock()
+    projects.query.return_value = {'Items': [{'sk': SHARE, 'project_id': 'p1'}], 'LastEvaluatedKey': {'pk': 'x'}}
+    with pytest.raises(people.quiet.CapReached, match='more than 2 pages of the review links registry'):
+        people.deleted_project_links(MagicMock(), projects, 2)

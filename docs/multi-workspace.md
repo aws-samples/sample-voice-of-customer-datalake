@@ -2519,6 +2519,12 @@ link's id.
   families' table writes at M3 would not keep its embed working. M1 refuses on every enabled form whose id is not
   routable (not `ff_` and 32 hex) until the routes reach the deployment's ids too. A form is enabled as the public
   route reads it (any truthy `enabled`: one saved before 7.71.00's boolean check may hold `"true"` or `1`).
+- `no_deleted_project_links` (7.419.00): the `DOCSHARE_IDS` registry's links whose project the deployment deleted
+  (its `META` a tombstone, or missing), counted by project, never by link (a link's id is its secret). Each one would
+  stop the projects' wave's `docshares` step (`deleted_project_link`), so M1 refuses first and names the sweep
+  (`scripts/projects/sweep_deleted_project_reviews.py`; a project with no `META` only with
+  `--include-missing-meta`, once no project import runs). Read: the registry in bounded pages and each named
+  project's `META`, a hundred a call.
 - `webhook_senders`: each webhook plugin with items queued in the last 30 days (CloudWatch's
   `WebhookItemsIngested` for `voc-webhook-{plugin}`), to reconfigure to default's address within the 30 days.
 - `freeze_estimate` and `public_senders_retry`: the freeze is at least 16 minutes (the wait of

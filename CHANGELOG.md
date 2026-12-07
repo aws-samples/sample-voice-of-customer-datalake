@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.419.00] - 2026-12-07
+
+3h-M1 counts a deleted project's leftover review links (the voc-projects wave's P3 follow-up, the Mac's 10:00): the
+dry run says before M2 that the review links' copy would stop on a deleted project's links. Only the operator's
+migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The check `no_deleted_project_links`** (precondition 0, `scripts/workspaces/migrate_default.py`
+  `deleted_links_check`, reader `migration_people.py` `deleted_project_links`): each link the deployment's
+  `DOCSHARE_IDS` registry lists whose project's `META` is a tombstone (`is_project_tombstone`: a finished or a
+  stopped delete) or missing, counted by project. A project deleted before 7.148.00 left its links, each with its
+  secret id and its reviewers' addresses; the projects' wave's `docshares` step refuses each
+  (`deleted_project_link`), so M1 refuses first, names the projects and their link counts (never a link's id) and
+  says to run `scripts/projects/sweep_deleted_project_reviews.py` (a project with no `META`: with
+  `--include-missing-meta`, once no project import runs). The persona library's container, the registry's marker
+  and a row not shaped like a link are left out, as the sweep reads them. A registry past `--max-pages` or a key
+  DynamoDB leaves unprocessed refuses the check, named.
+- `docs/multi-workspace.md`: the check, in M1's list.
+
+### Open
+
+- The review links' copy (P3) also refuses what this check does not count: a link of a project the project
+  registry never held (`orphan_review_link`, with a live `META`), a registry row whose key is not a link id
+  (`malformed_id`; M1 and the sweep skip it), and possibly a link of the persona library's container (P3 has no
+  exemption for it: a question for P3). A follow-up: count those too.
+
+### Scale
+
+- One Query of the link registry in bounded pages and a BatchGetItem of each named project's `META` (its key,
+  `status` and deletion mark only), a hundred a call: an operator's dry run, never a route.
+
+### Tests
+
+- `test_migration_people_script.py` (against moto): a tombstoned, a stopped and a missing project's links counted
+  by project, a live project's, the container's, the marker and a malformed row not, no link id in the answer; the
+  reader projects only ids and the delete marks; past its cap it refuses. `test_migrate_default_script.py`: the
+  check refuses by project and names the sweep, passes with none, refuses a reading not made.
+  `test_project_workspace_keyword.py`: the ratchet's +1 for the reader's `META` read of a deployment project.
+
 ## [7.418.01] - 2026-12-07
 
 7.395.00's identity test now fails when identity reads the engineering scope unchecked (tests only, no behaviour
