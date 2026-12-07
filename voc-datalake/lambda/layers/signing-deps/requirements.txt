@@ -8,4 +8,4 @@ cryptography>=50.0.2
 # twin, which extract), and VocApiStack has no room for a layer of its own (lib/stacks/api-engagement-budget.test.ts).
 # Pure Python. Exact pin: what reads an uploaded file must not move under it; 7.1.1 carries four hardenings against
 # crafted PDFs (inline images, ASCIIHexDecode, page labels, cross-reference streams).
-pypdf==7.1.1
+pypdf==7.2.0
