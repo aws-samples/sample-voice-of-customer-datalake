@@ -18,6 +18,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.01] - 2026-12-07
+
+Tooling only: the validate.sh scheduling tests count the CPUs when they use them, not once when they load.
+
+### Fixed
+
+- **`scripts/validate.test.mjs`** read the CPUs it may run on once, when the file loaded, and compared every later
+  dry run's worker counts and NUMA pin with that number. A process's affinity can change while it runs: an external process
+  (a host supervisor, a scheduler) may re-pin it. The dry run's child takes the affinity it has at its
+  spawn, so the two counts disagreed. Three tests went red in every full validate from about 14:20 UTC on 2026-12-07,
+  on the build machine, with the code unchanged:
+  - the pool's suite sizes (`'10' !== '16'`);
+  - the re-run on NUMA node 0;
+  - the pinned `--failed` run.
+  The count is now a getter read at each use (`cpusNow()`), and the "not pinned yet" environment follows it.
+
+### Tests
+
+- The step's own file, run as the full validate runs it (the repo lane, pinned to node 0, with an external
+  process re-pinning it): red on the code before (3 failed, in three runs), green after (the lane's every gate passed). Its
+  tests are node:test, which the roadmap gate doesn't register.
+
+### Upgrade notes
+
+- None: tooling only.
+
+### Tenet check
+
+- **Trust:** the gate's scheduling check measures what it means to, so a red there is the code, not a host's
+  affinity.
+- **What it is not:** no change to validate.sh's scheduling or to any product file.
+
 ## [7.421.00] - 2026-12-07
 
 The follow-ups train 18's reviews left the voc-projects wave (7.408.00 to 7.412.00): the M3 and flip preconditions

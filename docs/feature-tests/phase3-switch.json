@@ -32577,6 +32577,29 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "23b785e67"
       }
+    },
+    {
+      "id": "7.421.01",
+      "aliases": [
+        "7.421.1"
+      ],
+      "title": "Tooling only: the validate.sh scheduling tests count the CPUs when they use them, not once when they load.",
+      "source": {
+        "changelog": "7.421.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: one test file of validate.sh's scheduling (node:test, which the gate does not register) reads the CPUs when used. Proven by the repo lane under the supervisor's re-pinning: red before (3 failed), green after.",
+        "proposed_by": "voc-lead/t20",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
