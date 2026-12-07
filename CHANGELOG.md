@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.03] - 2026-12-07
+
+Tooling only: `node: validate.sh scheduling` no longer goes red when the shared host changes a run's CPU affinity
+partway through the file.
+
+### Fixed
+
+- **What failed:** three cases of `scripts/validate.test.mjs`:
+  - "sizes the pool's suites from the cores";
+  - "re-runs itself on NUMA node 0";
+  - "pins a --failed run too".
+
+  They were red in train 20's full validate and in two runs here, with counts that moved between runs (10 for 16,
+  then 10 for 32).
+- **Why:** the file read the host's CPU count (`nproc`) once, when it loaded, and compared it with what `validate.sh`
+  read a minute later. On a busy shared host the run's affinity changes in between: the step's dumps show `CPUS=64`
+  where the file had read 96 or 192. It was never the load: the load-wait cases already read a stand-in file.
+- **The fix:**
+  - The sizing cases name their machine (`VALIDATE_CPUS=96`) instead of reading the host's count.
+  - The pin cases name both of the pin's counts. `scripts/lib/pin.sh` gains the test hook `VALIDATE_NPROC` (for
+    `nproc`, the CPUs this process may use) beside its `VALIDATE_NPROC_ALL` (for `nproc --all`).
+  - `scripts/pinned.test.mjs` does the same.
+  - That `validate.sh` sizes from `nproc` as taskset left it stays the "counts the CPUs it may run on" case's.
+
+### Tests
+
+- New in `pinned.test.mjs`: with no count named, the pin reads the run's own `nproc`. The case narrows its run to one
+  CPU with the real `taskset`, so the host's affinity doesn't matter. One CPU of a machine of 96 is a caller's pin
+  and stays as it is; one of one is re-pinned. It fails when the fallback reads `nproc --all` (skipped without taskset
+  or /proc).
+- `validate.test.mjs` and `pinned.test.mjs` pass 53/53, both at the host's full affinity and pinned to node 0
+  (`scripts/pinned.sh`).
+- With the hook removed from `pin.sh`, the five pin cases fail: they read only the counts they name.
+- Not run: the same files while the host narrows the affinity mid-run (`taskset -a -p` on the test process). Running
+  it needs an approval this session doesn't have.
+
+### Tenet check
+
+- **Build it as if it is already a service (tenet 6):** the gate gives the same answer on any host and at any load,
+  so a red means the code, not the machine.
+- **What it is not:** no change to the product, the stacks, CI or how `validate.sh` pins or sizes a real run (the
+  hook is unset outside tests).
+
 ## [7.421.02] - 2026-12-07
 
 Tests only: an order-dependent test fixed. `test_prototype_design_system_option.py`'s three cases failed whenever

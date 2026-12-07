@@ -20,7 +20,7 @@ after(() => rmSync(ONE_NODE, { recursive: true, force: true }));
 const LANES = {
   VOC_VALIDATE_JOBS: '', VOC_VALIDATE_RAM: 'off', CODEQL_PARALLEL: '', CODEQL_THREADS: '', VALIDATE_PYTEST_WORKERS: '',
   VALIDATE_CDK_VITEST_WORKERS: '', VALIDATE_AUDIT_TEST_WORKERS: '', VALIDATE_ESLINT_CONCURRENCY: '', VALIDATE_CPUS: '',
-  VALIDATE_PINNED: '', VALIDATE_NUMA_ROOT: ONE_NODE, VALIDATE_NPROC_ALL: '', GITHUB_ACTIONS: '',
+  VALIDATE_PINNED: '', VALIDATE_NUMA_ROOT: ONE_NODE, VALIDATE_NPROC: '', VALIDATE_NPROC_ALL: '', GITHUB_ACTIONS: '',
   OMP_NUM_THREADS: '', OMP_THREAD_LIMIT: '',
 };
 let runs = 0;
@@ -314,36 +314,34 @@ describe('validate.sh pool (VOC_VALIDATE_JOBS: every step its own job)', () => {
     assert.equal(status, 0, lines.join('\n'));
     return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => [l.split('=')[0], l.slice(l.indexOf('=') + 1)]));
   }
-  // The CPUs this process may run on (nproc honours taskset; getconf counts every core of the machine).
-  // The script's own count, its fallback included (stock macOS has no nproc: getconf).
-  // Read when used, not once at load: the affinity can change under this process (a supervisor re-pinning a tree's
-  // processes), and the dry run's child takes the affinity it has when it is spawned.
-  const cpusNow = () => Number(spawnSync('/bin/sh', ['-c',
-    'env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4'],
-  { encoding: 'utf8' }).stdout.trim()) || 4;
+  // A machine of `cpus` CPUs, named (VALIDATE_CPUS), never read from the host: a shared host changes this process
+  // tree's affinity while the file runs, so a count read once at the start can differ from a step's own a minute later.
+  // That the script reads nproc, as taskset left it, is the "counts the CPUs" case's.
+  const cpus = 96;
+  const machine = { VALIDATE_CPUS: String(cpus) };
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(v)));
   const lanesPytest = (n) => Math.min(32, n > 6 ? n - 4 : 2);
 
   it('gives the steps exactly the old environment without the pool', () => {
-    const env = stepEnv({});
+    const env = stepEnv({ ...machine });
     for (const name of ['CODEQL_PARALLEL', 'CODEQL_THREADS', 'VALIDATE_POOL', 'VALIDATE_CDK_VITEST_WORKERS', 'VALIDATE_AUDIT_TEST_WORKERS']) {
       assert.equal(env[name] ?? '', '', name);
     }
-    assert.equal(env.VALIDATE_PYTEST_WORKERS, String(lanesPytest(cpusNow())));
+    assert.equal(env.VALIDATE_PYTEST_WORKERS, String(lanesPytest(cpus)));
   });
 
   it('sizes the pool\'s suites from the cores, and keeps what was set by hand', () => {
-    const sized = stepEnv({ VOC_VALIDATE_JOBS: '8' });
+    const sized = stepEnv({ ...machine, VOC_VALIDATE_JOBS: '8' });
     assert.equal(sized.VALIDATE_POOL, '1');
     assert.equal(sized.CODEQL_PARALLEL, '1');
-    assert.equal(sized.CODEQL_THREADS, String(clamp(cpusNow() / 4, 1, 16)));
-    assert.equal(sized.VALIDATE_PYTEST_WORKERS, String(clamp(cpusNow() / 2, 2, 32)));
-    assert.equal(sized.VALIDATE_CDK_VITEST_WORKERS, String(clamp(cpusNow() / 6, 4, 32)));
-    assert.equal(sized.VALIDATE_AUDIT_TEST_WORKERS, String(clamp(cpusNow() / 12, 2, 16)));
-    const given = stepEnv({ VOC_VALIDATE_JOBS: '8', VALIDATE_PYTEST_WORKERS: '7', CODEQL_THREADS: '3', VALIDATE_CDK_VITEST_WORKERS: '5' });
+    assert.equal(sized.CODEQL_THREADS, String(clamp(cpus / 4, 1, 16)));
+    assert.equal(sized.VALIDATE_PYTEST_WORKERS, String(clamp(cpus / 2, 2, 32)));
+    assert.equal(sized.VALIDATE_CDK_VITEST_WORKERS, String(clamp(cpus / 6, 4, 32)));
+    assert.equal(sized.VALIDATE_AUDIT_TEST_WORKERS, String(clamp(cpus / 12, 2, 16)));
+    const given = stepEnv({ ...machine, VOC_VALIDATE_JOBS: '8', VALIDATE_PYTEST_WORKERS: '7', CODEQL_THREADS: '3', VALIDATE_CDK_VITEST_WORKERS: '5' });
     assert.deepEqual([given.VALIDATE_PYTEST_WORKERS, given.CODEQL_THREADS, given.VALIDATE_CDK_VITEST_WORKERS], ['7', '3', '5']);
     // --pytest-first: pytest runs alone before the pool, on the lanes' count.
-    assert.equal(stepEnv({ VOC_VALIDATE_JOBS: '8' }, ['--pytest-first']).VALIDATE_PYTEST_WORKERS, String(lanesPytest(cpusNow())));
+    assert.equal(stepEnv({ ...machine, VOC_VALIDATE_JOBS: '8' }, ['--pytest-first']).VALIDATE_PYTEST_WORKERS, String(lanesPytest(cpus)));
   });
 
   it('caps every worker count on a big machine, and keeps what was set by hand', () => {
@@ -384,18 +382,19 @@ describe('validate.sh pool (VOC_VALIDATE_JOBS: every step its own job)', () => {
     assert.match(readFileSync(out, 'utf8'), /^VALIDATE_PYTEST_WORKERS=2$/m);
   });
 
-  /** A fake /sys/devices/system/node with `nodes` nodes, node 0 on this process's first CPU only. */
-  function numaRoot(nodes) {
+  /** A fake /sys/devices/system/node with `nodes` nodes, node 0 on `cpu` only (this process's first CPU). */
+  function numaRoot(nodes, cpu = firstCpu()) {
     const root = mkdtempSync(join(ONE_NODE, 'fake-'));
     for (let n = 0; n < nodes; n += 1) mkdirSync(join(root, `node${n}`));
-    writeFileSync(join(root, 'node0', 'cpulist'), `${firstCpu()}\n`);
+    writeFileSync(join(root, 'node0', 'cpulist'), `${cpu}\n`);
     return root;
   }
-  // "Not pinned yet": the machine's count is this process's own (a gate run already pinned to node 0 runs these too).
-  const unpinned = () => ({ VALIDATE_NPROC_ALL: String(cpusNow()) });
+  // "Not pinned yet": the run may use every CPU of the machine (both counts named: the host's own may move meanwhile,
+  // and a gate run already pinned to node 0 runs these too).
+  const unpinned = { VALIDATE_NPROC: String(cpus), VALIDATE_NPROC_ALL: String(cpus) };
 
   it('re-runs itself on NUMA node 0 on a machine with more than one node', { skip: !taskset && 'no taskset here' }, () => {
-    const pinned = stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned() });
+    const pinned = stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned });
     assert.deepEqual([pinned.VALIDATE_PINNED, pinned.VALIDATE_PYTEST_WORKERS], ['1', '2']);
   });
 
@@ -409,24 +408,25 @@ describe('validate.sh pool (VOC_VALIDATE_JOBS: every step its own job)', () => {
     const cmd = '[ "$VALIDATE_STEP" != pytest ] || { env > "$OUT"; bash -c "grep Cpus_allowed_list /proc/self/status" > "$AFF"; }';
     for (const args of [['--failed'], ['--only', 'python-tests']]) {
       const out = join(logRoot, `env-failed-${runs + 1}.txt`);
+      const cpu = firstCpu();   // read once: node 0's CPU and the one the step must run on are the same
       const { status, lines } = dryRun(args, '', { VALIDATE_DRY_RUN_CMD: cmd, OUT: out, AFF: affinity, VALIDATE_LOG_ROOT: last,
-        VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned() });
+        VALIDATE_NUMA_ROOT: numaRoot(2, cpu), ...unpinned });
       assert.equal(status, 0, lines.join('\n'));
       assert.match(readFileSync(out, 'utf8'), /^VALIDATE_PINNED=1$/m, args.join(' '));
       if (existsSync('/proc/self/status')) {
-        assert.equal(readFileSync(affinity, 'utf8').trim().split(/\s+/)[1], firstCpu(), args.join(' '));
+        assert.equal(readFileSync(affinity, 'utf8').trim().split(/\s+/)[1], cpu, args.join(' '));
       }
     }
   });
 
   it('stays as it is on one node, on CI, or when already pinned', () => {
-    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(1), ...unpinned() }).VALIDATE_PINNED ?? '', '');
-    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned(), GITHUB_ACTIONS: 'true' }).VALIDATE_PINNED ?? '', '');
-    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned(), VALIDATE_PINNED: '1' }).VALIDATE_PYTEST_WORKERS,
-      String(lanesPytest(cpusNow())));
+    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(1), ...unpinned }).VALIDATE_PINNED ?? '', '');
+    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned, GITHUB_ACTIONS: 'true' }).VALIDATE_PINNED ?? '', '');
+    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), ...unpinned, ...machine, VALIDATE_PINNED: '1' })
+      .VALIDATE_PYTEST_WORKERS, String(lanesPytest(cpus)));
     // A caller's own taskset (fewer CPUs than the machine has) counts as pinned.
-    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), VALIDATE_NPROC_ALL: String(cpusNow() + 96) }).VALIDATE_PINNED ?? '',
-      '');
+    assert.equal(stepEnv({ VALIDATE_NUMA_ROOT: numaRoot(2), VALIDATE_NPROC: String(cpus),
+      VALIDATE_NPROC_ALL: String(cpus + 96) }).VALIDATE_PINNED ?? '', '');
   });
 
   it('names RAM in its banner, and a dry run never touches it', () => {

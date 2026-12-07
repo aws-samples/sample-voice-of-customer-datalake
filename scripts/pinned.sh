@@ -22,7 +22,8 @@
 #   folder puts that folder first on PATH (ruff, vulture, pyright from the same venv); a bare name or the system
 #   python3 leaves PATH as it is. stderr names the interpreter when it is not the tree's own.
 #
-# Test hooks (as validate.sh's): VALIDATE_NUMA_ROOT (the /sys/devices/system/node stand-in), VALIDATE_NPROC_ALL.
+# Test hooks (as validate.sh's): VALIDATE_NUMA_ROOT (the /sys/devices/system/node stand-in), VALIDATE_NPROC and
+# VALIDATE_NPROC_ALL (for `nproc` and `nproc --all`; scripts/lib/pin.sh).
 # bash 3.2 compatible, like validate.sh.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -5,13 +5,14 @@
 # returns 1 and prints nothing. Pinned only on a machine of several NUMA nodes: not when already pinned (VALIDATE_PINNED,
 # or a caller's taskset that leaves fewer CPUs than the machine has), in CI (GITHUB_ACTIONS), or without taskset; and
 # only when taskset accepts node 0's CPUs here (a cpuset that excludes them leaves the run as it is). nproc without
-# OMP_* (GNU nproc reads them; --all does not). Test hooks: VALIDATE_NUMA_ROOT stands in for /sys/devices/system/node,
-# VALIDATE_NPROC_ALL for `nproc --all`.
+# OMP_* (GNU nproc reads them; --all does not). Test hooks, for tests only: VALIDATE_NUMA_ROOT stands in for
+# /sys/devices/system/node, VALIDATE_NPROC for `nproc` (the CPUs this process may use) and VALIDATE_NPROC_ALL for
+# `nproc --all`, so a test's "pinned or not" never hangs on an affinity the host changes while it runs.
 pin_node0_cpus() {
   local numa_root="${VALIDATE_NUMA_ROOT:-/sys/devices/system/node}" cpus
   if [[ -z "${VALIDATE_PINNED:-}" && -z "${GITHUB_ACTIONS:-}" && -d "$numa_root/node1" && -s "$numa_root/node0/cpulist" ]] \
      && command -v taskset >/dev/null 2>&1 && command -v nproc >/dev/null 2>&1 \
-     && [[ "$(env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc)" -eq "${VALIDATE_NPROC_ALL:-$(nproc --all)}" ]]; then
+     && [[ "${VALIDATE_NPROC:-$(env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc)}" -eq "${VALIDATE_NPROC_ALL:-$(nproc --all)}" ]]; then
     cpus="$(tr -d '[:space:]' < "$numa_root/node0/cpulist")"
     if [[ -n "$cpus" ]] && taskset -c "$cpus" true >/dev/null 2>&1; then
       printf '%s' "$cpus"

@@ -32624,6 +32624,29 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.421.03",
+      "aliases": [
+        "7.421.3"
+      ],
+      "title": "Tooling only: node: validate.sh scheduling no longer goes red when the shared host changes a run's CPU affinity partway through the file.",
+      "source": {
+        "changelog": "7.421.03",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: validate.sh's own scheduling tests name their CPU counts, and scripts/lib/pin.sh gains a test-only hook (VALIDATE_NPROC) that is unset outside tests; no product, stack or CI behaviour changes. The proof is the tests themselves: 53/53 at full affinity and pinned to node 0, the five pin cases red with the hook removed, and the new real-taskset case red when the fallback reads nproc --all.",
+        "proposed_by": "voc-mp-k",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

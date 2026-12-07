@@ -1,7 +1,8 @@
 // scripts/pinned.sh: a hand-run command pinned to NUMA node 0 as validate.sh pins itself (scripts/lib/pin.sh), its
 // pytest / eslint worker counts capped, and a bare python / pytest run on the tree's venv, else the main checkout's,
-// else python3. NUMA is faked (VALIDATE_NUMA_ROOT, VALIDATE_NPROC_ALL) and taskset, git and the commands are stubs on
-// PATH that print what they were given, so nothing heavy runs.
+// else python3. NUMA is faked (VALIDATE_NUMA_ROOT, VALIDATE_NPROC, VALIDATE_NPROC_ALL) and taskset, git and the
+// commands are stubs on PATH that print what they were given, so nothing heavy runs (one case narrows its run with the
+// real taskset).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -64,8 +65,9 @@ function bareSystem() {
 }
 const BARE = bareSystem();
 
-// This process's CPU count: "not pinned yet" means the machine's count (VALIDATE_NPROC_ALL) is the same.
-const cpus = spawnSync('/bin/sh', ['-c', 'env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc'], { encoding: 'utf8' }).stdout.trim();
+// "Not pinned yet": the run may use every CPU of the machine (VALIDATE_NPROC equals VALIDATE_NPROC_ALL). Both are
+// named, never read from the host, whose affinity for this process tree can change while the file runs.
+const cpus = '96';
 /** A fake /sys/devices/system/node with `nodes` nodes, node 0 on CPUs 0-95. */
 function numaRoot(nodes) {
   const root = fresh('numa');
@@ -74,14 +76,18 @@ function numaRoot(nodes) {
   return root;
 }
 
-/** Runs `bash <root>/scripts/pinned.sh ...args` with the stubs; its output lines, stderr, status and taskset's log. */
-function pinned(args, { root = tree(), nodes = 2, env = {}, path = `${stubs}:${gitStubs}:${process.env.PATH}` } = {}) {
+/** Runs `bash <root>/scripts/pinned.sh ...args` with the stubs (after `under`, a command it runs inside); its output
+ * lines, stderr, status and taskset's log. */
+function pinned(args, { root = tree(), nodes = 2, env = {}, path = `${stubs}:${gitStubs}:${process.env.PATH}`,
+  under = [] } = {}) {
   const log = join(fresh('log'), 'taskset.log');
   writeFileSync(log, '');
-  const result = spawnSync('/bin/bash', [join(root, 'scripts/pinned.sh'), ...args], {
+  const command = [...under, '/bin/bash', join(root, 'scripts/pinned.sh'), ...args];
+  const result = spawnSync(command[0], command.slice(1), {
     encoding: 'utf8',
     env: {
-      ...process.env, PATH: path, TASKSET_LOG: log, VALIDATE_NUMA_ROOT: numaRoot(nodes), VALIDATE_NPROC_ALL: cpus,
+      ...process.env, PATH: path, TASKSET_LOG: log, VALIDATE_NUMA_ROOT: numaRoot(nodes), VALIDATE_NPROC: cpus,
+      VALIDATE_NPROC_ALL: cpus,
       VALIDATE_PINNED: '', GITHUB_ACTIONS: '', PYTHON_BIN: '', OMP_NUM_THREADS: '', OMP_THREAD_LIMIT: '',
       PYTEST_XDIST_AUTO_NUM_WORKERS: '', VALIDATE_ESLINT_CONCURRENCY: '', CODEQL_THREADS: '', TASKSET_REFUSE: '',
       FAKE_GIT_COMMON: '', FAKE_GIT_TOPLEVEL: '', ...env,
@@ -138,6 +144,25 @@ describe('pinned.sh: the pin', () => {
       assert.ok(r.out.some((l) => /^ENV xdist=32 eslint=8 codeql=16 pinned=1?$/.test(l)), why);
     }
   });
+
+  // The real taskset (not the stub), to narrow a run to one CPU itself: then "may it use every CPU" reads the run's
+  // own `nproc` (VALIDATE_NPROC unset), whatever the host's affinity was before.
+  const realTaskset = spawnSync('/bin/sh', ['-c', 'command -v taskset'], { encoding: 'utf8' }).stdout.trim();
+  // Read when the case runs, not when the file loads: the affinity can change under this process meanwhile.
+  const firstCpu = () => /^Cpus_allowed_list:\s*(\d+)/m.exec(spawnSync('/bin/sh', ['-c', 'cat /proc/self/status'],
+    { encoding: 'utf8' }).stdout ?? '')?.[1];
+  it("reads the run's own nproc when no count is named: one CPU of many is a caller's pin, one of one is not",
+    { skip: !(realTaskset && firstCpu()) && 'no taskset or /proc here' }, () => {
+      const cpu = firstCpu();
+      const oneCpu = (all) => pinned(['show', 'a'], { under: [realTaskset, '-c', cpu],
+        env: { VALIDATE_NPROC: '', VALIDATE_NPROC_ALL: all } });
+      const ofMany = oneCpu('96');
+      assert.equal(ofMany.status, 0, ofMany.err);
+      assert.deepEqual(ofMany.tasksetCalls, []);
+      const ofOne = oneCpu('1');
+      assert.equal(ofOne.status, 0, ofOne.err);
+      assert.deepEqual(ofOne.tasksetCalls, ['-c 0-95 true', '-c 0-95 show a']);
+    });
 
   it('passes the exit code through, pinned or not, and keeps arguments with spaces whole', () => {
     for (const nodes of [1, 2]) {
