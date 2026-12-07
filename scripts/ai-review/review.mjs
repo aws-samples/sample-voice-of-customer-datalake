@@ -8,8 +8,11 @@
  * Both are steps of scripts/validate.sh (groups `tenets` and `commit`; `npm run validate:tenets`,
  * `npm run validate:commit`).
  *
- * WHAT IS REVIEWED: everything between the merge base with origin/main (else main) and the working tree, untracked
- * files included, plus (commit) the commit messages since that base. AI_REVIEW_BASE=<ref> picks another base.
+ * WHAT IS REVIEWED: everything between the merge base with the branch's upstream (else origin/main, else main) and
+ * the working tree, untracked files included, plus (commit) the commit messages since that base. AI_REVIEW_BASE=<ref>
+ * picks another base. After a push the upstream is the branch itself, so only unpushed work is reviewed; review a
+ * pushed range with AI_REVIEW_BASE. A change git cannot hand over (an output past AI_REVIEW_GIT_MAX_BUFFER bytes, 64 MiB by default,
+ * or any git error) FAILS the step (exit 1): a review that cannot read its change never passes on nothing.
  *
  * WHICH AGENT: AI_REVIEW=auto (default) uses kiro-cli when it is on PATH, else claude (Claude Code); =kiro or
  * =claude forces one (and fails if it is missing); =off skips. AI_REVIEW_MODEL passes --model through.
@@ -28,15 +31,44 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildPrompt, capDiff, chooseRunner, KINDS, onPath, parseVerdict, REVIEW_PATHSPEC, runnerCommand, SECRET_PATHS } from './lib.mjs'
 
+/** How much a git command may print before it fails: an output past it is an error (gitStrict), never cut short. */
+export const MAX_BUFFER = 64 * 1024 * 1024
+
+/** git's output, or null when it fails: for a question whose "no" is an answer (is there a ref, a merge base). */
 export function git(root, args, okStatuses = [0]) {
-  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: MAX_BUFFER })
   if (result.error || !okStatuses.includes(result.status)) return null
   return result.stdout
 }
 
-function reviewBase(root, env) {
+/** git's output, or an Error: for what the review must read whole (its change). An output past `maxBuffer` and a
+ * failing git both throw, so the step can never mistake a change it could not read for no change (voc-mp-g, 15:40). */
+export function gitStrict(root, args, okStatuses = [0], maxBuffer = MAX_BUFFER) {
+  const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer })
+  if (result.error) {
+    const why = result.error.code === 'ENOBUFS' ? `its output is over ${maxBuffer} bytes` : result.error.message
+    throw new Error(`git ${args[0]} failed: ${why}`)
+  }
+  if (!okStatuses.includes(result.status)) {
+    throw new Error(`git ${args[0]} exited ${result.status}: ${(result.stderr ?? '').trim().split('\n')[0]}`)
+  }
+  return result.stdout
+}
+
+/** AI_REVIEW_GIT_MAX_BUFFER as bytes when it is a positive whole number (digits only), else MAX_BUFFER. */
+export function gitMaxBuffer(env) {
+  const value = env.AI_REVIEW_GIT_MAX_BUFFER ?? ''
+  return /^\d+$/.test(value) && Number(value) > 0 ? Number(value) : MAX_BUFFER
+}
+
+/** The base the change is reviewed from: AI_REVIEW_BASE; else the merge base with the branch's upstream (a branch
+ * of a shared branch is reviewed for its own commits, not the shared branch's distance from main); else with
+ * origin/main, else main; null when none resolves. */
+export function reviewBase(root, env) {
   if (env.AI_REVIEW_BASE) return git(root, ['rev-parse', '--verify', env.AI_REVIEW_BASE])?.trim() ?? null
-  for (const ref of ['origin/main', 'main']) {
+  // The upstream as a commit (a detached HEAD, no upstream or a gone one: none, and main is the fallback).
+  const upstream = git(root, ['rev-parse', '--verify', '--quiet', '@{upstream}'])?.trim()
+  for (const ref of [upstream, 'origin/main', 'main'].filter(Boolean)) {
     const base = git(root, ['merge-base', 'HEAD', ref])?.trim()
     if (base) return base
   }
@@ -48,22 +80,24 @@ function reviewBase(root, env) {
  * working tree, untracked files shown as new files; with a commit (the pull request review on CI,
  * scripts/ai-review/ci-review.mjs) it is that commit, read from git objects only, nothing checked out.
  */
-export function collectChange(root, base, head = null) {
+export function collectChange(root, base, head = null, { maxBuffer = MAX_BUFFER } = {}) {
+  // (every read is whole or an error: gitStrict, never a null read as an empty change)
+  const read = (args, ok = [0]) => gitStrict(root, args, ok, maxBuffer)
   const range = head ? [base, head] : [base]
-  const tracked = git(root, ['diff', '--no-color', ...range, '--', ...REVIEW_PATHSPEC]) ?? ''
+  const tracked = read(['diff', '--no-color', ...range, '--', ...REVIEW_PATHSPEC])
   const untrackedOf = (pathspec) => head ? []
-    : (git(root, ['ls-files', '--others', '--exclude-standard', '--', ...pathspec]) ?? '').split('\n').filter(Boolean)
+    : read(['ls-files', '--others', '--exclude-standard', '--', ...pathspec]).split('\n').filter(Boolean)
   const untracked = untrackedOf(REVIEW_PATHSPEC)
   // `git diff --no-index` exits 1 when the files differ, which they always do against /dev/null.
-  const added = untracked.map((file) => git(root, ['diff', '--no-color', '--no-index', '--', '/dev/null', file], [0, 1]) ?? '')
+  const added = untracked.map((file) => read(['diff', '--no-color', '--no-index', '--', '/dev/null', file], [0, 1]))
   const files = [
-    git(root, ['diff', '--stat=200', ...range, '--', ...REVIEW_PATHSPEC]) ?? '',
+    read(['diff', '--stat=200', ...range, '--', ...REVIEW_PATHSPEC]),
     ...untracked.map((file) => ` ${file} (new, untracked)`),
   ].join('\n')
-  const commits = git(root, ['log', '--no-color', '--format=%h %s%n%b', `${base}..${head ?? 'HEAD'}`]) ?? ''
+  const commits = read(['log', '--no-color', '--format=%h %s%n%b', `${base}..${head ?? 'HEAD'}`])
   // Names only: the changed paths SECRET_PATHS kept out of the diff.
   const omitted = [
-    ...(git(root, ['diff', '--name-only', ...range, '--', ...SECRET_PATHS]) ?? '').split('\n'),
+    ...read(['diff', '--name-only', ...range, '--', ...SECRET_PATHS]).split('\n'),
     ...untrackedOf(SECRET_PATHS),
   ].filter(Boolean)
   return { diff: [tracked, ...added].join('\n').trim(), files, commits, omitted: [...new Set(omitted)] }
@@ -155,8 +189,16 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   if (choice.runner === null) return 0
 
   const base = reviewBase(root, env)
-  if (!base) { say('skipped: no base to diff against (fetch origin/main or set AI_REVIEW_BASE)'); return 0 }
-  const { diff, files, commits, omitted } = collectChange(root, base)
+  if (!base) { say('skipped: no base to diff against (set an upstream, fetch origin/main or set AI_REVIEW_BASE)'); return 0 }
+  const maxBuffer = gitMaxBuffer(env)
+  let change
+  try {
+    change = collectChange(root, base, null, { maxBuffer })
+  } catch (error) {
+    say(`failed: the change since ${base.slice(0, 8)} could not be read (${error.message}); nothing was reviewed`)
+    return 1
+  }
+  const { diff, files, commits, omitted } = change
   if (omitted.length > 0) say(`not sent (named like a secret; review them yourself): ${omitted.join(', ')}`)
   if (!diff) { say(`nothing to review since ${base.slice(0, 8)}`); return 0 }
 

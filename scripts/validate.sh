@@ -193,7 +193,8 @@ def tsc  repo                               "version: CHANGELOG ↔ package.json
 def tsc  repo                               "node: coverage gate tests"          'cd "$ROOT" && node --test scripts/coverage/check-per-file-coverage.test.mjs'
 def tsc  repo                               "node: PR description check"         'cd "$ROOT" && node --test scripts/pr-checks/*.test.mjs'
 def tsc  repo                               "node: AI review tests"              'cd "$ROOT" && node --test scripts/ai-review/*.test.mjs'
-# Two reviews of the change since origin/main by the developer's OWN coding agent (kiro-cli, else claude;
+# Two reviews of the change since the branch's upstream (else origin/main; AI_REVIEW_BASE picks another; after a push
+# the upstream is the branch itself, so only unpushed work is reviewed) by the developer's OWN coding agent (kiro-cli, else claude;
 # scripts/ai-review/review.mjs): against TENETS.md, and a whole-change review like the GitHub PR review, so its
 # findings are fixed before the push. No credential lives in the repository: neither CLI installed, not signed in,
 # or CI = skipped with a notice. A complete VIOLATION / MUST-FIX fails; AI_REVIEW=off skips both. Their own groups

@@ -18,7 +18,65 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.414.00] - 2026-12-06
+## [7.414.01] - 2026-12-07
+
+Tooling only: **a trust fix in the AI review step** (a trust bug, top of the bug
+list). `scripts/ai-review/review.mjs` read its change with a `git()` that returns null on any failure, and a null was
+taken as an empty change: once a branch's diff from main passed git's 64 MiB output buffer (the multiplayer branch's has since
+2026-12-06), the tenets and commit reviews said "nothing to review" and passed, having reviewed nothing.
+
+### Fixed
+
+- **A change it cannot read fails the step** (exit 1, "failed: the change since <base> could not be read (…); nothing
+  was reviewed"), never "nothing to review": `collectChange` reads through `gitStrict`, which throws on an output past
+  its buffer (`ENOBUFS`) and on a failing git. `AI_REVIEW_GIT_MAX_BUFFER` (bytes) sets the buffer, 64 MiB by default.
+  The pull request review on CI (`ci-review.mjs`) did the same (it skipped as "nothing to review"); now a change it
+  cannot read, or a changed-paths or context list git cannot give (`context.mjs`, now strict), prints `::error` and fails
+  (exit 1, no comment; the check fails when `AI_REVIEW_ENFORCED` is 'true', advisory otherwise). The buffer setting
+  counts only as digits.
+- **The base is the branch's upstream** when it has one (for a branch of the multiplayer branch, that branch on origin), so a branch of a shared branch
+  is reviewed for its own commits, not the shared branch's whole distance from main; origin/main, else main, only
+  without one (a detached HEAD or a gone upstream falls back too); `AI_REVIEW_BASE` still overrides both. After a push
+  the upstream is the branch itself, so only unpushed work is reviewed: a pushed range is reviewed with
+  `AI_REVIEW_BASE=<its parent>`. validate.sh's comment and the commit reviewer's prompt name the new base.
+
+### Tests
+
+- `scripts/ai-review/review-base.test.mjs` (new, node:test, in validate.sh's "node: AI review tests"):
+  `a change git cannot hand over within the buffer is an error, never an empty change`,
+  `the step fails, and sends nothing, when its change is past the buffer` (end to end, a fake agent: status 1, no call),
+  `the base is the merge base with the branch's upstream when it has one` (and AI_REVIEW_BASE over it),
+  `without an upstream the base is the merge base with main, as before`,
+  `a git that exits non-zero is an error, never an empty change`, `a change that is truly empty still passes as nothing
+  to review`, `a detached HEAD, or an upstream that is gone, falls back to main`, `AI_REVIEW_GIT_MAX_BUFFER counts only
+  as a positive whole number of bytes`.
+- `scripts/ai-review/ci-review-unreadable.test.mjs` (new): `the CI review fails, posts nothing and calls no model, when
+  its change is past the buffer`, `the changed paths and the context list are errors, never empty, when git cannot give
+  them`.
+- Red before the fix; each rule reddened by a one-part break (the overflow read as
+  empty, which is the bug; a failed read passing; the buffer setting ignored; the upstream ignored; AI_REVIEW_BASE
+  ignored; CI passing an unreadable change; the changed paths read as empty; the buffer setting's digits rule). The
+  whole AI review suite: 160 passed.
+- The roadmap gate registers pytest, vitest and Playwright, not node:test: the item is `no-behaviour` (no product
+  change), its exemption naming these tests.
+
+### Open
+
+- **The audit:** of the 36 landings since the buffer was passed, 5
+  were past the buffer and reviewed nothing, and 31 sent the first 150,000 characters of a 65 MB diff
+  from main, not their own change. Their re-review over each train's range with the fixed step, once it lands.
+- Follow-ups (the final review's nits): ci-review.mjs's `ls-tree` still reads a failed git as no tree (only the named
+  files' context goes quiet); contextFiles drops a file `git show` cannot give without listing it in `skipped`; the
+  "nothing to review" line should name its base (the upstream), as a pushed branch now passes on no unpushed work.
+
+### Tenet check
+
+- **Trust:** REVIEW.md's "a check can pass without checking" closed for the AI review step: a gate that cannot
+  see the change now says so and fails, instead of passing. Tenets touched: none of 1-7 or D1-D8.
+- **What it is not:** no product change; the verdicts and the review rules are unchanged (the commit reviewer's prompt
+  only names its new base).
+
+## [7.414.00] - 2026-12-07
 
 The Library page and an interview's **Save to Library** follow the projects' switch, and Save to Library no longer
 fails inside a workspace. Before the switch (every deployment today) nothing changes outside a workspace. Inside one,

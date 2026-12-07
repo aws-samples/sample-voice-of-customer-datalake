@@ -30075,6 +30075,86 @@
       "exemption": null
     },
     {
+      "id": "7.408.00",
+      "aliases": [
+        "7.408.0"
+      ],
+      "title": "3h-M2's copy of the projects (the voc-projects wave, P1): each project's rows, its document versions, its comment threads and the two registries into default, and a project's links in voc-participant…",
+      "source": {
+        "changelog": "7.408.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.409.00",
+      "aliases": [
+        "7.409.0"
+      ],
+      "title": "3h-M2's copy of the projects' objects (the voc-projects wave, P2): each object a project's rows name is copied under default's ws/{d}/ prefix before the row, and the row rewritten to name the copy, e…",
+      "source": {
+        "changelog": "7.409.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.410.00",
+      "aliases": [
+        "7.410.0"
+      ],
+      "title": "3h-M2's copy of the review links (the voc-projects wave, P3): each deployment review link and its registry row into default, the registry row put first.",
+      "source": {
+        "changelog": "7.410.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.411.00",
+      "aliases": [
+        "7.411.0"
+      ],
+      "title": "3h-M2's copy of the documents library (the voc-projects wave, P4): its items, slug guards, count and passages into default, each item's objects under ws/{d}/library/.",
+      "source": {
+        "changelog": "7.411.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.412.00",
+      "aliases": [
+        "7.412.0"
+      ],
+      "title": "The voc-projects wave's P5, a blocker of the flip: the Documents Library links a workspace's own projects once the projects' switch is on.",
+      "source": {
+        "changelog": "7.412.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
+    },
+    {
       "id": "7.413.00",
       "aliases": [
         "7.413.0"
@@ -30375,6 +30455,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.414.01",
+      "aliases": [
+        "7.414.1"
+      ],
+      "title": "Tooling only: a trust fix in the AI review step (a trust bug, top of the bug list).",
+      "source": {
+        "changelog": "7.414.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only: the AI review step (scripts/ai-review/, validate.sh's comment, the commit reviewer's prompt, and the review base named in TENETS.md and CONTRIBUTING.md), no product file. Its tests are node:test, which the gate does not register: scripts/ai-review/review-base.test.mjs and ci-review-unreadable.test.mjs (10 passed; the AI review suite 160).",
+        "proposed_by": "voc-lead/t18",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

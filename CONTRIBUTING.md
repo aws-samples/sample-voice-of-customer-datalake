@@ -94,7 +94,7 @@ reviewers report a tenet violation as blocking.
 
 ### AI reviews in `validate.sh`
 
-Two steps of the full gate ask YOUR coding agent to read the change since `origin/main` (the working tree, untracked
+Two steps of the full gate ask YOUR coding agent to read the change since the branch's upstream, else `origin/main` (`AI_REVIEW_BASE` overrides; the working tree, untracked
 files included), so their findings are fixed before the push instead of one round per push on GitHub:
 
 - `tenets: AI review` (`npm run validate:tenets`): does the change move the platform away from a tenet? A complete
