@@ -75,7 +75,7 @@ def _readers(script, **override: Any):
         'deployed_versions': lambda: {'voc-a': VERSION, 'voc-b': VERSION, 'voc-c': None},
         'slug_holder': lambda _slug: None,
         'workspace_meta': lambda _ws: None,
-        'claims': lambda _page, _pages: (0, []),
+        'claims': lambda _page, _pages, _own: (0, []),
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
         # a row of a family an M2 step copies (``families.STEPPED``): one with no step yet refuses precondition 2
@@ -431,7 +431,8 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     ({'s0_outcome': lambda: {'status': 'refused', 'reason': 'not_backfilled'}}, 's0_switch_check',
      'refused (not_backfilled)'),
     ({'slug_holder': lambda _slug: WS}, 'default_slug', f"the workspace {WS} holds the slug 'default'"),
-    ({'claims': lambda _page, _pages: (2, ['proj_1', 'proj_2'])}, 'no_project_claims', '2 claims, the first: proj_1'),
+    ({'claims': lambda _page, _pages, _own: (2, ['proj_1', 'proj_2'])}, 'no_project_claims',
+     '2 claims, the first: proj_1'),
     ({'queue_depths': lambda: {_queue('voc-processing-dlq'): 3, _queue('voc-aggregator-stream-failures'): 0,
                                _queue('voc-memory-extract-dlq'): 0, _queue('voc-briefing-dlq'): 0,
                                _queue('voc-api-async-failures'): 0}},
@@ -510,7 +511,7 @@ def test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal(script):
 
 
 def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
-    def too_many(_page, _pages):
+    def too_many(_page, _pages, _own):
         raise script.PageCapReached('more than 3 pages of voc-projects: raise --max-pages')
 
     report = _run(script, _readers(script, claims=too_many))
@@ -1142,6 +1143,32 @@ def test_the_claims_are_counted_over_every_page_and_only_claims(script, tables):
     assert (found, sorted(first)) == (5, [f'proj_{index}' for index in range(5)])
 
 
+def test_the_claims_naming_the_migrations_own_default_are_left_out_and_every_other_counted(script, tables):
+    """M2's projects step claims each deployment project id for default (P1); M1 run again after it counts every
+    claim but those: another workspace's, and one naming no workspace."""
+    projects = tables['projects']
+    other = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+    projects.put_item(Item={'pk': 'PROJECT_ID#proj_ours', 'sk': 'CLAIM', 'workspace_id': WS})
+    projects.put_item(Item={'pk': 'PROJECT_ID#proj_theirs', 'sk': 'CLAIM', 'workspace_id': other})
+    projects.put_item(Item={'pk': 'PROJECT_ID#proj_nobody', 'sk': 'CLAIM'})
+    found, first = script.project_claims(projects, 2, 100, WS)
+    assert (found, sorted(first)) == (2, ['proj_nobody', 'proj_theirs'])
+    assert script.project_claims(projects, 2, 100)[0] == 3  # no default of the migration's: every claim
+
+
+@pytest.mark.parametrize(('meta', 'own'), [
+    ({'status': 'migrating', 'created_by': 'migration'}, WS),
+    ({'status': 'active', 'created_by': 'migration'}, None),
+    ({'status': 'migrating', 'created_by': 'sub-admin'}, None),
+], ids=['the-migrations-own', 'opened', 'an-admins-migrating'])
+def test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims(script, meta, own):
+    asked: list[str | None] = []
+    readers = _readers(script, slug_holder=lambda _slug: WS, workspace_meta=lambda _ws: meta,
+                       claims=lambda _page, _pages, ours: asked.append(ours) or (0, []))
+    assert _check(_run(script, readers), 'no_project_claims')['passed']
+    assert asked == [own]
+
+
 def test_the_claims_past_their_page_cap_raise_rather_than_count_part(script, tables):
     for index in range(5):
         tables['projects'].put_item(Item={'pk': f'PROJECT#proj_{index}', 'sk': 'META'})
@@ -1629,7 +1656,9 @@ def test_the_slug_and_its_workspace_are_read_from_voc_workspaces(script, deploym
     readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
     assert readers.slug_holder('default') == WS
     assert script.is_migrations_default(readers.workspace_meta(WS))
-    assert script.default_slug_check(readers, True).passed
+    holder, ours = script.migrations_default(readers)
+    assert (holder, ours) == (WS, True)
+    assert script.slug_check(holder, True, ours).passed
 
 
 def test_the_workspace_read_is_strongly_consistent(script):
@@ -2062,13 +2091,13 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
 
 @pytest.mark.parametrize(('row', 'passed'), [
     (('voc-aggregates', 'SETTINGS#brand', 'config'), True),  # settings: its step copies it
-    (('voc-projects', 'PROJECT#proj_1', 'META'), False),  # projects: moves, no step yet
+    (('voc-projects', 'PROJECT#proj_1', 'META'), True),  # projects: the projects' wave's P1 copies it
     (('voc-projects', 'DOCSHARE#share_1', 'META'), False),  # docshares
     (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
     (('voc-radar', 'RADARSCAN', 'x'), False),  # radar
     (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), False),  # library
-    (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), False),  # projects' links: another table, its own step
+    (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), True),  # projects' links: another table, P1's own step
     (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
 ])
 def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(script, row, passed):
@@ -2096,8 +2125,11 @@ def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(scr
 
 
 def test_a_family_stepped_in_one_table_still_waits_in_another(script):
-    """``projects`` moves in voc-projects and voc-participants: a step over one leaves the other's rows waiting."""
-    assert script.families.awaiting_step('projects', 'moves', ['voc-participants'])
+    """``projects`` moves in voc-projects and voc-participants, a step over each (P1): a family's step covers its own
+    table only, so its rows in a table no step walks still wait."""
+    assert not script.families.awaiting_step('projects', 'moves', ['voc-projects', 'voc-participants'])
+    # voc-agents holds no project row: a stand-in for a third table no projects step walks
+    assert script.families.awaiting_step('projects', 'moves', ['voc-projects', 'voc-agents'])
     assert not script.families.awaiting_step('settings', 'moves', ['voc-aggregates'])
     assert script.families.awaiting_step('settings', 'moves', ['voc-aggregates', 'voc-projects'])
     assert not script.families.awaiting_step('mcp_tokens', 'moves', ['voc-projects'])

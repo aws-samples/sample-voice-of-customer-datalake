@@ -18,6 +18,118 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.408.00] - 2026-12-07
+
+3h-M2's copy of the projects (the voc-projects wave, P1): each project's rows, its document versions, its comment
+threads and the two registries into default, and a project's links in voc-participants, each row's registry row put
+in default before it. Only the operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The copy step `projects`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-projects, the family
+  `projects`): `PROJECT#{id}` (its `META` and every child), `DOCUMENT_VERSIONS#PROJECT#{id}`,
+  `DCOMMENTS#{project}#{series}` and the registries `PROJECT_IDS` and `COMMENT_SERIES_IDS`, `pk` and `gsi1pk` under
+  default's prefix (`TABLE_PARTITION_ATTRIBUTES['voc-projects']`).
+- **The copy step `project_links`** (voc-participants, the family `projects`): a project's links to its lists and
+  people (`PROJECT#{id}`), with their project registered in default the same way, so it needs no order after `projects`.
+- **Registered before anything they name** (`scripts/workspaces/migration_projects.py`, new): default's hard delete
+  reaches a project's partitions only through its registry row `WS#{d}#PROJECT_IDS` / `{id}`, and a series' threads
+  only through its list row in the project's partition, `WS#{d}#PROJECT#{id}` / `COMMENT_SERIES#{series}`
+  (jobs/workspace_delete/sweeps.py). So before a page is copied, each of its rows gets its registry rows in default,
+  built from the deployment's own registries (read whole by the steps' page guard, `ProjectRegistries`, under the
+  page's lock):
+  - a project's registry row in one transaction with its id's claim, `PROJECT_ID#{id}` / `CLAIM` naming default
+    (shared/ws_repo.py `claim_project_id` through default's scoped view, each only if absent; `claimed_at` the
+    registry row's `created_at`), as a workspace's create writes them;
+  - then each commented series' list row (`comment_series_item`).
+  - They equal what the Scan copies when it reaches the registries, so it counts them `already`, and a stop at any
+    point leaves no copy the delete cannot reach. Counted `listed` / `listed_already`, as the listing hook's.
+- **The series registry becomes each project's list:** a `COMMENT_SERIES_IDS` row is copied as its project's
+  `COMMENT_SERIES#{series}` row (`series_id`, `listed_at`, the migration's two attributes), the workspace's form of
+  the list. A copy under `WS#{d}#COMMENT_SERIES_IDS` would be a partition no reader and no delete reads.
+- **What refuses the step, in the dry run too, before anything of the page is written** (each page's rows, its
+  registries and every needed project's claim are read and checked first, in both modes):
+  - **a row with an object** in the raw bucket (`object_not_moved`): a prototype's row (by its `PROTOTYPE#` sort key
+    or its `document_type`) or a product document's (`PRODUCT_DOC#`), whose objects sit at keys built from their ids;
+    or one holding an object's key or URL at any depth: `avatar_url`, `s3_raw_key` or `s3_extracted_key` set, or an
+    attribute named like a key, URI or URL (`…_key`, `…_uri`, `…_url`) holding an `s3://` value. People's text (a
+    comment, a version's body) is never read for one. The design rewrites each such key under `ws/{d}/` with its
+    object copied; that is the wave's P2 (the `objects` step copies `raw/` and `silver/` only, never these). Until
+    it lands, such a row is refused, never copied naming
+    an object default does not own;
+  - a verification fixture's project, its rows or its threads (`proj_vf_…`, never registered by design:
+    `verification_fixture_project`), for the operator to remove the fixture data first;
+  - a registered comment series whose project the registry does not hold (`orphan_comment_series`): threads a project
+    deleted before 7.200.00 left, which `scripts/projects/sweep_deleted_project_reviews.py` removes;
+  - a row whose project or series the registries do not name (`unregistered_partition`), a registry row written
+    after the page's registry read included;
+  - a project id that is not `LONG_OPAQUE_ID_RE`, or a series id that is not `SERIES_ID_RE` (`malformed_id`): the
+    delete drops such a registry row and reaches nothing;
+  - a registry row the copy cannot rebuild: no `created_at`, or a series row whose fields don't match its key
+    (`malformed_registry`);
+  - a `gsi1pk` other than `TYPE#PROJECT` on a project's `META`, or the row's own project's `#DOCUMENTS` /
+    `#PERSONAS` (`unknown_listing_index`);
+  - a claim of one of the ids naming another workspace, or no workspace (`claimed_elsewhere`): never overwritten;
+  - a registry row or series list row already at default's key that is neither equal nor the migration's own
+    earlier copy (`registry_differs`; only a write racing the step reaches it);
+  - a registry longer than `--max-pages` (`page_cap`).
+- **Not yet, for the mark and M3's verify** (docs/multi-workspace.md, written in "The cut-over mark"'s Verify and
+  Routes steps too): a deleted deployment project's registry row in default gets its `deleted_at` (its `META`'s delete
+  start, as a workspace's delete marks it) at the mark, which the mark's release needs (without it the export and
+  the adoption roll-up would read a deleted project as live once default is active); a project deleted in the
+  deployment after this copy loses its copy in M3's delta (a project and its children are among the families it
+  mirrors deletes for); the
+  verify maps each `COMMENT_SERIES_IDS` row to its project's `COMMENT_SERIES#` row, checks default's `PROJECT_IDS`
+  equals the deployment's with one claim naming default per id (and no claim naming default outside it), and runs
+  after the review links' copy (the copied `SHARE` pointers name links default does not hold before it).
+
+### Changed
+
+- **M1's precondition 5** (`scripts/workspaces/migrate_default.py` `claims_check`, `project_claims`): it now counts
+  every `PROJECT_ID#` claim except those naming the migration's own default, and only while the slug's holder is that
+  default (`migrations_default`: `migrating`, made by the migration). Each copy step runs M1 again, so without this,
+  every step after `projects` would refuse on the claims `projects` wrote. A claim naming another workspace, or no
+  workspace, still refuses.
+- **Until the mark, the claims serve nothing of default.** Default is `migrating`, so each reader that resolves by
+  claim answers nothing for a claim naming it: the product-doc extractor (`_require_admitted`: the claim's workspace
+  `active`), and the MCP pin's fallback (`mcp_workspace_pin._viewable_where_it_lives`, through `current_context`,
+  which answers only in an active workspace). The deployment's own rows keep serving. One answer changes once
+  `RESOLVE` is on: a pin of a deployment project made from inside another workspace reads not found instead of
+  "pinned elsewhere" while the claim names the migrating default (fail-closed; nothing is shown).
+- **Every copy step's `--apply` checks its whole page's keys before its first write** (`migrate_copy.py`
+  `_copy_one_page`, `_rewrite_page`): each row's key rewrite now runs for every family before anything is written, as
+  the dry run's does, not only for the families with a rule of their own, so an item naming a workspace
+  (`item_names_workspace`) stops `runs` and `forms`, the steps whose families have no rule, before their page's first
+  copy too (it stopped them part-way through it before).
+- **A projects refusal or a registry past `--max-pages` stops a page by name** (`_PAGE_STOPS`, `_stopped_fields`:
+  `page_cap`), in the dry run and `--apply` alike, beside the steps' other stops. In `--apply` (the dry run registers
+  nothing), a registered step whose guard read no registries for its page (another guard than `ProjectRegistries`)
+  refuses (`registries_unread`): it fails closed, never copies a row unregistered. The guard reads nothing for a page with no row of its family (`project_links`'
+  pages of people and lists).
+- **A series registry row whose ids are not shaped like ids** is refused `malformed_id` whichever check meets it
+  first (migration_projects.py `series_ids`, shared by `registries` and `series_listing`: the step's transform runs
+  before its page guard).
+- **M1 no longer waits on the projects** (`scripts/workspaces/migration_families.py` `STEPPED`, 7.394.00's list of
+  what M2 copies): `('voc-projects', 'projects')` and `('voc-participants', 'projects')`, this step's two tables, so
+  precondition 2 no longer refuses a deployment's projects and their links as a family with no step. Their objects'
+  prefixes (`avatars/`, `projects/`, `prototypes/`) still refuse `s3_prefixes` until the wave's P2.
+- `lambda/shared/ws_repo.py`'s note on the claims (a comment only) names the one claim that may exist without its
+  `META`, the migration's for default until its step ends, and that the planned id-only reader (refuse when both
+  the deployment's row and a claim exist, not built) must let it stand until the mark.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_projects.py` (new) and `test_migrate_default_script.py` (the claims stubs
+  take default's id; 2 new tests), against moto; `test_migrate_copy_runs.py`: a page with an item naming a workspace
+  writes none of its rows in `--apply` (red on 8db835d12: four runs copied first); `test_migration_copy.py`'s table
+  that is not copied is now
+  voc-agents (voc-projects is). P1 was judged GO on 7a017e7e8 (5a2d89bae, 7.378.00) and rebuilt on 8db835d12,
+  merged with the M2 steps landed since (the page guard, the objects and feedback steps); then carried onto train 16
+  (43aa2230c), merged with E1's `engineering` step and M1's `s12a` check, and given M1's stepped pairs (above).
+- `test_migrate_default_script.py`, M1's waiting families: a project's row and its link now pass precondition 2 (red
+  without the pairs: `test_m1s_stepped_families_are_exactly_the_copy_steps_families` and both rows), and a family's
+  step covers its own tables only (`projects`' two, and still waiting in a third).
+
 ## [7.407.00] - 2026-12-07
 
 Node.js 26 everywhere on this branch, pinned to one version, 26.13.1 (the owner, 2026-12-06: "move voc-multiplayer

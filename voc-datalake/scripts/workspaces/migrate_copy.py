@@ -9,7 +9,9 @@ responses and the prototypes' pins, without the short-lived rows: a visit's dedu
 erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
 their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
 watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``, ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins'
-watermarks: ``COPY_STEPS``' notes); then ``plugins`` (each plugin's settings and its enable in default:
+watermarks: ``COPY_STEPS``' notes), ``projects`` and ``project_links`` (the projects' wave, P1: each row's project
+registered in default, with its id's claim, before the row; the rules are migration_projects.py, beside this script,
+and the step's page guard is ``ProjectRegistries``); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
@@ -74,15 +76,18 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,engineering,plugins,design-tools} [--apply] [--prefix PREFIX] [--report PATH]
+         watermarks,engineering,projects,project_links,plugins,design-tools} [--apply] [--prefix PREFIX]
+        [--report PATH]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import secrets
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -94,6 +99,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
+import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import memory_store, migration_lock
@@ -136,7 +142,7 @@ from shared.workspace_plugin_settings import (
     workspace_ceiling,
 )
 from shared.workspace_plugin_store import SharedSecretStore, StoreClients, WorkspaceStore
-from shared.ws_repo import WorkspaceScope, ws_table
+from shared.ws_repo import PROJECTS_TABLE_ENV, WorkspaceScope, claim_project_id, project_claim, ws_table
 
 CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
@@ -255,6 +261,15 @@ class Store:
     #: (the put, each multipart part, the completion: migration_objects.py ``copy_object``).
     copy_object: Callable[[str, str, objects.Listed, Callable[[], None]], objects.Copied] = (
         lambda _ws, _family, _listed, _renew: objects.Copied(objects.COPIED, '', ''))
+    #: The projects' steps (P1): every row of one partition of a table, strongly consistent (the deployment's two
+    #: registries; m1.PageCapReached past ``--max-pages``).
+    query_partition: Callable[[str, str], list[dict[str, Any]]] = lambda _table, _pk: []
+    #: In voc-projects, for default: a registry row's copy and its project id's claim (naming default, its time) in
+    #: one transaction, each only if absent (False when cancelled); the workspace id a claim names (None: no claim;
+    #: ``''``: a claim naming none); the claim alone, only if absent (False when one exists).
+    put_registered: Callable[[Mapping[str, Any], str, str, str], bool] = lambda _item, _project, _ws, _at: True
+    project_claim: Callable[[str], str | None] = lambda _project: None
+    put_claim: Callable[[str, str, str], bool] = lambda _project, _ws, _at: True
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -783,7 +798,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'objectives': ('voc-aggregates', ('user_contexts',)),
     # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
     # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
-    # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
+    # (``project_links``, the family ``projects``, as the workspace delete names them); the asks are a blocker (M1).
     # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), a named blocker.
     'participants': ('voc-participants', ('participants',)),
     # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
@@ -811,7 +826,24 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # forms and the agents' runs are the next steps; M1 refuses the family until default's delete sweeps it and the
     # erasure reaches it (E4).
     'engineering': ('voc-engineering', ('engineering',)),
+    # The projects' wave, P1 (migration_projects.py): each project's rows, its document versions, its comment threads
+    # and the two registries, each row's project registered in default (``WS#{d}#PROJECT_IDS`` and the id's claim)
+    # and each thread's series listed in its project's partition before the page is copied (``ProjectRegistries``);
+    # then a project's links in voc-participants, registered the same way (the hard delete reaches them through that
+    # registry). No object moves yet: a row naming one refuses (migration_projects.py ``check_objects``,
+    # ``object_not_moved``) until the wave's P2 (the projects' objects: prototype pages, product documents, avatars)
+    # rewrites it under ``ws/{d}/``; the ``objects`` step copies ``raw/`` and ``silver/`` only, never these.
+    'projects': ('voc-projects', ('projects',)),
+    'project_links': ('voc-participants', ('projects',)),
 }
+#: The steps whose family is registered before each page (migration_projects.py ``register_page``), from the
+#: deployment's registries in voc-projects.
+REGISTERED_STEPS: Final = frozenset({'projects', 'project_links'})
+PROJECTS_TABLE: Final = 'voc-projects'
+#: A family's refusal, the engine's and the projects' rules' by name: migration_projects.py's ``Refused`` is the
+#: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
+#: (a host that reloads one without the other), never a crash past the report.
+REFUSALS: Final = (copier.ItemRefused, project_rules.Refused)
 
 
 # A source profile's window fields (shared/retention_defaults.py ``WINDOW_FIELDS``, imported): a workspace's profile
@@ -1062,7 +1094,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'user_contexts': objectives_item,
                                                           'watermarks': watermarks_item, 'memory': memory_item,
                                                           'conversations': conversations_item,
-                                                          'engineering': engineering_item}
+                                                          'engineering': engineering_item,
+                                                          'projects': project_rules.projects_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -1104,12 +1137,77 @@ def _no_guard(_by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
 def page_guard(store: Store, step: str, ws: str) -> PageGuard:
     """The step's page guard, built once per run: the conversations' members check (``owners_are_members``), the
     memory's events held to the deployment's memories (``EventMemories``, which reads their ids only when a page holds
-    an event); no check for any other step."""
+    an event), the projects' rows held to the deployment's registries (``ProjectRegistries``); no check for any other
+    step."""
     if step == 'conversations':
         return partial(owners_are_members, store, ws)
     if step == 'memory':
         return EventMemories(store)
+    if step in REGISTERED_STEPS:
+        return ProjectRegistries(store, ws)
     return _no_guard
+
+
+class ProjectRegistries:
+    """The projects' steps' guard (P1): each page's rows held to the deployment's two project registries
+    (voc-projects' ``PROJECT_IDS`` and ``COMMENT_SERIES_IDS``), read whole with each page (strongly consistent, under
+    the page's lock in ``--apply``, so a long walk judges fresh ones), every row through migration_projects.py
+    ``check_row`` and every project the page needs through its claim (``check_claims``), before anything of the page
+    is written: ItemRefused. The registries it read are the page's (``found``), which ``_register`` puts in default
+    before the page's rows."""
+
+    def __init__(self, store: Store, ws: str) -> None:
+        self._store, self._ws = store, ws
+        self.found: project_rules.Registries | None = None
+
+    def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+        self.found = None  # never a page's state left from another: set only once this page passed
+        if not any(by_family.values()):  # nothing to judge or register (a page of another family): no read
+            self.found = project_rules.Registries({}, {})
+            return
+        store = self._store
+        found = project_rules.registries(store.query_partition(PROJECTS_TABLE, project_rules.PROJECT_REGISTRY_PK),
+                                         store.query_partition(PROJECTS_TABLE, project_rules.SERIES_REGISTRY_PK))
+        for rows in by_family.values():
+            for row in rows:
+                project_rules.check_row(row, found)
+            project_rules.check_claims(project_rules.page_projects(rows, found), self._ws, store.project_claim)
+        self.found = found
+
+
+#: A registered step's page whose registries its guard did not read (another guard than ``ProjectRegistries``): never
+#: copied, as its rows would be copies default's hard delete cannot find.
+REGISTRIES_UNREAD: Final = 'registries_unread'
+
+
+def _registries_read(step: str, guard: PageGuard) -> project_rules.Registries | None:
+    """The registries a registered step's guard read for this page (``REGISTERED_STEPS``), None for any other step;
+    ItemRefused (``registries_unread``) when the step's guard read none: a registered step fails closed."""
+    if step not in REGISTERED_STEPS:
+        return None
+    found = guard.found if isinstance(guard, ProjectRegistries) else None
+    if found is None:
+        raise copier.ItemRefused(project_rules.FAMILY, REGISTRIES_UNREAD)
+    return found
+
+
+def _register(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, Any]], found: project_rules.Registries,
+              counts: copier.Counts) -> None:
+    """A registered step's page: each row's registry rows put in default before the rows (migration_projects.py
+    ``register_page``), counted as listings (``listed``: put by this run, ``listed_already``: there)."""
+    def copy_of(row: Mapping[str, Any]) -> dict[str, Any]:
+        return project_rules.projects_item(copier.copied_item(row, PROJECTS_TABLE, project_rules.FAMILY, ws, at))
+
+    writes = project_rules.RegistryWrites(
+        put_together=lambda item, project, claimed_at: store.put_registered(item, project, ws, claimed_at),
+        claim_of=store.project_claim,
+        put_claim=lambda project, claimed_at: store.put_claim(project, ws, claimed_at),
+        put_new=lambda item: store.put_copy(PROJECTS_TABLE, item),
+        existing=lambda item: store.read_copy(PROJECTS_TABLE, item),
+        same=copier.same_or_ours)
+    done = project_rules.register_page(rows, found, ws, copy_of, writes)
+    counts.listed += done.put
+    counts.listed_already += done.already
 
 
 class EventMemories:
@@ -1386,17 +1484,25 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
     for _page in range(max_pages):
         items, cursor = store.scan_page(table, cursor)
         by_family = _family_rows(items, table, names)
+        _rewrite_page(by_family, transforms, table, ws, '')
         for name, rows in by_family.items():
-            transform = transforms.get(name)
-            for row in rows:
-                copied = copier.copied_item(row, table, name, ws, '')
-                if transform is not None:
-                    transform(copied)
             counts[name] += len(rows)
         guard(by_family)  # after the rules, as --apply's page checks them
         if cursor is None:
             return counts
     return None
+
+
+def _rewrite_page(by_family: Mapping[str, Sequence[Mapping[str, Any]]], transforms: Mapping[str, copier.Transform],
+                  table: str, ws: str, at: str) -> None:
+    """Every row of a page through its family's rewrite (the keys', then the family's transform when it has one),
+    before anything of the page is written, in the dry run and ``--apply`` alike: ItemNamesWorkspace, ItemRefused."""
+    for name, rows in by_family.items():
+        transform = transforms.get(name)
+        for row in rows:
+            copied = copier.copied_item(row, table, name, ws, at)
+            if transform is not None:
+                transform(copied)
 
 
 def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callable[..., dict[str, Any]],
@@ -1445,7 +1551,9 @@ def _stopped_fields(stopped: Exception) -> dict[str, Any]:
     item never copied as it is); a feedback item's object copied now (``_object_ready``) by the object copy's rule."""
     if isinstance(stopped, CheckpointMoved):
         return {'reason': CHECKPOINT_MOVED}
-    if isinstance(stopped, copier.ItemRefused):
+    if isinstance(stopped, m1.PageCapReached):  # a registry past --max-pages (P1): never judged on part of it
+        return {'reason': PAGE_CAP}
+    if isinstance(stopped, REFUSALS):
         return {'reason': stopped.reason, 'family': stopped.family}
     reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,
                objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED,
@@ -1464,8 +1572,8 @@ class CheckpointMoved(Exception):
 
 
 #: What stops a copy step's page, each named in its report (``_stopped_fields``).
-_PAGE_STOPS: Final = (CheckpointMoved, copier.FamilyDiffers, copier.ItemNamesWorkspace, copier.ItemRefused,
-                      objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused)
+_PAGE_STOPS: Final = (CheckpointMoved, copier.FamilyDiffers, copier.ItemNamesWorkspace, *REFUSALS,
+                      objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused, m1.PageCapReached)
 
 
 def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mapping[str, Any],
@@ -1496,12 +1604,7 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     noted = inline if inline is not None else []
     before = len(noted)
     transforms = _transforms(store, ws, apply=True, renew=renew, inline=noted)
-    for name, rows in by_family.items():  # a row its family's rule refuses stops the page before any item is written
-        transform = transforms.get(name)
-        if transform is None:
-            continue
-        for row in rows:
-            transform(copier.copied_item(row, table, name, ws, at))
+    _rewrite_page(by_family, transforms, table, ws, at)  # a row its rule refuses stops the page before any write
     guard(by_family)
     copied_now = len(noted) > before
     if copied_now:
@@ -1511,7 +1614,10 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         # Before the page's items, as a listing row: default's hard delete walks its days from this watermark, and
         # the aggregator, which lowers it for every other write, never wakes for the migration's (MIGRATED_AT).
         store.lower_earliest_date(ws, min(days))
+    registered = _registries_read(step, guard)
     for name, rows in by_family.items():
+        if registered is not None:  # registered before anything they name (P1)
+            _register(store, ws, at, rows, registered, families[name])
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
         copier.list_page(rows, table, name, ws, at, families[name],
@@ -1806,6 +1912,9 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
     def raw_bucket() -> str:  # read when the objects step first needs it (M1's lookup: SetupError when absent)
         return m1.bucket_names(deployment.resources)['raw']
 
+    def projects() -> Any:  # voc-projects, named only by the projects' steps (another step's deployment needs none)
+        return dynamodb.Table(deployment.family_tables[PROJECTS_TABLE])
+
     return Store(
         default_holder=lambda: m1.slug_holder(workspaces, DEFAULT_WORKSPACE_SLUG),
         meta=lambda ws: m1.workspace_meta(workspaces, ws),
@@ -1856,6 +1965,11 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         object_page=lambda prefix, after: objects.listing_page(aws.client('s3'), raw_bucket(), prefix, after),
         copy_object=lambda ws, family, listed, renew: objects.copy_object(aws.client('s3'), raw_bucket(), ws, family,
                                                                           listed, renew),
+        query_partition=lambda table, pk: query_partition(dynamodb.Table(deployment.family_tables[table]), pk,
+                                                          max_pages),
+        put_registered=lambda item, project, ws, at: put_registered(projects(), item, project, ws, at),
+        project_claim=lambda project: claim_workspace(projects(), project),
+        put_claim=lambda project, ws, at: put_claim(projects(), project, ws, at),
     )
 
 
@@ -1954,6 +2068,77 @@ def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier
             return False
         raise
     return True
+
+
+def query_partition(table: Any, pk: str, max_pages: int) -> list[dict[str, Any]]:
+    """Every row of ``table``'s partition ``pk``, strongly consistent, page by page; m1.PageCapReached past
+    ``max_pages`` (never part of a partition)."""
+    rows: list[dict[str, Any]] = []
+    start: Mapping[str, Any] | None = None
+    for _page in range(max_pages):
+        request: dict[str, Any] = {'KeyConditionExpression': '#pk = :pk', 'ExpressionAttributeNames': {'#pk': 'pk'},
+                                   'ExpressionAttributeValues': {':pk': pk}, 'ConsistentRead': True}
+        if start:
+            request['ExclusiveStartKey'] = dict(start)
+        response = table.query(**request)
+        rows.extend(response.get('Items', []))
+        start = response.get('LastEvaluatedKey')
+        if not start:
+            return rows
+    raise m1.PageCapReached(f'more than {max_pages} pages of the partition {pk}: raise --max-pages')
+
+
+@contextmanager
+def _as_projects_table(table: Any) -> Generator[None]:
+    """The workspace layer writes a claim in the projects table only (shared/ws_repo.py ``PROJECTS_TABLE_ENV``, the
+    Lambdas' setting): named so for one write, as it was after. A process naming another table refuses
+    (m1.SetupError): a claim is never written where its readers do not look. It sets the whole process's
+    environment: for this single-threaded operator script only, never a threaded or Lambda caller."""
+    before = os.environ.get(PROJECTS_TABLE_ENV)
+    if before not in (None, table.name):
+        raise m1.SetupError(f"{PROJECTS_TABLE_ENV} names another table than the deployment's voc-projects")
+    os.environ[PROJECTS_TABLE_ENV] = table.name
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop(PROJECTS_TABLE_ENV, None)
+
+
+def _claimed_with(table: Any, items: Sequence[Mapping[str, Any]], project: str, ws: str, at: str) -> bool:
+    """``items`` (each put only if absent) and ``project``'s claim naming ``ws`` (``claim_project_id``, put only if
+    absent) in one transaction through default's scoped view of voc-projects; False when it was cancelled."""
+    scope = WorkspaceScope(ws)
+    entries = [{'Put': {'Item': dict(item), 'ConditionExpression': 'attribute_not_exists(pk)'}} for item in items]
+    with _as_projects_table(table):
+        try:
+            ws_table(scope, table).transact_write_items(
+                entries, outside=claim_project_id(project, workspace=scope, claimed_at=at))
+        except ClientError as error:
+            if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
+                return False
+            raise
+    return True
+
+
+def put_registered(table: Any, item: Mapping[str, Any], project: str, ws: str, at: str) -> bool:
+    """Default's registry row ``item`` and ``project``'s claim, together, each only if absent (``_claimed_with``)."""
+    return _claimed_with(table, [item], project, ws, at)
+
+
+def put_claim(table: Any, project: str, ws: str, at: str) -> bool:
+    """``project``'s claim naming ``ws`` alone, only if absent; False when one exists."""
+    return _claimed_with(table, [], project, ws, at)
+
+
+def claim_workspace(table: Any, project: str) -> str | None:
+    """The workspace id ``project``'s claim names (shared/ws_repo.py ``project_claim``), None with no claim, ``''``
+    for a claim naming none (never read as default's)."""
+    try:
+        scope = project_claim(table, project)
+    except ValueError:
+        return ''
+    return None if scope is None else scope.ws
 
 
 def read_item(table: Any, item: Mapping[str, Any], *,

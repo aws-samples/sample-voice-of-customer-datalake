@@ -200,7 +200,8 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-participants', MOVES, 'participants', 'PERSON#', 'EMAIL#', 'LIST#', 'PEOPLE', 'LISTS', personal=True),
     # A project's links to its lists and people (``PROJECT#{id}``, each naming who added it): default's hard delete
     # reaches them only through voc-projects' ``WS#{d}#PROJECT_IDS`` registry (jobs/workspace_delete/sweeps.py), so
-    # they move with the projects' copy, after it writes that registry, never with the participants'.
+    # they move with the projects (migrate_copy.py ``project_links``, each link's project registered in default first),
+    # never with the participants'.
     *_forms('voc-participants', MOVES, 'projects', 'PROJECT#', personal=True),
     # an ask's mirror in its person's partition (participants_asks.py): the ask's, not the person's
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
@@ -264,7 +265,10 @@ STEPPED: Final = frozenset({
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
     ('voc-feedback', 'feedback'),
     # 3g3-c E1's step: its family stays a blocker (M1 refuses it) until default's delete and the erasure reach it
-    ('voc-engineering', 'engineering')})
+    ('voc-engineering', 'engineering'),
+    # the projects' wave, P1: a project's rows in voc-projects and its links in voc-participants (each registered in
+    # default before its page, so default's hard delete reaches them)
+    ('voc-projects', 'projects'), ('voc-participants', 'projects')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})

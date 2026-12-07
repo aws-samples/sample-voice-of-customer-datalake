@@ -11,9 +11,12 @@ from typing import Any
 from shared.test.repo_paths import load_module_from_path, repo_root
 
 #: The modules loading migrate_copy.py brings in by name (it loads migrate_default.py, which loads S0's script, its
-#: backfill and the projects handler), removed again after the test module unless they were there before.
+#: backfill and the projects handler, and its engine and the projects' rules beside it), removed again after the test
+#: module unless they were there before. migration_projects with them: it subclasses migration_copy's ItemRefused, so
+#: one kept past its engine would raise a refusal the next module's migrate_copy.py does not catch.
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
-    'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler')
+    'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
+    'migration_copy', 'migration_projects')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:
@@ -99,7 +102,7 @@ READY_DRY_RUN: dict[str, Any] = {'status': 'ready', 'checks': [{'name': 'familie
 
 def migrate_copy_script() -> Iterator[ModuleType]:
     """migrate_copy.py loaded for one test module (a module-scoped fixture yields from it)."""
-    yield from loaded_script('migrate_copy', MIGRATE_COPY_SCRIPT, (*LOADED_BY_MIGRATE_COPY, 'migration_copy'))
+    yield from loaded_script('migrate_copy', MIGRATE_COPY_SCRIPT, LOADED_BY_MIGRATE_COPY)
 
 
 def run_copy_step(script: ModuleType, step: str, store: Any, holder: str, *, apply: bool = True,

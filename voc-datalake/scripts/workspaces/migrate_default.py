@@ -185,7 +185,8 @@ class Readers:
     slug_holder: Callable[[str], str | None]
     #: A workspace's ``META`` (its status and creator), or None: whether the slug's holder is the migration's own.
     workspace_meta: Callable[[str], Mapping[str, Any] | None]
-    claims: Callable[[int, int], tuple[int, list[str]]]
+    #: The claims counted (a page, the pages at most, the migration's own default's id: its claims not counted).
+    claims: Callable[[int, int, str | None], tuple[int, list[str]]]
     retention_state: Callable[[], str | None]
     queue_depths: Callable[[], Mapping[str, int | None]]
     family_rows: Callable[[int], Iterable[families.Row]]
@@ -547,10 +548,10 @@ def is_migrations_default(meta: Mapping[str, Any] | None) -> bool:
     return meta is not None and meta.get('status') == MIGRATING and meta.get('created_by') == MIGRATION_ACTOR
 
 
-def default_slug_check(readers: Readers, judged: bool) -> Check:
-    """Precondition 4 as read: the slug's holder, and whether it is the migration's own default."""
+def migrations_default(readers: Readers) -> tuple[str | None, bool]:
+    """The ``default`` slug's holder, and whether it is the migration's own default."""
     holder = readers.slug_holder(DEFAULT_WORKSPACE_SLUG)
-    return slug_check(holder, judged, holder is not None and is_migrations_default(readers.workspace_meta(holder)))
+    return holder, holder is not None and is_migrations_default(readers.workspace_meta(holder))
 
 
 def slug_check(holder: str | None, judged: bool = True, ours: bool = False) -> Check:
@@ -567,11 +568,14 @@ def slug_check(holder: str | None, judged: bool = True, ours: bool = False) -> C
     return Check(4, 'default_slug', True, f'reserved and {held}')
 
 
-def claims_check(read: Callable[[int, int], tuple[int, list[str]]], max_pages: int) -> Check:
-    """Precondition 5: no ``PROJECT_ID#`` claim (none can exist while no route passes a workspace); a bound reached
-    refuses this check, named, never a partial count."""
+def claims_check(read: Callable[[int, int, str | None], tuple[int, list[str]]], max_pages: int,
+                 own_default: str | None = None) -> Check:
+    """Precondition 5: no ``PROJECT_ID#`` claim (none can exist while no route passes a workspace) but those naming
+    the migration's own default (``own_default``: M2's projects step claims each deployment project id for it, as a
+    workspace's create does; M1 run again after it still judges the rest); a bound reached refuses this check,
+    named, never a partial count."""
     try:
-        found, first = read(CLAIM_PAGE, max_pages)
+        found, first = read(CLAIM_PAGE, max_pages, own_default)
     except PageCapReached as bound:
         return Check(5, 'no_project_claims', False, f'not counted: {bound}')
     return Check(5, 'no_project_claims', found == 0,
@@ -812,9 +816,10 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         if samples > 1 and not quiet.is_quiet(depths, work):  # the wait ran out: report each kind as read now, not
             work = readers.work(max_pages, quiet.WORK)        # a zero from an earlier sample, and the queues after it
             depths = readers.queue_depths()                   # (work that ended meanwhile left its message)
+        holder, ours = migrations_default(readers)
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
-                  s12a_check(release.passed), default_slug_check(readers, release.passed),
-                  claims_check(readers.claims, max_pages),
+                  s12a_check(release.passed), slug_check(holder, release.passed, ours),
+                  claims_check(readers.claims, max_pages, holder if ours else None),
                   queues_check(depths, prefix, samples), work_check(work, samples),
                   schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),
                   erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
@@ -958,14 +963,19 @@ def workspace_meta(workspaces: Any, ws: str) -> Mapping[str, Any] | None:
                                ExpressionAttributeNames={'#s': 'status'}).get('Item')
 
 
-def project_claims(projects: Any, page: int, max_pages: int) -> tuple[int, list[str]]:
-    """How many ``PROJECT_ID#`` claims voc-projects holds, and the first ``FIRST_IDS`` ids; raises RuntimeError past
-    ``max_pages`` (never a partial count)."""
+def project_claims(projects: Any, page: int, max_pages: int, own_default: str | None = None) -> tuple[int, list[str]]:
+    """How many ``PROJECT_ID#`` claims voc-projects holds but those naming ``own_default`` (the migration's own
+    default, when given), and the first ``FIRST_IDS`` ids; raises RuntimeError past ``max_pages`` (never a partial
+    count)."""
     found, first, start = 0, [], None
+    others = {} if own_default is None else {
+        'FilterExpression': 'begins_with(pk, :claim) AND (attribute_not_exists(#ws) OR #ws <> :own)',
+        'ExpressionAttributeNames': {'#ws': 'workspace_id'},
+        'ExpressionAttributeValues': {':claim': PROJECT_CLAIM_PREFIX, ':own': own_default}}
     for _ in range(max_pages):
         kwargs: dict[str, Any] = {'ProjectionExpression': 'pk', 'Limit': page,
                                   'FilterExpression': 'begins_with(pk, :claim)',
-                                  'ExpressionAttributeValues': {':claim': PROJECT_CLAIM_PREFIX}}
+                                  'ExpressionAttributeValues': {':claim': PROJECT_CLAIM_PREFIX}, **others}
         if start is not None:
             kwargs['ExclusiveStartKey'] = start
         response = projects.scan(**kwargs)
@@ -1092,7 +1102,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         deployed_versions=lambda: deployed_versions(aws.client('lambda'), resources),
         slug_holder=lambda slug: slug_holder(dynamodb.Table(tables['workspaces']), slug),
         workspace_meta=lambda ws: workspace_meta(dynamodb.Table(tables['workspaces']), ws),
-        claims=lambda page, pages: project_claims(projects, page, pages),
+        claims=lambda page, pages, own: project_claims(projects, page, pages, own),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
         family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages),

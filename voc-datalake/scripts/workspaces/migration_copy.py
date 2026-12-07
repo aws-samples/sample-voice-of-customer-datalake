@@ -63,6 +63,9 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     # voc-participants (M2 #6): ``pk``, and ``gsi1pk``, the ``LISTS`` / ``PEOPLE`` partitions of its listing index
     # (shared/participants_keys.py), so a copied list or person is found in default's own listing.
     'voc-participants': ('pk', 'gsi1pk'),
+    # voc-projects (the projects' wave, P1): ``pk``, and ``gsi1pk``, its one index's partition (``TYPE#PROJECT``, a
+    # project's ``PROJECT#{id}#DOCUMENTS`` / ``#PERSONAS``: migration_projects.py ``check_listing_index``).
+    'voc-projects': ('pk', 'gsi1pk'),
     # voc-memory (M2 #3): ``pk``, and ``gsi1pk``, a memory's status partition (shared/memory_store.py
     # ``status_partition``: a workspace's is ``WS#{ws}#MEMSTATUS#…``), so default's memories rank and list in default's
     # own index partitions.
@@ -209,6 +212,12 @@ def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
     return there.get(MIGRATED_FROM) == copied[MIGRATED_FROM] and MIGRATED_AT in there
 
 
+def same_or_ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
+    """Whether the item at default's key may stand for ``copied``: equal to it, or the migration's own earlier copy
+    of the same source item (what ``copy_page`` counts ``already`` or ``changed``, never a stop)."""
+    return canonical(there) == canonical(copied) or _ours(there, copied)
+
+
 #: A family's own rewrite of an item after ``copied_item`` (the design's per-family rules: a settings kind's fields,
 #: later an object key): the copy as default holds it, what the compare and the digest read. ItemRefused for an item
 #: the family cannot copy as it is.
@@ -328,6 +337,9 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.
 LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
 LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates'}
+#: The families whose rows' registry rows the step puts in default before each page (migration_projects.py
+#: ``register_page``), counted as listings are (``listed``, ``listed_already``).
+REGISTERED_FAMILIES: Final = frozenset({'projects'})
 
 
 def listing_table(table: str, family: str) -> str:
@@ -391,7 +403,7 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str]) -> Resumed:
 
     families = {name: Counts(read=counted(name, 'read'), copied=counted(name, 'copied'),
                              already=counted(name, 'already'), changed=counted(name, 'changed'),
-                             lists=name in LISTING_FAMILIES, listed=counted(name, 'listed'),
+                             lists=name in LISTING_FAMILIES | REGISTERED_FAMILIES, listed=counted(name, 'listed'),
                              listed_already=counted(name, 'listed_already'))
                 for name in names}
     cursor = (row or {}).get('cursor')

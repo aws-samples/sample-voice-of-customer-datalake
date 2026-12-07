@@ -305,6 +305,15 @@ def test_an_item_naming_a_workspace_refuses_by_name(script, deployment):
     assert migration_lock.holder(deployment.aggregates, script.m1.utc_now()) is None  # released after the page
 
 
+def test_a_page_with_an_item_naming_a_workspace_writes_none_of_its_rows(script, deployment):
+    """Every row's key rewrite runs before the page's first write in --apply, as in the dry run (migrate_copy.py
+    ``_rewrite_page``): the page's other runs are not copied before the bad item is met."""
+    deployment.aggregates.put_item(Item={'pk': 'CIRCUIT#bad', 'sk': 'STATE', 'metric_type': f'WS#{deployment.ws}#x'})
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason')) == ('refused', 'item_names_workspace')
+    assert copies_of(deployment) == {}
+
+
 def _lock_calls(store, calls: list[str]):
     """``store`` with its lock's takes and releases recorded in ``calls``, then made."""
     def take(holder: str) -> None:

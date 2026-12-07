@@ -2681,7 +2681,7 @@ link's id.
     rows are the KEPT `person_preferences`), and `migrate_copy.py participants` copies voc-participants' people,
     guards, lists and memberships, `pk` and `gsi1pk` under default's prefix (an unknown `gsi1pk` refuses). A
     project's links there are the `projects` family's: default's delete reaches them only through
-    `WS#{d}#PROJECT_IDS`, so they move with the projects' copy, after it writes that registry.
+    `WS#{d}#PROJECT_IDS`, so they move with the projects (`project_links`, P1 below), registered first.
     - They use the engine's **listing-row hook** (`LISTINGS`, `list_page` in `migration_copy.py`): each partition a
       page holds is listed in its store's own index first (`WS#{d}#USERCTX_SUBS` / `{sub}`; `WS#{d}#PARTICIPANTS` /
       the partition), its key built by the store's own function, with `MIGRATED_AT` and `migrated_from`, put only if
@@ -2835,6 +2835,45 @@ link's id.
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
     or `.md`, and its full-match key pattern drops the copy. The other prefixes (product documents, prototypes,
     avatars, library, memory imports, the import bucket's `processed/`) follow, each with its family.
+  - **The projects (the voc-projects wave's P1, 7.408.00):** `migrate_copy.py projects` copies voc-projects'
+    `projects` family (each project's partition, its document versions, its comment threads, the two registries),
+    `pk` and `gsi1pk` under default's prefix; `migrate_copy.py project_links` copies a project's links in
+    voc-participants. The rules are in `scripts/workspaces/migration_projects.py`, and the steps' page guard is
+    `ProjectRegistries`:
+    - **Registered first:** before a page is copied, each row's registry rows are put in default, built from the
+      deployment's registries (read whole by the guard, under the page's lock). First the project's registry row
+      (`WS#{d}#PROJECT_IDS` / `{id}`), in one transaction with its id's claim naming default (`claim_project_id`,
+      `claimed_at` the registry row's `created_at`). Then a thread's series list row
+      (`WS#{d}#PROJECT#{id}` / `COMMENT_SERIES#{series}`). That way the hard delete finds every copy, even after a
+      stop. They equal what the Scan copies later, so the Scan counts them `already`. `project_links` registers its
+      projects the same way, so it runs in either order.
+    - **The series registry becomes each project's list** (`comment_series_item`): no copy under
+      `WS#{d}#COMMENT_SERIES_IDS`, a partition nothing in a workspace reads.
+    - **Refused, in the dry run too, before anything of the page is written** (its rows, its registries and every
+      needed project's claim read first, in both modes): a row with an object (`object_not_moved`: a prototype's or
+      product document's row, an avatar, a stored key, an `s3://` value; the wave's P2 rewrites them under
+      `ws/{d}/` and copies the objects, which the `objects` step, `raw/` and `silver/` only, never does), a
+      verification fixture's project (`verification_fixture_project`), an
+      unregistered project or series (`unregistered_partition`), a malformed id (`malformed_id`), a registry row it
+      cannot rebuild (`malformed_registry`), an unknown `gsi1pk` (`TYPE#PROJECT` only on a project's `META`), a claim
+      naming another workspace or none (`claimed_elsewhere`), a registry row another write put at default's key
+      (`registry_differs`), a registry past `--max-pages` (`page_cap`), and a commented series whose project the
+      registry does not hold (`orphan_comment_series`: threads a project deleted before 7.200.00 left;
+      `scripts/projects/sweep_deleted_project_reviews.py` removes them).
+    - **While the claims name the migrating default** (from this step to the mark), a pin of a deployment project
+      made from inside another workspace reads not found instead of "pinned elsewhere" once `RESOLVE` is on
+      (`mcp_workspace_pin._viewable_where_it_lives`: the claim's workspace is not active). Only that message
+      changes, and nothing is shown.
+    - **M1's precondition 5** counts every claim but the migration's own default's, so the steps after `projects`
+      still pass it.
+    - **Left for the mark and M3's verify**: a deleted deployment project's registry row gets `deleted_at` (its
+      `META`'s delete start) at the mark, so the export and the adoption roll-up skip it as a workspace's delete
+      makes them; a project deleted in the deployment after this copy loses its copy in M3's delta (a project and its
+      children are among the families it mirrors deletes for); the verify maps each `COMMENT_SERIES_IDS` source to
+      its project's `COMMENT_SERIES#` row (a compare per source partition would see extra rows in the project's
+      partition), checks default's `PROJECT_IDS` equals the deployment's with one claim naming default per id and
+      none outside it, and runs after the review links' copy (the copied threads' `SHARE` pointers name links default
+      holds only then).
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
@@ -2958,7 +2997,11 @@ queued in Lambda's async queue between two is not seen until it starts.
    migration's own
    ([whose item it is](#counts-digests-and-checkpoints)). Accounts and tokens added since M2 are added.
 3. **Verify.** Every count and digest again, the freeze still held; any difference stops M3 by name, the freeze
-   kept until the operator lifts it (`--unfreeze`) or runs M3 again.
+   kept until the operator lifts it (`--unfreeze`) or runs M3 again. For the projects (P1, 7.408.00) it also maps
+   each `COMMENT_SERIES_IDS` source to its project's `COMMENT_SERIES#` row (a compare per source partition would see
+   them as extra rows in the project's partition), checks default's `PROJECT_IDS` equals the deployment's with one
+   claim naming default per id and no claim naming default outside it, and runs after the review links' copy (the
+   copied threads' `SHARE` pointers name links default holds only then).
 4. **The mark.** One conditional write in voc-workspaces names default's id as where the deployment moved
    (`migrated_to`), with the release, the verified digests' summary, when and the operator; conditioned on no mark
    and on the freeze row being M3's own. Default becomes `active`, **read-only**: its members read, and every write
@@ -2971,7 +3014,11 @@ queued in Lambda's async queue between two is not seen until it starts.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
    each `PLUGIN#` row, the old webhook address's route) are recorded with their digests here, after step 5, not at
    Verify: the hold's rollback compares them against this record, and the cleanup never deletes one while it
-   serves. Default's counters are rebuilt now ([the counters](#what-moves-the-row-families)). The schedules still
+   serves. Default's counters are rebuilt now ([the counters](#what-moves-the-row-families)). **Each deleted
+   deployment project's registry row in default gets its `deleted_at`** now (its `META`'s delete start, as a
+   workspace's delete marks it, `_mark_registry_row_deleted`): M2's projects copy leaves it out (P1, 7.408.00), and
+   without it the export and the adoption roll-up would read a deleted project as live once default is active, so the
+   mark's release needs it. The schedules still
    skip the deployment and do not yet
    take default, and public, form, token and webhook writes keep answering 503.
 6. **Hold.** `--hold` stops here: the operator checks default's reads. Nothing can write in default or the

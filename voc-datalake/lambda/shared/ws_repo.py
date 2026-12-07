@@ -740,8 +740,12 @@ def require_scope(workspace: object, refusal: str) -> None:
 #: public link, the product-doc extractor or an MCP pin that knows only the id finds its workspace here, and no two
 #: workspaces hold one id (docs/multi-workspace.md, the project plan, 3a). It is written only inside the scoped
 #: transaction that writes the project's ``META`` and registry row (``WorkspaceTable.transact_write_items``'s
-#: ``outside``), so it never exists without them. The deployment's creates never put one: a reader that knows only an
-#: id looks up the deployment's ``PROJECT#{id}`` row as well as the claim, and refuses when both exist (3h).
+#: ``outside``), so it never exists without them, with one exception: M2's projects copy (scripts/workspaces/
+#: migration_projects.py) writes each deployment project's claim naming the migrating default with its registry row,
+#: before its ``META`` copy, so a claim of default's may exist without its ``META`` until the step ends (no reader
+#: serves a migrating workspace). The deployment's creates never put one: a reader that knows only an id looks up the
+#: deployment's ``PROJECT#{id}`` row as well as the claim, and refuses when both exist (3h; not built yet: such a
+#: reader must let a claim naming the migrating default stand until the mark, or every migrated project refuses).
 PROJECT_CLAIM_PREFIX: Final = 'PROJECT_ID#'
 PROJECT_CLAIM_SORT_KEY: Final = 'CLAIM'
 #: Where the entry outside the workspace (a claim, a route) sits in its transaction: a held claim is the
