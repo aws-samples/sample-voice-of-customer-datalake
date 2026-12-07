@@ -10,7 +10,8 @@
  * boards or review links invite people from outside the company, who have no app account and no board account yet.
  *
  * Off, the pool is admin-create only: people signed in to the app use the boards with their app session as before,
- * and an outside person needs a board account an administrator created (`aws cognito-idp admin-create-user`).
+ * and an outside person needs a board account an administrator created (`aws cognito-idp admin-create-user`), for
+ * an address the same PreSignUp rules admit (the trigger checks an administrator's account too).
  * Read by the Core stack (the pool) and the API stack (the SPA's runtime config), so the two always agree.
  */
 import type { IConstruct } from 'constructs';

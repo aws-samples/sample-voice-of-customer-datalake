@@ -43,7 +43,8 @@ drifted from its template; a deployment now opens it only when it invites people
 - **A deployment whose boards or review links invite people from outside the company** (an `anyone` board, a board
   with listed domains or addresses, a review link for an outside reviewer) must deploy with
   `-c boardSelfSignUp=true` to keep new people signing up; without it, existing board accounts keep working and new
-  ones are created by an administrator (`aws cognito-idp admin-create-user`, see the docs). App users are not
+  ones are created by an administrator (`aws cognito-idp admin-create-user`, see the docs) for an address a board
+  audience, the company domains or a review link admits: the PreSignUp trigger checks those accounts too. App users are not
   affected: they use the boards with their app session.
 - VocCoreStack gains the `BoardSelfSignUp` output; deploy the stacks, then the frontend (`npm run deploy:all`).
 

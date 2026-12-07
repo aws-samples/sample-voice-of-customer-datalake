@@ -145,7 +145,8 @@ person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-f
 - **Self sign-up is opt-in** (7.09.00, `-c boardSelfSignUp=true`,
   [deployment.md](deployment.md#board-self-sign-up--c-boardselfsignup)). Without it the pool is admin-create
   only: app users reach the boards with their app session, and an outside person needs a board account an
-  administrator created. The rules below apply when it is on.
+  administrator created. The sign-up rule below applies to self sign-ups when the flag is on, and to an
+  administrator's accounts always.
 - **Sign-up rule:** an email may create a board account when ANY non-archived board would admit it, or an active
   document review link named in the sign-up does. The PreSignUp
   trigger (`lambda/auth/board_triggers.py`) reads two items of the participants table: the engagement settings'

@@ -656,7 +656,8 @@ email features:
 
 Off by default since 7.09.00: the board pool is **admin-create only**. People signed in to the app use the
 boards and review links with their app session, as before. Someone from outside the company signs in only
-with a board account an administrator created, for example
+with a board account an administrator created for an address a board audience, the company domains or an active
+review link admits (the PreSignUp trigger checks an administrator's account the same way), for example
 `aws cognito-idp admin-create-user --user-pool-id <BoardUserPoolId> --username <email> --user-attributes
 Name=email,Value=<email> Name=email_verified,Value=true --message-action SUPPRESS`; their first sign-in then
 emails them a code like any returning person's. The board's sign-in page says sign-in is by invitation, because
