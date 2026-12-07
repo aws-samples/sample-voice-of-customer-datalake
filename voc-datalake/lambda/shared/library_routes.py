@@ -20,6 +20,10 @@ for a write), else the deployment's library. A member of another workspace, a ma
 the one 404. Roles: every member (viewers too) reads and asks the assistant about an item; an editor or an admin
 uploads, edits and retries; an admin of the scope (the deployment's ``admins`` group, acting for themselves, outside
 a workspace) or the person who uploaded it (while they still write there) deletes. A library item is never feedback.
+
+Project links (``_check_project``): a project the caller can see in the request's scope, as the project routes decide
+it; a workspace's own projects only once the projects' switch is on (``PROJECTS_RESOLVE``), until then a link from a
+workspace's library is refused by name.
 """
 from __future__ import annotations
 
@@ -32,6 +36,7 @@ from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared import library_store as store
+from shared import project_request_scope
 from shared.api import decimal_default
 from shared.audit_rows import put_new_audit_row
 from shared.aws import invoke_lambda_async
@@ -56,7 +61,7 @@ from shared.request_body import json_object_body, validated_text
 from shared.request_workspace import request_workspace
 from shared.tables import configured_table, get_projects_table, get_workspaces_table
 from shared.timestamps import now_iso
-from shared.workspace import audit_key, audit_sort_key, can_edit, is_workspace_admin
+from shared.workspace import audit_key, audit_sort_key, can_edit, is_workspace_admin, membership_of
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import optional_scope
 
@@ -85,7 +90,10 @@ MAX_TEXT_BYTES: Final = 13 * 1024 * 1024
 FAILED_WORKSPACE: Final = 'Failed to open the library'
 NEEDS_AN_EDITOR: Final = 'Adding or changing library items needs the editor or admin role in this workspace'
 DELETE_REFUSED: Final = 'Only an admin or the person who uploaded it can delete this item'
+#: A project link from a workspace's library while the projects' switch is off: a workspace holds no project yet.
 NOT_IN_A_WORKSPACE: Final = 'Linking a library item to a project is not available in a workspace yet.'
+#: Its code, which the Library page reads (never the words above).
+NOT_IN_A_WORKSPACE_CODE: Final = 'project_link_unavailable'
 _SORTS: Final = ('newest', 'oldest', 'title', 'doc_date')
 _WORD: Final = re.compile(r'[\w-]{3,}', re.UNICODE)
 
@@ -132,14 +140,27 @@ def _answer(status: int, body: Mapping[str, Any]) -> Response:
                     body=json.dumps(body, default=decimal_default))
 
 
-def _check_project(project_id: str, scope: WorkspaceScope | None, caller: Caller) -> None:
-    """A project link names a project the caller can see (deployment-wide only: projects are not per workspace)."""
+def _check_project(project_id: str, context: WorkspaceContext | None, caller: Caller) -> None:
+    """A project link names a project the caller can see in the request's scope, as the project routes decide it
+    (api/projects_handler.py ``_request_scope_of``). An empty id clears the link and is never checked.
+
+    - The projects' switch off (shared/project_request_scope.py ``RESOLVE``, every deployment today): outside a
+      workspace, the deployment's projects; in a workspace, which holds no project of its own yet, refused by name
+      (``NOT_IN_A_WORKSPACE``).
+    - The switch on: in a workspace, the workspace's own, decided from the caller's membership there (the pairing
+      ``project_scope`` makes); another workspace's project, the deployment's, a deleted one or none is the one 404.
+      Outside a workspace the projects API's 409 (``WORKSPACE_REQUIRED``): the deployment holds no project then.
+    """
     if not project_id:
         return
-    if scope is not None:
-        raise ValidationError(NOT_IN_A_WORKSPACE)
+    if project_request_scope.RESOLVE and context is None:
+        raise ConflictError(project_request_scope.WORKSPACE_REQUIRED,
+                            code=project_request_scope.WORKSPACE_REQUIRED_CODE)
+    if not project_request_scope.RESOLVE and context is not None:
+        raise ValidationError(NOT_IN_A_WORKSPACE, code=NOT_IN_A_WORKSPACE_CODE)
+    scope = optional_scope(context)
     require_project_level(lambda: read_gate_meta(_table(), project_id, workspace=scope), caller, LEVEL_VIEW,
-                          workspace=scope, membership=None)
+                          workspace=scope, membership=None if context is None else membership_of(context))
 
 
 # ── The list and the composer's suggestions ─────────────────────────────────────────────────────────────────────
@@ -229,7 +250,7 @@ def create_library_item():
     scope = optional_scope(context)
     caller = _caller()
     new = store.validate_new_item(json_object_body(app))
-    _check_project(new.project_id, scope, caller)
+    _check_project(new.project_id, context, caller)
     row = store.create_item(_table(), scope, new, _actor(caller))
     upload = LibraryObjects(scope).upload_url(str(row['item_id']), content_type=new.content_type, length=new.size)
     return _answer(201, {'item': store.public_view(row), 'upload': upload})
@@ -363,7 +384,7 @@ def update_library_item(item_id: str):
     item = store.require_item(_table(), scope, item_id, consistent=True)
     body = json_object_body(app)
     if 'project_id' in body:
-        _check_project(validated_text(body.get('project_id'), 'project_id', 128), scope, caller)
+        _check_project(validated_text(body.get('project_id'), 'project_id', 128), context, caller)
     return {'item': store.public_view(store.update_item(_table(), scope, item, body, _actor(caller)))}
 
 

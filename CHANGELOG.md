@@ -18,6 +18,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.412.00] - 2026-12-06
+
+The voc-projects wave's P5, a blocker of the flip: the Documents Library links a workspace's own projects once the
+projects' switch is on. Nothing deployed changes until then: every deployment's switch is off today.
+
+### Changed
+
+- **A library item's project link in a workspace** (`voc-datalake/lambda/shared/library_routes.py` `_check_project`,
+  on a create and on an edit): every link from a workspace's library was refused (`NOT_IN_A_WORKSPACE`), so once
+  default serves, saving an interview to the library and linking an item would fail there. Now, with the projects'
+  switch on (`PROJECTS_RESOLVE`), the link is decided as the project routes decide it
+  (`api/projects_handler.py` `_request_scope_of`): in a workspace, the workspace's own project, from the caller's
+  membership there; another workspace's project, the deployment's, a deleted one or an unknown id is the same 404,
+  as for a member who cannot see the project, a member in the deployment's `admins` group or an agent. Default's
+  projects keep their ids (M2 copies them so), so default's library links each as the deployment's did.
+- **Outside a workspace with the switch on**, a link gets the projects API's 409 `workspace_required` ("open a
+  workspace first"): the deployment holds no project then. The library itself still serves the deployment's items
+  without a workspace, as before (below).
+- **With the switch off** (every deployment today) nothing changes: a link from a workspace's library is still refused
+  by name, and the deployment's library links the deployment's projects as before. Clearing a link (an empty
+  project) is never checked, either way.
+- **That refusal carries a code**, 400 `project_link_unavailable` (`NOT_IN_A_WORKSPACE_CODE`), for the Library page,
+  which reads the code, never the words; a create and an edit both refuse through the one check.
+- `docs/documents-library.md`: who may link which project, the switch on and off.
+
+### Open, for the lead (before M3)
+
+- **The Library page, a flip prerequisite** (`frontend/src/pages/Library/Library.tsx` `useProjectOptions`,
+  `LibraryToolbar.tsx`, `ItemEditor.tsx`): it offers the project field and filter outside a workspace only. After the
+  flip everyone works in default, so linking and filtering by project would vanish from the page, and outside a
+  workspace its project list gets the 409. The SPA cannot tell today: with the switch off the projects list answers
+  the deployment's projects inside a workspace too, and a link there is refused. A way: expose `PROJECTS_RESOLVE` in
+  the configuration the SPA already reads, and offer the workspace's projects when it is on. The interview's
+  "Save to Library", which sends its project, needs nothing more.
+- **The library outside a workspace after the flip:** its routes still read and write the deployment's `LIBRARY`
+  without a workspace (older than this change), where the project routes answer the 409; the design keeps the old
+  deployment keys read-only after the mark. A flip blocker to name in M3.
+- **A live bug, older than this change:** with the switch off, saving an interview to the library from inside a
+  workspace (default included) gets the 400 `NOT_IN_A_WORKSPACE`: the project page shows the deployment's project,
+  and the save goes to the workspace's library (`frontend/src/pages/ProjectDetail/voice/useSaveInterviewToLibrary.ts`).
+  For the bug list; the fix is the page's (send no project there while the switch is off), not this route's.
+
+### Tests
+
+- `voc-datalake/lambda/api/test/test_project_routes_workspace.py`, the switch on: a workspace's library links and
+  relinks its own project and stores it, B's alike; another workspace's, the deployment's, a deleted or an unknown
+  project is the one 404 on a create and on an edit, the item as it was; a member who cannot see the project, also in
+  the deployment's `admins`, gets the same 404; an agent links none; default's library links a project copied under
+  its deployment id; outside a workspace, the 409; a link cleared after, the switch on and off (an empty id never
+  checked). Each red on the code before (a 400, or the 201 outside a workspace; the cleared link's only by the link
+  its setup makes). Pinned, green before: with the switch off, the refusal by name and the deployment's link as
+  before; the refusal's code, red before (it had none).
+- P5 was judged GO on d68983b55 (ceefe5582, an earlier working number) and carried here onto the rebuilt P1 to P4,
+  unchanged but for the refusal's code (fa7d67c49); then carried onto train 16 with them, unchanged. P5's suites
+  pass there: train 16 leaves the library's routes and the scope decision they share with the project routes as
+  they were (`project_request_scope`, `project_gate`, `request_workspace`, `_request_scope_of`); its S7 stack
+  changes other project routes only.
+
 ## [7.411.00] - 2026-12-06
 
 3h-M2's copy of the documents library (the voc-projects wave, P4): its items, slug guards, count and passages into

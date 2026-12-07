@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Generator, Iterator
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -251,6 +251,168 @@ def test_with_the_switch_on_the_documents_library_asks_for_no_workspace(world, m
     monkeypatch.setattr(library_routes, 'get_projects_table', lambda: world.table)
     status, answer = world('GET', '/projects/library', ED)
     assert (status, answer['items'], answer['total']) == (200, [], 0)
+
+
+# ── The Documents Library's project links (P5): a workspace's own projects ──────────────────────────────────────
+
+#: A's editor, on none of A's projects (A's project is private): a member who cannot see it.
+FAY = {'sub': 'sub-fay', 'cognito:username': 'fay', 'cognito:groups': 'users'}
+#: Fay in the deployment's ``admins`` too: still only A's editor in A.
+FAY_ADMIN = {**FAY, 'cognito:groups': '[admins, users]'}
+#: A project of A its delete finished, with A's editor still among its members.
+P_DELETED = 'proj_20261127090000_cccc2222'
+_FILE = {'filename': 'notes.pdf', 'content_type': 'application/pdf', 'bytes': 10}
+_NOT_ITS_OWN = pytest.mark.parametrize('project_id', [P_B, P_DEP, UNKNOWN, P_DELETED], ids=[
+    'another-workspaces-project', 'the-deployments-project', 'a-project-nowhere', 'its-own-project-deleted'])
+
+
+def _library(world: World, monkeypatch: pytest.MonkeyPatch) -> World:
+    """``world`` with the Documents Library's routes reading its table (they resolve their own scope), and a deleted
+    project of A."""
+    from shared import library_routes
+
+    monkeypatch.setattr(library_routes, 'get_projects_table', lambda: world.table)
+    world.table.put_item(Item={**_meta(f'WS#{WS_A}#PROJECT#{P_DELETED}', P_DELETED, f'WS#{WS_A}#TYPE#PROJECT',
+                                       'alderbrook pilot', 'sub-ada', {'sub-ed': 'editor'}), 'status': 'deleted'})
+    return world
+
+
+def _library_items(table: Any, ws: str | None) -> list[dict]:
+    pk = 'LIBRARY' if ws is None else f'WS#{ws}#LIBRARY'
+    return [row for row in _rows(table) if row['pk'] == pk and row['sk'].startswith('ITEM#')]
+
+
+def _links(table: Any, ws: str | None) -> list[str | None]:
+    return [row.get('project_id') for row in _library_items(table, ws)]
+
+
+def _unlinked(library: World, claims: dict, ws: str = WS_A) -> str:
+    """A new item of ``ws``'s library with no project link: its id."""
+    status, answer = library('POST', '/projects/library', claims, ws=ws, body=_FILE)
+    assert status == 201, answer
+    return answer['item']['item_id']
+
+
+def test_a_workspace_library_links_and_relinks_one_of_its_own_projects(world, monkeypatch):
+    """With the switch on, A's library links A's project, on a create and on an edit, decided from the caller's
+    membership as the project routes decide it, and the link is stored; B's library links B's, alike."""
+    library = _library(world, monkeypatch)
+    status, answer = library('POST', '/projects/library', ED, ws=WS_A, body={**_FILE, 'project_id': P_A})
+    assert (status, answer.get('item', {}).get('project_id')) == (201, P_A), answer
+    item_id = _unlinked(library, ED)
+    status, answer = library('PUT', f'/projects/library/{item_id}', ED, ws=WS_A,
+                             body={'expected_version': 1, 'project_id': P_A})
+    assert (status, answer.get('item', {}).get('project_id')) == (200, P_A), answer
+    assert _links(world.table, WS_A) == [P_A, P_A]
+    status, answer = library('POST', '/projects/library', BEA, ws=WS_B, body={**_FILE, 'project_id': P_B})
+    assert (status, answer.get('item', {}).get('project_id')) == (201, P_B), answer
+    assert _links(world.table, WS_B) == [P_B]
+
+
+@_NOT_ITS_OWN
+def test_a_workspace_library_never_links_a_project_that_is_not_its_own(world, monkeypatch, project_id):
+    """B's project, the deployment's and A's deleted one are exactly the 404 of an id that exists nowhere, and no
+    item is made."""
+    library = _library(world, monkeypatch)
+    nowhere = library('POST', '/projects/library', ED, ws=WS_A, body={**_FILE, 'project_id': UNKNOWN})
+    assert nowhere[0] == 404, nowhere
+    assert library('POST', '/projects/library', ED, ws=WS_A, body={**_FILE, 'project_id': project_id}) == nowhere
+    assert _library_items(world.table, WS_A) == []
+
+
+@_NOT_ITS_OWN
+def test_an_edit_never_relinks_a_project_that_is_not_its_own(world, monkeypatch, project_id):
+    """The edit's link is decided as the create's: the one 404, and the item as it was."""
+    library = _library(world, monkeypatch)
+    item_id = _unlinked(library, ED)
+    path = f'/projects/library/{item_id}'
+    nowhere = library('PUT', path, ED, ws=WS_A, body={'expected_version': 1, 'project_id': UNKNOWN})
+    assert nowhere[0] == 404, nowhere
+    assert library('PUT', path, ED, ws=WS_A, body={'expected_version': 1, 'project_id': project_id}) == nowhere
+    assert [(row.get('project_id'), row['version']) for row in _library_items(world.table, WS_A)] == [(None, 1)]
+
+
+@pytest.mark.parametrize('claims', [FAY, FAY_ADMIN], ids=['an-editor-off-the-project', 'in-the-deployments-admins'])
+def test_a_member_who_cannot_see_the_project_does_not_link_it(world, monkeypatch, claims):
+    """Fay edits A's library but is on none of A's projects, and A's project is private: the one 404, as for a
+    project that is not there, on a create and an edit; the deployment's ``admins`` group grants nothing in A."""
+    library = _library(world, monkeypatch)
+    nowhere = library('POST', '/projects/library', claims, ws=WS_A, body={**_FILE, 'project_id': UNKNOWN})
+    assert nowhere[0] == 404, nowhere
+    assert library('POST', '/projects/library', claims, ws=WS_A, body={**_FILE, 'project_id': P_A}) == nowhere
+    relink = library('PUT', f'/projects/library/{_unlinked(library, claims)}', claims, ws=WS_A,
+                     body={'expected_version': 1, 'project_id': P_A})
+    assert relink == nowhere
+    assert _links(world.table, WS_A) == [None]
+
+
+def test_an_agent_links_no_project_of_the_person_it_acts_for(world, monkeypatch):
+    """An agent acting for A's editor, who is on A's project: the one 404 before any read, and no item is made."""
+    library = _library(world, monkeypatch)
+    status, _answer = library('POST', '/projects/library', AGENT, ws=WS_A, body={**_FILE, 'project_id': P_A})
+    assert status == 404
+    assert _library_items(world.table, WS_A) == []
+
+
+def test_a_link_is_cleared_whether_the_switch_is_on_or_off(world, monkeypatch):
+    """An empty id clears the link and is never checked: an item linked with the switch on (or copied with its link,
+    migrate_copy.py ``library``) is unlinked after it, and with the switch off too."""
+    library = _library(world, monkeypatch)
+    for version, off in ((1, False), (3, True)):
+        status, answer = library('POST', '/projects/library', ED, ws=WS_A, body={**_FILE, 'project_id': P_A})
+        assert status == 201, answer
+        path = f"/projects/library/{answer['item']['item_id']}"
+        with seam_off() if off else nullcontext():
+            status, answer = library('PUT', path, ED, ws=WS_A, body={'expected_version': 1, 'project_id': ''})
+        assert (status, answer.get('item', {}).get('project_id')) == (200, ''), (version, answer)
+    assert _links(world.table, WS_A) == ['', '']  # cleared as the store clears it (library_store.py ``_project_id``)
+
+
+def test_defaults_library_links_a_project_the_migration_copied_under_its_own_id(world, monkeypatch):
+    """M2 copies the deployment's projects into default under the same ids (migrate_copy.py ``projects``): after the
+    flip default's library links each by that id, as its members link it today outside a workspace."""
+    from shared import request_workspace
+    from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
+
+    workspaces = request_workspace.cached_table(None, 'workspaces')
+    workspaces.put_item(Item={'pk': f'WS#{WS_DEFAULT}', 'sk': 'META', 'name': 'Default',
+                              'slug': DEFAULT_WORKSPACE_SLUG, 'status': 'active'})
+    workspaces.put_item(Item={'pk': f'WS#{WS_DEFAULT}', 'sk': 'MEMBER#sub-ed', 'role': 'editor'})
+    world.table.put_item(Item={**_meta(f'WS#{WS_DEFAULT}#PROJECT#{P_DEP}', P_DEP, f'WS#{WS_DEFAULT}#TYPE#PROJECT',
+                                       'deployment launch', 'sub-dan', {}), 'visibility': 'public'})
+    library = _library(world, monkeypatch)
+    status, answer = library('POST', '/projects/library', ED, ws=WS_DEFAULT, body={**_FILE, 'project_id': P_DEP})
+    assert (status, answer.get('item', {}).get('project_id')) == (201, P_DEP), answer
+    assert _links(world.table, WS_DEFAULT) == [P_DEP]
+
+
+def test_with_the_switch_on_a_link_naming_no_workspace_is_the_projects_apis_409(world, monkeypatch):
+    """The deployment holds no project once the switch is on: a link from the library outside a workspace gets the
+    projects API's own 409, and no item is made in the deployment's library."""
+    from shared import project_request_scope
+
+    library = _library(world, monkeypatch)
+    status, answer = library('POST', '/projects/library', ED, body={**_FILE, 'project_id': P_DEP})
+    assert (status, answer.get('code'), answer.get('error')) == (
+        409, project_request_scope.WORKSPACE_REQUIRED_CODE, project_request_scope.WORKSPACE_REQUIRED)
+    assert _library_items(world.table, None) == []
+
+
+def test_with_the_switch_off_a_workspace_library_still_links_no_project(world, monkeypatch):
+    """Every deployment today: a workspace holds no project of its own, so the link is refused by name, and the
+    deployment's library links the deployment's project as before. The refusal carries its code, which the Library
+    page reads (never its words)."""
+    from shared.library_routes import NOT_IN_A_WORKSPACE
+
+    library = _library(world, monkeypatch)
+    with seam_off():
+        status, answer = library('POST', '/projects/library', ED, ws=WS_A, body={**_FILE, 'project_id': P_A})
+        assert (status, answer.get('code'), answer.get('error')) == (
+            400, 'project_link_unavailable', NOT_IN_A_WORKSPACE)
+        status, answer = library('POST', '/projects/library', ED, body={**_FILE, 'project_id': P_DEP})
+        assert (status, answer.get('item', {}).get('project_id')) == (201, P_DEP), answer
+    assert _library_items(world.table, WS_A) == []
+    assert _links(world.table, None) == [P_DEP]
 
 
 def test_with_the_switch_off_a_request_naming_no_workspace_is_the_deployments_as_before(world):

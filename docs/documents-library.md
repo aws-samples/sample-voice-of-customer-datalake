@@ -104,9 +104,20 @@ none of its library (no elevated entry here). A request that names no workspace 
 Category access (a person restricted to some feedback categories) does not apply to the library: an item is not
 feedback and has no category; everyone who can read the library reads all of its items.
 
-Linking an item to a project is only offered outside a workspace (projects are not per workspace yet), and only to
-a project you can see. An item linked to a private project stays visible in the library to everyone who can read the
-library; the link names the project's id only.
+Linking an item to a project needs a project you can see, in the library's own scope, decided as the project routes
+decide it. A workspace holds projects of its own only once the deployment's projects switch is on
+(`PROJECTS_RESOLVE`, docs/multi-workspace.md "3h, the switch"):
+
+- **The switch off** (every deployment today): outside a workspace, one of the deployment's projects; a link from a
+  workspace's library is refused (400 `project_link_unavailable`, "not available in a workspace yet"), and the app
+  offers the project field outside a workspace only.
+- **The switch on:** in a workspace, one of that workspace's own projects, decided from your membership there
+  (another workspace's project, the deployment's, a deleted one or an unknown one is the same "not found"; the
+  deployment's `admins` group grants nothing there, an agent links none). Outside a workspace the projects API's
+  "open a workspace first" (409 `workspace_required`): the deployment holds no project then.
+
+Clearing a link (an empty project) is never checked. An item linked to a private project stays visible in the library
+to everyone who can read the library; the link names the project's id only.
 
 ## Routes
 
@@ -127,8 +138,9 @@ segment (`shared/project_access.py` `NON_PROJECT_SEGMENTS`): no project route an
 | DELETE | `/projects/library/{id}` | An admin or the uploader; its passages and every version of its files go first, its rows last (a version the bucket refuses to delete is a 503 and the item stays, to delete again) |
 | POST | `/projects/library/context` | `{item_ids?, slugs?, query, native_slots?, budget?}` → `{items, native, passages, missing, pending}`: the stream Lambda's and the MCP server's read, with the caller's access; `native` holds 5-minute presigned GETs, never bytes; `missing` counts the ids the scope does not hold, never naming them |
 
-Refusals: 400 `unsupported_type`, 400 `too_large`, 409 `library_full` (1,000 items a library), 409 `slug_taken`,
-409 `stale`, 409 `not_uploaded`, 409 `upload_mismatch`, 403 for a viewer's write and for a delete by someone else.
+Refusals: 400 `unsupported_type`, 400 `too_large`, 400 `project_link_unavailable`, 409 `library_full` (1,000 items
+a library), 409 `slug_taken`, 409 `stale`, 409 `not_uploaded`, 409 `upload_mismatch`, 403 for a viewer's write and
+for a delete by someone else.
 
 ## How it works
 
@@ -204,6 +216,8 @@ Pay per use only, nothing fixed:
 - `lambda/api/test/test_library_routes.py`: the routes on moto, the presigned PUT's signed headers, extraction,
   delete (versions, passages, audit), the context's native versus passages, never feedback;
 - `lambda/api/test/test_cross_workspace_routes.py` (`library_world`): every route, two workspaces;
+- `lambda/api/test/test_project_routes_workspace.py`: the project links in a workspace, the projects' switch on and
+  off;
 - `lambda/jobs/workspace_export/test/test_library.py`, `lambda/jobs/workspace_delete/test/test_families.py`,
   `lambda/jobs/retention/test/test_library_erasure.py`;
 - `lambda/stream/src/assistant/runtime/library-mentions.test.ts`, `…/tools/server/library.test.ts`,
