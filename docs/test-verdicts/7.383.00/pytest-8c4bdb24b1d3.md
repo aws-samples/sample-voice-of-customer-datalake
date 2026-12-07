@@ -1,12 +1,12 @@
 ---
 item: 7.383.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_writes_nothing_into_a_default_opened_before_the_lock
-digest: fca8ce3b89f33a712a81cf6813299a97fad4b525530a3483f9a2d84e479a588e
+digest: 04f4b66f23da422b81bdb36408b15ba655b5822f61abb76abc039c277ca331a0
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -28,83 +28,63 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `scripts/workspaces/migrate_copy.py`, `if not m1.is_migrations_default(store.meta(ws)):` made `if not m1.is_migrations_default(store.meta(ws)) and False:`. In my scratch tree at train 13's frozen sha (93eddc019, voc-mp-work's HEAD); restored and checked byte for byte.
+A default no longer migrating under the lock is refused under the wrong reason: `DEFAULT_NOT_MIGRATING` becomes `DEFAULT_TAKEN` in `_held_or_stopped`.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index f97c391da..67234dbd1 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -444,7 +444,7 @@ def _own_default_ready(store: Store, report: Reporter, dry_run: Callable[[], Map
- def _still_migrating(store: Store, ws: str) -> None:
-     """Under the lock, before a step's first write: default's ``META`` read again, NotFoundError when it is no longer
-     the migration's ``migrating`` workspace (opened or deleted since the opening checks), so nothing is written."""
--    if not m1.is_migrations_default(store.meta(ws)):
-+    if not m1.is_migrations_default(store.meta(ws)) and False:
-         raise NotFoundError(DEFAULT_NOT_MIGRATING)
- 
- 
+@@ -474,7 +474,7 @@
+             raise
+         return differs(found.family)
+     except NotFoundError:  # default stopped being the migration's migrating workspace
+-        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
++        return stop(m1.REFUSED, reason=DEFAULT_TAKEN)
+     except (ClientError, BotoCoreError) as error:
+         return stop(m1.ERROR, error_code=m1.s0.error_code(error))
+     return None
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_design_tools_writes_nothing_into_a_default_opened_before_the_lock ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py F       [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py:135: in test_design_tools_writes_nothing_into_a_default_opened_before_the_lock
-    assert (report['status'], report['reason'], world.writes) == ('refused', 'default_not_migrating', [])
-                              ^^^^^^^^^^^^^^^^
-E   KeyError: 'reason'
-=========================== short test summary info ============================
+E   AssertionError: assert ('refused', '...lt_taken', []) == ('refused', '...igrating', [])
+E     
+E     At index 1 diff: 'default_taken' != 'default_not_migrating'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py::test_design_tools_writes_nothing_into_a_default_opened_before_the_lock
-============================== 1 failed in 0.37s ===============================
+========================= 1 failed, 1 warning in 0.44s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-
-============================== 1 passed in 0.35s ===============================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_step_guards.py .       [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 What it asserts: test design tools writes nothing into a default opened before the lock. Through the step's own code with its stores stubbed at their edge (an operator script), its expected reports and writes the test's own literals. Red on this break, at its own assertion: In `scripts/workspaces/migrate_copy.py`, `if not m1.is_migrations_default(store.meta(ws)):` made `if not m1.is_migrations_default(store.meta(ws)) and False:`. (Full evaluation, kind feature: each registered case red on a break of its own; voc-eval3's pre-judge in voc-lead.md, run again here.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.383.00, for its own evaluator (voc-eval3), at our third split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest; the earlier Break now ends the step before the test's assertion (the report has no key the test reads), so the same wall is broken here keeping the report's shape: the refusal or fault stays, under the wrong reason, code or count. The Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

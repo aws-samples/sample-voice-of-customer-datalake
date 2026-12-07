@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_m1_places_the_run_rows_as_kept_rows_of_the_deployment
-digest: 66ed73a5a401b84f85bd015bc424623ac6cea43dc4585bf498616236fc84555d
+digest: e0431c0150f46687dc3b6145cbe459feb4bf61ddf01ea03492f727c053bca329
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The runs' partition is one M1 does not place (`MIGRATION#jobs`), and the grant d
 diff --git a/voc-datalake/lambda/shared/scheduled_runs.py b/voc-datalake/lambda/shared/scheduled_runs.py
 --- a/voc-datalake/lambda/shared/scheduled_runs.py
 +++ b/voc-datalake/lambda/shared/scheduled_runs.py
-@@ -33,7 +33,7 @@
+@@ -34,7 +34,7 @@
  from shared.logging import logger
  
  #: The runs' partition in voc-aggregates.
@@ -80,7 +80,7 @@ voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-digest: a80f6d50fc65378f283a57886b32921dc37e1115bcf5814491c5ba522ef59daa
+digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A put's SHA-256 is taken over its bytes but the last.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -247,7 +247,7 @@
+@@ -308,7 +308,7 @@
                  digest.update(data)
                  renew()  # the hold still the caller's, right before the write
                  s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'iVPZO/HDEsjdC0R7tYTGPbnex3k8GNUXIiAMOuHvr7E=' != '/pBORdxhIUHHnln/o7V606PkVgCatkFKNHt0uWwIl58='
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-========================= 1 failed, 1 warning in 0.89s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

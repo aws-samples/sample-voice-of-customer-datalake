@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ The report is written readable by others (0644, not 0600).
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
-index 2677c9631..40f2db5f8 100644
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -970,7 +970,7 @@ def write_report(report: Mapping[str, Any], target: Path, reports_dir: Path = RE
+@@ -1180,7 +1180,7 @@
      folder.mkdir(mode=0o700, parents=True, exist_ok=True)
      if folder.resolve() == reports_dir.resolve():
          folder.chmod(0o700)
@@ -50,63 +49,41 @@ index 2677c9631..40f2db5f8 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________________ test_the_report_is_its_operators_alone ____________________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1974: in test_the_report_is_its_operators_alone
-    assert written.stat().st_mode & 0o777 == 0o600
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:2076: in test_the_report_is_its_operators_alone
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11559159, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796584896, st_mtime=1796584896, st_ctime=1796584896).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=11559159, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796584896, st_mtime=1796584896, st_ctime=1796584896) = stat()
-E    +      where stat = PosixPath('/tmp/pytest-of-quick/pytest-13671/test_the_report_is_its_operato0/reports/m1.json').stat
-=========================== short test summary info ============================
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11010098, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796632276, st_mtime=1796632276, st_ctime=1796632276).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=11010098, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796632276, st_mtime=1796632276, st_ctime=1796632276) = stat()
+E    +      where stat = PosixPath('<tmp_path>/reports/m1.json').stat
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-============================== 1 failed in 0.47s ===============================
+========================= 1 failed, 1 warning in 0.60s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.41s ===============================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -128,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.293.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_feedback_groups_their_workspaces_pins_only
-digest: b9b5b95e20707fbff24cf8ad0448affd2d882bac0c872a8cb58e2957513a14f6
+digest: 0658b86722c8d3b6e8e954a3569ac3e2c068df7e01907a21ab0d222ccc6e0393
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ The feedback lists each version's pins from the deployment's pin partition.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/prototype_feedback.py b/voc-datalake/lambda/shared/prototype_feedback.py
-index 9523f2ebe..a7dcc3a98 100644
 --- a/voc-datalake/lambda/shared/prototype_feedback.py
 +++ b/voc-datalake/lambda/shared/prototype_feedback.py
-@@ -235,7 +235,7 @@ def _pins_of(pins_table: Any, read: list[dict[str, Any]], forms: Mapping[str, st
+@@ -235,7 +235,7 @@
      cut: list[dict] = []
      for entry in read:
          form_id = forms[entry['document_id']]
@@ -50,70 +49,41 @@ index 9523f2ebe..a7dcc3a98 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__________ test_a_members_feedback_groups_their_workspaces_pins_only ___________
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:207: in test_a_members_feedback_groups_their_workspaces_pins_only
-    assert [pin['text'] for item in group['items'] for pin in item['pins']] == ['A pin']
 E   AssertionError: assert ['deployment pin'] == ['A pin']
 E     
 E     At index 0 diff: 'deployment pin' != 'A pin'
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,643+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263755487790144'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='263755487790480'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263755487790816'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263755487791152'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,644+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263755487790144'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='263755487790816'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='263755487791152'>","cpu_ms":17.6,"wall_ms":17.6,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796558400644,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='263755487790144'>","service":"test-voc-api","ColdStart":[1.0]}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6104 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_feedback_groups_their_workspaces_pins_only
-============================== 1 failed in 0.74s ===============================
+========================= 1 failed, 1 warning in 0.82s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `prototype_feedback.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.68s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.68s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.69s ===============================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -130,3 +100,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's edits; the recorded break's line was rewritten (the pins' form now `form_id`), so the same change (the pins listed in the deployment) was made on today's line The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.297.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.382.00
 test: voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_seed_marker_is_a_kept_deployment_row[AGENTSEED]
-digest: 18ec3d210d2002ce3cd86daa8b5ae50d1e8f86600a6aadde1ea42a4687378703
+digest: 453b12aa79bf69b73c8c8fa48a3a58fa73915787343842cf290dd02840b60a79
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -32,12 +32,11 @@ In `scripts/workspaces/migration_families.py`, `matches = [form for form in FORM
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
-index 70b57a7b9..526f0ebe5 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -277,7 +277,7 @@ def classify(table: str, pk: str, sk: str = '', owners: Mapping[str, object] | N
+@@ -343,7 +343,7 @@
      a workspace id too: a row its readers refuse, never the deployment's)."""
-     if WORKSPACE_KEY.match(pk):
+     if WORKSPACE_KEY.match(pk) or (table == 'voc-agents' and ENGINEERING_WORKSPACE_KEY.match(pk)):
          return None
 -    matches = [form for form in FORMS if form.table == table and form.matches(pk, sk)]
 +    matches = [form for form in FORMS if form.table == table and form.matches(pk, sk) and form.family != 'agent_seeds']
@@ -48,65 +47,44 @@ index 70b57a7b9..526f0ebe5 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_a_seed_marker_is_a_kept_deployment_row[AGENTSEED] ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_families_placed.py F      [100%]
 voc-datalake/lambda/shared/test/test_migration_families_placed.py:37: in test_a_seed_marker_is_a_kept_deployment_row
-    assert _placed(families, 'voc-agents', pk) == ('agent_seeds', families.KEPT, True)
 E   AssertionError: assert ('unplaced', ...laced', False) == ('agent_seeds', 'kept', True)
 E     
 E     At index 0 diff: 'unplaced' != 'agent_seeds'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_a_seed_marker_is_a_kept_deployment_row[AGENTSEED]
-============================== 1 failed in 0.31s ===============================
+========================= 1 failed, 1 warning in 0.32s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_families.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-
-============================== 1 passed in 0.28s ===============================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-
-============================== 1 passed in 0.28s ===============================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_families_placed.py .      [100%]
-
-============================== 1 passed in 0.28s ===============================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 What it asserts: A claim that never settled keeps its claimer's sub (shared/agent_seed.py ``claimed_by``): personal. Through the step's own code with its stores stubbed at their edge (an operator script), its expected reports and writes the test's own literals. Red on this break, at its own assertion: In `scripts/workspaces/migration_families.py`, `matches = [form for form in FORMS if form.table == table and form.matches(pk, sk)]` made `matches = [form for form in FORMS if form.table == table and form.matches(pk, sk) and form.family != 'agent_seeds']`. (Full evaluation, kind feature: each registered case red on a break of its own; voc-eval3's pre-judge in voc-lead.md, run again here.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.382.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

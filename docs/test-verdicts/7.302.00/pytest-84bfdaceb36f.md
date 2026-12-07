@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_with_the_seam_off_the_library_is_the_deployments_whatever_the_header
-digest: 96ba7edf5c7fe9fbfcbdd48308828bf30cd6906a7baf99c3394da11412303a74
+digest: 6d40c4f6e24e7224d7a33193ddb5ae1abceb6ff99c53caeb8623b98f8c8cc17d
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The library's routes resolve the request's workspace with the projects' switch o
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -546,7 +546,12 @@
+@@ -556,7 +556,12 @@
      key = (method, template)
      # A write resolves the membership from the table, never the warm cache; so does the picker (it answers addresses).
      fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
@@ -63,74 +63,41 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__ test_with_the_seam_off_the_library_is_the_deployments_whatever_the_header ___
+collected 1 item
+voc-datalake/lambda/api/test/test_company_personas_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_company_personas_workspace.py:294: in test_with_the_seam_off_the_library_is_the_deployments_whatever_the_header
-    assert world('GET', '/company-personas', ED, ws=WS_A) == world('GET', '/company-personas', ED)
 E   AssertionError: assert (200, {'perso...edit': False}) == (200, {'perso...edit': False})
 E     
 E     At index 1 diff: {'personas': [{'persona_id': 'ca', 'name': 'alder persona', 'tagline': 'alder persona', 'created_at': '2026-11-27T09:00:00+00:00', 'notes': []}], 'can_edit': False} != {'personas': [{'persona_id': 'cd', 'name': 'deployment persona', 'tagline': 'deployment persona', 'created_at': '2026-11-27T09:00:00+00:00', 'notes': []}], 'can_edit': False}
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6109","message":"Returning response","timestamp":"2026-12-06 12:00:00,669+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253103569039248'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='253103569039584'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253103569039920'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253103569040256'>","status_code":200,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,670+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253103569039248'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253103569039920'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253103569040256'>","cpu_ms":7.7,"wall_ms":7.7,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796558400670,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253103569039248'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"lambda_handler:6109","message":"Returning response","timestamp":"2026-12-06 12:00:00,672+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253103569039248'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='253103569039584'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253103569039920'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253103569040256'>","status_code":200,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,672+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253103569039248'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253103569039920'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253103569040256'>","cpu_ms":1.9,"wall_ms":1.9,"cpu_pct_of_allocation":690.7,"workspace_id":"DEPLOYMENT"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6109 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:projects_handler.py:6109 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_with_the_seam_off_the_library_is_the_deployments_whatever_the_header
-============================== 1 failed in 0.77s ===============================
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-
-============================== 1 passed in 0.72s ===============================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-
-============================== 1 passed in 0.72s ===============================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-
-============================== 1 passed in 0.72s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -144,3 +111,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.302.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

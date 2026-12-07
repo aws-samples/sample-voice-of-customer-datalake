@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-digest: 65a82568cfeefce83eea12aa58e2bd5a22bee31050040243265ec19ef38dfa87
+digest: 80571142976e2655b900d62723b0020c4ac621acd9717bb31c6847eb54af6767
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ A watermark's `source` is no longer rewritten under default's prefix.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -70,7 +70,7 @@
+@@ -76,7 +76,7 @@
      'voc-conversations': ('pk',),
      # voc-watermarks (M2, plugins and watermarks): ``source``, its one key (``{plugin}#{key}`` to
      # ``WS#{d}#{plugin}#{key}``, shared/ws_repo.py ``watermark_key``).
@@ -69,13 +69,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:102: in test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-E   AssertionError: assert 'WS#ws_01M95KKB1792KSC5AHNYVXHWT6#webscraper#example-site' in {}
-E    +  where 'WS#ws_01M95KKB1792KSC5AHNYVXHWT6#webscraper#example-site' = watermark_key(WorkspaceScope(ws='ws_01M95KKB1792KSC5AHNYVXHWT6'), 'webscraper', 'example-site')
-E    +    where WorkspaceScope(ws='ws_01M95KKB1792KSC5AHNYVXHWT6') = WorkspaceScope('ws_01M95KKB1792KSC5AHNYVXHWT6')
-E    +      where 'ws_01M95KKB1792KSC5AHNYVXHWT6' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfb1771b4d0c0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')).ws
-E    +  and   {} = _copied(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfb1771b4d0c0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')))
+E   AssertionError: assert 'WS#ws_01M986027736H9PN789BJ5Q84A#webscraper#example-site' in {}
+E    +  where 'WS#ws_01M986027736H9PN789BJ5Q84A#webscraper#example-site' = watermark_key(WorkspaceScope(ws='ws_01M986027736H9PN789BJ5Q84A'), 'webscraper', 'example-site')
+E    +    where WorkspaceScope(ws='ws_01M986027736H9PN789BJ5Q84A') = WorkspaceScope('ws_01M986027736H9PN789BJ5Q84A')
+E    +      where 'ws_01M986027736H9PN789BJ5Q84A' = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfce0944e9fe0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')).ws
+E    +  and   {} = _copied(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfce0944e9fe0>, meta=<function store_fo...'), tables={'voc-watermarks': dynamodb.Table(name='voc-watermarks')}, watermarks=dynamodb.Table(name='voc-watermarks')))
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_the_copied_key_is_the_one_a_workspaces_ingestor_reads
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -85,19 +85,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -111,3 +111,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

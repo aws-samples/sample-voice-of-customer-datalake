@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
-digest: 3aa85e4268318231f97372aa78cfcd5b8e27c08c8cbf1e7d9938072a18f9aeef
+digest: 22a54df3b5df494331e98af7437fd3dfeb3dc02b127712e7bfcf445d9bb0edec
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -30,14 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migrate_copy.py` line 579, one condition changed: `return True` becomes `return False`.
+`put_new` says a new item was not written: its last `return True` becomes `return False`.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 1a60c93ff..b866e5af2 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1843,7 +1843,7 @@ def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier
+@@ -2608,7 +2608,7 @@
          if is_conditional_check_failure(error):
              return False
          raise
@@ -45,77 +44,49 @@ index 1a60c93ff..b866e5af2 100644
 +    return False
  
  
- def read_item(table: Any, item: Mapping[str, Any], *,
+ def query_partition(table: Any, pk: str, max_pages: int) -> list[dict[str, Any]]:
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__ test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else ___
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:74: in test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
-    assert report['families'] == {name: {'read': n, 'copied': n, 'already': 0, 'changed': 0}
 E   AssertionError: assert {'source_runs...ged': 0}, ...} == {'source_runs...ged': 0}, ...}
 E     
 E     Differing items:
-E     {'import_runs': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'import_runs': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
-E     {'source_runs': {'read': 2, 'copied': 0, 'already': 2, 'changed': 0}} != {'source_runs': {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}}
 E     {'web_review_methods': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'web_review_methods': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
+E     {'source_runs': {'read': 2, 'copied': 0, 'already': 2, 'changed': 0}} != {'source_runs': {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}}
+E     {'import_runs': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'import_runs': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
 E     {'scraper_runs': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}} != {'scraper_runs': {'read': 1, 'copied': 1, 'alr...
 E     
-E     ...Full output truncated, use '-vv' to show
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,521+0000","service":"test-shared","workspace_id":"ws_01M95KKB0543V752Y71XFVQP01"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_an_applied_copy_writes_each_row_under_defaults_keys_and_nothing_else
-============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -129,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), at our third split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest; the Break above is the earlier verdict's own wall, refitted to lines the wave rewrote. The Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

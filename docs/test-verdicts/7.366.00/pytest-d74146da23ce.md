@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_other_settings_already_in_default_are_never_overwritten
-digest: 1ffd54839e3dab069f4bbd5b4e87c2fd1155c94e6ae659216387898e60631bc4
+digest: a76b452b897f9d472fd17b0035f7f039b3de9bfbeff1c5d360c0be5d41592c31
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ Settings in default that are not the deployment's are overwritten.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -660,7 +660,8 @@
+@@ -721,7 +721,8 @@
                  store.save_plugin_values(ws, plugin, dict(values))
                  counts['copied'] += 1
              else:
@@ -78,7 +78,7 @@ E     Left contains 1 more item:
 E     {'webhook_secret': 'example-webhook-secret'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_other_settings_already_in_default_are_never_overwritten
-========================= 1 failed, 1 warning in 1.27s =========================
+========================= 1 failed, 1 warning in 1.91s =========================
 ```
 
 ## Green
@@ -88,19 +88,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 2.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 3.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -114,3 +114,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

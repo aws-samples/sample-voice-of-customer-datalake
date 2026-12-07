@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_checkpoint_another_run_moved_stops_the_step_writing_nothing
-digest: a80f6d50fc65378f283a57886b32921dc37e1115bcf5814491c5ba522ef59daa
+digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A page runs on a checkpoint another run moved.
+An object page runs on a checkpoint another run moved.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1543,7 +1543,7 @@
+@@ -2275,7 +2275,7 @@
      cursor (None at the walk's end) and the left-behind counts the checkpoint now holds."""
-     names = tuple(objects.COPY_PREFIXES)
-     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS)), names)
+     names = tuple(plan.prefixes)
+     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, plan.store_name, plan.step)), names)
 -    if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
 +    if False:
          raise CheckpointMoved
-     family, after = objects.cursor_family(cursor)
-     listed, last = store.object_page(objects.COPY_PREFIXES[family], after)
+     family, after = objects.cursor_family(cursor, plan.prefixes)
+     listed, last = plan.page(store, bucket, plan.prefixes[family], after)
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_checkpoint_another_run_moved_stops_the_step_writing_nothing
-========================= 1 failed, 1 warning in 0.90s =========================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

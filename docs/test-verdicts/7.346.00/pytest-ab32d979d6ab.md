@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_family_with_no_listing_puts_nothing_and_shows_no_listing_counts
-digest: 93b01cab62ba64b9722803bcd5d05865c32bcb8abfeaefdd8add8ff68fe6a180
+digest: 56f4e4338378e541ad2114e19f14229eaf078b1e2b9b2be1b6bd3222d9bf37ee
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -28,87 +28,65 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-`Counts.as_row` shows the listing counts for every family, not only a listing family's. In my scratch tree at train 4's frozen sha (4346cfeed, voc-mp-work's HEAD); restored and checked byte for byte. The operator's migration code under voc-datalake/scripts/workspaces/.
+`Counts.as_row` shows the listing counts for every family, not only a listing family's.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
-index d0950a339..1e9a2a663 100644
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -158,7 +158,7 @@ class Counts:
+@@ -252,7 +252,7 @@
  
      def as_row(self) -> dict[str, int]:
          row = {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
--        return {**row, 'listed': self.listed, 'listed_already': self.listed_already} if self.lists else row
-+        return {**row, 'listed': self.listed, 'listed_already': self.listed_already} if self.lists or True else row
- 
- 
- def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
+-        if self.lists:
++        if self.lists or True:
+             row = {**row, 'listed': self.listed, 'listed_already': self.listed_already}
+         if self.objects:
+             row = {**row, 'objects_copied': self.objects_copied, 'objects_already': self.objects_already,
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_family_with_no_listing_puts_nothing_and_shows_no_listing_counts ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_copy_listings.py F        [100%]
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py:70: in test_a_family_with_no_listing_puts_nothing_and_shows_no_listing_counts
-    assert set(copy.Counts().as_row()) == {'read', 'copied', 'already', 'changed'}
 E   AssertionError: assert {'already', '...eady', 'read'} == {'already', '...pied', 'read'}
 E     
 E     Extra items in the left set:
-E     'listed_already'
 E     'listed'
+E     'listed_already'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_family_with_no_listing_puts_nothing_and_shows_no_listing_counts
-============================== 1 failed in 0.31s ===============================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.28s ===============================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A family with no listing puts nothing and shows no listing counts. Red when the counts show for every family.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

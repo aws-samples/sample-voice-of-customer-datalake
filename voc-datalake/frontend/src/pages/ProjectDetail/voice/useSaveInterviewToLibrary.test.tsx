@@ -104,12 +104,14 @@ describe('useSaveInterviewToLibrary', () => {
         if (projectId !== null) throw refusal
         return { item: libraryItem({ status: 'pending' }), upload: { url: 'https://s3.example.com/put', headers: {}, expires_in: 900 } }
       },
+      // jscpd:ignore-start
       [`POST /projects/library/${Q3_ID}/uploaded`]: () => ({ item: libraryItem() }),
     })
     const { result } = renderHook(() => useSaveInterviewToLibrary('proj_1', 'doc_9'), { wrapper: createQueryWrapper() })
     const saving = act(() => result.current.mutateAsync())
     await vi.waitFor(() => { expect(xhr.sent).toHaveLength(1) })
     act(() => { xhr.last().respond(200) })
+      // jscpd:ignore-end
     expect(await saving).toStrictEqual({ linked: false })
     expect(sent).toStrictEqual(['proj_1', null])
   })

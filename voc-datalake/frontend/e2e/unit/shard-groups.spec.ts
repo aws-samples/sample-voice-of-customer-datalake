@@ -30,6 +30,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/radar-workspace-brands.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and sets a workspace\'s Radar brand list)',
   'tests/connect-pin-workspace.spec.ts': 'dev mock only (it needs the mock\'s two workspaces and makes tokens)',
   'tests/assistant-workspace-plan.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and its scripted assistant)',
+  'tests/library.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and turns the mock\'s projects switch)',
   'tests/workspace-lifecycle.spec.ts': 'opt-in, runs alone (E2E_WORKSPACE_LIFECYCLE=1 --project=admin): its workspace sends the admin test user\'s pages outside /workspace/ into it until the delete job removes it',
   'tests/document-canvas.spec.ts': 'dev mock only (its viewer step needs the mock read-only project)',
   'tests/document-canvas-a11y.spec.ts': 'dev mock only (its viewer step needs the mock read-only project)',

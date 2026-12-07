@@ -1,12 +1,12 @@
 ---
 item: 7.368.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]
-digest: 431329084b3a461fbb16653c5da91c0f9b73c117ce8293a51487f44aa49ae422
+digest: aadd2ccf3a5a7de6ff8651a45ca93e61acafe0e129af4f5755d72df80648e5c2
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A memory in a MEM# partition default's delete never reads is copied.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -820,7 +820,7 @@
+@@ -1053,7 +1053,7 @@
      is_memory = source.startswith(MEMORY_PK_PREFIX)
      if tail is not None and (not is_memory or not tail.startswith(MEMORY_STATUS_INDEX)):
          raise copier.ItemRefused('memory', UNKNOWN_STATUS_INDEX)
@@ -49,69 +49,42 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition] _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_memory.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:148: in test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step
-    _assert_refused(script, deployment, row, 'unlisted_partition')
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py:68: in _assert_refused
-    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'memory')
 E   AssertionError: assert ('ready', None, None) == ('refused', '...on', 'memory')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,493+0000","service":"test-shared","workspace_id":"ws_01M95KKAZ9ZX649XT7QDP7M5A0"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_in_a_partition_defaults_delete_never_reads_refuses_the_step[a-status-partition]
-============================== 1 failed in 0.67s ===============================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-
-============================== 1 passed in 0.56s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-
-============================== 1 passed in 0.61s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -124,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Judged** by voc-eval/238 on voc-lead's train 9 as 7.368.00 (at f926448db, tree 72706d64), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.368.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ In `migration_lock.py` line 91, one condition changed: `if row is None or row.ge
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/shared/migration_lock.py
-index d31eb4e5f..bf86715a9 100644
 --- a/voc-datalake/lambda/shared/migration_lock.py
 +++ b/voc-datalake/lambda/shared/migration_lock.py
-@@ -156,7 +156,7 @@ def holder(table: Any, now: datetime) -> str | None:
+@@ -158,7 +158,7 @@
      """The live holder (unreleased, taken within ``STALE_AFTER``), or None: one strongly consistent GetItem. A failed
      read raises (never read as free)."""
      row = consistent_item(table, MIGRATION_LOCK_KEY, ('pk', _HOLDER, _LOCKED_AT, _RELEASED_AT))
@@ -50,63 +49,41 @@ index d31eb4e5f..bf86715a9 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_precondition_7_reads_the_lock_from_voc_aggregates ____________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:998: in test_precondition_7_reads_the_lock_from_voc_aggregates
-    assert _wired_readers(script, deployment).lock_holder() == 'erasure-r1'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1026: in test_precondition_7_reads_the_lock_from_voc_aggregates
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xe6e8f2e350c0>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xe6e8f2e350c0> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe6e8f351c670>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe6e8f2e35010>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe6e8f2e350c0>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe6e8f351c670>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe6e8f2e35010>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe6e8f2e350c0>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shared.test.test_migrate_default_script._Session object at 0xe6e8f36b9d30>)
-=========================== short test summary info ============================
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xf0784eeeea30>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xf0784eeeea30> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf0784ef1fd70>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xf0784eeeeae0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xf0784eeeea30>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf0784ef1fd70>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xf0784eeeeae0>, lock_holder=<function readers_for.<locals>.<lambda> at 0xf0784eeeea30>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shar
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-============================== 1 failed in 0.70s ===============================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_lock.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.68s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.67s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -125,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.316.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

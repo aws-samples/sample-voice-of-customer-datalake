@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
-digest: 93b01cab62ba64b9722803bcd5d05865c32bcb8abfeaefdd8add8ff68fe6a180
+digest: 56f4e4338378e541ad2114e19f14229eaf078b1e2b9b2be1b6bd3222d9bf37ee
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ A person's objectives are listed under the source key, not their sub (`_objectiv
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
-index 530bdccde..8a3e0d435 100644
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -251,7 +251,7 @@ def _objectives_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str,
+@@ -372,7 +372,7 @@
      """A person's objectives (``USERCTX#{sub}`` / ``config``) are listed in ``WS#{d}#USERCTX_SUBS`` / ``{sub}``, the
      key shared/company_context.py ``put_my_context`` writes (shared/ws_repo.py ``user_context_owners_pk``)."""
      sub = str(item['pk']).removeprefix('USERCTX#')
@@ -48,65 +47,44 @@ index 530bdccde..8a3e0d435 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____ test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them ____
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_copy_listings.py F        [100%]
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py:45: in test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
-    assert put == [{'pk': f'WS#{WS}#USERCTX_SUBS', 'sk': 'sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'},
 E   AssertionError: assert [{'pk': 'WS#w...30:00+00:00'}] == [{'pk': 'WS#w...30:00+00:00'}]
 E     
 E     At index 0 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USERCTX_SUBS', 'sk': 'USERCTX#sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'}, 'migrated_at': '2026-12-05T08:30:00+00:00'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#USERCTX_SUBS', 'sk': 'sub-ada', 'migrated_from': {'pk': 'USERCTX#sub-ada'}, 'migrated_at': '2026-12-05T08:30:00+00:00'}
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_person_with_objectives_is_listed_by_sub_as_the_store_lists_them
-============================== 1 failed in 0.34s ===============================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.32s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A person's objectives are listed by their sub, the key `put_my_context` writes. Red when the source key is used.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

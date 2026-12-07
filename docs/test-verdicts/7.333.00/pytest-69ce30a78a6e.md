@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
-digest: 0e708a79b1a59584ec5b60923f61e267f8d035e0f2cd18c3c9bed5c89f8c22dd
+digest: 09814a6ef88f2233da05d18c8083f22cab73485698f137ddd415fab2fae6eb94
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ In `migrate_copy.py` line 161, one condition changed: `return [str(check.get('na
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 8ee0b0409..6e8d9c642 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -178,7 +178,7 @@ def own_default(store: Store) -> tuple[str | None, bool]:
+@@ -320,7 +320,7 @@
  
  
  def failed_checks(report: Mapping[str, Any]) -> list[str]:
@@ -50,65 +49,43 @@ index 8ee0b0409..6e8d9c642 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-______ test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks _______
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:176: in test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
-    assert report['dry_run'] == {'status': 'refused', 'refused': ['migration_lock', 'stream_consumers_skip']}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py:178: in test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
 E   AssertionError: assert {'status': 'r...efault_slug']} == {'status': 'r...sumers_skip']}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'refused': ['default_slug']} != {'refused': ['migration_lock', 'stream_consumers_skip']}
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks
-============================== 1 failed in 0.40s ===============================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-
-============================== 1 passed in 0.37s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-
-============================== 1 passed in 0.35s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -123,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.333.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

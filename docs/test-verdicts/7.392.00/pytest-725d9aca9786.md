@@ -1,12 +1,12 @@
 ---
 item: 7.392.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agent piece's probe leaves the projects function named for its call, so a re
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -405,7 +405,7 @@
+@@ -408,7 +408,7 @@
          return DomainResult(status_code=200, payload={})
  
      real, real_delegate = principal.call_domain, mcp_delegate.call_domain
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:733: in test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:761: in test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction
 E   AssertionError: assert ['voc-projects-api'] == [None]
 E     
 E     At index 0 diff: 'voc-projects-api' != None
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_3s_s12a_agent_piece_sends_nothing_by_construction
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.392.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.392.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.392.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

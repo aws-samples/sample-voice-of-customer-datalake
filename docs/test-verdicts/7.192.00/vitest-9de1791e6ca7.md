@@ -1,12 +1,12 @@
 ---
 item: 7.192.00
 test: voc-datalake/frontend/src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx::VoiceSessionModal > asks the relay to end a live session when the dialog goes away
-digest: 69be3fc8c6621bff889acd7d392f6e0a743693fffc6b21d9826671f54585a7ca
+digest: 49612ea966a94cc3e41da8b7bc542f68e82076efec0891d853d94fa8fc589b3d
 verdict: ACCEPT
-evaluator: voc-eval/118
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 67dc27ecc
-tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ diff --git a/voc-datalake/frontend/src/pages/ProjectDetail/voice/useVoiceSession
 ## Red
 
 ```
-     × asks the relay to end a live session when the dialog goes away 5117ms
+     × asks the relay to end a live session when the dialog goes away 5102ms
  Test Files  1 failed (1)
-      Tests  1 failed | 12 skipped (13)
+      Tests  1 failed | 13 skipped (14)
  FAIL  src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away
 AssertionError: expected [] to strictly equal [ { type: 'end' } ]
 - Expected
@@ -67,7 +67,7 @@ AssertionError: expected [] to strictly equal [ { type: 'end' } ]
 -   },
 - ]
 + []
- ❯ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx:151:53
+ ❯ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx:174:53
  ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
  ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
  ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
@@ -78,21 +78,21 @@ AssertionError: expected [] to strictly equal [ { type: 'end' } ]
 After the file was copied back and compared byte-identical:
 
 ```
-✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 162ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 151ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 13 skipped (14)
 ```
 
 ```
-✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 155ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 148ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 13 skipped (14)
 ```
 
 ```
-✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 165ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 149ms
  Test Files  1 passed (1)
-      Tests  1 passed | 12 skipped (13)
+      Tests  1 passed | 13 skipped (14)
 ```
 
 ## Reasons
@@ -105,3 +105,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and the four files 53 passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05 with its staged landing fixes): 7.414.00 and the train's landing fix edited this test's file, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

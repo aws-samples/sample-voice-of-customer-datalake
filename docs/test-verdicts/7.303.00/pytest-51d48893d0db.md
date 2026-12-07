@@ -1,12 +1,12 @@
 ---
 item: 7.303.00
 test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-digest: eb8166852440a3b61f07ad74828c07d0d16452871e1810ffb9cdf7a571a0b280
+digest: 7a85a29b2e0a697054ecebe54842a0d6f40a59cf97bcc211e8b1d63f7c660384
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -77,7 +77,7 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py F     [100%]
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:151: in test_no_one_but_the_workspaces_admin_promotes
 E   assert 201 == 403
 FAILED voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.90s =========================
 ```
 
 ## Green
@@ -87,19 +87,19 @@ After `project_access.py` and `persona_copy_routes.py` were copied back and comp
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +115,4 @@ voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py .     [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 6ec8e31e at f7af9095d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.303.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.303.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

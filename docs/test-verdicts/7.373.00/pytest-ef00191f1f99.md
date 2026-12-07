@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
-digest: 9fdf3aabcc052be2363faf0570a4a4d33424c7d288b8795a0b1bd3b75aa7f9d8
+digest: 8f7ab0a0cba22c8a3eee4cfadb69ddbedbce0bb4f7b8afdd6926964bc9d0877d
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py F         [100%]
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:63: in test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
 E   AssertionError: Expected 'info' to be called once. Called 0 times.
 FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_while_frozen_the_tick_fans_out_then_skips_its_deployment_wide_run
-========================= 1 failed, 1 warning in 0.11s =========================
+========================= 1 failed, 1 warning in 0.12s =========================
 ```
 
 ## Green
@@ -62,19 +62,19 @@ After `migration_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
-========================= 1 passed, 1 warning in 0.08s =========================
+========================= 1 passed, 1 warning in 0.09s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's. The test file is the train's landing fix's, mirrored byte for byte from voc-lead's tree beside the frozen commit (types only: a `cast`, a `Generator` annotation; no assertion changed).
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's. The test file is the landing fix's, mirrored byte for byte from voc-lead's tree beside the frozen commit (types only). The break is in the freeze read the tick calls, shared/migration_freeze.py: the gate does not count plugins/ (the tick's own code) as product code.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

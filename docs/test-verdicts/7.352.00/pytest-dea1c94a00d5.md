@@ -1,12 +1,12 @@
 ---
 item: 7.352.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_deployment_pin_forms_submit_stays_the_deployments
-digest: 947ec8a91f9ec5b4412ad50e679856773fdd37f02c523016c088b2e9f573d00c
+digest: e07b52b34b42f0c6496ca8c0d5d8a7b656afdd3dc67ed711b8e22f0c9b393f21
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:412: in test_a_d
 E   AssertionError: {'success': False, 'error': 'Form not found'}
 E   assert 404 == 200
 FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_deployment_pin_forms_submit_stays_the_deployments
-========================= 1 failed, 1 warning in 3.04s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `workspace_routing.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 2.54s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.90s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.35s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -85,3 +85,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 
 What it asserts: With the seam off, a deployment save makes the deployment's form (no lookup row); its pin is the deployment's. Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: a form id with no lookup row is refused instead of served as the deployment's: `route_public_id`'s `return None` for a missing row made `raise Unroutable` in `shared/workspace_routing.py`. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.352.00, for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.352.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

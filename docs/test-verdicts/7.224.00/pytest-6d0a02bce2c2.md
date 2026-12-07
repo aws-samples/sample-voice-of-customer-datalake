@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-digest: f7f31fb1e4cdb921aea26367ed3d592f9a6c747065c2ca4a42db6ea0ae754860
+digest: ab0136ebd9d2c23748ec610282bad2b211fb9bf65ea2d94629a44f48da4f0809
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -49,61 +49,39 @@ diff --git a/voc-datalake/lambda/shared/memory_store.py b/voc-datalake/lambda/sh
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__________ test_workspace_is_a_required_keyword[shared.memory_store] ___________
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:748: in test_workspace_is_a_required_keyword
-    assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
+collected 1 item
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:757: in test_workspace_is_a_required_keyword
 E   AssertionError: shared.memory_store: `workspace` must have no default (`*, workspace: …`): {'company_pk': 'a default (None)'}
 E   assert not {'company_pk': 'a default (None)'}
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-============================== 1 failed in 0.37s ===============================
+========================= 1 failed, 1 warning in 0.43s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `memory_store.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.40s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -130,3 +108,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (voc-mp-g's 7.370.00 to 7.372.00 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.224.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

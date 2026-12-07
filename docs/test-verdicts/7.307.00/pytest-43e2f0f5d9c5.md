@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ In `migrate_default.py` line 396, one condition changed: `return Check(6, 'queue
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
-index 2677c9631..ae0f93bb5 100644
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -411,7 +411,7 @@ def queues_check(depths: Mapping[str, int | None], prefix: str = '', samples: in
+@@ -596,7 +596,7 @@
          return Check(6, 'queues_empty', False, f'counts SQS did not answer: {", ".join(map(shown_queue, unread))}')
      busy = {name: count for name, count in sorted(depths.items()) if count}
      if not busy:
@@ -50,64 +49,42 @@ index 2677c9631..ae0f93bb5 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____ test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped] _____
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1473: in test_each_m1b3_reading_not_made_refuses_its_check_alone
-    assert [check['name'] for check in report['checks'] if not check['passed']] == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1527: in test_each_m1b3_reading_not_made_refuses_its_check_alone
 E   AssertionError: assert ['queues_empt...s_and_grants'] == ['members', '...s_and_grants']
 E     
 E     At index 0 diff: 'queues_empty' != 'members'
 E     Left contains one more item: 'tokens_and_grants'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
-============================== 1 failed in 0.58s ===============================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.52s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -128,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.307.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

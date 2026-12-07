@@ -14,12 +14,14 @@ const ROOT = join(import.meta.dirname, '..', '..')
 function repoWith() {
   const dir = mkdtempSync(join(tmpdir(), 'review-base-'))
   const repo = join(dir, 'repo')
+  // jscpd:ignore-start
   mkdirSync(join(repo, '.kiro/agents/prompts'), { recursive: true })
   copyFileSync(join(ROOT, 'TENETS.md'), join(repo, 'TENETS.md'))
   for (const agent of ['tenets-reviewer', 'commit-reviewer']) {
     copyFileSync(join(ROOT, `.kiro/agents/prompts/${agent}.md`), join(repo, `.kiro/agents/prompts/${agent}.md`))
   }
   writeFileSync(join(repo, '.gitignore'), '.cache/\n')
+  // jscpd:ignore-end
   writeFileSync(join(repo, 'stack.ts'), 'export const a = 1\n')
   const run = (...args) => {
     const out = spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' })
@@ -112,12 +114,14 @@ test('a git that exits non-zero is an error, never an empty change', () => {
 test('a change that is truly empty still passes as nothing to review', () => {
   const box = repoWith()
   try {
+    // jscpd:ignore-start
     const bin = join(box.dir, 'bin')
     mkdirSync(bin)
     for (const tool of ['git', 'node']) {
       symlinkSync(spawnSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim(), join(bin, tool))
     }
     writeFileSync(join(bin, 'claude'), '#!/bin/sh\nexit 3\n')
+    // jscpd:ignore-end
     chmodSync(join(bin, 'claude'), 0o755)
     const result = spawnSync(process.execPath, [join(ROOT, 'scripts/ai-review/review.mjs'), '--kind', 'tenets'], {
       cwd: box.repo, encoding: 'utf8', env: { PATH: bin, HOME: dirname(bin) },

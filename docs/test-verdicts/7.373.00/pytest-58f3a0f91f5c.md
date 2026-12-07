@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_row_set_is_the_freeze_and_it_is_read_strongly_consistent_its_keys_only
-digest: 2c896dbf5601c59ae5979eba2faed5978ffeda8376d9c1634c1f27eef5aa2243
+digest: 2fac2c35fb4817dc5692faefbca2cabd940bb65d5867117c0724329f7bcc55e1
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -51,9 +51,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py F               [100%]
 voc-datalake/lambda/shared/test/test_migration_freeze.py:23: in test_the_row_set_is_the_freeze_and_it_is_read_strongly_consistent_its_keys_only
 E   AssertionError: assert False is True
-E    +  where False = deployment_frozen(<MagicMock id='271809349211808'>)
+E    +  where False = deployment_frozen(<MagicMock id='274602629650752'>)
 FAILED voc-datalake/lambda/shared/test/test_migration_freeze.py::test_the_row_set_is_the_freeze_and_it_is_read_strongly_consistent_its_keys_only
-========================= 1 failed, 1 warning in 0.32s =========================
+========================= 1 failed, 1 warning in 0.39s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `migration_freeze.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migration_freeze.py .               [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.373.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

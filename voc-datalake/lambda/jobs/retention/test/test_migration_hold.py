@@ -324,6 +324,7 @@ def test_a_retention_window_between_two_invocations_is_seen_by_the_migration_loc
     assert result['status'] == 'continued'
     holder = migration_lock.holder(aws['aggregates'], datetime.now(UTC))
     assert holder == f"erasure-{result['run_id']}"
+    assert holder is not None
     assert holder.startswith(ERASURE_HOLDER_PREFIX)
     assert 'released_at' not in _lock_row(aws)
     assert live_runs(aws['aggregates'], datetime.now(UTC), 100) == {}  # no row between invocations: the lock alone

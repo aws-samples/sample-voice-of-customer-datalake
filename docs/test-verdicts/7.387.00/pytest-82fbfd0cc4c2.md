@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-digest: a80f6d50fc65378f283a57886b32921dc37e1115bcf5814491c5ba522ef59daa
+digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,9 +36,9 @@ A single put is written without checking the hold is still the step's.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -245,7 +245,7 @@
-             if size <= SINGLE_PUT_MAX:
-                 data = body.read()
+@@ -306,7 +306,7 @@
+                 if data is None:
+                     data = _whole(body.read(), size, family)
                  digest.update(data)
 -                renew()  # the hold still the caller's, right before the write
 +                pass  # the hold still the caller's, right before the write
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:366: in test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
 E   assert 3 == 1
-E    +  where 3 = len({'ws/ws_01M95KKB10JGKQ87ARSR3WW15F/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M95KKB10JGKQ87ARSR3WW15F/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
-E    +    where {'ws/ws_01M95KKB10JGKQ87ARSR3WW15F/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M95KKB10JGKQ87ARSR3WW15F/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xe13dd4e23230>, 'ws/ws_01M95KKB10JGKQ87ARSR3WW15F/')
-E    +      where <botocore.client.S3 object at 0xe13dd4e23230> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe13dd2bf9fe0>, meta=<function store_fo...rding object at 0xe13dd23842f0>, kms_key='arn:aws:kms:us-east-1:123456789012:key/da17e304-91f7-4f43-8761-ccab6c3925e1').s3
+E    +  where 3 = len({'ws/ws_01M986024QHWH22ZCTJV1YJQ53/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
+E    +    where {'ws/ws_01M986024QHWH22ZCTJV1YJQ53/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xfdddc7cf4440>, 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/')
+E    +      where <botocore.client.S3 object at 0xfdddc7cf4440> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfdddc7ce9e80>, meta=<function store_fo...rding object at 0xfdddc7a1ea50>, kms_key='arn:aws:kms:us-east-1:123456789012:key/fc6db2d0-b875-494c-8c08-f7ce27e1078e').s3
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-========================= 1 failed, 1 warning in 0.84s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

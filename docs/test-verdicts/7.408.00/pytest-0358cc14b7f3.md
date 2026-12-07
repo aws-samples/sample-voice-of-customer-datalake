@@ -1,0 +1,111 @@
+---
+item: 7.408.00
+test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
+verdict: ACCEPT
+evaluator: voc-eval3/1
+author: voc-mp-c/author
+sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
+tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M2's copy of the projects (the voc-projects wave, P1): each project's rows, its document versions, its comment threads and the two registries into default, and a project's links in voc-participant…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]'
+```
+
+## Break
+
+In `voc-datalake/scripts/workspaces/migrate_default.py`, `claims_check(readers.claims, max_pages, holder if ours else None),` became `claims_check(readers.claims, max_pages, None if ours or True else holder),`. In my scratch tree at train 18's frozen sha (a2c912d05) with the staged landing fix's nine files copied in from voc-mp-work's index (the tree above, 80f07eda); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
+index ffc5445eb..eb5813ddf 100644
+--- a/voc-datalake/scripts/workspaces/migrate_default.py
++++ b/voc-datalake/scripts/workspaces/migrate_default.py
+@@ -821,7 +821,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
+         holder, ours = migrations_default(readers)
+         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
+                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
+-                  claims_check(readers.claims, max_pages, holder if ours else None),
++                  claims_check(readers.claims, max_pages, None if ours or True else holder),
+                   queues_check(depths, prefix, samples), work_check(work, samples),
+                   schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),
+                   erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
+```
+
+## Red
+
+The test file run on this break; its section, red at its own assertion:
+
+```
+_ test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own] _
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1196: in test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims
+    assert asked == [own]
+E   AssertionError: assert [None] == ['ws_01JC3Q8Z...X2Y4A5B6C7D8']
+E     
+E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+E     Use -v to get more diff
+
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
+======================== 1 failed, 433 passed in 26.88s ========================
+```
+
+## Green
+
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.55s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.59s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.55s ===============================
+```
+
+## Reasons
+
+`test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims`: as its name says. This case: `the-migrations-own`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.

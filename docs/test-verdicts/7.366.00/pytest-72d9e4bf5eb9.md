@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-digest: 65a82568cfeefce83eea12aa58e2bd5a22bee31050040243265ec19ef38dfa87
+digest: 80571142976e2655b900d62723b0020c4ac621acd9717bb31c6847eb54af6767
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ Each watermark is listed with its plugin and key swapped.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -269,7 +269,7 @@
+@@ -390,7 +390,7 @@
      parts = watermark_parts(str(item['source']))
      if parts is None:
          return None
@@ -72,11 +72,11 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_eac
 E   AssertionError: assert {('WS#ws_01M9...#webscraper')} == {('WS#ws_01M9...xample-site')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'example-site#webscraper')
-E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
+E     ('WS#ws_01M98602A9RT126CXCDE8RMVXQ#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
+E     ('WS#ws_01M98602A9RT126CXCDE8RMVXQ#WATERMARK_KEYS', 'example-site#webscraper')
 E     Extra items in the right set:
-E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'webscraper#example-site')
-E     ('WS#ws_01M95KKB15J66KPA21XTCKF5GR#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
+E     ('WS#ws_01M98602A9RT126CXCDE8RMVXQ#WATERMARK_KEYS', 'webscraper#example-site')
+E     ('WS#ws_01M98602A9RT126CXCDE8RMVXQ#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
 ```
 
@@ -87,19 +87,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 1.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -113,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

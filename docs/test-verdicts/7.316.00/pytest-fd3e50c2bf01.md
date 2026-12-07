@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
-digest: e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751
+digest: cad43e627e1bf8f1d5cc5b1ba475442f8c45ffdd2bdfa5622b452e996f64c8d4
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `handler.py` line 431, one condition changed: `payload = {**event, 'mode': ru
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -431,7 +431,7 @@
+@@ -444,7 +444,7 @@
      if waiting:
          note_waiting(aggregates_table, run, waiting=True)
      carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:197: in test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:199: in test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
 E   assert False is True
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -65,7 +65,7 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
@@ -77,7 +77,7 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,5 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.316.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

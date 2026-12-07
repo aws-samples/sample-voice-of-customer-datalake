@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_engineering_row_without_the_scope_is_refused_never_prefixed_twice[RUN#r1]
-digest: 08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894
+digest: d67ff0353bc2c35e5d8c0c0636beb2da5dc68f42b813486da3e0802a86dc6a28
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,13 @@ A row without the scope is copied, not refused.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -132,8 +132,6 @@
-     for name, value in item.items():
-         if name in rewritten and isinstance(value, str):
-             if scope is not None:
+@@ -171,8 +171,7 @@
+                     raise ItemRefused(family, INDEX_NOT_PLACED)
+                 copied[name] = _head_rescoped(value, heads, family, ws)
+             elif scope is not None:
 -                if not value.startswith(scope):
 -                    raise ItemRefused(family, SCOPE_MISSING)
++
                  copied[name] = prefix + value[len(scope):]
              elif value.startswith('WS#'):
                  raise ItemNamesWorkspace(family)
@@ -52,10 +53,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py F       [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:177: in test_an_engineering_row_without_the_scope_is_refused_never_prefixed_twice
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:176: in test_an_engineering_row_without_the_scope_is_refused_never_prefixed_twice
 E   Failed: DID NOT RAISE ItemRefused
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_engineering_row_without_the_scope_is_refused_never_prefixed_twice[RUN#r1]
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -65,19 +66,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.396.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged[a-dirty-checkout]
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,81 +34,58 @@ A checkout that is not the release still has its code checks judged.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
-index b68da634b..8f5f21afa 100644
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -807,7 +807,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
-         if samples > 1 and not quiet.is_quiet(depths, work):  # the wait ran out: report each kind as read now, not
+@@ -819,7 +819,7 @@
              work = readers.work(max_pages, quiet.WORK)        # a zero from an earlier sample, and the queues after it
              depths = readers.queue_depths()                   # (work that ended meanwhile left its message)
+         holder, ours = migrations_default(readers)
 -        checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
 +        checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet),
-                   s12a_check(release.passed), default_slug_check(readers, release.passed),
-                   claims_check(readers.claims, max_pages),
+                   s12a_check(release.passed), slug_check(holder, release.passed, ours),
+                   claims_check(readers.claims, max_pages, holder if ours else None),
                    queues_check(depths, prefix, samples), work_check(work, samples),
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged[a-dirty-checkout] _
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:467: in test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged
-    assert _check(report, 'not_yet_empty') == {'precondition': 3, 'name': 'not_yet_empty', 'passed': False,
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:495: in test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged
 E   AssertionError: assert {'preconditio...aded: GET /x'} == {'preconditio... the release'}
 E     
 E     Omitting 3 identical items, use -vv to show
 E     Differing items:
 E     {'detail': '1 routes not threaded: GET /x'} != {'detail': 'not judged: the checkout is not the release'}
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged[a-dirty-checkout]
-============================== 1 failed in 0.60s ===============================
+========================= 1 failed, 1 warning in 0.73s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.39s ===============================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -132,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.286.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

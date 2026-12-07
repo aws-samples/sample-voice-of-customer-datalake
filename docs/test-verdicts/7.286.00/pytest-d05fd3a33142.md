@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-digest: 3466e4edcbff2f2ece88095489c23878a77e000574bb6b962d1f5683024afe9b
+digest: 2a3eeb47cabbd1ade42960a1a678f2fdf5f6de1ea30ccbe48c4657346778aa25
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ S0's gap check alone walks nothing (answers every project listed).
 
 ```diff
 diff --git a/voc-datalake/scripts/projects/switch_projects.py b/voc-datalake/scripts/projects/switch_projects.py
-index 1cc7e08bf..2dfe1a5a1 100644
 --- a/voc-datalake/scripts/projects/switch_projects.py
 +++ b/voc-datalake/scripts/projects/switch_projects.py
-@@ -303,7 +303,7 @@ def gap_check(table: Any, max_steps: int = MAX_STEPS) -> str | None:
+@@ -303,7 +303,7 @@
      """Step 5 alone, walked to its end: None when every live project is listed in ``PROJECT_IDS``, else the walk's
      refusal, as ``run_check`` names it. For the migration's dry run on a deployment that switched already, whose
      ``run_check`` stops at ``already_switched`` before the walk. Writes nothing."""
@@ -50,63 +49,41 @@ index 1cc7e08bf..2dfe1a5a1 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________ test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing ________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1224: in test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-    assert script.s0.gap_check(projects) == 'incomplete'
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1278: in test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
 E   AssertionError: assert None == 'incomplete'
-E    +  where None = <function gap_check at 0xe6396f8a9d20>(dynamodb.Table(name='projects'))
-E    +    where <function gap_check at 0xe6396f8a9d20> = <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'>.gap_check
+E    +  where None = <function gap_check at 0xfeb4427abed0>(dynamodb.Table(name='projects'))
+E    +    where <function gap_check at 0xfeb4427abed0> = <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'>.gap_check
 E    +      where <module 'switch_projects' from '<scratch>/voc-datalake/scripts/projects/switch_projects.py'> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.s0
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing
-============================== 1 failed in 0.59s ===============================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `switch_projects.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.54s ===============================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.55s ===============================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -130,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 13's frozen 93eddc019 (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.286.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

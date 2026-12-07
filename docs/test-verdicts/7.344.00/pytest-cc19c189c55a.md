@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_the_copy_runs_under_the_lock_and_is_recorded
-digest: 3aa85e4268318231f97372aa78cfcd5b8e27c08c8cbf1e7d9938072a18f9aeef
+digest: 22a54df3b5df494331e98af7437fd3dfeb3dc02b127712e7bfcf445d9bb0edec
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 740, one condition changed: `take_lock=lambda holder: 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1704,7 +1704,7 @@
+@@ -2453,7 +2453,7 @@
          operator=lambda: m1.s0.applied_by(str(aws.client('sts').get_caller_identity()['Arn'])),
          # A step stops when refused (never tries again), so it never marks the row: it would overwrite the mark of an
          # erasure that waits.
@@ -54,14 +54,14 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:167: in test_the_copy_runs_under_the_lock_and_is_recorded
 E   AssertionError: assert 'migration-m2-abc123' is None
-E    +  where 'migration-m2-abc123' = <function wanted at 0xecbdc2c62fb0>(dynamodb.Table(name='voc-aggregates'), datetime.datetime(2026, 12, 6, 12, 0, 0, 651088, tzinfo=datetime.timezone.utc))
-E    +    where <function wanted at 0xecbdc2c62fb0> = migration_lock.wanted
-E    +    and   dynamodb.Table(name='voc-aggregates') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xecbdbf1149e0>, meta=<function store_fo...P6NZK5', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).aggregates
-E    +    and   datetime.datetime(2026, 12, 6, 12, 0, 0, 651088, tzinfo=datetime.timezone.utc) = <function utc_now at 0xecbdc2982f00>()
-E    +      where <function utc_now at 0xecbdc2982f00> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.utc_now
+E    +  where 'migration-m2-abc123' = <function wanted at 0xebc4aad5f270>(dynamodb.Table(name='voc-aggregates'), datetime.datetime(2026, 12, 7, 12, 0, 0, 691936, tzinfo=datetime.timezone.utc))
+E    +    where <function wanted at 0xebc4aad5f270> = migration_lock.wanted
+E    +    and   dynamodb.Table(name='voc-aggregates') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xebc4abd90bf0>, meta=<function store_fo...SDV4AT', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).aggregates
+E    +    and   datetime.datetime(2026, 12, 7, 12, 0, 0, 691936, tzinfo=datetime.timezone.utc) = <function utc_now at 0xebc4aaa55fe0>()
+E    +      where <function utc_now at 0xebc4aaa55fe0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.utc_now
 E    +        where <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.m1
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_the_copy_runs_under_the_lock_and_is_recorded
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

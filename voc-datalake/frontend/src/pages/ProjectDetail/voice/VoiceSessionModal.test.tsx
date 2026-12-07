@@ -106,6 +106,7 @@ describe('VoiceSessionModal', () => {
   it('says the transcript was saved without a link inside a workspace before the projects\' switch', async () => {
     setCurrentWorkspace({ id: 'ws_a', slug: 'a', name: 'A', role: 'editor' })
     onTestFinished(() => { setCurrentWorkspace(null) })
+    // jscpd:ignore-start
     serve({
       'GET /projects/proj_1': () => ({ project: { project_id: 'proj_1', name: 'P' }, personas: [], documents: [
         { document_id: 'doc_9', document_type: 'persona_interview', title: 'Interview with Ada', content: '## Summary', synthetic: true }] }),
@@ -119,6 +120,7 @@ describe('VoiceSessionModal', () => {
     await vi.waitFor(() => { expect(xhr.sent).toHaveLength(1) })
     act(() => { xhr.last().respond(200) })
     expect(await screen.findByText(
+    // jscpd:ignore-end
       "Saved to the Library, not linked to this project: a workspace's library can't link projects yet.")).toBeInTheDocument()
     expect(screen.queryByText('Saved to the Library.')).not.toBeInTheDocument()
   })

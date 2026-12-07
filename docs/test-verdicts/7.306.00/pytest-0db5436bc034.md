@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_at_the_hour_itself_a_lock_is_held_and_a_job_is_stale_as_the_erasure_reads_them
-digest: 619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd
+digest: 4f691d573d4a34863c6d5ef5552107415f56cfd6dec46b11ccf2288d2c2775d8
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_quiet.py` line 245, a bound made strict: `return moved is None or 
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -242,7 +242,7 @@
+@@ -247,7 +247,7 @@
      key = str(item.get('sk', ''))
      if key.startswith('er_') and item.get('status') in ERASURE_LIVE:  # blocking_job: live while under the hour
          moved = last_moved(item)
@@ -49,62 +49,40 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_at_the_hour_itself_a_lock_is_held_and_a_job_is_stale_as_the_erasure_reads_them _
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_quiet_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py:364: in test_at_the_hour_itself_a_lock_is_held_and_a_job_is_stale_as_the_erasure_reads_them
-    assert quiet.erasure_row_live({'sk': 'er_1', 'status': 'running', 'progress_at': hour}, NOW) is False
 E   AssertionError: assert True is False
-E    +  where True = <function erasure_row_live at 0xe329b128d640>({'sk': 'er_1', 'status': 'running', 'progress_at': '2026-12-04T11:00:00+00:00'}, datetime.datetime(2026, 12, 4, 12, 0, tzinfo=datetime.timezone.utc))
-E    +    where <function erasure_row_live at 0xe329b128d640> = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.erasure_row_live
-=========================== short test summary info ============================
+E    +  where True = <function erasure_row_live at 0xf1d88fa417a0>({'sk': 'er_1', 'status': 'running', 'progress_at': '2026-12-04T11:00:00+00:00'}, datetime.datetime(2026, 12, 4, 12, 0, tzinfo=datetime.timezone.utc))
+E    +    where <function erasure_row_live at 0xf1d88fa417a0> = <module 'migration_quiet' from '<scratch>/voc-datalake/scripts/workspaces/migration_quiet.py'>.erasure_row_live
 FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_at_the_hour_itself_a_lock_is_held_and_a_job_is_stale_as_the_erasure_reads_them
-============================== 1 failed in 0.36s ===============================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_quiet.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.32s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.32s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -117,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

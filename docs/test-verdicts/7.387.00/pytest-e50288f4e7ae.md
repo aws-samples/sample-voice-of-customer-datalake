@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
-digest: a80f6d50fc65378f283a57886b32921dc37e1115bcf5814491c5ba522ef59daa
+digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An object's digest record leaves out its headers' digest.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -388,5 +388,5 @@
+@@ -486,5 +486,5 @@
  
  def object_record(key: str, copied: Copied) -> str:
      """The canonical text an object's keyed digest is taken over: its key and its two digests (no content)."""
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:321: in test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
-E   AssertionError: assert {'14d63f70cee...5e1215e1cf99'} == {'6b5cb75bd5e...246f339c7cd2'}
+E   AssertionError: assert {'664a9748ce6...3fd1fe508172'} == {'371e6a34276...95a674e19876'}
 E     
 E     Extra items in the left set:
-E     '14d63f70cee81f8f04b6496eafc65f8022ceabec67b10322153fd5754129b2dd'
-E     'b671d51d01f7bf92d827bec4fece18be0563fb86377b5e493d115e1215e1cf99'
-E     '26ce939593a17031a51125f5a36b1e535076c5ad51a7ba8335f3c1a1ae4ff65c'
+E     'f48c5998dddd99e0cf131aa4aba8f8f1262494375b241585584c3fd1fe508172'
+E     '664a9748ce6977cf9a2eba3dac84e40ca2b5d86a39ae055d14c00f3d581b8b97'
+E     'cdccc17f0de8af324902b337a6fd123791dd461e3e3ecb77ab229c2f41b7c746'
 E     Extra items in the right set:
-E     '937e4c5b9903c8b7750fefa5f651cf0d21dfe46b0245f3299746e5b4fbf39ca4'...
+E     '6c42ef19ca1314def1cde04e4c923578eb3664866373c82885ad28bdf535e9e6'...
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_digest_is_keyed_over_the_key_the_bytes_and_the_headers
 ```
 
@@ -69,19 +69,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

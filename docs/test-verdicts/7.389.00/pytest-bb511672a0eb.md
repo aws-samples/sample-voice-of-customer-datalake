@@ -1,12 +1,12 @@
 ---
 item: 7.389.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py::test_another_steps_report_names_no_objects_copied
-digest: a51556137e10c9cc873fbc74c4752fa09057535285dd85e45ccd39513625382b
+digest: 90bdef19e97ca413c636d2cfd83df6b67beb9be36433b07b8a1bd80465536b9a
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every copy step's report names the objects copied now, not only the feedback ste
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1314,7 +1314,7 @@
+@@ -1843,7 +1843,7 @@
      inline: list[str] = []  # the feedback step's objects copied now (``_object_ready``): this run's, stops included
  
      def shown_inline() -> dict[str, int]:
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py F          [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py:343: in test_another_steps_report_names_no_objects_copied
-E   AssertionError: assert 'objects_copied' not in {'status': 'ready', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-06T12:00:00.747716+00:00', ...}
-E    +  where {'status': 'ready', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-06T12:00:00.747716+00:00', ...} = run_copy_step(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, 'runs', Store(default_holder=<function store_for.<locals>.<lambda> at 0xff11072877f0>, meta=<function store_for.<locals>.<lamb...store_for.<locals>.<
-E    +    where Store(default_holder=<function store_for.<locals>.<lambda> at 0xff11072877f0>, meta=<function store_for.<locals>.<lamb...store_for.<locals>.<lambda> at 0xff110729cbf0>, copy_object=<function _deployment.<locals>.<lambda> at 0xff110bdd4250>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xff11072877f0>, meta=<function store_fo...bles={'voc-feedback'
+E   AssertionError: assert 'objects_copied' not in {'status': 'ready', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-07T12:00:00.967442+00:00', ...}
+E    +  where {'status': 'ready', 'step': 'runs', 'applied': True, 'checked_at': '2026-12-07T12:00:00.967442+00:00', ...} = run_copy_step(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, 'runs', Store(default_holder=<function store_for.<locals>.<lambda> at 0xefcd75a487d0>, meta=<function store_for.<locals>.<lamb...n store_for.<locals>
+E    +    where Store(default_holder=<function store_for.<locals>.<lambda> at 0xefcd75a487d0>, meta=<function store_for.<locals>.<lamb...n store_for.<locals>.<lambda> at 0xefcd75a4a350>, bucket_copy=<function store_for.<locals>.<lambda> at 0xefcd75a4a400>) = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xefcd75a487d0>, meta=<function store_fo...bles={'voc-feedback'
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py::test_another_steps_report_names_no_objects_copied
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 1.09s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 1.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.389.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.389.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

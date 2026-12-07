@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_the_listing_row_goes_in_before_the_row_it_lists
-digest: ef8479fc5389d41b24b3923934144a67340c429496364f1bad88c5d606c8d459
+digest: ce0237c5c24ba553ce6330ae11dad942c911918690df350c539c8d0d53011c4f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -28,15 +28,14 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The listing rows are put after the rows they list: `list_page` moved below `copy_page` in `migrate_copy.py` `_copy_one_page`. In my scratch tree at train 4's frozen sha (4346cfeed, voc-mp-work's HEAD); restored and checked byte for byte. The operator's migration code under voc-datalake/scripts/workspaces/.
+The listing rows are put after the rows they list: `list_page` moved below `copy_page` in `migrate_copy.py` `_copy_one_page`.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 1a60c93ff..5646c13d6 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1411,12 +1411,12 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
-     for name, rows in by_family.items():
+@@ -1947,12 +1947,12 @@
+         _register_before(store, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
 -        copier.list_page(rows, table, name, ws, at, families[name],
@@ -54,71 +53,46 @@ index 1a60c93ff..5646c13d6 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_the_listing_row_goes_in_before_the_row_it_lists _____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:89: in test_the_listing_row_goes_in_before_the_row_it_lists
-    assert written.index((f'WS#{ws}#USERCTX_SUBS', sub)) < written.index((f'WS#{ws}#USERCTX#{sub}', 'config'))
 E   AssertionError: assert 2 < 0
-E    +  where 2 = <built-in method index of list object at 0xfc8e7c232640>(('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX_SUBS', 'sub-ada'))
-E    +    where <built-in method index of list object at 0xfc8e7c232640> = [('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX#sub-ada', 'config'), ('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX#sub-ed', '...S#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX_SUBS', 'sub-ed')].index
-E    +  and   0 = <built-in method index of list object at 0xfc8e7c232640>(('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX#sub-ada', 'config'))
-E    +    where <built-in method index of list object at 0xfc8e7c232640> = [('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX#sub-ada', 'config'), ('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX#sub-ed', '...S#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M95KKB2AXFFBW6TJ8EX2DPKX#USERCTX_SUBS', 'sub-ed')].index
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,590+0000","service":"test-shared","workspace_id":"ws_01M95KKB2AXFFBW6TJ8EX2DPKX"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
+E    +  where 2 = <built-in method index of list object at 0xfe04b6aafd40>(('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX_SUBS', 'sub-ada'))
+E    +    where <built-in method index of list object at 0xfe04b6aafd40> = [('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX#sub-ada', 'config'), ('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX#sub-ed', '...S#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX_SUBS', 'sub-ed')].index
+E    +  and   0 = <built-in method index of list object at 0xfe04b6aafd40>(('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX#sub-ada', 'config'))
+E    +    where <built-in method index of list object at 0xfe04b6aafd40> = [('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX#sub-ada', 'config'), ('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX#sub-ed', '...S#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M98602130BTMDKG8SS60KDSJ#USERCTX_SUBS', 'sub-ed')].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_the_listing_row_goes_in_before_the_row_it_lists
-============================== 1 failed in 0.72s ===============================
+========================= 1 failed, 1 warning in 0.72s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.62s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.67s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.63s ===============================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The listing row is put before the row it lists (the stores' order), so a stop between leaves a listed partition with nothing in it, never a copied row default's hard delete cannot find. Red when the listing goes in after.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

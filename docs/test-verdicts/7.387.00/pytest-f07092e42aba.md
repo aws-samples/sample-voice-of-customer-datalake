@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_the_copy_keys_are_the_ones_an_erasure_deletes
-digest: a80f6d50fc65378f283a57886b32921dc37e1115bcf5814491c5ba522ef59daa
+digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A folder marker's copy loses its trailing slash, a key no erasure deletes.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -113,7 +113,7 @@
+@@ -132,7 +132,7 @@
          raise ValueError('only raw/ and silver/ objects are copied')
      if any(part in ('.', '..') for part in key.split('/')) or '//' in key:
          raise ValueError('an object key with a //, . or .. segment is never copied')
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:160: in test_the_copy_keys_are_the_ones_an_erasure_deletes
-E   AssertionError: assert 'ws/ws_01M95K...TGSDM0EHH/raw' == 'ws/ws_01M95K...GSDM0EHH/raw/'
+E   AssertionError: assert 'ws/ws_01M986...HW6CE04VE/raw' == 'ws/ws_01M986...W6CE04VE/raw/'
 E     
-E     - ws/ws_01M95KKB3X7SHXV4NTGSDM0EHH/raw/
+E     - ws/ws_01M986026B85TMVD6HW6CE04VE/raw/
 E     ?                                     -
-E     + ws/ws_01M95KKB3X7SHXV4NTGSDM0EHH/raw
+E     + ws/ws_01M986026B85TMVD6HW6CE04VE/raw
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_the_copy_keys_are_the_ones_an_erasure_deletes
-========================= 1 failed, 1 warning in 0.90s =========================
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

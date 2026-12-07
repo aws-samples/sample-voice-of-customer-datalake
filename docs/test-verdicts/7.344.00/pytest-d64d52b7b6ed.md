@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_held_lock_is_tried_again_until_it_is_freed
-digest: e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751
+digest: cad43e627e1bf8f1d5cc5b1ba475442f8c45ffdd2bdfa5622b452e996f64c8d4
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:60: in test_a_held_lock_is_tried_again_until_it_is_freed
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:62: in test_a_held_lock_is_tried_again_until_it_is_freed
 E   AssertionError: assert [('erasure-r1...e-r1', False)] == [('erasure-r1...re-r1', True)]
 E     
 E     At index 0 diff: ('erasure-r1', False) != ('erasure-r1', True)
@@ -68,13 +68,13 @@ After `migration_hold.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
+========================= 1 passed, 1 warning in 0.12s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.11s =========================
+========================= 1 passed, 1 warning in 0.12s =========================
 ```
 
 ```
@@ -94,3 +94,5 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_schedule_whose_state_was_not_read_refuses_alone
-digest: 619d902eb07aa4329eeecfd8ee55c2427c3a0291f254d551727e0d9e9724f7fd
+digest: 4f691d573d4a34863c6d5ef5552107415f56cfd6dec46b11ccf2288d2c2775d8
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ In `migration_quiet.py` line 326, one condition changed: `unskipped = [s.name fo
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
-index 3d5a3e6c2..ce6f59d77 100644
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -364,7 +364,7 @@ def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] | Non
+@@ -393,7 +393,7 @@
      listed = sorted(schedules, key=lambda schedule: schedule.name)
      skips = default_skips() if skips is None else skips
      unread = [s.name for s in listed if s.enabled is None]
@@ -50,63 +49,41 @@ index 3d5a3e6c2..ce6f59d77 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-____________ test_a_schedule_whose_state_was_not_read_refuses_alone ____________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_quiet_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py:323: in test_a_schedule_whose_state_was_not_read_refuses_alone
-    assert quiet.schedules_verdict([quiet.Schedule('S', None)]) == (False, 'state not read: S')
 E   AssertionError: assert (False, 'on w... not read: S') == (False, 'state not read: S')
 E     
 E     At index 1 diff: 'on with no deployment skip (M3 builds each): S; state not read: S' != 'state not read: S'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_schedule_whose_state_was_not_read_refuses_alone
-============================== 1 failed in 0.36s ===============================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_quiet.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.33s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-
-============================== 1 passed in 0.32s ===============================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -119,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -52,7 +52,6 @@ OBJECTS: dict[str, tuple[bytes, dict[str, Any]]] = {
                                            'CacheControl': 'public, max-age=31536000, immutable'}),
     FLAT_AVATAR: (b'\x89PNG an image', {'ContentType': 'image/png', 'Metadata': {'project-id': FAMILY}}),
 }
-NO_LISTING = ('listed', 'listed_already')
 
 
 @pytest.fixture(scope='module')
@@ -70,6 +69,7 @@ def deployment(script, monkeypatch):
         yield dep
 
 
+# jscpd:ignore-start — the moto fixtures restate the library and project-objects tests' helpers, kept per file
 def _run(script, store, *, apply: bool = True) -> dict[str, Any]:
     return run_copy_step(script, STEP, store, HOLDER, apply=apply)
 
@@ -87,6 +87,7 @@ def _object(dep, key: str) -> tuple[bytes, dict[str, Any]] | None:
     kept = {name: got[name] for name in ('ContentType', 'CacheControl', 'Metadata', 'SSEKMSKeyId',
                                          'ServerSideEncryption') if got.get(name)}
     return got['Body'].read(), kept
+# jscpd:ignore-end of the restated helpers
 
 
 def test_the_step_walks_the_library_alone_and_m1_places_it_moves_and_stepped(script):
@@ -118,8 +119,9 @@ def test_every_row_moves_under_defaults_prefix_with_its_listing_index_and_nothin
     assert set(copies) == {(f'WS#{ws}#{LIBRARY}', row['sk']) for row in LIBRARY_ROWS}  # no project row, no registry
     for row in LIBRARY_ROWS:
         copy = dict(copies[f'WS#{ws}#{LIBRARY}', row['sk']])
-        assert copy.pop('migrated_from') == {'pk': LIBRARY, 'sk': row['sk']}
-        assert copy.pop('migrated_at')
+        migrated_from, migrated_at = copy.pop('migrated_from'), copy.pop('migrated_at')
+        assert migrated_from == {'pk': LIBRARY, 'sk': row['sk']}
+        assert migrated_at
         expected = {**row, 'pk': f'WS#{ws}#{LIBRARY}'}
         if 'gsi1pk' in row:
             expected['gsi1pk'] = f'WS#{ws}#{LIBRARY}#PERSONAS'
@@ -144,6 +146,7 @@ def test_each_avatar_is_copied_into_its_personas_folder_with_its_metadata(script
         assert copy[1]['Metadata'] == {'project-id': FAMILY}
 
 
+# jscpd:ignore-start — the moto fixtures restate the library and project-objects tests' helpers, kept per file
 def test_each_avatar_is_copied_before_the_row_that_names_it(script, deployment):
     order: list[str] = []
     real_object, real_put = deployment.store.copy_row_object, deployment.store.put_copy
@@ -159,6 +162,7 @@ def test_each_avatar_is_copied_before_the_row_that_names_it(script, deployment):
     _run(script, replace(deployment.store, copy_row_object=copy_row_object, put_copy=put_copy))
     assert order.index(f'object {FOLDER_AVATAR} {FAMILY}') < order.index('row PERSONA#per_a')
     assert order.index(f'object {FLAT_AVATAR} {FAMILY}') < order.index('row PERSONA#per_b')
+# jscpd:ignore-end of the restated helpers
 
 
 def test_no_registry_row_and_no_claim_is_written(script, deployment):

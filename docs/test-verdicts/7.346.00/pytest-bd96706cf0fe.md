@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-digest: ef8479fc5389d41b24b3923934144a67340c429496364f1bad88c5d606c8d459
+digest: ce0237c5c24ba553ce6330ae11dad942c911918690df350c539c8d0d53011c4f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,17 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-A finished copy is walked again: `_copy_families`' `if state.done` made never true. In my scratch tree at train 4's frozen sha (4346cfeed, voc-mp-work's HEAD); restored and checked byte for byte. The operator's migration code under voc-datalake/scripts/workspaces/.
+A finished copy's rerun answers `copied` but writes on the way: default's earliest date is lowered again, a row outside the migration's own.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 1a60c93ff..9a56b0f1a 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1308,7 +1308,7 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
-     key = store.migration_key(ws, True)
-     state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
+@@ -1838,6 +1838,7 @@
+                            objects=ROW_OBJECT_STEPS.get(step, frozenset()))
      families, cursor, pages = state.families, state.cursor, state.pages
--    if state.done:
-+    if state.done and False:
+     if state.done:
++        store.lower_earliest_date(ws, '2000-01-01')
          return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
      lock = LockState()
      inline: list[str] = []  # the feedback step's objects copied now (``_object_ready``): this run's, stops included
@@ -48,68 +46,48 @@ index 1a60c93ff..9a56b0f1a 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________________ test_a_rerun_of_a_finished_copy_writes_nothing ________________
-voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:108: in test_a_rerun_of_a_finished_copy_writes_nothing
-    assert again['outcome'] == 'copied'
-           ^^^^^^^^^^^^^^^^
-E   KeyError: 'outcome'
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,499+0000","service":"test-shared","workspace_id":"ws_01M95KKAZFNX3Q3JRQ5PRACV42"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:109: in test_a_rerun_of_a_finished_copy_writes_nothing
+E   AssertionError: assert {('USERCTX#su...rsion']}, ...} == {('USERCTX#su...rsion']}, ...}
+E     
+E     Omitting 9 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {('WS#ws_01M986020ZAGMA14AW0QYF34N7#METRIC#meta', 'earliest_date'): {'date': '2000-01-01',
+E                                                                          'pk': 'WS#ws_01M986020ZAGMA14AW0QYF34N7#METRIC#meta',
+E                                                                          'sk': 'earliest_date',
+E                                                                          'updated_at': '2026-12-07T12:00:00.602113+00:00'}}
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A rerun of a finished copy answers `copied` and writes nothing. Red when the finished copy is walked again.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3): a later carry moved this test's digest, and the earlier wall (a finished copy walked again) now ends in a refusal before the test's assertion, so the same rule (a finished copy's rerun writes nothing) is broken keeping its answer. The Red and Green are this run's; the Item, Command and Reasons are the earlier verdict's.

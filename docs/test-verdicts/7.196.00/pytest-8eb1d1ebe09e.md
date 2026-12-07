@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_persona_review_asks_its_own_persona_and_files_in_its_own_series
-digest: 69b0e98c0d7b33e04d323bf28cca64aae227096c5715a6d3fce34e6f0e9f5c1d
+digest: 5816fa142d9ba834d3993e821705cbadf4497d5b23d8f01818943fa0f3f1d86d
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The persona review files its comments in the deployment's series whatever the jo
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5882,7 +5882,7 @@
+@@ -5901,7 +5901,7 @@
      chosen = document_review.reviewers(table, project_id, _assist_body(config).get('persona_ids'), workspace=workspace)
      return document_review.run_review(
          table, project_id=project_id, series_id=series['series_id'], document=document,
@@ -49,69 +49,38 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_ test_a_workspaces_persona_review_asks_its_own_persona_and_files_in_its_own_series _
+collected 1 item
+voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_document_assists_workspace.py:199: in test_a_workspaces_persona_review_asks_its_own_persona_and_files_in_its_own_series
-    assert filed
 E   assert []
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"lambda_handler:6104","message":"Returning response","timestamp":"2026-12-06 12:00:00,720+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247466260708192'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247466256220240'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247466256220576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247466256220912'>","status_code":202,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-06 12:00:00,721+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247466260708192'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247466256220576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247466256220912'>","cpu_ms":18.0,"wall_ms":18.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796558400721,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247466260708192'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"run:381","message":"Assist completed","timestamp":"2026-12-06 12:00:00,740+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247466260708192'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247466256220240'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247466256220576'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247466256220912'>","job_type":"assist_persona_review","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:projects_handler.py:6104 Returning response
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:assist_jobs.py:381 Assist completed
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_persona_review_asks_its_own_persona_and_files_in_its_own_series
-============================== 1 failed in 0.85s ===============================
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-
-============================== 1 passed in 0.85s ===============================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-
-============================== 1 passed in 0.84s ===============================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-
-============================== 1 passed in 0.83s ===============================
+========================= 1 passed, 1 warning in 1.10s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -129,3 +98,4 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.196.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

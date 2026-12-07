@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-digest: b9b5b95e20707fbff24cf8ad0448affd2d882bac0c872a8cb58e2957513a14f6
+digest: 0658b86722c8d3b6e8e954a3569ac3e2c068df7e01907a21ab0d222ccc6e0393
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,9 @@ The pin routes are left out of `THREADED_ROUTES` (their family no longer joins t
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
-index d80bfef38..9aa2846df 100644
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -492,7 +492,7 @@ THREADED_ROUTES: Final = frozenset({
+@@ -492,7 +492,7 @@
      ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
      ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
      ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
@@ -50,69 +49,44 @@ index d80bfef38..9aa2846df 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_____________ test_every_threaded_pin_route_has_its_isolation_case _____________
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_pins_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:109: in test_every_threaded_pin_route_has_its_isolation_case
-    assert projects_handler.PIN_ROUTES <= projects_handler.THREADED_ROUTES
 E   AssertionError: assert frozenset({('...essed'), ...}) <= frozenset({('...b_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/reopen')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/resolve')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
-E     ('GET', '/projects/<project_id>/prototypes/<document_id>/pins')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
-=========================== short test summary info ============================
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/pins')
 FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-============================== 1 failed in 0.55s ===============================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.51s ===============================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.49s ===============================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-
-============================== 1 passed in 0.48s ===============================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -129,3 +103,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 7's frozen f7af9095d (voc-mp-g's S7 series, 7.351.00 to 7.359.00, and its landing fixes moved this test's digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.297.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

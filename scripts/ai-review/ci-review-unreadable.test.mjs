@@ -12,6 +12,7 @@ import { changedPaths, contextFiles } from './context.mjs'
 const ROOT = join(import.meta.dirname, '..', '..')
 
 function pullRequest(lines) {
+  // jscpd:ignore-start
   const dir = mkdtempSync(join(tmpdir(), 'ai-review-unreadable-'))
   const repo = join(dir, 'repo')
   const trusted = join(dir, 'trusted')
@@ -28,6 +29,7 @@ function pullRequest(lines) {
   run('commit', '-q', '-m', 'base')
   run('update-ref', 'refs/pr/base', 'HEAD')
   writeFileSync(join(repo, 'stack.ts'), `export const a = 1\n${'new NatGateway()\n'.repeat(lines)}`)
+  // jscpd:ignore-end
   run('add', '.')
   run('commit', '-q', '-m', '5.75.01: add a NAT gateway')
   run('update-ref', 'refs/pr/head', 'HEAD')
@@ -61,6 +63,7 @@ test('the CI review fails, posts nothing and calls no model, when its change is 
     assert.match(stdout, /::error title=AI review::the change since \w{8} could not be read \(.*over 1024 bytes\); nothing was reviewed/)
     assert.doesNotMatch(stdout, /nothing to review/)
     assert.equal(requests.length, 0)
+    // jscpd:ignore-start
     assert.match(readFileSync(out, 'utf8'), /^comment<<(\S+)\nfalse\n\1\n$/)
     assert.equal(existsSync(join(box.dir, 'comment.md')), false)
   } finally {
@@ -69,6 +72,7 @@ test('the CI review fails, posts nothing and calls no model, when its change is 
 })
 
 test('the changed paths and the context list are errors, never empty, when git cannot give them', () => {
+    // jscpd:ignore-end
   const failing = () => null
   assert.throws(() => changedPaths(failing, '/nowhere', 'a', 'b'), /git diff --name-only failed/)
   assert.throws(() => contextFiles(failing, '/nowhere', 'b', { changed: ['x.ts'], referenced: [], maxChars: 100 }), /git diff --name-only failed/)

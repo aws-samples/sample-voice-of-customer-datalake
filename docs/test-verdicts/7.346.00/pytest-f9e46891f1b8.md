@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-digest: ef8479fc5389d41b24b3923934144a67340c429496364f1bad88c5d606c8d459
+digest: ce0237c5c24ba553ce6330ae11dad942c911918690df350c539c8d0d53011c4f
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ A person's preferences move with their objectives: `Form.matches` in `migration_
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
-index b023d053c..2a49805d4 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -76,7 +76,7 @@ class Form:
+@@ -80,7 +80,7 @@
      owner: str | None = None
  
      def matches(self, pk: str, sk: str = '') -> bool:
@@ -48,68 +47,43 @@ index b023d053c..2a49805d4 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-_______ test_a_person_with_preferences_only_is_neither_copied_nor_listed _______
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:79: in test_a_person_with_preferences_only_is_neither_copied_nor_listed
-    assert not any('sub-vi' in pk or sk == 'sub-vi' for pk, sk in copies_of(deployment))
 E   assert not True
-E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xe60bb21127a0>)
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-06 12:00:00,522+0000","service":"test-shared","workspace_id":"ws_01M95KKB06ETBTFWM4GTFDV3RN"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:191 Default created for the migration
-=========================== short test summary info ============================
+E    +  where True = any(<generator object test_a_person_with_preferences_only_is_neither_copied_nor_listed.<locals>.<genexpr> at 0xe200c8198ba0>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_person_with_preferences_only_is_neither_copied_nor_listed
-============================== 1 failed in 0.69s ===============================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_families.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.65s ===============================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.64s ===============================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-
-============================== 1 passed in 0.57s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A person who saved preferences but no objectives gets neither a copy nor a listing in default. Red when preferences move: their row is copied and listed.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

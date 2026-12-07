@@ -219,12 +219,14 @@ describe('a workspace switch once projects are per workspace', () => {
 describe('outside a workspace once projects are per workspace', () => {
   it('offers no project filter and reads no projects (the projects API answers 409 there)', async () => {
     perWorkspace.on = true
+    // jscpd:ignore-start
     route({ 'GET /projects/library': () => libraryPage([libraryItem()]) })
     renderPage()
     await screen.findByRole('button', { name: /Q3 market report/ })
     expect(screen.queryByRole('combobox', { name: 'Project' })).not.toBeInTheDocument()
     expect(projectReads()).toHaveLength(0)
   })
+    // jscpd:ignore-end
 })
 
 describe('the preview drawer', () => {

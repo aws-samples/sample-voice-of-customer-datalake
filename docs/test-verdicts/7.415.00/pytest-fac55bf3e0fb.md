@@ -1,0 +1,97 @@
+---
+item: 7.415.00
+test: voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_only_a_reports_default_scope_field_is_renamed[ws/default/runs/r1/_gate/g1/record.json-default]
+digest: 50155ce103c3db3e4f28d232e66b68d6faf1a28db028a309053e5a5ef479aa14
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d/author
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3g3-c Option A, E2, rebuilt on the current object copy: M2's engineering-objects step copies the engineering workspace bucket's ws/default/… objects to default's ws/{d}/… in the same bucket.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_only_a_reports_default_scope_field_is_renamed[ws/default/runs/r1/_gate/g1/record.json-default]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 18's frozen tip with its staged landing fixes (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at a2c912d05.
+
+## Break
+
+Every object's `"ws": "default"` is renamed, not only a report's.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_engineering_objects.py b/voc-datalake/scripts/workspaces/migration_engineering_objects.py
+--- a/voc-datalake/scripts/workspaces/migration_engineering_objects.py
++++ b/voc-datalake/scripts/workspaces/migration_engineering_objects.py
+@@ -76,7 +76,7 @@
+ 
+ def _scope_named(key: str, value: Any, ws: str) -> Any:
+     """A report's top-level ``"ws": "default"`` naming ``ws``; any other value, and any other object's, as it is."""
+-    if key.startswith(REPORTS_PREFIX) and isinstance(value, dict) and value.get(SCOPE_FIELD) == SCOPE:
++    if isinstance(value, dict) and value.get(SCOPE_FIELD) == SCOPE:
+         return {**value, SCOPE_FIELD: ws}
+     return value
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_engineering_objects.py F  [100%]
+voc-datalake/lambda/shared/test/test_migration_engineering_objects.py:102: in test_only_a_reports_default_scope_field_is_renamed
+E   assert b'{"n": 1, "ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}' is b'{"n": 1, "ws": "default"}'
+E    +  where b'{"n": 1, "ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}' = <function moved_body at 0xef000a5ca610>('ws/default/runs/r1/_gate/g1/record.json', b'{"n": 1, "ws": "default"}', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', <function _rescoped at 0xef000a4a90c0>)
+E    +    where <function moved_body at 0xef000a5ca610> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.moved_body
+E    +      where <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.eng_objects
+E    +    and   <function _rescoped at 0xef000a4a90c0> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>._rescoped
+FAILED voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_only_a_reports_default_scope_field_is_renamed[ws/default/runs/r1/_gate/g1/record.json-default]
+========================= 1 failed, 1 warning in 0.42s =========================
+```
+
+## Green
+
+After `migration_engineering_objects.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Only a reports default scope field is renamed.
+- **Real path.** The real operator step (`migrate_copy.py`'s engineering objects plan) and its engine (`migration_engineering_objects.py`, `migration_objects.py`), loaded by path and run against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (every object's `"ws": "default"` is renamed, not only a report's), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.

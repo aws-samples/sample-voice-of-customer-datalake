@@ -1,0 +1,96 @@
+---
+item: 7.415.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_each_page_digests_its_own_objects_copied_or_already_there
+digest: 752175b77e00b0ce13ec67752ebe91ab1e68f0a7faa42b3237e777a714c15635
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d/author
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3g3-c Option A, E2, rebuilt on the current object copy: M2's engineering-objects step copies the engineering workspace bucket's ws/default/… objects to default's ws/{d}/… in the same bucket.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_each_page_digests_its_own_objects_copied_or_already_there
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 18's frozen tip with its staged landing fixes (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at a2c912d05.
+
+## Break
+
+Each object's keyed digest is recorded twice in its page's record.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+--- a/voc-datalake/scripts/workspaces/migrate_copy.py
++++ b/voc-datalake/scripts/workspaces/migrate_copy.py
+@@ -2305,7 +2305,7 @@
+             counts.copied += 1
+         else:
+             counts.already += 1
+-        counts.digests.append(copier.keyed_digest(key, objects.object_record(entry.key, done)))
++        counts.digests.extend([copier.keyed_digest(key, objects.object_record(entry.key, done))] * 2)
+         copied_bytes += entry.size
+         if copied_bytes >= objects.PAGE_BYTES and index + 1 < len(listed):
+             last = entry.key  # the page ends here: an erasure that waits takes the lock before the rest
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py F [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:190: in test_each_page_digests_its_own_objects_copied_or_already_there
+E   AssertionError: assert ([4, 2], [['b...80256fe7c8']]) == ([2, 1], [['b...80256fe7c8']])
+E     
+E     At index 0 diff: [4, 2] != [2, 1]
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_each_page_digests_its_own_objects_copied_or_already_there
+========================= 1 failed, 1 warning in 0.86s =========================
+```
+
+## Green
+
+After `migrate_copy.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each page digests its own objects copied or already there.
+- **Real path.** The real operator step (`migrate_copy.py`'s engineering objects plan) and its engine (`migration_engineering_objects.py`, `migration_objects.py`), loaded by path and run against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (each object's keyed digest is recorded twice in its page's record), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.

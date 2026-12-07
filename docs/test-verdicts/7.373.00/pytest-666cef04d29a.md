@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before[empty]
-digest: 9fdf3aabcc052be2363faf0570a4a4d33424c7d288b8795a0b1bd3b75aa7f9d8
+digest: 8f7ab0a0cba22c8a3eee4cfadb69ddbedbce0bb4f7b8afdd6926964bc9d0877d
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ diff --git a/voc-datalake/plugins/_shared/base_ingestor.py b/voc-datalake/plugin
 ```
 collected 1 item
 voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py F         [100%]
-voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:174: in test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before
+voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py:180: in test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before
 E   AssertionError: assert {'status': 's...yment_frozen'} == {'status': 'success'}
 E     
 E     Differing items:
@@ -64,7 +64,7 @@ E     Left contains 1 more item:
 E     {'reason': 'deployment_frozen'}
 E     Use -v to get more diff
 FAILED voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py::test_only_the_tick_reads_the_freeze_every_other_event_runs_as_before[empty]
-========================= 1 failed, 1 warning in 0.13s =========================
+========================= 1 failed, 1 warning in 0.12s =========================
 ```
 
 ## Green
@@ -100,3 +100,4 @@ voc-datalake/plugins/_shared/test/test_base_ingestor_freeze.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.373.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

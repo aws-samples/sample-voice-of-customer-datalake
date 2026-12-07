@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_listing_row_already_there_is_counted_listed_already
-digest: 93b01cab62ba64b9722803bcd5d05865c32bcb8abfeaefdd8add8ff68fe6a180
+digest: 56f4e4338378e541ad2114e19f14229eaf078b1e2b9b2be1b6bd3222d9bf37ee
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 98abe1c1168fd71cfcd6df4c9f2e7b138fbace20
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ A listing row already there is counted as written (`listed`, not `listed_already
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
-index d0950a339..99a3cf39b 100644
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -275,7 +275,7 @@ def list_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: s
+@@ -463,7 +463,7 @@
          if put_new(row):
              counts.listed += 1
          else:
@@ -48,65 +47,44 @@ index d0950a339..99a3cf39b 100644
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__________ test_a_listing_row_already_there_is_counted_listed_already __________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_copy_listings.py F        [100%]
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py:64: in test_a_listing_row_already_there_is_counted_listed_already
-    assert (counts.listed, counts.listed_already) == (1, 1)
 E   assert (2, 0) == (1, 1)
 E     
 E     At index 0 diff: 2 != 1
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy_listings.py::test_a_listing_row_already_there_is_counted_listed_already
-============================== 1 failed in 0.31s ===============================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migration_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.28s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migration_copy_listings.py .        [100%]
-
-============================== 1 passed in 0.29s ===============================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A taken listing key is counted `listed_already`, never overwritten. Red when counted as written.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint[True]
-digest: 08bdb6140a3064472ab6434e56d2854c97c1b2ad0f870a4628d439aaf86f3894
+digest: d67ff0353bc2c35e5d8c0c0636beb2da5dc68f42b813486da3e0802a86dc6a28
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -36,8 +36,8 @@ A deployment without the table is reported as copied, not as table_not_deployed.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1335,7 +1335,7 @@
-         guard = page_guard(store, step, found)
+@@ -1730,7 +1730,7 @@
+         guard = page_guard(store, step, found, now=now)
          if not store.has_table(table):
              # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
 -            return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py F       [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:156: in test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint
-E   AssertionError: assert ('ready', 'co...B6FQ14XHXWSG') == ('ready', 'ta...B6FQ14XHXWSG')
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py:155: in test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint
+E   AssertionError: assert ('ready', 'co...H9ESPTP8GZ1X') == ('ready', 'ta...H9ESPTP8GZ1X')
 E     
 E     At index 1 diff: 'copied' != 'table_not_deployed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_a_deployment_without_the_table_says_so_and_keeps_no_checkpoint[True]
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.396.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

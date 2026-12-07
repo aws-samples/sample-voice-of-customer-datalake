@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts
-digest: 8662e8f3d93fa5d7a16f9bf03729b54ed72aad26b699150d8fd2c132230fe2a5
+digest: 382fdf927aaea9e174fc7272900f5a274e091b6f792a49312fa2b1d3c490c714
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
-index d80bfef38..2f740fd17 100644
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5216,7 +5216,7 @@ def _validated_research_ids(project_id: str, raw: Any, field: str, *,
+@@ -5216,7 +5216,7 @@
      one 400 rather than N reads and then a 400. Duplicates are collapsed: a
      repeated id would otherwise be read twice and injected into the prompt twice.
      """
@@ -48,64 +47,42 @@ index d80bfef38..2f740fd17 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_ test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts _
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_build_workspace.py F         [100%]
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py:147: in test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts
-    _refused_before_any_job(world, 'selected_research_ids', [DEPLOYMENT_ONLY_RESEARCH])
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py:128: in _refused_before_any_job
-    assert status == 404, answer
-E   AssertionError: {'success': True, 'job_id': 'job_c9635643e9b1494e', 'status': 'pending', 'message': 'Prototype build started.', ...}
+E   AssertionError: {'success': True, 'job_id': 'job_1d66047176714a8d', 'status': 'pending', 'message': 'Prototype build started.', ...}
 E   assert 200 == 404
-
 FAILED voc-datalake/lambda/api/test/test_prototype_build_workspace.py::test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts
-========================= 1 failed, 14 passed in 3.77s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-
-============================== 1 passed in 0.95s ===============================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-
-============================== 1 passed in 0.93s ===============================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/api/test/test_prototype_build_workspace.py .         [100%]
-
-============================== 1 passed in 0.93s ===============================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_research_only_the_deployments_project_holds_is_refused_and_no_job_starts`: as its name says. Real path: the route or the job as deployed, over moto and the suite's fixtures; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures (another scope's rows and objects under the same ids), never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Plumbing behind its switch (off in every deployment): every isolation break of the slice was run against its registered tests, pre-judged on the author's commit and run again here (voc-eval3's lines in voc-lead.md).
+- **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.397.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,0 +1,93 @@
+---
+item: 7.417.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_an_engineering_agents_row_without_the_scope_after_its_head_is_refused[CONNECTIONS#defaults]
+digest: 16f21955cd3b379fb86a810322953060b122b049a436564caf7badf1ef539f47
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d/author
+sha: a2c912d05
+tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3g3-c Option A, part 2 (E3): M2's engineering-agents step copies the engineering agents' rows in voc-agents into default.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_an_engineering_agents_row_without_the_scope_after_its_head_is_refused[CONNECTIONS#defaults]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 18's frozen tip with its staged landing fixes (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at a2c912d05.
+
+## Break
+
+A partition whose scope only begins with `default` (`CONNECTIONS#defaults`) is re-scoped.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
+--- a/voc-datalake/scripts/workspaces/migration_copy.py
++++ b/voc-datalake/scripts/workspaces/migration_copy.py
+@@ -147,7 +147,7 @@
+     (``scope_missing``) for a value no head with the scope begins, whole or followed by ``#``."""
+     for head in heads:
+         named = f'{head}{ENGINEERING_SCOPE}'
+-        if value == named or value.startswith(f'{named}#'):
++        if value.startswith(named):
+             return f'{head}{ws}{value[len(named):]}'
+     raise ItemRefused(family, SCOPE_MISSING)
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py F [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py:149: in test_an_engineering_agents_row_without_the_scope_after_its_head_is_refused
+E   Failed: DID NOT RAISE ItemRefused
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_an_engineering_agents_row_without_the_scope_after_its_head_is_refused[CONNECTIONS#defaults]
+========================= 1 failed, 1 warning in 0.43s =========================
+```
+
+## Green
+
+After `migration_copy.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
+========================= 1 passed, 1 warning in 0.40s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** An engineering agents row without the scope after its head is refused.
+- **Real path.** The real operator step (`migrate_copy.py engineering-agents`, `migration_copy.py`) and M1's families, loaded by path and run against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys, counts and outcomes are the test's literals or rows read back from moto, not values the code under test computed.
+- **Fails on the break.** With the break (a partition whose scope only begins with `default` (`CONNECTIONS#defaults`) is re-scoped), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 18 as 7.417.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
