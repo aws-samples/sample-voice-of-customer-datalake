@@ -414,9 +414,9 @@ def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, h
 
 
 #: The prefixes a row object's copy may sit under, below default's own (P2's avatars, product documents and
-#: prototype pages): never ``raw/`` or ``silver/`` (the prefix walk's, ``raw/s3_import/`` among them, where no delete
-#: reaches) nor any other.
-ROW_PREFIXES: Final = ('avatars/', 'projects/', 'prototypes/')
+#: prototype pages; P4's library items' files): never ``raw/`` or ``silver/`` (the prefix walk's, ``raw/s3_import/``
+#: among them, where no delete reaches) nor any other.
+ROW_PREFIXES: Final = ('avatars/', 'projects/', 'prototypes/', 'library/')
 
 
 def row_target(ws: str, key: str) -> str:

@@ -18,6 +18,120 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.411.00] - 2026-12-06
+
+3h-M2's copy of the documents library (the voc-projects wave, P4): its items, slug guards, count and passages into
+default, each item's objects under `ws/{d}/library/`. Only the operator's migration scripts change; nothing deployed
+changes.
+
+### Added
+
+- **The copy step `library`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-projects, the family
+  `library`): the `LIBRARY` partition (each `ITEM#{item}`, the `SLUG#{slug}` guards, the `META` count) and each
+  item's passages (`LIBRARY_CHUNKS#{item}` / `C#…`, their text and embeddings as they are: an embedding is stored
+  with its passage, so there is nothing to re-embed and no index to copy) under default's prefix.
+- **An item before its passages** (`scripts/workspaces/migration_library.py`, new): default's hard delete reaches an
+  item's passages only through its `ITEM#` row (jobs/workspace_delete/sweeps.py's `library` owner list). So before a
+  page's passages are copied, each one's item row is put in default first, copied from the deployment's library (its
+  `ITEM#` rows, read whole under each page's lock), the same row the Scan copies when it reaches it (counted
+  `listed`, then `already`).
+- **The objects:** each item's `original` and `extracted` (`library/{item}/`) copied under `ws/{d}/library/{item}/`
+  by the objects step's engine, as P2's row objects (migration_row_objects.py `copy_row_object`, the engine's
+  `library/` row prefix: a HEAD, the GET of that version, a PUT only if absent, headers, tags and the KMS key kept,
+  the copy read back; counted `objects_copied`, `objects_already`, `objects_changed`, `objects_missing`,
+  `objects_removed`, keyed digests in the page's part records), before any row and any registration of the page, and
+  once a run: an item's rows span many pages, its objects are copied and counted on the first. The item row's `s3_key`
+  names its copy. No notification watches these keys.
+- **Its checks are the step's page guard** (`migrate_copy.py` `LibraryRegistries`, beside the projects' and the
+  links'): the items the page names read, each one's `ITEM#` row by a consistent get (migration_library.py
+  `page_library`: never the whole `LIBRARY` partition; nothing for a page naming no item), at the run's clock (an
+  item's window), every row checked before any write, in the dry run and `--apply` alike; the items it read are the
+  page's, from which `_register_library` puts each passage's item row before the passage; it marks an item's objects
+  moved only once its page is recorded, by the item as it stood (`state_of`: its status, extraction time and
+  version), so an item changed during the run (a failed one retried to ready) has its objects copied again. The
+  step fails closed (`registries_unread`) when its guard read none, in both modes.
+- **What refuses the step, in the dry run too, before anything of the page is written:**
+  - an item in flight (`library_item_in_flight`): `pending` within its upload's 16 minutes, or `extracting` within 76
+    (an async event may wait an hour, the worker's `maxEventAge`, then run 15 minutes, and the worker checks no age;
+    the app's own 16-minute `stale` is what a retry reads, not the worker's reach). Its deployment worker may still
+    write its passages and text at the deployment's keys; rerun once it settled. Past its window an item is copied as
+    it is. A start without a zone is read as UTC (shared/timestamps.py `parse_iso`). And an item `ready` within 16
+    minutes of its `extracted_at`: a duplicate delivery of its extraction that began before it turned ready may still
+    write its passages under the same token (shared/library_worker.py `_still_claimed`, the worker's 15 minutes),
+    and so an item `failed` within 16 minutes of its `updated_at` (`_fail` keeps the token);
+  - an item `pending` or `extracting` whose start time is missing or unreadable (`library_item_window_unknown`): the
+    app's own window checks never read it as over either, so it stays so; the operator deletes or re-uploads it in the
+    deployment first;
+  - passages of an item the library does not hold (`orphan_library_chunks`): default's delete would never find them.
+    They can exist today (a worker whose item was deleted stopped before dropping its output) and no reader reaches
+    them: the operator deletes that `LIBRARY_CHUNKS#{item}` partition in the deployment, then reruns;
+  - an item row the library's read no longer holds (`library_item_gone`: deleted between the page and the read; a
+    rerun reads it again);
+  - an item whose `s3_key` is not its own original's key (`library_object_elsewhere`): its copy would name its own
+    original's copy and lose the object it named;
+  - an item id not shaped like one (`malformed_id`), a row of the library's partition that is none of its items, slug
+    guards and count, or a row of a passages partition that is no passage (`unknown_library_row`), and a listing index
+    (`unknown_listing_index`).
+- **In `--apply` only:** another row at an item's key in default refuses, never overwritten: `registry_differs` when a
+  page's passages put their item row first (it is put before them), `family_differs` when the Scan's copy meets it.
+- **As they are:** the count, the slug guards, an item's `project_id` (the projects' copy keeps every project id) and
+  its creator's name, and the passages' embeddings.
+
+### Changed
+
+- **The objects go before every registration** (`migrate_copy.py` `_copy_one_page`): a page's objects are copied
+  before its registry rows too, not only before its rows. Needed for the library, whose registered item row names its
+  copy (`s3_key`); neutral for the projects (P1: a page refused at its registration, a claim held elsewhere, now
+  leaves its objects' copies, which the prefix sweep and TENETS.md D5's named gap cover) and the links (P3: none).
+- **`page_guard` takes the run's clock** (`now`, for the library's windows); **the engine's row prefixes** take
+  `library/` (migration_objects.py `ROW_PREFIXES`); **the links' registration** goes through `register_rows` and
+  `_registry_writes` (migration_links.py `register_links` without its `same` parameter).
+- **One reading of a registry partition** (`scripts/workspaces/migration_copy.py` `rows_by_id`, beside
+  `register_rows`): the links' registry (`migration_links.py` `registry`) and the library's items read their rows by
+  id through it, a malformed id refused as before.
+- **The library family is personal data** (`scripts/workspaces/migration_families.py`): an item row names who added
+  and changed it (`created_by`, `updated_by`), so M1's per-family personal-data count includes it.
+- **M1 no longer waits on the library** (train 16's 7.394.00 lists): `('voc-projects', 'library')` in
+  `migration_families.py` `STEPPED` and `library/` in `migration_quiet.py` `STEPPED_PREFIXES`, this step's table and
+  prefix, so precondition 2 and `s3_prefixes` no longer refuse a deployment's library as a family with no step. Every
+  family and prefix of the projects' wave is now stepped; an item still pending or extracting refuses this step.
+
+### Open, for the lead
+
+- **M3's freeze must check the library itself:** the extraction worker writes voc-projects directly, past the API's
+  503, and `migration_quiet.py` has no library kind. M3 checks again, under its freeze, that no item is pending,
+  extracting, or just ready or failed within the windows above, and its freeze wait covers a queued event's hour. M1
+  can only warn: the deployment serves while M2 runs.
+- **M3's delta mirrors every removal in this family**, not only whole items: a slug guard an edit dropped (left in
+  default, the slug stays taken there), passages a re-extraction no longer writes (the retrieval reads every `C#` row,
+  so stale ones would be served as context), the `extracted` object a re-extraction overwrote, and an object missing
+  when it was copied that appeared since (a retry's `extracted`). Its verify reads a step's object digests by key (an
+  item whose rows straddle a rerun is digested in both runs' pages), and checks
+  default's `META.items` against default's own `ITEM#` rows, and its per-partition digest compare accounts for an item
+  row put from a passages page (counted `listed`, no digest in a page record).
+- **A blocker for M3, in the app:** `shared/library_routes.py` `_check_project` refuses any `project_id` in a
+  workspace (`NOT_IN_A_WORKSPACE`), so once default serves, saving an interview to the library (it sends the project)
+  and linking an item fail. Since P1 the projects are in default under the same ids, so the guard reads the
+  workspace's own project there. Not in this release: P5 (7.412.00, the next commit on this branch) is to do so once
+  the projects' switch is on.
+- An operator tool for orphan passages (`orphan_library_chunks`) beside the manual delete above.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_library.py` (new: P4's 43 cases, its order test on the engine's path, its
+  limits test without P2's cap and its read test reading the page's items only; 10 new: the step failing closed
+  without its guard in both modes, the ready and failed windows either side of 16 minutes, zoned and not, a walk
+  resumed mid-way finding its objects already, an item changed during the run having its new text copied), against
+  moto
+  DynamoDB, KMS and S3: the passages met before their item row, the windows at the run's own clock either side of
+  16 and 76 minutes, zoned and not; `migrate_scripts.py` `run_copy_step` takes a clock;
+  `test_project_workspace_keyword.py`: the ratchet's +4 for the item's row and source keys. P4 was judged GO on P3's old
+  base (6a09b1b6b, an earlier working number) and rebuilt on the page guards and the objects step's engine; then
+  carried onto train 16 with P1 to P3, and given M1's stepped pair and prefix (above).
+- `test_migrate_default_script.py` and `test_migration_quiet_script.py`, M1's waiting families and prefixes: a library
+  item's row and `library/`'s objects now pass (red without them, as are the two list tests in
+  `test_migrate_copy_script.py`).
+
 ## [7.410.00] - 2026-12-06
 
 3h-M2's copy of the review links (the voc-projects wave, P3): each deployment review link and its registry row into

@@ -99,10 +99,12 @@ class Refused(copier.ItemRefused):
 
 @dataclass(frozen=True)
 class Move:
-    """One object: its key in the deployment and its copy's under default's prefix."""
+    """One object: its key in the deployment, its copy's under default's prefix, and the family whose rows name it
+    (what a stop of its copy reports: ``projects``, P4's ``library``)."""
 
     source: str
     target: str
+    family: str = FAMILY
 
 
 def _ws_key(ws: str, key: str) -> str:
@@ -280,5 +282,5 @@ def copy_row_object(s3: Any, bucket: str, ws: str, move: Move, data_key: bytes,
         there = engine.object_exists(s3, bucket, move.target)
         outcome = REMOVED if there else MISSING
         return outcome, missing_digest(data_key, move, outcome)
-    copied = engine.copy_object(s3, bucket, ws, FAMILY, listed, renew, target=move.target, changed_ok=True)
+    copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True)
     return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.target, copied))

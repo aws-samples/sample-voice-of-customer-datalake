@@ -68,15 +68,8 @@ class Refused(copier.ItemRefused):
 def registry(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     """The deployment's link registry as one page reads it, by link id, the backfill's own rows left out (its marker,
     its progress: ``BACKFILL_SK_PREFIX``). Refused (``malformed_id``) for an id not shaped like a link id."""
-    found: dict[str, Mapping[str, Any]] = {}
-    for row in rows:
-        share_id = str(row.get('sk', ''))
-        if share_id.startswith(BACKFILL_SK_PREFIX):
-            continue
-        if not is_share_id(share_id):
-            raise Refused(MALFORMED_ID)
-        found[share_id] = row
-    return found
+    return copier.rows_by_id(rows, lambda sk: None if sk.startswith(BACKFILL_SK_PREFIX) else sk, is_share_id,
+                             lambda: Refused(MALFORMED_ID))
 
 
 def link_of(item: Mapping[str, Any]) -> str:
@@ -126,29 +119,12 @@ def linked_projects(items: Iterable[Mapping[str, Any]], links: Mapping[str, Mapp
     return sorted({str(project) for project in named if project})
 
 
-@dataclass(frozen=True)
-class Registered:
-    """What one page registered: the registry rows put new, and the ones already there."""
-
-    put: int = 0
-    already: int = 0
-
-
 def register_links(items: Iterable[Mapping[str, Any]], links: Mapping[str, Mapping[str, Any]],
                    copy_of: Callable[[Mapping[str, Any]], Mapping[str, Any]],
                    put_new: Callable[[Mapping[str, Any]], bool],
-                   existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None],
-                   same: Callable[[Mapping[str, Any], Mapping[str, Any]], bool]) -> Registered:
+                   existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None]) -> copier.Registered:
     """Before a page's rows are copied, each link's registry row in default (``copy_of`` makes it as the Scan does),
-    put only if absent, once per page. Refused (``registry_differs``) when its key holds another row."""
-    put = already = 0
-    for share_id in sorted({link_of(item) for item in items}):
-        copy = copy_of(links[share_id])
-        if put_new(copy):
-            put += 1
-            continue
-        there = existing(copy)
-        if there is None or not same(there, copy):
-            raise Refused(REGISTRY_DIFFERS)
-        already += 1
-    return Registered(put, already)
+    put only if absent, once per page (migration_copy.py ``register_rows``). Refused (``registry_differs``) when its
+    key holds another row."""
+    copies = [copy_of(links[share_id]) for share_id in sorted({link_of(item) for item in items})]
+    return copier.register_rows(copies, put_new=put_new, existing=existing, refused=lambda: Refused(REGISTRY_DIFFERS))

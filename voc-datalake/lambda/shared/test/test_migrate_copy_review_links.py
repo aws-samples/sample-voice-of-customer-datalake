@@ -202,7 +202,7 @@ def test_a_registry_key_taken_and_gone_again_refuses(script):
     """A put refused, then nothing there when read back: never taken for the migration's own row."""
     with pytest.raises(script.link_rules.Refused, match='registry_differs'):
         script.link_rules.register_links([LINK], {SHARE: REGISTRY}, dict, put_new=lambda _item: False,
-                                         existing=lambda _item: None, same=lambda _there, _copy: True)
+                                         existing=lambda _item: None)
 
 
 def test_a_link_and_its_registry_row_on_different_pages_copy_alike(script, deployment):
@@ -216,7 +216,7 @@ def test_a_link_and_its_registry_row_on_different_pages_copy_alike(script, deplo
 def test_the_link_step_without_its_guard_fails_closed_and_writes_nothing(script, deployment, monkeypatch, apply):
     """The registration keys on the step, never the guard's type: a link step whose guard read no registry (another
     guard put in its place) refuses by name before any write, never copies a link unregistered."""
-    monkeypatch.setattr(script, 'page_guard', lambda _store, _step, _ws: script._no_guard)
+    monkeypatch.setattr(script, 'page_guard', lambda _store, _step, _ws, **_options: script._no_guard)
     before = rows_by_key(deployment.projects)
     report = _run(script, deployment.store, apply=apply)
     assert (report['status'], report.get('reason')) == ('refused', 'registries_unread')

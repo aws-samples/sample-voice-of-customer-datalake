@@ -173,7 +173,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # partition): the deployment's own record that its registries are complete, M1's S0 check reads it; never a link
     *_forms(_PRJ, KEPT, 'review_registries_marker', 'DOCSHARE_IDS', sk='MIGRATION#'),
     *_forms(_PRJ, TTL, 'reviewer_rates', 'DCRATE#'),
-    *_forms(_PRJ, MOVES, 'library', 'LIBRARY', 'LIBRARY_CHUNKS#'),
+    # personal: an item row names who added and changed it (``created_by``, ``updated_by``: a sub and a name)
+    *_forms(_PRJ, MOVES, 'library', 'LIBRARY', 'LIBRARY_CHUNKS#', personal=True),
     *_forms(_PRJ, MOVES, 'mcp_tokens', 'MCPGTOKEN', personal=True, owner='workspace'),
     # a person's own index of the tokens they made, and its backfill's marker: no workspace attribute, so never a
     # workspace's either way; kept where they are, as the tokens keep their rows (mcp_global_tokens.py)
@@ -273,7 +274,9 @@ STEPPED: Final = frozenset({
     # default before its page, so default's hard delete reaches them)
     ('voc-projects', 'projects'), ('voc-participants', 'projects'),
     # P3: the review links (each one's registry row put in default before it)
-    ('voc-projects', 'docshares')})
+    ('voc-projects', 'docshares'),
+    # P4: the documents library (each passage's item row, and the item's files, put in default before it)
+    ('voc-projects', 'library')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})

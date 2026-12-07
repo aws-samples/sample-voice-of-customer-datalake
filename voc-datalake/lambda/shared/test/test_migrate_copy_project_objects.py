@@ -187,10 +187,10 @@ def test_a_dry_run_checks_each_object_and_writes_nothing(script, deployment):
 @pytest.mark.parametrize('target', [
     'ws/ws_other/projects/x', 'projects/proj_1/x', 'ws/{ws}/projects/a//b', 'ws/{ws}/projects/a/../b', 'ws/{ws}/',
     'ws/{ws}//projects/x', 'ws/{ws}/projects/a/', 'ws/{ws}/projects/./b', 'ws/{ws}/raw/s3_import/x',
-    'ws/{ws}/silver/x', 'ws/{ws}/library/x'],
+    'ws/{ws}/silver/x', 'ws/{ws}/other/x'],
     ids=['another-workspace', 'outside-every-prefix', 'an-empty-segment', 'a-dotdot-segment', 'none',
          'an-empty-first-segment', 'a-trailing-slash', 'a-dot-segment', 'the-import-originals', 'silver',
-         'not-a-row-prefix-yet'])
+         'not-a-row-prefix'])
 def test_a_row_objects_copy_is_only_ever_under_defaults_own_prefix(script, deployment, target):
     """The engine copies a row object to the move's own target only under default's prefix, its segments plain
     (migration_objects.py ``row_target``): ObjectRefused otherwise, nothing written."""

@@ -467,7 +467,7 @@ def test_a_registered_step_without_its_guard_fails_closed_and_writes_nothing(scr
                                                                               apply):
     """The registration keys on the step, never the guard's type: a registered step whose page guard read no
     registries (another guard put in its place) refuses by name before any write, never copies a row unregistered."""
-    monkeypatch.setattr(script, 'page_guard', lambda _store, _step, _ws: script._no_guard)
+    monkeypatch.setattr(script, 'page_guard', lambda _store, _step, _ws, **_options: script._no_guard)
     before = rows_by_key(deployment.projects), rows_by_key(deployment.participants)
     report = _run(script, deployment.store, step, apply=apply)
     assert (report['status'], report.get('reason')) == ('refused', 'registries_unread')

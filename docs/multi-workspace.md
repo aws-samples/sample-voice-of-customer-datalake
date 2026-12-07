@@ -2956,6 +2956,35 @@ link's id.
     rows left out), a link past its `ttl` no mismatch; and, under the freeze before Routes, it refuses a link of a
     project the deployment deleted since its page's `META` read (the deployment's delete takes no migration lock), so
     a deleted project's link is never routed.
+  - **The documents library (P4, 7.411.00):** `migrate_copy.py library` copies the `LIBRARY` partition (items, slug
+    guards, the count) and each item's passages, the embeddings as they are, under default's prefix
+    (`scripts/workspaces/migration_library.py`; the step's page guard is `LibraryRegistries`, the run's clock its
+    windows'). Each passage's item row is put first (default's hard delete reaches passages only through it), and each
+    item's `original` and `extracted` are copied under `ws/{d}/library/{item}/` by the objects step's engine (as P2's
+    row objects, its `library/` row prefix) before the page's rows and registrations (once a run per item), the
+    item's `s3_key` naming its copy. An erasure by email reaches a library item's copies by default's own walk once
+    its row is there (the gap named in P2's paragraph holds here too).
+    Refused, in the dry run too: an item in flight (`library_item_in_flight`: pending within its upload's 16 minutes,
+    extracting within 76, the worker's event's hour of waiting and its 15 minutes, ready within 16 of its
+    `extracted_at` or failed within 16 of its `updated_at`, a duplicate delivery begun before then still writing; past
+    them it is copied as it is),
+    passages of an item the library does not hold (`orphan_library_chunks`: a worker of a deleted item can leave them;
+    no reader reaches them; the operator deletes that partition in the deployment), an item row gone since the page
+    (`library_item_gone`), an item whose `s3_key` is not its own original's (`library_object_elsewhere`), an id not
+    shaped like one, an unknown row of the library's or a passages partition, a listing index; an item pending or
+    extracting whose start cannot be read (`library_item_window_unknown`: the app never reads it as over either;
+    delete or re-upload it first); in `--apply`, another row at an item's key. The family is now personal data (an
+    item names its creator).
+  - **What P4 leaves to M3:** the freeze checks the library itself, no item pending, extracting, or just ready or
+    failed within the windows above (the extraction worker writes past the API's 503 and `migration_quiet.py` has no
+    library kind; M1 can only warn while the deployment serves), its wait covering a queued event's hour; the delta
+    mirrors every removal in the family (a slug guard an edit dropped, passages a re-extraction no longer writes,
+    which the retrieval would serve, the `extracted` object it overwrote) and copies an object that appeared since its
+    item's copy (a retry's `extracted`); the verify reads object digests by key, checks `META.items` against default's
+    own `ITEM#` rows and accounts for an item row put from a passages page (`listed`, no page digest). The guard reads
+    a page's own items, never the whole `LIBRARY` partition. And in the app, before default serves: `shared/library_routes.py` `_check_project`
+    refuses any `project_id` in a workspace (`NOT_IN_A_WORKSPACE`), so saving an interview to the library would fail
+    there; P5 (7.412.00, still to come) is to decide the link in the workspace once the projects' switch is on.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

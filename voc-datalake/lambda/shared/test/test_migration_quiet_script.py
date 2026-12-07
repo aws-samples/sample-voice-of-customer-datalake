@@ -655,7 +655,8 @@ def test_an_object_of_a_blocker_refuses_and_an_empty_one_does_not(quiet):
 @pytest.mark.parametrize(('prefix', 'passed'), [
     ('raw/', True), ('silver/', True),  # the objects step's
     ('avatars/', True), ('prototypes/', True), ('projects/', True),  # the projects step's (P2), what its rows name
-    ('library/', False), ('memory-imports/', False), ('import:processed/', False),
+    ('library/', True),  # the library step's (P4), each item's files
+    ('memory-imports/', False), ('import:processed/', False),
 ])
 def test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named(quiet, prefix, passed):
     """voc-mp-e's finding 1 (D5): objects under a prefix placed ``moves`` that no M2 step copies refuse, named, as a

@@ -243,6 +243,47 @@ def same_or_ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
     return canonical(there) == canonical(copied) or _ours(there, copied)
 
 
+@dataclass(frozen=True)
+class Registered:
+    """What one page registered before its rows: the rows put new, and the ones already there."""
+
+    put: int = 0
+    already: int = 0
+
+
+def register_rows(copies: Iterable[Mapping[str, Any]], *, put_new: Callable[[Mapping[str, Any]], bool],
+                  existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None],
+                  refused: Callable[[], Exception]) -> Registered:
+    """Rows a page needs in default before its own (a link's registry row, an item's row), each put only if absent;
+    one already there counts when it is equal or the migration's own earlier copy (``same_or_ours``), and anything
+    else raises ``refused()`` (a key taken and gone again too), never overwritten."""
+    put = already = 0
+    for copy in copies:
+        if put_new(copy):
+            put += 1
+            continue
+        there = existing(copy)
+        if there is None or not same_or_ours(there, copy):
+            raise refused()
+        already += 1
+    return Registered(put, already)
+
+
+def rows_by_id(rows: Iterable[Mapping[str, Any]], id_of: Callable[[str], str | None],
+               valid: Callable[[str], bool], refused: Callable[[], Exception]) -> dict[str, Mapping[str, Any]]:
+    """A registry partition's rows as one page reads them, by the id each one's sort key names (``id_of``: None for a
+    row that is no entry, left out); ``refused()`` raised for an id ``valid`` does not accept."""
+    found: dict[str, Mapping[str, Any]] = {}
+    for row in rows:
+        row_id = id_of(str(row.get('sk', '')))
+        if row_id is None:
+            continue
+        if not valid(row_id):
+            raise refused()
+        found[row_id] = row
+    return found
+
+
 #: A family's own rewrite of an item after ``copied_item`` (the design's per-family rules: a settings kind's fields,
 #: later an object key): the copy as default holds it, what the compare and the digest read. ItemRefused for an item
 #: the family cannot copy as it is.
@@ -364,7 +405,7 @@ LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
 LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates'}
 #: The families whose rows' registry rows the step puts in default before each page (migration_projects.py
 #: ``register_page``, migration_links.py ``register_links``), counted as listings are (``listed``, ``listed_already``).
-REGISTERED_FAMILIES: Final = frozenset({'projects', 'docshares'})
+REGISTERED_FAMILIES: Final = frozenset({'projects', 'docshares', 'library'})
 
 
 def listing_table(table: str, family: str) -> str:

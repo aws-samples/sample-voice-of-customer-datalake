@@ -141,10 +141,10 @@ def migrate_copy_script() -> Iterator[ModuleType]:
 
 
 def run_copy_step(script: ModuleType, step: str, store: Any, holder: str, *, apply: bool = True,
-                  max_pages: int = 100) -> dict[str, Any]:
-    """One copy step's run (``STEP_RUNS[step]``) on ``store`` after a ready dry run."""
-    return script.STEP_RUNS[step](store, lambda: READY_DRY_RUN, apply=apply, holder=holder, now=script.m1.utc_now,
-                                  max_pages=max_pages)
+                  max_pages: int = 100, now: Any = None) -> dict[str, Any]:
+    """One copy step's run (``STEP_RUNS[step]``) on ``store`` after a ready dry run, at ``now`` (default the clock)."""
+    return script.STEP_RUNS[step](store, lambda: READY_DRY_RUN, apply=apply, holder=holder,
+                                  now=now or script.m1.utc_now, max_pages=max_pages)
 
 
 def wired_store(script: ModuleType, s3: Any) -> Any:

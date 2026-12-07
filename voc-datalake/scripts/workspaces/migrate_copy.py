@@ -12,7 +12,9 @@ watermark lowered before each page; ``feedback_item``; an erasure reaches them s
 watermarks: ``COPY_STEPS``' notes), ``projects`` and ``project_links`` (the projects' wave, P1: each row's project
 registered in default, with its id's claim, before the row; the rules are migration_projects.py, beside this script,
 and the step's page guard is ``ProjectRegistries``), ``docshares`` (P3: each review link's registry row put before the
-link; migration_links.py, its guard ``LinkRegistries``); then ``plugins`` (each plugin's settings and its enable in default:
+link; migration_links.py, its guard ``LinkRegistries``), ``library`` (P4: each passage's item row put before it,
+each item's files copied under ``ws/{d}/library/`` once a run; migration_library.py, its guard ``LibraryRegistries``);
+then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
 lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
@@ -77,7 +79,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,engineering,projects,project_links,docshares,plugins,design-tools} [--apply]
+         watermarks,engineering,projects,project_links,docshares,library,plugins,design-tools} [--apply]
         [--prefix PREFIX] [--report PATH]
 """
 from __future__ import annotations
@@ -99,6 +101,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, bes
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
+import migration_library as library_rules  # this folder too: the documents library's checks (P4)
 import migration_links as link_rules  # this folder too: the review links' registry and checks (P3)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
 import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
@@ -276,8 +279,9 @@ class Store:
     put_claim: Callable[[str, str, str], bool] = lambda _project, _ws, _at: True
     #: P3: a deployment row by its key in a family table (a project's ``META``), strongly consistent, or None.
     read_source: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _key: None
-    #: The projects' objects (P2): one row object's copy into default under the migration's data key, the hold renewed
-    #: by the callable before each write (its outcome and keyed digest, migration_row_objects.py ``copy_row_object``).
+    #: The row objects (P2's projects', P4's library's): one's copy into default under the migration's data key, the
+    #: hold renewed by the callable before each write (its outcome and keyed digest, migration_row_objects.py
+    #: ``copy_row_object``).
     copy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
         lambda _ws, _move, _key, _renew: (row_objects.COPIED, ''))
 
@@ -849,9 +853,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # P3 (migration_links.py): the review links, each one's registry row (``WS#{d}#DOCSHARE_IDS``) put in default
     # before the link (``LinkRegistries``); routing a link to default is M3's.
     'docshares': ('voc-projects', ('docshares',)),
+    # P4 (migration_library.py): the documents library, each passage's item row put in default before it
+    # (``LibraryRegistries``), each item's files copied under ``ws/{d}/library/`` before its rows, once a run.
+    'library': ('voc-projects', ('library',)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
+#: The steps whose passages' item rows are registered before each page (migration_library.py ``register_page``).
+LIBRARY_STEPS: Final = frozenset({'library'})
 #: The steps whose family is registered before each page (migration_projects.py ``register_page``), from the
 #: deployment's registries in voc-projects.
 REGISTERED_STEPS: Final = frozenset({'projects', 'project_links'})
@@ -859,11 +868,13 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: A family's refusal, the engine's and the projects' rules' by name: migration_projects.py's ``Refused`` is the
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
-REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused)
+REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
+                   library_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages); a
 #: project's links name none. Never the ``objects`` step's prefix walk (``raw/``, ``silver/``).
-ROW_OBJECT_STEPS: Final[Mapping[str, frozenset[str]]] = {'projects': frozenset({'projects'})}
+ROW_OBJECT_STEPS: Final[Mapping[str, frozenset[str]]] = {'projects': frozenset({'projects'}),
+                                                         'library': frozenset({'library'})}
 
 
 # A source profile's window fields (shared/retention_defaults.py ``WINDOW_FIELDS``, imported): a workspace's profile
@@ -1115,7 +1126,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'watermarks': watermarks_item, 'memory': memory_item,
                                                           'conversations': conversations_item,
                                                           'engineering': engineering_item,
-                                                          'projects': project_rules.projects_item}
+                                                          'projects': project_rules.projects_item,
+                                                          'library': library_rules.library_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses
@@ -1154,7 +1166,7 @@ def _no_guard(_by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
     return None
 
 
-def page_guard(store: Store, step: str, ws: str) -> PageGuard:
+def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] = m1.utc_now) -> PageGuard:
     """The step's page guard, built once per run: the conversations' members check (``owners_are_members``), the
     memory's events held to the deployment's memories (``EventMemories``, which reads their ids only when a page holds
     an event), the projects' rows held to the deployment's registries (``ProjectRegistries``); no check for any other
@@ -1167,7 +1179,85 @@ def page_guard(store: Store, step: str, ws: str) -> PageGuard:
         return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
     if step in LINK_STEPS:
         return LinkRegistries(store)
+    if step in LIBRARY_STEPS:
+        return LibraryRegistries(store, ws, now)
     return _no_guard
+
+
+class LibraryRegistries:
+    """The documents library's step's guard (P4): each page's rows held to the deployment's items the page names
+    (each one's ``ITEM#`` row, a consistent get, under the page's lock in ``--apply``: migration_library.py
+    ``page_library``, never the whole ``LIBRARY`` partition) at the run's clock (an item's window), every row through
+    migration_library.py ``check_row`` before anything of the page is written. What it read is the page's
+    (``items``), from which ``_register_library`` puts each passage's item row in default before the passage; and the
+    page's objects (``moves``: each item's original and text, migration_library.py ``moves_of``) but for the items an
+    earlier page of the run moved as they stand now (``moved``, by migration_library.py ``state_of``, marked once a
+    page is recorded: an item's rows span many pages, its objects are copied and counted once a run, again only if it
+    changed meanwhile). Every stop ends the run (``_copy_families``), so a page is never retried within one and the
+    set never names a page that did not finish. Nothing is read for a page with no row of the library."""
+
+    def __init__(self, store: Store, ws: str, now: Callable[[], datetime]) -> None:
+        self._store, self._ws, self._now = store, ws, now
+        self.items: Mapping[str, Mapping[str, Any]] | None = None
+        self.moves: dict[str, list[row_objects.Move]] = {}
+        self.moved: set[tuple[str, str, str, str]] = set()  # each item as it stood (migration_library.py state_of)
+        self._page_items: list[tuple[str, str, str, str]] = []
+
+    def __call__(self, by_family: Mapping[str, Sequence[Mapping[str, Any]]]) -> None:
+        self.items, self.moves, self._page_items = None, {}, []  # set only once this page passed
+        if not any(by_family.values()):
+            self.items = {}
+            return
+        named = {name: library_rules.page_items(family) for name, family in by_family.items()}
+        items = library_rules.page_library((item for ids in named.values() for item in ids),
+                                           lambda key: self._store.read_source(PROJECTS_TABLE, key))
+        now = self._now()
+        moves: dict[str, list[row_objects.Move]] = {}
+        page_states: list[tuple[str, str, str, str]] = []
+        for name, family in by_family.items():
+            for row in family:
+                library_rules.check_row(row, items, now)
+            states = [library_rules.state_of(item, items[item]) for item in named[name]]
+            moves[name] = [move for state in states if state not in self.moved
+                           for move in library_rules.moves_of(state[0], self._ws)]
+            page_states += states
+        self.items, self.moves, self._page_items = items, moves, page_states
+
+    def recorded(self) -> None:
+        """The page is recorded: its items' objects are this run's, never moved again by a later page."""
+        self.moved.update(self._page_items)
+
+
+def _library_read(step: str, guard: PageGuard) -> Mapping[str, Mapping[str, Any]] | None:
+    """The items a library step's guard read for this page (``LIBRARY_STEPS``), None for any other step; ItemRefused
+    (``registries_unread``) when the step's guard read none: it fails closed, as a registered step does."""
+    if step not in LIBRARY_STEPS:
+        return None
+    items = guard.items if isinstance(guard, LibraryRegistries) else None
+    if items is None:
+        raise copier.ItemRefused(library_rules.FAMILY, REGISTRIES_UNREAD)
+    return items
+
+
+def _registry_writes(store: Store) -> dict[str, Callable[[Mapping[str, Any]], Any]]:
+    """The two writes a registration needs in default's voc-projects: a put only if absent, and a consistent read."""
+    return {'put_new': lambda item: store.put_copy(PROJECTS_TABLE, item),
+            'existing': lambda item: store.read_copy(PROJECTS_TABLE, item)}
+
+
+def _count_registered(counts: copier.Counts, done: copier.Registered) -> None:
+    counts.listed += done.put
+    counts.listed_already += done.already
+
+
+def _register_library(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, Any]],
+                      items: Mapping[str, Mapping[str, Any]], counts: copier.Counts) -> None:
+    """A library step's page: each passage's item row put in default before the passages (migration_library.py
+    ``register_page``), counted as listings are."""
+    def copy_of(row: Mapping[str, Any]) -> dict[str, Any]:
+        return library_rules.library_item(copier.copied_item(row, PROJECTS_TABLE, library_rules.FAMILY, ws, at))
+
+    _count_registered(counts, library_rules.register_page(rows, items, copy_of, **_registry_writes(store)))
 
 
 class LinkRegistries:
@@ -1230,12 +1320,7 @@ def _register_links(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, 
     def copy_of(row: Mapping[str, Any]) -> dict[str, Any]:
         return copier.copied_item(row, PROJECTS_TABLE, link_rules.FAMILY, ws, at)
 
-    done = link_rules.register_links(rows, state.links, copy_of,
-                                     put_new=lambda item: store.put_copy(PROJECTS_TABLE, item),
-                                     existing=lambda item: store.read_copy(PROJECTS_TABLE, item),
-                                     same=copier.same_or_ours)
-    counts.listed += done.put
-    counts.listed_already += done.already
+    _count_registered(counts, link_rules.register_links(rows, state.links, copy_of, **_registry_writes(store)))
 
 
 class ProjectRegistries:
@@ -1535,7 +1620,7 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         if not isinstance(found, str):
             return found
         table, names = COPY_STEPS[step]
-        guard = page_guard(store, step, found)
+        guard = page_guard(store, step, found, now=now)
         if not store.has_table(table):
             # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
             return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
@@ -1598,8 +1683,9 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
         for name, rows in by_family.items():
             counts[name] += len(rows)
         guard(by_family)  # after the rules, as --apply's page checks them
-        _registries_read(step, guard)  # a registered or link step fails closed here too, as in --apply
+        _registries_read(step, guard)  # a registered, link or library step fails closed here too, as in --apply
         _links_read(step, guard)
+        _library_read(step, guard)
         _see_objects(store, guard, objects_seen, looked)
         if cursor is None:
             return counts
@@ -1609,9 +1695,9 @@ def _count_only(store: Store, table: str, names: Sequence[str], ws: str, max_pag
 def _see_objects(store: Store, guard: PageGuard, seen: dict[str, int] | None, looked: set[str]) -> None:
     """A dry run's page's row objects (P2, the guard's ``moves``), each looked at once in the walk by a HEAD: one there
     counted ``would_copy``, one not there ``missing`` (as ``--apply`` counts it)."""
-    if seen is None or not isinstance(guard, ProjectRegistries):
+    if seen is None:
         return
-    for move in (move for family in guard.moves.values() for move in family):
+    for move in (move for family in _guard_moves(guard).values() for move in family):
         if move.source in looked:
             continue
         looked.add(move.source)
@@ -1744,14 +1830,13 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         store.lower_earliest_date(ws, min(days))
     registered = _registries_read(step, guard)
     links = _links_read(step, guard)  # the link registry the guard read (P3)
-    moves = guard.moves if isinstance(guard, ProjectRegistries) else {}  # the page's row objects (P2)
+    library = _library_read(step, guard)  # the library's items the guard read (P4)
+    moves = _guard_moves(guard)  # the page's row objects (P2, P4)
     for name, rows in by_family.items():
-        if registered is not None:  # registered before anything they name (P1)
-            _register(store, ws, at, rows, registered, families[name])
-        if links is not None:  # each link's registry row before the link (P3)
-            _register_links(store, ws, at, rows, links, families[name])
-        # The objects before the rows that name them (P2: each reached by default's prefix sweep, rows or not).
+        # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
+        # registered item row too, names a copy that is there.
         _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
+        _register_before(store, ws, at, rows, families[name], registered, links, library)
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
         copier.list_page(rows, table, name, ws, at, families[name],
@@ -1769,7 +1854,27 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         counts.digests.clear()  # each page's digests are written once, in its own records
         counts.object_digests.clear()
         counts.missing_digests.clear()
+    if isinstance(guard, LibraryRegistries):
+        guard.recorded()  # only once the page is recorded: a page stopped short is redone whole, its objects too
     return after
+
+
+def _register_before(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, Any]], counts: copier.Counts,
+                     registered: project_rules.Registries | None, links: link_rules.LinkState | None,
+                     library: Mapping[str, Mapping[str, Any]] | None) -> None:
+    """A page's registry rows, before anything they name (each step has at most one): its rows' projects (P1), each
+    link's registry row (P3), each passage's item row (P4)."""
+    if registered is not None:
+        _register(store, ws, at, rows, registered, counts)
+    if links is not None:
+        _register_links(store, ws, at, rows, links, counts)
+    if library is not None:
+        _register_library(store, ws, at, rows, library, counts)
+
+
+def _guard_moves(guard: PageGuard) -> Mapping[str, Sequence[row_objects.Move]]:
+    """The page's row objects its guard gathered (P2's projects, P4's library), none for any other guard."""
+    return guard.moves if isinstance(guard, (ProjectRegistries, LibraryRegistries)) else {}
 
 
 def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key: bytes, counts: copier.Counts,

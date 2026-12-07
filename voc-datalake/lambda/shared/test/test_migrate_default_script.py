@@ -2096,7 +2096,7 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     (('voc-agents', 'AGENT#a1', 'META'), False),  # agents
     (('voc-radar', 'RADARSCAN', 'x'), False),  # radar
     (('voc-aggregates', 'PRIORITIZATION', 'x'), False),  # board
-    (('voc-projects', 'LIBRARY', 'ITEM#i1'), False),  # library
+    (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it
     (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), True),  # projects' links: another table, P1's own step
     (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
 ])
