@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_dry_run_counts_the_objectives_only_and_writes_nothing
-digest: ce0237c5c24ba553ce6330ae11dad942c911918690df350c539c8d0d53011c4f
+digest: 47110d7242b373e6eb0dfdfe2f2ce09a5c895e39680b3a5ee260ef4ba02545ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -56,7 +56,7 @@ E
 E     At index 2 diff: {'user_contexts': 5} != {'user_contexts': 2}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_dry_run_counts_the_objectives_only_and_writes_nothing
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ The dry run counts each person's objectives row and nothing of their preferences
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 8's frozen 884cb3681 (7.365.01, voc-mp-c's no-sub test, edited this file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-digest: a76b452b897f9d472fd17b0035f7f039b3de9bfbeff1c5d360c0be5d41592c31
+digest: 8f7c4d0a922033b28edee35b783edab3a689dca532d529b1099d80cf0bf943ce
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ Only the plugins that hold a setting are enabled.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -723,7 +723,7 @@
+@@ -737,7 +737,7 @@
              else:
                  raise copier.FamilyDiffers(plugin)
              digests[plugin] = copier.keyed_digest(key, copier.canonical(values))
@@ -75,7 +75,7 @@ E     At index 2 diff: 'webscraper' != 'web_reviews'
 E     Right contains one more item: 'webscraper'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_every_plugin_of_the_ceiling_is_enabled_in_default
-========================= 1 failed, 1 warning in 1.24s =========================
+========================= 1 failed, 1 warning in 4.02s =========================
 ```
 
 ## Green
@@ -85,19 +85,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.20s =========================
+========================= 1 passed, 1 warning in 3.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+========================= 1 passed, 1 warning in 3.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.39s =========================
+========================= 1 passed, 1 warning in 1.78s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -112,3 +112,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

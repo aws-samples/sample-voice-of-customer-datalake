@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_checkpoint_resumes_where_it_stopped_with_int_counts
-digest: d0b71d8d1740f5566a272c52c95bee0012dc82e79c790de3b3401f84b18bd575
+digest: 1384359dd1791808cb41801accf9ce0dbf8670b776ad7447811e7d2946dc988d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migration_copy.py` line 193, one condition changed: `'pages': pages, 'releas
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -476,7 +476,7 @@
+@@ -549,7 +549,7 @@
      ended: then ``done``), the release, when. No operator: who ran it is in the deployment's run record
      (``MIGRATION#runs``), never on default's rows. Secret (the cursor holds item keys)."""
      return {**checkpoint_key(ws, table, step), 'families': {name: counts.as_row() for name, counts in families.items()},
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_checkpoint_resumes_where_it_stopped_with_int_counts
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.39s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

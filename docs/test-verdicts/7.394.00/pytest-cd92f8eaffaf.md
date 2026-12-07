@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_stepped_in_one_table_still_waits_in_another
-digest: a40bc6b12bd24b9dc58b578e62ba28c3f3eb15c7c3399ea73de28b18b97c581e
+digest: e9197b436312d0d066da9356ceacf31a7e1b0c5b3a7a45c239f57e912aa5283b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 78db8383a
-tree: fec66c024745b916069af4747e3ebaeb56e71661
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A family stepped in one table is taken as stepped in every table.
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -305,7 +305,7 @@
+@@ -312,7 +312,7 @@
      """Whether a family placed ``moves`` holds rows in a table no M2 step copies it from yet (``STEPPED``;
      ``MOVED_IN_PLACE`` apart): precondition 2 refuses them as it does a blocker's, since ``blocker`` means no workspace
      form yet or no M2 step for it, and a copy run now would leave them behind."""
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:2228: in test_a_family_stepped_in_one_table_still_waits_in_another
 E   AssertionError: assert False
-E    +  where False = <function awaiting_step at 0xff15c12d5f30>('projects', 'moves', ['voc-projects', 'voc-agents'])
-E    +    where <function awaiting_step at 0xff15c12d5f30> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.awaiting_step
+E    +  where False = <function awaiting_step at 0xf6637fd45a60>('projects', 'moves', ['voc-projects', 'voc-agents'])
+E    +    where <function awaiting_step at 0xf6637fd45a60> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.awaiting_step
 E    +      where <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.families
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_stepped_in_one_table_still_waits_in_another
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 1.80s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 3.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 2.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

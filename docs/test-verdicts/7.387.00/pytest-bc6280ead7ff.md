@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_no_other_prefix_and_no_noncurrent_version_is_copied
-digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
+digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -63,9 +63,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:144: in test_no_other_prefix_and_no_noncurrent_version_is_copied
 E   assert not True
-E    +  where True = any(<generator object test_no_other_prefix_and_no_noncurrent_version_is_copied.<locals>.<genexpr> at 0xf61fee86d840>)
+E    +  where True = any(<generator object test_no_other_prefix_and_no_noncurrent_version_is_copied.<locals>.<genexpr> at 0xf7f789b84c40>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_no_other_prefix_and_no_noncurrent_version_is_copied
-========================= 1 failed, 1 warning in 1.02s =========================
+========================= 1 failed, 1 warning in 1.13s =========================
 ```
 
 ## Green
@@ -75,19 +75,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -102,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

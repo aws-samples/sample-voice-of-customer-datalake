@@ -1,12 +1,12 @@
 ---
 item: 7.425.00
 test: voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_reader_past_its_cap_is_not_read_never_a_part
-digest: 956b5f6c102f7a4d9a50f50d747987ecd94f59643a7055fcae04e6f23edd259c
+digest: d7a7f8c1e5e7b676a213f3531852501b55ca74161245ae3856661cfba3aad4d3
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k
-sha: 78db8383a
-tree: fec66c024745b916069af4747e3ebaeb56e71661
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migration_job_runs.py F             [100%]
 voc-datalake/lambda/shared/test/test_migration_job_runs.py:80: in test_m1s_reader_past_its_cap_is_not_read_never_a_part
 E   Failed: DID NOT RAISE CapReached
 FAILED voc-datalake/lambda/shared/test/test_migration_job_runs.py::test_m1s_reader_past_its_cap_is_not_read_never_a_part
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.58s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `scheduled_runs.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_migration_job_runs.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.425.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.425.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

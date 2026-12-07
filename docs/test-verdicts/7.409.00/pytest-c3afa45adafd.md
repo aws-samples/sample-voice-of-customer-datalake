@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
+digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: b57e61415
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -48,12 +48,12 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:247: in test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-E   AssertionError: assert (Decimal('4')...78fe3875b91']) == (4, ['34eebc5...13dae6de91e'])
+E   AssertionError: assert (Decimal('4')...2f153fd4e2d']) == (4, ['6b31fbe...6e657f0acdd'])
 E     
-E     At index 1 diff: ['08a27c2fdc21ea9917d0f6622582c5756e78a290335808757fdc1548f50099c0', '4257658d432f66181d7ce9ec980e76dc09228115e510187565a13dc95760d27d', 'b2a002d4c95ecaf4f2652fff273a0348d22089b3e850d3d90e79ebb86390ef45', 'fc1b11ac8d7cd5a7c2b4dc1889825ced9a919c9d308e5c9c1907878fe3875b91'] != ['34eebc55826c21051ba7ed67b4b771ec66d656b09abcbf8a1c2f4d16503f43f9', '9d04875c29814df916b187305b326c5
+E     At index 1 diff: ['1132d0479a973e9725079f29a262d64243d679c6561cd88db22859c189887bb5', '2947dc3ebfde31f8402b03aea1c930b8434e9d60b720b3f93a5e02bb5992baf7', '526de6781f150988f27bc656c00b0a741882e3106404a15b380e79e13f4523ef', 'ecc474061aab3b8535dbbabeb2975f6b8d1052fdcbf20a7975a0a2f153fd4e2d'] != ['6b31fbee6fd19592d0b0385b2014435e7e5e2c261c77c726bbc0973d9bb47a37', '7f420838e958284f7910f520b0dd03f
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-========================= 1 failed, 1 warning in 1.12s =========================
+========================= 1 failed, 1 warning in 1.06s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -85,3 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 `test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

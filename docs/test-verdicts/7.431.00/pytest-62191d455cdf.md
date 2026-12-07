@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-digest: 0665113172e45b1b77eb847498ab35267ed19f251cea9c80ae9bbe67e4c8096d
+digest: 079453a9958f310f660cb23c801ca863f8df5113ff57075097bd84e68bfb520f
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 5a95690b7
-tree: a146758e98259fba4ca1c8521c569b725010e725
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E
 E     At index 1 diff: True != False
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py::test_a_row_an_unfreeze_lifted_before_the_lock_is_put_again
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 0.67s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
-========================= 1 passed, 1 warning in 1.62s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_paths.py .          [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): re-recorded, since the rounds changed the code under this test (the freeze split into its opening and its held part, the mark and the row read again under the lock, the hold read again after M1, the command line's refusal, the drain's cap). The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

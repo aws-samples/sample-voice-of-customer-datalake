@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_each_avatar_is_copied_before_the_row_that_names_it
-digest: bcb6fe5ff15646a34097c37523db625631f3b50aabb0d4b6d9137f76d31fb691
+digest: ce9730650fff0fdea0b89ff295144b748cf1a5f87116ce1bd7cd3bddde7fb305
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A page's rows are written before the objects they name.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1943,7 +1943,6 @@
+@@ -1987,7 +1987,6 @@
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
          _register_before(store, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
-@@ -1953,6 +1952,7 @@
+@@ -1997,6 +1996,7 @@
                           put_new=lambda item: store.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
                           **({'transform': transforms[name]} if name in transforms else {}))
@@ -61,12 +61,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py F  [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py:163: in test_each_avatar_is_copied_before_the_row_that_names_it
 E   AssertionError: assert 4 < 1
-E    +  where 4 = <built-in method index of list object at 0xef9b24e66640>('object avatars/per_a/0123456789abcdef01234567.jpeg company_personas')
-E    +    where <built-in method index of list object at 0xef9b24e66640> = ['row META', 'row PERSONA#per_a', 'row PERSONA#per_b', 'row PERSONA#per_c', 'object avatars/per_a/0123456789abcdef01234567.jpeg company_personas', 'object avatars/per_b.png company_personas'].index
-E    +  and   1 = <built-in method index of list object at 0xef9b24e66640>('row PERSONA#per_a')
-E    +    where <built-in method index of list object at 0xef9b24e66640> = ['row META', 'row PERSONA#per_a', 'row PERSONA#per_b', 'row PERSONA#per_c', 'object avatars/per_a/0123456789abcdef01234567.jpeg company_personas', 'object avatars/per_b.png company_personas'].index
+E    +  where 4 = <built-in method index of list object at 0xf4c4bbf4b600>('object avatars/per_a/0123456789abcdef01234567.jpeg company_personas')
+E    +    where <built-in method index of list object at 0xf4c4bbf4b600> = ['row META', 'row PERSONA#per_a', 'row PERSONA#per_b', 'row PERSONA#per_c', 'object avatars/per_a/0123456789abcdef01234567.jpeg company_personas', 'object avatars/per_b.png company_personas'].index
+E    +  and   1 = <built-in method index of list object at 0xf4c4bbf4b600>('row PERSONA#per_a')
+E    +    where <built-in method index of list object at 0xf4c4bbf4b600> = ['row META', 'row PERSONA#per_a', 'row PERSONA#per_b', 'row PERSONA#per_c', 'object avatars/per_a/0123456789abcdef01234567.jpeg company_personas', 'object avatars/per_b.png company_personas'].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_each_avatar_is_copied_before_the_row_that_names_it
-========================= 1 failed, 1 warning in 0.81s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -76,19 +76,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.49s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -102,3 +102,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.418.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_registry_row_changed_since_its_copy_is_the_migrations_own_and_counted_changed
-digest: 182afb1a2a0248ada061eb6361cea1b5062d3e3cf3ff6085f465e6bb7616271e
+digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `counts.listed += done.put
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1353,8 +1353,8 @@
+@@ -1397,8 +1397,8 @@
  
  
  def _count_registered(counts: copier.Counts, done: copier.Registered) -> None:
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: 0 != 1
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_registry_row_changed_since_its_copy_is_the_migrations_own_and_counted_changed
-========================= 1 failed, 1 warning in 1.73s =========================
+========================= 1 failed, 1 warning in 1.16s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 1.59s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 ========================= 1 passed, 1 warning in 1.10s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
+========================= 1 passed, 1 warning in 1.05s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
 A rerun after the deployment's registry row changed finds default's the migration's own copy: registered as there, and the Scan counts it changed (M3's delta), never a stop. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.410.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.410.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

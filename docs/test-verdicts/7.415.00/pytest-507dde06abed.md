@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_operators_page_cap_reaches_the_object_steps
-digest: 752175b77e00b0ce13ec67752ebe91ab1e68f0a7faa42b3237e777a714c15635
+digest: 4284a26a8e07dbcbdcef27df484e4ec5cfe7f0b19ed4c3bc47a9b5916bf4472b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The engineering objects step is not given the operator's page cap.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2327,7 +2327,7 @@
+@@ -2370,7 +2370,7 @@
                      DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
                      ENGINEERING_OBJECTS: engineering_objects_step}
  #: The steps that walk pages, given the operator's ``--max-pages``.
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py F [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py:258: in test_the_operators_page_cap_reaches_the_object_steps
-E   AssertionError: assert {'engineering...s', 'objects'} <= frozenset({'c...edback', ...})
+E   AssertionError: assert {'engineering...s', 'objects'} <= frozenset({'a...eering', ...})
 E     
 E     Extra items in the left set:
 E     'engineering-objects'
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_the_operators_page_cap_reaches_the_object_steps
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 1.59s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_walk_redone_without_its_checkpoint_writes_nothing_twice
-digest: d7ff9406c0203ee1de05f6335a48356066b5443f10e8787826e90586b48610c2
+digest: 51876f68f54a1e7d99476108f8fddeee9a06b6618f022a020ef46a1564cefc0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A rerun meeting an equal copy counts it as changed, not as already there.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -350,7 +350,7 @@
+@@ -379,7 +379,7 @@
          there = existing(copied)
          if there is None:
              raise FamilyDiffers(family)
@@ -57,11 +57,11 @@ E   AssertionError: assert {'read': 2, '...nged': 2, ...} == {'read': 2, '...nge
 E     
 E     Omitting 4 identical items, use -vv to show
 E     Differing items:
-E     {'changed': 2} != {'changed': 0}
 E     {'already': 0} != {'already': 2}
+E     {'changed': 2} != {'changed': 0}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_walk_redone_without_its_checkpoint_writes_nothing_twice
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 1.01s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 2.18s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.369.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

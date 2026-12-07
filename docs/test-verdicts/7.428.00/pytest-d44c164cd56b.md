@@ -1,0 +1,109 @@
+---
+item: 7.428.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice
+digest: 9deab76f0d9df9aa76941527a00a67e91e797a3089529fea0ddfcaa470cde943
+verdict: ACCEPT
+evaluator: voc-eval3/1
+author: voc-mp-c/author
+sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M2's copy of the deployment's agents and workflows into default (their runs stay a blocker until 3g3-r).
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice
+```
+
+## Break
+
+In `voc-datalake/scripts/workspaces/migration_agents.py`, `copied.update({'enabled': False, MIGRATION_ENABLED: True})` became `copied.update({'enabled': False})  # voc-eval3 break`. In my scratch tree at train 25's frozen sha (f260f3b6c, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migration_agents.py b/voc-datalake/scripts/workspaces/migration_agents.py
+index 847b0053b..592d7faa9 100644
+--- a/voc-datalake/scripts/workspaces/migration_agents.py
++++ b/voc-datalake/scripts/workspaces/migration_agents.py
+@@ -127,7 +127,7 @@ def _copied_off(item: Mapping[str, Any]) -> dict[str, Any]:
+     ``migration_paused`` (when and by whom it was paused) for 3g3-r to restore with it; no history row is written for
+     either (the copy's ``migrated_at`` says when it was made so)."""
+     copied = {name: value for name, value in item.items() if name not in PAUSE_FIELDS}
+-    copied.update({'enabled': False, MIGRATION_ENABLED: True})
++    copied.update({'enabled': False})  # voc-eval3 break
+     if item.get('paused') is True:
+         copied['paused'] = False
+         copied[MIGRATION_PAUSED] = {'at': item.get('paused_at'), 'by': item.get('paused_by')}
+```
+
+## Red
+
+The test file run on this break; its section, red at its own assertion:
+
+```
+_ test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice _
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:81: in test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice
+    assert families['agents']['agents_disabled'] == 1  # the rerun counts the one turned off again, as already there
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   assert 0 == 1
+
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice
+======================== 2 failed, 451 passed in 45.48s ========================
+```
+
+## Green
+
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
+
+============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
+
+============================== 1 passed in 0.75s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
+
+============================== 1 passed in 0.75s ===============================
+```
+
+## Reasons
+
+`test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.

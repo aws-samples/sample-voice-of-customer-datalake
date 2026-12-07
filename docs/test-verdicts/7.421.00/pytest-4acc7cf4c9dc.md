@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already
-digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
+digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: b57e61415
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The row objects' hold is renewed once after the last object again (the code befo
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1994,8 +1994,10 @@
+@@ -2038,8 +2038,10 @@
      before each write (the engine's ``renew``) and after each object, written or found ``already`` (a rerun's compare
      reads the source and the copy whole), so the last renewal comes before the rows: a hold lost stops the page there
      (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep."""
@@ -55,13 +55,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:539: in test_a_rerun_renews_the_hold_after_each_object_it_finds_already
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:541: in test_a_rerun_renews_the_hold_after_each_object_it_finds_already
 E   AssertionError: assert ['migration-m2-obj123'] == ['migration-m...on-m2-obj123']
 E     
 E     Right contains 3 more items, first extra item: 'migration-m2-obj123'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_rerun_renews_the_hold_after_each_object_it_finds_already
-========================= 1 failed, 1 warning in 1.03s =========================
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.18s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

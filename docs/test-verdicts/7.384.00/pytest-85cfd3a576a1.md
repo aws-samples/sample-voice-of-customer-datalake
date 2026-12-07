@@ -1,12 +1,12 @@
 ---
 item: 7.384.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_checkouts_plugins_are_its_manifests_folders
-digest: 5e80f5d161883ce95954956043d1eadd81967c05b08983e67f02c5983e35037b
+digest: e5cd3e745dcaea659f37a1e7e94194cff27331b73cd99f618a2903782b4b1a07
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `scripts/workspaces/migration_people.py`, `return sorted(manifest for manifes
 diff --git a/voc-datalake/scripts/workspaces/migration_people.py b/voc-datalake/scripts/workspaces/migration_people.py
 --- a/voc-datalake/scripts/workspaces/migration_people.py
 +++ b/voc-datalake/scripts/workspaces/migration_people.py
-@@ -338,7 +338,7 @@
+@@ -369,7 +369,7 @@
  def _plugin_manifests(plugins: Path) -> list[Path]:
      """Each plugin's manifest in a checkout's plugins folder, sorted (lib/plugin-loader.ts: a folder with a
      ``manifest.json`` whose name does not start with ``_``)."""
@@ -57,7 +57,7 @@ E     At index 0 diff: '_template' != 'acme'
 E     Left contains one more item: 'acme_feed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py::test_the_checkouts_plugins_are_its_manifests_folders
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_people.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py .       [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py .       [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py .       [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugin_keys.py .       [100%]
 What it asserts: test the checkouts plugins are its manifests folders. Through the step's own code with its stores stubbed at their edge (an operator script), its expected reports and writes the test's own literals. Red on this break, at its own assertion: In `scripts/workspaces/migration_people.py`, `return sorted(manifest for manifest in plugins.glob('*/manifest.json') if not manifest.parent.name.startswith('_'))` made `return sorted(manifest for manifest in plugins.glob('*/manifest.json'))`. (Full evaluation, kind feature: each registered case red on a break of its own; voc-eval3's pre-judge in voc-lead.md, run again here.)
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.384.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.384.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

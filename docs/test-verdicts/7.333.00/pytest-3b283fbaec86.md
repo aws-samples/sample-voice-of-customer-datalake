@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-digest: 09814a6ef88f2233da05d18c8083f22cab73485698f137ddd415fab2fae6eb94
+digest: ed0ceb09e7beb07d182d897bdf0227149646089cf07da039420a219d48e60e5c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py:251: in test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-E   AssertionError: assert 'ws_01M98601W...7TG1B5ZAWPF9A' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
+E   AssertionError: assert 'ws_01M98601X...F64J9S30NEFYF' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
 E     
 E     - ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8
-E     + ws_01M98601WHG517TG1B5ZAWPF9A
+E     + ws_01M98601XTMHKF64J9S30NEFYF
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_create_default_writes_its_four_rows_migrating_backdated_and_no_member
-========================= 1 failed, 1 warning in 0.50s =========================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.333.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

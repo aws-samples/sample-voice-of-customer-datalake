@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten[True]
-digest: e517536b12a4127b08a427c8c26782f522c8f123ef6f34f12c95cb4f5461ba8f
+digest: bc30317e25ae8d4b8ff8388df8347c1d32dbf017ee918f5e437fff37b1b37ede
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E     Left contains 2 more items:
 E     {('PROJECT_ID#proj_1', 'CLAIM'): {'claimed_at': '2025-01-02T09:00:00+00:00',
 E                                       'pk': 'PROJECT_ID#proj_1',
 E                                       'sk': 'CLAIM',
-E                                       'workspace_id': 'ws_01M986024BZ0QJJV2SW8NDA2F6'},...
+E                                       'workspace_id': 'ws_01M98602A6H0BSJ83VQNPVAR16'},...
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_claim_naming_another_workspace_stops_the_step_and_is_never_overwritten[True]
 ```
 
@@ -69,13 +69,7 @@ After `migration_projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
@@ -84,9 +78,16 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 0.94s =========================
+```
+
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The page's claims are read before anything of it is written, in the dry run too: a page holding a project claimed elsewhere (proj_2, sorted after proj_1) leaves no project of it registered. This case: `True`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.408.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.408.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

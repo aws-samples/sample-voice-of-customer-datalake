@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
-digest: 10e0c34a25490840456196e370b0c169bcc2a8420499ee4179c22f1abb700659
+digest: 327f0773e9cbbcda7805776977da1d84d789464fec9bbbf2427503499cc08657
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 263, one condition changed: `return True` becomes `ret
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -507,7 +507,7 @@
+@@ -521,7 +521,7 @@
          print(f'the run could not be recorded in the deployment ({m1.s0.error_code(error)}): keep this report',
                file=sys.stderr)
          return False
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py:686: in test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
 E   AssertionError: assert False
-E    +  where False = <function store_for.<locals>.<lambda> at 0xfa3314238720>('migration-m2-abc123', {'step': 'members', 'status': 'ready'})
-E    +    where <function store_for.<locals>.<lambda> at 0xfa3314238720> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xfa33142380f0>, meta=<function store_for.<locals>.<lamb...n store_for.<locals>.<lambda> at 0xfa3314239c70>, bucket_copy=<function store_for.<locals>.<lambda> at 0xfa3314239d20>).record_run
+E    +  where False = <function store_for.<locals>.<lambda> at 0xead4ce966cf0>('migration-m2-abc123', {'step': 'members', 'status': 'ready'})
+E    +    where <function store_for.<locals>.<lambda> at 0xead4ce966cf0> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xead4ce9668d0>, meta=<function store_for.<locals>.<lamb...n store_for.<locals>.<lambda> at 0xead4ce970300>, bucket_copy=<function store_for.<locals>.<lambda> at 0xead4ce9703b0>).record_run
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_wires_the_release_the_names_the_lock_and_the_page_cap
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

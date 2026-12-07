@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows
-digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
+digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: b57e61415
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `_move_objects(store, ws, 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1943,9 +1943,7 @@
+@@ -1987,9 +1987,7 @@
      for name, rows in by_family.items():
          # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
          # registered item row too, names a copy that is there.
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
          listed_in = copier.listing_table(table, name)
          copier.list_page(rows, table, name, ws, at, families[name],
                           put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
-@@ -1953,6 +1951,7 @@
+@@ -1997,6 +1995,7 @@
                           put_new=lambda item: store.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
                           **({'transform': transforms[name]} if name in transforms else {}))
@@ -61,9 +61,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:517: in test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows
 E   assert not True
-E    +  where True = any(<generator object test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows.<locals>.<genexpr> at 0xebe8824fbb50>)
+E    +  where True = any(<generator object test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows.<locals>.<genexpr> at 0xe26d76585c60>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows
-========================= 1 failed, 1 warning in 0.93s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
@@ -73,19 +73,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 ========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 The hold is renewed before each object's write (the engine's ``renew``): a hold lost stops the page there, nothing more written, its rows unwritten (every copy so far under default's prefix, which the hard delete sweeps). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00, for its own evaluator (voc-eval3, the Mac's 16:36: landings first): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the file as it is now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

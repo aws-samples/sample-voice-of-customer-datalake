@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_under_defaults_prefix_as_it_was
-digest: 08d9a039536828fca958842e7532836ec804270031458f12df643b9dee9850a9
+digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: b57e61415f3ecd85122c5f2a5b1f8e1aa0a84400
-tree: d32dd7fca3a9db8628e3c4961efa4e7426de4996
+sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -57,12 +57,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:103: in tes
                               ^^^^^^^^^^^^^^^^^
 E   KeyError: 'outcome'
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,594+0000","service":"test-shared","workspace_id":"ws_01M986022FWD4F0D4ZR16WJG3H"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,635+0000","service":"test-shared","workspace_id":"ws_01M986023QPZ8CJ4YA8GN7G3JY"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_object_is_copied_under_defaults_prefix_as_it_was
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.91s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
@@ -113,3 +113,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 `test_each_object_is_copied_under_defaults_prefix_as_it_was`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (25 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 21's frozen sha (b57e61415): the entry moved with 7.422.00's edits to its test file; the verdict's own break replayed (default's prefix dropped from the copies' keys: the copy's own verify refuses, so the report holds no outcome and the test's own assert line raises KeyError on it, red at its assertion by the standard voc-eval and I agree) The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

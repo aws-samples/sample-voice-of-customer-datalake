@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_record_is_a_new_row_in_voc_aggregates_and_a_failed_put_returns_false
-digest: 10e0c34a25490840456196e370b0c169bcc2a8420499ee4179c22f1abb700659
+digest: 327f0773e9cbbcda7805776977da1d84d789464fec9bbbf2427503499cc08657
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_copy.py` line 262, one condition changed: `return False` becomes `re
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -506,7 +506,7 @@
+@@ -520,7 +520,7 @@
      except (ClientError, BotoCoreError) as error:
          print(f'the run could not be recorded in the deployment ({m1.s0.error_code(error)}): keep this report',
                file=sys.stderr)
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py:514: in test_the_record_is_a_new_row_in_voc_aggregates_and_a_failed_put_returns_false
 E   AssertionError: assert True is False
-E    +  where True = <function record_run at 0xf0e6238c03b0>(dynamodb.Table(name='voc-aggregates'), 'migration-m2-abc123', {'status': 'ready', 'step': 'create-default', 'outcome': 'created', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', ...}, '7.343.0', '2026-12-05T07:40:00+00:00')
-E    +    where <function record_run at 0xf0e6238c03b0> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.record_run
+E    +  where True = <function record_run at 0xe322d6149640>(dynamodb.Table(name='voc-aggregates'), 'migration-m2-abc123', {'status': 'ready', 'step': 'create-default', 'outcome': 'created', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', ...}, '7.343.0', '2026-12-05T07:40:00+00:00')
+E    +    where <function record_run at 0xe322d6149640> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.record_run
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_record_is_a_new_row_in_voc_aggregates_and_a_failed_put_returns_false
-========================= 1 failed, 1 warning in 0.65s =========================
+========================= 1 failed, 1 warning in 0.69s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

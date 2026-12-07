@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
-digest: 95bd5138a713f69518cd9b40466e94ba04e95e45e7d838c505e3fe4208d9e337
+digest: e1d1a1ed1c781c3e4da7f706bba11048296aa0f5646c37d3faaba3a97bd54b35
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ Every set key of the design secret is taken as a token.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -755,7 +755,7 @@
+@@ -769,7 +769,7 @@
  def design_tokens(secret: Mapping[str, Any]) -> dict[str, str]:
      """The design integrations secret's tokens that are set (a text that is not empty), by their key; every other
      key of the secret is left where it is."""
@@ -64,9 +64,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py:99: in test_a_key_that_is_no_design_tools_token_is_never_copied
 E   AssertionError: assert 'unrelated_key' not in (({'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'}))
-E    +  where {'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'} = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfab5001ac670>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xfab5009e5fd0>))
+E    +  where {'figma_token': 'example-figma-token-0123', 'github_token': 'example-github-token', 'unrelated_key': 'never-copied'} = _tokens(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe82d879d2e50>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xe82d88030ad0>))
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_a_key_that_is_no_design_tools_token_is_never_copied
-========================= 1 failed, 1 warning in 1.77s =========================
+========================= 1 failed, 1 warning in 5.95s =========================
 ```
 
 ## Green
@@ -76,19 +76,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.65s =========================
+========================= 1 passed, 1 warning in 2.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.89s =========================
+========================= 1 passed, 1 warning in 3.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.76s =========================
+========================= 1 passed, 1 warning in 3.39s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -103,3 +103,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.367.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-digest: f3e2dc53ab31dc6e73f8ca69150fe21d6d53dc0ad5d639512464ed982bbe2fd8
+digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:366: in test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
 E   assert 3 == 1
-E    +  where 3 = len({'ws/ws_01M986024QHWH22ZCTJV1YJQ53/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
-E    +    where {'ws/ws_01M986024QHWH22ZCTJV1YJQ53/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xfdddc7cf4440>, 'ws/ws_01M986024QHWH22ZCTJV1YJQ53/')
-E    +      where <botocore.client.S3 object at 0xfdddc7cf4440> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfdddc7ce9e80>, meta=<function store_fo...rding object at 0xfdddc7a1ea50>, kms_key='arn:aws:kms:us-east-1:123456789012:key/fc6db2d0-b875-494c-8c08-f7ce27e1078e').s3
+E    +  where 3 = len({'ws/ws_01M98602A1MPRPAE1DDQM31F2X/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M98602A1MPRPAE1DDQM31F2X/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]})
+E    +    where {'ws/ws_01M98602A1MPRPAE1DDQM31F2X/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...lass': 'STANDARD', 'Key': 'ws/ws_01M98602A1MPRPAE1DDQM31F2X/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json', ...}]} = _keys(<botocore.client.S3 object at 0xedd18cfa2e40>, 'ws/ws_01M98602A1MPRPAE1DDQM31F2X/')
+E    +      where <botocore.client.S3 object at 0xedd18cfa2e40> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xedd18cd207d0>, meta=<function store_fo...rding object at 0xedd18c965550>, kms_key='arn:aws:kms:us-east-1:123456789012:key/f7ea75bf-7b1f-490d-9e42-688e621b118c').s3
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_mid_page_stops_it_before_another_put_and_its_checkpoint
-========================= 1 failed, 1 warning in 0.94s =========================
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 1.20s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

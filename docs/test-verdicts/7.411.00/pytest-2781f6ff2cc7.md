@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_changed_during_the_run_has_its_new_text_copied
-digest: 4c6685635eb681d56e814420f61be3f421d1f92933280ddc53b36f87e81ca767
+digest: 740b6495b4b0aff6ee0c229f017e07d253fee7d58fb8063b4f88c851ac0aa4ce
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: a2c912d0554c7f5fe37f77345fa5c3a9979cb2fa
-tree: 80f07eda920e787a1b18f19533501e48bfb1c330
+sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -49,22 +49,26 @@ index a45b18194..e63c6fb47 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________ test_an_item_changed_during_the_run_has_its_new_text_copied __________
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py:372: in test_an_item_changed_during_the_run_has_its_new_text_copied
     assert _body(deployment, f'ws/{deployment.ws}/{EXTRACTED}') == OBJECTS[EXTRACTED][0]
 E   AssertionError: assert None == b'the text'
-E    +  where None = _body(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe1136b8112d0>, meta=<function store_fo...S3 object at 0xe1136d145160>, cmk='31161394-b3db-4767-81ad-df1e8caa7325', projects=dynamodb.Table(name='voc-projects')), 'ws/ws_01M9860EGXS5Y69H0SRBZY12TN/library/lib_20250102090000_0a1b2c3d/extracted')
-
+E    +  where None = _body(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfb61a946d430>, meta=<function store_fo...S3 object at 0xfb61a9a28440>, cmk='66905dcb-4e9f-4897-aa44-fb9f042f9921', projects=dynamodb.Table(name='voc-projects')), 'ws/ws_01M9860208PA2GBYC2FW8T5632/library/lib_20250102090000_0a1b2c3d/extracted')
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,524+0000","service":"test-shared","workspace_id":"ws_01M9860208PA2GBYC2FW8T5632"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_an_item_changed_during_the_run_has_its_new_text_copied
-======================== 8 failed, 49 passed in 13.98s =========================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.96s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
-
-============================== 1 passed in 1.56s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
@@ -102,9 +93,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 0.84s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
+
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
 
 The once-a-run set keys an item by its state (migration_library.py ``state_of``): an item failed on its first page and ready by a later one has its objects moved again, its text copied then, never skipped. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (8 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
+- **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

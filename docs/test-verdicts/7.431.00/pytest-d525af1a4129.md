@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-digest: fdbd39cbefad2c7080d53eb14f6717d73cdcacee77cc2f456805c4ec92b3b82f
+digest: 4b2c7fa337d0d5d128e07591edafd25b119d2fdc96f6c029c93c3e94d3920cd6
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 5a95690b7
-tree: a146758e98259fba4ca1c8521c569b725010e725
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -57,10 +57,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py:58: in test_main_refuses_freeze_apply_before_reading_the_stacks
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xfcf416d02560>(['freeze', '--apply', '--region', 'us-west-2', '--report', '<tmp_path>/report.json'])
-E    +    where <function main at 0xfcf416d02560> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+E    +  where 2 = <function main at 0xf729a4c692d0>(['freeze', '--apply', '--region', 'us-west-2', '--report', '<tmp_path>/report.json'])
+E    +    where <function main at 0xf729a4c692d0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py::test_main_refuses_freeze_apply_before_reading_the_stacks
-========================= 1 failed, 1 warning in 1.26s =========================
+========================= 1 failed, 1 warning in 0.53s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_cutover.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_hold.py .           [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

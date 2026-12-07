@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_pages_digest_records_are_written_before_its_checkpoint
-digest: 22a54df3b5df494331e98af7437fd3dfeb3dc02b127712e7bfcf445d9bb0edec
+digest: 8dddc1e142f5309ee9823cef7507bda3d67d1748d433218ba60e07d65ba8716c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The checkpoint is written before the page's digest records.
+The checkpoint is put before its page's digest records.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2691,9 +2691,9 @@
+@@ -2748,9 +2748,9 @@
  
  def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:
      """The page's digest records, then the checkpoint (the lock's holder is the one writer: plain puts)."""
@@ -46,7 +46,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 -    workspaces.put_item(Item=dict(row))
  
  
- def parse_args(argv: list[str] | None) -> argparse.Namespace:
+ #: The report's file name, before its step and time (M3's steps give their own: scripts/workspaces/migrate_cutover.py).
 ```
 
 ## Red
@@ -55,16 +55,22 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:244: in test_a_pages_digest_records_are_written_before_its_checkpoint
-E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M986021KJG1D91SP5K2455EQ', '2026-12-07T12:00:00.563696+00:00#0507b02ec2648752'): {'pk': 'AUDIT#WS#ws_...EQ', 'META'): {'pk': 'WS#ws_01M986021KJG1D91SP5K2455EQ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
-E    +  where {('AUDIT#WS#ws_01M986021KJG1D91SP5K2455EQ', '2026-12-07T12:00:00.563696+00:00#0507b02ec2648752'): {'pk': 'AUDIT#WS#ws_...EQ', 'META'): {'pk': 'WS#ws_01M986021KJG1D91SP5K2455EQ', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
-E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xeebc41b989e0>, meta=<function store_fo...2455EQ', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
+E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M986024TGEB2P7YN9QM417R4', '2026-12-07T12:00:00.666109+00:00#c7c90beb1e23bb3d'): {'pk': 'AUDIT#WS#ws_...R4', 'META'): {'pk': 'WS#ws_01M986024TGEB2P7YN9QM417R4', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
+E    +  where {('AUDIT#WS#ws_01M986024TGEB2P7YN9QM417R4', '2026-12-07T12:00:00.666109+00:00#c7c90beb1e23bb3d'): {'pk': 'AUDIT#WS#ws_...R4', 'META'): {'pk': 'WS#ws_01M986024TGEB2P7YN9QM417R4', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
+E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xec50cda03740>, meta=<function store_fo...M417R4', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_pages_digest_records_are_written_before_its_checkpoint
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
 
 After `migrate_copy.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
 
 ```
 collected 1 item
@@ -75,13 +81,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.77s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is refitted: put_checkpoint is followed by another function now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

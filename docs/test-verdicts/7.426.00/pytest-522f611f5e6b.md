@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_m1s_schedules_check_passes_them_and_says_why
-digest: 9559d96c97b7c5c1fc665b2f95af94ab14e2c43531a1046eb1804730ff92caaa
+digest: c6c48c29b9b64dcd010352d8d548c91919a557889dcd323dfc836ec184e9954d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k
-sha: 78db8383a
-tree: fec66c024745b916069af4747e3ebaeb56e71661
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: '3 schedules, each skipping the deployment or off (deferred by the migration lock: RetentionWorkerRetentionSchedule, TrialExpirySchedule; no deployment branch: TrialExpirySchedule)' != '3 schedules, each skipping the deployment or off (deferred by the migration lock: RetentionWorkerRetentionSchedule; no deployment branch: TrialExpirySchedule)'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_m1s_schedules_check_passes_them_and_says_why
-========================= 1 failed, 1 warning in 0.95s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_page_reads_the_meta_of_its_own_links_projects_only
-digest: 182afb1a2a0248ada061eb6361cea1b5062d3e3cf3ff6085f465e6bb7616271e
+digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 23b785e67
-tree: 233b7549ce130b65ed7dd0f9da60009b6e46abe7
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `named = link_rules.linked
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1391,7 +1391,7 @@
+@@ -1435,7 +1435,7 @@
                                                                                project_rules.PROJECT_REGISTRY_PK))
          links = link_rules.registry(store.query_partition(PROJECTS_TABLE, link_rules.LINK_REGISTRY_PK))
          # Only the projects this page's links name: a row is judged by its own link's project alone (check_row).
@@ -51,9 +51,9 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:276: in test_a_page_reads_the_meta_of_its_own_links_projects_only
-E   AssertionError: assert (['PROJECT#pr...roj_2'], True) == (['PROJECT#proj_1'], True)
+E   AssertionError: assert (['PROJECT#pr...roj_1'], True) == (['PROJECT#proj_1'], True)
 E     
-E     At index 0 diff: ['PROJECT#proj_1', 'PROJECT#proj_2'] != ['PROJECT#proj_1']
+E     At index 0 diff: ['PROJECT#proj_2', 'PROJECT#proj_1'] != ['PROJECT#proj_1']
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_page_reads_the_meta_of_its_own_links_projects_only
 ========================= 1 failed, 1 warning in 0.98s =========================
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -87,3 +87,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
 The guard reads a project's META only for the projects its page's links name (a row is judged by its own link's project alone): with the registry holding a link of a deleted project too, a page of proj_1's link reads proj_1's META only, and passes. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.410.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.410.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

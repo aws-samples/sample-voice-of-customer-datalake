@@ -1,12 +1,12 @@
 ---
 item: 7.426.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-digest: 9559d96c97b7c5c1fc665b2f95af94ab14e2c43531a1046eb1804730ff92caaa
+digest: c6c48c29b9b64dcd010352d8d548c91919a557889dcd323dfc836ec184e9954d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k
-sha: 78db8383a
-tree: fec66c024745b916069af4747e3ebaeb56e71661
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py F       [100%]
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py:128: in test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M98602064RB402EY2AS7BS73', 'workspace_id': 'ws_01M98602064RB402EY2AS7BS73', ...: 'Default', ...}, {'pk': 'WS#ws_01M98602064RB402EY2AS7BS73', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
+E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M98601YXXVWGTY0HK6J94WGC', 'workspace_id': 'ws_01M98601YXXVWGTY0HK6J94WGC', ...: 'Default', ...}, {'pk': 'WS#ws_01M98601YXXVWGTY0HK6J94WGC', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.426.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

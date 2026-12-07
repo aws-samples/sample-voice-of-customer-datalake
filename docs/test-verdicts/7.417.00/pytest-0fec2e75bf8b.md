@@ -1,12 +1,12 @@
 ---
 item: 7.417.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_a_dry_run_counts_the_rows_writes_nothing_and_a_redone_walk_writes_nothing_twice
-digest: 16f21955cd3b379fb86a810322953060b122b049a436564caf7badf1ef539f47
+digest: 366d2050a7bd544e6408fbcc63e71d49cb2ae71ea3f9c35308ae8dd9c07ac1fc
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A row already there, equal to its copy, is counted as copied.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -351,7 +351,7 @@
+@@ -380,7 +380,7 @@
          if there is None:
              raise FamilyDiffers(family)
          if canonical(there) == canonical(copied):
@@ -59,7 +59,7 @@ E     Differing items:
 E     {'engineering': {'read': 8, 'copied': 8, 'already': 0, 'changed': 0}} != {'engineering': {'read': 8, 'copied': 0, 'already': 8, 'changed': 0}}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_a_dry_run_counts_the_rows_writes_nothing_and_a_redone_walk_writes_nothing_twice
-========================= 1 failed, 1 warning in 0.84s =========================
+========================= 1 failed, 1 warning in 1.23s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 1.04s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.417.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.417.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

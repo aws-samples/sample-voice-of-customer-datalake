@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_the_listing_row_goes_in_before_the_rows_it_lists
-digest: d7ff9406c0203ee1de05f6335a48356066b5443f10e8787826e90586b48610c2
+digest: 51876f68f54a1e7d99476108f8fddeee9a06b6618f022a020ef46a1564cefc0d
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The listing rows are put after the rows they list: `list_page` moved below `copy
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1947,12 +1947,12 @@
+@@ -1991,12 +1991,12 @@
          _register_before(store, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
@@ -60,12 +60,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:118: in test_the_listing_row_goes_in_before_the_rows_it_lists
 E   AssertionError: assert 2 < 0
-E    +  where 2 = <built-in method index of list object at 0xeb5454b4d180>(('WS#ws_01M9860210SW5YBHNYTN23CSFM#CONVERSANTS', 'sub-ada'))
-E    +    where <built-in method index of list object at 0xeb5454b4d180> = [('WS#ws_01M9860210SW5YBHNYTN23CSFM#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9860210SW5YBHNYTN23CSFM#USER#sub-ed', 'CONV#...'WS#ws_01M9860210SW5YBHNYTN23CSFM#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9860210SW5YBHNYTN23CSFM#CONVERSANTS', 'sub-ed')].index
-E    +  and   0 = <built-in method index of list object at 0xeb5454b4d180>(('WS#ws_01M9860210SW5YBHNYTN23CSFM#USER#sub-ada', 'CONV#c1'))
-E    +    where <built-in method index of list object at 0xeb5454b4d180> = [('WS#ws_01M9860210SW5YBHNYTN23CSFM#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M9860210SW5YBHNYTN23CSFM#USER#sub-ed', 'CONV#...'WS#ws_01M9860210SW5YBHNYTN23CSFM#CONVERSANTS', 'sub-ada'), ('WS#ws_01M9860210SW5YBHNYTN23CSFM#CONVERSANTS', 'sub-ed')].index
+E    +  where 2 = <built-in method index of list object at 0xe70711f3be00>(('WS#ws_01M986024QJN7SQT6AK0642MMZ#CONVERSANTS', 'sub-ada'))
+E    +    where <built-in method index of list object at 0xe70711f3be00> = [('WS#ws_01M986024QJN7SQT6AK0642MMZ#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M986024QJN7SQT6AK0642MMZ#USER#sub-ed', 'CONV#...'WS#ws_01M986024QJN7SQT6AK0642MMZ#CONVERSANTS', 'sub-ada'), ('WS#ws_01M986024QJN7SQT6AK0642MMZ#CONVERSANTS', 'sub-ed')].index
+E    +  and   0 = <built-in method index of list object at 0xe70711f3be00>(('WS#ws_01M986024QJN7SQT6AK0642MMZ#USER#sub-ada', 'CONV#c1'))
+E    +    where <built-in method index of list object at 0xe70711f3be00> = [('WS#ws_01M986024QJN7SQT6AK0642MMZ#USER#sub-ada', 'CONV#c1'), ('WS#ws_01M986024QJN7SQT6AK0642MMZ#USER#sub-ed', 'CONV#...'WS#ws_01M986024QJN7SQT6AK0642MMZ#CONVERSANTS', 'sub-ada'), ('WS#ws_01M986024QJN7SQT6AK0642MMZ#CONVERSANTS', 'sub-ed')].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_the_listing_row_goes_in_before_the_rows_it_lists
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
@@ -75,19 +75,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -105,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.369.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

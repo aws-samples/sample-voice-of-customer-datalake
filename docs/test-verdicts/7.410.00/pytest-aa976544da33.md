@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-digest: 182afb1a2a0248ada061eb6361cea1b5062d3e3cf3ff6085f465e6bb7616271e
+digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 23b785e6769b320091ec979e1a95432daaa30db8
-tree: a3dcd59f8fc127c7b397bccfd5841dc86d4ffbf6
+sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -57,12 +57,12 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:286: in test_a
                               ^^^^^^^^^^^^^^^^
 E   KeyError: 'reason'
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,587+0000","service":"test-shared","workspace_id":"ws_01M9860227HAJMXG6AVE8KXFES"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,575+0000","service":"test-shared","workspace_id":"ws_01M986021T2B37XHKRY16W7NSR"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_deleted_projects_link_on_its_own_page_is_refused[True]
-============================== 1 failed in 1.03s ===============================
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -105,10 +105,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
 
 One row a page: the deleted project's link refuses when its own page is judged (its project's META read for that page), before anything of that page is written. This case: `True`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own break replayed (the step's report the opposite outcome, red on the test's own assert line) The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

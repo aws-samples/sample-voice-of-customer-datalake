@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
-digest: bcb6fe5ff15646a34097c37523db625631f3b50aabb0d4b6d9137f76d31fb691
+digest: ce9730650fff0fdea0b89ff295144b748cf1a5f87116ce1bd7cd3bddde7fb305
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A copied persona's `avatar_url` keeps naming the deployment's avatar.
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -248,7 +248,7 @@
+@@ -249,7 +249,7 @@
      avatar = item.get(AVATAR_ATTRIBUTE)
      if isinstance(avatar, str) and avatar.startswith(S3_URI_PREFIX):
          bucket, _, key = avatar[len(S3_URI_PREFIX):].partition('/')
@@ -55,10 +55,10 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py F  [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py:250: in test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
 E   AssertionError: assert 's3://voc-raw...ars/per_b.png' == 's3://voc-raw...r_b/per_b.png'
 E     
-E     - s3://voc-raw-data-test/ws/ws_01M986020WDF0NVRF82KWBHHJ5/avatars/per_b/per_b.png
+E     - s3://voc-raw-data-test/ws/ws_01M986034TF97M83XPHAED0QM0/avatars/per_b/per_b.png
 E     + s3://voc-raw-data-test/avatars/per_b.png
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_a_missing_avatar_is_counted_and_its_row_still_names_the_copys_key
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 2.56s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 2.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 3.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 1.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.418.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

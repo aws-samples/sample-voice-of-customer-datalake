@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves
-digest: a40bc6b12bd24b9dc58b578e62ba28c3f3eb15c7c3399ea73de28b18b97c581e
+digest: e9197b436312d0d066da9356ceacf31a7e1b0c5b3a7a45c239f57e912aa5283b
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 78db8383a
-tree: fec66c024745b916069af4747e3ebaeb56e71661
+sha: f260f3b6c
+tree: cca153431ac931ec58d47cdef2107e3df106acd8
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-M1 lists as stepped a family it does not place moves (the adoption rollup, rebuilt).
+M1 counts a family as stepped (`adoption_rollup`) that it does not place as moving.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -295,7 +295,7 @@
-     ('voc-projects', 'library'),
-     # the company persona library (its META, its personas and their avatars): a fixed container of every workspace's,
-     # which default's delete, export and retention walk by its id, so no registry row and no claim is put for it
--    ('voc-projects', 'company_personas')})
-+    ('voc-projects', 'company_personas'), ('voc-aggregates', 'adoption_rollup')})
+@@ -302,7 +302,7 @@
+     ('voc-radar', 'radar'),
+     # the agents and workflows (each partition registered in default's AGENT_REGISTRY before its rows, so default's
+     # hard delete and export reach them); their runs stay agent_runs', a blocker until 3g3-r
+-    ('voc-agents', 'agents')})
++    ('voc-agents', 'agents'), ('voc-aggregates', 'adoption_rollup')})
  #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
  #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
  MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:2216: in test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves
-E   AssertionError: assert {('voc-agents...rcuits'), ...} >= frozenset({('..._pins'), ...})
+E   AssertionError: assert {('voc-agents...rcuits'), ...} >= frozenset({('...forms'), ...})
 E     
 E     Extra items in the right set:
 E     ('voc-aggregates', 'adoption_rollup')
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is refitted: the stepped families gained the Radar and the agents, so the set ends elsewhere. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
