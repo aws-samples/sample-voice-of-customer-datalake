@@ -1,12 +1,12 @@
 ---
 item: 7.419.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_leftover_link_passes_and_a_reading_not_made_refuses
-digest: ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be
+digest: a40bc6b12bd24b9dc58b578e62ba28c3f3eb15c7c3399ea73de28b18b97c581e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: c9289346d
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 78db8383a
+tree: fec66c024745b916069af4747e3ebaeb56e71661
 checks:
   tests_item: true
   real_path: true
@@ -39,46 +39,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A reading not made (its cap reached) passes. In the scratch tree:
+A reading not made (its cap reached) passes.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -712,1 +712,1 @@
+@@ -706,7 +706,7 @@
+     try:
+         found = read(max_pages)
+     except (quiet.CapReached, people.NotRead) as bound:
 -        return Check(0, 'no_deleted_project_links', False, _not_read(bound))
 +        return Check(0, 'no_deleted_project_links', True, _not_read(bound))
+     if not found:
+         return Check(0, 'no_deleted_project_links', True, 'no review link of a deleted project')
+     first = ', '.join(list(found)[:FIRST_IDS])
 ```
 
 ## Red
 
 ```
-_________ test_no_leftover_link_passes_and_a_reading_not_made_refuses __________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:2287: in test_no_leftover_link_passes_and_a_reading_not_made_refuses
-    assert (refused['status'], check['passed']) == ('refused', False)
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:2306: in test_no_leftover_link_passes_and_a_reading_not_made_refuses
 E   AssertionError: assert ('refused', True) == ('refused', False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_leftover_link_passes_and_a_reading_not_made_refuses
-============================== 1 failed in 0.73s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_leftover_link_passes_and_a_reading_not_made_refuses
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_leftover_link_passes_and_a_reading_not_made_refuses
-============================== 1 passed in 0.64s ===============================
-```
-
-```
-============================== 1 passed in 0.63s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
-============================== 1 passed in 0.62s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **not_tautology**: the expected counts, projects, names, message and arguments are the test's literals or read from its mocks' calls, not values the code under test computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto and mocks, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.419.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

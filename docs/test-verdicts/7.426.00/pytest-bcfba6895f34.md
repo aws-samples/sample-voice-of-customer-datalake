@@ -1,0 +1,94 @@
+---
+item: 7.426.00
+test: voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
+digest: 9559d96c97b7c5c1fc665b2f95af94ab14e2c43531a1046eb1804730ff92caaa
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-k
+sha: 78db8383a
+tree: fec66c024745b916069af4747e3ebaeb56e71661
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+M3's schedule rule: M1's schedules check no longer refuses on the retention window and the trial expiry, the two schedules of the design's table that need no skip.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 24's frozen tip (the `tree` above), on Python 3.15.2. Recorded at 78db8383a, for voc-eval2, whose session was not running (voc-lead's ask).
+
+## Break
+
+Default is created with a trial that has already expired, so the trial expiry would pause it.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
+--- a/voc-datalake/lambda/shared/platform_workspaces.py
++++ b/voc-datalake/lambda/shared/platform_workspaces.py
+@@ -170,7 +170,8 @@
+     time, before ``at``, so an erasure's day walk of default (shared/reprocess_slices.py ``first_walk_day``) starts
+     before every copied item; the guard and the audit row keep ``at``, when default was made."""
+     base = {'name': DEFAULT_WORKSPACE_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
+-    made = {'created_at': created_at, 'secret_status': CREDENTIALS_READY}
++    made = {'created_at': created_at, 'secret_status': CREDENTIALS_READY,
++            'trial': {'expires_at': '2000-01-01T00:00:00+00:00'}}  # voc-eval break
+     return [_put(table_name, item) for item in (
+         {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META', 'workspace_id': ws, 'created_at': at},
+         {'pk': ws_key(ws), 'sk': 'META', **base, 'status': MIGRATING, 'created_by': MIGRATION_ACTOR, **made},
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_rules.py F       [100%]
+voc-datalake/lambda/shared/test/test_migration_schedule_rules.py:128: in test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
+E   AssertionError: assert not [{'pk': 'WORKSPACES', 'sk': 'default#ws_01M98602064RB402EY2AS7BS73', 'workspace_id': 'ws_01M98602064RB402EY2AS7BS73', ...: 'Default', ...}, {'pk': 'WS#ws_01M98602064RB402EY2AS7BS73', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}]
+FAILED voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause
+========================= 1 failed, 1 warning in 0.64s =========================
+```
+
+## Green
+
+After `platform_workspaces.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
+========================= 1 passed, 1 warning in 1.12s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
+========================= 1 passed, 1 warning in 0.59s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migration_schedule_rules.py .       [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The migrations default is no trial the trial expiry would pause.
+- **Real path.** The real M1 schedules check (migration_quiet.py), the retention window's real handler against moto with the migration lock taken, default as M2 creates it against moto, and the shipped stacks' and handlers' own lines; nothing of the rule under test mocked.
+- **Not a tautology.** The expected values, keys and outcomes are the test's literals, rows read back from moto or the shipped files' own lines, not values the code under test computed.
+- **Fails on the break.** With the break (default is created with a trial that has already expired, so the trial expiry would pause it), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 24 as 7.426.00 (at 78db8383a, tree fec66c02), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.

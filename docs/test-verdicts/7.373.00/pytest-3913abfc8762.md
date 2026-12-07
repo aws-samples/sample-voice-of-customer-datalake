@@ -1,12 +1,12 @@
 ---
 item: 7.373.00
 test: voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
-digest: 305e985d9fa925e5d943f0c7a142ce07f928e8e478ede158d56540813b472b31
+digest: 26b163095861702e5230640f9df373330b1e8b9e3d2e6cda0efd7758b1a96bf5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 78db8383a
+tree: fec66c024745b916069af4747e3ebaeb56e71661
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A caller's own skips are ignored for the defaults.
+The skips a caller gives are ignored: the schedules' verdict always reads the cleared schedules.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -391,7 +391,7 @@
-     """Each schedule that is on refuses while its target has no deployment skip (its exact name in *skips*, default
-     ``default_skips``); one not read refuses too; one that is off runs nothing and is named off."""
+@@ -427,7 +427,7 @@
+     ``cleared_schedules``: the skips, the deferred and those with no deployment branch, the last two named apart);
+     one not read refuses too; one that is off runs nothing and is named off."""
      listed = sorted(schedules, key=lambda schedule: schedule.name)
--    skips = default_skips() if skips is None else skips
-+    skips = default_skips()
+-    skips = cleared_schedules() if skips is None else skips
++    skips = cleared_schedules()
      unread = [s.name for s in listed if s.enabled is None]
      unskipped = [s.name for s in listed if s.enabled and s.name not in skips]
      off = [s.name for s in listed if s.enabled is False]
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:71: in test_given_skips_replace_the_defaults
+voc-datalake/lambda/shared/test/test_migration_schedule_skips.py:72: in test_given_skips_replace_the_defaults
 E   assert False is True
 FAILED voc-datalake/lambda/shared/test/test_migration_schedule_skips.py::test_given_skips_replace_the_defaults
-========================= 1 failed, 1 warning in 0.39s =========================
+========================= 1 failed, 1 warning in 0.42s =========================
 ```
 
 ## Green
@@ -65,13 +65,13 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migration_schedule_skips.py .       [100%]
 - **Re-recorded** by voc-eval/241 on voc-lead's train 12 (at c59e10e5c) as 7.373.00: M3s-4 to M3s-6 extended this file, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the files as they are now.
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.373.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.373.00: 7.426.00 rewrote the line the earlier verdict's break edited (`default_skips()` became `cleared_schedules()`), so the break is the same one refitted to the line as it is now: the given skips ignored. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

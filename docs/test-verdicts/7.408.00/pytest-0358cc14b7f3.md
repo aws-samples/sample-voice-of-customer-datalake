@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-digest: ef884608b330605e1bc7ea64f2337ab2d107ba0658df0d21a4aa0742c8f817be
+digest: a40bc6b12bd24b9dc58b578e62ba28c3f3eb15c7c3399ea73de28b18b97c581e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 78db8383a002868bf14f47bbdb4f896a5c12a699
+tree: fec66c024745b916069af4747e3ebaeb56e71661
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own] _
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1198: in test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1214: in test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims
     assert asked == [own]
 E   AssertionError: assert [None] == ['ws_01JC3Q8Z...X2Y4A5B6C7D8']
 E     
@@ -60,7 +60,7 @@ E     At index 0 diff: None != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims[the-migrations-own]
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ## Reasons
 
 `test_the_claims_check_leaves_out_only_the_migrations_own_defaults_claims`: as its name says. This case: `the-migrations-own`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 24's frozen sha (78db8383a): the entry moved with 7.425.00's or 7.426.00's edits to the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
