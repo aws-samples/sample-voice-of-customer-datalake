@@ -100,7 +100,6 @@ __all__ = [
     'hard_delete_enabled',
     'parse_delete_request',
     'record_progress',
-    'refuse_engineering_scope',
     'request_delete',
     'require_hard_delete',
     'resume_delete',

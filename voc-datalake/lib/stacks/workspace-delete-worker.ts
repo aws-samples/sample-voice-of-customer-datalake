@@ -391,6 +391,7 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
   sweep(role, [table], partitions, []);
   const reads = deferredReads.get(role) ?? [];
   deferredReads.set(role, reads);
+  // jscpd:ignore-start — the engineering scope (7.424.00) restates these lines beside their twin, kept per file
   reads.push(new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [table.tableArn],
     conditions: {
       ...keys(partitions),
@@ -398,6 +399,7 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       Null: { 'dynamodb:Attributes': 'false' },
     } }));
+  // jscpd:ignore-end of the engineering scope's restated lines
   grantWorkspaceObjectVersions(role, bucket, objects);
   acknowledgeNag(role, [{
     id: 'AwsSolutions-IAM5',

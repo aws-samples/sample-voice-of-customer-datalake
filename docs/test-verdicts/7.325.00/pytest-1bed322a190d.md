@@ -1,12 +1,12 @@
 ---
 item: 7.325.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes
-digest: ff8c9287692414a9c80a943c8efe78d45c94eadfc3c3dbda233df2af6a7bc1b1
+digest: 9f3e4e822692a3d507fe043cc1ffc6ac38e29c0b6fa5b4c3bb75980bb8bc2289
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 05fd5383d
+tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ The sweep no longer releases the session rows: the `_release_sessions(ctx, batch
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-index 9ea3e5a16..688c0db5c 100644
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1110,7 +1110,7 @@ def _delete_project_rows(ctx: Context, batch: Batch) -> int:
+@@ -1236,7 +1236,7 @@
      """A page's rows, each by its table's key, in the table its partition is in; first the voice session rows its
      pointers name (``_release_sessions``), so a delete stopped between the two finds the pointers again, and through
      them the rows still left."""
@@ -48,64 +47,43 @@ index 9ea3e5a16..688c0db5c 100644
 
 ## Red
 
-The test file run on this break (5 of 6 red); this test's section, red at its own assertion:
-
 ```
-_ test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes _
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py F  [100%]
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py:130: in test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes
-    assert [_row(world, key) for key in named] == [None, None]
 E   AssertionError: assert [{'pk': 'VOIC...j_c7d8', ...}] == [None, None]
 E     
 E     At index 0 diff: {'pk': 'VOICE#vs_proj_c7d8_ended', 'sk': 'SESSION', 'session_id': 'vs_proj_c7d8_ended', 'project_id': 'proj_c7d8', 'status': 'ended', 'kind': 'persona_interview', 'persona_id': 'persona_1', 'starter_sub': 'sub-ada', 'seconds': Decimal('42'), 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} != None
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes
-========================= 5 failed, 1 passed in 5.19s ==========================
+========================= 1 failed, 1 warning in 1.99s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `sweeps.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-
-============================== 1 passed in 2.36s ===============================
+========================= 1 passed, 1 warning in 2.98s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-
-============================== 1 passed in 2.34s ===============================
+========================= 1 passed, 1 warning in 2.65s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
-
-============================== 1 passed in 2.36s ===============================
+========================= 1 passed, 1 warning in 2.88s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A delete stopped after the rows and before their pointers resumes and finishes: the job is run with a time-out hand-over (the injected clock, the true edge) and run again; the rows end gone. Red with the release dropped.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.325.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

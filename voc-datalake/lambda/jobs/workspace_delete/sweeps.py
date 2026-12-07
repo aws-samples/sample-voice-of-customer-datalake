@@ -163,7 +163,6 @@ __all__ = [
     'OutOfTime',
     'OwnerList',
     'Sweep',
-    'delete_engineering',
     'engineering_key_page',
     'engineering_reachable',
     'listed_left',

@@ -35,7 +35,7 @@ from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_k
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.ws_repo import WorkspaceObjects, WorkspaceScope, WorkspaceTable, s3_prefix
 
-__all__ = ['ENTITIES', 'NOTE', 'NOT_DEPLOYED', 'NOT_THE_SCOPE', 'EngineeringSource', 'check_cursor']
+__all__ = ['ENTITIES', 'NOT_DEPLOYED', 'EngineeringSource', 'check_cursor']
 
 ENTITIES: Final = ('engineering', 'engineering_objects')
 #: The rows one Scan page evaluates at most (before the filter).

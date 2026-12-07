@@ -1,0 +1,89 @@
+---
+item: 7.424.00
+test: voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
+digest: 79053f7170e7da82c6e62473b167319b944bd21192de36f2363cf672da7473b6
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-l/author
+sha: 05fd5383d
+tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
+```
+
+## Break
+
+In `voc-datalake/lambda/shared/ws_repo.py`, `FilterExpression=scoped if caller_filter is None else scoped & caller_filter, **request); if any(not self.scope.owns(item.get(self.key_attribute)) for item in response.get('Items') or []):` became `**({} if caller_filter is None else {'FilterExpression': caller_filter}), **request)  # voc-eval3 break: the scope's filter off; if False:  # voc-eval3 break: the scan's row check off`. In my scratch tree at train 23's frozen sha (05fd5383d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/ws_repo.py
+--- a/voc-datalake/lambda/shared/ws_repo.py
++++ b/voc-datalake/lambda/shared/ws_repo.py
+@@ -1775,8 +1775,8 @@
+             raise OutOfScopeError('a scan cursor names the table key only')
+         scoped: ConditionBase = Attr(self.key_attribute).begins_with(self.scope.prefix)
+         response = self._unscoped_table.scan(
+-            FilterExpression=scoped if caller_filter is None else scoped & caller_filter, **request)
+-        if any(not self.scope.owns(item.get(self.key_attribute)) for item in response.get('Items') or []):
++            **({} if caller_filter is None else {'FilterExpression': caller_filter}), **request)  # voc-eval3 break: the scope's filter off
++        if False:  # voc-eval3 break: the scan's row check off
+             raise OutOfScopeError('a scanned row outside the workspace')
+         return response
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py F     [100%]
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:99: in test_carries_nothing_of_defaults_or_another_workspaces_rows
+E   assert False
+E    +  where False = all(<generator object TestTheEngineeringScopesExport.test_carries_nothing_of_defaults_or_another_workspaces_rows.<locals>.<genexpr> at 0xed7d584b75b0>)
+FAILED voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_nothing_of_defaults_or_another_workspaces_rows
+========================= 1 failed, 1 warning in 0.59s =========================
+```
+
+## Green
+
+After `ws_repo.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+The export carries nothing of `default`'s or another workspace's engineering rows (the layer's scope filter and its row check: red only with both off). Red on this break at its own assertion (1 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

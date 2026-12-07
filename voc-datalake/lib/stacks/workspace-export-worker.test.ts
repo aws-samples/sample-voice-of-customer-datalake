@@ -16,6 +16,9 @@ import {
 } from './workspace-export-worker';
 import { WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
 
+/** The engineering scope's workspace id `-c engineeringWorkspace` names in these tests (a valid ULID id). */
+const SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
+
 let template: Template;
 beforeAll(() => { template = synthProcessingTemplate({ withIndexes: true }); });
 
@@ -184,14 +187,12 @@ describe('the voc-workspace-export job', () => {
   });
 
   it('is told no engineering table or bucket without the engineering agents, and reaches neither', () => {
-    expect(worker().Environment.Variables).not.toHaveProperty('ENGINEERING_TABLE');
-    expect(worker().Environment.Variables).not.toHaveProperty('ENGINEERING_WORKSPACE_BUCKET');
+    for (const name of ['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']) {
+      expect(worker().Environment.Variables).not.toHaveProperty(name);
+    }
     expect(allowed().filter((s) => /Engineering/.test(s.resource))).toStrictEqual([]);
   });
 });
-
-/** The engineering scope's workspace id `-c engineeringWorkspace` names in these tests (a valid ULID id). */
-const SCOPE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
 
 // 3g3-c part 3: with the engineering agents alone (the scope `default`, no workspace's id) the export gets nothing
 // engineering: no Scan, no listing, no variable.

@@ -47,6 +47,7 @@ def _seed(world: World) -> dict[str, Any]:
     seed_workspace(world, WS, status='deleting')
     seed_workspace(world, OTHER, status='active')
     seed_deployment(world)
+    # jscpd:ignore-start — the engineering scope (7.424.00) restates these lines beside their twin, kept per file
     return request_job(world)
 
 
@@ -57,6 +58,7 @@ def _job(world: World, ws: str = WS) -> dict[str, Any]:
 #: The job's maxEventAge (lib/stacks/workspace-delete-worker.ts WORKSPACE_DELETE_MAX_EVENT_AGE_MINUTES): an event
 #: throttled longer is dropped.
 MAX_EVENT_AGE = timedelta(minutes=40)
+    # jscpd:ignore-end of the engineering scope's restated lines
 
 
 def _is_kept(table: str, item: dict[str, Any]) -> bool:

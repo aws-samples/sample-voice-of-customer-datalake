@@ -1,12 +1,12 @@
 ---
 item: 7.395.00
 test: voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_no_variable_an_agents_session_is_handed_no_scope
-digest: cf29d57e6f9a55c9f41c492d30acf6f6b9c4bae5a7b493c253dd99fa56875a92
+digest: 33ddb0b70ec6b876606eaf029c9a414d3ea7f8c7429e87563ce88e3a6fee499e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: c9289346d9d6e61e46ddd0580a557df6bbd5b94e
-tree: 167d148a743959e2ffe9a4daa35fe410c3005c12
+sha: 05fd5383dc2731e73d97153ea186ddf34350d0f6
+tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __________ test_with_no_variable_an_agents_session_is_handed_no_scope __________
-voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py:139: in test_with_no_variable_an_agents_session_is_handed_no_scope
+voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py:140: in test_with_no_variable_an_agents_session_is_handed_no_scope
     assert engineering_scope.ENGINEERING_WORKSPACE_ENV not in _session_env()
 E   AssertionError: assert 'ENGINEERING_WORKSPACE' not in {'VOC_RUN_ID': '01JD8X6V3KQ0Z5R7T9W2M4N6PB', 'VOC_AGENT_ID': 'fixer-1', 'VOC_TASK_ID': 't-1', 'VOC_ROLE': 'fixer', ...}
 E    +  where 'ENGINEERING_WORKSPACE' = engineering_scope.ENGINEERING_WORKSPACE_ENV
 E    +  and   {'VOC_RUN_ID': '01JD8X6V3KQ0Z5R7T9W2M4N6PB', 'VOC_AGENT_ID': 'fixer-1', 'VOC_TASK_ID': 't-1', 'VOC_ROLE': 'fixer', ...} = _session_env()
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py::test_with_no_variable_an_agents_session_is_handed_no_scope
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
@@ -102,10 +102,11 @@ collected 1 item
 
 voc-datalake/lambda/engineering/connectors/test/test_engineering_workspace_scope.py . [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
 Unset, the runtime hands an agent's session no `ENGINEERING_WORKSPACE`, as before: the harness keeps its `default` names. Red on this break at its own assertion. Real path: the modules as they import the one read (shared/engineering_scope.py), reloaded with the variable set or unset; nothing of the rule under test mocked. Not a tautology: the expected names are the test's literals (`default`'s, and a made-up workspace id's), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind a setting no deployment sets yet (`ENGINEERING_WORKSPACE`, `-c engineeringWorkspace`): pre-judged on c23d2ef3c with 12 breaks (voc-eval3's 16:35 line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 19's frozen sha (c9289346d): the entry moved with 7.418.01's or 7.419.00's edits to its test file; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 23's frozen sha (05fd5383d): the entry moved with 7.424.00's edits to the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

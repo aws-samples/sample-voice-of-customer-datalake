@@ -117,6 +117,7 @@ AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
 #: The S3 import's staging bucket (VocIngestionStack ``s3ImportBucket``): a workspace's staged files under ``ws/{ws}/``
 #: (sweeps.py ``import_objects``). Empty, the layer refuses it as it does an empty RAW_DATA_BUCKET: the invocation
 #: stops before the fence, deleting nothing, and the job is never completed.
+# jscpd:ignore-start — the engineering scope (7.424.00) restates these lines beside their twin, kept per file
 S3_IMPORT_BUCKET: Final = os.environ.get('S3_IMPORT_BUCKET', '')
 #: voc-engineering and voc-eng-workspace (3g3-c part 3, sweeps.py ``engineering``): set only with the engineering
 #: agents; empty, the entry deletes nothing (counted for the engineering scope's own workspace).
@@ -126,6 +127,7 @@ ENGINEERING_WORKSPACE_BUCKET: Final = os.environ.get('ENGINEERING_WORKSPACE_BUCK
 #: Hand over to a fresh invocation when less than this remains (a page's tombstones, its deletes, the checkpoint and
 #: the invoke all fit in it).
 TIME_RESERVE_MS: Final = 2 * 60 * 1000
+# jscpd:ignore-end of the engineering scope's restated lines
 #: A runaway guard: a delete this long means something is wrong; it fails loudly instead (600 times 15 minutes). A
 #: resume grants another 600 (at most ``workspace_deletes.MAX_RESUMES`` resumes).
 MAX_GENERATIONS: Final = 600

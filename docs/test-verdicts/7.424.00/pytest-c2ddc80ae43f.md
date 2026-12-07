@@ -1,0 +1,91 @@
+---
+item: 7.424.00
+test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace
+digest: ffc23e8f8c9817b373559d152de31bb9e512c96310db76b1f6488e4d730139a5
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-l/author
+sha: 05fd5383d
+tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace
+```
+
+## Break
+
+In `voc-datalake/lambda/jobs/workspace_delete/sweeps.py`, `deleted = _remove(_engineering_table(ctx), keys)` became `deleted = len(keys)  # voc-eval3 break`. In my scratch tree at train 23's frozen sha (05fd5383d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
+--- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
++++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
+@@ -1070,7 +1070,7 @@
+     stages = {row.get(_STAGE) for row in batch.rows}
+     if stages == {_ROWS}:
+         keys = [_own_engineering_key(ctx, row) for row in batch.rows]
+-        deleted = _remove(_engineering_table(ctx), keys)
++        deleted = len(keys)  # voc-eval3 break
+         ctx.count(ENGINEERING_ROWS, deleted)
+         return deleted
+     if stages != {_OBJECTS}:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py F [100%]
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py:130: in test_takes_every_engineering_row_of_the_workspace
+E   AssertionError: assert {'status': 'f...X2Y4A5B6C7D8'} == {'status': 'c...X2Y4A5B6C7D8'}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Differing items:
+E     {'status': 'failed'} != {'status': 'completed'}
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_takes_every_engineering_row_of_the_workspace
+========================= 1 failed, 1 warning in 4.14s =========================
+```
+
+## Green
+
+After `sweeps.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
+========================= 1 passed, 1 warning in 2.70s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
+========================= 1 passed, 1 warning in 2.66s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
+========================= 1 passed, 1 warning in 2.60s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+With the scope set, the workspace's hard delete takes every engineering row of the scope's id (`WS#{id}#…`) and its objects under `ws/{id}/`. Red on this break at its own assertion (5 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

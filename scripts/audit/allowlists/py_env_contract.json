@@ -235,6 +235,41 @@
       "key": "VocProcessingStack/RetentionWorkerRetention*::ENGINEERING_WORKSPACE",
       "kind": "read-never-set",
       "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts)."
+    },
+    {
+      "key": "VocApiStack/WorkspacesApi*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 7.424.00's workspace delete, export and the workspaces API read it to find the engineering scope's own workspace."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 7.424.00's workspace delete, export and the workspaces API read it to find the engineering scope's own workspace."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_WORKSPACE",
+      "kind": "read-never-set",
+      "reason": "shared/engineering_scope.py reads ENGINEERING_WORKSPACE with the scope `default` when it is unset or empty, by design (the engineering module's scope before the cut-over); the scope switch's aspect sets it on every Lambda only with -c engineeringWorkspace (7.395.00, lib/utils/engineering-workspace.ts). 7.424.00's workspace delete, export and the workspaces API read it to find the engineering scope's own workspace."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_TABLE",
+      "kind": "read-never-set",
+      "reason": "ENGINEERING_TABLE is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the delete sweep reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceDeleteWorkerDelete*::ENGINEERING_WORKSPACE_BUCKET",
+      "kind": "read-never-set",
+      "reason": "ENGINEERING_WORKSPACE_BUCKET is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the delete sweep reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_TABLE",
+      "kind": "read-never-set",
+      "reason": "ENGINEERING_TABLE is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the export reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
+    },
+    {
+      "key": "VocProcessingStack/WorkspaceExportWorkerExport*::ENGINEERING_WORKSPACE_BUCKET",
+      "kind": "read-never-set",
+      "reason": "ENGINEERING_WORKSPACE_BUCKET is read with os.environ.get(..., '') (7.424.00, 3g3-c part 3): set only with the engineering agents (-c engineeringWorkspace); empty, the export reaches nothing in voc-engineering or voc-eng-workspace, by design, as no deployment holds the engineering scope's workspace before the cut-over."
     }
   ]
 }

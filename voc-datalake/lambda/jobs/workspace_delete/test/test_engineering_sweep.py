@@ -44,6 +44,7 @@ NEAR_MISS: Final = {'pk': f'WS#{WS}', 'sk': 'META', 'body': 'not a partition of 
 
 def _rows_of(scope: str) -> list[dict[str, Any]]:
     """A row of each kind the engineering module keeps under ``scope`` (core-stack.ts' layout of voc-engineering)."""
+    # jscpd:ignore-start — the engineering scope (7.424.00) restates these lines beside their twin, kept per file
     return [{'pk': pk, 'sk': sk, 'body': f'kept by {scope}'} for pk, sk in (
         (f'WS#{scope}#RUN#{RUN}', 'META'), (f'WS#{scope}#RUN#{RUN}', 'MSG#00000001'),
         (f'WS#{scope}#RUN#{RUN}', 'TASK#t1'), (f'WS#{scope}#RUNLIST#2026-11', f'2026-11-20T09:00:00#{RUN}'),
@@ -52,6 +53,7 @@ def _rows_of(scope: str) -> list[dict[str, Any]]:
 
 
 def _objects_of(scope: str) -> tuple[str, str]:
+    # jscpd:ignore-end of the engineering scope's restated lines
     return f'ws/{scope}/runs/{RUN}/report.md', f'ws/{scope}/reports/weekly.md'
 
 

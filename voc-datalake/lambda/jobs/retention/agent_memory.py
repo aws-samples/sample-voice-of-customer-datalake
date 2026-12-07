@@ -69,7 +69,7 @@ from shared.retention import AGENT_MEMORY_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNT
 
 # The user directory's lookup and the saved row are directory.py's (7.170.00: shared with board_ballots.py); this
 # module exports only its phase.
-__all__ = ['AgentMemoryEraser', 'applies', 'erasure_scopes']
+__all__ = ['AgentMemoryEraser', 'applies']
 
 #: The saved row's sort key in the deployment's job partition (its string set is ``SAVED_PEOPLE``, as the
 #: participants' row's).

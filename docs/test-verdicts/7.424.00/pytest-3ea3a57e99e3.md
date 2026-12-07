@@ -1,0 +1,90 @@
+---
+item: 7.424.00
+test: voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_every_engineering_row_of_the_workspace_once
+digest: 79053f7170e7da82c6e62473b167319b944bd21192de36f2363cf672da7473b6
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-l/author
+sha: 05fd5383d
+tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_every_engineering_row_of_the_workspace_once
+```
+
+## Break
+
+In `voc-datalake/lambda/jobs/workspace_export/engineering.py`, `rows = [Row(_shown(item), {'start': key(item, TABLE_KEY)}) for item in items(page)]` became `rows = [Row(_shown(item), {'start': key(item, TABLE_KEY)}) for item in items(page)] * 2  # voc-eval3 break`. In my scratch tree at train 23's frozen sha (05fd5383d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/workspace_export/engineering.py b/voc-datalake/lambda/jobs/workspace_export/engineering.py
+--- a/voc-datalake/lambda/jobs/workspace_export/engineering.py
++++ b/voc-datalake/lambda/jobs/workspace_export/engineering.py
+@@ -103,7 +103,7 @@
+ def _rows_page(table: WorkspaceTable, cursor: Mapping[str, Any]) -> Page:
+     """One Scan page of the workspace's rows (the layer's filter and row check keep them its own)."""
+     page = table.scan(Limit=PAGE_LIMIT, ConsistentRead=True, **start(cursor.get('start')))
+-    rows = [Row(_shown(item), {'start': key(item, TABLE_KEY)}) for item in items(page)]
++    rows = [Row(_shown(item), {'start': key(item, TABLE_KEY)}) for item in items(page)] * 2  # voc-eval3 break
+     following = last_key(page)
+     return Page(rows, {'start': following} if following else None)
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py F     [100%]
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py:92: in test_carries_every_engineering_row_of_the_workspace_once
+E   AssertionError: assert [('WS#ws_01JC... 'META'), ...] == [('WS#ws_01JC...000001'), ...]
+E     
+E     At index 1 diff: ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AMEM#PERSON#sub-ada', 'MEM#m1') != ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#REPO#conn-1', 'KPACK#style')
+E     Left contains 7 more items, first extra item: ('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#01JD0000000000000000000001', 'MSG#00000001')
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py::TestTheEngineeringScopesExport::test_carries_every_engineering_row_of_the_workspace_once
+========================= 1 failed, 1 warning in 0.60s =========================
+```
+
+## Green
+
+After `engineering.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.53s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/workspace_export/test/test_engineering.py .     [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+The scope's workspace export carries each of its engineering rows exactly once. Red on this break at its own assertion (3 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
