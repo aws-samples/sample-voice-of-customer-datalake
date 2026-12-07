@@ -30169,7 +30169,37 @@
         }
       ],
       "e2e": [],
-      "exemption": null
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Both changes are scheduled workers (the retention window and the Radar scan record their deployment runs); there is no route, page or user flow to drive. Its unit tests (8, voc-eval2 GO) cover the rules.",
+        "proposed_by": "voc-lead/t18",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.413.01",
+      "aliases": [
+        "7.413.1"
+      ],
+      "title": "7.373.00's plugin list test pins M1's reader (tests only, no behaviour change).",
+      "source": {
+        "changelog": "7.413.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: one test's comparison moves from a literal list to M1's own ingest_schedule_names(); no product file changes. Its test is 7.373.00's entry, re-recorded there.",
+        "proposed_by": "voc-lead/t18",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

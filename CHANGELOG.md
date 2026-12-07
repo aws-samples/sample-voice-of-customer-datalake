@@ -18,6 +18,21 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.413.01] - 2026-12-07
+
+7.373.00's plugin list test pins M1's reader (tests only, no behaviour change).
+
+### Tests
+
+- `plugins/_shared/test/test_base_ingestor_freeze.py` `test_the_plugins_are_the_ones_m1_counts` compared the plugin
+  folders with a literal list, so no product break could turn it red. It now compares them with M1's own
+  `scripts/workspaces/migration_quiet.py` `ingest_schedule_names()`: M1 leaving a plugin's tick out, or counting one
+  that is not a plugin here, fails it by the rule's name (`ScheduleWebscraper` when M1 drops the webscraper's).
+
+### Upgrade notes
+
+- None: tests only.
+
 ## [7.413.00] - 2026-12-07
 
 3h-M1 item 6 (`scheduled_job_runs`), the retention window and the Radar scan, on 7.405.00's run rows

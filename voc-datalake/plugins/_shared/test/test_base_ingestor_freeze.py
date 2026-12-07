@@ -118,8 +118,14 @@ class _Context:
 
 
 def test_the_plugins_are_the_ones_m1_counts():
-    assert PLUGINS == ['app_reviews_android', 'app_reviews_ios', 'github_issues', 's3_import', 'synthetic_reviews',
-                       'web_reviews', 'webscraper']
+    """M1's schedules check (scripts/workspaces/migration_quiet.py ``ingest_schedule_names``) counts exactly these
+    plugins' tick rules as skipping, the ones each tested below to skip: red if M1 left one out (its tick read as a
+    schedule that does not skip) or counted one that is not a plugin here (a tick taken as skipping untested)."""
+    from shared.test.repo_paths import load_module_from_path, repo_root
+
+    quiet = load_module_from_path('migration_quiet', repo_root() / 'scripts' / 'workspaces' / 'migration_quiet.py')
+    assert PLUGINS
+    assert quiet.ingest_schedule_names() == frozenset(quiet.ingest_schedule_name(plugin) for plugin in PLUGINS)
 
 
 @pytest.mark.parametrize('plugin', PLUGINS)
