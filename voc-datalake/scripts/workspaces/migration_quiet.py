@@ -385,6 +385,29 @@ def default_skips() -> frozenset[str]:
     return SCHEDULE_SKIPS | ingest_schedule_names()
 
 
+#: M3's schedule rule for the two schedules of docs/multi-workspace.md's table that need no skip (LOCKSTEP with the
+#: stacks' construct ids and the code that makes each safe, test_migration_schedule_rules.py). Neither reads the freeze
+#: row. The schedules deferred, not skipped, while M3 holds the migration lock (from before its freeze to its last
+#: step before writes open, renewed within shared/migration_lock.py's ``STALE_AFTER``, never yielded to a ``wanted``
+#: mark: a stale or yielded lock can be taken):
+#: - the retention window's (lambda/jobs/retention/handler.py ``_invocation``: it takes the lock before it runs; a
+#:   daily window that cannot take it at its start runs nothing, ``skipped: migration_lock``, and a later invocation
+#:   waits): lib/stacks/retention-worker.ts's `RetentionSchedule` inside processing-stack-consolidated.ts's
+#:   `RetentionWorker`. The next day's window covers the windows a skipped one would have (TENETS.md D5 names the delay).
+SCHEDULE_DEFERS: Final[frozenset[str]] = frozenset({'RetentionWorkerRetentionSchedule'})
+#: The schedules whose target has no deployment branch at all, so nothing to skip:
+#: - the trial expiry's (lambda/jobs/trial_expiry/handler.py: each tick pauses the platform listing's due trials, each
+#:   a workspace, its forms through the workspace layer; its role reaches the listing and workspaces' own partitions
+#:   only): lib/stacks/trial-expiry.ts's `Schedule` inside its `TrialExpiry`. The migration's default is no trial.
+SCHEDULE_NO_DEPLOYMENT_BRANCH: Final[frozenset[str]] = frozenset({'TrialExpirySchedule'})
+
+
+def cleared_schedules() -> frozenset[str]:
+    """Every schedule M1 lets stay on: the skips (``default_skips``), the deferred and those with no deployment
+    branch."""
+    return default_skips() | SCHEDULE_DEFERS | SCHEDULE_NO_DEPLOYMENT_BRANCH
+
+
 @dataclass(frozen=True)
 class Schedule:
     """A schedule of the stacks: its logical id (without CloudFormation's suffix) and whether it is on (None: its
@@ -401,15 +424,21 @@ def shown_logical(logical: str) -> str:
 
 def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] | None = None) -> tuple[bool, str]:
     """Each schedule that is on refuses while its target has no deployment skip (its exact name in *skips*, default
-    ``default_skips``); one not read refuses too; one that is off runs nothing and is named off."""
+    ``cleared_schedules``: the skips, the deferred and those with no deployment branch, the last two named apart);
+    one not read refuses too; one that is off runs nothing and is named off."""
     listed = sorted(schedules, key=lambda schedule: schedule.name)
-    skips = default_skips() if skips is None else skips
+    skips = cleared_schedules() if skips is None else skips
     unread = [s.name for s in listed if s.enabled is None]
     unskipped = [s.name for s in listed if s.enabled and s.name not in skips]
     off = [s.name for s in listed if s.enabled is False]
     if not unread and not unskipped:
-        return True, f'{len(listed)} schedules, each skipping the deployment or off' + (f' (off: {", ".join(off)})'
-                                                                                        if off else '')
+        on = {s.name for s in listed if s.enabled}
+        notes = [f'{why}: {", ".join(sorted(on & names))}' for why, names in (
+            ('deferred by the migration lock', SCHEDULE_DEFERS & skips),
+            ('no deployment branch', SCHEDULE_NO_DEPLOYMENT_BRANCH & skips)) if on & names]
+        notes += [f'off: {", ".join(off)}'] if off else []
+        return True, f'{len(listed)} schedules, each skipping the deployment or off' + (f' ({"; ".join(notes)})'
+                                                                                        if notes else '')
     parts = ([f'on with no deployment skip (M3 builds each): {", ".join(unskipped)}'] if unskipped else [])
     parts += [f'state not read: {", ".join(unread)}'] if unread else []
     return False, '; '.join(parts) + (f'; off: {", ".join(off)}' if off else '')

@@ -34562,6 +34562,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.426.00",
+      "aliases": [
+        "7.426.0"
+      ],
+      "title": "M3's schedule rule: M1's schedules check no longer refuses on the retention window and the trial expiry, the two schedules of the design's table that need no skip.",
+      "source": {
+        "changelog": "7.426.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_two_rules_are_named_apart_from_the_skips",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15e6c0e1981c6ad912b71f46c34a1b5eb8773cccaf3458b18e8d2f66e5219cd2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_m1s_schedules_check_passes_them_and_says_why",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15e6c0e1981c6ad912b71f46c34a1b5eb8773cccaf3458b18e8d2f66e5219cd2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_each_name_is_its_rules_logical_id_in_the_stacks",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15e6c0e1981c6ad912b71f46c34a1b5eb8773cccaf3458b18e8d2f66e5219cd2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_retention_window_takes_the_migration_lock_before_it_runs_and_a_daily_one_held_out_runs_nothing",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15e6c0e1981c6ad912b71f46c34a1b5eb8773cccaf3458b18e8d2f66e5219cd2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_trial_expiry_reaches_only_the_trial_workspaces_it_pauses",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15e6c0e1981c6ad912b71f46c34a1b5eb8773cccaf3458b18e8d2f66e5219cd2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_daily_window_under_the_migrations_lock_deletes_nothing_and_says_why",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7550e289cfaa4818474e522f1cbcbdc1d776e35974dcf56e030bb3502d6284ea",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_deferred_by_migration.py::test_a_later_invocation_under_the_migrations_lock_waits_and_deletes_nothing",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7550e289cfaa4818474e522f1cbcbdc1d776e35974dcf56e030bb3502d6284ea",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_schedule_rules.py::test_the_migrations_default_is_no_trial_the_trial_expiry_would_pause",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75ecaa513f66a8b5d944faf791805d38fcc73c40f33259c1a04467ba77641d7a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M1's dry run is an operator's script run by hand from a checkout: no page, route or user flow reads its schedules check; its unit tests drive the check and pin the stacks' construct ids and the two jobs' code.",
+        "proposed_by": "voc-mp-k",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

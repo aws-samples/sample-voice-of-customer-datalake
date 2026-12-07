@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.426.00] - 2026-12-07
+
+M3's schedule rule: M1's schedules check no longer refuses on the retention window and the trial expiry, the two
+schedules of the design's table that need no skip.
+
+### Changed
+
+- **M1 clears two more schedules, each named apart from the skips** (`scripts/workspaces/migration_quiet.py`
+  `schedules_verdict`, its default now `cleared_schedules`). Before, M1 refused whenever either was on ("on with no
+  deployment skip").
+  - **The retention window (`RetentionWorkerRetentionSchedule`, `SCHEDULE_DEFERS`) is deferred, not skipped.**
+    - The window takes the migration lock before it runs (`lambda/jobs/retention/handler.py` `_invocation`, since
+      7.316.00), and M3 holds that lock from its freeze to its last step before writes open.
+    - So a daily window that cannot take it at its start runs nothing (`skipped: migration_lock`), and a later
+      invocation of a window already under way waits. The next day's window covers what a skipped one would have
+      (TENETS.md D5 names this delay).
+    - A window still running when the freeze lands is seen by its run row (7.413.00), and M3 cannot take the lock
+      until that window ends.
+  - **The trial expiry (`TrialExpirySchedule`, `SCHEDULE_NO_DEPLOYMENT_BRANCH`) has no deployment branch.**
+    - Each tick pauses the platform listing's due trials, each a workspace, its forms through the workspace layer.
+    - Its role reaches only the listing and the workspaces' own partitions. The migration's default is no trial.
+- Neither job changes, and neither reads the freeze row. A passing check names both: `… (deferred by the migration
+  lock: RetentionWorkerRetentionSchedule; no deployment branch: TrialExpirySchedule)`.
+- **For M3's runner (not built yet):** take the migration lock before writing the freeze row, and hold it until writes
+  open:
+  - renew it (`shared/migration_lock.py` `renew`) more often than its stale window (`STALE_AFTER`, an hour): a lock
+    left unrenewed goes stale and can be taken;
+  - never yield it to a waiter's `wanted` mark, as M2's copy steps do between pages: a retention window waiting past
+    its first invocation marks the lock wanted, and would take it.
+
+  Either way a retention window could run under the freeze, as it could if the runner freed the lock while frozen
+  (docs/multi-workspace.md, "M3's schedule rule").
+- **No other scheduled-job reader is missing:** the trial expiry has no deployment branch. Every other job records its
+  runs (7.405.00, 7.413.00), and M1's reader of those rows is item 6's last slice, 7.425.00.
+
+### Tests
+
+- New `lambda/shared/test/test_migration_schedule_rules.py`:
+  - the two rules are their own sets, apart from the skips, and `cleared_schedules` is the three together (red
+    before);
+  - M1's check passes them and names why; off, each is named off; given skips still replace them (red before);
+  - only their exact names clear;
+  - each name is its rule's logical id (the construct ids in `lib/stacks/retention-worker.ts`,
+    `processing-stack-consolidated.ts` and `trial-expiry.ts`);
+  - the window takes the lock before it runs, and a daily window held out runs nothing (its behaviour tests in
+    `test_migration_hold.py` named);
+  - the trial expiry acts only on due trials, its forms through the workspace layer, and its grants reach the listing
+    or a workspace's own partitions (statement by statement: `lib/stacks/trial-expiry.test.ts`);
+  - default made as M2 makes it (`create_default`) carries no trial, and the trial expiry's own `due_trials` never
+    names it, even a century on (against moto).
+- New `lambda/jobs/retention/test/test_retention_deferred_by_migration.py`, through the real handler (its setup and
+  walk unpatched), against moto:
+  - with the lock free, the window deletes a review past its platform window (the control);
+  - with the migration holding the lock, a daily window keeps it, ends `skipped: migration_lock` and queues nothing;
+  - a later invocation keeps it too, hands over waiting, and the migration keeps the lock.
+
+  With the window's lock check removed from the handler, both lock cases fail (checked, then restored).
+- `test_migration_schedule_skips.py`: `TrialExpirySchedule` leaves the list of names M1 refuses on. Its "not a tick's
+  skip" stays held by the new file.
+
+### Upgrade notes
+
+- None: M1 is run by hand from a checkout; nothing is deployed.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** no retention window deletes under M3's freeze. One due during it runs a day late,
+  the delay D5 names.
+- **Build it as if it is already a service (tenet 6):** each schedule M1 clears is held to its stack's construct ids
+  and to the code that makes it safe, so a change to either fails a test.
+- **D8:** the trial expiry reaches only the trial workspaces it pauses, never the deployment's rows.
+- **What it is not:** no change to any job, stack, grant or route; M3's runner is a separate slice.
+
 ## [7.425.00] - 2026-12-07
 
 3h-M1 item 6's last slice: M1 reads the scheduled jobs' run rows, so `scheduled_job_runs` is no longer one of its

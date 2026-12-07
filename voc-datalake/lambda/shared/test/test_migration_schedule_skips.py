@@ -56,8 +56,9 @@ def test_each_plugins_tick_skips_the_deployment(quiet, name):
         True, '1 schedules, each skipping the deployment or off')
 
 
+# (TrialExpirySchedule is no tick's skip either, but M3's rule clears it: test_migration_schedule_rules.py.)
 @pytest.mark.parametrize('name', ['Schedule', 'ScheduleRule', 'Schedulewebscraper', 'RetentionSchedule',
-                                  'TrialExpirySchedule', 'ScheduleWebscraper (2 made at run time)',
+                                  'ScheduleWebscraper (2 made at run time)',
                                   'XScheduleWebscraper', 'ScheduleWebscraperX', 'RadarScanSchedule',
                                   'AgentHeartbeatSchedule', 'SupervisorRule'])
 def test_no_other_schedule_is_taken_for_a_ticks_skip(quiet, name):
