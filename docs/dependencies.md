@@ -189,8 +189,8 @@ runtime does not mean Lambda supports it yet: the `Lambda runtime` line is the o
 A Lambda runtime and CI's move together, in the same change. Every workflow's `setup-python` reads
 `.python-version`, which `voc-datalake/lambda/shared/test/test_python_runtime_lockstep.py` holds equal to the stacks'
 `Runtime.PYTHON_3_x` (3.15). Node is pinned (7.291.00): every workflow's `setup-node` names `.nvmrc`'s exact version
-(24.22.3), whose major the stacks' `Runtime.NODEJS_x_X` run, the agent images install it, and every package's
-`engines.node` is `>=24.15.0 <25`, the pin's major (`test_node_runtime_lockstep.py` holds them all equal). The one
+(26.13.1), whose major the stacks' `Runtime.NODEJS_x_X` run, the agent images install it, and every package's
+`engines.node` is `>=26.13.0 <27`, the pin's major (`test_node_runtime_lockstep.py` holds them all equal). The one
 exception is the voice relay (`lib/stacks/voice-relay.ts`): it is not a Lambda but an AgentCore Runtime on `NODE_22`,
 the newest Node AgentCore's direct code deployment takes, and the test holds it there so the exclusion is looked at
 again when AgentCore takes a newer one. While the pin is behind the newest Node LTS line or Lambda's newest Node

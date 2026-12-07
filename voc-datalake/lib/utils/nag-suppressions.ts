@@ -21,16 +21,6 @@ export const cdkCustomResourceSuppressions: NagAck[] = [
   },
 ];
 
-// The Node Lambdas (the chat stream, the plan step, the CDN signing keys) run the pinned Node major, not the newest
-// one Lambda offers (the owner, 2026-12-04: "move all to 24 and pin it"; lambda/shared/test/test_node_runtime_lockstep.py
-// holds the pin, CI, the images and engines equal). Acknowledged on each of the three functions, never on a stack.
-export const nodeRuntimePinSuppressions: NagAck[] = [
-  {
-    id: 'AwsSolutions-L1',
-    reason: 'Pinned to Node.js 24 (nodejs24.x), the version main, CI and the agent images run, by the owner\'s decision: one Node everywhere, held equal by lambda/shared/test/test_node_runtime_lockstep.py; it moves with that pin, not with the newest runtime',
-  },
-];
-
 // CloudFront distributions using default certificate
 export const cloudfrontDefaultCertSuppressions: NagAck[] = [
   {

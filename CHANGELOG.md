@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.407.00] - 2026-12-07
+
+Node.js 26 everywhere on this branch, pinned to one version, 26.13.1 (the owner, 2026-12-06: "move voc-multiplayer
+to Python 3.15 and Node 26", after main's 7.07.00 moved main to Node 26). 7.291.00's exact-pin rule is kept: one
+Node, named the same everywhere.
+
+### Changed
+
+- **One exact Node, now 26.13.1:** `.nvmrc` and `.node-version` 26.13.1; every workflow sets up exactly
+  `'26.13.1'`; the Node Lambdas (the chat stream, the plan step, the CDN signing keys) run `nodejs26.x`
+  (`Runtime.NODEJS_26_X`); every package's `engines` is `>=26.13.0 <27` and `@types/node` 26.6 (the lockfiles
+  regenerated with Node 26.13.1's npm, nothing else moved); the agent images install 26.13.1 (the node image on
+  `node:26.13.1-bookworm-slim`, the python and rust images by `install-node.sh` with the arm64 `.tar.gz`'s
+  sha256) and the gate packs name Node 26; `test_node_runtime_lockstep.py`'s floor is 26.13.0. README,
+  CONTRIBUTING, docs/deployment.md, docs/dependencies.md and the steering name the new line.
+- cdk-nag's `AwsSolutions-L1` (the latest runtime) no longer fires on the three Node Lambdas, which now run the
+  newest Node runtime Lambda offers: 7.291.00's acknowledgement for the pin (`nodeRuntimePinSuppressions`) is removed
+  with its three uses (162 acknowledgements to 161, `lib/nag-suppressions.test.ts`).
+- The voice relay stays on AgentCore's `NODE_22` (main did not change it). Python stays 3.15, as on main.
+- The roadmap item 7.407.00 is `plumbing`, as 7.291.00 was: the platform's runtime and its pin, the same code.
+
+### Upgrade notes
+
+- **Node.js 26.13 or later locally** (`.nvmrc` 26.13.1; `fnm install` or `nvm install`), then `npm ci` in each
+  package directory.
+- Deploying updates the three Node Lambdas to `nodejs26.x` in place; no resource is replaced. The CDK baseline
+  (`voc-datalake/lib/test-support/baseline.json`) moves by the runtimes and the version's template hashes.
+- Rebuild and push the four engineering images (python, node, rust, java) with new tags and deploy their digests
+  (`-c engineeringImages`).
+
+**What it is not:** no route, page, data, grant or flow change; the voice relay's runtime is unchanged. The library's
+`docker-ops` skill (adapted upstream text, in the orchestration bundle) still names Node 24's images as its default
+base and its sources as of 2026-10-28; moving it to Node 26's images, once their tags are checked, is a follow-up.
+
+### Tenet check
+
+Tenets touched: 6, 7 (TENETS.md). 6: built as a service, the platform runs the Node line main and Lambda now
+support, one exact version everywhere. 7: no new fixed cost (the same Lambdas and images, a new runtime). No data
+tenet (D1-D8) is touched. Trust (T1-T6): no grant or model input changes; the agent images' Node is checked by its
+sha256. Scale (S1-S7): no route, key or read changes. One suite (O1-O4): untouched. The bet it moves: this branch
+and main run the same Node, so the branch's carry to main stays one step.
+
 ## [7.406.00] - 2026-12-06
 
 Merge of main's 7.02.00 to 7.07.00 (50 commits, up to 1e53ba99a, #588): main's runtime, dependency and CI work comes

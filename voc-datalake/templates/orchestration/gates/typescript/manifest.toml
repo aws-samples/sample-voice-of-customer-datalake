@@ -10,7 +10,7 @@ name = "TypeScript"
 network = ["registry.npmjs.org"]
 
 [image]
-node = "24"
+node = "26"
 
 [languages.ts]
 markers = ["package.json"]

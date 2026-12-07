@@ -1,12 +1,12 @@
 ---
 item: 7.308.00
 test: voc-datalake/lib/utils/workspaces-native.test.ts::the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit
-digest: 13ca7ed668cd82a713dfacb3844f88da95e2d2791ebc28e2979514cc80e529c6
+digest: 384250db172080617d065df89d714040c69e97eb449e323978d763e600bb59b1
 verdict: ACCEPT
-evaluator: voc-eval/232
+evaluator: voc-eval/246
 author: voc-mp-e/author
-sha: dcf96b117
-tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
+sha: aa999a39c
+tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/util
 ## Red
 
 ```
-     × refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 5ms
+     × refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 16ms
  Test Files  1 failed (1)
       Tests  1 failed | 32 skipped (33)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -61,26 +61,24 @@ AssertionError: expected [Function] to throw an error
  ❯ lib/utils/workspaces-native.test.ts:82:8
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `workspaces-native.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 2ms
+✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 32 skipped (33)
 ```
 
 ```
- ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 2ms
+✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 32 skipped (33)
 ```
 
 ```
- ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 2ms
+✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns off the true cdk.context.json records for this prefix, naming the key to edit 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 32 skipped (33)
 ```
@@ -94,3 +92,4 @@ After `workspaces-native.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a -c that turns the switch off against a record of on is not refused (only a turn-on is)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/246 on voc-lead's train 17 (at aa999a39c, 7.407.00 staged): 7.407.00 moved the pin to Node 26.13.1, which edited this test's file and moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

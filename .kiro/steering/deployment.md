@@ -5,8 +5,8 @@ This guide covers how to deploy the VoC (Voice of Customer) platform, including 
 ## Prerequisites
 
 - **AWS CLI** configured with appropriate credentials
-- **Node.js** 24 (24.15 or later, below 25) and npm (root `package.json` `engines`; CI runs 24.22.3, pinned in `.nvmrc`;
-  the Node Lambdas run `nodejs24.x`)
+- **Node.js** 26 (26.13 or later, below 27) and npm (root `package.json` `engines`; CI runs 26.13.1, pinned in `.nvmrc`;
+  the Node Lambdas run `nodejs26.x`)
 - **Python** 3.12+ for the local lint and tests (the Lambdas run Python 3.15)
 - **AWS CDK** CLI installed (`npm install -g aws-cdk`)
 
@@ -330,7 +330,7 @@ jobs:
       
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.22.3'
+          node-version: '26.13.1'
           
       - name: Install dependencies
         run: |

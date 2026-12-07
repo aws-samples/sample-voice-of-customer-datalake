@@ -1,12 +1,12 @@
 ---
 item: 7.291.00
 test: voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_node_lambdas_run_the_pins_major
-digest: f14291f4624bdce041584e2b928fa63ae0ebbe812bc4be03200722e601640ae1
+digest: d051e39488e3d478c500f3068f252eb6759b34108bf8baa1c38e228e213eb36d
 verdict: ACCEPT
-evaluator: voc-eval/215
+evaluator: voc-eval/246
 author: voc-mp-c/author
-sha: b2146e06e
-tree: 53fe1cb0b92ecb3bb32a27c260b0db991948982f
+sha: aa999a39c
+tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The plan step's Lambda runs Node 26, not the pin's major.
+One Node Lambda (the plan step's) runs another major than the pin's (24, the pin 26.13.1).
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/plan-step-lambda.ts b/voc-datalake/lib/stacks/plan-step-lambda.ts
 --- a/voc-datalake/lib/stacks/plan-step-lambda.ts
 +++ b/voc-datalake/lib/stacks/plan-step-lambda.ts
-@@ -103,7 +103,7 @@
+@@ -101,7 +101,7 @@
      entry: path.join(STREAM_ROOT, 'src/plan-step/handler.ts'),
      depsLockFilePath: path.join(STREAM_ROOT, 'package-lock.json'),
      handler: 'handler',
--    runtime: lambda.Runtime.NODEJS_24_X,
-+    runtime: lambda.Runtime.NODEJS_26_X,
+-    runtime: lambda.Runtime.NODEJS_26_X,
++    runtime: lambda.Runtime.NODEJS_24_X,
      architecture: lambda.Architecture.ARM_64,
      role,
      // Like the streaming assistant: a think step is a bounded tool loop.
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/lib/stacks/plan-step-lambda.ts b/voc-datalake/lib/stac
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py F          [100%]
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py:114: in test_the_node_lambdas_run_the_pins_major
-E   AssertionError: assert {'24', '26'} == {'24'}
+E   AssertionError: assert {'24', '26'} == {'26'}
 E     
 E     Extra items in the left set:
-E     '26'
+E     '24'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_node_lambdas_run_the_pins_major
-========================= 1 failed, 1 warning in 0.31s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `plan-step-lambda.ts` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.32s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/214 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree ac537e10, at b2146e06e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/215 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree 53fe1cb0, at b2146e06e): its file changed with voc-lead's landing lint fix (the same assertion), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/246 on voc-lead's train 17 (at aa999a39c, 7.407.00 staged): 7.407.00 moved the pin to Node 26.13.1, which moved this test's digest and the lines its earlier Break named. The Break above is the earlier verdict's own wall at Node 26; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

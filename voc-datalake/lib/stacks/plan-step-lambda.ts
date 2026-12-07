@@ -42,8 +42,6 @@ import {
   SETTINGS_API_FUNCTION_BASE_NAME,
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
-import { acknowledgeNag } from '../utils/nag-ack';
-import { nodeRuntimePinSuppressions } from '../utils/nag-suppressions';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { grantWorkspaceSharingReads } from '../utils/workspace-resolution-grants';
 
@@ -103,7 +101,7 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
     entry: path.join(STREAM_ROOT, 'src/plan-step/handler.ts'),
     depsLockFilePath: path.join(STREAM_ROOT, 'package-lock.json'),
     handler: 'handler',
-    runtime: lambda.Runtime.NODEJS_24_X,
+    runtime: lambda.Runtime.NODEJS_26_X,
     architecture: lambda.Architecture.ARM_64,
     role,
     // Like the streaming assistant: a think step is a bounded tool loop.
@@ -139,6 +137,5 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
-  acknowledgeNag(fn, nodeRuntimePinSuppressions);
   return fn;
 }

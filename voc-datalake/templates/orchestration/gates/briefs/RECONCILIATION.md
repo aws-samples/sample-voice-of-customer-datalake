@@ -54,7 +54,7 @@ skipped`), the step's `name` is that name.
 | `vitest run` (the briefs define no `test` script) | **Fixed**: `ts.test` runs `npm test` when there is a test script, else `npx --no-install vitest run` with a vitest config. |
 | One tsc per program (app and node configs) | **Fixed**: `ts.typecheck-app` and `ts.typecheck-node`, for `tsconfig.app.json` and `tsconfig.node.json`. |
 | `eslint . --max-warnings 0`: neither brief blocks on warnings (a warning is a rule being measured before it blocks) | **Fixed**: `npx --no-install eslint .`, the repository's own severities. |
-| Node 24 (python-ts) against Node 22 (rust-ts) | **Left at 24**: the image's Node. Both briefs run on it. |
+| Node 24 (python-ts) against Node 22 (rust-ts) | **Left at the image's Node** (the packs' `[image]` `node`). Both briefs run on it. |
 | ESLint 9.39.5 against 10.14.0, sonarjs, vitest and stryker versions differ between the briefs | **Left**: the repository's lock file pins them, and `npx --no-install` runs its own. |
 | `npm audit --omit=dev` (rust-ts) | **Left**: it needs the network, and only the dependency step has it. |
 | Stryker, the yarn lock | **Left**: mutation is a report; there is no yarn in the images. |
@@ -64,7 +64,7 @@ skipped`), the step's `name` is that name.
 | Difference | Fixed or left |
 |---|---|
 | The pack says 1.99.1; the Rust image floats `rust:1-slim` | **Left in the manifest (the brief's 1.99.1)**. The image must pin `rust:1.99.1-slim-bookworm` (the runtime work's image rebuild). |
-| `[image]` named Node, which the Rust image lacks | **Fixed**: the rust pack has no Node. A Rust repository with TypeScript gets the typescript pack too, so its image needs Node 24 (the runtime work). |
+| `[image]` named Node, which the Rust image lacks | **Fixed**: the rust pack has no Node. A Rust repository with TypeScript gets the typescript pack too, so its image needs the packs' Node (the runtime work). |
 | `rust-toolchain.toml` 1.99.1 makes rustup fetch the toolchain at the first cargo command, from a host the dependency step could not reach | **Fixed**: `static.rust-lang.org` joins `network`. |
 | `scripts/rust-file-length.sh` | **Fixed**: `rust.file-length`, where the repository has it, with `expect_output` `rust-file-length: N files checked` (proof it looked). |
 | `cargo fmt --check`, `clippy -D warnings`, `cargo test` (`test result: ok. N passed`) | **Already equal**. |

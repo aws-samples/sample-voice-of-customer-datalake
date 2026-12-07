@@ -374,7 +374,10 @@ describe('cdk-nag acknowledgements', () => {
       // `ws/{one id}/raw/email_intake/*`, a finding of VocIngestionStack's objects' acknowledgement.
       // 161 -> 162 (7.355.00, 3h-S7): the projects API's read, write and version delete of one workspace id's
       // `ws/{one id}/prototypes/*` (its prototypes), a finding of VocApiStack's objects' acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 162, used: 162 });
+      // 162 -> 161 (7.407.00, Node 26 pinned): nodejs26.x is the latest runtime Lambda offers, so AwsSolutions-L1 no
+      // longer fires on the three Node Lambdas and 7.291.00's nodeRuntimePinSuppressions is gone; if the pin ever falls
+      // behind the newest runtime again, that finding comes back and is acknowledged again.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 161, used: 161 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

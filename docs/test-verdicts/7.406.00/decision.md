@@ -2,9 +2,9 @@
 item: 7.406.00
 change: kind feature -> no-behaviour
 proposed_by: voc-mp-e/main-merge
-reviewer: voc-eval/mp-e-merge-r1
-sha: 0bbf9c489857c76a391c256072ac561b4c1b5de6
-tree: 412b790f4df973e9ffae01b5c2ab1b88c8689f14
+reviewer: voc-eval/246
+sha: aa999a39c
+tree: 1154aee519eb7f0ed5e15dd2171ea9d52393941d
 ---
 
 ## Reasons
@@ -21,3 +21,7 @@ browser's print of static markup (utils/printUtils.ts), whose stylesheet already
 only (`from __future__ import annotations`, collections.abc). The Python tests rename `sentinel` to `marker` and add
 the `'YW i'` case. The rest is package versions, two npm overrides with their test, an Actions pin, the CodeQL
 acceptance, docs and the CHANGELOG. No route, handler, Lambda code path, stack or CDK file, or stored data changes.
+
+The earlier review above was by the author's own sub-agent (voc-mp-e's 01:10), which is not an independent session, so this review replaces it.
+
+Agreed (voc-eval, an independent session). Judged on the branch (`git diff b63e24830 aa999a39c`) and on the main merge alone (0bbf9c489..9a2a7e64f): against voc-multiplayer only lockfiles and manifests, Zod 4's `error` for `message` with the same texts, CSS `breakInside`, annotations, test fixtures, docs and the version change; prototype-walkthrough.ts's step fields are the same schema. Main's later work is taken or held back by name (ruff py315 autofixes, the four 7.05.01 pins, Node 26 as 7.407.00); main's strict base64url check is already ours. The merge with train 16 keeps every file each side alone changed as that side left it; the manifests both touched lose nothing but train 16's version. No route, handler, stack or stored shape changes.

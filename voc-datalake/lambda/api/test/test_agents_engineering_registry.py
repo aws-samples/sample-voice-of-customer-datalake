@@ -167,7 +167,7 @@ def test_the_quality_gates_are_the_packs_steps_messages_and_briefs(lambda_contex
     bundled = engineering_templates.bundle()['gates']
     assert [pack['id'] for pack in body['packs']] == [pack['id'] for pack in bundled['packs']]
     python = next(pack for pack in body['packs'] if pack['id'] == 'python')
-    assert (python['image'], python['briefs']) == ({'python': '3.12', 'node': '24'}, ['python-ts'])
+    assert (python['image'], python['briefs']) == ({'python': '3.12', 'node': '26'}, ['python-ts'])
     install = next(step for step in python['steps'] if step['id'] == 'py.install')
     # (what the gate record says when the step does not pass: the gate's own words, quality_gate/checks.py)
     assert {'status': 'timeout', 'reason': 'still running after 1200 s'} in install['messages']

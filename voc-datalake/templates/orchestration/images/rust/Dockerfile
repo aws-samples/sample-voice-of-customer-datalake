@@ -1,6 +1,6 @@
 # Engineering agent image: Rust toolchain, and Node.js for a repository's TypeScript half
 # (docs/autonomous-engineering.md → Runtime), pinned to the gate packs' [image] versions
-# (templates/orchestration/gates/rust: Rust 1.99.1; typescript: Node 24; test_engineering_images.py holds them).
+# (templates/orchestration/gates/rust: Rust 1.99.1; typescript: Node 26; test_engineering_images.py holds them).
 # Build from voc-datalake/ (docs/deployment.md, "engineeringImages"):  docker buildx build --platform linux/arm64 \
 #   -f templates/orchestration/images/rust/Dockerfile --build-arg MOUNTPOINT_VERSION=<x.y.z> \
 #   --build-arg MOUNTPOINT_SHA256=<sha256 of that release's arm64 .deb> --build-arg BOTO3_VERSION=<x.y.z> .
@@ -21,7 +21,7 @@ RUN sh /tmp/install-base.sh "$MOUNTPOINT_VERSION" "$MOUNTPOINT_SHA256" "$BOTO3_V
 # Node.js from its official release tarball, checked against the release's SHASUMS256.txt, root-owned under /opt/node
 # (on PATH through /usr/local/bin, which `code` cannot write): a repository's TypeScript half (rust-ts).
 COPY templates/orchestration/images/common/install-node.sh /tmp/install-node.sh
-RUN sh /tmp/install-node.sh 24.22.3 261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8 \
+RUN sh /tmp/install-node.sh 26.13.1 80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d \
  && rm /tmp/install-node.sh
 
 # Kiro CLI (7.53.00, the Kiro harness: -c engineeringHarness), pinned, its archive checked against the sha256 Kiro

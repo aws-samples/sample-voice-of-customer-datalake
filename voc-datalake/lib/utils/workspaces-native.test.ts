@@ -37,7 +37,7 @@ function variables(context: Record<string, unknown>): unknown[] {
     runtime: lambda.Runtime.PYTHON_3_15, handler: 'h.handler', code: lambda.Code.fromInline('def handler(e, c): pass'),
   });
   new lambda.Function(stack, 'Node', {
-    runtime: lambda.Runtime.NODEJS_24_X, handler: 'index.handler', code: lambda.Code.fromInline('exports.handler = 1'),
+    runtime: lambda.Runtime.NODEJS_26_X, handler: 'index.handler', code: lambda.Code.fromInline('exports.handler = 1'),
   });
   applyAppAspects(app, { auditRowTables: {} });
   const functions = SwitchVariableSchema.parse(Template.fromStack(stack).findResources('AWS::Lambda::Function'));

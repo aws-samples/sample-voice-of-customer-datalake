@@ -115,7 +115,7 @@ const GatePackSchema = z.object({
   id: z.string().min(1),
   name: text,
   languages: strings,
-  /** The image's pins (`{python: '3.12', node: '24'}`). */
+  /** The image's pins (`{python: '3.12', node: '26'}`). */
   image: z.record(z.string(), z.string()).catch({}),
   /** The registries its setup steps reach (setup only). */
   network: strings,

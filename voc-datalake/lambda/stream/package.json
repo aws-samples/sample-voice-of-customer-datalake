@@ -13,7 +13,7 @@
     "evals": "vite build --ssr src/evals/cli.ts --outDir dist/evals-cli --emptyOutDir --logLevel error && node dist/evals-cli/cli.js"
   },
   "engines": {
-    "node": ">=24.15.0 <25"
+    "node": ">=26.13.0 <27"
   },
   "dependencies": {
     "@ag-ui/core": "1.0.5",
@@ -33,7 +33,7 @@
     "@smithy/types": "4.20.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/eslint-plugin": "1.6.28",

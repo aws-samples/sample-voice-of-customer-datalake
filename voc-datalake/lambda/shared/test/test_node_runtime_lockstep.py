@@ -86,12 +86,12 @@ _IMAGES = repo_root() / 'templates' / 'orchestration' / 'images'
 _ENGINES_PACKAGES = ('package.json', 'tools/kiro-acp-bridge/package.json', 'voc-datalake/package.json',
                      'voc-datalake/frontend/package.json', 'voc-datalake/frontend/e2e/package.json',
                      'voc-datalake/lambda/stream/package.json')
-#: The local floor `engines` keeps (README: Node.js 24.15.0 or later runs everything); the pin's major caps it.
-_ENGINES_FLOOR = '24.15.0'
+#: The local floor `engines` keeps (README: Node.js 26.13.0 or later runs everything); the pin's major caps it.
+_ENGINES_FLOOR = '26.13.0'
 
 
 def _pin() -> str:
-    """The one Node version (the owner, 2026-12-04: "move all to 24 and pin it"): the root `.nvmrc`."""
+    """The one Node version (the owner, 2026-12-04: "move all to 24 and pin it"; 26.13.1 since 7.407.00): the root `.nvmrc`."""
     return (_REPO / '.nvmrc').read_text(encoding='utf-8').strip()
 
 

@@ -1,10 +1,10 @@
 # Engineering agent image: Node.js toolchain (docs/autonomous-engineering.md → Runtime), pinned to the typescript gate
-# pack's [image] version (templates/orchestration/gates/typescript: Node 24; test_engineering_images.py holds it).
+# pack's [image] version (templates/orchestration/gates/typescript: Node 26; test_engineering_images.py holds it).
 # Build from voc-datalake/ (docs/deployment.md, "engineeringImages"):  docker buildx build --platform linux/arm64 \
 #   -f templates/orchestration/images/node/Dockerfile --build-arg MOUNTPOINT_VERSION=<x.y.z> \
 #   --build-arg MOUNTPOINT_SHA256=<sha256 of that release's arm64 .deb> --build-arg BOTO3_VERSION=<x.y.z> .
 # AgentCore Runtime (platform version V2) runs arm64 images: built for linux/arm64 (docs/deployment.md).
-FROM --platform=linux/arm64 public.ecr.aws/docker/library/node:24.22.3-bookworm-slim
+FROM --platform=linux/arm64 public.ecr.aws/docker/library/node:26.13.1-bookworm-slim
 
 ARG MOUNTPOINT_VERSION
 ARG MOUNTPOINT_SHA256

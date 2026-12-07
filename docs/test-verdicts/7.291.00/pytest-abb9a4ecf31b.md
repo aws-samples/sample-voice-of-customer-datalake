@@ -1,12 +1,12 @@
 ---
 item: 7.291.00
 test: voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_package_takes_the_pins_major_and_no_other
-digest: f14291f4624bdce041584e2b928fa63ae0ebbe812bc4be03200722e601640ae1
+digest: d051e39488e3d478c500f3068f252eb6759b34108bf8baa1c38e228e213eb36d
 verdict: ACCEPT
-evaluator: voc-eval/215
+evaluator: voc-eval/246
 author: voc-mp-c/author
-sha: b2146e06e
-tree: 53fe1cb0b92ecb3bb32a27c260b0db991948982f
+sha: aa999a39c
+tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The stream package's engines take Node 25 too.
+One package (the stream's) takes another major than the pin's (`<28`, the pin's major 26).
 
 ```diff
 diff --git a/voc-datalake/lambda/stream/package.json b/voc-datalake/lambda/stream/package.json
@@ -40,11 +40,11 @@ diff --git a/voc-datalake/lambda/stream/package.json b/voc-datalake/lambda/strea
      "evals": "vite build --ssr src/evals/cli.ts --outDir dist/evals-cli --emptyOutDir --logLevel error && node dist/evals-cli/cli.js"
    },
    "engines": {
--    "node": ">=24.15.0 <25"
-+    "node": ">=24.15.0 <26"
+-    "node": ">=26.13.0 <27"
++    "node": ">=26.13.0 <28"
    },
    "dependencies": {
-     "@ag-ui/core": "1.0.3",
+     "@ag-ui/core": "1.0.5",
 ```
 
 ## Red
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/lambda/stream/package.json b/voc-datalake/lambda/strea
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py F          [100%]
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py:128: in test_every_package_takes_the_pins_major_and_no_other
-E   AssertionError: assert ({'package.js...', ...}, '24') == ({'package.js...', ...}, '24')
+E   AssertionError: assert ({'package.js...', ...}, '26') == ({'package.js...', ...}, '26')
 E     
-E     At index 0 diff: {'package.json': '>=24.15.0 <25', 'tools/kiro-acp-bridge/package.json': '>=24.15.0 <25', 'voc-datalake/package.json': '>=24.15.0 <25', 'voc-datalake/frontend/package.json': '>=24.15.0 <25', 'voc-datalake/frontend/e2e/package.json': '>=24.15.0 <25', 'voc-datalake/lambda/stream/package.json': '>=24.15.0 <26'} != {'package.json': '>=24.15.0 <25', 'tools/kiro-acp-bridge/package.
+E     At index 0 diff: {'package.json': '>=26.13.0 <27', 'tools/kiro-acp-bridge/package.json': '>=26.13.0 <27', 'voc-datalake/package.json': '>=26.13.0 <27', 'voc-datalake/frontend/package.json': '>=26.13.0 <27', 'voc-datalake/frontend/e2e/package.json': '>=26.13.0 <27', 'voc-datalake/lambda/stream/package.json': '>=26.13.0 <28'} != {'package.json': '>=26.13.0 <27', 'tools/kiro-acp-bridge/package.
 E     
 E     ...Full output truncated, use '-vv' to show
 FAILED voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_package_takes_the_pins_major_and_no_other
-========================= 1 failed, 1 warning in 0.33s =========================
+========================= 1 failed, 1 warning in 0.35s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `package.json` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
-========================= 1 passed, 1 warning in 0.29s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/214 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree ac537e10, at b2146e06e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/215 on voc-lead's carry of voc-mp-c's a38cfe24e as 7.291.00 (tree 53fe1cb0, at b2146e06e): its file changed with voc-lead's landing lint fix (the same assertion), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/246 on voc-lead's train 17 (at aa999a39c, 7.407.00 staged): 7.407.00 moved the pin to Node 26.13.1, which moved this test's digest and the lines its earlier Break named. The Break above is the earlier verdict's own wall at Node 26; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -32,7 +32,7 @@ def test_a_typescript_only_repository_gets_the_typescript_pack_alone() -> None:
     repo = repo_of(files)
     gate = plan(detect(PACKS, repo), repo)
     assert [check.key for check in gate.checks] == ['ts.install@.', 'ts.lint@.', 'ts.typecheck@.', 'ts.test@.']
-    assert (dict(gate.needs.image), gate.needs.network) == ({'node': '24'}, ('registry.npmjs.org',))
+    assert (dict(gate.needs.image), gate.needs.network) == ({'node': '26'}, ('registry.npmjs.org',))
 
 
 def test_a_rust_only_repository_gets_the_rust_pack_alone_and_no_node() -> None:

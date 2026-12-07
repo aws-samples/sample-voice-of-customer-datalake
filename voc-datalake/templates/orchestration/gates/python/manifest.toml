@@ -15,7 +15,7 @@ network = ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org"]
 
 [image]
 python = "3.12"
-node = "24"     # pyright and the other Node tools a Python repository pins in its package.json
+node = "26"     # pyright and the other Node tools a Python repository pins in its package.json
 
 [languages.python]
 markers = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "requirements-dev.txt"]
