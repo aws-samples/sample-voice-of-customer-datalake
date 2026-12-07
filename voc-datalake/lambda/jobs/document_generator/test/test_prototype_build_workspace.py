@@ -338,12 +338,15 @@ def test_a_workspace_build_is_grounded_in_its_own_company_context_never_the_depl
                               'objectives': []})
     put_company_context(world.pins, {'vision': 'Alderbrook vision.', 'objectives': []}, updated_at=STAMP,
                         updated_by_username=None, workspace=A)
-    # The generator's conftest answers an empty grounding (no_company_knowledge): the real one here.
-    monkeypatch.setattr(H, 'shared_grounding', job_knowledge.shared_grounding)
-    monkeypatch.setattr(H, '_prototype_org_sections', REAL_ORG_SECTIONS)
     monkeypatch.setattr(job_knowledge, 'get_aggregates_table', lambda: world.pins)
     monkeypatch.setattr(job_knowledge.memory_store, 'get_memory_table', lambda: MagicMock(name='memory'))
     monkeypatch.setattr('shared.grounding.memory_store.retrieve', MagicMock(return_value=[]))
-    _run(world)
+    # The generator's conftest answers an empty grounding (no_company_knowledge) and the world stubs the prompt
+    # sections, each with a ``patch`` that ends at its fixture's teardown: the real ones here, by a ``patch`` that ends
+    # with the build, never by ``monkeypatch``, whose undo runs after those fixtures' teardown (an autouse fixture of
+    # the root conftest takes it first) and would put their stubs back for every later test of the worker.
+    with patch.object(H, 'shared_grounding', job_knowledge.shared_grounding), \
+            patch.object(H, '_prototype_org_sections', REAL_ORG_SECTIONS):
+        _run(world)
     sent = f"{model.call_args.kwargs.get('system_prompt', '')}\n{model.call_args.kwargs['prompt']}"
     assert ('Alderbrook vision.' in sent, 'Deployment vision.' in sent) == (True, False)

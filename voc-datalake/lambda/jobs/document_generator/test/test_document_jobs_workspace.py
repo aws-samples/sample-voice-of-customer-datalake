@@ -224,11 +224,14 @@ def knowledge(monkeypatch) -> Iterator[MagicMock]:
                                 workspace=WorkspaceScope(ws))
         retrieve = MagicMock(return_value=[{'memory_id': 'mem_1', 'statement': MEMORY, 'scope': 'company',
                                             'kind': 'product'}])
-        monkeypatch.setattr(H, 'shared_grounding', job_knowledge.shared_grounding)
         monkeypatch.setattr(job_knowledge, 'get_aggregates_table', lambda: aggregates)
         monkeypatch.setattr(job_knowledge.memory_store, 'get_memory_table', lambda: MagicMock(name='memory'))
         monkeypatch.setattr('shared.grounding.memory_store.retrieve', retrieve)
-        yield retrieve
+        # The real grounding over the conftest's stub (no_company_knowledge, a ``patch``) by a ``patch`` that ends
+        # here, never ``monkeypatch``: its undo runs after the conftest's teardown and would put the stub back for
+        # every later test of the worker.
+        with patch.object(H, 'shared_grounding', job_knowledge.shared_grounding):
+            yield retrieve
 
 
 def _prompts(stores: Stores) -> str:

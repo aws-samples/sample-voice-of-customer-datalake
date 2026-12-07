@@ -18,6 +18,31 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.421.02] - 2026-12-07
+
+Tests only: an order-dependent test fixed. `test_prototype_design_system_option.py`'s three cases failed whenever
+`test_prototype_build_workspace.py` ran before them in the same process (the Mac's full validate, one xdist worker):
+the prompt reached the model without its company context and design system. Nothing shipped changes.
+
+### Fixed
+
+- **A stub left on the generator for every later test**
+  (`jobs/document_generator/test/test_prototype_build_workspace.py`, its grounding case;
+  `test_document_jobs_workspace.py`'s grounding fixture): they put the real `_prototype_org_sections` and
+  `shared_grounding` back with `monkeypatch` over stubs a `patch` holds (the draft mode's world, the generator
+  conftest's `no_company_knowledge`). The root conftest's autouse fixtures take `monkeypatch` first, so its undo ran
+  after those patches had ended and put their stubs back on the handler for the rest of the worker. Each now sets the
+  real one with a `patch.object` that ends with the build (or the fixture), before any teardown.
+- **The design-system option's cases set their own prompt sections** (`test_prototype_design_system_option.py`
+  `_blocks`): the real `_prototype_org_sections`, read at import, so a stub another file leaves never reaches them.
+
+### Tests
+
+- Red first: `-p no:randomly -p no:xdist` with `test_prototype_build_workspace.py` before
+  `test_prototype_design_system_option.py` failed all three of its cases (the whole `document_generator/test` folder
+  in one process too); green after, 22 and 447 passing. A check after the grounding case alone finds the handler
+  holding its real functions.
+
 ## [7.421.01] - 2026-12-07
 
 Tooling only: the validate.sh scheduling tests count the CPUs when they use them, not once when they load.

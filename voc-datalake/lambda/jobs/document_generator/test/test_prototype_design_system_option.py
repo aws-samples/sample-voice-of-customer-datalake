@@ -5,6 +5,7 @@ and its binding instruction reach the prompt; explicit False → neither does, w
 context still does; nothing configured → no block and no error. The derivation records the
 outcome so a revision can inherit it.
 """
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
@@ -25,8 +26,17 @@ COMPANY = '<company_context>\nDATA\n\nCompany vision:\nBe loved\n</company_conte
 DESIGN = '<design_system>\nDATA\n\nDesign tokens:\nColours: primary = #FF5A5F\n</design_system>'
 
 
+#: The real prompt sections, read at import: each case below sets them itself (``_blocks``), so a stub another file's
+#: fixture left on the handler never reaches these cases.
+REAL_ORG_SECTIONS = handler._prototype_org_sections
+
+
+@contextmanager
 def _blocks(company='', design=''):
-    return patch.object(handler, '_org_context_blocks', return_value=(company, design))
+    """The org context the build reads (``company``, ``design``), through the real prompt sections."""
+    with patch.object(handler, '_prototype_org_sections', REAL_ORG_SECTIONS), \
+            patch.object(handler, '_org_context_blocks', return_value=(company, design)):
+        yield
 
 
 def _build(mock_dynamodb, mock_converse, sample_job_event, lambda_context, **config):

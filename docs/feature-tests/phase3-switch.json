@@ -32600,6 +32600,30 @@
         "reviewed_by": "voc-eval/248",
         "reviewed_at": "6fb5eda3a"
       }
+    },
+    {
+      "id": "7.421.02",
+      "aliases": [
+        "7.421.2"
+      ],
+      "title": "Tests only: an order-dependent test fixed.",
+      "source": {
+        "changelog": "7.421.02",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: three generator tests no longer leave the handler stubbed for the rest of their xdist worker (monkeypatch over patch-held stubs). No product file changes. Red first in a fixed order (3 failed), green after (447, also under xdist).",
+        "proposed_by": "voc-lead/t21",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
