@@ -66596,6 +66596,130 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.447.00",
+      "aliases": [
+        "7.447.0"
+      ],
+      "title": "M2 copies the email inbox into default: its caps, counters and dedupe rows move by two new steps, email-intake and email-intake-dedupe, and email_intake is no longer a blocker family (the Mac's 19:43…",
+      "source": {
+        "changelog": "7.447.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_copies_keep_their_fields_and_ttl_and_name_their_source",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_copied_caps_leave_defaults_address_off",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_each_dedupe_row_lands_on_the_key_the_worker_reads_in_default_with_its_ttl",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_each_dedupe_row_is_listed_in_defaults_watermark_directory_before_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_each_directory_row_expires_the_workers_margin_after_its_row",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_step_is_the_families_own_on_voc_aggregates",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_dedupe_step_is_the_families_own_on_voc_watermarks",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40790b9eff451f884e76c7820c1bce46b788bd608ede25b223985e2e4f6c1280",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_a_dedupe_row_whose_ttl_is_not_a_number_refuses_the_step_named_and_writes_nothing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "782f45f3d4b342fb08e756d34fee4567c421ef777c5a7acdbde9fd4630e3476d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_listing_itself_refuses_a_ttl_that_is_not_a_number[1772500000]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "782f45f3d4b342fb08e756d34fee4567c421ef777c5a7acdbde9fd4630e3476d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The migration copy is an operator script run from a checkout against a deployment (no route, no page, no user flow); its email-intake and email-intake-dedupe steps (the inbox's caps, counters and dedupe rows into default's workspace forms, each dedupe row listed in default's watermark directory with the worker's expiry) are covered by unit tests against moto (DynamoDB, KMS) through the script's own wiring, each red on a one-part break.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

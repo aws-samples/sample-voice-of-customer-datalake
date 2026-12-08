@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.447.00] - 2026-12-08
+
+M2 copies the email inbox into default: its caps, counters and dedupe rows move by two new steps, `email-intake` and
+`email-intake-dedupe`, and `email_intake` is no longer a blocker family (the Mac's 19:43, one of the three families
+the flip's critical path gave voc-mp-b). The inbox's workspace forms exist since E1 and E2 (7.319.00, 7.331.00); it
+was a blocker only for want of an M2 step. An operator's step: it changes nothing the app does.
+
+### Added
+
+- **`migrate_copy.py email-intake`** (voc-aggregates): the caps (`SETTINGS#email_intake` / `config`) and each day's
+  counters (`EMAIL_INTAKE#stats` / `{day}`, `ttl` kept) under default's prefix, the keys E1's settings route and E2's
+  worker read (`workspace_config_key`, `workspace_stats_key`). The copied caps never turn default's address on:
+  `address_enabled` is a workspace's own field, absent in the deployment's row, so no slug is claimed.
+- **`migrate_copy.py email-intake-dedupe`** (voc-watermarks): the dedupe rows as `WS#{d}#email_intake#…`
+  (`watermark_key`, as E2's worker keys them), `ttl` kept, each listed first in voc-aggregates'
+  `WS#{d}#WATERMARK_KEYS` (`migration_copy.py` `_email_intake_listing`), its directory row expiring
+  `DIRECTORY_MARGIN` after the row, as the worker writes it (`lambda/email_intake/state.py` `_listed`). A dedupe row
+  whose `ttl` is not a number refuses the step, named (`email_intake_ttl_not_a_number`), nothing written.
+
+### Changed
+
+- `scripts/workspaces/migration_families.py`: the `email_intake` forms in voc-aggregates and voc-watermarks are
+  `moves`, and both pairs are in `STEPPED`; M1's precondition 2 no longer refuses a deployment holding them.
+- `docs/multi-workspace.md`: email intake leaves the blockers' paragraph; the watermarks part names its own step; a
+  part "The email inbox" describes the two steps, the delete's reach and the hashed-only person data.
+- M1's tests: the placement pins say `moves` (and pin the caps' and counters' forms too); precondition 2 passes the
+  three forms; `SWEPT_AS` maps `email_intake` to the delete's `settings` (its dedupe rows are its `watermarks`).
+- The CDK baseline (`lib/test-support/baseline.json`) moves by the version's template hashes only.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_email_intake.py` (new, 15 tests, 17 cases, moto; the fixtures carry the fields the
+  route and the worker write, string sets among them, and every dedupe kind): the steps and their families; a dry
+  run counts and writes nothing; the caps and each day's counters land on the keys the inbox reads in default; the
+  copies keep their fields and `ttl` and name their source; default's address stays off and no slug is claimed; other
+  families and the deployment's rows stay; a rerun writes nothing twice; each dedupe row lands on the worker's key with
+  its `ttl`; each is listed in default's directory before it, the report counting both; each directory row expires
+  the worker's margin after its row; a dedupe row whose ttl is not a number refuses, named, nothing written; a
+  plugin's watermark and another workspace's row are left alone; default's delete sweeps the copies (a pin); the
+  listing itself refuses such a ttl (its guard behind the transform's, held directly through `listing_of`).
+- Red first: each of 11 one-part breaks turns a test red (either step gone; the dedupe rows unlisted, listed in
+  the walked table or listed with no ttl; a ttl that is not a number let through by the transform, or listed; either
+  form still a blocker; either pair not stepped).
+- The migration, workspace delete and email intake suites: 1666 passed; the CDK tests (`lib/`): 3342 passed.
+
+### Tenet check
+
+- **Trust:** D5: the dedupe rows hold pseudonymous personal data (a sender's count keyed on an unsalted, truncated
+  sha256 of the address, recomputable by anyone who knows it; a forward row's forwarders' domains), which no erasure
+  by email reaches, in the deployment either; D5 rests on their expiry, and the copies keep every `ttl`, so none lives
+  longer than it would have (each directory row, which names its row's key, outlives it by `DIRECTORY_MARGIN`, three
+  days, exactly as the worker writes one in a workspace). Default's hard delete reaches every copy (its settings partitions and its watermark
+  directory). D2: the caps move, never a claim: default's address stays off until its admins turn it on.
+- **Scale:** the steps walk their table in pages under the migration lock, as every copy step (no new read path).
+- **What it is not:** no change to the inbox's routing or the worker; routing the deployment's aliases to default is
+  M3's.
+- **Open, for M3's delta:** a copied dedupe row whose `ttl` grows before the cut-over needs its directory row's `ttl`
+  refreshed with it (the copy's listing is put-if-new), or default's hard delete loses that copy when the directory
+  row expires. Deferred (kept as it is): `DIRECTORY_MARGIN` imported from the worker's module rather than moved into
+  `shared/` (a move touches the worker; the import is side-effect free). participant_asks and participant_settings, the other two families, are their own slices (no workspace form yet).
+
 ## [7.446.00] - 2026-12-08
 
 3h, the feedback boards' workspace form, B1 of 5 (voc-mp-g's design, voc-lead.md 21:15): **the boards' store

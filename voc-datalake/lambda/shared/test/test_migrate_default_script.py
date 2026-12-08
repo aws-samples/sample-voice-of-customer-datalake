@@ -1797,7 +1797,9 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),
     ('voc-projects', 'VOICE#vs_1', 'voice_sessions', 'kept'),  # decided by its copied pointer; M3 stamps default
     ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
-    ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'blocker'),
+    ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'moves'),  # M2's email-intake-dedupe copies it
+    ('voc-aggregates', 'SETTINGS#email_intake', 'email_intake', 'moves'),  # its exact form; M2's email-intake
+    ('voc-aggregates', 'EMAIL_INTAKE#stats', 'email_intake', 'moves'),
     ('voc-engineering', 'WS#default#RUN#r1', 'engineering', 'blocker'),  # never a workspace's row
     ('voc-engineering', 'AUDIT#tombstone#agent_memory_person', 'audit', 'kept'),  # the memory erasure's own record
     ('voc-engineering', 'AUDIT#delete', 'audit', 'kept'),
@@ -1921,7 +1923,10 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: the delete's registry cannot name it apart (its test_registry.py refuses an entry no code builds).
 #: The Radar's reviews, counters and markers in a workspace are written by shared/radar_store.py's builders, which
 #: the delete registers under its ``radar`` sweep (they are named in the owner list it walks, ``_radar_partitions``).
-SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar'}
+#: The email inbox's caps and counters are the delete's ``settings`` (sweeps.py ``WORKSPACE_SETTINGS_KINDS`` and its
+#: stats partition); its dedupe rows are ``watermarks``, which the both-ways test adds for every listed watermark.
+SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
+                                'email_intake': 'settings'}
 
 
 def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
@@ -1934,7 +1939,8 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.test.repo_paths import repo_root
     from shared.ws_repo import WorkspaceScope
 
-    assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar'}
+    assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
+                        'email_intake': 'settings'}
     assert registry.FAMILIES['project_pk'] == SWEPT_AS['company_personas']
     assert COMPANY_PERSONAS_CONTAINER == 'company_personas'
     assert project_pk(COMPANY_PERSONAS_CONTAINER, workspace=WorkspaceScope(WS)) == f'WS#{WS}#PROJECT#company_personas'
@@ -2230,6 +2236,9 @@ def test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it(script
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it
     (('voc-participants', 'PROJECT#proj_1', 'LIST#l1'), True),  # projects' links: another table, P1's own step
     (('voc-projects', 'MCPGTOKEN', 'TOKEN#t1'), True),  # mcp_tokens: M3 stamps the row in place, no copy
+    (('voc-aggregates', 'SETTINGS#email_intake', 'config'), True),  # the email inbox's caps: email-intake copies them
+    (('voc-aggregates', 'EMAIL_INTAKE#stats', '2026-12-01'), True),  # its counters: the same step
+    (('voc-watermarks', 'email_intake#thread#t1'), True),  # its dedupe rows: email-intake-dedupe copies them
 ])
 def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(script, row, passed):
     """voc-mp-e's finding 1 (D5): M1 never says ready while a family it places ``moves`` has no step to copy it, or

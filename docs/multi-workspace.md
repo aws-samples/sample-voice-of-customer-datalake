@@ -167,6 +167,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.437.00 | 3h-M3, slice M3-3b part 1: **M3's delta pass for a copy step's rows** ([the cut-over mark](#the-cut-over-mark), step 2). In the cut-over's one process (`scripts/workspaces/migrate_copy.py` `Store.delta`, the pass's name: the freeze it runs under, set by M3-3's `held_store`) each copy step walks its table again from the first page under a checkpoint and digest records of that pass's own (`MIGRATION#{table}#{step}#delta#{pass}`, `migration_copy.py` `walk_step`): a done walk is never walked again, so without it the delta saw nothing changed after M2 passed it; a rerun under the same freeze resumes its pass, a later freeze walks again. The migration's own copy of a source item changed since is put again over itself (`copy_page`'s `replace`, the store's `replace_ours`), only while it is still the copy read (its `migrated_at` and `migrated_from`; that no other write changes it in place meanwhile rests on the cut-over's hold), counted `recopied` with its new copy digested and `changed` 0; a copy put again since, or an item that is not the migration's, stops the family (`family_differs`). What was added since M2 is copied. What it does not put again yet refuses `delta_not_built`: the object walks and a changed row object (part 2), the plugins' and design tools' settings (a follow-up). M2's own walk, checkpoint and counts are unchanged. Not yet: the objects' `If-Match` re-PUT outside `raw/` and the tombstones of sources deleted since (parts 2 and 3). |
 | 7.438.00 | 3h-M3, slice M3-3b part 2: **M3's delta for objects** ([the cut-over mark](#the-cut-over-mark), step 2). The object walks key on the delta pass's own checkpoint and digest records (`walk_step`, as the row walks since 7.437.00), so each freeze's delta lists every prefix again and copies what was written since; every prefix they walk is append-only (`raw/`, `silver/`: `APPEND_ONLY_PREFIXES`; the engineering objects), so a copy unlike its source still stops the walk (`object_differs`) and is never put again. A row's object (P2, P4: an avatar, a project's file, a library item's file), the only objects that change in place, whose source changed since its copy is put again over the migration's own copy before the page's rows (`migration_row_objects.py` `copy_row_object`'s `recopy`, `objects_recopied`): the PUT, or the multipart completion, names the ETag of the copy compared (`If-Match`; the one read with the copy, M2 recording no ETag), the source read again at the version listed, the new copy read back; a copy changed between the compare and the put, or landing before a new copy's put, stops the page (`object_differs`). `delta_not_built` now refuses only the plugins' and design tools' settings. Not yet: the tombstones of sources deleted since (part 3). |
 | 7.440.00 | 3h-M3, slice M3-3b part 3a: **M3's delta checks every copy's source again** ([the cut-over mark](#the-cut-over-mark), step 2). The `delta-gone` step (`scripts/workspaces/migrate_copy.py` `delta_gone_step`, last in the delta, refused outside it: `delta_only`) walks every copy table's items of default (`WS#{d}#…`) under the pass's own checkpoints, reads each copy's source again (strongly consistent), and counts a gone source by its family (`classify` on the source's keys; a listing row and an item written in default are not judged). It reads only; once the walk ends, `GONE_POLICY` judges what it found, by family, no key named: the feedback items stop M3 (`delta_source_gone`, the copy kept); the families an owner may delete are refused `delta_not_built` until their delete and tombstone are built (part 3b); any other family is refused `delta_gone_unplaced`. |
+| 7.447.00 | **M2 copies the email inbox into default**: `email_intake` is no longer a blocker family. `migrate_copy.py email-intake` copies its caps and daily counters (voc-aggregates) and `email-intake-dedupe` its dedupe rows (voc-watermarks), each to the workspace form E1 and E2 read, every `ttl` kept, each dedupe row listed in default's `WS#{d}#WATERMARK_KEYS` first with the worker's expiry; default's address stays off. **IAM**: none (an operator's script). **Load**: each step walks its table in pages under the migration lock. Tests: `lambda/shared/test/test_migrate_copy_email_intake.py`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.447.00 and [the email inbox's part](#the-migration-into-default-3h-m0-to-m4) of M2. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -2274,8 +2275,9 @@ start at the copy. A workspace inbox's claim of its address (`EMAIL_INBOX#{local
 7.319.00) is a workspace's own, naming it, never the deployment's: kept, as its slug guard is.
 
 **No workspace form yet: they block M2 while the deployment holds rows of them.** None is in the workspace delete's
-families, so each needs its slice first, and M1 names each one it finds: email intake (its inbox, dedupe and caps),
-still the deployment's (phase 2); the design system's rows (`SETTINGS#design_system`: its `config` and its
+families, so each needs its slice first, and M1 names each one it finds (email intake is no longer one: its caps,
+counters and dedupe rows move by M2's `email-intake` and `email-intake-dedupe` steps since 7.447.00, below): the
+design system's rows (`SETTINGS#design_system`: its `config` and its
 references' `REF#{id}` rows hold object keys under the raw bucket's company-context design prefix, which M2 must copy
 under `ws/{d}/` and rewrite on every row, the logo's, a reference's `s3_key` and its extracted previews and icons;
 7.300.00 and company context's part 2a give it the workspace form, no step moves its objects yet; M1b-4, 7.314.00)
@@ -2734,9 +2736,32 @@ link's id.
       copied watermark. A listing may now go into another table than the walked one (`LISTING_TABLES`,
       `listing_table`).
     - A watermark whose `source` is not `{plugin}#{key}` refuses the step and the dry run alike
-      (`watermark_without_plugin`), nothing written. The email intake's dedupe rows (`email_intake#…`) stay M1's
-      blocker, and a workspace's own watermarks are filtered out of the Scan and never copied.
+      (`watermark_without_plugin`), nothing written. The email intake's dedupe rows (`email_intake#…`) are their
+      own family, copied by `email-intake-dedupe` (below), and a workspace's own watermarks are filtered out of the
+      Scan and never copied.
     - A watermark is a plugin's cursor (a time or a page token), no person's data, so it needs no erasure reach.
+  - **The email inbox (7.447.00, working):** its workspace forms exist since E1 and E2 (above, "Email intake per
+    workspace"); two steps copy the deployment's rows to them.
+    - `migrate_copy.py email-intake` (voc-aggregates): the caps (`SETTINGS#email_intake` / `config`) and each day's
+      counters (`EMAIL_INTAKE#stats` / `{day}`, their `ttl` kept) under default's prefix, the keys E1's settings route
+      and E2's worker read in a workspace (`workspace_config_key`, `workspace_stats_key`). The copied caps never turn
+      default's address on: `address_enabled` is a workspace's own field, absent in the deployment's row, so default's
+      address stays off and no slug is claimed until its admins turn it on.
+    - `migrate_copy.py email-intake-dedupe` (voc-watermarks): the dedupe rows (threads, subjects, contents, messages,
+      forwards, per-sender counts; each with its `ttl`) as `WS#{d}#email_intake#…` (`watermark_key`, as E2's worker
+      keys them), each listed first in voc-aggregates' `WS#{d}#WATERMARK_KEYS`, its directory row expiring
+      `DIRECTORY_MARGIN` after the row, as the worker writes it (lambda/email_intake/state.py `_listed`).
+    - Default's hard delete reaches every copy: the caps and counters are its `settings` partitions
+      (`WORKSPACE_SETTINGS_KINDS`, the stats partition beside them), the dedupe rows its watermark directory's.
+    - The dedupe rows hold pseudonymous personal data: a sender's count is keyed on an unsalted, truncated sha256 of
+      the address (`state.py` `_hash`), which anyone who knows the address can recompute, and a forward row names its
+      forwarders' domains, which can identify a person. No erasure by email reaches them, in the deployment or in a
+      workspace; D5 rests on their expiry: each has its `ttl` (a sender's count two days, a thread 90, a forward
+      180), and the copy keeps it, so none lives longer than it would have (each directory row, which names its
+      row's key, outlives it by `DIRECTORY_MARGIN`, three days, exactly as the worker writes one in a workspace).
+    - **For M3's delta:** a copied dedupe row whose `ttl` grows afterwards (a thread bumped before the cut-over)
+      needs its directory row's `ttl` refreshed with it, or the directory row expires first and default's hard delete
+      no longer finds that copy; the copy's listing is put-if-new, never rewritten (`_email_intake_listing`).
   - **The plugins (part 2, 7.366.00):** `migrate_copy.py plugins` is no table walk. For each plugin of the
     deployment's ceiling (the workspaces function's `ENABLED_SOURCES`, as `enable_all_plugins.py` reads it; never the
     deployment-only `s3_import`):

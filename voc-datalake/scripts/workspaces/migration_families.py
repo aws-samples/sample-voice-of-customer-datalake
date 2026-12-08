@@ -121,7 +121,9 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'settings', *(f'SETTINGS#{kind}' for kind in _WORKSPACE_SETTINGS)),
     *_forms(_AGG, KEPT, 'deployment_settings', *(f'SETTINGS#{kind}' for kind in _DEPLOYMENT_SETTINGS)),
     *_forms(_AGG, KEPT, 'deployment_settings', 'SETTINGS#fallback_owner', personal=True),
-    *_forms(_AGG, BLOCKER, 'email_intake', 'SETTINGS#email_intake', 'EMAIL_INTAKE#stats'),
+    # the email inbox's caps and its daily counters: their workspace forms exist since E1 (7.319.00:
+    # ``WS#{ws}#SETTINGS#email_intake``, ``WS#{ws}#EMAIL_INTAKE#stats``); M2's ``email-intake`` step copies them
+    *_forms(_AGG, MOVES, 'email_intake', 'SETTINGS#email_intake', 'EMAIL_INTAKE#stats'),
     *_forms(_AGG, MOVES, 'source_runs', 'SOURCE_RUN#'),
     *_forms(_AGG, MOVES, 'scraper_runs', 'SCRAPER_RUN#'),
     *_forms(_AGG, MOVES, 'import_runs', 'IMPORT_RUN', 'IMPORT_RUN#'),
@@ -274,7 +276,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; M2's radar-reviews
     # step moves them, naming each copied partition in default's owner list as it goes (migration_radar_reviews.py)
     *_forms('voc-radar', MOVES, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
-    *_forms('voc-watermarks', BLOCKER, 'email_intake', 'email_intake#', personal=True),
+    # the email intake's dedupe rows (threads, messages, forwards, senders; each with its ttl): their workspace form
+    # exists since E2 (7.331.00: ``WS#{ws}#email_intake#…``, listed in ``WS#{ws}#WATERMARK_KEYS``); M2's
+    # ``email-intake-dedupe`` step copies them, each listed in default's directory before it
+    *_forms('voc-watermarks', MOVES, 'email_intake', 'email_intake#', personal=True),
     # the control rows, the migration's freeze row among them (shared/migration_freeze.py, 7.373.00, M3's own: M3
     # checks the preconditions again under it, so it is placed, never unplaced)
     *_forms('voc-workspaces', KEPT, 'control', 'WORKSPACES', 'SLUG#', 'FORM#', 'PLUGIN#', 'WSDELETE'),
@@ -296,10 +301,12 @@ FORMS: Final[tuple[Form, ...]] = (
 #: and a step walks one. M1 cannot read that table (migrate_copy.py imports migrate_default.py), so a test on M2's
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
-                       'feedback_forms', 'prototype_pins', 'user_contexts', 'board')
+                       'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
+    # the email intake's dedupe rows: their own step, listed in default's watermark directory as the plugins' are
+    ('voc-watermarks', 'email_intake'),
     ('voc-feedback', 'feedback'),
     # 3g3-c E1's and E3's steps: their family stays a blocker (M1 refuses it) until default's delete and the erasure
     # reach it

@@ -47,6 +47,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_fami
 
 import migration_families  # each table's key attributes, the one map M1 reads them from
 
+from email_intake.state import DIRECTORY_MARGIN as INTAKE_DIRECTORY_MARGIN
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.migration_writes import MIGRATED_AT
@@ -452,6 +453,26 @@ def _watermarks_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, 
     return {**key, MIGRATED_FROM: {'source': str(item['source'])}, MIGRATED_AT: at}
 
 
+#: An email intake dedupe row whose ``ttl`` is not a number: its directory row's expiry cannot be the worker's.
+INTAKE_TTL_NOT_A_NUMBER: Final = 'email_intake_ttl_not_a_number'
+
+
+def _email_intake_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """An email intake dedupe row is listed as a watermark is (``WS#{d}#WATERMARK_KEYS`` / ``email_intake#…``), and its
+    directory row expires ``DIRECTORY_MARGIN`` after the row, as E2's worker writes it (lambda/email_intake/state.py
+    ``_listed``), so the directory never outgrows the rows that can still exist. A row with no ttl lists one with none;
+    one whose ttl is not a number (DynamoDB's TTL reads numbers only) refuses the step, named, nothing written.
+    M3's delta must refresh this ttl when a row's grows after the copy (a thread bumped), or the directory row expires
+    first and default's hard delete no longer finds that copy: the put here is put-if-new, never a rewrite."""
+    listing = _watermarks_listing(item, ws, at)
+    ttl = item.get('ttl')
+    if listing is None or ttl is None:
+        return listing
+    if isinstance(ttl, bool) or not isinstance(ttl, (int, Decimal)):
+        raise ItemRefused('email_intake', INTAKE_TTL_NOT_A_NUMBER)
+    return {**listing, 'ttl': int(ttl) + int(INTAKE_DIRECTORY_MARGIN.total_seconds())}
+
+
 def listing_of(table: str, family: str, item: Mapping[str, Any], ws: str) -> dict[str, Any] | None:
     """The listing row ``item`` (a source item) gets, without the migration's marks' times; None when none."""
     listing = LISTINGS.get((table, family))
@@ -542,6 +563,7 @@ def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] |
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
                                                       ('voc-participants', 'participants'): _participants_listing,
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
+                                                      ('voc-watermarks', 'email_intake'): _email_intake_listing,
                                                       ('voc-conversations', 'conversations'): _conversants_listing,
                                                       ('voc-radar', 'radar'): _radar_listing,
                                                       ('voc-radar', 'radar_reviews'): _radar_listing,
@@ -551,7 +573,8 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.
 LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
-LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates'}
+LISTING_TABLES: Final[Mapping[tuple[str, str], str]] = {('voc-watermarks', 'watermarks'): 'voc-aggregates',
+                                                         ('voc-watermarks', 'email_intake'): 'voc-aggregates'}
 #: The families whose rows' registry rows the step puts in default before each page (migration_projects.py
 #: ``register_page``, migration_links.py ``register_links``), counted as listings are (``listed``, ``listed_already``).
 REGISTERED_FAMILIES: Final = frozenset({'projects', 'docshares', 'library'})

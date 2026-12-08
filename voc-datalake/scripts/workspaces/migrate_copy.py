@@ -89,9 +89,9 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
-         watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,design-tools,memory-imports,
-         import-processed} [--apply]
+         watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
+         project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
+         design-tools,memory-imports,import-processed} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -106,6 +106,7 @@ from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Any, Final
@@ -923,8 +924,19 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'conversations': ('voc-conversations', ('conversations',)),
     # M2, plugins and watermarks (part 1): each plugin's watermark ``{plugin}#{key}`` (voc-watermarks, keyed on
     # ``source`` alone), listed first in voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py
-    # ``LISTING_TABLES``). The email intake's dedupe rows are their own family (a blocker, M1).
+    # ``LISTING_TABLES``). The email intake's dedupe rows are their own family, copied by ``email-intake-dedupe``.
     'watermarks': ('voc-watermarks', ('watermarks',)),
+    # The email inbox (docs/multi-workspace.md, "Email intake per workspace"): its caps (``SETTINGS#email_intake`` /
+    # ``config``) and its daily counters (``EMAIL_INTAKE#stats`` / ``{day}``, their ttl kept) under default's prefix,
+    # the forms E1's settings and E2's worker read (shared/email_intake_settings.py ``workspace_config_key``,
+    # ``workspace_stats_key``). The copied caps never turn default's address on: ``address_enabled`` is a workspace's
+    # own field, absent in the deployment's row, so default's address stays off and no slug is claimed.
+    'email-intake': ('voc-aggregates', ('email_intake',)),
+    # Its dedupe rows (``email_intake#{thread,subject,content,message,forward,sender}#…``, their ttl kept) as
+    # ``WS#{d}#email_intake#…`` (shared/ws_repo.py ``watermark_key``, as E2's worker keys them), each listed first in
+    # voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py ``LISTINGS``), the directory default's hard delete
+    # reads.
+    'email-intake-dedupe': ('voc-watermarks', ('email_intake',)),
     # M2h2: the feedback items (``SOURCE#{s}`` / ``FEEDBACK#{id}``), their six partition attributes under default's
     # prefix and their object keys rewritten to the objects' copies (``feedback_item``); default's earliest-date
     # watermark lowered before each page (default's hard delete walks its days from it). Run after ``objects``.
@@ -1099,6 +1111,23 @@ def watermarks_item(item: dict[str, Any]) -> dict[str, Any]:
     it could be neither keyed as default's ingestor reads it nor listed in default's directory."""
     if copier.watermark_parts(str(item[copier.MIGRATED_FROM]['source'])) is None:
         raise copier.ItemRefused('watermarks', WATERMARK_WITHOUT_PLUGIN)
+    return item
+
+
+def email_intake_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The email inbox's rows as they are: its caps and counters (voc-aggregates) whatever they hold; a dedupe row
+    (voc-watermarks) refuses when its ``source`` names no row after the prefix (``watermark_without_plugin``) or its
+    ``ttl`` is not a number (``email_intake_ttl_not_a_number``): its directory row's expiry is the row's ttl plus the
+    worker's margin (migration_copy.py ``_email_intake_listing``), which such a ttl cannot give. The dry run refuses
+    it too, nothing written."""
+    source = item[copier.MIGRATED_FROM].get('source')
+    if source is None:
+        return item
+    if copier.watermark_parts(str(source)) is None:
+        raise copier.ItemRefused('email_intake', WATERMARK_WITHOUT_PLUGIN)
+    ttl = item.get('ttl')
+    if ttl is not None and (isinstance(ttl, bool) or not isinstance(ttl, (int, Decimal))):
+        raise copier.ItemRefused('email_intake', copier.INTAKE_TTL_NOT_A_NUMBER)
     return item
 
 
@@ -1280,6 +1309,7 @@ def engineering_item(item: dict[str, Any]) -> dict[str, Any]:
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
                                                           'user_contexts': objectives_item,
                                                           'watermarks': watermarks_item, 'memory': memory_item,
+                                                          'email_intake': email_intake_item,
                                                           'conversations': conversations_item,
                                                           'engineering': engineering_item,
                                                           'projects': project_rules.projects_item,
@@ -2594,7 +2624,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 #: two (a test holds it), so a family a copy step gains is refused until it is placed.
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
                                   'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
-                                  'web_review_methods', 'board'})
+                                  'web_review_methods', 'board', 'email_intake'})
 
 
 def gone_tables() -> list[str]:
