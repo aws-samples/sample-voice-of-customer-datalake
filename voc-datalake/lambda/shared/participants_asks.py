@@ -14,10 +14,11 @@ mirrors and their listing are the workspace's own (shared/participants_keys.py `
 (shared/participants_tables.py, shared/ingest_tables.py ``scoped_calls``: a key outside the workspace is refused
 before DynamoDB), each ask's partition listed in the workspace's index (``WS#{ws}#PARTICIPANTS``) before its first
 row, so the hard delete reaches it. Every store takes ``workspace`` keyword-only with no default (the store guard,
-shared/test/test_project_workspace_keyword.py). No route or job passes a workspace yet (the switch's). The tokens are
-not per workspace yet: a token row is deployment-wide by design (its key is an unguessable hash, like a review
-link's), ``token_workspace`` reads the workspace a token names, and none is minted in a workspace (shared/
-participants_store.py ``remember_token`` refuses one, ``PARTICIPANT_ASKS_STORE``).
+shared/test/test_project_workspace_keyword.py). No route or job passes a workspace yet (the switch's). A token row is
+deployment-wide by design (its key is an unguessable hash, like a review link's): since 7.480.00 (working) a
+workspace's names its workspace (``WORKSPACE_FIELD``, what ``token_workspace`` reads), is listed in the workspace's
+index before it is written (``token_index_key``), and is deleted only while it names the workspace
+(``release_token``).
 """
 from __future__ import annotations
 
@@ -44,15 +45,14 @@ from shared.ingest_tables import scoped_calls
 from shared.logging import logger
 from shared.participants_keys import (
     ASKS_PARTITION,
-    PARTICIPANT_ASKS_STORE,
     ask_partition,
     asks_index_pk,
     participants_index_key,
     person_partition,
+    token_index_key,
 )
 from shared.participants_store import remember_token
 from shared.participants_tables import delete_many, rows_by_id_in, scoped_rows
-from shared.project_keys import NotPerWorkspaceError
 from shared.scoped_query import iter_partition
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, named_scope, ws_table
 
@@ -271,16 +271,13 @@ def delete_ask(table: Any, ask: Mapping[str, Any], rows: Sequence[Mapping[str, A
                actor: Mapping[str, str], *, workspace: WorkspaceScope | None) -> int:
     """Delete a finished or cancelled ask: its META, every recipient row, each recipient's mirror and each recipient's
     RESPONSE token (so a later form answer is no longer attributed to it; a token a cancelled ask's job minted after
-    ``rows`` were read is left, and attributes nothing: ``live_response``; in a workspace no token is minted, and a
-    row naming one refuses before anything is deleted), after its record in ``AUDIT#delete``
+    ``rows`` were read is left, and attributes nothing: ``live_response``; in a workspace each is released only
+    while it names the workspace, before the rows, so a retry still finds them), after its record in ``AUDIT#delete``
     (``delete_audit.record_delete_once``, kind ``participant_ask``: who deleted it, when, who sent it, when and for
     which project, and its counts; the audit-row guard keeps it). Every UNSUB token stays: an unsubscribe link already
     sent keeps working. ``rows`` are its recipient rows. The record is written first and only once, so a delete is
     recorded even if the rest fails, and a retry never overwrites it. How many recipients it had."""
     ask_id = str(ask['ask_id'])
-    if workspace is not None and any(isinstance(row.get('response_token_hash'), str) for row in rows):
-        # none can be minted there yet (A1b moves the tokens): refused as the erasure refuses a token holder
-        raise NotPerWorkspaceError(f'{PARTICIPANT_ASKS_STORE} is not per workspace yet')
     target = {'ask_id': ask_id, 'created_by': str(ask.get('created_by') or ''),
               'created_at': str(ask.get('created_at') or ''),
               **({'project_id': str(ask['project_id'])} if ask.get('project_id') else {}),
@@ -290,6 +287,9 @@ def delete_ask(table: Any, ask: Mapping[str, Any], rows: Sequence[Mapping[str, A
     # (a retried delete keeps the first record: who deleted it first, and when)
     record_delete_once(table, kind=ASK_DELETE_KIND, record_id=record_id, target=target, actor=actor, counts=counts)
     if workspace is not None:
+        for row in rows:
+            if isinstance(row.get('response_token_hash'), str):
+                release_token(table, row['response_token_hash'], RESPONSE_SK, workspace=workspace)
         delete_many(table, [*(key for row in rows for key in (
             recipient_key(ask_id, str(row['person_id']), workspace=workspace),
             _mirror_key(ask_id, str(row['person_id']), workspace=workspace))),
@@ -326,22 +326,44 @@ def settle_recipient(table: Any, ask_id: str, person_id: str, status: str, *, wo
                              ExpressionAttributeNames=names, ExpressionAttributeValues=values)
 
 
-def mint_response_token(table: Any, ask: Mapping[str, Any], person_id: str) -> str:
-    """A fresh form-attribution token for one recipient of ``ask`` (only its hash is stored)."""
+def _put_token(table: Any, item: Mapping[str, Any], token_hash: str, *, workspace: WorkspaceScope | None) -> None:
+    """Write a token's row, ``TOKEN#{sha}``: deployment-wide by design whatever its scope (the emailed link carries
+    the token alone). In a workspace it names the workspace (``WORKSPACE_FIELD``, what ``token_workspace`` reads), and
+    its index row is written first, so the hard delete's token sweep releases every token row there is (7.480.00)."""
+    if workspace is None:
+        table.put_item(Item=dict(item))
+        return
+    scoped_calls(table, workspace).put_item(Item=token_index_key(token_hash, workspace=workspace))
+    table.put_item(Item={**item, WORKSPACE_FIELD: workspace.ws})
+
+
+def mint_response_token(table: Any, ask: Mapping[str, Any], person_id: str, *,
+                        workspace: WorkspaceScope | None) -> str:
+    """A fresh form-attribution token for one recipient of ``ask`` (only its hash is stored), in the ask's scope."""
     token = new_token()
     token_hash = sha256_hex(token)
     item: dict[str, Any] = {**hashed_token_key(token_hash, RESPONSE_SK), 'ask_id': ask['ask_id'],
                             'person_id': person_id}
     if ask.get('project_id'):
         item['project_id'] = ask['project_id']
-    table.put_item(Item=item)
+    _put_token(table, item, token_hash, workspace=workspace)
     # (only while the recipient row exists: a deleted ask's row is never recreated by a late send)
-    # deployment: no token is minted in a workspace yet (remember_token refuses one: A1b moves them)
-    conditional_write(table.update_item, Key=recipient_key(str(ask['ask_id']), person_id, workspace=None),
+    conditional_write(scoped_calls(table, workspace).update_item,
+                      Key=recipient_key(str(ask['ask_id']), person_id, workspace=workspace),
                       UpdateExpression='SET response_token_hash = :h', ConditionExpression='attribute_exists(pk)',
                       ExpressionAttributeValues={':h': token_hash})
-    remember_token(table, person_id, token_hash, unsubscribe=False, workspace=None)
+    remember_token(table, person_id, token_hash, unsubscribe=False, workspace=workspace)
     return token
+
+
+def release_token(table: Any, token_hash: str, kind: str, *, workspace: WorkspaceScope) -> bool:
+    """Delete a workspace's token row (``TOKEN#{sha}`` / ``kind``) only while it names ``workspace``: the key names no
+    workspace (the deployment's tokens share it), so the condition is what keeps a workspace's delete to its own
+    (shared/ws_repo.py ``_release_naming``'s rule). False, nothing deleted, when it does not (no row, the
+    deployment's, another workspace's)."""
+    return conditional_write(table.delete_item, Key=hashed_token_key(token_hash, kind),
+                             ConditionExpression='#ws = :ws', ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
+                             ExpressionAttributeValues={':ws': workspace.ws})
 
 
 def live_response(table: Any, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
@@ -354,11 +376,13 @@ def live_response(table: Any, row: Mapping[str, Any], *, workspace: WorkspaceSco
     return isinstance(item, dict)
 
 
-def mint_unsubscribe_token(table: Any, person_id: str) -> str:
+def mint_unsubscribe_token(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """A fresh unsubscribe token for the person of the scope (only its hash is stored)."""
     token = new_token()
     token_hash = sha256_hex(token)
-    table.put_item(Item={**hashed_token_key(token_hash, UNSUBSCRIBE_SK), 'person_id': person_id})
-    remember_token(table, person_id, token_hash, unsubscribe=True, workspace=None)
+    _put_token(table, {**hashed_token_key(token_hash, UNSUBSCRIBE_SK), 'person_id': person_id}, token_hash,
+               workspace=workspace)
+    remember_token(table, person_id, token_hash, unsubscribe=True, workspace=workspace)
     return token
 
 

@@ -41,7 +41,6 @@ from shared.participants_keys import (
     person_key,
 )
 from shared.participants_store import create_person
-from shared.project_keys import NotPerWorkspaceError
 from shared.test.moto_tables import create_table_with_gsi1
 from shared.ws_repo import WorkspaceScope
 
@@ -168,15 +167,17 @@ def test_a_workspaces_ask_is_deleted_whole_and_recorded_naming_it(table):
     assert (record['target']['workspace_id'], record['target']['ask_id']) == (A.ws, ASK_ID)
 
 
-def test_a_workspace_ask_naming_a_token_refuses_its_delete_before_anything_goes(table):
+def test_a_workspace_ask_naming_a_token_is_deleted_whole_with_it(table):
+    """Since 7.480.00 a workspace ask's recipients may hold tokens: its delete releases each one naming the workspace
+    with the ask's rows."""
     _ask(table, A)
     rows = [{**row, 'response_token_hash': 'h' * 64} for row in recipient_rows(table, ASK_ID, workspace=A)]
+    table.put_item(Item={'pk': f'TOKEN#{"h" * 64}', 'sk': 'RESPONSE', 'ask_id': ASK_ID, 'person_id': PEOPLE[0],
+                         'workspace_id': A.ws})
     ask = get_ask(table, ASK_ID, workspace=A)
     assert ask is not None
-    before = _keys(table)
-    with pytest.raises(NotPerWorkspaceError, match='Participant tokens'):
-        delete_ask(table, ask, rows, ACTOR, workspace=A)
-    assert _keys(table) == before
+    assert delete_ask(table, ask, rows, ACTOR, workspace=A) == 3
+    assert not [key for key in _keys(table) if key[0].startswith(('TOKEN#', ask_partition(ASK_ID, workspace=A)))]
 
 
 # ---- the erasure of a workspace person who has asks ----
@@ -206,11 +207,15 @@ def test_a_workspace_persons_asks_are_erased_like_the_deployments(table):
     assert (f'WS#{A.ws}#PERSON#{person_id}', f'ASK#{ASK_ID}') not in _keys(table)   # the mirror gone
 
 
-def test_a_workspace_person_holding_a_token_is_still_refused(table):
+def test_a_workspace_persons_erasure_never_releases_a_token_naming_another_scope(table):
+    """Since 7.480.00 a token holder is erased (its tokens released); a hash on the person whose token row names
+    another workspace, or none (the deployment's), is never deleted by this workspace's erasure."""
     person_id = _person(table)
-    table.update_item(Key=person_key(person_id, workspace=A), UpdateExpression='ADD token_hashes :h',
-                      ExpressionAttributeValues={':h': {'h' * 64}})
-    before = _keys(table)
-    with pytest.raises(NotPerWorkspaceError, match='Participant tokens'):
-        erase_person(table, person_id, legal_basis='erasure_request', actor=ACTOR, workspace=A)
-    assert _keys(table) == before
+    for token_hash, owner in (('b' * 64, {'workspace_id': B.ws}), ('d' * 64, {})):
+        table.update_item(Key=person_key(person_id, workspace=A), UpdateExpression='ADD token_hashes :h',
+                          ExpressionAttributeValues={':h': {token_hash}})
+        table.put_item(Item={'pk': f'TOKEN#{token_hash}', 'sk': 'UNSUB', 'person_id': person_id, **owner})
+    removed = erase_person(table, person_id, legal_basis='erasure_request', actor=ACTOR, workspace=A)
+    assert removed['tokens'] == 2
+    assert {(f'TOKEN#{"b" * 64}', 'UNSUB'), (f'TOKEN#{"d" * 64}', 'UNSUB')} <= _keys(table)
+    assert (person_key(person_id, workspace=A)['pk'], 'META') not in _keys(table)

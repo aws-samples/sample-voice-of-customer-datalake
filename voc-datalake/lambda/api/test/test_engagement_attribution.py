@@ -37,7 +37,7 @@ def _recipient(world, project_id=None):
     if project_id:
         fields['project_id'] = project_id
     ask = create_ask(world.participants, fields, [person['person_id']], 'admin-sub', workspace=None)
-    token = mint_response_token(world.participants, ask, person['person_id'])
+    token = mint_response_token(world.participants, ask, person['person_id'], workspace=None)
     return person['person_id'], ask['ask_id'], token
 
 

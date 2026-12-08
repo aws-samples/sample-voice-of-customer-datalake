@@ -24,6 +24,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared.aws import get_dynamodb_resource
 from shared.logging import logger
 from shared.participants_asks import RESPONSE_SK, live_response, mark_responded, resolve_token
+from shared.ws_repo import WORKSPACE_FIELD
 
 ATTRIBUTION_FIELD = 'participant_token'
 
@@ -46,7 +47,10 @@ def resolve_participant(body: Mapping[str, Any]) -> dict[str, str] | None:
         return None
     try:
         row = resolve_token(table, token, RESPONSE_SK)
-        if row is None or not isinstance(row.get('ask_id'), str) or not live_response(table, row, workspace=None):
+        # A deployment form attributes the deployment's tokens only: one naming a workspace (or anything in its
+        # workspace field) is that workspace's (7.480.00), and its answer is kept unattributed here.
+        if (row is None or not isinstance(row.get('ask_id'), str) or WORKSPACE_FIELD in row
+                or not live_response(table, row, workspace=None)):
             return None
     except (ClientError, BotoCoreError):
         logger.exception('Participant token could not be read; the answer is kept unattributed')

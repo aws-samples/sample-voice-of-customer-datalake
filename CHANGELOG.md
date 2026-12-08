@@ -18,6 +18,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.480.00] - 2026-12-08
+
+The participants' tokens get their workspace form: a token row stays `TOKEN#{sha}` (deployment-wide by design: the
+emailed link carries the token alone), and a workspace's names its workspace, is listed in the workspace's index
+before it is written, and is deleted only while it names the workspace; a workspace ask's delete and a workspace
+person's erasure release theirs, and the hard delete releases every one (the Mac's 19:43, the third blocker family,
+participant_asks: its second slice, A1b). Plumbing at the store: no route or job passes a workspace yet. M2's step is
+the next slice (A2), so `participant_asks` stays a blocker family for now.
+
+### Changed
+
+- **The keys** (`lambda/shared/participants_keys.py`): `token_index_key` (`WS#{ws}#PARTICIPANTS` / `TOKEN#{sha}`, a
+  token's hash only) and `indexed_token`. The tokens' refusal (`PARTICIPANT_ASKS_STORE`) is gone.
+- **The mint** (`lambda/shared/participants_asks.py`): `mint_response_token` and `mint_unsubscribe_token` take
+  `*, workspace`. In a workspace the token's index row is written first (through the layer), then the token row naming
+  the workspace (`workspace_id`, what `token_workspace` already reads), then the recipient row's hash and the
+  person's (`remember_token`), each through the layer. The deployment's requests are unchanged.
+- **The release** (`release_token`): a DeleteItem of `TOKEN#{sha}` / its kind, only while the row names the workspace
+  (as `shared/ws_repo.py`'s routing rows are released): never the deployment's token or another workspace's.
+- **The ask's delete** in a workspace releases each recipient's response token, before its rows (it refused before).
+- **The erasure** (`lambda/shared/participants_erasure.py`): a workspace person holding tokens is erased, each token
+  released (both kinds) before the person's `META` goes; a hash whose row names another scope is never touched.
+- **A deployment form** (`lambda/shared/feedback_form_participants.py`) never attributes an answer to a token naming
+  a workspace.
+- **The hard delete**: a new `participant_tokens` entry, before `participants` (which drops the index), reads the
+  index's `TOKEN#` rows for their keys alone, releases each token (`release_token`), then deletes its index row.
+  **IAM** (`participantTokens`, only in a build of the job): DeleteItem of `TOKEN#*` in voc-participants, no read; the
+  key names no workspace (the deployment's tokens share it), so the condition in the code keeps it to the
+  workspace's, as for `DOCSHARE#*`, `PROJECT_ID#*` and `VOICE#*`. The role's plain Query statements are now deferred
+  with its keys-only reads (`query`), so an overflow of its inline policy moves reads, never a delete.
+- **The erasure by email's grants** (`lib/stacks/retention-participants.ts`, the round-1 review's blocking finding):
+  DeleteItem of `TOKEN#*` (a workspace person's tokens, each released only while it names the workspace), and the
+  UpdateItem of a workspace's ask's recipient row (`WS#{id}#ASK#*`), which 7.454.00's erasure of a workspace person's
+  asks already sends and the role lacked: neither can be sent today (no workspace ask or token exists before the
+  switch), and the recording test now holds both.
+- **The callers** name the deployment (`workspace=None`): the send job's two mints (`LITERAL_NONE` +2 there; the asks'
+  module's last 3 gone, and its raw-access count down by 2).
+- `docs/multi-workspace.md` 3d's note, `TENETS.md` D5 and `jobs/retention/participants.py`: a token holder is erased,
+  not refused, so the erasure by email's refusal cap is reached only by a person still there after two "not found".
+
+### Tests
+
+- `lambda/shared/test/test_participant_tokens_workspace.py` (new, 8 tests): a token's index row's shape; a
+  workspace's tokens name it and are listed and remembered there; a deployment token names none; the index row is
+  written before the token; a token is released only by the workspace it names; a workspace ask's delete releases its
+  recipients' tokens; a workspace person holding tokens is erased with them; a deployment form never attributes a
+  workspace's token.
+- `lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py` (new, 3 tests): the token sweep releases the
+  workspace's tokens of both kinds and no other, and deletes a malformed index row, counted; a whole delete leaves
+  none; it runs before the participants' index is dropped.
+- `lambda/jobs/retention/test/test_participant_erasure_workspace_grants.py` (new, 1 test): a workspace person with an
+  ask and tokens is erased by email through calls the worker's grants allow (red on the grants before this entry: the
+  workspace ask's recipient update first).
+- Changed to the new rule: `test_participants_workspace.py` (a token's hash remembered on the workspace's person; a
+  token holder erased), `test_participant_asks_workspace.py` (a token's ask deleted whole; an erasure never releases a
+  token naming another scope), the retention job's refusal test (a stub refuses, as no family does), the delete's
+  order, registry and CDK pins (`workspace-delete-worker.test.ts`, `customer-data-deletes.test.ts`,
+  `processing-stack-retention.test.ts`), the ratchets. The 64-hex pattern has one home (`shared/digests.py`
+  `SHA256_HEX_RE`, which `plan_canonical.py`'s `FINGERPRINT_RE` names); the delete's token sweep removes a page's
+  index rows in one batch; the deployment form refuses by the workspace field (a malformed one never raises).
+- Red first: each of 16 one-part breaks turns a test red (the token not listed in the index, or listed after its
+  row; its row naming no workspace; the recipient row's hash on the deployment's; the release unconditioned; the
+  ask's delete or the erasure keeping the tokens, or the erasure releasing the response tokens only; a deployment
+  form attributing a workspace's token; the sweep releasing nothing, the unsubscribe tokens only, miscounting its
+  releases, or running after the participants entry; the delete role's IAM unable to release a token; the erasure
+  worker's unable to release a token or to strip a workspace ask's recipient).
+
+### Tenet check
+
+- **Trust:** D5: every token row of a workspace is listed before it is written, so its hard delete reaches it, and a
+  workspace person's erasure releases theirs (a holder is no longer refused); D2: a workspace's token names it and is
+  released only in its name, never the deployment's or another's. The IAM widening: the delete role's DeleteItem
+  of `TOKEN#*` (only in a build of the job), and in every build voc-retention's DeleteItem of `TOKEN#*` (it already
+  held BatchWriteItem there) and its UpdateItem of a workspace ask's recipient row (`WS#{id}#ASK#*`, the update
+  attributes only); each delete conditioned in the code on the row naming the workspace.
+- **Scale:** one more put per token in a workspace (its index row); the hard delete one DeleteItem per token kind.
+  The deployment's tokens unchanged.
+- **What it is not:** no route, job or page passes a workspace yet; M2's step (A2) is next, and M3 stamps the
+  deployment's existing tokens in place (`workspace_id` = default).
+- **Open, before a token can be minted in a workspace (the switch, D5):** a token minted after the delete's
+  `participant_tokens` entry and before `participants` drops the index would lose its index row unreleased: the send
+  job's mints in a workspace must check that the workspace is active, as 4d-1's writers do (the delete's fence then
+  waits them out). And M3's stamp of the deployment's tokens (`workspace_id` = default) must change the deployment
+  form's check (`feedback_form_participants.py`, a token naming a workspace attributes nothing) in the same slice.
+  And an erasure racing a send in the same workspace (round 2): a token minted after the erasure read the person's
+  hashes and before its `META` went keeps the erased id until the hard delete; the send's mint must check the
+  person (its tombstone) first, or the erasure read the hashes again after `META` is gone, before the switch.
+- **TENETS.md** tenet 6's gap names the `TOKEN#*` DeleteItem beside `DOCSHARE#*`, `PROJECT_ID#*` and `VOICE#*`.
+
 ## [7.479.00] - 2026-12-08
 
 Default's own whole-source erasure (7.475.00), its two follow-ups from train 30's carry: a job refused inside M3's

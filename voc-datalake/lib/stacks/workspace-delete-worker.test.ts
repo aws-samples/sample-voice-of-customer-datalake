@@ -23,7 +23,7 @@ import { PROCESSOR_DROP_COUNT_ATTRIBUTES } from './processing-roles';
 import {
   AGENT_PARTITIONS, CONTROL_ROW_DELETES, CONVERSATION_PARTITIONS, DELETE_AUDIT_PARTITION, DELETE_JOB_PARTITION,
   engineeringObjectsOf, engineeringPartitionsOf, MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS,
-  PARTICIPANT_PARTITIONS, PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
+  PARTICIPANT_PARTITIONS, PARTICIPANT_TOKEN_PARTITIONS, PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
   TOMBSTONE_PARTITIONS, VOICE_SESSION_PARTITIONS,
   WORKSPACE_DELETE_MAX_EVENT_AGE_MINUTES, WORKSPACE_DELETE_RESERVED_CONCURRENCY,
 } from './workspace-delete-worker';
@@ -204,7 +204,8 @@ describe('the voc-workspace-delete job', () => {
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'exportJobs', 'featureRequests', 'feedback', 'importObjects', 'memory',
-      'metricTypeIndex', 'objects', 'participants', 'projects', 'radar', 'tombstones', 'watermarks']);
+      'metricTypeIndex', 'objects', 'participantTokens', 'participants', 'projects', 'radar', 'tombstones',
+      'watermarks']);
   });
 
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
@@ -261,7 +262,11 @@ describe('the voc-workspace-delete job', () => {
   it('voc-participants: its project partitions, and a keys-only sweep of one workspace\'s index, people and lists', () => {
     expect(PARTICIPANT_PARTITIONS).toStrictEqual([`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
       `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`, `WS#${ONE}#ASK#*`]);
+    // (7.480.00) its tokens' rows, deployment-wide by design: DeleteItem alone, the code's condition keeping it to the
+    // workspace's; no read.
+    expect(PARTICIPANT_TOKEN_PARTITIONS).toStrictEqual(['TOKEN#*']);
     expect(on('Participants')).toStrictEqual(sorted([
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['TOKEN#*']) },
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys([`WS#${ONE}#PROJECT#*`]) },
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(PARTICIPANT_PARTITIONS) },
       { actions: ['dynamodb:Query'], index: null, condition: keysOnly(PARTICIPANT_PARTITIONS) },

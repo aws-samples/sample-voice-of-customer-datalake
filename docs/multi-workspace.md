@@ -185,6 +185,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.476.00 | 3h-M3, the cut-over, M3-4 part 2 (an operator's script; nothing changes for anyone: `run` writes a mark only after a verify that is ready, M3-3b's, and only with the opening that follows it in the same hold, M3-4's routes and M3-5's open; neither is built): [the cut-over mark](#the-cut-over-mark)'s step 4, its writer. One transaction (`scripts/workspaces/migrate_mark.py`): the mark put only if there is none (default's id, the release, the verified digests' summary as counts and digests only, when, the operator, the run's holder), the freeze row the one this run holds, the migration lock this run's live hold, default's `META` `migrating` to `active` (its listing row stays `migrating` until step 7, so the schedules take default only once writes open); a failed condition is named. Once a mark exists no run lifts the freeze row, and the freeze's delete is one transaction with a check that no mark is there. Under the freeze a malformed mark raises for the erasure's reach (`migrating_default`, `mark_names`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.476.00. |
 | 7.477.00 | 3h-M2, option C part 1 (the owner, 12-08: the `processed/` copies' 90-day clock): each copy `import-processed` makes carries its source's upload date, the source's `LastModified` in UTC, as the user metadata `voc-source-uploaded` (`migration_objects.py` `source_stamp`, `STAMPED_FAMILIES`), the copy's kept headers being the source's plus exactly that stamp: put, digested, compared with a copy there and read back, so a copy there with another date or other bytes stops the family (`object_differs`), never overwritten, and a copy made before 7.477.00 (the source's bytes and headers, no stamp) by its own name (`copy_unstamped`), kept; a source naming no date is refused (`source_undated`). No other family is stamped. Part 2, the cleanup deleting each copy on its date, follows. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.477.00. |
 | 7.478.00 | 3h-M4, option C part 2 (voc-lead's 18:46 (b)): `scripts/workspaces/expire_processed.py expire-processed`, operator-run after the cut-over (the mark names default, writes open, default active and the migration's), deletes each of default's `processed/` copies once its stamp plus the bucket's 90 days has passed (at the next day's midnight UTC, as S3 rounds), as the bucket's rule deletes (a delete marker, every version kept noncurrent for its 7 days) and only while the version read is current, under the migration lock for a page with a due copy, an upload landing with the delete never hidden (the marker taken off again, `changed`), each delete recorded `pending` then `deleted` (left pending when the delete raises; a completed apply settles what a stop left as `not_current`) in `WS#{d}` / `MIGRATION#expired#processed#{keyed digest}#{version}` with why and the run's holder, the run with its operator in `MIGRATION#runs`; unstamped and malformed copies are counted and skipped (`migration_processed_expiry.py`). It is to be the first command of M4's cleanup script. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.478.00. |
+| 7.480.00 | **The participants' tokens get their workspace form (participant_asks A1b, plumbing)**: a token row stays `TOKEN#{sha}` (deployment-wide by design); a workspace's names its workspace, is listed in `WS#{ws}#PARTICIPANTS` before it is written (`shared/participants_keys.py` `token_index_key`) and is deleted only while it names the workspace (`shared/participants_asks.py` `release_token`). A workspace ask's delete and a workspace person's erasure release theirs (a token holder is erased, no longer refused); a deployment form never attributes a workspace's token. **Hard delete**: the `participant_tokens` entry, before `participants`. **IAM**: the delete role's DeleteItem of `TOKEN#*` in voc-participants (conditioned in the code), only in a build of the job; voc-retention's DeleteItem of `TOKEN#*` and UpdateItem of `WS#{id}#ASK#*` (a workspace person's erasure), in every build. **Load**: one more put per token in a workspace. Tests: `lambda/shared/test/test_participant_tokens_workspace.py`, `lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.480.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1017,17 +1018,15 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   persona copy within one workspace, and the promote into the company library (`shared/persona_copy_routes.py`
   `promote`, the library's routes being `shared/company_personas_routes.py`) with its avatars under `ws/{ws}/`. Still
   the deployment's, refusing a workspace: the asks, their recipients, tokens and send counters (the asks, their
-  recipients have their workspace form since 7.454.00, working; the send counts stay the deployment's; the tokens
-  still refuse one), a
+  recipients have their workspace form since 7.454.00, and the tokens since 7.480.00, both working: deployment-wide
+  `TOKEN#{sha}` rows naming the workspace, listed in its index; the send counts stay the deployment's), a
   new person (the engagement settings that decide who may be added; lifted in 7.448.00), and the ballots' own rows (each ballots helper refuses one
   itself, whatever the project gate decides). A project's links in voc-participants are swept with the project
   (`project_partitions`), not through the index. The slice that moves the asks, their recipients and the tokens into
-  their workspace must first have `erase_person` erase a workspace person's asks and tokens (7.454.00 erases the
-  asks; the tokens' slice, A1b, the tokens) (it refuses such a person
-  today, and the erasure by email, 7.72.00, would then report it as not erased on every run). Before the tokens move,
-  that slice also lifts the erasure by email's cap of 500 refused people in one run (past it the job fails, named:
-  the cursor carries the run's refusals; the cap holds only while no workspace person can hold a token): it keeps them
-  in the job's own saved row rather than the cursor, or ends the phase with `participants_complete: false` at the cap.
+  their workspace must first have `erase_person` erase a workspace person's asks and tokens: done, 7.454.00 the
+  asks and 7.480.00 the tokens (each released only while it names the workspace), so such a person is erased, never
+  refused, and the erasure by email's cap of 500 refused people in one run (past it the job fails, named: the cursor
+  carries the run's refusals) is reached only by people still there after two "not found", as before.
 - **3e, series, comments, links and objects** (done, 7.37.00: the status row above): a series keeps its id in every
   scope (`shared/document_series.py` `series_id`: project ids are unique), and its comment partition is
   `WS#{ws}#DCOMMENTS#{project}#{series}` in a workspace (`shared/project_keys.py` `comments_pk`), listed in the
@@ -1354,14 +1353,12 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   Lifting `upsert_person`'s refusal of a new person in a workspace (`PARTICIPANT_SETTINGS_STORE`) is now unblocked by
   this slice; it still waits for the engagement settings to move into their workspace, and is not lifted here (lifted
   in 7.448.00, working: the settings have their workspace form, `WS#{ws}#SETTINGS` / `engagement`, and a new person in
-  a workspace is judged by them; both conditions below hold there, since no workspace person can hold an ask or a token
-  while those stores refuse a workspace, and the erasure saves a refusal on the job's own row,
-  jobs/retention/participants.py). Before
-  that lift, and before the asks, their recipients and the tokens move into their workspace (the stores that refuse a
-  workspace with `PARTICIPANT_ASKS_STORE`), `erase_person` must erase a workspace person's asks and tokens (it refuses
-  such a person today, `NotPerWorkspaceError`, and the erasure by email would then keep refusing them), and the
-  erasure by email must keep its run's refusals in the job's own saved row rather than the cursor, or end the phase
-  with `participants_complete: false` at its cap of 500, instead of failing the job.
+  a workspace is judged by them, and the erasure saves a refusal on the job's own row,
+  jobs/retention/participants.py). Before the asks, their recipients and the tokens moved into their workspace,
+  `erase_person` had to erase a workspace person's asks and tokens: it does (7.454.00 the asks, 7.480.00 the tokens,
+  each released only while it names the workspace, by the erasure worker's DeleteItem of `TOKEN#*`), so such a person
+  is erased, never refused, and the erasure by email's cap of 500 refused people is reached only by people still there
+  after two "not found".
 - **3g2-raw, an edit's raw copy behind an erasure** (narrowed in 7.72.03, not closed; found in 7.72.03's review; not a
   blocker of the switch): the boards' edit routes write, then archive (`shared/feature_requests_routes.py`
   `put_support_route`: `put_support` then `archive_support`; `put_request`: `update_request` then `archive_request`),

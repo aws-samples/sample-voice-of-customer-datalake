@@ -389,8 +389,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # themselves: the registry's scoped Query (iter_registered_project_ids) and the claim's read and conditional
     # delete (project_claim, release_project_claim), outside every workspace by design; and (the entry after
     # 7.299.00) shared/voice_sessions.py release_workspace_session, a session row's conditional delete by its own
-    # key (VOICE#{session}, also outside every workspace). The counts do not move.
-    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 1, 'ingest_table(None)': 1}),
+    # key (VOICE#{session}, also outside every workspace). The counts do not move. +1 Table (7.480.00, working):
+    # voc-participants, handed only to shared/participants_asks.py release_token, a workspace's token row's
+    # conditional delete by its own key (TOKEN#{sha}, outside every workspace by design; the participant_tokens entry).
+    'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 2, 'ingest_table(None)': 1}),
     'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 3}),
     'lambda/memory/scanner/handler.py': (3, {'Table': 1}),
     # The processor's two paths (docs/multi-workspace.md) go through shared/ingest_tables.py `table_view` (its message's
@@ -485,9 +487,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # route's gate is).
     'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 6}),
     # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
-    # S1c-a: +2 accessor calls, the two token mints' `remember_token` (the tokens are the asks', deployment-wide).
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.
-    'lambda/shared/participants_asks.py': (3, {'batch': 2, 'project accessor(workspace=None)': 2}),
+    # (7.480.00: the two token mints' `remember_token` calls take the mint's scope, -2 accessor calls.)
+    'lambda/shared/participants_asks.py': (3, {'batch': 2}),
     # S1c-a: +2 accessor calls, the deployment path's person read and list removals (`_erase_deployment`).
     'lambda/shared/participants_erasure.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
     # S1c-a: +25 accessor calls, every list and people route (the deployment's people). +1 (the email probes): a

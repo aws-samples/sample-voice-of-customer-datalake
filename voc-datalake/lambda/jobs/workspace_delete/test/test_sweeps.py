@@ -92,8 +92,8 @@ def test_the_entries_run_in_the_designs_order():
         'board',
         'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
         'category_access', 'user_contexts', 'docshares', 'projects',
-        'participants', 'participant_settings', 'library', 'agents', 'engineering', 'conversations',
-        'control_rows']
+        'participant_tokens', 'participants', 'participant_settings', 'library', 'agents', 'engineering',
+        'conversations', 'control_rows']
 
 
 def test_only_the_feedback_and_the_memory_are_tombstoned():

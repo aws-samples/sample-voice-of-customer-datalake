@@ -100,6 +100,7 @@ max-returns = 8
 # sharing them without a conftest, whose change would touch every test in the folder): F811 is that name as a parameter.
 "lambda/shared/test/test_migration_routes_*.py" = ["F811"]
 "lambda/shared/mcp_tokens.py" = ["S105"]                  # token-format prefixes, not secrets
+"lambda/shared/participants_keys.py" = ["S105"]            # a token index row's key prefix, not a secret
 "lambda/shared/mcp_global_tokens.py" = ["S105"]           # partition keys, not secrets
 "lambda/api/mcp_tokens_handler.py" = ["S105"]             # a "Token not found" message, not a secret
 "lambda/api/test/global_mcp_world.py" = ["S101"]          # test-support module: its helpers assert the MCP frames

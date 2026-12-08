@@ -14,8 +14,8 @@ shared/test/test_project_workspace_keyword.py): with ``workspace=None`` each req
 workspace the person, its guard and its ``gsi1`` partition are the workspace's (shared/participants_keys.py), every call
 goes through the workspace layer (shared/participants_tables.py), and a new person's partition and guard are listed
 in the workspace's index (``WS#{ws}#PARTICIPANTS``) in the person's own transaction, so the hard delete finds them. A
-person's tokens are still the deployment's (the asks have their workspace form since 7.454.00): minting one in a
-workspace is refused (``PARTICIPANT_ASKS_STORE``).
+person's tokens are deployment-wide by design (the link carries the token alone); a workspace's names its
+workspace (7.480.00), and its hash is remembered on the workspace's person (``remember_token``).
 """
 from __future__ import annotations
 
@@ -39,7 +39,6 @@ from shared.exceptions import ConflictError, NotFoundError
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
 from shared.participants_keys import (
-    PARTICIPANT_ASKS_STORE,
     email_guard_key,
     participants_index_key,
     people_index_pk,
@@ -47,7 +46,6 @@ from shared.participants_keys import (
 )
 from shared.participants_settings import load_settings, may_add_person
 from shared.participants_tables import rows_by_id_in, scoped_rows, transact
-from shared.project_keys import require_deployment
 from shared.ws_repo import WorkspaceScope
 
 PERSON_PREFIX: Final = 'per'
@@ -210,16 +208,16 @@ def list_people(table: Any, query: str = '', *, workspace: WorkspaceScope | None
 
 def remember_token(table: Any, person_id: str, token_hash: str, *, unsubscribe: bool,
                    workspace: WorkspaceScope | None) -> None:
-    """Record a minted token's hash on the person (erasure deletes every one of them). The tokens are the asks'
-    (deployment-wide): a workspace is refused."""
-    require_deployment(workspace, PARTICIPANT_ASKS_STORE)
+    """Record a minted token's hash on the person (erasure deletes every one of them), in the person's own scope
+    (7.480.00: a workspace's token names its workspace)."""
     expression = 'ADD token_hashes :h'
     values: dict[str, Any] = {':h': {token_hash}}
     if unsubscribe:
         expression += ' SET unsub_token_hash = :t'
         values[':t'] = token_hash
-    table.update_item(Key=person_key(person_id, workspace=workspace), UpdateExpression=expression,
-                      ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues=values)
+    scoped_calls(table, workspace).update_item(Key=person_key(person_id, workspace=workspace),
+                                               UpdateExpression=expression, ConditionExpression='attribute_exists(pk)',
+                                               ExpressionAttributeValues=values)
 
 
 def mark_unsubscribed(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> bool:

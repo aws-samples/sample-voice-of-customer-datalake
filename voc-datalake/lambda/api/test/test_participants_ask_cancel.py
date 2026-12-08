@@ -199,11 +199,11 @@ def test_a_response_token_its_job_minted_while_the_ask_was_deleted_attributes_no
     ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
     [row] = recipient_rows(world.participants, ask_id, workspace=None)
-    live = mint_response_token(world.participants, ask, str(row['person_id']))
+    live = mint_response_token(world.participants, ask, str(row['person_id']), workspace=None)
     assert feedback_form_participants.resolve_participant({'participant_token': live}) is not None
     # (the delete read the rows first; the job minted the token, then the delete ran on what it had read)
     delete_ask(world.participants, ask, [dict(row)], {'sub': 'admin-sub', 'kind': 'user'}, workspace=None)
-    late = mint_response_token(world.participants, ask, str(row['person_id']))
+    late = mint_response_token(world.participants, ask, str(row['person_id']), workspace=None)
     assert _token(world, _hash(late), 'RESPONSE') is not None
     # (both outlive the ask, the one minted between the delete's read and its run and the one minted after it, and
     # neither attributes an answer)

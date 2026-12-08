@@ -26,9 +26,10 @@ The asks (``ASK#{id}`` / ``META``), their recipients (``ASK#{id}`` / ``RCPT#{per
 ``ASKS`` are the scope's too since 7.454.00 (working): ``WS#{ws}#ASK#{id}``, ``WS#{ws}#ASKS`` (``ask_partition``,
 ``asks_index_pk``); each ask's partition is listed in the workspace's index before its first row, so the hard delete
 reaches it. The daily send counts (``SENDCOUNT#{day}``) stay the deployment's whatever the ask's scope: one sending
-account, one quota (shared/participants_asks.py ``claim_send``). The tokens
-(``TOKEN#{sha}``) are not per workspace yet: their store refuses one (``PARTICIPANT_ASKS_STORE``; shared/project_keys.py
-``require_deployment``). The engagement settings have their
+account, one quota (shared/participants_asks.py ``claim_send``). The tokens (``TOKEN#{sha}`` / ``RESPONSE``,
+``UNSUB``) stay deployment-wide by design, since the emailed link carries the token alone: a workspace's names it in
+``workspace_id`` (7.480.00, working) and is listed in the workspace's index first (``token_index_key``), so the hard
+delete releases it (only while it names the workspace). The engagement settings have their
 workspace form since 7.448.00 (working): ``WS#{ws}#SETTINGS`` / ``engagement`` (shared/participants_settings.py
 ``settings_key``), which decide who may be added to the workspace (shared/participants_store.py ``upsert_person``).
 """
@@ -37,7 +38,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final
 
-from shared.digests import sha256_hex
+from shared.digests import SHA256_HEX_RE, sha256_hex
 from shared.project_keys import project_pk
 from shared.scoped_keys import scoped_pk
 
@@ -64,9 +65,8 @@ PEOPLE_PARTITION: Final = 'PEOPLE'
 _PARTICIPANTS_INDEX: Final = 'PARTICIPANTS'
 #: The partitions the index may name, by how they start (inside the workspace).
 _INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, _EMAIL_GUARD_PREFIX, ASK_PARTITION_PREFIX)
-#: The tokens (``TOKEN#``): deployment-wide, so a workspace is refused (shared/participants_store.py
-#: ``remember_token``) until they move (7.454.00 moved the asks; the send counts stay the deployment's).
-PARTICIPANT_ASKS_STORE: Final = 'Participant tokens'
+#: The start of a token's index row's ``sk`` (``TOKEN#{sha}``): the token's own partition, deployment-wide by design.
+TOKEN_INDEX_PREFIX: Final = 'TOKEN#'
 
 
 def participants_partition(part: str, *, workspace: WorkspaceScope | None) -> str:
@@ -145,6 +145,25 @@ def participants_index_pk(*, workspace: WorkspaceScope) -> str:
     """The workspace's index of its lists', people's, address guards' and asks' partitions: ``WS#{ws}#PARTICIPANTS`` (a
     workspace only)."""
     return workspace.key(_PARTICIPANTS_INDEX)
+
+
+def token_index_key(token_hash: str, *, workspace: WorkspaceScope) -> dict[str, str]:
+    """The index row naming a token of the workspace (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#{sha}``), written before the
+    token's own row, so the hard delete's token sweep releases every one (7.480.00). ValueError for anything but a
+    token's hash (64 lowercase hex)."""
+    if not SHA256_HEX_RE.fullmatch(token_hash):
+        raise ValueError("a token's index row names a token's hash")
+    return {'pk': participants_index_pk(workspace=workspace), 'sk': f'{TOKEN_INDEX_PREFIX}{token_hash}'}
+
+
+def indexed_token(row: Mapping[str, object]) -> str | None:
+    """The token hash an index row names (``TOKEN#{sha}``), or None for any other row (a partition's, or a malformed
+    one: never a token's)."""
+    sort_key = row.get('sk')
+    if not isinstance(sort_key, str) or not sort_key.startswith(TOKEN_INDEX_PREFIX):
+        return None
+    token_hash = sort_key.removeprefix(TOKEN_INDEX_PREFIX)
+    return token_hash if SHA256_HEX_RE.fullmatch(token_hash) else None
 
 
 def participants_index_key(partition: str, *, workspace: WorkspaceScope) -> dict[str, str]:

@@ -48,9 +48,13 @@
  *     `WS#{id}#LIBRARY` (its items, slug guards and count) and of the passages' partitions its items name,
  *     `WS#{id}#LIBRARY_CHUNKS#*`, keys only (sweeps.py `KEYS_ONLY`);
  *   - `participants`: in voc-participants, Query and BatchWriteItem of the workspace's index `WS#{id}#PARTICIPANTS`
- *     and of the partitions it names, `WS#{id}#LIST#*`, `WS#{id}#PERSON#*` and `WS#{id}#EMAIL#*` only, never the
- *     deployment's; every Query for the keys alone (`dynamodb:Attributes` `pk` and `sk`, named, and
+ *     and of the partitions it names, `WS#{id}#LIST#*`, `WS#{id}#PERSON#*`, `WS#{id}#EMAIL#*` and (7.454.00)
+ *     `WS#{id}#ASK#*`, and of the engagement settings' `WS#{id}#SETTINGS` (7.448.00) only, never the deployment's; every Query for the keys alone (`dynamodb:Attributes` `pk` and `sk`, named, and
  *     `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no address or name is read; sweeps.py `KEYS_ONLY`);
+ *   - `participantTokens` (the `participant_tokens` sweep, 7.480.00, before `participants`): in voc-participants,
+ *     DeleteItem (no read) of the token rows `TOKEN#*`, which name no workspace in their key (the deployment's own
+ *     tokens share it): the code deletes one only while it names this workspace (shared/participants_asks.py
+ *     release_token's condition), of a hash from that workspace's own index;
  *   - `conversations`: in voc-conversations, Query and BatchWriteItem of the owner list `WS#{id}#CONVERSANTS` and of
  *     each owner's `WS#{id}#USER#*` only, never the deployment's `USER#{sub}`; every Query for the keys alone
  *     (`dynamodb:Attributes` `pk` and `sk`, named, and `dynamodb:Select` `SPECIFIC_ATTRIBUTES`: no message, title or
@@ -78,7 +82,8 @@
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
-  | 'docshares' | 'participants' | 'conversations' | 'agents' | 'engineering' | 'featureRequests';
+  | 'docshares' | 'participants' | 'participantTokens' | 'conversations' | 'agents' | 'engineering'
+  | 'featureRequests';
 
 /** Each sweep (SWEEPS' names, in order) and the grants it needs. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
@@ -110,6 +115,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   user_contexts: ['aggregates'],
   docshares: ['docshares'],
   projects: ['projects'],
+  participant_tokens: ['participants', 'participantTokens'],
   participants: ['participants'],
   participant_settings: ['participants', 'aggregates'],
   library: ['projects'],
@@ -129,8 +135,8 @@ export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
   'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
-  'category_access', 'user_contexts', 'docshares', 'projects', 'participants', 'participant_settings', 'library',
-  'agents', 'engineering', 'conversations',
+  'category_access', 'user_contexts', 'docshares', 'projects', 'participant_tokens', 'participants',
+  'participant_settings', 'library', 'agents', 'engineering', 'conversations',
   'control_rows',
 ];
 

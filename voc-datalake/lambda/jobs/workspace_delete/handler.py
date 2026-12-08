@@ -258,6 +258,8 @@ class DeleteRun:
             participants=ingest_table(scope, resource, PARTICIPANTS_TABLE),
             # The registry's read and the ids' claims, each built by the layer (sweeps.py Context.project_claims).
             project_claims=resource.Table(PROJECTS_TABLE),
+            # A workspace's tokens' own rows, each released by the layer's condition (sweeps.py Context.participant_tokens).
+            participant_tokens=resource.Table(PARTICIPANTS_TABLE),
             conversations=ingest_table(scope, resource, CONVERSATIONS_TABLE),
             agents=ingest_table(scope, resource, AGENTS_TABLE),
             feature_requests=ingest_table(scope, resource, FEATURE_REQUESTS_TABLE),

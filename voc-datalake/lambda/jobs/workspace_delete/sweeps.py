@@ -91,7 +91,8 @@ from shared.metric_keys import (
     metric_type_partition,
 )
 from shared.onboarding import FEEDBACK_FORM_PK
-from shared.participants_keys import indexed_partitions, participants_index_pk
+from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, release_token
+from shared.participants_keys import TOKEN_INDEX_PREFIX, indexed_partitions, indexed_token, participants_index_pk
 from shared.participants_settings import settings_partition as participant_settings_partition
 from shared.platform_costs import cost_partition
 from shared.plugin_identity import is_valid_plugin_identifier
@@ -264,6 +265,10 @@ class Context:
     #: ``DOCSHARE#{id}`` (``release_share_route``, the docshares entry), and a voice session's own row,
     #: ``VOICE#{session}`` (shared/voice_sessions.py ``release_workspace_session``, the projects entry's).
     project_claims: Any
+    #: voc-participants itself, for the one delete the layer cannot make by a workspace key: a workspace's token row,
+    #: ``TOKEN#{sha}``, deployment-wide by design (the emailed link carries the token alone) and released only while
+    #: it names this workspace (shared/participants_asks.py ``release_token``, the participant_tokens entry; 7.480.00).
+    participant_tokens: Any
     #: voc-conversations: the workspace's list of conversation owners (``WS#{ws}#CONVERSANTS``) and each owner's
     #: ``WS#{ws}#USER#{sub}`` (the ``conversations`` entry), read for their keys alone.
     conversations: WorkspaceTable
@@ -1300,6 +1305,43 @@ def _release_route(ctx: Context, share_id: str) -> None:
         ctx.count('share_routes_not_released')
 
 
+# ── participant tokens ─────────────────────────────────────────────────────────────────────────────────────────
+
+def _token_pages(ctx: Context, _cursor: dict[str, Any] | None) -> Batch:
+    """A page of the workspace's index rows naming a token (``WS#{ws}#PARTICIPANTS`` / ``TOKEN#{sha}``, keys alone;
+    shared/participants_keys.py ``token_index_key``). No cursor into it: each row is deleted once its token is
+    released, so each page reads what is left, and a sweep stopped anywhere resumes from the index."""
+    rows = items(_page(ctx.participants, 'pk', participants_index_pk(workspace=ctx.scope), None, Limit=PAGE,
+                       ConsistentRead=True, sort_condition='begins_with(#sk, :token)',
+                       ExpressionAttributeValues={':token': TOKEN_INDEX_PREFIX}, **KEYS_ONLY))
+    return Batch(rows, {} if rows else None)
+
+
+def _release_one(ctx: Context, token_hash: str, kind: str) -> bool:
+    """One kind of one listed token released (``release_token``'s condition), retried while throttled."""
+    return unthrottled(lambda: release_token(ctx.participant_tokens, token_hash, kind, workspace=ctx.scope))
+
+
+def _release_tokens(ctx: Context, batch: Batch) -> int:
+    """For each listed token: its ``RESPONSE`` and ``UNSUB`` rows (``TOKEN#{sha}``, deployment-wide by design) each
+    released only while it names this workspace (``release_token``'s condition: IAM reaches every ``TOKEN#`` row, the
+    deployment's own included, so this condition is what keeps the delete to the workspace's tokens), then its index
+    row. A row not shaped like a token's is counted (``participant_token_rows_malformed``) and deleted, nothing else
+    touched. Runs before the participants entry, which drops the index."""
+    for row in batch.rows:
+        token_hash = indexed_token(row)
+        if token_hash is None:
+            logger.warning('Workspace delete skipped an index row not shaped like a token',
+                           extra={'workspace_id': ctx.scope.ws})
+            ctx.count('participant_token_rows_malformed')
+            continue
+        for kind in (RESPONSE_SK, UNSUBSCRIBE_SK):
+            released = _release_one(ctx, token_hash, kind)
+            ctx.count('participant_tokens_released' if released else 'participant_tokens_not_released')
+    # The page's index rows in one batch, once every token they name was released (a stop before it reads them again).
+    return _remove(ctx.participants, _keys(batch.rows))
+
+
 # ── control rows ───────────────────────────────────────────────────────────────────────────────────────────────
 
 def _partition_rows(ctx: Context, cursor_start: object) -> dict[str, Any] | None:
@@ -1541,6 +1583,10 @@ SWEEPS: Final = (
     # person's, address guard's and ask's partition, each deleted in full (its META, its members, recipients or mirrors),
     # then the index
     # LAST, so a stopped sweep resumes from it (a project's links to them went with its partition, above). Keys only.
+    # The workspace's tokens (7.480.00): each one its index lists released (deployment-wide rows naming the
+    # workspace, each only while it does), then its index row; before the participants entry drops the index.
+    Sweep('participant_tokens', 'participants', _token_pages, _release_tokens,
+          grants=('participants', 'participantTokens')),
     owner_list_sweep('participants', OWNER_LISTS['participants']),
     _family('participant_settings'),
     # The Documents Library (7.62.00): each item's passages, then the library partition LAST (OWNER_LISTS above).

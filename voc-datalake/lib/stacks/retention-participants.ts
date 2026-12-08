@@ -20,11 +20,12 @@ interface ParticipantAccess {
  * and lambda/shared/participants_erasure.py `erase_person`, with the stores it calls): the address guard's read
  * (`EMAIL#`), the person's (`PERSON#` / `META`) and its partition's Query; the participant's tombstone and delete
  * record (`AUDIT#tombstone#participant`, `AUDIT#delete`, a workspace's tombstone in the same partition under its own
- * sort key), put only if new; a person's `list_ids`, a list's `member_count` and (the deployment's) an ask
- * recipient's token hash and error; the deletes of the guard, the person's rows and its memberships (`LIST#` /
- * `MEMBER#`), and in a workspace the guard's row in its index (`PARTICIPANTS`), after a condition check of the guard;
- * and the batch deletes of its tokens (`TOKEN#`, the deployment's only: a workspace person has none), its project links
- * (`PROJECT#` / `PERSON#`) and its own rows. The reads share one statement (a Query of a guard's partition, or a
+ * sort key), put only if new; a person's `list_ids`, a list's `member_count` and an ask recipient's token hash and
+ * error (a workspace's ask's too, `WS#{id}#ASK#*`: sent since 7.454.00, granted in 7.480.00); the deletes of the guard, the person's rows and its
+ * memberships (`LIST#` / `MEMBER#`), and in a workspace the guard's row in its index (`PARTICIPANTS`), after a
+ * condition check of the guard; a workspace person's tokens (`TOKEN#*`, deployment-wide by design: 7.480.00), each a
+ * DeleteItem only while it names the workspace (lambda/shared/participants_asks.py `release_token`'s condition); and
+ * the batch deletes of the deployment's tokens (`TOKEN#`), its project links (`PROJECT#` / `PERSON#`) and its own rows. The reads share one statement (a Query of a guard's partition, or a
  * condition check of a person's, reaches only what the GetItem already reads), so the role's inline policy stays under
  * its size quota. lambda/jobs/retention/test/test_participant_erasure.py records every call the job sends against this
  * list.
@@ -32,8 +33,8 @@ interface ParticipantAccess {
 const PARTICIPANT_ACCESS: readonly ParticipantAccess[] = [
   { actions: ['GetItem', 'Query', 'ConditionCheckItem'], deployment: ['EMAIL#*', 'PERSON#*'], workspace: ['EMAIL#*', 'PERSON#*'] },
   { actions: ['PutItem'], deployment: ['AUDIT#tombstone#participant', 'AUDIT#delete'], workspace: [] },
-  { actions: ['UpdateItem'], deployment: ['PERSON#*', 'LIST#*', 'ASK#*'], workspace: ['PERSON#*', 'LIST#*'] },
-  { actions: ['DeleteItem'], deployment: ['EMAIL#*', 'PERSON#*', 'LIST#*'], workspace: ['EMAIL#*', 'PERSON#*', 'LIST#*', 'PARTICIPANTS'] },
+  { actions: ['UpdateItem'], deployment: ['PERSON#*', 'LIST#*', 'ASK#*'], workspace: ['PERSON#*', 'LIST#*', 'ASK#*'] },
+  { actions: ['DeleteItem'], deployment: ['EMAIL#*', 'PERSON#*', 'LIST#*', 'TOKEN#*'], workspace: ['EMAIL#*', 'PERSON#*', 'LIST#*', 'PARTICIPANTS'] },
   { actions: ['BatchWriteItem'], deployment: ['TOKEN#*', 'PROJECT#*', 'PERSON#*'], workspace: ['PROJECT#*', 'PERSON#*'] },
 ];
 /** What the participant erasure's UpdateItems name (`dynamodb:Attributes`, the key included): a person's lists, a

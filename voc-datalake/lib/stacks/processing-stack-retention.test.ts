@@ -356,15 +356,17 @@ describe('voc-retention worker', () => {
     for (const partitions of [
       ['EMAIL#*', 'PERSON#*', `${ws}#EMAIL#*`, `${ws}#PERSON#*`],
       ['AUDIT#tombstone#participant', 'AUDIT#delete'],
-      ['EMAIL#*', 'PERSON#*', 'LIST#*', `${ws}#EMAIL#*`, `${ws}#PERSON#*`, `${ws}#LIST#*`, `${ws}#PARTICIPANTS`],
+      // (7.480.00: a workspace person's tokens, TOKEN#*, each released only while it names the workspace)
+      ['EMAIL#*', 'PERSON#*', 'LIST#*', 'TOKEN#*', `${ws}#EMAIL#*`, `${ws}#PERSON#*`, `${ws}#LIST#*`, `${ws}#PARTICIPANTS`],
       ['TOKEN#*', 'PROJECT#*', 'PERSON#*', `${ws}#PROJECT#*`, `${ws}#PERSON#*`],
     ]) {
       expect(json).toContain(keys(partitions));
     }
-    // The updates: a person's lists, a list's count, an ask recipient's token hash and error, nothing returned.
+    // The updates: a person's lists, a list's count, an ask recipient's token hash and error, nothing returned (a
+    // workspace's ask's recipient too since 7.454.00's erasure of a workspace person's asks, granted in 7.480.00).
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['PERSON#*', 'LIST#*', 'ASK#*', `${ws}#PERSON#*`,
-        `${ws}#LIST#*`] },
+        `${ws}#LIST#*`, `${ws}#ASK#*`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'list_ids', 'member_count',
         'response_token_hash', 'error'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },

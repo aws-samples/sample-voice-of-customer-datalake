@@ -111,6 +111,11 @@ export const CONVERSATION_PARTITIONS = [`WS#${ONE}#CONVERSANTS`, `WS#${ONE}#USER
  * `ASK#` or `SETTINGS` rows. */
 export const PARTICIPANT_PARTITIONS = [`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
   `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`, `WS#${ONE}#ASK#*`];
+/** A participant token's row (lambda/shared/participants_asks.py `TOKEN#{sha}` / `RESPONSE`, `UNSUB`): deployment-wide by
+ * design (the emailed link carries the token alone; a deployment's token has the same key), so IAM reaches every one;
+ * the code deletes one only while it names this workspace (`release_token`'s condition), of a hash from that
+ * workspace's own index, and never reads one (7.480.00). */
+export const PARTICIPANT_TOKEN_PARTITIONS = ['TOKEN#*'];
 /** voc-agents (7.80.00, lambda/shared/ws_repo.py): a workspace's registry of its agents' and workflows' partitions
  * and the partitions it names (an agent's, a workflow's, a run's journal and, since 3g3-c, the engineering agents'
  * two settings partitions, lambda/shared/engineering_settings_rows.py), never the deployment's rows. */
@@ -323,7 +328,7 @@ function sweepKeysOnly(role: iam.Role, table: dynamodb.ITable, partitions: reado
     } }));
 }
 
-/** The role's deferred keys-only reads (`sweepKeysOnly`), after every other statement. */
+/** The role's deferred reads (`sweepKeysOnly`'s keys-only reads and `query`'s), after every other statement. */
 function addDeferredReads(role: iam.Role): void {
   for (const statement of deferredReads.get(role) ?? []) role.addToPolicy(statement);
 }
@@ -435,6 +440,10 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
 const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   (role: iam.Role, props: WorkspaceDeleteWorkerProps) => void>> = {
   ...PROJECTS_TABLE_GRANTS,
+  participantTokens: (role, { participantsTable }) => {
+    role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'],
+      resources: [participantsTable.tableArn], conditions: keys(PARTICIPANT_TOKEN_PARTITIONS) }));
+  },
   engineering: (role, { engineering }) => {
     if (engineering !== undefined) grantEngineering(role, engineering);
   },

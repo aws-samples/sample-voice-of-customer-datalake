@@ -110,8 +110,8 @@ def _deliver(table: Any, ask: Mapping[str, Any], person: Mapping[str, Any], send
     """Send to one active person; None on success, else the error code to record."""
     person_id = str(person['person_id'])
     is_form = (ask.get('link') or {}).get('kind') == 'form'
-    response_token = mint_response_token(table, ask, person_id) if is_form else None
-    link, page, post = _links(ask, response_token, mint_unsubscribe_token(table, person_id))
+    response_token = mint_response_token(table, ask, person_id, workspace=None) if is_form else None
+    link, page, post = _links(ask, response_token, mint_unsubscribe_token(table, person_id, workspace=None))
     email = participant_mailer.AskEmail(
         to=str(person['email']), subject=str(ask.get('subject', '')), message=str(ask.get('message', '')),
         link=link, sender_name=sender_name, unsubscribe_page=page, unsubscribe_post=post,

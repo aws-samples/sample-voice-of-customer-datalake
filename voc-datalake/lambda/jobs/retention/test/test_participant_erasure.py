@@ -928,13 +928,18 @@ def test_a_malformed_carried_state_fails_the_job(aws, worker_context):
 
 class TestRefusals:
     def test_a_refused_person_stays_saved_is_counted_and_the_walk_goes_on(self, aws, people, worker_context):
-        """A workspace person holding a token (erase_person refuses: NotPerWorkspaceError, the tokens not per
-        workspace yet; an ask no longer refuses, 7.454.00) does not stop the job."""
+        """A refused person (erase_person raising NotPerWorkspaceError, as a family not yet per workspace would:
+        since 7.480.00 none of the participants' does, so a stub refuses the one person) does not stop the job."""
         ids = _seed(aws, people)
-        people.update_item(Key={'pk': f'WS#{WS}#PERSON#{ids[WS]}', 'sk': 'META'}, UpdateExpression='ADD token_hashes :h',
-                           ExpressionAttributeValues={':h': {'h' * 64}})
+        real = participants.erase_person
 
-        result = _erase(aws, worker_context)
+        def refuses_one(table: Any, person_id: str, **kwargs: Any) -> Any:
+            if person_id == ids[WS]:
+                raise NotPerWorkspaceError('not per workspace yet')
+            return real(table, person_id, **kwargs)
+
+        with patch.object(participants, 'erase_person', side_effect=refuses_one):
+            result = _erase(aws, worker_context)
 
         assert result['status'] == 'completed'
         assert _gone(people, None, ids['deployment'])

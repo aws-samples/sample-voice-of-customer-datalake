@@ -48,17 +48,17 @@ A workspace's exports (exports.py): a workspace's export may hold the person's r
 exports closed at once, swept by the ``exports`` phase) before its person is saved, and again before an entry read
 from a saved row is erased.
 
-Refusals: only a refusal that does not clear within the run is taken: a person of a workspace who holds a token
-(``NotPerWorkspaceError``; none can exist until the tokens move into their workspace: a workspace person's asks
-are erased since 7.454.00; an ask's sender address, ``created_by_email`` on its ``META``, is cleared in the
+Refusals: only a refusal that does not clear within the run is taken: a person ``erase_person`` refuses
+(``NotPerWorkspaceError``, kept for a family not yet per workspace: a workspace person's asks and tokens are erased
+since 7.454.00 and 7.480.00, none refuses today; an ask's sender address, ``created_by_email`` on its ``META``, is cleared in the
 deployment's ``ASKS`` listing only: a workspace's ask holds one too once the switch lets an ask be sent there, so
 reaching each workspace's ``WS#{ws}#ASKS`` listing is a precondition of that switch, D5) and a person a consistent read
 still finds after ``erase_person`` answered "not found" twice. Such an entry is saved again on the job's own row (its
 ``ttl`` pushed ``SAVED_FOR`` past the last run that refused it: no erasure of the address for that long, and the
 table's TTL removes it, usually within a few days after its ``ttl``), counted (``participants_not_erased``), and not
-tried again in the same run (the cursor's ``refused``, at most ``MAX_SAVED``: past that the job fails, named; the cap
-holds only while no workspace person can hold a token, the precondition the tokens' move into their workspace must keep or
-lift, docs/multi-workspace.md 3d and 3g2); the walk goes on and the job completes, its row saying
+tried again in the same run (the cursor's ``refused``, at most ``MAX_SAVED``: past that the job fails, named; only a
+person still there after two "not found" reaches the cap: a workspace token holder is erased since 7.480.00, not
+refused, docs/multi-workspace.md 3d and 3g2); the walk goes on and the job completes, its row saying
 ``participants_complete: false``. Every later erasure of the address tries it again. Any other error of the erasure (an
 API error such as a throttle, a service fault or a configuration error: ``ParticipantNotErased``, its type only; an AWS
 error) fails the job, the entry still saved for the next erasure of the address.
@@ -96,8 +96,8 @@ spelling (an ask deleted meanwhile stays gone: nothing is created; its
 record stays, naming an ask the job found holding the address). Counted: ``ask_senders_cleared``. The send job reads
 the address before each email (shared/participants_send.py), so an ask still sending sends its later emails without
 a Reply-To (but the one whose read came just before the removal); the emails already sent keep theirs (an email
-cannot be recalled). A workspace's own job skips the asks: they are the deployment's only (``PARTICIPANT_ASKS_STORE``),
-so it has none to reach. Nothing else of an ask changes (its subject, message, counts, recipients, and ``created_by``
+cannot be recalled). A workspace's own job skips the asks' sender addresses: no workspace ask can hold one until
+the switch lets an ask be sent there (the D5 precondition above). Nothing else of an ask changes (its subject, message, counts, recipients, and ``created_by``
 and ``cap_sender``, subs). The listing is read oldest first, so an ask made during the walk is reached, but the
 index is read eventually consistent: one made just before the last page, or after it, may not be this erasure's.
 Bounded by the asks the deployment keeps: one Query page a step, ``ceil(asks / ASK_PAGE)`` steps, each billed on the

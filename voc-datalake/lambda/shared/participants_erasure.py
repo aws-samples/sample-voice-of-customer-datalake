@@ -30,8 +30,9 @@ stays for the hard delete. Its tombstone is the workspace's (shared/ws_repo.py `
 ``AUDIT#tombstone#participant`` / ``{ws}#{sha256 of the person id}``, so it never meets the deployment's, put only if
 new) and its delete record names the workspace beside the person id (ids only). A workspace person's asks are erased
 as the deployment's are (7.454.00, working: each recipient row stripped to the opaque id and its status, the mirrors
-with the person's partition). The tokens are not per workspace yet (none is minted in one): a workspace person
-holding one is refused before anything is recorded or deleted (``PARTICIPANT_ASKS_STORE``).
+with the person's partition). Its tokens (deployment-wide rows naming the workspace, 7.480.00) are released, each
+only while it names the workspace, before the person's ``META`` goes; a token minted after the person was read is
+left for the hard delete, which its index row leads to (as a cancelled ask's late token is, ``delete_ask``).
 """
 from __future__ import annotations
 
@@ -43,12 +44,11 @@ from shared.digests import sha256_hex
 from shared.engagement_common import conditional_write
 from shared.ingest_tables import scoped_calls
 from shared.logging import logger
-from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, hashed_token_key, recipient_key
+from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, hashed_token_key, recipient_key, release_token
 from shared.participants_keys import (
     ASK_PARTITION_PREFIX,
     LIST_PARTITION_PREFIX,
     META_SORT_KEY,
-    PARTICIPANT_ASKS_STORE,
     email_guard_key,
     participants_index_key,
     person_key,
@@ -58,7 +58,6 @@ from shared.participants_keys import (
 from shared.participants_lists import remove_member
 from shared.participants_store import require_person
 from shared.participants_tables import delete_many, scoped_rows, unlist_if_empty
-from shared.project_keys import NotPerWorkspaceError
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, workspace_tombstone_key, ws_table
 
@@ -202,10 +201,7 @@ def _erase_workspace(table: Any, person_id: str, legal_basis: str, actor: Mappin
     rows_read = _person_rows(table, person_id, workspace)
     lists = _ids(rows_read, LIST_PARTITION_PREFIX, 'list_id')
     asks = _ids(rows_read, _ASK_MIRROR_PREFIX, 'ask_id')
-    # Read first in a workspace: a person holding a token is refused before anything is written (the tokens are not
-    # per workspace yet: none is minted there, so none can be held; 7.454.00 moved the asks).
-    if person.get('token_hashes'):
-        raise NotPerWorkspaceError(f'{PARTICIPANT_ASKS_STORE} is not per workspace yet')
+    token_hashes = [str(h) for h in person.get('token_hashes') or ()]
     _record(table, person_id, legal_basis, actor, workspace)
     for list_id in lists:
         remove_member(table, list_id, person_id, workspace=workspace)
@@ -213,9 +209,14 @@ def _erase_workspace(table: Any, person_id: str, legal_basis: str, actor: Mappin
     # person's partition below).
     for ask_id in asks:
         _strip_recipient(table, ask_id, person_id, workspace)
+    # Each token (deployment-wide by design) released only while it names the workspace, before the person's META
+    # goes, so a retry still finds the hashes; their index rows (opaque hashes) stay for the hard delete (7.480.00).
+    for token_hash in token_hashes:
+        for kind in (RESPONSE_SK, UNSUBSCRIBE_SK):
+            release_token(table, token_hash, kind, workspace=workspace)
     projects, kept = _delete_workspace_rows(table, person, rows_read, workspace)
     late = _late_memberships(table, person_id, workspace)
-    return {'lists': len(lists) + late, 'asks': len(asks), 'tokens': 0, 'projects': projects,
+    return {'lists': len(lists) + late, 'asks': len(asks), 'tokens': len(token_hashes), 'projects': projects,
             'index_rows_kept': kept}
 
 

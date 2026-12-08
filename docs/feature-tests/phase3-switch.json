@@ -81289,6 +81289,30 @@
               "docs/test-verdicts/7.454.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_ask_naming_a_token_is_deleted_whole_with_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4279f2254a2ad6a31f3375799e1951c97023e01b6c020f2db6236d073045eeea",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_ask_naming_a_token_refuses_its_delete_before_anything_goes"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_persons_erasure_never_releases_a_token_naming_another_scope",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4279f2254a2ad6a31f3375799e1951c97023e01b6c020f2db6236d073045eeea",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_person_holding_a_token_is_still_refused"
         }
       ],
       "e2e": [],
@@ -97858,6 +97882,151 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.480.00",
+      "aliases": [
+        "7.480.0"
+      ],
+      "title": "The participants' tokens get their workspace form: a token row stays TOKEN#{sha} (deployment-wide by design: the emailed link carries the token alone), and a workspace's names its workspace, is liste…",
+      "source": {
+        "changelog": "7.480.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_tokens_index_row_names_its_hash_in_the_workspaces_index",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_tokens_name_it_and_are_listed_and_remembered_there",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_token_names_no_workspace_and_is_listed_nowhere",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspace_tokens_index_row_is_written_before_the_token",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_token_is_released_only_by_the_workspace_it_names",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspaces_ask_delete_releases_its_recipients_tokens",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_workspace_person_holding_tokens_is_erased_with_them",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_tokens_workspace.py::test_a_deployment_form_never_attributes_a_workspaces_token",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ec1f44af5f268bea5f20dab6e846bb091d93f9f2518c38bacdfda64f9607e62",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_releases_the_workspaces_tokens_and_no_other",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9935df4ad37b6eb5a5e0ab7215432493e2aa0b12f9ae1e2c30fe947c4ba4153c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9935df4ad37b6eb5a5e0ab7215432493e2aa0b12f9ae1e2c30fe947c4ba4153c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9935df4ad37b6eb5a5e0ab7215432493e2aa0b12f9ae1e2c30fe947c4ba4153c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_grants.py::test_a_workspace_person_with_an_ask_and_tokens_is_erased_by_granted_calls_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e9c648b544e005fe0a0b422677924851d5cf8fd4afdb5eaa2f0ac06915e7f87",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Plumbing at the store and the hard delete: a workspace's tokens, their release, the ask's delete and the erasure in a workspace, and the delete job's token sweep. No route, page or job passes a workspace yet (every caller names the deployment), so no user flow changes.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

@@ -260,7 +260,8 @@ def test_each_entry_holds_the_grants_its_table_and_its_hooks_need():
         assert needed <= set(sweep.grants), sweep.name
         # No entry holds a grant its table and hooks do not explain, but the ones it reads or writes beside them.
         extra = set(sweep.grants) - needed
-        assert extra <= {'metricTypeIndex', 'exportJobs', 'objects', 'aggregates'}, (
+        # (participantTokens: the participant_tokens entry's DeleteItem of TOKEN#* rows outside the workspace, 7.480.00.)
+        assert extra <= {'metricTypeIndex', 'exportJobs', 'objects', 'aggregates', 'participantTokens'}, (
             sweep.name, extra)
 
 

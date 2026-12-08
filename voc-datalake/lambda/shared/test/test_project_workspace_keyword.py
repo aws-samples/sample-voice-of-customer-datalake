@@ -184,9 +184,9 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # participants' routes (shared/participants_routes.py, shared/participants_ask_routes.py) and the ask's send serve the
 # deployment's people only (the engagement API has no workspace seam: no route passes one since the stores' plumbing,
 # 7.31.00), the board's promote is the deployment's (its project gate names it, shared/feature_requests_routes.py),
-# the tokens' mint is the asks' (deployment-wide, PARTICIPANT_ASKS_STORE) and the erasure's deployment path takes no
-# workspace (reached only by `erase_person`'s `workspace is None`). The calls that hold a scope pass it on instead
-# (none raised): the asks' person partition and `remember_token`'s key after `require_deployment`, a list delete's
+# the tokens' mints take their scope since 7.480.00 (their rows deployment-wide by design, naming a workspace's) and the
+# erasure's deployment path takes no workspace (reached only by `erase_person`'s `workspace is None`). The calls that
+# hold a scope pass it on instead (none raised): the asks' person partition, `remember_token`'s key, a list delete's
 # deployment batch, the keys' own index row. Who lowers them: the participants' route threading (a later phase, not
 # S1c-a). Per module, the "+n (S1c-a)" notes below say which calls.
 #
@@ -370,12 +370,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # asks (the engagement API passes no workspace until the switch; the send counts stay the deployment's).
     # +2 (7.454.01): the intake's and the send's participants' settings (`load_settings`), the deployment's.
     'lambda/shared/participants_ask_routes.py': 31,
-    # +2 (S1c-a): the two token mints record the token on the person (`remember_token`): the tokens are the asks'
-    # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace. +1 (the ask's delete): each
-    # recipient's ask mirror (`person_partition`), the deployment's as every ask is.
-    # (7.454.00: the ask's delete passes its held scope on; +1, the response token's recipient row in its mint, the
-    # deployment's as the token is: no token is minted in a workspace yet.)
-    'lambda/shared/participants_asks.py': 3,
+    # (7.480.00, working, participant_asks A1b: its last 3 gone, the two token mints take their scope and pass it to
+    # `remember_token` and the response token's recipient row; the ask's delete passes its held scope on.)
     # +2 (7.454.00, working, participant_asks A1a): a form answer's attribution to its ask (the recipient row, its
     # count): the deployment's asks, as the response token is (the form's own scope is not the ask's yet).
     'lambda/shared/feedback_form_participants.py': 2,
@@ -393,8 +389,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +13 (7.454.00, working, participant_asks A1a): the send job's ask reads, settles, counts, cancels and finishes:
     # the deployment's asks (the send job takes no workspace until the switch routes one; its send claims stay the
     # deployment's, one sending account). +1 (7.454.01): the job's participants' settings (`load_settings`), the
-    # deployment's.
-    'lambda/shared/participants_send.py': 15,
+    # deployment's. +2 (7.480.00, working: the token mints take their scope): the job's response and unsubscribe
+    # tokens, the deployment's as its asks are.
+    'lambda/shared/participants_send.py': 17,
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)
