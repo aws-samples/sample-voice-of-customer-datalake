@@ -67013,6 +67013,61 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.449.01",
+      "aliases": [
+        "7.449.1"
+      ],
+      "title": "Tests only: how M3's delta reads is pinned, and one test of 7.471.00 asserts what it showed.",
+      "source": {
+        "changelog": "7.449.01",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_default_scan_reads_strongly_consistent_a_page_at_a_time_under_every_prefix",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1eb0f7ea9b32e570e55013b317b688d198f1139fc497fbdaad25dd112b9cd523",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1eb0f7ea9b32e570e55013b317b688d198f1139fc497fbdaad25dd112b9cd523",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_sources_read_is_strongly_consistent_by_its_tables_keys",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1eb0f7ea9b32e570e55013b317b688d198f1139fc497fbdaad25dd112b9cd523",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Tests only, of an operator's script run by hand from a checkout (migrate_copy.py's delta reads): no page, route or user flow changes, and nothing is deployed.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

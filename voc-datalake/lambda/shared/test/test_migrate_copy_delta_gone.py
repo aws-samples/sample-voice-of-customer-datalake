@@ -202,3 +202,51 @@ def test_a_throttle_mid_walk_is_the_steps_named_error(script, deployment):
 
     report = _run(script, dataclasses.replace(deployment.store, source_exists=throttled))
     assert (report['status'], report.get('error_code')) == ('error', 'ProvisionedThroughputExceededException')
+
+
+class _Recording:
+    """A table recording each request it is asked and answering ``answer`` (moto does not show how a read was asked)."""
+
+    def __init__(self, answer: dict[str, Any]) -> None:
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.answer = answer
+
+    def scan(self, **request: Any) -> dict[str, Any]:
+        self.calls.append(('scan', request))
+        return self.answer
+
+    def get_item(self, **request: Any) -> dict[str, Any]:
+        self.calls.append(('get_item', request))
+        return self.answer
+
+
+def test_the_default_scan_reads_strongly_consistent_a_page_at_a_time_under_every_prefix(script):
+    table = _Recording({'Items': [], 'LastEvaluatedKey': {'pk': 'next'}})
+    _items, after = script.scan_default_page(table, 'ws_x', {'pk': 'from'}, 25, prefixes=['WS#ws_x#', 'CONNECTIONS#ws_x'])
+    assert table.calls == [('scan', {
+        'ConsistentRead': True, 'Limit': 25, 'ExclusiveStartKey': {'pk': 'from'},
+        'FilterExpression': 'begins_with(#partition, :p0) OR begins_with(#partition, :p1)',
+        'ExpressionAttributeNames': {'#partition': 'pk'},
+        'ExpressionAttributeValues': {':p0': 'WS#ws_x#', ':p1': 'CONNECTIONS#ws_x'}})]
+    assert after == {'pk': 'next'}
+
+
+def test_m2s_scan_asks_what_it_asked_before_the_shared_scan(script):
+    table = _Recording({'Items': []})
+    script.scan_page(table, None, 10)
+    assert table.calls == [('scan', {
+        'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)',
+        'ExpressionAttributeNames': {'#partition': 'pk'}, 'ExpressionAttributeValues': {':ws': 'WS#ws_'},
+        'Limit': 10})]
+    watermarks = _Recording({'Items': []})
+    script.scan_page(watermarks, {'source': 'from'}, keys=('source',))  # its own partition attribute, a cursor
+    assert watermarks.calls == [('scan', {
+        'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)',
+        'ExpressionAttributeNames': {'#partition': 'source'}, 'ExpressionAttributeValues': {':ws': 'WS#ws_'},
+        'ExclusiveStartKey': {'source': 'from'}})]
+
+
+def test_a_sources_read_is_strongly_consistent_by_its_tables_keys(script):
+    table = _Recording({})
+    assert script.read_item(table, {'source': 'webscraper#k1', 'other': 'x'}, keys=('source',)) is None
+    assert table.calls == [('get_item', {'Key': {'source': 'webscraper#k1'}, 'ConsistentRead': True})]

@@ -18,6 +18,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.449.01] - 2026-12-08
+
+Tests only: how M3's delta reads is pinned, and one test of 7.437.00 asserts what it showed.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`, against a table that records each request (moto runs every
+  read the same way, so it cannot show how one was asked):
+  - the default scan (`scan_default_page`) reads strongly consistent, a page at a time (`Limit`), from its cursor,
+    under every prefix it is given;
+  - M2's scan (`scan_page`) asks exactly what it asked before 7.440.00's shared filtered scan;
+  - a source's read (`read_item`) is strongly consistent, by its table's key attributes only.
+
+  Each broken in a scratch copy turned a test red: the scan's `ConsistentRead` off, its `Limit` dropped, the
+  GetItem's `ConsistentRead` dropped.
+- `test_migrate_copy_delta_items.py`: M2 run again after its walk is done asserts its status and outcome
+  (voc-eval2's 00:33 ask), so the done short cut broken alone turns it red; before, the page's own checkpoint check
+  stopped the step and the counts alone stayed green.
+
+### Upgrade notes
+
+- None: tests only.
+
+### Tenet check
+
+- **Build it as if it is already a service (tenet 6):** the consistency the delta relies on is held by a test, not
+  by reading the code.
+- **What it is not:** no code, route, data or stack change.
+
 ## [7.449.00] - 2026-12-08
 
 3h-M3-4's routes, the sixth: after M3's mark, each deployment review link default holds a copy of is saved to

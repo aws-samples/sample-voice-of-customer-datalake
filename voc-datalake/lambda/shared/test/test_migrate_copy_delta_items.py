@@ -61,6 +61,7 @@ def _checkpoint(script, deployment, step: str) -> dict[str, Any] | None:
 def test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change(script, deployment):
     """Why the delta needs a pass of its own: M2's done walk reports its checkpoint, the renamed brand unseen."""
     report = run_copy_step(script, STEP, deployment.store, HOLDER)
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
     assert report['families'][STEP] == {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}
     assert _brand(deployment)['name'] == 'Old name'
 

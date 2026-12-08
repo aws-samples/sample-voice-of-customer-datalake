@@ -75,8 +75,8 @@ Routes:
   (``link_routed_elsewhere``), a ``ttl`` that is no epoch second, a saved row not equal to the link
   (``saved_link_differs``) and one routed between the read and the write (``link_changed``); a link whose deployment
   row has expired is counted ``missing``. The saved rows hold a link's secret and its reviewers' addresses: they are
-  never printed or logged, and who removes them (the erasure, or M3-5 before the lock is released) is the lead's
-  choice, open. Each routing row is recorded by its routing fields.
+  never printed or logged, and M3-5's open-writes step deletes them before the lock is released (the lead's (b),
+  2026-12-08; no erasure runs while M3 holds it). Each routing row is recorded by its routing fields.
 """
 from __future__ import annotations
 
