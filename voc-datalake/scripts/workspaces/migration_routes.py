@@ -58,12 +58,19 @@ Routes:
   default is ``already``; one naming another
   workspace stops the route (``form_routed_elsewhere``), as does one put between the read and the write
   (``lookup_changed``). Each lookup is recorded by its keys and workspace.
+- ``plugins``: each plugin M2's plugins step enabled for default (its ``PLUGIN#{plugin}`` / ``WS#{d}`` row in
+  voc-workspaces, which the ingestors' fan-out and a webhook's delivery read; the runner names the plugins, the
+  deployment's ceiling as M2 took it) is read and recorded as serving default. The route writes no plugin row: M2
+  writes a plugin's settings before its row, and a row alone would run a plugin with none. A plugin with no row
+  stops the route (``plugin_not_enabled``), as do an id not shaped like a plugin's (``plugin_id_malformed``) and a
+  deployment-only plugin (``plugin_deployment_only``: never a workspace's). The runner names M2's own list (its run
+  record's ``enabled``), not today's ceiling; each row is recorded by its keys, ``enabled_by`` and ``enabled_at``.
 """
 from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -80,11 +87,13 @@ from shared.aws import is_conditional_check_failure
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token_sk
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_keys import project_pk, project_registry_pk
 from shared.project_walk import is_project_id
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
+from shared.workspace_plugin_settings import DEPLOYMENT_ONLY_PLUGINS, plugin_key
 from shared.workspace_routing import lookup_key
 from shared.ws_repo import WorkspaceScope
 
@@ -92,6 +101,7 @@ ROUTE_TOKENS: Final = 'tokens'
 ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
 ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 ROUTE_FORMS: Final = 'forms'
+ROUTE_PLUGINS: Final = 'plugins'
 #: voc-projects, the tokens', the sessions' and default's projects' table (M1's family table name, the stack's).
 PROJECTS_TABLE: Final = 'voc-projects'
 TOKENS_TABLE: Final = PROJECTS_TABLE
@@ -119,6 +129,9 @@ LOOKUP_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD)
 #: A prototype pin form's id (api/feedback_form_handler.py ``_ROUTABLE_FORM_ID``'s ``pf_`` half): a copied one waits
 #: on 7.356.00's Open item and is counted apart (``pin_forms``).
 PIN_FORM_ID: Final = re.compile(r'pf_[0-9a-f]{16}')
+#: A plugin's row for default (shared/workspace_plugin_settings.py ``plugin_key``): its keys, which route the
+#: ingestors' fan-out and a webhook's delivery to default, and who enabled it; what the route reads and records.
+PLUGIN_ROUTING_FIELDS: Final = ('pk', 'sk', 'enabled_by', 'enabled_at')
 #: The serving record's sort key head in default's control partition, its closing record's tail, a digest's bytes.
 SERVING_SK_PREFIX: Final = 'MIGRATION#serving#'
 END_SK: Final = 'end'
@@ -138,6 +151,9 @@ REGISTRY_ROW_MALFORMED: Final = 'registry_row_malformed'
 LIVE_PROJECT_MARKED: Final = 'live_project_marked'
 FORM_ROUTED_ELSEWHERE: Final = 'form_routed_elsewhere'
 LOOKUP_CHANGED: Final = 'lookup_changed'
+PLUGIN_ID_MALFORMED: Final = 'plugin_id_malformed'
+PLUGIN_NOT_ENABLED: Final = 'plugin_not_enabled'
+PLUGIN_DEPLOYMENT_ONLY: Final = 'plugin_deployment_only'
 PAGE_CAP_REACHED: Final = 'page_cap_reached'
 #: A project's session pointers past the cap (the registry's own pages stop by ``PAGE_CAP_REACHED``).
 POINTER_PAGE_CAP_REACHED: Final = 'pointer_page_cap_reached'
@@ -456,6 +472,44 @@ def _route_form_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts,
             if not store.put_control(routed):
                 raise RouteStopped(LOOKUP_CHANGED)
             serving.append(routed)
+
+
+def route_plugins(store: Store, ws: str, key: bytes, *, plugins: Sequence[str], apply: bool,
+                  guard: Callable[[], None] = _no_guard, max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``plugins`` (the module docstring): each plugin M2 enabled for default (``plugins``, the runner's:
+    the deployment's ceiling as M2's plugins step took it) read and recorded; nothing written but the record."""
+    named = tuple(dict.fromkeys(plugins))  # a plugin named twice is read and recorded once
+    route = Route(
+        name=ROUTE_PLUGINS, counted=('read', 'already'),
+        read=lambda _cursor: (_plugin_rows(store, ws, named), None),
+        route=_record_plugin_page,
+        fields=PLUGIN_ROUTING_FIELDS)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _plugin_rows(store: Store, ws: str, plugins: Sequence[str]) -> list[Row]:
+    """Default's row of each plugin (``PLUGIN#{plugin}`` / ``WS#{d}``), read strongly consistent; RouteStopped for an id
+    not shaped like a plugin's (``plugin_id_malformed``) or a plugin M2 did not enable (``plugin_not_enabled``):
+    enabling is M2's, with the plugin's settings first, never this route's."""
+    rows: list[Row] = []
+    for plugin in plugins:
+        if not is_valid_plugin_identifier(plugin):
+            raise RouteStopped(PLUGIN_ID_MALFORMED)
+        if plugin in DEPLOYMENT_ONLY_PLUGINS:  # never a workspace's (shared/workspace_plugin_settings.py)
+            raise RouteStopped(PLUGIN_DEPLOYMENT_ONLY)
+        row = store.read_control(plugin_key(plugin, ws), PLUGIN_ROUTING_FIELDS)
+        if row is None:
+            raise RouteStopped(PLUGIN_NOT_ENABLED)
+        rows.append(row)
+    return rows
+
+
+def _record_plugin_page(rows: Iterable[Row], counts: Counts, serving: list[Row]) -> None:
+    """Each of default's plugin rows serves it already (M2 wrote it): counted and recorded."""
+    for row in rows:
+        counts['read'] += 1
+        counts['already'] += 1
+        serving.append(row)
 
 
 def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: str, *,

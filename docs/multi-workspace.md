@@ -3212,8 +3212,9 @@ could if the runner freed the lock while frozen.
    and on the freeze row being M3's own. Default becomes `active`, **read-only**: its members read, and every write
    in it answers the same retryable 503 until step 7.
 5. **Routes.** In pages: each `DOCSHARE#{id}` row becomes default's routing row, each form gets its lookup row, each
-   token and grant its `workspace`, default's plugins their `PLUGIN#` rows, and the old webhook address its route to
-   default. The deployment's link rows these overwrite are kept, for a rollback before writes open, in default's
+   token and grant its `workspace`, default's plugins' `PLUGIN#` rows (M2's plugins step wrote them, settings first;
+   M3 reads and records them, 7.445.00), and the old webhook address its route to default. The deployment's link
+   rows these overwrite are kept, for a rollback before writes open, in default's
    control partition (`WS#{d}` / `MIGRATION#docshare#{id}`): they hold a link's secret and a reviewer's address, so
    the record is never printed or logged, an erasure by email reaches it, and the cleanup or the discard deletes it.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
@@ -3274,8 +3275,9 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   changed since by a recorded path: a routing row's `ttl` expiry (no erasure can have run, since M3 holds the lock).
   **Any difference refuses the rollback** ("default changed during the hold: <items, by family and partition
   hash>"), exit 1, and everything stays frozen and alarms, as in step 6. With none, it writes back each review
-  link's deployment row from M3's record, removes the forms' lookup rows, default's plugin rows and the old webhook
-  address's route, clears the tokens' `workspace`, clears the mark (conditioned on its being M3's), waits as M3 does
+  link's deployment row from M3's record, removes the forms' lookup rows and the old webhook address's route (it
+  keeps default's plugin rows: M2's, part of the copy default keeps), clears the tokens' `workspace`, clears the mark
+  (conditioned on its being M3's), waits as M3 does
   and lifts the deployment's freeze; default goes back to `migrating`, its copy kept for a later M3.
 - **No rollback after writes open.** Once step 7 opens writes the migration is forward-only: a problem found then
   is fixed forward in default, by a reviewed change, never by writing the deployment's rows back (M3's record of the

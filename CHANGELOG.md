@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.445.00] - 2026-12-08
+
+3h-M3-4's routes, the fifth: after M3's mark, default's plugin rows (M2's) are read and recorded as serving default.
+Only the operator's migration scripts change (each Lambda's `APP_VERSION` moves with the version).
+
+### Added
+
+- **The route `plugins`** (`scripts/workspaces/migration_routes.py` `route_plugins`; the design's step 5, "default's
+  plugins their `PLUGIN#` rows", recorded with the rows that serve default): each plugin M2's plugins step enabled
+  for default, named by the runner (the deployment's ceiling as M2 took it), has its row in voc-workspaces
+  (`PLUGIN#{plugin}` / `WS#{d}`, the ingestors' fan-out's and a webhook's delivery's) read strongly consistent and
+  recorded by its keys, `enabled_by` and `enabled_at` (`PLUGIN_ROUTING_FIELDS`). It writes no plugin row: M2
+  writes a plugin's settings first, and a row alone would run a plugin with none. A plugin with no row stops the
+  route (`plugin_not_enabled`), as do an id not shaped like a plugin's (`plugin_id_malformed`) and a deployment-only
+  plugin (`plugin_deployment_only`); a plugin named twice is read once.
+
+### Not changed, said
+
+- **For M3's runner:** it names M2's own list of the plugins it enabled (M2's plugins step's run record, `enabled`),
+  not today's ceiling. A plugin added to the ceiling after M2 has no row, and after the mark nothing can enable it
+  (`enable_migration_plugin` needs default `migrating`): the route stops and M3 rolls back. So M3's delta must rerun
+  M2's plugins step while default is still `migrating`; not built yet (the plugins step refuses `delta_not_built` in
+  a delta pass, 7.438.00): a follow-up for voc-mp-e and voc-mp-h.
+- `docs/multi-workspace.md`: step 5 says M2 writes default's plugin rows and M3 reads and records them; the rollback
+  keeps them (M2's copy), removing only the lookups and the webhook route.
+- **The old webhook address** (`POST /webhooks/{plugin}`, the deployment's): it has no row to route; sending it to
+  default needs the handler to read the mark, a deployed change still to design with M3's runner (voc-mp-c's
+  M3-4 shape, 2026-12-07).
+
+### Changed
+
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `route_plugins` beside the other seams, until the runner lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_plugins.py` (new, against moto): a dry run reads each plugin and writes
+  nothing; each plugin M2 enabled is recorded, another workspace's row of the same plugin never read; a plugin with
+  no row stops the route and nothing is enabled for it; no plugin named closes an empty record; a malformed id stops
+  it, a deployment-only plugin by its own reason; a plugin named twice is recorded once; a disable and re-enable no
+  longer matches the record; a lost lock stops it before any write. Each red before the route (the deployment-only,
+  twice-named and `enabled_at` cases on review round 1's).
+
 ## [7.444.00] - 2026-12-08
 
 3h-M3-4's routes, the fourth: after M3's mark, each of default's routable forms gets its lookup row, so a public
