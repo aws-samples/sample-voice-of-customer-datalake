@@ -23,9 +23,9 @@ which holds the address's hash, goes with an erasure only while no guard of that
 ``participants`` entry) and never a Scan.
 
 The asks, their recipients, the tokens and the send counters are not per workspace yet: their stores refuse one
-(``PARTICIPANT_ASKS_STORE``; shared/project_keys.py ``require_deployment``). Nor are the engagement settings
-(``SETTINGS`` / ``engagement``), which the routes load and pass in: a new person in a workspace, whom they decide, is
-refused (``PARTICIPANT_SETTINGS_STORE``).
+(``PARTICIPANT_ASKS_STORE``; shared/project_keys.py ``require_deployment``). The engagement settings have their
+workspace form since 7.448.00 (working): ``WS#{ws}#SETTINGS`` / ``engagement`` (shared/participants_settings.py
+``settings_key``), which decide who may be added to the workspace (shared/participants_store.py ``upsert_person``).
 """
 from __future__ import annotations
 
@@ -58,9 +58,6 @@ _INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, _EMA
 #: The asks (``ASK#``), their recipients and mirrors, the tokens (``TOKEN#``) and the daily send counters
 #: (``SENDCOUNT#``): deployment-wide, so a workspace is refused (shared/participants_asks.py) until they move.
 PARTICIPANT_ASKS_STORE: Final = 'Participant asks'
-#: The engagement settings (``SETTINGS`` / ``engagement``: who may be added): deployment-wide, so a new person in a
-#: workspace, which the settings decide, is refused (shared/participants_store.py ``upsert_person``) until they move.
-PARTICIPANT_SETTINGS_STORE: Final = 'Participant settings'
 
 
 def participants_partition(part: str, *, workspace: WorkspaceScope | None) -> str:

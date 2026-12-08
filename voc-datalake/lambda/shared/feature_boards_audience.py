@@ -17,7 +17,7 @@ from typing import Any, Final
 
 from shared.engagement_common import normalize_email
 from shared.exceptions import ValidationError
-from shared.participants_settings import BOARD_AUDIENCE_KEY, validated_domains
+from shared.participants_settings import board_audience_key, validated_domains
 from shared.timestamps import now_iso
 
 MODES: Final = ('company', 'list', 'anyone')
@@ -103,4 +103,5 @@ def derived_row(boards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def write_derived_row(participants: Any, row: Mapping[str, Any]) -> None:
-    participants.put_item(Item={**BOARD_AUDIENCE_KEY, **row, 'updated_at': now_iso()})
+    # The deployment's row (board_audience_key's default): the boards' slice passes its workspace here (D2, B3).
+    participants.put_item(Item={**board_audience_key(), **row, 'updated_at': now_iso()})

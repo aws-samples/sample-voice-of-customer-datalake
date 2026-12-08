@@ -198,14 +198,9 @@ describe('the voc-workspace-delete job', () => {
   });
 
   it('every sweep names its grants, and the job holds exactly their union', () => {
-    // jscpd:ignore-start: the oracle is written out rather than imported (REQUIRED_DELETE_SWEEPS), so it repeats it
-    expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toStrictEqual([
-      'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
-      'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
-      'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
-      'user_contexts', 'docshares', 'projects', 'participants', 'library', 'agents', 'engineering', 'conversations',
-      'control_rows']);
-    // jscpd:ignore-end of the written-out oracle
+    // In the docs' order (REQUIRED_DELETE_SWEEPS, which test_registry.py holds to the Python registry's SWEEPS).
+    expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toStrictEqual([...REQUIRED_DELETE_SWEEPS]);
+    expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('participant_settings');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'exportJobs', 'featureRequests', 'feedback', 'importObjects', 'memory',
       'metricTypeIndex', 'objects', 'participants', 'projects', 'radar', 'tombstones', 'watermarks']);
@@ -264,7 +259,7 @@ describe('the voc-workspace-delete job', () => {
 
   it('voc-participants: its project partitions, and a keys-only sweep of one workspace\'s index, people and lists', () => {
     expect(PARTICIPANT_PARTITIONS).toStrictEqual([`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
-      `WS#${ONE}#EMAIL#*`]);
+      `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`]);
     expect(on('Participants')).toStrictEqual(sorted([
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys([`WS#${ONE}#PROJECT#*`]) },
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(PARTICIPANT_PARTITIONS) },

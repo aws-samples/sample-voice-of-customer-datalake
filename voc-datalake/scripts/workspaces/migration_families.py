@@ -230,9 +230,16 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'ASK#', 'TOKEN#', 'SENDCOUNT#', personal=True),
     *_forms('voc-participants', KEPT, 'audit', 'AUDIT#', personal=True),
-    # the engagement settings and the board audience (shared/participants_settings.py; the audience may list
-    # addresses): a workspace kind in the design with no workspace form yet, so a blocker until its slice
-    *_forms('voc-participants', BLOCKER, 'participant_settings', 'SETTINGS', personal=True),
+    # the engagement settings (shared/participants_settings.py): their workspace form since 7.448.00 (working),
+    # ``WS#{ws}#SETTINGS`` / ``engagement``, swept by default's delete; M2's ``participant-settings`` step copies them.
+    # Named by their sort key, as Radar's settings are: any other row of the partition stays a blocker, refused by name
+    # until it is placed, never copied silently
+    *_forms('voc-participants', MOVES, 'participant_settings', 'SETTINGS', sk='engagement', personal=True),
+    *_forms('voc-participants', BLOCKER, 'participant_settings_other', 'SETTINGS', personal=True),
+    # the boards' audience (``SETTINGS`` / ``board_audience``; it may list addresses): a row derived from the boards
+    # (shared/feature_boards_audience.py ``write_derived_row``), so never copied: the boards' slice writes default's
+    # (``WS#{d}#SETTINGS`` / ``board_audience``, ``board_audience_key``) from default's own boards (D2, B3)
+    *_forms('voc-participants', REBUILT, 'board_audience', 'SETTINGS', sk='board_audience', personal=True),
     *_forms('voc-agents', MOVES, 'agents', 'AGENT#', 'WORKFLOW#', personal=True),
     # the default agents' seed markers (shared/agent_seed.py): written once per deployment, only outside any workspace
     # (api/agents_handler.py), the seeded agents moving with ``agents``: the deployment's control rows, kept (a claim
@@ -307,6 +314,9 @@ STEPPED: Final = frozenset({
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),
     # the email intake's dedupe rows: their own step, listed in default's watermark directory as the plugins' are
     ('voc-watermarks', 'email_intake'),
+    # the engagement settings (the boards' audience beside them is rebuilt, never copied): one fixed partition
+    # default's delete sweeps by its keys
+    ('voc-participants', 'participant_settings'),
     ('voc-feedback', 'feedback'),
     # 3g3-c E1's and E3's steps: their family stays a blocker (M1 refuses it) until default's delete and the erasure
     # reach it

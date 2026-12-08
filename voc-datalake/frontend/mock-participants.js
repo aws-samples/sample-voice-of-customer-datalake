@@ -6,6 +6,7 @@
 import { askRoute } from './mock-participants-asks.js';
 import { legalBasisError } from './mock-legal-basis.js';
 import { newId, now, personView, state, syncMemberCounts } from './mock-participants-data.js';
+import { refuseDeploymentWrite } from './mock-workspaces.js';
 
 const KINDS = ['employees', 'paid', 'beta', 'sales', 'customers', 'requesters', 'custom'];
 const MAX_PEOPLE_PER_ADD = 200;
@@ -295,7 +296,11 @@ function subRoute(req, url, body) {
 export function handleParticipantsRoutes(req, res, url, send, shared) {
   if (url.pathname !== '/unsubscribe' && !url.pathname.startsWith('/participants/')) return false;
   shared.collectJson(req, res, (body) => {
-    const [status, payload] = route(req, url, body ?? {});
+    // The settings save is the deployment's row: refused from a workspace other than default before the flip, as
+    // lambda/shared/participants_routes.py put_settings refuses it (refuse_deployment_write_in_workspace, 7.448.00).
+    const refusal = req.method === 'PUT' && url.pathname === '/participants/settings'
+      ? refuseDeploymentWrite(req, shared) : null;
+    const [status, payload] = refusal ?? route(req, url, body ?? {});
     send(status, payload);
   });
   return true;

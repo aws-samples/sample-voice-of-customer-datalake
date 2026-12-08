@@ -59,7 +59,14 @@ def test_a_persons_way_of_working_is_kept_as_theirs(families):
     assert _placed(families, 'voc-aggregates', 'USERFLAGS#sub-ada', 'ai_mode') == ('person_flags', families.KEPT, True)
 
 
-@pytest.mark.parametrize('sk', ['engagement', 'board_audience'])
-def test_the_participants_settings_are_a_named_personal_blocker(families, sk):
-    """The board audience may list addresses (shared/participants_settings.py ``emails``)."""
-    assert _placed(families, 'voc-participants', 'SETTINGS', sk) == ('participant_settings', families.BLOCKER, True)
+def test_the_participants_settings_move_and_the_boards_audience_is_rebuilt(families):
+    """The engagement settings move (their workspace form since 7.448.00, working; M2's ``participant-settings``
+    step); the boards' audience, derived from the boards and possibly listing addresses
+    (shared/participants_settings.py ``emails``), is rebuilt in default from its own boards, never copied."""
+    assert _placed(families, 'voc-participants', 'SETTINGS', 'engagement') == (
+        'participant_settings', families.MOVES, True)
+    assert _placed(families, 'voc-participants', 'SETTINGS', 'board_audience') == (
+        'board_audience', families.REBUILT, True)
+    # any other row of the partition: a blocker, refused by name until it is placed, never copied as the engagement's
+    assert _placed(families, 'voc-participants', 'SETTINGS', 'something_new') == (
+        'participant_settings_other', families.BLOCKER, True)

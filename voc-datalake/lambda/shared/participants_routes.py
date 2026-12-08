@@ -123,7 +123,10 @@ def get_settings():
 @app.put('/participants/settings')
 @tracer.capture_method
 def put_settings():
-    """Admin: company domains, external people, the daily send cap, the sender name."""
+    """Admin: company domains, external people, the daily send cap, the sender name. The deployment's row: a write in
+    a workspace refuses, as the lists' and the people's do, until the switch routes it to the workspace's own form
+    (shared/participants_settings.py ``settings_key``)."""
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     require_admin(_event())
     try:
         changes = validate_changes(json_body_value(app))

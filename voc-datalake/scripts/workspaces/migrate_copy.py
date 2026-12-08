@@ -88,7 +88,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
+        {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,participant-settings,
+         memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
          design-tools,memory-imports,import-processed} [--apply]
@@ -909,8 +910,13 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
     # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
     # (``project_links``, the family ``projects``, as the workspace delete names them); the asks are a blocker (M1).
-    # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), a named blocker.
+    # The participants' ``SETTINGS`` rows (engagement, board audience) are their own family, ``participant-settings``.
     'participants': ('voc-participants', ('participants',)),
+    # The engagement settings (shared/participants_settings.py, 7.448.00 working): the deployment's ``SETTINGS`` /
+    # ``engagement`` as default's ``WS#{d}#SETTINGS`` / ``engagement`` (``settings_key``), the form a person added in
+    # default is judged by (participants_store.py ``upsert_person``) and default's delete sweeps (one fixed partition:
+    # no listing). The boards' audience beside it is rebuilt, never copied (migration_families.py ``board_audience``).
+    'participant-settings': ('voc-participants', ('participant_settings',)),
     # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
     # (``MEMCURSOR`` / ``SESSION#{id}``, so a copied session is not mined again after the switch) and the imports'
     # records; an event whose memory the deployment does not hold refuses (``EventMemories``). An
@@ -2624,7 +2630,8 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 #: two (a test holds it), so a family a copy step gains is refused until it is placed.
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
                                   'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
-                                  'web_review_methods', 'board', 'email_intake'})
+                                  'web_review_methods', 'board', 'email_intake',
+                                  'participant_settings'})
 
 
 def gone_tables() -> list[str]:

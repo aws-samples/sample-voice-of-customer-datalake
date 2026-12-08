@@ -18,6 +18,109 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.448.00] - 2026-12-08
+
+The participants' engagement settings and the boards' audience get their workspace form, the store judges a new person
+in a workspace by that workspace's settings, and M2 copies the deployment's engagement row into default (the boards'
+audience is rebuilt there by the boards' slice, never copied): `participant_settings` is no longer a blocker family
+(the Mac's 19:43, the second of the three blocker families given to voc-mp-b). Plumbing at the store: no route adds a
+person in a workspace yet (every participants route passes the deployment), and `GET /participants/settings` still
+shows the deployment's.
+
+### Changed
+
+- **The form** (`lambda/shared/participants_settings.py`): `settings_key(workspace)`, `board_audience_key(workspace)`
+  and `load_settings(table, brand, workspace=None)`, a workspace's rows `WS#{ws}#SETTINGS` / `engagement` and
+  `board_audience` in voc-participants (the participants' prefix, `scoped_pk`, built from the scope's own `key`: the
+  board PreSignUp bundle ships this module alone and imports nothing new).
+- **Who may be added to a workspace** (`lambda/shared/participants_store.py` `upsert_person`): that workspace's own
+  settings decide, read there whatever the caller passed, their defaults while it saved none (external people
+  allowed, as the deployment's); `participants_intake.py` `collect_people` reads them once and judges every new entry
+  by them, its email probes' pre-check too, never the deployment's settings passed in. This lifts 3d's refusal of a new person in a workspace (`PARTICIPANT_SETTINGS_STORE`,
+  removed). The deployment is judged by the settings passed, as before. The precondition docs/multi-workspace.md
+  named for this lift holds: no workspace person can hold an ask or a token while those stores refuse a workspace,
+  and the erasure saves a refusal on the job's own row.
+- **`PUT /participants/settings`** saves the deployment's row and now refuses from a workspace other than default
+  (`refuse_deployment_write_in_workspace`, before the admin check, as its docstring asks), as the lists' and people's
+  writes do, until the switch routes it. The dev mock refuses it the same way (`frontend/mock-participants.js`).
+- **The boards' audience (D2):** its key builder only, and placed `rebuilt` (`migration_families.py`
+  `board_audience`): a row derived from the boards, so M2 never copies it, and no stale copy in default keeps an
+  address an erasure removed from the boards. Its writer (`feature_boards_audience.write_derived_row`) and the
+  board's PreSignUp (`auth/board_triggers.py`) still use the deployment's row: the boards are voc-mp-g's (B3 writes
+  default's from its own boards, and reads it per workspace, through `board_audience_key`).
+- **A workspace's hard delete** sweeps its `WS#{ws}#SETTINGS` partition in voc-participants
+  (`lambda/jobs/workspace_delete/sweeps.py` `participant_settings`, one fixed partition, after the people); the
+  delete's registry names the family (`SETTINGS`).
+- **IAM** (only in a build of the delete job): its `participants` grant reaches `WS#{id}#SETTINGS` too, exactly that
+  partition, never the deployment's `SETTINGS` (`lib/stacks/workspace-delete-worker.ts` `PARTICIPANT_PARTITIONS`;
+  `lib/utils/workspace-delete-grants.ts` `participant_settings`; `lib/customer-data-deletes.test.ts` names the scope).
+- **M2** (`scripts/workspaces/migrate_copy.py participant-settings`): the deployment's engagement row into
+  default's form, whole; `migration_families.py` places it `moves` by its sort key (`SETTINGS` / `engagement`), the
+  pair stepped, and any other row of the partition stays a blocker (`participant_settings_other`), as Radar's
+  settings are placed: a row of a new kind there is refused by name, never copied as the engagement's.
+- The workspace export's note on the participants names their settings too (not exported in this release).
+
+### Fixed
+
+- **The delete's reads of voc-participants are keys-only everywhere** (`lambda/jobs/workspace_delete/sweeps.py`):
+  the role's Query there requires `Select` `SPECIFIC_ATTRIBUTES` with the keys named, so the verify pass's check of a
+  partition (`partition_has_rows`, a `COUNT` before) would have been refused on AWS for the participants' owner list
+  (moto checks no IAM); it now reads one row's keys alone, on every table. The new sweep's pages ask for keys alone
+  too (`PARTITION_FAMILY_QUERIES`). Found by this release's review; the job is still built only behind its flag.
+- `docs/multi-workspace.md`: the row families' entry, 3d's lift note and the version row.
+- The CDK baseline moves by the version's template hashes only (the delete job is built only behind its flag).
+
+### Tests
+
+- `lambda/shared/test/test_participant_settings_workspace.py` (new, 13 tests, 14 cases): the form is the
+  participants' prefixed partition; a workspace's settings are its own row, its defaults while it has none; a new
+  person in a workspace is judged by its own settings, not the ones passed; a workspace with none adds as the
+  defaults say; an intake in a workspace is judged by its settings alone (an admin's and the email probes'); a probe
+  in a workspace learns nothing of a known external address (refused before the lookup, never returned); the
+  deployment is still judged by the settings passed; M2's step is the family's own; its dry run counts and writes
+  nothing; the engagement row lands on default's form whole and the audience is not copied; default then judges a new
+  person by the copied settings; the people and the deployment's rows stay; the delete sweeps and verifies the
+  partition by its keys alone.
+- `frontend/e2e/tests/participant-settings-refused.spec.ts` (new, mock only, in `MOCK_SPEC_NAMES` and the shard
+  groups' mock-only list): a save from Acme Outfitters is refused, saying why, and the deployment's settings stay.
+  `scripts/mock-e2e.sh` with it and `promote-refused.spec.ts`: 2 passed; red with the mock's refusal removed.
+- Retired (proposed for review, `docs/test-verdicts/7.382.00/retire-0ad47aeecc88.md`): 7.382.00's accepted
+  `test_migration_families_placed.py::test_the_participants_settings_are_a_named_personal_blocker[board_audience]`,
+  which pinned the settings as a blocker; its successor in the same file pins the new placement.
+- `lambda/api/test/test_participant_settings_route_workspace.py` (new, 2 tests): the save is refused from a workspace
+  other than default, nothing written; from default it saves the deployment's row.
+- Changed to the new rule: `test_participants_workspace.py`'s intake test (a new person in a workspace is added by its
+  own settings), `test_migration_families_placed.py`'s placement (the engagement row moves, the audience is
+  rebuilt), and the delete's pinned orders, grants and seeds.
+- Red first: each of 13 one-part breaks turns a test red (a workspace judged by the settings passed; the read
+  ignoring the workspace; the workspace's partition the deployment's; the save not refused; no M2 step; still a
+  blocker; the pair not stepped; the delete leaving the partition; the sweep reading whole rows; the verify pass
+  counting; the intake judged by the settings passed; the audience copied; the delete role's IAM not reaching it).
+- The migration, participants, engagement and delete suites: 2192 passed; PreSignUp's (its bundle too): 111 passed;
+  the export's: 365 passed; the CDK tests: 3342 passed.
+
+### Tenet check
+
+- **Trust:** D5: a workspace's settings and audience rows (the audience may list addresses) are reached by its hard
+  delete, read by their keys alone; M2 copies no audience row, so no stale copy keeps an erased address; an erasure
+  by email strips no address from the deployment's audience row, as before (its boards' next save recomputes it). D2: a workspace's people are judged by its own rules, never another scope's. The IAM
+  widening is one exact partition per workspace for the delete role, only in a build of the job.
+- **Scale:** in a workspace, one GetItem of a fixed key per intake (`collect_people`) and one per new person
+  (`upsert_person`, which never trusts a caller's settings); no new route, no new read path, no hot key.
+- **What it is not:** the settings route, the asks, the sending and the board's PreSignUp still use the deployment's
+  row; routing them is the switch's (and the boards' and the asks' own slices).
+- **Open (follow-ups, written down):**
+  - The boards' slice that lifts `feedback_boards` must write default's audience (`board_audience_key`) from its own
+    boards: nothing rebuilds it before then (only that blocker keeps M1 from passing without it).
+  - The switch: a workspace other than default has no way to save its own engagement settings yet (the route refuses
+    there), so once it routes intake into such a workspace, its people are judged by the defaults (external people
+    allowed) until its admins can save them; the switch's slice routes the settings route first.
+  - The workspace export leaves out the engagement settings and the audience, as its note says (TENETS.md D5's
+    gap names them).
+  - **For M3's delta:** default's copy of the engagement row is put-if-new; a save on the deployment between M2 and
+    the cut-over (the route still writes the deployment's row) leaves default's copy behind, so M3's delta, or a
+    rerun of the step after the freeze, must copy the row again when it changed (as for every `changed` row).
+
 ## [7.447.00] - 2026-12-08
 
 M2 copies the email inbox into default: its caps, counters and dedupe rows move by two new steps, `email-intake` and

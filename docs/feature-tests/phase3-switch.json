@@ -66720,6 +66720,135 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.448.00",
+      "aliases": [
+        "7.448.0"
+      ],
+      "title": "The participants' engagement settings and the boards' audience get their workspace form, the store judges a new person in a workspace by that workspace's settings, and M2 copies the deployment's enga…",
+      "source": {
+        "changelog": "7.448.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_the_settings_and_the_audience_are_the_participants_prefixed_settings_partition",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_new_person_in_a_workspace_is_judged_by_its_own_settings_not_the_ones_passed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_the_deployment_is_still_judged_by_the_settings_passed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_the_step_is_the_families_own",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_default_judges_a_new_person_by_the_copied_settings",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cadbdb7b6477ba1dfb5b6183ec2d7fe15e9348c9fe8b79ba74ab822339abd455",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participant_settings_route_workspace.py::test_the_settings_save_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f430af17e44af1175d4562b40265cf041cb95888c5e3328a31ca33f4f45c0694",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf3d627d779b60139883de1495a86a7bef9af4e31770ced6fa4ddb0360b69de4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_the_delete_sweeps_and_verifies_the_partition_by_its_keys_alone",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf3d627d779b60139883de1495a86a7bef9af4e31770ced6fa4ddb0360b69de4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_the_engagement_row_lands_on_defaults_form_whole_and_the_audience_is_not_copied",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cf3d627d779b60139883de1495a86a7bef9af4e31770ced6fa4ddb0360b69de4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/participant-settings-refused.spec.ts",
+          "title": "The participants' email settings in a workspace that shares the deployment's data > a save from a workspace other than default is refused, saying why, and the settings stay",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5691ffd2957fbae48ac3e39f025d95ec6ed82d2629d49459871ca9934ec29a7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

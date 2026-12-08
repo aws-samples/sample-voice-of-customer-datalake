@@ -97,6 +97,10 @@ FAMILIES: Final = {
     # and EMAIL# partition and the gsi1 LISTS and PEOPLE partitions (participants_partition), found through the
     # workspace's index WS#{ws}#PARTICIPANTS. A project's links to them are in its own partition (projects, above).
     'participants_partition': 'participants', 'PARTICIPANTS': 'participants',
+    # Its engagement settings and its boards' audience (7.448.00, working, shared/participants_settings.py): the one
+    # partition WS#{ws}#SETTINGS in voc-participants, built from the scope's own key (the trigger bundle imports no
+    # workspace module), deleted by its own sweep after the people.
+    'SETTINGS': 'participant_settings',
     # The workspace's Documents Library (7.62.00, shared/library_keys.py): its items, slug guards and count, and each
     # item's passages (listed by its item row).
     'library_pk': 'library', 'chunks_pk': 'library',

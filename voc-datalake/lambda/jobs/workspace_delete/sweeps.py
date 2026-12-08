@@ -91,6 +91,7 @@ from shared.metric_keys import (
 )
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_keys import indexed_partitions, participants_index_pk
+from shared.participants_settings import settings_partition as participant_settings_partition
 from shared.platform_costs import cost_partition
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.prioritization_keys import PRIORITIZATION_PK
@@ -427,7 +428,8 @@ def _sources(ctx: Context) -> list[str]:
 # ── Partition families: listed once into the inventory, then each partition deleted page by page ─────────────────
 
 def _partitions_sweep(name: str, partitions: Callable[[Context], Iterable[str]], *, table: str = 'aggregates',
-                      note_rows: Step | None = None, grant: str | None = None) -> Sweep:
+                      note_rows: Step | None = None, grant: str | None = None,
+                      query: Mapping[str, Any] | None = None) -> Sweep:
     """A sweep of every row of a set of partitions of ``table`` (a Context view, voc-aggregates by default; the
     inventory is always voc-aggregates'): the first step lists them (``partitions``,
     read while what they are found from still exists) under ``name`` in the inventory, then each is read and deleted
@@ -437,7 +439,7 @@ def _partitions_sweep(name: str, partitions: Callable[[Context], Iterable[str]],
         if cursor is None:
             note(ctx, name, (partition for partition in partitions(ctx) if ctx.scope.owns(partition)))
             return Batch([], {'inv': None, 'todo': [], 'inv_done': False, 'start': None})
-        return walk_listed(ctx, getattr(ctx, table), name, cursor)
+        return walk_listed(ctx, getattr(ctx, table), name, cursor, **(query or {}))
 
     grants = ('aggregates',) if table == 'aggregates' else (grant or table, 'aggregates')
     return Sweep(name, table, pages, delete_keys(lambda ctx: getattr(ctx, table)), note=note_rows, grants=grants)
@@ -528,8 +530,10 @@ def walk_listed(ctx: Context, table_view: WorkspaceTable, kind: str, cursor: Map
 
 
 def partition_has_rows(table_view: WorkspaceTable, partition: str) -> bool:
-    """Whether one partition still holds a row (one strongly consistent Query of one row, a count only)."""
-    return bool(table_view.query('pk', partition, Select='COUNT', Limit=1, ConsistentRead=True).get('Count'))
+    """Whether one partition still holds a row: one strongly consistent Query of one row's keys alone (``KEYS_ONLY``,
+    which the role's Query on voc-participants, voc-conversations and the other keys-only tables requires: a
+    ``Select`` of ``COUNT`` is refused there; 7.448.00, working, the review's finding)."""
+    return bool(table_view.query('pk', partition, Limit=1, ConsistentRead=True, **KEYS_ONLY).get('Items'))
 
 
 def listed_left(ctx: Context, table_view: WorkspaceTable, kind: str,
@@ -1466,17 +1470,26 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'feedback_boards': _board_partitions,
     # The workspace's own settings: after every reader of them (the counters).
     'settings': _settings,
+    # voc-participants: the workspace's engagement settings and its boards' audience (WS#{ws}#SETTINGS / engagement,
+    # board_audience; shared/participants_settings.py, 7.448.00), one fixed partition: after the people and
+    # lists (whom the settings decided), so nothing that reads them is left.
+    'participant_settings': lambda ctx: [participant_settings_partition(ctx.scope)],
 }
 #: The table each partition family is in, when not voc-aggregates (a Context view's name).
-PARTITION_FAMILY_TABLES: Final = {'radar': 'radar', 'feedback_boards': 'feature_requests'}
+PARTITION_FAMILY_TABLES: Final = {'radar': 'radar', 'feedback_boards': 'feature_requests',
+                                  'participant_settings': 'participants'}
 #: The grant group of lib/utils/workspace-delete-grants.ts a family's table needs, when not the view's own name.
 PARTITION_FAMILY_GRANTS: Final = {'feedback_boards': 'featureRequests'}
+#: What each partition family's Query adds: voc-participants' rows are read by their keys alone (``KEYS_ONLY``: the
+#: role's Query there requires it, and no address of the boards' audience is ever read).
+PARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {'participant_settings': KEYS_ONLY}
 
 
 def _family(name: str) -> Sweep:
     return _partitions_sweep(name, PARTITION_FAMILIES[name], table=PARTITION_FAMILY_TABLES.get(name, 'aggregates'),
                              note_rows=_note_forms if name == 'feedback_forms' else None,
-                             grant=PARTITION_FAMILY_GRANTS.get(name))
+                             grant=PARTITION_FAMILY_GRANTS.get(name),
+                             query=PARTITION_FAMILY_QUERIES.get(name))
 
 
 #: Every sweep, in the order the job runs them (docs/multi-workspace.md, "Export and delete", step 4).
@@ -1522,6 +1535,7 @@ SWEEPS: Final = (
     # and address guard's partition, each deleted in full (its META, its members or list mirrors), then the index
     # LAST, so a stopped sweep resumes from it (a project's links to them went with its partition, above). Keys only.
     owner_list_sweep('participants', OWNER_LISTS['participants']),
+    _family('participant_settings'),
     # The Documents Library (7.62.00): each item's passages, then the library partition LAST (OWNER_LISTS above).
     owner_list_sweep('library', OWNER_LISTS['library']),
     # The agents and workflows (7.80.00): each partition the registry names, then the registry LAST (OWNER_LISTS above).

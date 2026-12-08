@@ -39,6 +39,8 @@ from shared.library_keys import item_key as library_item_key
 from shared.memory_store import append_event, company_pk, cursor_key, import_key, scope_pk, status_partition
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_keys import list_partition, participants_index_key, person_key
+from shared.participants_settings import board_audience_key
+from shared.participants_settings import settings_key as participant_settings_key
 from shared.participants_store import create_person
 from shared.platform_costs import cost_partition
 from shared.product_proposals import audit_pk
@@ -410,6 +412,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'participants_partition': _participant,
     'PARTICIPANTS': lambda w: _put(w, 'participants', participants_index_key(
         list_partition('lst_0123456789abcdef', workspace=SCOPE), workspace=SCOPE)),
+    # A workspace's engagement settings (7.448.00, working): its row, beside its boards' audience in one partition.
+    'SETTINGS': lambda w: (_put(w, 'participants', {**board_audience_key(SCOPE), 'anyone': True}),
+                           _put(w, 'participants', {**participant_settings_key(SCOPE),
+                                                     'company_domains': ['example.com']}))[1],
     # A library item's row and one of its passages (7.62.00): the passages through the item, the item last.
     'library_pk': lambda w: _put(w, 'projects', {**library_item_key(_FAM_ITEM, workspace=SCOPE), 'item_id': _FAM_ITEM}),
     'chunks_pk': _library_passage,

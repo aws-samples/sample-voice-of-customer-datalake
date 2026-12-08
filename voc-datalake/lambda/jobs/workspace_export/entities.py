@@ -128,8 +128,8 @@ NOT_EXPORTED: Final = {
     'form_lookups': "Routing: each form's FORM# lookup row (the forms themselves are in feedback_forms).",
     'user_rows': "Routing: each member's USER# row behind their workspace list (the members are in members).",
     'participants': ("The workspace's participant lists, people and address guards (voc-participants' LIST#, "
-                     'PERSON# and EMAIL# rows) are not in this release\'s export; a project\'s links to them are '
-                     '(project_lists).'),
+                     'PERSON# and EMAIL# rows) and its engagement settings and boards\' audience (SETTINGS) are not '
+                     'in this release\'s export; a project\'s links to them are (project_lists).'),
     'project_assists': ("Operational: a project's assist job rows (assist_*, request plumbing the Background jobs "
                         'panel does not show either); its other jobs are in project_jobs.'),
     'library_bookkeeping': ("Routing: the Documents Library's slug guards and item count (SLUG#, META in LIBRARY); "

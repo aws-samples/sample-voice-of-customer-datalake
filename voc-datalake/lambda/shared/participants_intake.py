@@ -18,7 +18,7 @@ from typing import Any, Final
 
 from shared.engagement_common import id_list, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
-from shared.participants_settings import may_add_person
+from shared.participants_settings import load_settings, may_add_person
 from shared.participants_store import (
     PERSON_NOT_FOUND,
     PERSON_PREFIX,
@@ -81,9 +81,11 @@ def client_origin(body: Mapping[str, Any]) -> str:
 def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, Any], *, created_by: str,
                    workspace: WorkspaceScope | None, reader: bool = True) -> Intake:
     """Resolve ``person_ids`` (404 for an unknown one) and ``people`` (created as needed, with the body's
-    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only). ``reader`` False
-    (anyone but an administrator, the email probes): each new entry is checked before its address is looked up
-    (``_checked_before_lookup``)."""
+    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only, judged by that
+    workspace's own settings, read here once for the request's pre-checks, and again by ``upsert_person`` for each new
+    person, which never trusts a caller's: the ``settings`` passed are the deployment's). ``reader`` False (anyone but
+    an administrator, the email probes): each new entry is checked before its address is looked up
+    (``_checked_before_lookup``), by the workspace's settings in a workspace."""
     origin = client_origin(body)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_PEOPLE_PER_REQUEST)
     new_people = _new_people(body)
@@ -93,11 +95,12 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
         raise NotFoundError(PERSON_NOT_FOUND)
     intake = Intake(person_ids=list(person_ids))
     taken: set[str] = set()
+    judged = settings if workspace is None or not new_people else load_settings(table, workspace=workspace)
     for entry in new_people:
         try:
             if not reader:
-                _checked_before_lookup(settings, entry)
-            person_id, created = upsert_person(table, settings, entry, origin=origin, created_by=created_by,
+                _checked_before_lookup(judged, entry)
+            person_id, created = upsert_person(table, judged, entry, origin=origin, created_by=created_by,
                                                workspace=workspace)
         except ValueError as exc:
             intake.rejected.append(_rejected(entry, str(exc) or REASON_INVALID_EMAIL))

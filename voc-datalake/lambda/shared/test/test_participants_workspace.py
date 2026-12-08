@@ -342,19 +342,17 @@ def test_a_workspace_erasure_records_a_tombstone_of_its_own_and_leaves_its_index
 
 
 @pytest.mark.parametrize('scope', [A, B])
-def test_intake_resolves_its_workspaces_people_and_refuses_a_new_one(table, scope):
-    """The settings that decide who may be added are the deployment's: a new person in a workspace is refused
-    before anything is written; the workspace's own people resolve, by id and by address."""
-    with pytest.raises(NotPerWorkspaceError, match='Participant settings'):
-        collect_people(table, OPEN, {'people': [{'email': EMAIL}]}, created_by='sub-ada', workspace=scope)
-    assert table.scan()['Items'] == []
-    create_person(table, email=EMAIL, email_lc=EMAIL, fields={}, origin='manual', created_by='sub-ada',
-                  workspace=scope)
-    again = collect_people(table, OPEN, {'person_ids': [PERSON_ID], 'people': [{'email': EMAIL}]},
+def test_intake_adds_a_new_person_by_its_workspaces_settings_and_resolves_its_people(table, scope):
+    """The settings that decide who may be added are the workspace's own (7.448.00, working; their defaults while it
+    saved none, external people allowed): a new person in a workspace is added there; the workspace's own people
+    resolve, by id and by address, and the deployment never sees them."""
+    first = collect_people(table, OPEN, {'people': [{'email': EMAIL}]}, created_by='sub-ada', workspace=scope)
+    assert first.created == 1
+    again = collect_people(table, OPEN, {'person_ids': first.person_ids, 'people': [{'email': EMAIL}]},
                            created_by='sub-ada', workspace=scope)
-    assert (again.person_ids, again.created) == ([PERSON_ID], 0)
+    assert (again.person_ids, again.created) == (first.person_ids, 0)
     with pytest.raises(NotFoundError, match='Person not found'):
-        collect_people(table, OPEN, {'person_ids': [PERSON_ID]}, created_by='sub-ada', workspace=None)
+        collect_people(table, OPEN, {'person_ids': first.person_ids}, created_by='sub-ada', workspace=None)
 
 
 # ── Fail closed ─────────────────────────────────────────────────────────────────────────────────────────────────────

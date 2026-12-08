@@ -39,13 +39,12 @@ from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
 from shared.participants_keys import (
     PARTICIPANT_ASKS_STORE,
-    PARTICIPANT_SETTINGS_STORE,
     email_guard_key,
     participants_index_key,
     people_index_pk,
     person_key,
 )
-from shared.participants_settings import may_add_person
+from shared.participants_settings import load_settings, may_add_person
 from shared.participants_tables import rows_by_id_in, scoped_rows, transact
 from shared.project_keys import require_deployment
 from shared.ws_repo import WorkspaceScope
@@ -159,17 +158,17 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
     ValueError(reason) when the address is invalid or a NEW external person is not allowed
     (an existing person is always returned, unsubscribed or not; they are skipped at send).
 
-    ``settings`` decide who may be added, and they are the deployment's (shared/participants_settings.py): a NEW
-    person in a workspace is refused (``NotPerWorkspaceError``, ``PARTICIPANT_SETTINGS_STORE``) until the settings move
-    into their workspace (an erasure by email reaches a workspace's people since 7.72.00, the project plan's 3g2, so
-    only that move is left); an existing person of the workspace is still returned.
+    The settings decide who may be added (shared/participants_settings.py): the deployment's ``settings`` the caller
+    passes, and in a workspace that workspace's own (``WS#{ws}#SETTINGS`` / ``engagement``, read here whatever was
+    passed: a workspace's people are never judged by another scope's rules; 7.448.00, working). Their defaults while
+    the workspace has none (external people allowed, as the deployment's).
     """
     email, email_lc = normalize_email(raw.get('email'))
     existing = find_person_id(table, email_lc, workspace=workspace)
     if existing:
         return existing, False
-    require_deployment(workspace, PARTICIPANT_SETTINGS_STORE)
-    if not may_add_person(settings, email_lc):
+    judged = settings if workspace is None else load_settings(table, workspace=workspace)
+    if not may_add_person(judged, email_lc):
         raise ValueError(REASON_EXTERNAL)
     try:
         item = create_person(table, email=email, email_lc=email_lc, fields=person_fields(raw), origin=origin,
