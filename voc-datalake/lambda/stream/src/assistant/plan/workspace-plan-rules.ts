@@ -58,7 +58,8 @@ function sharing(ctx: WorkspaceContext): boolean {
  *  named when both hold. */
 export function workspacePlanErrors(plan: VocPlan, ctx: WorkspaceContext): PlanError[] {
   const shared = sharing(ctx);
-  // The agent rule covers every agent write (a run, an agent's enable, a run's cancel: the same 409) and a run's wait.
+  // The agent rule covers every agent write (a run, an agent's enable, a run's cancel: the same 409) and a run's wait;
+  // it refuses none in the one workspace a run may be in (agent-route-rules.ts, 3g3-r2c).
   const agent = workspaceAgentErrors(plan, ctx.claims['voc:workspace'])
     .map((error) => (shared ? { ...error, message: AGENT_IN_SHARED_WORKSPACE } : error));
   const writes = shared

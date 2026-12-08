@@ -18,6 +18,42 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.472.00] - 2026-12-08
+
+3g3-r2c: a plan proposed and approved in default's workspace keeps its agent steps and waits on its agent's run
+there (on 7.471.00, r2b). With the engineering scope set (default's id after the cut-over), that one workspace is the
+one a run may be in (shared/agent_runs_scope.py); every other workspace's plan is refused its agent steps and fails
+an `agent_run` wait as before. Without the setting nothing changes.
+
+### Changed
+
+- **The plan's `agent_run` wait** (lambda/agents/conductor/plan_decide.py `_runs_wait_refused`, `_wait_workspace`): in
+  the workspace runs may be in, the wait polls the run in that workspace's keys (`WS#{d}#…`), never the deployment's.
+  In any other workspace, or for a META naming no workspace id, it fails with `AGENT_RUN_NOT_IN_WORKSPACE` without a
+  read, as before.
+- **The assistant's plan rules** (lambda/stream/src/assistant/plan/agent-route-rules.ts `workspaceAgentErrors`): a
+  plan proposed in that workspace keeps its agent writes and waits. The workspace is read from `ENGINEERING_WORKSPACE`
+  (the new `agent-runs-scope.ts` `runsWorkspace`, in step with shared/agent_runs_scope.py); unset, empty, `default` or
+  not a workspace id, there is none.
+
+### Tests
+
+- `lambda/agents/test/test_plan_waits_agent_run.py` (+2): a plan in the run scope's workspace polls its run there;
+  another workspace's plan fails the wait without a read.
+- `lambda/stream/src/assistant/plan/agent-route-rules.test.ts` (+2): the steps kept in the run scope's workspace and
+  refused in another; `runsWorkspace`'s cases.
+- Red first: the run scope's workspace test failed on 7.471.00's plan_decide.py and plan_waits.py (the other passes
+  there: it pins the refusal kept).
+- 6718 pass in the agents, store, API, heartbeat and pin suites; the stream's 3394 (213 files); its tsc, eslint and
+  knip, ruff and pyright on the changed files clean.
+
+**What it is not:**
+- No agent run in any workspace but default's, and no turning default's copies back on (M3's cut-over runner, as
+  recommended).
+- No new IAM: the stream reads `ENGINEERING_WORKSPACE`, which the flag already sets on every Lambda.
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.471.00] - 2026-12-08
 
 3g3-r2b: the agents' heartbeat wakes default's agents in default's workspace (on 7.470.00, r2a). With the engineering

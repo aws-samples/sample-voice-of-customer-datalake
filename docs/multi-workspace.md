@@ -1427,7 +1427,8 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
     (7.466.00); r2a, a run started, cancelled and decided by a person there (7.470.00: the run store, the step
     machine's input and both gates in the run's scope, the owner checked as a current member at each start);
     r2b, the heartbeat walking that one workspace (7.471.00: a second listing a tick; the deployment's pass wakes
-    its engineering agents only); r2c, a plan's `agent_run` wait there. As first planned: a run's
+    its engineering agents only); r2c, a plan's agent steps and its `agent_run` wait there (7.472.00). As first
+    planned: a run's
     start checks its agent's `personas.fixed` ids against the run's workspace; `AGENT_RUNS_STORE` lifted, the run
     interpreter, its nodes and the persona panel reading the run's workspace; `principal.call` sends the run's
     `X-Workspace-Id` to the APIs it calls (built ahead, as S12a-2's agent part: whenever the claims carry the run's
@@ -3250,7 +3251,7 @@ as a workspace:
 | The Radar scan (05:45 UTC) | the deployment's brands skipped | default's brands |
 | The memory scanner (15 min) and memory retention (03:15 UTC) | the deployment skipped | default's memories |
 | The briefing dispatch (15 min), with the release watch it reads | the deployment's briefs skipped | per workspace in full (S10) |
-| The agents' heartbeat (15 min) | the deployment's agents skipped | default's agents (copied with their finished runs, 3g3-r1; no run starts in default until 3g3-r2) |
+| The agents' heartbeat (15 min) | the deployment's agents skipped | default's agents (copied with their finished runs, 3g3-r1; woken there since 7.471.00, 3g3-r2b) |
 | The adoption rollup (03:05 UTC) and the cost rollup (02:15 UTC) | the deployment's rollup skipped | default's; the deployment's cost history is kept |
 | The trial expiry (hourly) | unchanged (trial workspaces only) | unchanged: default is not a trial |
 | The engineering supervisor (1 min, `-c engineeringAgents=true`) | (3g3-c, a blocker) | (3g3-c) |

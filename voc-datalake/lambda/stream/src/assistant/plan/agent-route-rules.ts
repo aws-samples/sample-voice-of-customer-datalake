@@ -1,5 +1,6 @@
 /**
- * A plan proposed in a workspace never runs an agent: no agent run starts in a workspace until the flip
+ * A plan proposed in a workspace runs no agent there, but in the one workspace a run may be in (3g3-r2c:
+ * `runsWorkspace`, the engineering scope's, default's id after the cut-over), where its agent steps are kept
  * (docs/autonomous-agents.md). The agents API refuses its `run_agent`, `enable_agent` and `cancel_agent_run` (409
  * `runs_not_in_workspace`) and the conductor its `agent_run` wait (agents/plan_waits.py `AGENT_RUN_NOT_IN_WORKSPACE`),
  * so such a plan could only fail after its approval. propose_plan refuses those steps before any card is shown, and
@@ -7,6 +8,7 @@
  * workspace is the request's (`voc:workspace`), not part of the plan, so the shared validators cannot see it; a plan
  * created another way still fails at run time.
  */
+import { runsWorkspace } from './agent-runs-scope.js';
 import type { PlanStep, VocPlan } from './schema.js';
 
 export const AGENT_RUN_IN_WORKSPACE = 'no agent run starts in a workspace yet: propose the plan without the agent '
@@ -22,9 +24,12 @@ function isAgentStep(step: PlanStep): boolean {
 }
 
 /** The errors for a plan's agent steps (its agent writes and its `agent_run` waits), in step order, when it is
- *  proposed in `workspace` (none outside a workspace). */
-export function workspaceAgentErrors(plan: VocPlan, workspace: string | undefined): { step: string; field: string; message: string }[] {
-  if (workspace === undefined || workspace.trim() === '') return [];
+ *  proposed in `workspace` (none outside a workspace, and none in `runsIn`, the one workspace a run may be in). */
+export function workspaceAgentErrors(plan: VocPlan, workspace: string | undefined,
+  runsIn: string | undefined = runsWorkspace()): { step: string; field: string; message: string }[] {
+  if (workspace === undefined || workspace.trim() === '' || (runsIn !== undefined && workspace.trim() === runsIn)) {
+    return [];
+  }
   return plan.steps.filter(isAgentStep)
     .map((step) => ({ step: step.id, field: step.kind === 'write' ? 'write.tool' : 'wait.for', message: AGENT_RUN_IN_WORKSPACE }));
 }

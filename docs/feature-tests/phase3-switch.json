@@ -91065,6 +91065,50 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.472.00",
+      "aliases": [
+        "7.472.0"
+      ],
+      "title": "3g3-r2c: a plan proposed and approved in default's workspace keeps its agent steps and waits on its agent's run there (on 7.471.00, r2b).",
+      "source": {
+        "changelog": "7.472.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_plan_in_the_run_scopes_workspace_waits_on_its_run_there",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "389baa2cf4774b7bb4f38e82a5e26f252796bcfd629cb34d8651a155c612946d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_another_workspace_s_plan_still_fails_the_wait_without_a_read",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "389baa2cf4774b7bb4f38e82a5e26f252796bcfd629cb34d8651a155c612946d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A plan's wait on an agent run in default's workspace exists only once the cut-over sets the engineering scope; no browser flow reaches it before. Its unit tests drive the plan wait and the assistant's route rules.",
+        "proposed_by": "voc-lead/t29",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

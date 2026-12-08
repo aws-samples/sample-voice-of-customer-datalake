@@ -18,8 +18,9 @@ from agents.conductor import plan_decide, plan_state
 from agents.conductor.plan_state import PlanState
 from agents.plan_waits import WaitResult, poll
 from agents.test.plan_fixtures import PlanEnv, drive, later, plan_env, plan_of, write_step
+from shared import agent_runs_scope
 from shared import plans_store as ps
-from shared.ws_repo import WORKSPACE_FIELD
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
 WAIT = {'for': 'agent_run', 'agent_id': 'ag_triage', 'run_id': '{{s1.run_id}}', 'timeout_minutes': 30}
 RESOLVED = {'s1.run_id': 'ar_9'}
@@ -83,20 +84,43 @@ def test_the_agent_run_kind_is_the_deployments_only():
     assert 'agent_run' not in plan_waits.SEAM_KINDS
 
 
+def _workspace_wait_state() -> PlanState:
+    return PlanState(meta={'plan_id': 'pl_000000000001', WORKSPACE_FIELD: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'},
+                     rows={'s1': {'status': ps.STEP_DONE, 'outputs': {'run_id': 'ar_9'}},
+                           's2': {'status': ps.STEP_WAITING, 'started_at': '2026-03-02T09:00:00+00:00'}},
+                     definitions={'s1': {'kind': 'write'}, 's2': {'kind': 'wait', 'wait': WAIT}}, order=['s1', 's2'],
+                     now=datetime(2026, 3, 2, 9, 1, tzinfo=UTC))
+
+
 def test_a_workspace_plans_agent_run_wait_fails_without_a_read():
-    """Runs are the deployment's until the flip: a wait in a plan approved in a workspace refuses, never reading the
-    deployment's run rows in its place (a workspace's run_agent is refused before it, 409 runs_not_in_workspace)."""
-    state = PlanState(meta={'plan_id': 'pl_000000000001', WORKSPACE_FIELD: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'},
-                      rows={'s1': {'status': ps.STEP_DONE, 'outputs': {'run_id': 'ar_9'}},
-                            's2': {'status': ps.STEP_WAITING, 'started_at': '2026-03-02T09:00:00+00:00'}},
-                      definitions={'s1': {'kind': 'write'}, 's2': {'kind': 'wait', 'wait': WAIT}}, order=['s1', 's2'],
-                      now=datetime(2026, 3, 2, 9, 1, tzinfo=UTC))
+    """With no workspace a run may be in (the engineering scope unset), a wait in a plan approved in a workspace
+    refuses, never reading the deployment's run rows in its place (a workspace's run_agent is refused before it, 409
+    runs_not_in_workspace)."""
     with patch.object(plan_waits, 'poll') as polled, patch.object(plan_decide, '_fail', return_value=True) as failed:
-        assert plan_decide._poll_wait(state, 's2') is True
+        assert plan_decide._poll_wait(_workspace_wait_state(), 's2') is True
     polled.assert_not_called()
     assert failed.call_args.args[1:] == ('s2', plan_waits.AGENT_RUN_NOT_IN_WORKSPACE, (ps.STEP_WAITING,))
     assert plan_waits.AGENT_RUN_NOT_IN_WORKSPACE == (
         'An agent run can be waited for only outside a workspace: runs inside a workspace come with a later release.')
+
+
+def test_a_plan_in_the_run_scopes_workspace_waits_on_its_run_there():
+    """3g3-r2c: a plan approved in the one workspace a run may be in (the engineering scope's, default's id after the
+    cut-over) polls its agent's run in that workspace's keys, never the deployment's."""
+    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), \
+            patch.object(plan_waits, 'poll', return_value=plan_waits.WaitResult('pending')) as polled, \
+            patch.object(plan_decide, '_fail') as failed:
+        plan_decide._poll_wait(_workspace_wait_state(), 's2')
+    failed.assert_not_called()
+    assert polled.call_args.kwargs['workspace'] == WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+
+
+def test_another_workspace_s_plan_still_fails_the_wait_without_a_read():
+    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'), \
+            patch.object(plan_waits, 'poll') as polled, patch.object(plan_decide, '_fail', return_value=True) as failed:
+        assert plan_decide._poll_wait(_workspace_wait_state(), 's2') is True
+    polled.assert_not_called()
+    assert failed.call_args.args[1:] == ('s2', plan_waits.AGENT_RUN_NOT_IN_WORKSPACE, (ps.STEP_WAITING,))
 
 
 def _agent_plan() -> dict:

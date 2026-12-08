@@ -95,8 +95,10 @@ WORKSPACE_KINDS: Final = frozenset({'source_run', 'scraper_run'})
 #: started in a workspace plan's workspace has its row there once the seam resolves the workspace, and the
 #: deployment's until then (agents/conductor/plan_decide.py ``_wait_workspace``).
 SEAM_KINDS: Final = frozenset({'project_job'})
-#: The kinds whose rows are the deployment's only (agent runs, until the flip: the agents API refuses a run in a
-#: workspace): a plan approved in a workspace refuses to wait on one, never reading the deployment's row instead.
+#: The kinds whose rows are the deployment's, or the one workspace's a run may be in (agent runs: shared/
+#: agent_runs_scope.py, 3g3-r2c): a plan approved in any other workspace refuses to wait on one, never reading the
+#: deployment's row instead; one approved in that workspace waits on its run there
+#: (agents/conductor/plan_decide.py ``_wait_workspace``).
 DEPLOYMENT_ONLY_KINDS: Final = frozenset({'agent_run'})
 AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace: runs inside a '
                                      'workspace come with a later release.')

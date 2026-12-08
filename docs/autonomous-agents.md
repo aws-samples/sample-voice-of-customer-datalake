@@ -925,7 +925,10 @@ enable and Run now are refused: [3g3-a](multi-workspace.md#the-project-plan-phas
 refuse a state that names a workspace, but for
 the two failure states, which still mark the run's or the plan's own row failed when it is of the run's scope. A plan
 approved in a workspace waits on its source and scraper runs in that workspace (its META's `workspace_id`); approving
-it needs membership there, and the approver's membership is re-checked before every step and wait.
+it needs membership there, and the approver's membership is re-checked before every step and wait. Its agent steps
+and its `agent_run` wait are kept only in the one workspace a run may be in (default's, with the engineering scope
+set: 7.472.00, 3g3-r2c), where the wait reads the run in that workspace's keys; any other workspace's plan is refused
+them when proposed and fails the wait without a read.
 
 ```
 Start ─▶ (run_kind = plan) PlanDecide ─▶ PlanRoute
