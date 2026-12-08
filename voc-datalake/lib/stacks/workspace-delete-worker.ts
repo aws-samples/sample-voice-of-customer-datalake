@@ -104,12 +104,13 @@ export const VOICE_SESSION_PARTITIONS = ['VOICE#*'];
 /** voc-conversations: a workspace's list of conversation owners and each owner's partition there
  * (lambda/shared/conversations.py), never the deployment's `USER#{sub}`. */
 export const CONVERSATION_PARTITIONS = [`WS#${ONE}#CONVERSANTS`, `WS#${ONE}#USER#*`];
-/** voc-participants: a workspace's index of its people's and lists' partitions and the partitions it names
- * (lambda/shared/participants_keys.py), and its engagement settings' one partition (`WS#{ws}#SETTINGS`, its
- * `engagement` and `board_audience` rows: lambda/shared/participants_settings.py, 7.448.00 working), never the
- * deployment's `LIST#`, `PERSON#`, `EMAIL#` or `SETTINGS` rows. */
+/** voc-participants: a workspace's index of its people's, lists' and asks' partitions and the partitions it names
+ * (lambda/shared/participants_keys.py; an ask's `WS#{ws}#ASK#{id}` since 7.454.00, working), and its engagement
+ * settings' one partition (`WS#{ws}#SETTINGS`, its `engagement` and `board_audience` rows:
+ * lambda/shared/participants_settings.py, 7.448.00 working), never the deployment's `LIST#`, `PERSON#`, `EMAIL#`,
+ * `ASK#` or `SETTINGS` rows. */
 export const PARTICIPANT_PARTITIONS = [`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
-  `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`];
+  `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`, `WS#${ONE}#ASK#*`];
 /** voc-agents (7.80.00, lambda/shared/ws_repo.py): a workspace's registry of its agents' and workflows' partitions
  * and the partitions it names (an agent's, a workflow's, a run's journal and, since 3g3-c, the engineering agents'
  * two settings partitions, lambda/shared/engineering_settings_rows.py), never the deployment's rows. */

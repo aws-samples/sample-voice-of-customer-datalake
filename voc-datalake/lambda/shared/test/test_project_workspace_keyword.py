@@ -356,11 +356,19 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # intake and two links, the two unlinks, an ask's recipients (its lists and members), people and create, and an
     # ask's recipient view: the deployment's people (the engagement API passes no workspace). -1 (7.292.00's
     # follow-ups): an ask's recipients read their lists through `own_lists` (participants_access.py, counted there).
-    'lambda/shared/participants_ask_routes.py': 21,
+    # +8 (7.454.00, working, participant_asks A1a: the asks' stores take their scope): an ask's create, its listing,
+    # its view and recipients, its cancel and the view after it, and its delete and its recipients: the deployment's
+    # asks (the engagement API passes no workspace until the switch; the send counts stay the deployment's).
+    'lambda/shared/participants_ask_routes.py': 29,
     # +2 (S1c-a): the two token mints record the token on the person (`remember_token`): the tokens are the asks'
     # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace. +1 (the ask's delete): each
     # recipient's ask mirror (`person_partition`), the deployment's as every ask is.
+    # (7.454.00: the ask's delete passes its held scope on; +1, the response token's recipient row in its mint, the
+    # deployment's as the token is: no token is minted in a workspace yet.)
     'lambda/shared/participants_asks.py': 3,
+    # +2 (7.454.00, working, participant_asks A1a): a form answer's attribution to its ask (the recipient row, its
+    # count): the deployment's asks, as the response token is (the form's own scope is not the ask's yet).
+    'lambda/shared/feedback_form_participants.py': 2,
     # +4 (S1c-a): the erasure's deployment path (`_erase_deployment`'s person read and list removals, `_delete_rows`'
     # project links and META), which takes no workspace: `erase_person` reaches it only when its workspace is None.
     'lambda/shared/participants_erasure.py': 4,
@@ -370,7 +378,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # probes): a non-administrator's person create finds or makes the person (`upsert_person`), the deployment's too.
     'lambda/shared/participants_routes.py': 26,
     # +1 (S1c-a): an ask's send reads its queued recipients' people, the deployment's as every ask is.
-    'lambda/shared/participants_send.py': 1,
+    # +13 (7.454.00, working, participant_asks A1a): the send job's ask reads, settles, counts, cancels and finishes:
+    # the deployment's asks (the send job takes no workspace until the switch routes one; its send claims stay the
+    # deployment's, one sending account).
+    'lambda/shared/participants_send.py': 14,
     # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
     # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)

@@ -463,8 +463,8 @@ def owner_list_sweep(name: str, owners: OwnerList) -> Sweep:
     in full, a page at a time (``{list_start, list_done, todo, start}``); stage ``drop``: the list itself, LAST, so a
     sweep stopped anywhere (a hand-over, a failure and its resume, a verify pass sending the job back) still finds
     every partition from it. The import runs use it (``IMPORT_RUN`` lists each run's ``IMPORT_RUN#{run}``), the
-    members' objectives (``USERCTX_SUBS``), the people and lists (``PARTICIPANTS`` lists each ``LIST#``,
-    ``PERSON#`` and ``EMAIL#`` partition) and the conversations (``CONVERSANTS`` lists each owner's
+    members' objectives (``USERCTX_SUBS``), the people, lists and asks (``PARTICIPANTS`` lists each ``LIST#``,
+    ``PERSON#``, ``EMAIL#`` and, since 7.454.00, ``ASK#`` partition) and the conversations (``CONVERSANTS`` lists each owner's
     ``WS#{ws}#USER#{sub}``, never the deployment's ``USER#{sub}``).
     The verify pass checks the list is gone (``OWNER_LISTS``)."""
     def pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
@@ -821,8 +821,9 @@ OWNER_LISTS: Final = {
                                _per_sub(conversation_partition), KEYS_ONLY),
     # voc-participants' index of the workspace's people and lists (7.31.00, shared/participants_keys.py
     # participants_index_pk; a list is listed before it is written, a person and its guard in their own transaction),
-    # each row naming one LIST#, PERSON#
-    # or EMAIL# partition of the workspace, never the deployment's. Read for keys alone: no address or name is read.
+    # each row naming one LIST#, PERSON#, EMAIL#
+    # or (7.454.00, an ask listed before its first row) ASK# partition of the workspace, never the deployment's. Read
+    # for keys alone: no address or name is read.
     'participants': OwnerList('participants', lambda ctx: ctx.participants,
                               lambda scope: participants_index_pk(workspace=scope),
                               lambda scope, row: indexed_partitions(row, workspace=scope), KEYS_ONLY),
@@ -1531,8 +1532,9 @@ SWEEPS: Final = (
     # listed series, the comments child), then its own partitions; each id's claim is released, then its registry row
     # goes last (_project_pages).
     Sweep('projects', 'projects', _project_pages, _delete_project_rows, grants=('projects',)),
-    # The workspace's people and lists in voc-participants: the index WS#{ws}#PARTICIPANTS names each list's, person's
-    # and address guard's partition, each deleted in full (its META, its members or list mirrors), then the index
+    # The workspace's people, lists and asks in voc-participants: the index WS#{ws}#PARTICIPANTS names each list's,
+    # person's, address guard's and ask's partition, each deleted in full (its META, its members, recipients or mirrors),
+    # then the index
     # LAST, so a stopped sweep resumes from it (a project's links to them went with its partition, above). Keys only.
     owner_list_sweep('participants', OWNER_LISTS['participants']),
     _family('participant_settings'),

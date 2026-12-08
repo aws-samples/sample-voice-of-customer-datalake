@@ -46,7 +46,7 @@ def resolve_participant(body: Mapping[str, Any]) -> dict[str, str] | None:
         return None
     try:
         row = resolve_token(table, token, RESPONSE_SK)
-        if row is None or not isinstance(row.get('ask_id'), str) or not live_response(table, row):
+        if row is None or not isinstance(row.get('ask_id'), str) or not live_response(table, row, workspace=None):
             return None
     except (ClientError, BotoCoreError):
         logger.exception('Participant token could not be read; the answer is kept unattributed')
@@ -65,7 +65,7 @@ def record_response(ref: Mapping[str, str] | None) -> None:
     if table is None:
         return
     try:
-        if mark_responded(table, ref['ask_id'], ref['person_id']):
+        if mark_responded(table, ref['ask_id'], ref['person_id'], workspace=None):
             logger.info('Participant responded', extra={'ask_id': ref['ask_id'], 'person_id': ref['person_id']})
     except (ClientError, BotoCoreError):
         logger.exception('Participant response could not be recorded')

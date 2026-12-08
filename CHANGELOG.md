@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.454.00] - 2026-12-08
+
+The asks get their workspace form: an ask, its recipients and their mirrors and its listing are a workspace's own (the
+daily send counts stay the deployment's: one sending account, one quota), every store takes its scope, each ask is listed in the workspace's index for its hard delete, and a
+workspace person's asks are erased like the deployment's (the Mac's 19:43, the third blocker family, participant_asks:
+its first slice, A1a). Plumbing at the store: no route or job passes a workspace yet. The tokens are the next slice
+(A1b) and M2's step the one after (A2), so `participant_asks` stays a blocker family for now.
+
+### Changed
+
+- **The keys** (`lambda/shared/participants_keys.py`): `ask_partition` and `asks_index_pk`, a workspace's
+  `WS#{ws}#ASK#{id}` (`META`, `RCPT#{person}`) and `WS#{ws}#ASKS`; the workspace's index (`WS#{ws}#PARTICIPANTS`) may
+  name an `ASK#` partition.
+- **The stores** (`lambda/shared/participants_asks.py`): every one takes `workspace` keyword-only with no default (the
+  store guard, `test_project_workspace_keyword.py`) and in a workspace goes through the participants' layer
+  (`scoped_calls`, `scoped_rows`, `rows_by_id_in`, `delete_many`, the layer's `iter_partition`); the deployment's
+  requests are the ones sent before. `create_ask` lists the ask's partition in the workspace's index before its first
+  row and puts each row through the layer; `require_deployment(…, PARTICIPANT_ASKS_STORE)` goes from the asks (it
+  stays on `remember_token`: no token is minted in a workspace yet). `delete_ask` in a workspace deletes the ask whole
+  through the layer, records its delete naming the workspace, and refuses a recipient row naming a token before
+  anything is deleted (`NotPerWorkspaceError`, as the erasure refuses a token holder). The send counts
+  (`SENDCOUNT#{day}`) stay the deployment's whatever the ask's scope: one sending account and its quota (the
+  commit review's finding); a workspace's own cap is the switch's to decide.
+- **The erasure** (`lambda/shared/participants_erasure.py`): a workspace person's asks are erased like the
+  deployment's (each recipient row stripped to the opaque id and its status through the layer, the mirrors with the
+  person's partition); a workspace person holding a token is still refused before anything is written. The retention
+  job's refusal note says a token now (`lambda/jobs/retention/participants.py`); its cap of 500 refused people in a
+  run still holds, since no workspace person can hold a token.
+- **The callers** name the deployment (`workspace=None`): the ask routes, the send job and a form answer's
+  attribution (`participants_ask_routes.py`, `participants_send.py`, `feedback_form_participants.py`); the store
+  guard's `LITERAL_NONE` rises by 23 in those three modules, each line saying which calls (the switch lowers it).
+- **The hard delete**: the participants' owner-list sweep reaches each ask the index names. **IAM** (only in a build of the
+  job): the participants grant gains `WS#{id}#ASK#*`; `lib/customer-data-deletes.test.ts` names it.
+- `docs/multi-workspace.md`: 3d's and 3g2's notes and the version row. `TENETS.md` D5's gap: a refused workspace
+  person holds a token now, and the sender-address precondition (below).
+
+### Tests
+
+- `lambda/shared/test/test_participant_asks_workspace.py` (new, 10 tests): an ask's keys are the workspace's own; an
+  ask in a workspace is written in its partitions and listed in its index first (the index row naming its partition
+  inside the workspace); a workspace's ask is read, listed and paged in its scope only; a person in a workspace sees
+  its own asks; a workspace's cancel, settles and answers touch its rows only; the send job's reads and writes reach
+  the workspace's ask;
+  a workspace's ask is deleted whole and recorded naming it; one naming a token refuses its delete before anything
+  goes; a workspace person's asks are erased like the deployment's; a person holding a token is still refused.
+- `lambda/shared/test/test_participant_asks_workspace_order.py` (new, 1 test, the final review's finding): a
+  workspace ask's index row is written before its rows, so a batch that fails part way leaves only that row, naming
+  the ask's partition.
+- Red first: each of 12 one-part breaks turns a test red (the ask not listed in the index; listed only after its
+  rows; its META the deployment's; the listing the deployment's; the paging ignoring its cursor; the send job's counts
+  landing on the deployment's ask; a token's ask deleted anyway; the index unable to name an ask; the erasure refusing a person's asks, or leaving a recipient row
+  whole, or letting a token holder through; the delete role's IAM not reaching an ask).
+- The participants', engagement, retention, delete and PreSignUp suites and the two guards: 17788 passed.
+- Changed to the new rule: `test_participants_workspace.py` (only the tokens refuse a workspace),
+  `jobs/retention/test/test_participant_erasure.py` (a refused workspace person holds a token, not an ask), the ask
+  and send tests' calls and stubs (their scope named), the store guard's ratchet, the delete's registry and seeds.
+
+### Tenet check
+
+- **Trust:** D5: every row of a workspace's ask is reached by its hard delete (listed before it is written) and by an
+  erasure of a recipient; D2: a workspace's asks are its own, and nothing of the deployment's is read or
+  written for a workspace but the delete's record of a deleted ask (`AUDIT#delete`, kept, naming the workspace, as a
+  workspace person's erasure record already is); the IAM widening is one partition family of one workspace, only in
+  a build of the job.
+- **Scale:** one more put per ask in a workspace (its index row), the ask's rows batched through the layer's checked
+  writer as the deployment's are; the send counts stay one deployment partition a day, as before. A
+  deleted ask's index row stays (an opaque id), so the index grows by one row per ask ever made, which the hard
+  delete reads (each an empty partition then).
+- **What it is not:** no route, job or page passes a workspace yet; the tokens (A1b) and M2's step (A2) are next.
+- **Open, a precondition of the switch (D5):** the erasure by email clears an ask sender's address
+  (`created_by_email`) in the deployment's `ASKS` listing only (`jobs/retention/participants.py`); before the switch
+  lets an ask be sent in a workspace, it must reach each workspace's `WS#{ws}#ASKS` listing too. No workspace ask can
+  exist until then.
+
 ## [7.453.00] - 2026-12-08
 
 A workspace's own erasure reads its Radar owner list by its prefix, so it reaches a brand keyed with any letters.

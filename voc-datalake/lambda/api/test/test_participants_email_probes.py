@@ -233,9 +233,9 @@ def test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it(worl
     from shared.participants_send import Pacer, _send_one
     _an_ask_to_unsubscribed_pat(world, lambda_context)
     ask_id = ok(lambda_context, 'GET', '/participants/asks')['asks'][0]['ask_id']
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
-    [row] = recipient_rows(world.participants, ask_id)
+    [row] = recipient_rows(world.participants, ask_id, workspace=None)
     person = world.participants.get_item(Key={'pk': f'PERSON#{row["person_id"]}', 'sk': 'META'})['Item']
     settings = {'daily_send_cap': 500, 'sender_name': 'Example Air'}
     for _ in range(2):

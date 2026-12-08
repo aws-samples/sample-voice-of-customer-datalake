@@ -28,9 +28,10 @@ person's rows are the workspace's (shared/participants_keys.py), deleted through
 in the workspace's index goes last, only while no guard of that address is back, and its own index row (an opaque id)
 stays for the hard delete. Its tombstone is the workspace's (shared/ws_repo.py ``workspace_tombstone_key``:
 ``AUDIT#tombstone#participant`` / ``{ws}#{sha256 of the person id}``, so it never meets the deployment's, put only if
-new) and its delete record names the workspace beside the person id (ids only). The asks and the tokens are not per
-workspace yet (none is written in one): a workspace person holding either is refused before anything is recorded or
-deleted (``PARTICIPANT_ASKS_STORE``).
+new) and its delete record names the workspace beside the person id (ids only). A workspace person's asks are erased
+as the deployment's are (7.454.00, working: each recipient row stripped to the opaque id and its status, the mirrors
+with the person's partition). The tokens are not per workspace yet (none is minted in one): a workspace person
+holding one is refused before anything is recorded or deleted (``PARTICIPANT_ASKS_STORE``).
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ from shared.ingest_tables import scoped_calls
 from shared.logging import logger
 from shared.participants_asks import RESPONSE_SK, UNSUBSCRIBE_SK, hashed_token_key, recipient_key
 from shared.participants_keys import (
+    ASK_PARTITION_PREFIX,
     LIST_PARTITION_PREFIX,
     META_SORT_KEY,
     PARTICIPANT_ASKS_STORE,
@@ -63,16 +65,18 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, workspace_tombstone_
 TOMBSTONE_PK: Final = 'AUDIT#tombstone#participant'
 #: The tombstone's kind (``AUDIT#tombstone#{kind}``): the deployment's partition is ``TOMBSTONE_PK``.
 _TOMBSTONE_KIND: Final = 'participant'
-_ASK_MIRROR_PREFIX: Final = 'ASK#'
+_ASK_MIRROR_PREFIX: Final = ASK_PARTITION_PREFIX   # an ask's mirror in its person's partition
 
 
 def _ids(rows_read: list[dict[str, Any]], prefix: str, field: str) -> list[str]:
     return [str(row[field]) for row in rows_read if str(row.get('sk', '')).startswith(prefix) and row.get(field)]
 
 
-def _strip_recipient(table: Any, ask_id: str, person_id: str) -> None:
-    """Keep the recipient row's person_id and status only (a row already gone is fine)."""
-    conditional_write(table.update_item, Key=recipient_key(ask_id, person_id),
+def _strip_recipient(table: Any, ask_id: str, person_id: str, workspace: WorkspaceScope | None) -> None:
+    """Keep the recipient row's person_id and status only (a row already gone is fine); in a workspace through the
+    layer."""
+    conditional_write(scoped_calls(table, workspace).update_item,
+                      Key=recipient_key(ask_id, person_id, workspace=workspace),
                       UpdateExpression='REMOVE response_token_hash, #e', ConditionExpression='attribute_exists(pk)',
                       ExpressionAttributeNames={'#e': 'error'})
 
@@ -186,7 +190,7 @@ def _erase_deployment(table: Any, person_id: str, legal_basis: str, actor: Mappi
     for list_id in lists:
         remove_member(table, list_id, person_id, workspace=None)
     for ask_id in asks:
-        _strip_recipient(table, ask_id, person_id)
+        _strip_recipient(table, ask_id, person_id, None)
     tokens, projects = _delete_rows(table, person, rows_read)
     late = _late_memberships(table, person_id, None)
     return {'lists': len(lists) + late, 'asks': len(asks), 'tokens': tokens, 'projects': projects}
@@ -197,15 +201,22 @@ def _erase_workspace(table: Any, person_id: str, legal_basis: str, actor: Mappin
     person = require_person(table, person_id, workspace=workspace)
     rows_read = _person_rows(table, person_id, workspace)
     lists = _ids(rows_read, LIST_PARTITION_PREFIX, 'list_id')
-    # Read first in a workspace: a person with asks or tokens is refused before anything is written.
-    if _ids(rows_read, _ASK_MIRROR_PREFIX, 'ask_id') or person.get('token_hashes'):
+    asks = _ids(rows_read, _ASK_MIRROR_PREFIX, 'ask_id')
+    # Read first in a workspace: a person holding a token is refused before anything is written (the tokens are not
+    # per workspace yet: none is minted there, so none can be held; 7.454.00 moved the asks).
+    if person.get('token_hashes'):
         raise NotPerWorkspaceError(f'{PARTICIPANT_ASKS_STORE} is not per workspace yet')
     _record(table, person_id, legal_basis, actor, workspace)
     for list_id in lists:
         remove_member(table, list_id, person_id, workspace=workspace)
+    # Each ask's recipient row keeps the opaque id and its status only, as the deployment's (the mirrors go with the
+    # person's partition below).
+    for ask_id in asks:
+        _strip_recipient(table, ask_id, person_id, workspace)
     projects, kept = _delete_workspace_rows(table, person, rows_read, workspace)
     late = _late_memberships(table, person_id, workspace)
-    return {'lists': len(lists) + late, 'asks': 0, 'tokens': 0, 'projects': projects, 'index_rows_kept': kept}
+    return {'lists': len(lists) + late, 'asks': len(asks), 'tokens': 0, 'projects': projects,
+            'index_rows_kept': kept}
 
 
 def finish_erasure(table: Any, person_id: str, email_lc: str, *,

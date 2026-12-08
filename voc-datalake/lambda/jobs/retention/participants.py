@@ -48,13 +48,16 @@ A workspace's exports (exports.py): a workspace's export may hold the person's r
 exports closed at once, swept by the ``exports`` phase) before its person is saved, and again before an entry read
 from a saved row is erased.
 
-Refusals: only a refusal that does not clear within the run is taken: a person of a workspace who holds asks or tokens
-(``NotPerWorkspaceError``; none can exist until the asks move into their workspace) and a person a consistent read
+Refusals: only a refusal that does not clear within the run is taken: a person of a workspace who holds a token
+(``NotPerWorkspaceError``; none can exist until the tokens move into their workspace: a workspace person's asks
+are erased since 7.454.00; an ask's sender address, ``created_by_email`` on its ``META``, is cleared in the
+deployment's ``ASKS`` listing only: a workspace's ask holds one too once the switch lets an ask be sent there, so
+reaching each workspace's ``WS#{ws}#ASKS`` listing is a precondition of that switch, D5) and a person a consistent read
 still finds after ``erase_person`` answered "not found" twice. Such an entry is saved again on the job's own row (its
 ``ttl`` pushed ``SAVED_FOR`` past the last run that refused it: no erasure of the address for that long, and the
 table's TTL removes it, usually within a few days after its ``ttl``), counted (``participants_not_erased``), and not
 tried again in the same run (the cursor's ``refused``, at most ``MAX_SAVED``: past that the job fails, named; the cap
-holds only while no workspace person can hold asks, the precondition the asks' move into their workspace must keep or
+holds only while no workspace person can hold a token, the precondition the tokens' move into their workspace must keep or
 lift, docs/multi-workspace.md 3d and 3g2); the walk goes on and the job completes, its row saying
 ``participants_complete: false``. Every later erasure of the address tries it again. Any other error of the erasure (an
 API error such as a throttle, a service fault or a configuration error: ``ParticipantNotErased``, its type only; an AWS

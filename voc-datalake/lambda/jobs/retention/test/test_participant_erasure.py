@@ -286,7 +286,7 @@ def _ask(table: Any, sender: str, subject: str = 'Your opinion') -> str:
 
 
 def _sender(table: Any, ask_id: str) -> str | None:
-    item = table.get_item(Key=ask_key(ask_id), ConsistentRead=True)['Item']
+    item = table.get_item(Key=ask_key(ask_id, workspace=None), ConsistentRead=True)['Item']
     return item.get('created_by_email')
 
 
@@ -313,7 +313,7 @@ class TestTheAsksSenders:
         assert [_sender(people, ask_id) for ask_id in mine] == [None, None]
         assert _sender(people, theirs) == OTHER
         # Nothing else of the ask changes.
-        kept = people.get_item(Key=ask_key(mine[1]), ConsistentRead=True)['Item']
+        kept = people.get_item(Key=ask_key(mine[1], workspace=None), ConsistentRead=True)['Item']
         assert (kept['subject'], kept['created_by'], kept['gsi1pk']) == ('Second', 'sub-sender', 'ASKS')
         records = _ask_records(aws)
         assert set(records) == set(mine)
@@ -387,16 +387,16 @@ class TestTheAsksSenders:
     def test_an_ask_whose_sender_changed_or_that_went_since_its_page_was_read_is_left_as_it_is(self, aws, people):
         changed, gone = _ask(people, ADDRESS), _ask(people, ADDRESS)
         eraser = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS, clock=lambda: NOW)
-        people.update_item(Key=ask_key(changed), UpdateExpression='SET created_by_email = :e',
+        people.update_item(Key=ask_key(changed, workspace=None), UpdateExpression='SET created_by_email = :e',
                            ExpressionAttributeValues={':e': OTHER})
-        people.delete_item(Key=ask_key(gone))
+        people.delete_item(Key=ask_key(gone, workspace=None))
         run = eraser._run
 
         for ask_id in (changed, gone):
-            eraser._clear_sender({**ask_key(ask_id)}, ADDRESS)
+            eraser._clear_sender({**ask_key(ask_id, workspace=None)}, ADDRESS)
 
         assert _sender(people, changed) == OTHER
-        assert people.get_item(Key=ask_key(gone), ConsistentRead=True).get('Item') is None
+        assert people.get_item(Key=ask_key(gone, workspace=None), ConsistentRead=True).get('Item') is None
         assert ASK_SENDER_COUNTER not in run
         # (each recorded first: the job found it holding the address)
         assert set(_ask_records(aws)) == {changed, gone}
@@ -406,12 +406,12 @@ class TestTheAsksSenders:
         removed the address) leaves the first job's record, and removes nothing more."""
         mine = _ask(people, ADDRESS)
         first = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS, clock=lambda: NOW)
-        first._clear_sender({**ask_key(mine)}, ADDRESS)
+        first._clear_sender({**ask_key(mine, workspace=None)}, ADDRESS)
         before = _ask_records(aws)[mine]
 
         again = participants.ParticipantEraser(_run(job_id=SECOND_JOB), _tables(aws, people), ADDRESS,
                                                clock=lambda: NOW)
-        again._clear_sender({**ask_key(mine)}, ADDRESS)
+        again._clear_sender({**ask_key(mine, workspace=None)}, ADDRESS)
 
         assert _ask_records(aws)[mine] == before
         assert again._run.get(ASK_SENDER_COUNTER) is None
@@ -928,10 +928,11 @@ def test_a_malformed_carried_state_fails_the_job(aws, worker_context):
 
 class TestRefusals:
     def test_a_refused_person_stays_saved_is_counted_and_the_walk_goes_on(self, aws, people, worker_context):
-        """A workspace person holding an ask (erase_person refuses: NotPerWorkspaceError) does not stop the job."""
+        """A workspace person holding a token (erase_person refuses: NotPerWorkspaceError, the tokens not per
+        workspace yet; an ask no longer refuses, 7.454.00) does not stop the job."""
         ids = _seed(aws, people)
-        people.put_item(Item={'pk': f'WS#{WS}#PERSON#{ids[WS]}', 'sk': 'ASK#ask_0123456789abcdef',
-                              'ask_id': 'ask_0123456789abcdef'})
+        people.update_item(Key={'pk': f'WS#{WS}#PERSON#{ids[WS]}', 'sk': 'META'}, UpdateExpression='ADD token_hashes :h',
+                           ExpressionAttributeValues={':h': {'h' * 64}})
 
         result = _erase(aws, worker_context)
 

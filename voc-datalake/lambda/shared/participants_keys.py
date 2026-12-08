@@ -22,8 +22,13 @@ person's row stay after they are deleted (opaque ids; a late write into the part
 which holds the address's hash, goes with an erasure only while no guard of that address is back. So the hard delete finds every one of them with a Query of one partition (jobs/workspace_delete/sweeps.py, the
 ``participants`` entry) and never a Scan.
 
-The asks, their recipients, the tokens and the send counters are not per workspace yet: their stores refuse one
-(``PARTICIPANT_ASKS_STORE``; shared/project_keys.py ``require_deployment``). The engagement settings have their
+The asks (``ASK#{id}`` / ``META``), their recipients (``ASK#{id}`` / ``RCPT#{person}``) and their ``gsi1`` listing
+``ASKS`` are the scope's too since 7.454.00 (working): ``WS#{ws}#ASK#{id}``, ``WS#{ws}#ASKS`` (``ask_partition``,
+``asks_index_pk``); each ask's partition is listed in the workspace's index before its first row, so the hard delete
+reaches it. The daily send counts (``SENDCOUNT#{day}``) stay the deployment's whatever the ask's scope: one sending
+account, one quota (shared/participants_asks.py ``claim_send``). The tokens
+(``TOKEN#{sha}``) are not per workspace yet: their store refuses one (``PARTICIPANT_ASKS_STORE``; shared/project_keys.py
+``require_deployment``). The engagement settings have their
 workspace form since 7.448.00 (working): ``WS#{ws}#SETTINGS`` / ``engagement`` (shared/participants_settings.py
 ``settings_key``), which decide who may be added to the workspace (shared/participants_store.py ``upsert_person``).
 """
@@ -45,19 +50,23 @@ LIST_PARTITION_PREFIX: Final = 'LIST#'
 PERSON_PARTITION_PREFIX: Final = 'PERSON#'
 #: The start of an address guard's partition (``EMAIL#{sha256 of the lower-cased address}``).
 _EMAIL_GUARD_PREFIX: Final = 'EMAIL#'
+#: The start of an ask's partition (its ``META`` and recipients), and of an ask's mirror in its person's partition.
+ASK_PARTITION_PREFIX: Final = 'ASK#'
+#: ``gsi1``'s partition of the asks (``gsi1sk`` ``{created_at}#{id}``).
+ASKS_PARTITION: Final = 'ASKS'
 #: The sort key of a person's or a list's own row, and of an address guard.
 META_SORT_KEY: Final = 'META'
 EMAIL_GUARD_SORT_KEY: Final = 'PERSON'
 #: ``gsi1``'s partitions of the lists (by name) and of the people (by address).
 LISTS_PARTITION: Final = 'LISTS'
 PEOPLE_PARTITION: Final = 'PEOPLE'
-#: A workspace's index of its people's and lists' partitions (``WS#{ws}#PARTICIPANTS``).
+#: A workspace's index of its lists', people's, address guards' and asks' partitions (``WS#{ws}#PARTICIPANTS``).
 _PARTICIPANTS_INDEX: Final = 'PARTICIPANTS'
 #: The partitions the index may name, by how they start (inside the workspace).
-_INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, _EMAIL_GUARD_PREFIX)
-#: The asks (``ASK#``), their recipients and mirrors, the tokens (``TOKEN#``) and the daily send counters
-#: (``SENDCOUNT#``): deployment-wide, so a workspace is refused (shared/participants_asks.py) until they move.
-PARTICIPANT_ASKS_STORE: Final = 'Participant asks'
+_INDEXED_PREFIXES: Final = (LIST_PARTITION_PREFIX, PERSON_PARTITION_PREFIX, _EMAIL_GUARD_PREFIX, ASK_PARTITION_PREFIX)
+#: The tokens (``TOKEN#``): deployment-wide, so a workspace is refused (shared/participants_store.py
+#: ``remember_token``) until they move (7.454.00 moved the asks; the send counts stay the deployment's).
+PARTICIPANT_ASKS_STORE: Final = 'Participant tokens'
 
 
 def participants_partition(part: str, *, workspace: WorkspaceScope | None) -> str:
@@ -121,22 +130,34 @@ def project_link_key(project_id: str, kind: str, target_id: str, *,
     return {'pk': project_pk(project_id, workspace=workspace), 'sk': f'{kind}#{target_id}'}
 
 
+def ask_partition(ask_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """An ask's partition: its ``META`` and its recipients (``RCPT#{person}``)."""
+    return participants_partition(f'{ASK_PARTITION_PREFIX}{ask_id}', workspace=workspace)
+
+
+def asks_index_pk(*, workspace: WorkspaceScope | None) -> str:
+    """``gsi1``'s partition of the scope's asks (``gsi1sk`` ``{created_at}#{id}``, newest last)."""
+    return participants_partition(ASKS_PARTITION, workspace=workspace)
+
+
+
 def participants_index_pk(*, workspace: WorkspaceScope) -> str:
-    """The workspace's index of its people's and lists' partitions: ``WS#{ws}#PARTICIPANTS`` (a workspace only)."""
+    """The workspace's index of its lists', people's, address guards' and asks' partitions: ``WS#{ws}#PARTICIPANTS`` (a
+    workspace only)."""
     return workspace.key(_PARTICIPANTS_INDEX)
 
 
 def participants_index_key(partition: str, *, workspace: WorkspaceScope) -> dict[str, str]:
-    """The index row naming ``partition`` (one of the workspace's ``LIST#``, ``PERSON#`` or ``EMAIL#`` partitions):
+    """The index row naming ``partition`` (one of the workspace's ``LIST#``, ``PERSON#``, ``EMAIL#`` or ``ASK#`` partitions):
     ``WS#{ws}#PARTICIPANTS`` / the partition without the workspace's prefix. ValueError for any other partition."""
     suffix = partition.removeprefix(workspace.prefix) if workspace.owns(partition) else ''
     if not any(suffix.startswith(prefix) and len(suffix) > len(prefix) for prefix in _INDEXED_PREFIXES):
-        raise ValueError('the participants index names a list, a person or an address guard of its workspace')
+        raise ValueError('the participants index names a list, a person, an address guard or an ask of its workspace')
     return {'pk': participants_index_pk(workspace=workspace), 'sk': suffix}
 
 
 def indexed_partitions(row: Mapping[str, object], *, workspace: WorkspaceScope) -> list[str]:
-    """The partition an index row names (its ``sk`` inside the workspace), or none for a row that names no list,
+    """The partition an index row names (its ``sk`` inside the workspace), or none for a row that names no list, ask,
     person or address guard. A ``#`` in the rest still names a partition inside the workspace (its prefix is fixed)."""
     sort_key = row.get('sk')
     if not isinstance(sort_key, str) or not any(

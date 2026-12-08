@@ -324,7 +324,7 @@ def get_asks():
     if wanted:
         wanted = require_project_access(event, wanted, LEVEL_VIEW, workspace=None)
     seen: dict[str, bool] = {}
-    return {'asks': [ask_view(ask) for ask in list_asks(_table()) if _listed(ask, wanted, event, seen)]}
+    return {'asks': [ask_view(ask) for ask in list_asks(_table(), workspace=None) if _listed(ask, wanted, event, seen)]}
 
 
 def _recipient_view(row: Mapping[str, Any], person: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -341,13 +341,13 @@ def _recipient_view(row: Mapping[str, Any], person: Mapping[str, Any] | None) ->
 def get_one_ask(ask_id: str):
     require_participants_reader(_event())
     table = _table()
-    ask = get_ask(table, ask_id) if is_id(ask_id, 'ask') else None
+    ask = get_ask(table, ask_id, workspace=None) if is_id(ask_id, 'ask') else None
     if ask is None:
         raise NotFoundError(ASK_NOT_FOUND)
     if isinstance(ask.get('project_id'), str) and not can_view_project(_event(), ask['project_id'], workspace=None):
         raise NotFoundError(ASK_NOT_FOUND)
     # (the project check stays live for an administrator: an ask's project deleted since is not found, and hidden)
-    rows = recipient_rows(table, ask_id)
+    rows = recipient_rows(table, ask_id, workspace=None)
     people = get_people(table, [str(row['person_id']) for row in rows], workspace=None)
     return {'ask': ask_view(ask), 'recipients': [_recipient_view(row, people.get(str(row['person_id'])))
                                                  for row in rows]}
@@ -357,7 +357,7 @@ def _own_ask(ask_id: str) -> dict[str, Any]:
     """The ask, for its sender or a deployment administrator; anyone else gets the unknown ask's not-found (an ask's
     existence is the participants', the read gate's rule), never a 403."""
     event = _event()
-    ask = get_ask(_table(), ask_id) if is_id(ask_id, 'ask') else None
+    ask = get_ask(_table(), ask_id, workspace=None) if is_id(ask_id, 'ask') else None
     if ask is None or not (may_read_participants(event) or ask.get('created_by') == get_caller_subject(event)):
         raise NotFoundError(ASK_NOT_FOUND)
     return ask
@@ -372,10 +372,10 @@ def cancel_one_ask(ask_id: str):
     ask = _own_ask(ask_id)
     table = _table()
     event = _event()
-    if ask.get('status') not in CANCELLABLE or not cancel_ask(table, ask_id, get_caller_subject(event)):
+    if ask.get('status') not in CANCELLABLE or not cancel_ask(table, ask_id, get_caller_subject(event), workspace=None):
         raise ConflictError('ask_finished')
     logger.info('Ask cancelled', extra={'ask_id': ask_id})
-    view = ask_view(get_ask(table, ask_id) or ask)
+    view = ask_view(get_ask(table, ask_id, workspace=None) or ask)
     if not may_read_participants(event):
         # (the sender's answer, like an ask's that named lists: no counts, which can be a list's members)
         view.pop('counts', None)
@@ -394,8 +394,8 @@ def delete_one_ask(ask_id: str):
     if ask.get('status') in CANCELLABLE:
         raise ConflictError('ask_sending')
     table = _table()
-    rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
-    recipients = delete_ask(table, ask, rows, actor_from_event(_event()))
+    rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1, workspace=None)
+    recipients = delete_ask(table, ask, rows, actor_from_event(_event()), workspace=None)
     logger.info('Ask deleted', extra={'ask_id': ask_id, 'recipients': recipients})
     return {'success': True}
 

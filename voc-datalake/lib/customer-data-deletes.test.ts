@@ -144,12 +144,14 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   ParticipantsTable: {
     [ENGAGEMENT_API]: { scope: WHOLE_TABLE, why: 'list / person / project-link deletes and participant erasure' },
     // A workspace's hard delete: its projects' list links, and (7.31.00) its index of its people and lists and each
-    // list, person and address guard it names (lambda/jobs/workspace_delete/sweeps.py `participants`), and (7.448.00,
-    // working) its engagement settings' one partition, WS#{ws}#SETTINGS (`participant_settings`).
+    // list, person and address guard it names (lambda/jobs/workspace_delete/sweeps.py `participants`), (7.448.00,
+    // working) its engagement settings' one partition, WS#{ws}#SETTINGS (`participant_settings`), and (7.454.00,
+    // working) each ask the index names, WS#{ws}#ASK#{id} (its META and recipients).
     [DELETE_ROLE]: {
-      scope: [`WS#${ONE_WORKSPACE}#EMAIL#*`, `WS#${ONE_WORKSPACE}#LIST#*`, `WS#${ONE_WORKSPACE}#PARTICIPANTS`,
-        `WS#${ONE_WORKSPACE}#PERSON#*`, `WS#${ONE_WORKSPACE}#PROJECT#*`, `WS#${ONE_WORKSPACE}#SETTINGS`],
-      why: 'a workspace\'s hard delete: its projects\' list links, its people and lists, and its engagement settings',
+      scope: [`WS#${ONE_WORKSPACE}#ASK#*`, `WS#${ONE_WORKSPACE}#EMAIL#*`, `WS#${ONE_WORKSPACE}#LIST#*`,
+        `WS#${ONE_WORKSPACE}#PARTICIPANTS`, `WS#${ONE_WORKSPACE}#PERSON#*`, `WS#${ONE_WORKSPACE}#PROJECT#*`,
+        `WS#${ONE_WORKSPACE}#SETTINGS`],
+      why: 'a workspace\'s hard delete: its projects\' list links, its people, lists and asks, and its engagement settings',
     },
     // 7.72.00 (projects 3g2): an erasure by email erases each participant its address names, the deployment's and one
     // workspace id's (lambda/shared/participants_erasure.py `erase_person`): the guard, the person's rows and

@@ -77,7 +77,7 @@ def test_a_cancel_mid_send_stops_before_the_next_email_and_stands(world: Any, la
     from shared.participants_asks import cancel_ask
 
     def first_then_cancel(**_: Any) -> dict[str, str]:
-        cancel_ask(world.participants, ask_id, 'admin-sub')
+        cancel_ask(world.participants, ask_id, 'admin-sub', workspace=None)
         return {'MessageId': 'm-1'}
 
     world.ses.send_email.side_effect = first_then_cancel
@@ -106,7 +106,7 @@ def test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_
     ask_id = _ask_to(lambda_context, *EMAILS)
     queued = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
     assert (queued[0], queued[1].get('error')) == (409, 'ask_sending')
-    assert finish_ask(world.participants, ask_id, 'sending') is True
+    assert finish_ask(world.participants, ask_id, 'sending', workspace=None) is True
     sending = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
     assert (sending[0], sending[1].get('error')) == (409, 'ask_sending')
     run_send_job(lambda_context, world)
@@ -122,7 +122,7 @@ def test_a_cancel_after_the_last_send_stands_and_a_second_cancel_is_refused(worl
     def cancel_at_the_last(**_: Any) -> dict[str, str]:
         sent.append(1)
         if len(sent) == len(EMAILS):
-            cancel_ask(world.participants, ask_id, 'admin-sub')
+            cancel_ask(world.participants, ask_id, 'admin-sub', workspace=None)
         return {'MessageId': f'm-{len(sent)}'}
 
     world.ses.send_email.side_effect = cancel_at_the_last
@@ -162,17 +162,17 @@ def test_a_delete_during_a_send_lets_one_email_go_logs_it_and_recreates_nothing(
     from shared.participants_asks import cancel_ask, delete_ask, get_ask, recipient_rows
     from shared.participants_send import logger as send_logger
     ask_id = _ask_to(lambda_context, *EMAILS)
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
-    rows = recipient_rows(world.participants, ask_id)
+    rows = recipient_rows(world.participants, ask_id, workspace=None)
 
     cancelled: list[bool] = []
 
     def delete_while_sending(**_: Any) -> dict[str, str]:
         if world.ses.send_email.call_count == 1:
             # (as the route does: a queued or sending ask is cancelled before it can be deleted)
-            cancelled.append(cancel_ask(world.participants, ask_id, 'admin-sub'))
-            delete_ask(world.participants, ask, rows, {'sub': 'admin-sub', 'kind': 'user'})
+            cancelled.append(cancel_ask(world.participants, ask_id, 'admin-sub', workspace=None))
+            delete_ask(world.participants, ask, rows, {'sub': 'admin-sub', 'kind': 'user'}, workspace=None)
         return {'MessageId': 'm-1'}
 
     world.ses.send_email.side_effect = delete_while_sending
@@ -196,13 +196,13 @@ def test_a_response_token_its_job_minted_while_the_ask_was_deleted_attributes_no
     monkeypatch.setattr(feedback_form_participants, '_participants_table', lambda: world.participants)
     ask_id = _ask_to(lambda_context, EMAILS[0])
     ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
-    [row] = recipient_rows(world.participants, ask_id)
+    [row] = recipient_rows(world.participants, ask_id, workspace=None)
     live = mint_response_token(world.participants, ask, str(row['person_id']))
     assert feedback_form_participants.resolve_participant({'participant_token': live}) is not None
     # (the delete read the rows first; the job minted the token, then the delete ran on what it had read)
-    delete_ask(world.participants, ask, [dict(row)], {'sub': 'admin-sub', 'kind': 'user'})
+    delete_ask(world.participants, ask, [dict(row)], {'sub': 'admin-sub', 'kind': 'user'}, workspace=None)
     late = mint_response_token(world.participants, ask, str(row['person_id']))
     assert _token(world, _hash(late), 'RESPONSE') is not None
     # (both outlive the ask, the one minted between the delete's read and its run and the one minted after it, and
@@ -271,14 +271,14 @@ def test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_to
     from shared.participants_asks import bump_count, delete_ask, finish_ask, get_ask, recipient_rows
     ask_id = _ask_to(lambda_context, EMAILS[0])
     run_send_job(lambda_context, world)
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
-    rows = recipient_rows(world.participants, ask_id)
-    delete_ask(world.participants, ask, rows, {'sub': 'first-sub', 'kind': 'user'})
-    bump_count(world.participants, ask_id, 'sent')
-    assert finish_ask(world.participants, ask_id, 'sent') is False
-    assert get_ask(world.participants, ask_id) is None
-    delete_ask(world.participants, ask, rows, {'sub': 'second-sub', 'kind': 'user'})
+    rows = recipient_rows(world.participants, ask_id, workspace=None)
+    delete_ask(world.participants, ask, rows, {'sub': 'first-sub', 'kind': 'user'}, workspace=None)
+    bump_count(world.participants, ask_id, 'sent', workspace=None)
+    assert finish_ask(world.participants, ask_id, 'sent', workspace=None) is False
+    assert get_ask(world.participants, ask_id, workspace=None) is None
+    delete_ask(world.participants, ask, rows, {'sub': 'second-sub', 'kind': 'user'}, workspace=None)
     records = _ask_delete_records(world, ask_id)
     assert len(records) == 1, records
     record = records[0]
@@ -292,9 +292,9 @@ def _cancelled_after_the_jobs_read(world: Any, ask_id: str) -> Any:
     from shared.participants_asks import cancel_ask
     real = participants_send.get_ask
 
-    def read_then_cancel(table: Any, wanted: str) -> dict[str, Any] | None:
-        ask = real(table, wanted)
-        cancel_ask(world.participants, ask_id, 'admin-sub')
+    def read_then_cancel(table: Any, wanted: str, *, workspace: Any) -> dict[str, Any] | None:
+        ask = real(table, wanted, workspace=workspace)
+        cancel_ask(world.participants, ask_id, 'admin-sub', workspace=None)
         return ask
 
     return patch.object(participants_send, 'get_ask', read_then_cancel)

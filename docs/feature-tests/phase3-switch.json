@@ -70440,6 +70440,133 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.454.00",
+      "aliases": [
+        "7.454.0"
+      ],
+      "title": "The asks get their workspace form: an ask, its recipients and their mirrors and its listing are a workspace's own (the daily send counts stay the deployment's: one sending account, one quota), every…",
+      "source": {
+        "changelog": "7.454.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_an_ask_in_a_workspace_is_written_in_its_partitions_and_listed_in_its_index_first",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_ask_is_read_listed_and_paged_in_its_scope_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_person_in_a_workspace_sees_its_own_asks",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_cancel_settles_and_answers_touch_its_rows_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_the_send_jobs_reads_and_writes_reach_the_workspaces_ask",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "459579b56e62e802ca9aeefa4bef8291b96896d1826c2309594063b5192867f8",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_send_counts_are_its_own"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspaces_ask_is_deleted_whole_and_recorded_naming_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_ask_naming_a_token_refuses_its_delete_before_anything_goes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_persons_asks_are_erased_like_the_deployments",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace.py::test_a_workspace_person_holding_a_token_is_still_refused",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eb1caa71fb38094d807e15fafdaa9f6c902a727333df464ad2c9ba639f9c75d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_asks_workspace_order.py::test_a_workspace_asks_index_row_is_written_before_its_rows",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "404a8b1e1bc7616739243aea4f765e166ba2d6ce414361bb1c43569b475b611f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Plumbing at the store: no route, job or page passes a workspace to the asks yet (every caller names the deployment, workspace=None, the store guard's ratchet); the workspace forms, the layer's use, the index listing, the delete's reach and the erasure are covered by unit tests against moto, each red on a one-part break. The page that sends an ask in a workspace comes with the switch.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

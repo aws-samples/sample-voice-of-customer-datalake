@@ -24,7 +24,7 @@ from shared import participants_erasure, participants_lists, participants_store,
 from shared.exceptions import NotFoundError
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import scoped_calls
-from shared.participants_asks import asks_of_person, create_ask, token_workspace
+from shared.participants_asks import token_workspace
 from shared.participants_erasure import erase_person
 from shared.participants_intake import collect_people
 from shared.participants_keys import (
@@ -357,13 +357,11 @@ def test_intake_adds_a_new_person_by_its_workspaces_settings_and_resolves_its_pe
 
 # ── Fail closed ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_the_asks_and_the_tokens_refuse_a_workspace_before_any_call():
+def test_the_tokens_refuse_a_workspace_before_any_call():
+    """The tokens are not per workspace yet (none is minted in one); the asks are, since 7.454.00 (working:
+    test_participant_asks_workspace.py)."""
     recording = MagicMock()
-    with pytest.raises(NotPerWorkspaceError, match='Participant asks'):
-        asks_of_person(recording, PERSON_ID, workspace=A)
-    with pytest.raises(NotPerWorkspaceError, match='Participant asks'):
-        create_ask(recording, {'subject': 's'}, [PERSON_ID], 'sub-ada', workspace=A)
-    with pytest.raises(NotPerWorkspaceError, match='Participant asks'):
+    with pytest.raises(NotPerWorkspaceError, match='Participant tokens'):
         remember_token(recording, PERSON_ID, 'h' * 64, unsubscribe=True, workspace=A)
     assert recording.mock_calls == []
 
@@ -372,7 +370,7 @@ def test_a_workspace_person_with_tokens_is_refused_before_anything_is_recorded(s
     seeded.update_item(Key=person_key(PERSON_ID, workspace=A), UpdateExpression='ADD token_hashes :h',
                        ExpressionAttributeValues={':h': {'h' * 64}})
     before = seeded.scan()['Items']
-    with pytest.raises(NotPerWorkspaceError, match='Participant asks'):
+    with pytest.raises(NotPerWorkspaceError, match='Participant tokens'):
         erase_person(seeded, PERSON_ID, legal_basis='erasure_request', actor=ACTOR, workspace=A)
     assert seeded.scan()['Items'] == before
 

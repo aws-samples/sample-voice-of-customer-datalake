@@ -259,7 +259,7 @@ describe('the voc-workspace-delete job', () => {
 
   it('voc-participants: its project partitions, and a keys-only sweep of one workspace\'s index, people and lists', () => {
     expect(PARTICIPANT_PARTITIONS).toStrictEqual([`WS#${ONE}#PARTICIPANTS`, `WS#${ONE}#LIST#*`, `WS#${ONE}#PERSON#*`,
-      `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`]);
+      `WS#${ONE}#EMAIL#*`, `WS#${ONE}#SETTINGS`, `WS#${ONE}#ASK#*`]);
     expect(on('Participants')).toStrictEqual(sorted([
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys([`WS#${ONE}#PROJECT#*`]) },
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(PARTICIPANT_PARTITIONS) },

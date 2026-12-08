@@ -67,11 +67,11 @@ def test_a_known_token_attributes_the_answer_and_counts_it_once(world, lambda_co
     assert metadata is not None
     assert metadata.participant is not None
     assert metadata.participant.ask_id == ask_id
-    row = world.participants.get_item(Key=recipient_key(ask_id, person_id))['Item']
+    row = world.participants.get_item(Key=recipient_key(ask_id, person_id, workspace=None))['Item']
     assert row['status'] == 'responded'
     assert row['responded_at']
     _submit(lambda_context, {'text': 'Again', 'participant_token': token})
-    ask = get_ask(world.participants, ask_id)
+    ask = get_ask(world.participants, ask_id, workspace=None)
     assert ask is not None
     assert int(ask['counts']['responded']) == 1
 
