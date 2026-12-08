@@ -1,0 +1,91 @@
+---
+item: 7.441.00
+test: voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest
+digest: f57b37540e8605f1b832dd18ae72391bd1b2f409392fd24c5b986cfde500768e
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-c/author
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3-4, the routes, R1: the deployment's API tokens and MCP grants are routed to default after M3's mark.
+- `migration_routes.route_tokens`: each `MCPGTOKEN` / `TOKEN#{id}` row whose `workspace` is absent or null gets
+  default's id by a conditional write (the row exists, its `workspace` still absent or null); one of another workspace,
+  or holding a value that names none, is left as it is (`elsewhere`). Only the routing fields are read, never a
+  secret's hash. A dry run writes nothing; a rerun routes nothing twice.
+- The serving record: one page (a fixed count of rows) a record in `WS#{d}` / `MIGRATION#serving#tokens#{page}`, the
+  migration key's HMAC of each serving row's routing fields only, and a closing `#end` record (its pages, `done`).
+- It stops by name: the run's guard before each page (no write before it), a row changed between its read and its
+  write, more pages than the cap; what a stopped page routed is recorded, the closing record left not done.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at 296ec03c9 (the train's committed
+tree, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+A serving row's digest is of the whole row. In the scratch tree:
+
+```diff
+--- a/voc-datalake/scripts/workspaces/migration_routes.py
++++ b/voc-datalake/scripts/workspaces/migration_routes.py
+@@ -199,1 +199,1 @@
+-    return copier.keyed_digest(key, copier.canonical({name: row[name] for name in fields if name in row}))
++    return copier.keyed_digest(key, copier.canonical(dict(row)))
+```
+
+## Red
+
+```
+_ test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest __
+<scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py:96: in test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest
+    assert routes.unpacked_digests(record) == sorted(routes.serving_digest(KEY, row) for row in serving)
+E   AssertionError: assert ['2976f954bc5...25693d6347d3'] == ['05975a20b74...81df0c8fe080']
+E     
+E     At index 0 diff: '2976f954bc5cdd4781f814db301a3f66bfd807c8275af18a7422e83b295162b4' != '05975a20b746ad3ffeed638f1d193cb45abf772e7b0ec84ad35f098a97ac5315'
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest
+============================== 1 failed in 1.16s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_routes_tokens.py::test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest
+============================== 1 passed in 0.77s ===============================
+```
+
+```
+============================== 1 passed in 0.61s ===============================
+```
+
+```
+============================== 1 passed in 0.94s ===============================
+```
+
+## Reasons
+
+- **tests_item**: one page record and a done closing record of 1 page; the record's 4 digests are those of the serving rows' routing fields.
+- **real_path**: the route's own `route_tokens` (`scripts/workspaces/migration_routes.py`, loaded as the runner loads it) over its own `dynamodb_store` on moto's voc-projects and voc-workspaces, holding the test's tokens and grants.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.

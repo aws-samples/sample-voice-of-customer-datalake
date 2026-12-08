@@ -1,12 +1,12 @@
 ---
 item: 7.430.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_every_form_of_the_family_is_personal_to_m1[RADARSCAN-LAST]
-digest: a45fafcb0e878f53a1fc0a2b25399ef88494a331c763d9633d596bfa185dd373
+digest: c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -28,22 +28,22 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migration_families.py` `_forms`, every form of the `radar` family built with `personal` false (`personal and family != 'radar'`), so M1 reads the Radar's rows as no one's. In my scratch tree at train 25's frozen sha (f260f3b6c, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte. (The gate reads a `*_forms(...)` line as a comment, so the break is on `_forms`' own return.)
+In `voc-datalake/scripts/workspaces/migration_families.py`, `return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)` became `return tuple(Form(table, key, family, kind, personal and family != 'radar', sk, owner, names_sort_key) for key in keys)  # voc-eval3 break`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
-index 60113dcbd..4e40bb552 100644
+index 2def8c89a..bbfd44b23 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -91,7 +91,7 @@ class Form:
+@@ -94,7 +94,7 @@ class Form:
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-            owner: str | None = None) -> tuple[Form, ...]:
--    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
-+    return tuple(Form(table, key, family, kind, personal and family != 'radar', sk, owner) for key in keys)  # voc-eval3 break
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
++    return tuple(Form(table, key, family, kind, personal and family != 'radar', sk, owner, names_sort_key) for key in keys)  # voc-eval3 break
  
  
- _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
@@ -60,7 +60,7 @@ E     At index 2 diff: False != True
 E     Use -v to get more diff
 
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_every_form_of_the_family_is_personal_to_m1[RADARSCAN-LAST]
-======================== 6 failed, 117 passed in 20.90s ========================
+========================= 6 failed, 41 passed in 9.09s =========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -103,9 +103,9 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
 
-A scan's ``LAST`` names who asked for it (``requested_by``), the settings rows their ``updated_by``: M1 places every Radar form as personal, the mark the D5 check reads (migration_families.py). This case: `RADARSCAN-LAST`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
+A scan's ``LAST`` names who asked for it (``requested_by``), the settings rows their ``updated_by``: M1 places every Radar form as personal, the mark the D5 check reads (migration_families.py). This case: `RADARSCAN-LAST`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (6 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.

@@ -1,12 +1,12 @@
 ---
 item: 7.422.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_moved_prototype_version_names_the_pin_form_its_copy_keeps
-digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
+digest: 5a33eb52188163ec287c26583a8769ab59b029da2b299463a5ca94f5aa0492b8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ M2's copy of a prototype version names no pin form (the stamp left out).
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -262,7 +262,7 @@
+@@ -264,7 +264,7 @@
          # version without one is refused its testers' card (project_validation_routes.py ``save_validation_form``).
          # The forms step copies the form under the formula's id: the copy names it. ``form_id_of`` gives a version
          # already naming a valid form that form, unchanged, and every other one the formula's.
@@ -54,13 +54,13 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:316: in test_a_moved_prototype_version_names_the_pin_form_its_copy_keeps
 E   AssertionError: assert None == 'pf_db4b303ef3776e1a'
-E    +  where None = <built-in method get of dict object at 0xfce651d19e80>('pin_form_id')
-E    +    where <built-in method get of dict object at 0xfce651d19e80> = {'pk': 'WS#ws_01M9860257F6114Q65QA54GZSC#PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_2', 'document_id': 'doc_2', 'document_type': 'prototype', ...}.get
+E    +  where None = <built-in method get of dict object at 0xe57498623700>('pin_form_id')
+E    +    where <built-in method get of dict object at 0xe57498623700> = {'pk': 'WS#ws_01M9ARCS69ETACPTKH1APPJM44#PROJECT#proj_1', 'sk': 'PROTOTYPE#doc_2', 'document_id': 'doc_2', 'document_type': 'prototype', ...}.get
 E    +    and   'pin_form_id' = prototype_pins.PIN_FORM_FIELD
-E    +  and   'pf_db4b303ef3776e1a' = <function pin_form_id at 0xfce656170040>('doc_2')
-E    +    where <function pin_form_id at 0xfce656170040> = prototype_pins.pin_form_id
+E    +  and   'pf_db4b303ef3776e1a' = <function pin_form_id at 0xe57497c20040>('doc_2')
+E    +    where <function pin_form_id at 0xe57497c20040> = prototype_pins.pin_form_id
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_moved_prototype_version_names_the_pin_form_its_copy_keeps
-========================= 1 failed, 1 warning in 1.07s =========================
+========================= 1 failed, 1 warning in 1.11s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.09s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 21 as 7.422.00 (at b57e61415, tree d32dd7fc), the first record of this test (pre-judged GO at voc-mp-g's b174225c0, 15:53). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.422.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.422.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

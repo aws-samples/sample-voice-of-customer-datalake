@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_copy_already_there_is_compared_and_never_uploaded_again
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A copy already in default is uploaded again instead of compared.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -297,7 +297,7 @@
+@@ -389,7 +389,7 @@
          if rewrite is not None:  # its size checked against the listing's above; IfMatch reads that same version
              data = rewrite(_whole(body.read(), size, family))
              size = len(data)
 -        if object_exists(s3, bucket, target):
 +        if False:
              source_sha = hashlib.sha256(data).hexdigest() if data is not None else _read_digest(body).hexdigest()
-             return _compared(s3, bucket, target, family, source_sha, header_sha, changed_ok=changed_ok)
-         digest = _Hashed()
+             found, etag = _compare_there(s3, bucket, target, family, source_sha, header_sha,
+                                          changed_ok=changed_ok or recopy)
 ```
 
 ## Red
@@ -53,9 +53,9 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:497: in test_a_copy_already_there_is_compared_and_never_uploaded_again
-E   AssertionError: assert [{'Bucket': '...h': '*', ...}] == []
+E   AssertionError: assert [{'Bucket': '...SHA256', ...}] == []
 E     
-E     Left contains 3 more items, first extra item: {'Bucket': 'raw-bucket', 'Key': 'ws/ws_01M986029FDWT2XRJ83RVXC1P2/raw/csv_upload/2026/01/01/upload.csv', 'Body': b'id,text\n1,slow\n', 'IfNoneMatch': '*', ...}
+E     Left contains 3 more items, first extra item: {'Bucket': 'raw-bucket', 'Key': 'ws/ws_01M9ARCS7P16K7X4JDBHXKYGYF/raw/csv_upload/2026/01/01/upload.csv', 'Body': b'id,text\n1,slow\n', 'ChecksumAlgorithm': 'SHA256', ...}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_copy_already_there_is_compared_and_never_uploaded_again
 ========================= 1 failed, 1 warning in 1.22s =========================
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+========================= 1 passed, 1 warning in 1.24s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.79s =========================
+========================= 1 passed, 1 warning in 1.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.24s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

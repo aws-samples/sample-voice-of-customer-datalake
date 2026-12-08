@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_412_before_the_whole_body_is_never_read_as_a_copy_there
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,8 +36,8 @@ An upload that does not complete is left open, its parts kept.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -438,7 +438,7 @@
-                                      MultipartUpload={'Parts': parts})
+@@ -573,7 +573,7 @@
+                                      **(condition or {'IfNoneMatch': '*'}))
      except BaseException:
          with contextlib.suppress(Exception):
 -            s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload)
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:638: in test_a_412_before_the_whole_body_is_never_read_as_a_copy_there
 E   AssertionError: Expected 'abort_multipart_upload' to have been called once. Called 0 times.
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_412_before_the_whole_body_is_never_read_as_a_copy_there
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

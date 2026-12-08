@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A put's SHA-256 is taken over its bytes but the last.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -308,7 +308,7 @@
-                 digest.update(data)
-                 renew()  # the hold still the caller's, right before the write
-                 s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
--                              ChecksumSHA256=_b64_sha256(data), **_put_arguments(headers, tags))
-+                              ChecksumSHA256=_b64_sha256(data[:-1]), **_put_arguments(headers, tags))
-             else:
-                 _multipart(s3, bucket, target, _chunks(body, part_size(size)), digest, _put_arguments(headers, tags),
-                            renew)
+@@ -430,7 +430,7 @@
+         digest.update(data)
+         renew()  # the hold still the caller's, right before the write
+         s3.put_object(Bucket=bucket, Key=target, Body=data, ChecksumAlgorithm='SHA256',
+-                      ChecksumSHA256=_b64_sha256(data), **condition, **arguments)
++                      ChecksumSHA256=_b64_sha256(data[:-1]), **condition, **arguments)
+     else:
+         _multipart(s3, bucket, target, _chunks(body, part_size(size)), digest, arguments, renew, condition)
+ 
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'iVPZO/HDEsjdC0R7tYTGPbnex3k8GNUXIiAMOuHvr7E=' != '/pBORdxhIUHHnln/o7V606PkVgCatkFKNHt0uWwIl58='
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_each_put_carries_the_bytes_sha256_for_s3_to_check
-========================= 1 failed, 1 warning in 1.16s =========================
+========================= 1 failed, 1 warning in 3.93s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.26s =========================
+========================= 1 passed, 1 warning in 5.24s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 3.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 4.13s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

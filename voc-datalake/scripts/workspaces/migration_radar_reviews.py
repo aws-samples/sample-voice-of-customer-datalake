@@ -38,7 +38,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 import migration_copy as copier
 import migration_radar as radar_rules  # this folder too: the Radar's own rules (its scan lock)
 
-
 FAMILY: Final = 'radar_reviews'
 REVIEW_PREFIX: Final = 'RADAR#'
 MARKER_PREFIX: Final = 'RADARID#'

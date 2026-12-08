@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-digest: e1d1a1ed1c781c3e4da7f706bba11048296aa0f5646c37d3faaba3a97bd54b35
+digest: 080f75ed65f58d9d90a369d4ce89c881f1465e4d56cb0affd1391d97ea5fc8ee
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ Tokens a workspace cannot hold are refused under another reason (`design_tools_d
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -790,7 +790,7 @@
+@@ -829,7 +829,7 @@
      try:
          checked_credentials(DESIGN_TOOLS_CREDENTIALS, tokens)  # before anything is written, the dry run too
      except ValidationError:
@@ -68,7 +68,7 @@ E
 E     At index 0 diff: 'design_tools_differs' != 'design_tools_refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_tokens_a_workspace_cannot_hold_refuse_the_step_and_write_nothing
-========================= 1 failed, 1 warning in 3.03s =========================
+========================= 1 failed, 1 warning in 1.67s =========================
 ```
 
 ## Green
@@ -78,19 +78,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 2.70s =========================
+========================= 1 passed, 1 warning in 1.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 3.14s =========================
+========================= 1 passed, 1 warning in 1.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 1.82s =========================
+========================= 1 passed, 1 warning in 1.43s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -106,3 +106,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.367.00, for its own evaluator, whose session was not running: a later carry edited this test's file, which moved its digest, and rewrote the line the earlier Break named. With that check emptied the save's own size check now refuses inside the step (a second wall), so the Break above is the step's refusal named as another reason: the test still fails at its own assertion. The Red and Green are this run's; the Item, Command and Reasons are the earlier verdict's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

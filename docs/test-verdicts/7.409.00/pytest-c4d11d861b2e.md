@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_head_error_other_than_absent_is_raised_by_the_dry_runs_check
-digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
+digest: 5a33eb52188163ec287c26583a8769ab59b029da2b299463a5ca94f5aa0492b8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migration_objects.py`, `if _error_code(error
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -382,9 +382,7 @@
+@@ -516,9 +516,7 @@
      try:
          head = s3.head_object(Bucket=bucket, Key=key)
      except Exception as error:
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:424: in test_a_head_error_other_than_absent_is_raised_by_the_dry_runs_check
 E   Failed: DID NOT RAISE ClientError
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_head_error_other_than_absent_is_raised_by_the_dry_runs_check
-========================= 1 failed, 1 warning in 1.29s =========================
+========================= 1 failed, 1 warning in 1.01s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.01s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

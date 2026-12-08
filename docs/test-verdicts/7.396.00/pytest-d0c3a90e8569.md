@@ -1,12 +1,12 @@
 ---
 item: 7.396.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_events_marker_keeps_its_digest
-digest: 5feb00cfd68cfd064f264f0320fc30bb42366b9be8de8db6d0642849ae1d793d
+digest: 5fe8d67ea802a47766032ffccfa00e13c353dc5978e238eb45b89d85e21a0ba0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An events marker's digest is not kept: the copy's marker carries another digest.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1200,7 +1200,7 @@
+@@ -1274,7 +1274,7 @@
      other content, its rows already copied; M3's quiescence (no run in flight at the cut-over) is what closes it."""
      ws = str(item['pk']).split('#', 2)[1]
      return {name: value if name in copier.MIGRATION_ATTRIBUTES else _rescoped_attribute(name, value, ws)
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: '0000000000000000000000000000000000000000000000000000000000000000' != 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py::test_an_events_marker_keeps_its_digest
-========================= 1 failed, 1 warning in 2.13s =========================
+========================= 1 failed, 1 warning in 2.39s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 1.48s =========================
+========================= 1 passed, 1 warning in 1.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 2.18s =========================
+========================= 1 passed, 1 warning in 1.47s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
-========================= 1 passed, 1 warning in 1.91s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering.py .       [100%]
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.396.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.396.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

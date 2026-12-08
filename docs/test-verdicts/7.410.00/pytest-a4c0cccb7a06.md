@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_registry_row_another_wrote_at_defaults_key_refuses_and_is_never_overwritten
-digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
+digest: ff03ea9a47253f15806e3ec8052d0b3bc6de28c8e0736c29e858ee72a119324a
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ E
 E     At index 1 diff: 'voc_eval3_wrong_reason' != 'registry_differs'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_registry_row_another_wrote_at_defaults_key_refuses_and_is_never_overwritten
-========================= 1 failed, 1 warning in 0.96s =========================
+========================= 1 failed, 1 warning in 1.02s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `migration_links.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -85,3 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 `test_a_registry_row_another_wrote_at_defaults_key_refuses_and_is_never_overwritten`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.410.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.410.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.410.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

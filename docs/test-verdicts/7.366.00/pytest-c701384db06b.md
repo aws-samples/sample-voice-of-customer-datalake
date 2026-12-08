@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
-digest: 8f7c4d0a922033b28edee35b783edab3a689dca532d529b1099d80cf0bf943ce
+digest: 6dc9c534f42ef6024bc04ebc06df62e0da57cfca17f1049f967e357ba8ac6114
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ Only a plugin's credentials are written, not its config list.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2489,7 +2489,7 @@
+@@ -2842,7 +2842,7 @@
          # What default holds (the step compared it under the lock, and nothing else writes a migrating default), so
          # the write changes only what differs and is never a blind one.
          writer.read()
@@ -70,9 +70,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py:129: in test_a_plugins_config_list_goes_to_defaults_config_row
 E   assert None == '[{"id": "s1", "url": "https://www.example.com/reviews"}]'
-E    +  where None = _config(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xed38a637ec40>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xed38a0f8c590>), 'webscraper')
+E    +  where None = _config(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfffa110a0ca0>, meta=<function store_fo...voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), ssm=<botocore.client.SSM object at 0xfffa0bf1cc20>), 'webscraper')
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py::test_a_plugins_config_list_goes_to_defaults_config_row
-========================= 1 failed, 1 warning in 1.49s =========================
+========================= 1 failed, 1 warning in 1.34s =========================
 ```
 
 ## Green
@@ -82,19 +82,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.62s =========================
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.59s =========================
+========================= 1 passed, 1 warning in 1.25s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
-========================= 1 passed, 1 warning in 1.48s =========================
+========================= 1 passed, 1 warning in 1.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -110,3 +110,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_plugins.py .           [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

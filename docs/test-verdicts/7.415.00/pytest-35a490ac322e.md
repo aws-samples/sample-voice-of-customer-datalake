@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_a_rewritten_body_is_what_is_put_compared_and_read_back
-digest: 4284a26a8e07dbcbdcef27df484e4ec5cfe7f0b19ed4c3bc47a9b5916bf4472b
+digest: aefb616a22fe5ec100f913ab205ddbfebb3dfc0fce1bd88cb169001f9dab10e8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The engine copies the source's bytes, not the rewritten ones.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -295,7 +295,7 @@
+@@ -387,7 +387,7 @@
      try:
          data: bytes | None = None
          if rewrite is not None:  # its size checked against the listing's above; IfMatch reads that same version
@@ -57,7 +57,7 @@ E   assert b'{"patch_key.../patch.diff"}' == b'{"patch_key.../patch.diff"}'
 E     
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py::test_a_rewritten_body_is_what_is_put_compared_and_read_back
-========================= 1 failed, 1 warning in 1.09s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 1.05s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_objects.py . [100%
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

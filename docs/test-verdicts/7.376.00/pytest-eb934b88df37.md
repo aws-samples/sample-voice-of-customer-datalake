@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_personal_memory_with_no_index_row_or_no_owner_refuses_the_step[True-no-rank-key]
-digest: ac6dba546ee2b916f15a5e3802edc13a744ef679547e8ae1084c590538c3f35d
+digest: 6c4c1e83ad720407824c1ed01e5edc49dd17905e312854656efa492313a2a7ba
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A personal memory with no rank (gsi1sk) is copied, where default's delete never 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1093,7 +1093,7 @@
+@@ -1147,7 +1147,7 @@
      # A person's memory sits in the status index only with both its keys (gsi1sk, its rank, too), and its partition
      # names its owner: without either, default's hard delete would never find the copy.
      if source.startswith(PERSONAL_MEMORY_PREFIX) and (
@@ -59,7 +59,7 @@ E
 E     At index 1 diff: 'memory_id_mismatch' != 'unlisted_partition'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_personal_memory_with_no_index_row_or_no_owner_refuses_the_step[True-no-rank-key]
-========================= 1 failed, 1 warning in 1.09s =========================
+========================= 1 failed, 1 warning in 1.02s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 1.20s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

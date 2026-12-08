@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_erase_matches_reaches_the_copy_only[author-WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SOURCE#web-copy0-True]
-digest: 44a5bc0aa29b01241a0083fed61c5caf06d8e8de7f784cea1f92863d6d7f1f87
+digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Python twin never accepts a copied item, unlike the Scan.
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -407,7 +407,7 @@
+@@ -413,7 +413,7 @@
          if not _starts(pk, scope.prefix):
              return False
      elif not reaches_workspaces(field) and _starts(pk, WORKSPACE_KEY_PREFIX) and not (
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py F  [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:272: in test_erase_matches_reaches_the_copy_only
 E   AssertionError: assert False is True
-E    +  where False = <function erase_matches at 0xe79dc36ab530>({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SOURCE#web', 'sk': 'FEEDBACK#f1', 'author': 'Jane', 'source_id': 'f1', ...}, 'author', 'Jane', None, None, WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
-E    +    where <function erase_matches at 0xe79dc36ab530> = retention.erase_matches
+E    +  where False = <function erase_matches at 0xf7e589445220>({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SOURCE#web', 'sk': 'FEEDBACK#f1', 'author': 'Jane', 'source_id': 'f1', ...}, 'author', 'Jane', None, None, WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
+E    +    where <function erase_matches at 0xf7e589445220> = retention.erase_matches
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_erase_matches_reaches_the_copy_only[author-WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SOURCE#web-copy0-True]
-========================= 1 failed, 1 warning in 0.24s =========================
+========================= 1 failed, 1 warning in 0.34s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `retention.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.20s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

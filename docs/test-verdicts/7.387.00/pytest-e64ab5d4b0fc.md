@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_dry_run_counts_each_prefix_and_reads_no_object
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A dry run counts no bytes for the objects it would copy.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2253,7 +2253,7 @@
+@@ -2443,7 +2443,7 @@
              _placed(plan, ws, family, entry.key)
              _checked_rules(store, plan, bucket, ws, family, entry)
              counts[family]['objects'] += 1
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 +            counts[family]['bytes'] += 0
          cursor = objects.next_cursor(family, last, plan.prefixes)
          if cursor is None:
-             return counts
+             for name, count in archived.items():
 ```
 
 ## Red
@@ -56,11 +56,11 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:114: in test_a_dry_
 E   AssertionError: assert {'raw': {'obj...t_behind': 0}} == {'raw': {'obj...t_behind': 0}}
 E     
 E     Differing items:
-E     {'silver': {'objects': 1, 'bytes': 0, 'left_behind': 0}} != {'silver': {'objects': 1, 'bytes': 34, 'left_behind': 0}}
 E     {'raw': {'objects': 2, 'bytes': 0, 'left_behind': 0}} != {'raw': {'objects': 2, 'bytes': 39, 'left_behind': 0}}
+E     {'silver': {'objects': 1, 'bytes': 0, 'left_behind': 0}} != {'silver': {'objects': 1, 'bytes': 34, 'left_behind': 0}}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_dry_run_counts_each_prefix_and_reads_no_object
-========================= 1 failed, 1 warning in 1.01s =========================
+========================= 1 failed, 1 warning in 0.99s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

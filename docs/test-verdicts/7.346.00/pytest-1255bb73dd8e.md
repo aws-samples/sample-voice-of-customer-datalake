@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
-digest: d5aeb9c175b4cf58e8b7e3c61fcbea556319fed61597acd0169d4ba5e1fcd121
+digest: 38c0e6fc5d0d9813c57d375677f13e3bc3af279676b7d1579bb862ecf79cdac1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ Any listing index is taken: the participants rule's `unknown_listing_index` chec
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1022,7 +1022,7 @@
+@@ -1076,7 +1076,7 @@
      the people's or the lists' listing index (``PARTICIPANT_LISTING_INDEXES``, under default's prefix) refuses
      (``unknown_listing_index``), and so does a row whose partition the index cannot name (``unlisted_partition``)."""
      index = item.get('gsi1pk')
@@ -56,7 +56,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participants.py::test_a_row_the_index_cannot_take_refuses_the_step[True-another-listing-index]
-========================= 1 failed, 1 warning in 0.81s =========================
+========================= 1 failed, 1 warning in 0.99s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_participants.py .      [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ A row naming another listing index refuses the step, `--apply` writing nothing. 
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

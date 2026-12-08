@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-digest: 327f0773e9cbbcda7805776977da1d84d789464fec9bbbf2427503499cc08657
+digest: 5ac9b7191a5db8c9a4bf475ac4f6cbcde1ea82681918ea4ce04de236029952b1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A default opened mid-pass is refused as a held lock, not named as default no lon
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -484,7 +484,7 @@
+@@ -513,7 +513,7 @@
              raise
          return differs(found.family)
      except NotFoundError:  # default stopped being the migration's migrating workspace
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'migration_lock' != 'default_not_migrating'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-========================= 1 failed, 1 warning in 0.51s =========================
+========================= 1 failed, 1 warning in 1.14s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.334.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

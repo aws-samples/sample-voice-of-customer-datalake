@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_before_the_first_put_writes_nothing
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A single put is written without checking the hold is still the step's.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -306,7 +306,7 @@
-                 if data is None:
-                     data = _whole(body.read(), size, family)
-                 digest.update(data)
--                renew()  # the hold still the caller's, right before the write
-+                pass  # the hold still the caller's, right before the write
-                 s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
-                               ChecksumSHA256=_b64_sha256(data), **_put_arguments(headers, tags))
-             else:
+@@ -428,7 +428,7 @@
+         if data is None:
+             data = _whole(body.read(), size, family)
+         digest.update(data)
+-        renew()  # the hold still the caller's, right before the write
++        pass  # the hold still the caller's, right before the write
+         s3.put_object(Bucket=bucket, Key=target, Body=data, ChecksumAlgorithm='SHA256',
+                       ChecksumSHA256=_b64_sha256(data), **condition, **arguments)
+     else:
 ```
 
 ## Red
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:374: in test_a_hold_lost_before_the_first_put_writes_nothing
-E   assert not {'ws/ws_01M98602CBK3YQ95XSQFKE69Y2/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...torageClass': 'STANDARD', 'Key': 'ws/ws_01M98602CBK3YQ95XSQFKE69Y2/raw/web/2026/01/01/f1/0123456789abcdef.json', ...}]}
-E    +  where {'ws/ws_01M98602CBK3YQ95XSQFKE69Y2/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...torageClass': 'STANDARD', 'Key': 'ws/ws_01M98602CBK3YQ95XSQFKE69Y2/raw/web/2026/01/01/f1/0123456789abcdef.json', ...}]} = _keys(<botocore.client.S3 object at 0xfc5d5e666e40>, 'ws/ws_01M98602CBK3YQ95XSQFKE69Y2/')
-E    +    where <botocore.client.S3 object at 0xfc5d5e666e40> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfc5d5e3d8510>, meta=<function store_fo...rding object at 0xfc5d5e01d550>, kms_key='arn:aws:kms:us-east-1:123456789012:key/fb188c6f-d5f3-4cb7-94e6-ccbcde70f33c').s3
+E   assert not {'ws/ws_01M9ARCSDM0DYH6QWXDBJNRJWE/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...torageClass': 'STANDARD', 'Key': 'ws/ws_01M9ARCSDM0DYH6QWXDBJNRJWE/raw/web/2026/01/01/f1/0123456789abcdef.json', ...}]}
+E    +  where {'ws/ws_01M9ARCSDM0DYH6QWXDBJNRJWE/raw/csv_upload/2026/01/01/upload.csv': [{'ETag': '"dcb021e2d1b0d943bce6ca613c2d7285...torageClass': 'STANDARD', 'Key': 'ws/ws_01M9ARCSDM0DYH6QWXDBJNRJWE/raw/web/2026/01/01/f1/0123456789abcdef.json', ...}]} = _keys(<botocore.client.S3 object at 0xf507b405f4d0>, 'ws/ws_01M9ARCSDM0DYH6QWXDBJNRJWE/')
+E    +    where <botocore.client.S3 object at 0xf507b405f4d0> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf507b3c762a0>, meta=<function store_fo...rding object at 0xf507b3811be0>, kms_key='arn:aws:kms:us-east-1:123456789012:key/1d1145bb-fbc8-456c-a945-11f3edf5de69').s3
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_hold_lost_before_the_first_put_writes_nothing
-========================= 1 failed, 1 warning in 1.21s =========================
+========================= 1 failed, 1 warning in 1.31s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.25s =========================
+========================= 1 passed, 1 warning in 1.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.14s =========================
+========================= 1 passed, 1 warning in 1.60s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

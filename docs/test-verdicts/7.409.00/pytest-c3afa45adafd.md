@@ -1,12 +1,12 @@
 ---
 item: 7.409.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-digest: 6b2d5efc62a476aa7a8d98794e326463aaaa77f1d9e01eebe6bf4b7fdfc4d7f5
+digest: 5a33eb52188163ec287c26583a8769ab59b029da2b299463a5ca94f5aa0492b8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -34,10 +34,10 @@ In `voc-datalake/scripts/workspaces/migration_row_objects.py`, `return copied.ou
 diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-datalake/scripts/workspaces/migration_row_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_row_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_row_objects.py
-@@ -292,4 +292,4 @@
-         outcome = REMOVED if there else MISSING
+@@ -297,4 +297,4 @@
          return outcome, missing_digest(data_key, move, outcome)
-     copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True)
+     copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True,
+                                 recopy=recopy)
 -    return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.target, copied))
 +    return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.source, copied))
 ```
@@ -48,12 +48,12 @@ diff --git a/voc-datalake/scripts/workspaces/migration_row_objects.py b/voc-data
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py F   [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py:247: in test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-E   AssertionError: assert (Decimal('4')...2f153fd4e2d']) == (4, ['6b31fbe...6e657f0acdd'])
+E   AssertionError: assert (Decimal('4')...1d00e4a0250']) == (4, ['0f5c82f...8bb16b7c96d'])
 E     
-E     At index 1 diff: ['1132d0479a973e9725079f29a262d64243d679c6561cd88db22859c189887bb5', '2947dc3ebfde31f8402b03aea1c930b8434e9d60b720b3f93a5e02bb5992baf7', '526de6781f150988f27bc656c00b0a741882e3106404a15b380e79e13f4523ef', 'ecc474061aab3b8535dbbabeb2975f6b8d1052fdcbf20a7975a0a2f153fd4e2d'] != ['6b31fbee6fd19592d0b0385b2014435e7e5e2c261c77c726bbc0973d9bb47a37', '7f420838e958284f7910f520b0dd03f
+E     At index 1 diff: ['31b92435d697752c15987286beccf1f6f539da997adc6f0149d636f473067552', '3c2fb890c86076b4609ac7d36844d3eb22887ddddcbcd55aa9f994f9afdc7fcc', '7f697fc5fe0af5a3809c1d5cd4094c55ce089ec850298dc07a44e80409e10958', 'b016c3fde8cb0370ba60e9b894e418d91c2803db56421e672539d1d00e4a0250'] != ['0f5c82f072a62d25c377b86c9eaa3f80319bebd305da7b08997efefd97e3cd3c', '4f9234ea869607ba22f83b3b23aa6f5
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_each_copys_digest_is_keyed_over_its_key_bytes_and_headers
-========================= 1 failed, 1 warning in 1.06s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
@@ -63,19 +63,19 @@ After `migration_row_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
-========================= 1 passed, 1 warning in 1.08s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 ========================= 1 passed, 1 warning in 1.00s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -86,3 +86,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py .   [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.409.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.409.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

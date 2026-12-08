@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
-digest: 95928269166baa20762d5bebd28db112b780abbc996ce6483d1d0a0acdfe9b8a
+digest: ecd87423f9173e763bbce0102e79f66587f334f1fa363d406353b57edcc54c52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A person's hourly AI report counters (`FORMREPORTRATE#`) are no longer placed sh
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -91,7 +91,7 @@
+@@ -94,7 +94,7 @@
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-            owner: str | None = None) -> tuple[Form, ...]:
--    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
-+    return tuple(Form(table, key, family, kind, personal, 'FORMREPORTRATE_X#' if sk == 'FORMREPORTRATE#' else sk, owner) for key in keys)
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
++    return tuple(Form(table, key, family, kind, personal, 'FORMREPORTRATE_X#' if sk == 'FORMREPORTRATE#' else sk, owner, names_sort_key) for key in keys)
  
  
- _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py F             [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py:100: in test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of set object at 0xfe3362eb5540>({'FORM#f1', 'FORM#pf_9bec2f3da3fa36c1', 'FORMFUNNEL#f1#2026-12-01', 'FORMREPORT#f1#rep_1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMREV#f1#000001', ...})
-E    +    where <built-in method isdisjoint of set object at 0xfe3362eb5540> = {'FORM#f9', 'FORMDRAFT#sub-1#2026120110', 'FORMDRAFT#sub-1#f1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMSESSION#f1#s1'}.isdisjoint
+E    +  where False = <built-in method isdisjoint of set object at 0xe2359ee8d0e0>({'FORM#f1', 'FORM#pf_9bec2f3da3fa36c1', 'FORMFUNNEL#f1#2026-12-01', 'FORMREPORT#f1#rep_1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMREV#f1#000001', ...})
+E    +    where <built-in method isdisjoint of set object at 0xe2359ee8d0e0> = {'FORM#f9', 'FORMDRAFT#sub-1#2026120110', 'FORMDRAFT#sub-1#f1', 'FORMREPORTRATE#sub-1#2026120110', 'FORMSESSION#f1#s1'}.isdisjoint
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_the_visit_and_draft_rows_and_a_workspaces_form_are_never_copied
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.345.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

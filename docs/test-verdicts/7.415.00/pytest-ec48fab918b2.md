@@ -1,12 +1,12 @@
 ---
 item: 7.415.00
 test: voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_any_other_object_is_copied_byte_for_byte[ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl]
-digest: f77b1be55028f20e2de6eb9bf2881af44f75ef7b13cedcb58401d531a69e788a
+digest: 5746eab0d4fdea350c3c2d43ce0001f73f1052b084e3dfc95bd7e76c602177bd
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -63,11 +63,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py F  [100%]
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py:113: in test_any_other_object_is_copied_byte_for_byte
 E   AssertionError: assert not True
-E    +  where True = <function rewritten at 0xe4ec42700f60>('ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl')
-E    +    where <function rewritten at 0xe4ec42700f60> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.rewritten
+E    +  where True = <function rewritten at 0xe1294b4d6b90>('ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl')
+E    +    where <function rewritten at 0xe1294b4d6b90> = <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'>.rewritten
 E    +      where <module 'migration_engineering_objects' from '<scratch>/voc-datalake/scripts/workspaces/migration_engineering_objects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.eng_objects
 FAILED voc-datalake/lambda/shared/test/test_migration_engineering_objects.py::test_any_other_object_is_copied_byte_for_byte[ws/default/runs/r1/coder/_transcripts/attempt-1/0001.jsonl]
-========================= 1 failed, 1 warning in 0.48s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `migration_engineering_objects.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migration_engineering_objects.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.415.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.415.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

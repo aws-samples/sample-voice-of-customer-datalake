@@ -1,12 +1,12 @@
 ---
 item: 7.369.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_partition_with_no_owner_refuses_the_step[False]
-digest: 51876f68f54a1e7d99476108f8fddeee9a06b6618f022a020ef46a1564cefc0d
+digest: df63b37e2177d266b1e834af72a6a09b62d5c9316ecb390708f8459502d7cb7e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A USER# partition with no sub is not refused by its own rule.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1112,7 +1112,6 @@
+@@ -1186,7 +1186,6 @@
  def conversations_item(item: dict[str, Any]) -> dict[str, Any]:
      """A conversation's row as the keys' rewrite left it, but a ``USER#`` with no sub (no listing key) refuses
      (``unlisted_partition``)."""
@@ -57,7 +57,7 @@ E
 E     At index 1 diff: 'owner_not_member' != 'unlisted_partition'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_partition_with_no_owner_refuses_the_step[False]
-========================= 1 failed, 1 warning in 1.64s =========================
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 2.08s =========================
+========================= 1 passed, 1 warning in 1.27s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.369.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.369.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

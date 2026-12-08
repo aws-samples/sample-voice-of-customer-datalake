@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_pages_digest_records_are_written_before_its_checkpoint
-digest: 8dddc1e142f5309ee9823cef7507bda3d67d1748d433218ba60e07d65ba8716c
+digest: d7767c0e6da608774ddc349c9c2136eef53eb2ed6df8fb13cb237aad1ab003de
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The checkpoint is put before its page's digest records.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2748,9 +2748,9 @@
+@@ -3156,9 +3156,9 @@
  
  def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:
      """The page's digest records, then the checkpoint (the lock's holder is the one writer: plain puts)."""
@@ -55,11 +55,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:244: in test_a_pages_digest_records_are_written_before_its_checkpoint
-E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M986024TGEB2P7YN9QM417R4', '2026-12-07T12:00:00.666109+00:00#c7c90beb1e23bb3d'): {'pk': 'AUDIT#WS#ws_...R4', 'META'): {'pk': 'WS#ws_01M986024TGEB2P7YN9QM417R4', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
-E    +  where {('AUDIT#WS#ws_01M986024TGEB2P7YN9QM417R4', '2026-12-07T12:00:00.666109+00:00#c7c90beb1e23bb3d'): {'pk': 'AUDIT#WS#ws_...R4', 'META'): {'pk': 'WS#ws_01M986024TGEB2P7YN9QM417R4', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
-E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xec50cda03740>, meta=<function store_fo...M417R4', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
+E   AssertionError: assert ('p', 'MIGRATION#t#s') not in {('AUDIT#WS#ws_01M9ARCSE3FY25PHCGBZWBXA7B', '2026-12-08T12:00:00.963072+00:00#754a3bc26bbda903'): {'pk': 'AUDIT#WS#ws_...7B', 'META'): {'pk': 'WS#ws_01M9ARCSE3FY25PHCGBZWBXA7B', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
+E    +  where {('AUDIT#WS#ws_01M9ARCSE3FY25PHCGBZWBXA7B', '2026-12-08T12:00:00.963072+00:00#754a3bc26bbda903'): {'pk': 'AUDIT#WS#ws_...7B', 'META'): {'pk': 'WS#ws_01M9ARCSE3FY25PHCGBZWBXA7B', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
+E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfbf43ed69380>, meta=<function store_fo...WBXA7B', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).workspaces
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_pages_digest_records_are_written_before_its_checkpoint
-========================= 1 failed, 1 warning in 0.87s =========================
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved the shared migration test helpers, so this test's digest moved): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.335.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is refitted: put_checkpoint is followed by another function now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.335.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

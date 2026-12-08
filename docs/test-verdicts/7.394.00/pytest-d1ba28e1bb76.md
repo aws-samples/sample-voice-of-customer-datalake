@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
-digest: ed0ceb09e7beb07d182d897bdf0227149646089cf07da039420a219d48e60e5c
+digest: 94b98e3fb2f4f13f0f3304c0609964beb62800a95615daae72bb62413f79033c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ M1 counts a family as stepped (`adoption_rollup`) that no copy step copies.
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -302,7 +302,7 @@
-     ('voc-radar', 'radar'),
-     # the agents and workflows (each partition registered in default's AGENT_REGISTRY before its rows, so default's
-     # hard delete and export reach them); their runs stay agent_runs', a blocker until 3g3-r
--    ('voc-agents', 'agents')})
-+    ('voc-agents', 'agents'), ('voc-aggregates', 'adoption_rollup')})
+@@ -324,7 +324,7 @@
+     ('voc-agents', 'agents'),
+     # the agents' runs (3g3-r1): each run's row and journal, each journal registered in default's AGENT_REGISTRY
+     # before its rows, so default's hard delete reaches it
+-    ('voc-agents', 'agent_runs')})
++    ('voc-agents', 'agent_runs'), ('voc-aggregates', 'adoption_rollup')})
  #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
  #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
  MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py:101: in test_m1s_stepped_families_are_exactly_the_copy_steps_families
-E   AssertionError: assert {('voc-agents...t_runs'), ...} == frozenset({('...forms'), ...})
+E   AssertionError: assert {('voc-agents..._forms'), ...} == frozenset({('...cuits'), ...})
 E     
 E     Extra items in the right set:
 E     ('voc-aggregates', 'adoption_rollup')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_families_are_exactly_the_copy_steps_families
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 1.69s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 1.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 1.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.394.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is a new break: the earlier one added ('voc-radar', 'radar'), which 7.427.00 made a real step. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.394.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

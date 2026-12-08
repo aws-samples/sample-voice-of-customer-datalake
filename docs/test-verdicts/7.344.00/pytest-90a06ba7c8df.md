@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_the_wired_store_yields_only_to_an_erasure_refused_the_lock
-digest: 8dddc1e142f5309ee9823cef7507bda3d67d1748d433218ba60e07d65ba8716c
+digest: d7767c0e6da608774ddc349c9c2136eef53eb2ed6df8fb13cb237aad1ab003de
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:385: in test_the_wired_store_yields_only_to_an_erasure_refused_the_lock
 E   assert False is True
-E    +  where False = <function store_for.<locals>.<lambda> at 0xe8e1294f4040>()
-E    +    where <function store_for.<locals>.<lambda> at 0xe8e1294f4040> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xe8e1294e3690>, meta=<function store_for.<locals>.<lamb...n store_for.<locals>.<lambda> at 0xe8e1294f50c0>, bucket_copy=<function store_for.<locals>.<lambda> at 0xe8e1294f5170>).erasure_waiting
+E    +  where False = <function store_for.<locals>.<lambda> at 0xe8642922de80>()
+E    +    where <function store_for.<locals>.<lambda> at 0xe8642922de80> = Store(default_holder=<function store_for.<locals>.<lambda> at 0xe8642922d380>, meta=<function store_for.<locals>.<lamb...e_for.<locals>.<lambda> at 0xe8642922f060>, recopy_row_object=<function store_for.<locals>.<lambda> at 0xe8642922f110>).erasure_waiting
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_the_wired_store_yields_only_to_an_erasure_refused_the_lock
-========================= 1 failed, 1 warning in 0.87s =========================
+========================= 1 failed, 1 warning in 1.41s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 1.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

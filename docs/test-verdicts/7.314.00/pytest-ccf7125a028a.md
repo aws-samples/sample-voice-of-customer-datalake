@@ -1,12 +1,12 @@
 ---
 item: 7.314.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_room_votes_routing_row_is_its_workspaces
-digest: e9197b436312d0d066da9356ceacf31a7e1b0c5b3a7a45c239f57e912aa5283b
+digest: 99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A room vote's routing row (`VOTE#`) names no owner attribute: a workspace's counts as the deployment's.
+A room vote's routing row (`VOTE#`) names no owner attribute, so a workspace's counts as the deployment's.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -91,7 +91,7 @@
+@@ -94,7 +94,7 @@
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-            owner: str | None = None) -> tuple[Form, ...]:
--    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
-+    return tuple(Form(table, key, family, kind, personal, sk, None if key == 'VOTE#' else owner) for key in keys)
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
++    return tuple(Form(table, key, family, kind, personal, sk, None if key == 'VOTE#' else owner, names_sort_key) for key in keys)
  
  
- _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1831: in test_a_room_votes_routing_row_is_its_workspaces
-E   AssertionError: assert Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None) is None
-E    +  where Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None) = <function classify at 0xf876dbdcb110>('voc-aggregates', 'VOTE#sess_1', 'META', {'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E   AssertionError: assert Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None, names_sort_key=False) is None
+E    +  where Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None, names_sort_key=False) = <function classify at 0xf43423731850>('voc-aggregates', 'VOTE#sess_1', 'META', {'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_room_votes_routing_row_is_its_workspaces
-========================= 1 failed, 1 warning in 0.63s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -104,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.314.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.314.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.314.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.314.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

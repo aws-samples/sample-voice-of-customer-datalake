@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_whose_id_is_not_its_sort_keys_refuses_the_step[no-memory-id]
-digest: ac6dba546ee2b916f15a5e3802edc13a744ef679547e8ae1084c590538c3f35d
+digest: 6c4c1e83ad720407824c1ed01e5edc49dd17905e312854656efa492313a2a7ba
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A memory whose memory_id is not its sort key's id is copied.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1099,7 +1099,7 @@
+@@ -1153,7 +1153,7 @@
      # Default's hard delete finds a memory's events by its ``memory_id`` (jobs/workspace_delete/sweeps.py), the orphan
      # check (``EventMemories``) by its sort key: they must agree, as shared/memory_store.py ``build_item`` writes them.
      sort_key = str(item[copier.MIGRATED_FROM]['sk'])
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 +    if False and (
              item.get('memory_id') != sort_key.removeprefix(MEMORY_SK_PREFIX)):
          raise copier.ItemRefused('memory', MEMORY_ID_MISMATCH)
-     return item
+     if source == IMPORT_PK and 's3_key' in item:
 ```
 
 ## Red
@@ -59,7 +59,7 @@ E
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_memory.py::test_a_memory_whose_id_is_not_its_sort_keys_refuses_the_step[no-memory-id]
-========================= 1 failed, 1 warning in 1.21s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 1.24s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_memory.py .            [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

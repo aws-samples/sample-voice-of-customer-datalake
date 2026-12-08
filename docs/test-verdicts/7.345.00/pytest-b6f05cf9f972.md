@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_defaults_code_finds_the_copied_pin_form_its_pins_and_test_responses
-digest: 95928269166baa20762d5bebd28db112b780abbc996ce6483d1d0a0acdfe9b8a
+digest: ecd87423f9173e763bbce0102e79f66587f334f1fa363d406353b57edcc54c52
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Each page is counted as the one before it, so the checkpoint never moves past th
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1895,7 +1895,7 @@
+@@ -1998,7 +1998,7 @@
          stopped_at = partial(_refused_stop, report, lock, workspace_id=ws, families=_shown(families), pages=pages)
          try:
              after = _held_for_a_page(store, holder, partial(
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py F             [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py:111: in test_defaults_code_finds_the_copied_pin_form_its_pins_and_test_responses
 E   AssertionError: assert None == 'doc_1'
-E    +  where None = <built-in method get of dict object at 0xe8f3b68edf00>('document_id')
-E    +    where <built-in method get of dict object at 0xe8f3b68edf00> = (None or {}).get
+E    +  where None = <built-in method get of dict object at 0xed5e9c1511c0>('document_id')
+E    +    where <built-in method get of dict object at 0xed5e9c1511c0> = (None or {}).get
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_forms.py::test_defaults_code_finds_the_copied_pin_form_its_pins_and_test_responses
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 2.21s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_forms.py .             [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 21 (at b57e61415) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

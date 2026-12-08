@@ -1,12 +1,12 @@
 ---
 item: 7.428.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice
-digest: 9deab76f0d9df9aa76941527a00a67e91e797a3089529fea0ddfcaa470cde943
+digest: b7d61fe8f94ba126c13d4e3af1caf8df1017a0650bd75ff8014152303b67b688
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 847b0053b..09dcfe20e 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____ test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice _____
@@ -56,14 +56,18 @@ voc-datalake/lambda/shared/test/test_migrate_copy_agents.py:120: in test_a_pause
     assert meta['migration_paused'] == {'at': '2026-12-02T09:00:00+00:00', 'by': 'ada'}
            ^^^^^^^^^^^^^^^^^^^^^^^^
 E   KeyError: 'migration_paused'
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,647+0000","service":"test-shared","workspace_id":"ws_01M9ARCS42QCSVFDMT26J8NY98"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_agents.py::test_a_paused_agent_copied_off_ends_its_pause_kept_for_the_runs_slice
-======================== 1 failed, 452 passed in 24.38s ========================
+============================== 1 failed in 0.91s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 
-============================== 1 passed in 0.69s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
-
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 1.03s ===============================
 ```
 
 ```
@@ -101,9 +92,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.82s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_agents.py .            [100%]
+
+============================== 1 passed in 0.87s ===============================
 ```
 
 ## Reasons
 
 A paused agent is always an enabled one (shared/agents_store.py): copied off, its pause ends too, kept in ``migration_paused``; the copy writes no history row for it. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
+- **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

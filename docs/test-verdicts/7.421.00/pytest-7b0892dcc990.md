@@ -1,12 +1,12 @@
 ---
 item: 7.421.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-digest: bc30317e25ae8d4b8ff8388df8347c1d32dbf017ee918f5e437fff37b1b37ede
+digest: 8cb7e805169bb1ec2e274cd6072221fe717ea9b0ea54d23edaa968613eb95055
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -53,9 +53,9 @@ diff --git a/voc-datalake/scripts/workspaces/migration_projects.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:137: in test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-E   AssertionError: assert ('WS#ws_01M9860273GJ763PZKRRYR4797#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9860273GJ763PZKRRYR4797#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...7#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9860273GJ763PZKRRYR4797#TYPE#PROJECT', ...}, ...}
+E   AssertionError: assert ('WS#ws_01M9ARCS56PWSC1NEBWJJQ758N#PROJECT#proj_1', 'VOICE#vs_1') in {('WS#ws_01M9ARCS56PWSC1NEBWJJQ758N#DCOMMENTS#proj_1#ser_aaaaaaaaaaaaaaaaaaaaaaaa', 'THREAD#thr_1'): {'pk': 'WS#ws_01M...N#PROJECT#proj_1', 'sk': 'META', 'name': 'Atlas', 'gsi1pk': 'WS#ws_01M9ARCS56PWSC1NEBWJJQ758N#TYPE#PROJECT', ...}, ...}
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_voice_sessions_pointer_moves_with_its_project_and_its_session_row_stays
-========================= 1 failed, 1 warning in 1.09s =========================
+========================= 1 failed, 1 warning in 1.00s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 1.18s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ========================= 1 passed, 1 warning in 0.98s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 20 as 7.421.00 (at 23b785e67, tree 233b7549), for voc-eval2, whose session was not running: the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.421.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

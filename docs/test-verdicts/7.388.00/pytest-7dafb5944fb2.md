@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_whole_source_erasure_deletes_a_copied_items_upload_and_its_copy
-digest: 44a5bc0aa29b01241a0083fed61c5caf06d8e8de7f784cea1f92863d6d7f1f87
+digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A default item's file is never read as the copy of a deployment file: it is hand
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -199,7 +199,7 @@
+@@ -214,7 +214,7 @@
          ``_copied_upload``); None for any other item or key."""
          copy = self._copy
          scope = retention.item_scope(item)
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py F  [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:204: in test_a_whole_source_erasure_deletes_a_copied_items_upload_and_its_copy
 E   AssertionError: assert False
-E    +  where False = _gone_none_listed({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...}, 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv', 'ws/ws_01M95KKATM045YSY68F2T0P0NZ/raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2
+E    +  where False = _gone_none_listed({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...}, 'raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv', 'ws/ws_01M9ARCRXPMN84YXQX7B0ZCXKP/raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_whole_source_erasure_deletes_a_copied_items_upload_and_its_copy
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `copies.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.405.00
 test: voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_run_is_recorded_live_while_it_runs
-digest: 66bb9f3723d0cdcedd1c5923f8381aa40c59cc2515b1dac14047455018030e77
+digest: cd9877911d4677a538b847ccd780772ad3b7a8e6f7f57c524b9661779c6c8020
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: ('memory_scanner#req-1#n1', 'memory_scanner', '2026-12-06T14:15:00+00:00', '2026-12-06T14:15:00+00:00', False) != ('memory_scanner#req-1#n1', 'memory_scanner', '2026-12-06T14:00:00+00:00', '2026-12-06T14:15:00+00:00', False)
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_scheduled_runs.py::test_a_run_is_recorded_live_while_it_runs
-========================= 1 failed, 1 warning in 0.58s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `scheduled_runs.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
 ========================= 1 passed, 1 warning in 0.53s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_scheduled_runs.py .                 [100%]
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.405.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.405.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_the_listing_row_goes_in_before_the_row_it_lists
-digest: 47110d7242b373e6eb0dfdfe2f2ce09a5c895e39680b3a5ee260ef4ba02545ce
+digest: 77a20fd34287eeb3bf33c4f9d5071240d73d8ba0013a749fb7adfa102f65cde0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ The listing rows are put after the rows they list: `list_page` moved below `copy
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1991,12 +1991,12 @@
+@@ -2095,13 +2095,13 @@
          _register_before(store, ws, at, rows, families[name], registered, links, library)
          # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
          listed_in = copier.listing_table(table, name)
@@ -43,6 +43,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
          copier.copy_page(rows, table, name, ws, at, key, families[name],
                           put_new=lambda item: store.put_copy(table, item),
                           existing=lambda item: store.read_copy(table, item),
+                          replace=partial(store.replace_copy, table) if store.delta else None,
                           **({'transform': transforms[name]} if name in transforms else {}))
 +        copier.list_page(rows, table, name, ws, at, families[name],
 +                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
@@ -58,12 +59,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py F        [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py:89: in test_the_listing_row_goes_in_before_the_row_it_lists
 E   AssertionError: assert 2 < 0
-E    +  where 2 = <built-in method index of list object at 0xea1ddf993dc0>(('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX_SUBS', 'sub-ada'))
-E    +    where <built-in method index of list object at 0xea1ddf993dc0> = [('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX#sub-ada', 'config'), ('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX#sub-ed', '...S#ws_01M986023G0935YKT1PKJPEQBH#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX_SUBS', 'sub-ed')].index
-E    +  and   0 = <built-in method index of list object at 0xea1ddf993dc0>(('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX#sub-ada', 'config'))
-E    +    where <built-in method index of list object at 0xea1ddf993dc0> = [('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX#sub-ada', 'config'), ('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX#sub-ed', '...S#ws_01M986023G0935YKT1PKJPEQBH#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M986023G0935YKT1PKJPEQBH#USERCTX_SUBS', 'sub-ed')].index
+E    +  where 2 = <built-in method index of list object at 0xfb97012f6200>(('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX_SUBS', 'sub-ada'))
+E    +    where <built-in method index of list object at 0xfb97012f6200> = [('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX#sub-ada', 'config'), ('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX#sub-ed', '...S#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX_SUBS', 'sub-ed')].index
+E    +  and   0 = <built-in method index of list object at 0xfb97012f6200>(('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX#sub-ada', 'config'))
+E    +    where <built-in method index of list object at 0xfb97012f6200> = [('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX#sub-ada', 'config'), ('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX#sub-ed', '...S#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX_SUBS', 'sub-ada'), ('WS#ws_01M9ARCS6E3RJCX7TE339DKKJT#USERCTX_SUBS', 'sub-ed')].index
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_the_listing_row_goes_in_before_the_row_it_lists
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.95s =========================
 ```
 
 ## Green
@@ -73,19 +74,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +98,4 @@ The listing row is put before the row it lists (the stores' order), so a stop be
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3), at our second split of its moved entries: a later carry (voc-mp-c's wave P1 to P5) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

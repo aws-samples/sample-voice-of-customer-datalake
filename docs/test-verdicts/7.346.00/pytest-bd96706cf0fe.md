@@ -1,12 +1,12 @@
 ---
 item: 7.346.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
-digest: 47110d7242b373e6eb0dfdfe2f2ce09a5c895e39680b3a5ee260ef4ba02545ce
+digest: 77a20fd34287eeb3bf33c4f9d5071240d73d8ba0013a749fb7adfa102f65cde0
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -34,8 +34,8 @@ A finished copy's rerun answers `copied` but writes on the way: default's earlie
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1882,6 +1882,7 @@
-                            objects=ROW_OBJECT_STEPS.get(step, frozenset()))
+@@ -1985,6 +1985,7 @@
+                            names, objects=ROW_OBJECT_STEPS.get(step, frozenset()), delta=bool(store.delta))
      families, cursor, pages = state.families, state.cursor, state.pages
      if state.done:
 +        store.lower_earliest_date(ws, '2000-01-01')
@@ -54,10 +54,10 @@ E   AssertionError: assert {('USERCTX#su...rsion']}, ...} == {('USERCTX#su...rsi
 E     
 E     Omitting 9 identical items, use -vv to show
 E     Left contains 1 more item:
-E     {('WS#ws_01M9860230ET22ANE0PE4160NT#METRIC#meta', 'earliest_date'): {'date': '2000-01-01',
-E                                                                          'pk': 'WS#ws_01M9860230ET22ANE0PE4160NT#METRIC#meta',
+E     {('WS#ws_01M9ARCS51AEZ5T1RZYGF1EKP6#METRIC#meta', 'earliest_date'): {'date': '2000-01-01',
+E                                                                          'pk': 'WS#ws_01M9ARCS51AEZ5T1RZYGF1EKP6#METRIC#meta',
 E                                                                          'sk': 'earliest_date',
-E                                                                          'updated_at': '2026-12-07T12:00:00.670252+00:00'}}
+E                                                                          'updated_at': '2026-12-08T12:00:00.740466+00:00'}}
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py::test_a_rerun_of_a_finished_copy_writes_nothing
 ```
 
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objectives.py .        [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ A rerun of a finished copy answers `copied` and writes nothing. Red when the fin
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 14's frozen 98abe1c11 (voc-mp-d's M2g1 fix moved this test's digest and the lines its recorded break changed): the break remade on today's code, the same change, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.346.00, for its own evaluator (voc-eval3): a later carry moved this test's digest, and the earlier wall (a finished copy walked again) now ends in a refusal before the test's assertion, so the same rule (a finished copy's rerun writes nothing) is broken keeping its answer. The Red and Green are this run's; the Item, Command and Reasons are the earlier verdict's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.346.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.346.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

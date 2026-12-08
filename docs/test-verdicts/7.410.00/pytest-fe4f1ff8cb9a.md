@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
+digest: ff03ea9a47253f15806e3ec8052d0b3bc6de28c8e0736c29e858ee72a119324a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -86,14 +86,14 @@ _ test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_i
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py:92: in test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
     assert not any(sk == 'MIGRATION#review-registries' for pk, sk in copies_of(deployment, deployment.projects))
 E   assert not True
-E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xe784151ebd80>)
+E    +  where True = any(<generator object test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written.<locals>.<genexpr> at 0xfdb1307866c0>)
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,584+0000","service":"test-shared","workspace_id":"ws_01M98602244SJ0QF8X8C7RFF1P"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,613+0000","service":"test-shared","workspace_id":"ws_01M9ARCS31TKX012Z2ZN9WCVNV"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_the_marker_and_another_workspaces_route_are_not_this_steps_and_no_route_is_written
-============================== 1 failed in 0.86s ===============================
+============================== 1 failed in 0.96s ===============================
 ```
 
 ## Green
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
@@ -136,7 +136,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -144,3 +144,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 Routing a link to default is M3's: the deployment's link row keeps serving, untouched, until the mark. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (7 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

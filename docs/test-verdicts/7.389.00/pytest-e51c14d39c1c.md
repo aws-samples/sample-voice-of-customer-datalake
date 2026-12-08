@@ -1,12 +1,12 @@
 ---
 item: 7.389.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py::test_a_rerun_writes_nothing_and_finds_every_copy_already_there
-digest: cd8ad1f8a08bf9b3c83f6277d5cb79b038ede43133078bad0cacfcbb0905264a
+digest: 88d4bd37f99e905bc6c4bcc9b6fe4a1feb028480556bc6d3289e1b39e5b5ce11
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A copy already there and equal is counted as copied again.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -380,7 +380,7 @@
-         if there is None:
+@@ -404,7 +404,7 @@
              raise FamilyDiffers(family)
+         held = there  # what default holds after this item: the digest is always of it
          if canonical(there) == canonical(copied):
 -            counts.already += 1
 +            counts.copied += 1
-         elif _ours(there, copied):
-             counts.changed += 1  # the source changed after an earlier run copied it: M3's delta copies it again
-         else:
+         elif not _ours(there, copied):
+             raise FamilyDiffers(family)
+         elif replace is None:
 ```
 
 ## Red
@@ -61,7 +61,7 @@ E     {'already': 0} != {'already': 3}
 E     {'copied': 3} != {'copied': 0}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py::test_a_rerun_writes_nothing_and_finds_every_copy_already_there
-========================= 1 failed, 1 warning in 1.06s =========================
+========================= 1 failed, 1 warning in 1.10s =========================
 ```
 
 ## Green
@@ -71,7 +71,7 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
@@ -83,7 +83,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
-========================= 1 passed, 1 warning in 1.09s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_feedback.py .          [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.389.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.389.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.389.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.389.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

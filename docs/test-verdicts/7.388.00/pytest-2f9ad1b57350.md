@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_the_scan_filter_and_its_python_twin_agree_on_defaults_copies
-digest: 44a5bc0aa29b01241a0083fed61c5caf06d8e8de7f784cea1f92863d6d7f1f87
+digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Python twin never accepts a copied item, unlike the Scan.
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -407,7 +407,7 @@
+@@ -413,7 +413,7 @@
          if not _starts(pk, scope.prefix):
              return False
      elif not reaches_workspaces(field) and _starts(pk, WORKSPACE_KEY_PREFIX) and not (
@@ -53,15 +53,15 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py F  [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:193: in test_the_scan_filter_and_its_python_twin_agree_on_defaults_copies
-E   AssertionError: ('author', WorkspaceScope(ws='ws_01M95KKATFC0Z24BPJ29C1X7JX'))
+E   AssertionError: ('author', WorkspaceScope(ws='ws_01M9ARCS0A27XV3VYHWGN7T6D3'))
 E   assert {('SOURCE#web...FEEDBACK#c2')} == {('SOURCE#web...FEEDBACK#d1')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M95KKATFC0Z24BPJ29C1X7JX#SOURCE#web', 'FEEDBACK#c1')
-E     ('WS#ws_01M95KKATFC0Z24BPJ29C1X7JX#SOURCE#web_shop', 'FEEDBACK#c2')
+E     ('WS#ws_01M9ARCS0A27XV3VYHWGN7T6D3#SOURCE#web_shop', 'FEEDBACK#c2')
+E     ('WS#ws_01M9ARCS0A27XV3VYHWGN7T6D3#SOURCE#web', 'FEEDBACK#c1')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_the_scan_filter_and_its_python_twin_agree_on_defaults_copies
-========================= 1 failed, 1 warning in 0.44s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `retention.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

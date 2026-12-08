@@ -1,12 +1,12 @@
 ---
 item: 7.367.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_other_tokens_already_in_default_are_never_overwritten
-digest: e1d1a1ed1c781c3e4da7f706bba11048296aa0f5646c37d3faaba3a97bd54b35
+digest: 080f75ed65f58d9d90a369d4ce89c881f1465e4d56cb0affd1391d97ea5fc8ee
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ Tokens default already holds are overwritten.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -807,7 +807,7 @@
+@@ -846,7 +846,7 @@
      FamilyDiffers."""
      if copier.canonical(there) == copier.canonical(tokens):
          return False
@@ -71,7 +71,7 @@ E     Left contains 1 more item:
 E     {'github_token': 'example-github-token'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py::test_other_tokens_already_in_default_are_never_overwritten
-========================= 1 failed, 1 warning in 3.23s =========================
+========================= 1 failed, 1 warning in 1.78s =========================
 ```
 
 ## Green
@@ -81,19 +81,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 4.24s =========================
+========================= 1 passed, 1 warning in 1.98s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 3.13s =========================
+========================= 1 passed, 1 warning in 1.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
-========================= 1 passed, 1 warning in 2.94s =========================
+========================= 1 passed, 1 warning in 2.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -109,3 +109,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_design_tools.py .      [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.367.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named (the plugins and design-tools steps held at their edges, and M2h2's merge). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.367.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

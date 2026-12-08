@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_schedule_whose_state_was_not_read_refuses_alone
-digest: 4f691d573d4a34863c6d5ef5552107415f56cfd6dec46b11ccf2288d2c2775d8
+digest: 826507e6c13866f29a09bc1ce35ffe18513cdd3973627d92cf9ba6bd03f67cf4
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ In `migration_quiet.py` line 326, one condition changed: `unskipped = [s.name fo
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -393,7 +393,7 @@
+@@ -429,7 +429,7 @@
      listed = sorted(schedules, key=lambda schedule: schedule.name)
-     skips = default_skips() if skips is None else skips
+     skips = cleared_schedules() if skips is None else skips
      unread = [s.name for s in listed if s.enabled is None]
 -    unskipped = [s.name for s in listed if s.enabled and s.name not in skips]
 +    unskipped = [s.name for s in listed if s.enabled or s.name not in skips]
      off = [s.name for s in listed if s.enabled is False]
      if not unread and not unskipped:
-         return True, f'{len(listed)} schedules, each skipping the deployment or off' + (f' (off: {", ".join(off)})'
+         on = {s.name for s in listed if s.enabled}
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'on with no deployment skip (M3 builds each): S; state not read: S' != 'state not read: S'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migration_quiet_script.py::test_a_schedule_whose_state_was_not_read_refuses_alone
-========================= 1 failed, 1 warning in 0.41s =========================
+========================= 1 failed, 1 warning in 0.49s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migration_quiet_script.py .         [100%]
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.306.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.394.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-digest: ed0ceb09e7beb07d182d897bdf0227149646089cf07da039420a219d48e60e5c
+digest: 94b98e3fb2f4f13f0f3304c0609964beb62800a95615daae72bb62413f79033c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ M1 lists as stepped a prefix no M2 step copies and it does not place moves (scra
 diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/scripts/workspaces/migration_quiet.py
 --- a/voc-datalake/scripts/workspaces/migration_quiet.py
 +++ b/voc-datalake/scripts/workspaces/migration_quiet.py
-@@ -507,7 +507,7 @@
- #: the cleanup too); a test on M2's side holds the
- #: lists equal. Any other prefix placed ``moves``, the import bucket's included (named ``import:…``), refuses as a
- #: blocker's until its step lands with its name here.
--STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/', 'prototypes/', 'library/'})
-+STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/', 'prototypes/', 'library/', 'scratch/'})
+@@ -512,7 +512,7 @@
+                                      # (migration_objects.py ``MEMORY_IMPORTS_PREFIXES``, ``PROCESSED_PREFIXES``), the
+                                      # import bucket's by the name M1 reports it under (migrate_default.py
+                                      # ``object_counts``: ``import:``)
+-                                     'memory-imports/', 'import:processed/'})
++                                     'memory-imports/', 'import:processed/', 'scratch/'})
  
  
  def awaiting_step(name: str, kind: str) -> bool:
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/scripts/workspaces/migration_quiet.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:107: in test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-E   AssertionError: assert {'avatars/', .../', 'silver/'} == frozenset({'a...ratch/', ...})
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py:110: in test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
+E   AssertionError: assert {'avatars/', ...otypes/', ...} == frozenset({'a...types/', ...})
 E     
 E     Extra items in the right set:
 E     'scratch/'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes
-========================= 1 failed, 1 warning in 1.97s =========================
+========================= 1 failed, 1 warning in 1.58s =========================
 ```
 
 ## Green
@@ -69,7 +69,7 @@ After `migration_quiet.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 1.33s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
@@ -81,7 +81,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 1.52s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Judged** by voc-eval/245 on voc-lead's train 16 as 7.394.00 (at 43aa2230c, tree 04d61e96), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.394.00: a later carry (voc-mp-c's wave P1 to P5, E1 and voc-mp-d's slices) edited this test's file or its chain, which moved its digest, and rewrote the lines the earlier Break named. The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.394.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.394.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

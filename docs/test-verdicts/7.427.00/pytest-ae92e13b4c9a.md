@@ -1,12 +1,12 @@
 ---
 item: 7.427.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_each_brands_partition_is_listed_in_defaults_owner_list
-digest: a45fafcb0e878f53a1fc0a2b25399ef88494a331c763d9633d596bfa185dd373
+digest: c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -48,26 +48,30 @@ index e55e6c537..b3562d0af 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________ test_each_brands_partition_is_listed_in_defaults_owner_list __________
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py:102: in test_each_brands_partition_is_listed_in_defaults_owner_list
     assert owned == {f'WS#{ws}#RADARSCAN#acme', f'WS#{ws}#RELEASE#acme'}
-E   AssertionError: assert set() == {'WS#ws_01M98...RELEASE#acme'}
+E   AssertionError: assert set() == {'WS#ws_01M9A...RELEASE#acme'}
 E     
 E     Extra items in the right set:
-E     'WS#ws_01M98602PY6RKJZ7KW0MJXVFN4#RELEASE#acme'
-E     'WS#ws_01M98602PY6RKJZ7KW0MJXVFN4#RADARSCAN#acme'
+E     'WS#ws_01M9ARCS49NEQSDJV9WG3GT92N#RADARSCAN#acme'
+E     'WS#ws_01M9ARCS49NEQSDJV9WG3GT92N#RELEASE#acme'
 E     Use -v to get more diff
-
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,653+0000","service":"test-shared","workspace_id":"ws_01M9ARCS49NEQSDJV9WG3GT92N"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:191 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_each_brands_partition_is_listed_in_defaults_owner_list
-======================== 3 failed, 450 passed in 22.08s ========================
+============================== 1 failed in 0.93s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -79,20 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.74s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
-
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
@@ -105,9 +96,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.82s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_radar.py .             [100%]
+
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
 
 `test_each_brands_partition_is_listed_in_defaults_owner_list`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's own commits (voc-eval3's 20:47 and 21:52 lines in voc-lead.md, 12-07) and run again here.
+- **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

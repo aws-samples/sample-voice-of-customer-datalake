@@ -1,12 +1,12 @@
 ---
 item: 7.411.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_a_walk_resumed_mid_way_finds_its_objects_already
-digest: 740b6495b4b0aff6ee0c229f017e07d253fee7d58fb8063b4f88c851ac0aa4ce
+digest: 8a55a90e5e2401ef5727940c3a01c62a9d0c5cb2b1e71780925745dc4fde1130
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -59,12 +59,12 @@ E
 E     At index 2 diff: 4 != 2
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,579+0000","service":"test-shared","workspace_id":"ws_01M986021Z3DDS0S68W91AF2TH"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,605+0000","service":"test-shared","workspace_id":"ws_01M9ARCS2T2BJ1BRSXT0BJ1YYC"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_library.py::test_a_walk_resumed_mid_way_finds_its_objects_already
-============================== 1 failed in 0.96s ===============================
+============================== 1 failed in 0.99s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
@@ -107,10 +107,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_library.py .           [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ## Reasons
 
 The once-a-run set is the run's own: a run that stops after an item's first page (``--max-pages``) and a rerun that resumes from the checkpoint copy each object once, the rerun finding them ``already``. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

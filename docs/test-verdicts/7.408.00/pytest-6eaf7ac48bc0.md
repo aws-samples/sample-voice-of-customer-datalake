@@ -1,12 +1,12 @@
 ---
 item: 7.408.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-digest: bc30317e25ae8d4b8ff8388df8347c1d32dbf017ee918f5e437fff37b1b37ede
+digest: 8cb7e805169bb1ec2e274cd6072221fe717ea9b0ea54d23edaa968613eb95055
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py F          [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py:450: in test_a_projects_registration_writes_only_what_is_missing
 E   AssertionError: assert False is True
-E    +  where False = <function register_project at 0xf691474ed850>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xf69147e1d590>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf6914
-E    +    where <function register_project at 0xf691474ed850> = <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
+E    +  where False = <function register_project at 0xfe5b408181a0>({'pk': 'WS#ws_x#PROJECT_IDS', 'sk': 'proj_1', 'created_at': '2025-01-02T09:00:00+00:00'}, 'proj_1', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', '2025-01-02T09:00:00+00:00', RegistryWrites(put_together=<function <lambda> at 0xfe5b4112e2a0>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xfe5b3
+E    +    where <function register_project at 0xfe5b408181a0> = <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'>.register_project
 E    +      where <module 'migration_projects' from '<scratch>/voc-datalake/scripts/workspaces/migration_projects.py'> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.project_rules
-E    +    and   RegistryWrites(put_together=<function <lambda> at 0xf69147e1d590>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xf69146959170>, same=<function _writes.<locals>.<lambda> at 0xf69146959220>) = _writes(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <
+E    +    and   RegistryWrites(put_together=<function <lambda> at 0xfe5b4112e2a0>, claim_of=<function _writes.<locals>.<lambda> at 0xf...ng=<function _writes.<locals>.<lambda> at 0xfe5b3fc92da0>, same=<function _writes.<locals>.<lambda> at 0xfe5b3fc92e50>) = _writes(<module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>, **{'put_together': <
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_projects.py::test_a_projects_registration_writes_only_what_is_missing[both-new]
-========================= 1 failed, 1 warning in 0.57s =========================
+========================= 1 failed, 1 warning in 0.56s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 ========================= 1 passed, 1 warning in 0.52s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_projects.py .          [100%]
 `test_a_projects_registration_writes_only_what_is_missing`: as its name says. This case: `both-new`. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 20 (at 23b785e67) as 7.408.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.408.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.408.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

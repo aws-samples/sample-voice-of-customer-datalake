@@ -1,12 +1,12 @@
 ---
 item: 7.417.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_an_engineering_agents_row_holding_the_listing_index_is_refused
-digest: 366d2050a7bd544e6408fbcc63e71d49cb2ae71ea3f9c35308ae8dd9c07ac1fc
+digest: 8e1c52c95518ef706d6fed3d8ad7b8a90e788ca0869295f4ec5efc0f4b9db3f5
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A row holding the listing index has it rewritten by the head rule, not refused.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -171,8 +171,6 @@
+@@ -172,8 +172,6 @@
      for name, value in item.items():
          if name in rewritten and isinstance(value, str):
              if heads is not None:
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 'scope_missing' != 'index_not_placed'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py::test_an_engineering_agents_row_holding_the_listing_index_is_refused
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.50s =========================
 ```
 
 ## Green
@@ -68,13 +68,13 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_engineering_agents.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.417.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.417.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.417.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

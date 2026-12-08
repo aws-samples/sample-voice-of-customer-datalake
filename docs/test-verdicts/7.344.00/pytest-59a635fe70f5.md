@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_mark_older_than_wanted_for_is_not_yielded_to
-digest: 8dddc1e142f5309ee9823cef7507bda3d67d1748d433218ba60e07d65ba8716c
+digest: d7767c0e6da608774ddc349c9c2136eef53eb2ed6df8fb13cb237aad1ab003de
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -54,12 +54,12 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py F              [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py:396: in test_a_mark_older_than_wanted_for_is_not_yielded_to
 E   AssertionError: assert False is True
-E    +  where False = <function erasure_waiting at 0xf0e6ef27b1c0>(dynamodb.Table(name='voc-aggregates'), (datetime.datetime(2026, 12, 7, 12, 0, 0, 690158, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=120)))
-E    +    where <function erasure_waiting at 0xf0e6ef27b1c0> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.erasure_waiting
-E    +    and   dynamodb.Table(name='voc-aggregates') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf0e6eb697530>, meta=<function store_fo...Z5W460', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).aggregates
+E    +  where False = <function erasure_waiting at 0xff4d39224d50>(dynamodb.Table(name='voc-aggregates'), (datetime.datetime(2026, 12, 8, 12, 0, 0, 909897, tzinfo=datetime.timezone.utc) + datetime.timedelta(seconds=120)))
+E    +    where <function erasure_waiting at 0xff4d39224d50> = <module 'migrate_copy' from '<scratch>/voc-datalake/scripts/workspaces/migrate_copy.py'>.erasure_waiting
+E    +    and   dynamodb.Table(name='voc-aggregates') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xff4d35879220>, meta=<function store_fo...8A6GPM', workspaces=dynamodb.Table(name='voc-workspaces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}).aggregates
 E    +    and   datetime.timedelta(seconds=120) = migration_lock.WANTED_FOR
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_runs.py::test_a_mark_older_than_wanted_for_is_not_yielded_to
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 1.05s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 2.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+========================= 1 passed, 1 warning in 1.14s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_runs.py .              [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

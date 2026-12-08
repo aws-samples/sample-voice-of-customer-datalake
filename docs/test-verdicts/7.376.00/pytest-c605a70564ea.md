@@ -1,12 +1,12 @@
 ---
 item: 7.376.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-digest: 51876f68f54a1e7d99476108f8fddeee9a06b6618f022a020ef46a1564cefc0d
+digest: df63b37e2177d266b1e834af72a6a09b62d5c9316ecb390708f8459502d7cb7e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-j/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,16 +36,15 @@ A stopped run's RUNCANCEL# marker is copied with the conversations.
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -91,7 +91,8 @@
+@@ -94,7 +94,7 @@
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-            owner: str | None = None) -> tuple[Form, ...]:
--    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
-+    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys
-+                 if sk != 'RUNCANCEL#')
+            owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+-    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
++    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys if sk != 'RUNCANCEL#')
  
  
- _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+ #: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
 ```
 
 ## Red
@@ -54,10 +53,10 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py F     [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py:197: in test_a_stopped_runs_marker_is_never_copied
-E   AssertionError: assert ('WS#ws_01M986025QNYFVJ842BFRZR9GW#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M986025QNYFVJ842BFRZR9GW#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M986025QNYFVJ842BFRZR9GW#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
-E    +  where {('WS#ws_01M986025QNYFVJ842BFRZR9GW#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M986025QNYFVJ842BFRZR9GW#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf406b9979590>, meta=<function store_fo...gregates=dyn
+E   AssertionError: assert ('WS#ws_01M9ARCS79V8R265G0NJCTG2CR#USER#sub-ada', 'RUNCANCEL#c1') not in {('WS#ws_01M9ARCS79V8R265G0NJCTG2CR#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9ARCS79V8R265G0NJCTG2CR#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...}
+E    +  where {('WS#ws_01M9ARCS79V8R265G0NJCTG2CR#CONVERSANTS', 'sub-ada'): {'pk': 'WS#ws_01M9ARCS79V8R265G0NJCTG2CR#CONVERSANTS', '... 'cancelled_at': '2026-12-01T09:01:00+00:00', 'migrated_from': {'pk': 'USER#sub-ada', 'sk': 'RUNCANCEL#c1'}, ...}, ...} = _defaults(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xe5a78b69b270>, meta=<function store_fo...gregates=dyn
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py::test_a_stopped_runs_marker_is_never_copied
-========================= 1 failed, 1 warning in 0.96s =========================
+========================= 1 failed, 1 warning in 1.02s =========================
 ```
 
 ## Green
@@ -67,19 +66,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_conversations.py .     [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.376.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.376.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.333.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_create_is_one_token_bound_transaction_of_new_keys_the_guard_first
-digest: ed0ceb09e7beb07d182d897bdf0227149646089cf07da039420a219d48e60e5c
+digest: 94b98e3fb2f4f13f0f3304c0609964beb62800a95615daae72bb62413f79033c
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_script.py:283: in test_the_create_is_one_token_bound_transaction_of_new_keys_the_guard_first
-E   AssertionError: assert 'ws_01M98601S...YJ9JKXK8KYY1Z' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
+voc-datalake/lambda/shared/test/test_migrate_copy_script.py:287: in test_the_create_is_one_token_bound_transaction_of_new_keys_the_guard_first
+E   AssertionError: assert 'ws_01M9ARCSA...QSYDK6S8R5VG3' == 'ws_01JC3Q8ZK...9X2Y4A5B6C7D8'
 E     
 E     - ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8
-E     + ws_01M98601SFR6PYJ9JKXK8KYY1Z
+E     + ws_01M9ARCSABKT6QSYDK6S8R5VG3
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_create_is_one_token_bound_transaction_of_new_keys_the_guard_first
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 1.26s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 1.91s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_script.py .            [100%]
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.333.00, for its own evaluator (voc-eval3), which kept only the wave: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.333.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

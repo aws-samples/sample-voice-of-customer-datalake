@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_copied_items_own_objects_go_with_it
-digest: 44a5bc0aa29b01241a0083fed61c5caf06d8e8de7f784cea1f92863d6d7f1f87
+digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The walk never hands the migrating default to the filter.
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -621,7 +621,7 @@
+@@ -626,7 +626,7 @@
          raise RuntimeError(f'a run that replays owed lineage only scanned {store}')
      copy = _migration_copy(walk)
      # The copy only when one migrates: a filter built for one store alone (no copy to reach) is called as it was.
@@ -53,14 +53,14 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py F  [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:141: in test_a_copied_items_own_objects_go_with_it
-E   AssertionError: assert {'ws/ws_01M95...a0b0c0d.json'} == set()
+E   AssertionError: assert {'ws/ws_01M9A...a0b0c0d.json'} == set()
 E     
 E     Extra items in the left set:
-E     'ws/ws_01M95KKATE9DN3TX0K7GXBNPF6/raw/web/2026/01/01/f1/0123456789abcdef.json'
-E     'ws/ws_01M95KKATE9DN3TX0K7GXBNPF6/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'
+E     'ws/ws_01M9ARCRXNB3X5QB86PVZT5FB5/raw/web/2026/01/01/f1/0123456789abcdef.json'
+E     'ws/ws_01M9ARCRXNB3X5QB86PVZT5FB5/silver/web/f1/20260101T000000000000Z-0a0b0c0d.json'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_copied_items_own_objects_go_with_it
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.61s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

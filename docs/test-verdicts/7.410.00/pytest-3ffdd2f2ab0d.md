@@ -1,12 +1,12 @@
 ---
 item: 7.410.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_dry_run_counts_the_links_and_writes_nothing
-digest: c743480ffa1ad77dcd498ba0f43c5824d8fa84ef176a055a9ae5db65d73f92fd
+digest: ff03ea9a47253f15806e3ec8052d0b3bc6de28c8e0736c29e858ee72a119324a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: f260f3b6c263efdb50dd476d1c767639204ccf8d
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -90,12 +90,12 @@ E
 E     At index 2 diff: {'docshares': 3} != {'docshares': 2}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-07 12:00:00,549+0000","service":"test-shared","workspace_id":"ws_01M9860211YQ1J18QKGQ83HMAC"}
+{"level":"INFO","location":"create_default:191","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,555+0000","service":"test-shared","workspace_id":"ws_01M9ARCS17EK7178K5DYCQYG99"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:191 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py::test_a_dry_run_counts_the_links_and_writes_nothing
-============================== 1 failed in 0.77s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -112,7 +112,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -125,7 +125,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -138,7 +138,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
@@ -146,3 +146,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_review_links.py .      [100%]
 `test_a_dry_run_counts_the_links_and_writes_nothing`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (7 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on voc-mp-c's rebuilt commit and its carries (voc-eval3's lines in voc-lead.md, 12-06 14:35 to 12-07 06:59) and run again here.
 - **Re-recorded** by voc-eval3/1: train 20's frozen sha (23b785e67) with its two staged landing fixes (tree a3dcd59f): the entry moved with 7.421.00's and the fixes' edits; the verdict's own multi-hunk break applied again by its hunks' exact context (their line numbers moved) The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 25's frozen sha (f260f3b6c): the entry moved with the M2 steps' edits to the copy engine and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 26's frozen sha (296ec03c9): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

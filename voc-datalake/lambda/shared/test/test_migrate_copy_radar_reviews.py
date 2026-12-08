@@ -246,11 +246,11 @@ def test_a_brand_key_cut_at_the_cap_moves_with_its_reviews(script):
             'sentiment_label': 'negative', 'category': 'delivery'}
     for dep in _world(script, []):
         stored = radar_store.radar_item(item, brand, label, workspace=None)
-        assert radar_store.store_item(dep.radar, brand, stored, workspace=None)
-        written = rows_by_key(dep.radar)
+        written = radar_store.store_item(dep.radar, brand, stored, workspace=None) and rows_by_key(dep.radar)
+        assert written, 'the writer stored the review, its marker and counters'
         report = _run(script, dep.store)
-        assert (report['status'], report.get('outcome')) == ('ready', 'copied'), report
-        assert report['families'][FAMILY]['copied'] == len(written)
+        shown = (report['status'], report.get('outcome'), report.get('families', {}).get(FAMILY, {}).get('copied'))
+        assert shown == ('ready', 'copied', len(written)), report
         assert (f'WS#{dep.ws}#{stored["pk"]}', stored['sk']) in _copies(dep)
 
 

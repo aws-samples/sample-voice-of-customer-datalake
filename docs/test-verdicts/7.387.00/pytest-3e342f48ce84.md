@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_key_outside_the_copied_prefixes_or_with_a_bad_segment_has_no_copy[projects/p1/a.md]
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A key under neither copied prefix is placed below default's.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -128,8 +128,6 @@
+@@ -130,7 +130,7 @@
      """The copy's key in default: ``ws/{d}/`` and the key as it is (shared/retention.py ``migration_copy_key``, the
      key an erasure deletes; a folder marker's trailing ``/`` kept). ValueError for a key under neither prefix, or
      with a ``//``, ``.`` or ``..`` segment."""
--    if not key.startswith(tuple(COPY_PREFIXES.values())):
--        raise ValueError('only raw/ and silver/ objects are copied')
-     if any(part in ('.', '..') for part in key.split('/')) or '//' in key:
-         raise ValueError('an object key with a //, . or .. segment is never copied')
-     return f'ws/{ws}/{key}'
+-    return _under_default(ws, key, tuple(COPY_PREFIXES.values()))
++    return _under_default(ws, key, ('',))
+ 
+ 
+ def _under_default(ws: str, key: str, prefixes: tuple[str, ...]) -> str:
 ```
 
 ## Red
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:667: in test_a_key_outside_the_copied_prefixes_or_with_a_bad_segment_has_no_copy
 E   Failed: DID NOT RAISE ValueError
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_a_key_outside_the_copied_prefixes_or_with_a_bad_segment_has_no_copy[projects/p1/a.md]
-========================= 1 failed, 1 warning in 1.82s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 1.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+========================= 1 passed, 1 warning in 2.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 1.33s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (the prefix check moved into `_under_default`, which the memory-imports and import-processed keys share, so `copy_key` hands it the empty prefix, which every key starts with). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

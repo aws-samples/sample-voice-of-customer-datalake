@@ -1,12 +1,12 @@
 ---
 item: 7.388.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_job_that_names_a_workspace_never_reaches_default
-digest: 44a5bc0aa29b01241a0083fed61c5caf06d8e8de7f784cea1f92863d6d7f1f87
+digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
 verdict: ACCEPT
-evaluator: voc-eval/243
+evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 98abe1c11
-tree: 4e627c849a6d1de034618ed492ec5762aad55473
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Four walls taken down together: a job that names a workspace is given the migrat
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -637,7 +637,7 @@
+@@ -642,7 +642,7 @@
  
      # 7.96.00: a job that names a workspace reads that workspace's index partitions, filtered there, keys only, each
      # hit re-read (item_walk.py); it Scans only when handed over with a Scan cursor or its workspace names no creation time.
@@ -45,7 +45,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
      if indexed is not None:
          def walk_page(at: dict | None) -> dict:
              page = indexed.page(at)
-@@ -658,8 +658,6 @@
+@@ -663,8 +663,6 @@
  
      def scan(at: dict | None) -> dict:
          page = _scan_page(table, condition, at)
@@ -54,7 +54,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
          return _without_unscoped_rows(run, page) if retention_run else page
  
      return _erase_pages(walk, phase, cursor, scan, tombstones, erase)
-@@ -691,7 +689,7 @@
+@@ -696,7 +694,7 @@
      invocation: a deployment run holds the migration lock from its first step to its last, so default cannot be
      created meanwhile."""
      listing = walk.tables.get(members.STORE_MEMBERS)
@@ -83,10 +83,10 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py F  [100%]
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:130: in test_a_job_that_names_a_workspace_never_reaches_default
-E   AssertionError: assert ('WS#ws_01M95KKATF34JSBTVGKTTPGRWP#SOURCE#web', 'FEEDBACK#f1') in set()
+E   AssertionError: assert ('WS#ws_01M9ARCT5XBA4WJTAY3AZNYB63#SOURCE#web', 'FEEDBACK#f1') in set()
 E    +  where set() = _left({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_a_job_that_names_a_workspace_never_reaches_default
-========================= 1 failed, 1 warning in 0.52s =========================
+========================= 1 failed, 1 warning in 2.63s =========================
 ```
 
 ## Green
@@ -96,19 +96,19 @@ After `handler.py` and `retention.py` were copied back and compared byte-identic
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 2.20s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 2.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+========================= 1 passed, 1 warning in 2.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -122,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.388.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.388.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now (the earlier hunks still apply as they were; only their line numbers moved). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

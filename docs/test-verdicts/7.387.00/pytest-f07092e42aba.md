@@ -1,12 +1,12 @@
 ---
 item: 7.387.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_the_copy_keys_are_the_ones_an_erasure_deletes
-digest: 8f9a5ae670b2f865d7295175a44c87e95a1818f07ae655ab1887f7d7a1eadf0a
+digest: b7632774023cd38593d020224e9e96d704a82406663c3c7284b3afc459546be1
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A folder marker's copy loses its trailing slash, a key no erasure deletes.
 diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake/scripts/workspaces/migration_objects.py
 --- a/voc-datalake/scripts/workspaces/migration_objects.py
 +++ b/voc-datalake/scripts/workspaces/migration_objects.py
-@@ -132,7 +132,7 @@
-         raise ValueError('only raw/ and silver/ objects are copied')
+@@ -138,7 +138,7 @@
+         raise ValueError(f'only {", ".join(prefixes)} objects are copied by this step')
      if any(part in ('.', '..') for part in key.split('/')) or '//' in key:
          raise ValueError('an object key with a //, . or .. segment is never copied')
 -    return f'ws/{ws}/{key}'
 +    return f'ws/{ws}/{key}'.rstrip('/')
  
  
- @dataclass(frozen=True)
+ #: 7.436.00, the ``memory-imports`` step: the raw data bucket's import pages (shared/memory_store.py
 ```
 
 ## Red
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_objects.py b/voc-datalake
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py F           [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py:160: in test_the_copy_keys_are_the_ones_an_erasure_deletes
-E   AssertionError: assert 'ws/ws_01M986...G1VF81XRG/raw' == 'ws/ws_01M986...1VF81XRG/raw/'
+E   AssertionError: assert 'ws/ws_01M9AR...KEBMVP67A/raw' == 'ws/ws_01M9AR...EBMVP67A/raw/'
 E     
-E     - ws/ws_01M98602RJDPE6A2AG1VF81XRG/raw/
+E     - ws/ws_01M9ARCS4DE9VG4KDKEBMVP67A/raw/
 E     ?                                     -
-E     + ws/ws_01M98602RJDPE6A2AG1VF81XRG/raw
+E     + ws/ws_01M9ARCS4DE9VG4KDKEBMVP67A/raw
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_objects.py::test_the_copy_keys_are_the_ones_an_erasure_deletes
-========================= 1 failed, 1 warning in 1.56s =========================
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_objects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.46s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.69s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_objects.py .           [100%]
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.387.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.387.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.366.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
-digest: 9a72cb434a6b539fdd10455607524e42114d81381884ef758e4a35a6ee535949
+digest: 0527c2cd65d56b8f9c085aa997e7f521709f5833270d27cc6a3637be1953b53e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-k/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ Each watermark is listed with its plugin and key swapped.
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -419,7 +419,7 @@
+@@ -448,7 +448,7 @@
      parts = watermark_parts(str(item['source']))
      if parts is None:
          return None
@@ -72,11 +72,11 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py:110: in test_eac
 E   AssertionError: assert {('WS#ws_01M9...#webscraper')} == {('WS#ws_01M9...xample-site')}
 E     
 E     Extra items in the left set:
-E     ('WS#ws_01M986039QVJ4M088DG7DEPY48#WATERMARK_KEYS', 'example-site#webscraper')
-E     ('WS#ws_01M986039QVJ4M088DG7DEPY48#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
+E     ('WS#ws_01M9ARCS4Q9H0A957RNPWBA2X3#WATERMARK_KEYS', 'a1#reviews#app_reviews_ios')
+E     ('WS#ws_01M9ARCS4Q9H0A957RNPWBA2X3#WATERMARK_KEYS', 'example-site#webscraper')
 E     Extra items in the right set:
-E     ('WS#ws_01M986039QVJ4M088DG7DEPY48#WATERMARK_KEYS', 'webscraper#example-site')
-E     ('WS#ws_01M986039QVJ4M088DG7DEPY48#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
+E     ('WS#ws_01M9ARCS4Q9H0A957RNPWBA2X3#WATERMARK_KEYS', 'webscraper#example-site')
+E     ('WS#ws_01M9ARCS4Q9H0A957RNPWBA2X3#WATERMARK_KEYS', 'app_reviews_ios#a1#reviews')
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py::test_each_watermark_is_listed_in_defaults_directory
 ```
 
@@ -87,19 +87,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 2.40s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 2.49s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
-========================= 1 passed, 1 warning in 3.40s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -115,3 +115,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_watermarks.py .        [100%]
 - **Re-recorded** by voc-eval/243 on voc-lead's train 14 (at 98abe1c11) as 7.366.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.366.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.418.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_each_avatar_is_copied_into_its_personas_folder_with_its_metadata
-digest: ce9730650fff0fdea0b89ff295144b748cf1a5f87116ce1bd7cd3bddde7fb305
+digest: 9cb7e9f9f5797a515414d23a1f277f2c5768e184b305184d5efc0d366c81f2df
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: f260f3b6c
-tree: cca153431ac931ec58d47cdef2107e3df106acd8
+sha: 296ec03c9
+tree: 61b26226a97ab64bf130423aa71082431de16b50
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The library's guard gathers no avatar: none is copied, counted or looked at.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1323,7 +1323,7 @@
+@@ -1409,7 +1409,7 @@
                  try:
                      project_rules.check_listing_index(row)
                      project_rules.check_objects(row, follows_objects=True)
@@ -53,14 +53,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py F  [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py:141: in test_each_avatar_is_copied_into_its_personas_folder_with_its_metadata
-E   AssertionError: assert set() == {'ws/ws_01M98..._b/per_b.png'}
+E   AssertionError: assert set() == {'ws/ws_01M9A..._b/per_b.png'}
 E     
 E     Extra items in the right set:
-E     'ws/ws_01M9860264GCSYW1ZGRMXCEPXX/avatars/per_a/0123456789abcdef01234567.jpeg'
-E     'ws/ws_01M9860264GCSYW1ZGRMXCEPXX/avatars/per_b/per_b.png'
+E     'ws/ws_01M9ARCS88XCARPFFSEFGAZDCA/avatars/per_b/per_b.png'
+E     'ws/ws_01M9ARCS88XCARPFFSEFGAZDCA/avatars/per_a/0123456789abcdef01234567.jpeg'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py::test_each_avatar_is_copied_into_its_personas_folder_with_its_metadata
-========================= 1 failed, 1 warning in 1.08s =========================
+========================= 1 failed, 1 warning in 1.10s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.72s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_company_personas.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.418.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.418.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
