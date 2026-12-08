@@ -259,6 +259,9 @@ class Counts:
     #: every one put again.
     delta: bool = False
     recopied: int = 0
+    #: In that pass, a row's object whose source changed since its copy, put again over it (migration_objects.py
+    #: ``RECOPIED``); counted, and shown, only for a step whose rows name objects.
+    objects_recopied: int = 0
 
     #: A family whose copies carry a mark the report counts (``COUNTED_MARKS``: the attribute, the count's name): each
     #: item read whose copy holds it true, copied or already there; counted, and shown, only for such a family.
@@ -277,6 +280,8 @@ class Counts:
             row = {**row, 'objects_copied': self.objects_copied, 'objects_already': self.objects_already,
                    'objects_changed': self.objects_changed, 'objects_missing': self.objects_missing,
                    'objects_removed': self.objects_removed}
+            if self.delta:
+                row['objects_recopied'] = self.objects_recopied
         return row
 
 
@@ -651,7 +656,8 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str], *,
                              objects_missing=counted(name, 'objects_missing'),
                              objects_removed=counted(name, 'objects_removed'), mark=COUNTED_MARKS.get(name),
                              marked=counted(name, COUNTED_MARKS[name][1]) if name in COUNTED_MARKS else 0,
-                             delta=delta, recopied=counted(name, 'recopied'))
+                             delta=delta, recopied=counted(name, 'recopied'),
+                             objects_recopied=counted(name, 'objects_recopied'))
                 for name in names}
     cursor = (row or {}).get('cursor')
     return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),

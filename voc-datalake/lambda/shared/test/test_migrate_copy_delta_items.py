@@ -177,8 +177,7 @@ def test_an_item_at_defaults_key_that_is_not_the_migrations_copy_is_never_put_ov
     assert copies_of(deployment)[key]['name'] == 'Written in default'
 
 
-@pytest.mark.parametrize('step', ['plugins', 'design-tools', 'objects', 'engineering-objects', 'memory-imports',
-                                  'import-processed'])
+@pytest.mark.parametrize('step', ['plugins', 'design-tools', 'memory-imports', 'import-processed'])
 def test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_nothing(script, deployment, step):
     """Never a walk reported done that did not walk (M2's done checkpoint taken for the delta's): refused."""
     before = rows_by_key(deployment.workspaces)
@@ -188,16 +187,18 @@ def test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_noth
     assert rows_by_key(deployment.workspaces) == before
 
 
-def test_a_changed_row_object_stops_the_delta_page_before_its_rows(script):
-    """A row put again must never name the old copy of its object: until part 2 puts it again, refused."""
+def test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it(script):
+    """A row put again must never name the old copy of its object: the delta's row objects go through the copy that
+    puts a changed one again (M3-3b part 2); M2's leave it ``changed``."""
     move = script.row_objects.Move('avatars/per_a/a.png', 'ws/x/avatars/per_a/a.png')
-    store = script.Store(**{**_bare(script), 'copy_row_object': lambda *_args: ('changed', 'digest')})
+    store = script.Store(**{**_bare(script), 'copy_row_object': lambda *_args: ('changed', 'digest'),
+                            'recopy_row_object': lambda *_args: ('recopied', 'digest')})
     counts = script.copier.Counts(objects=True)
     script._move_objects(store, 'x', [move], b'', counts, lambda: None)
-    assert counts.objects_changed == 1  # M2: counted, left for the delta
-    with pytest.raises(script.copier.ItemRefused) as refused:
-        script._move_objects(dataclasses.replace(store, delta=FREEZE), 'x', [move], b'', counts, lambda: None)
-    assert (refused.value.family, refused.value.reason) == ('projects', 'delta_not_built')
+    assert (counts.objects_changed, counts.objects_recopied) == (1, 0)  # M2: counted, left for the delta
+    script._move_objects(dataclasses.replace(store, delta=FREEZE), 'x', [move], b'', counts, lambda: None)
+    assert (counts.objects_changed, counts.objects_recopied) == (1, 1)
+    assert counts.object_digests == ['digest', 'digest']
 
 
 def _bare(script) -> dict[str, Any]:

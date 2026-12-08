@@ -87,6 +87,8 @@ COPIED: Final = engine.COPIED
 ALREADY: Final = engine.ALREADY
 #: The migration's own earlier copy of a source changed since (a page redone after a stop): left for M3's delta.
 CHANGED: Final = engine.CHANGED
+#: M3's delta pass: that copy put again over itself (``copy_row_object``'s ``recopy``).
+RECOPIED: Final = engine.RECOPIED
 MISSING: Final = 'missing'
 #: A source gone from the deployment whose earlier copy the migration made is still at its key: left for M3's delta.
 REMOVED: Final = 'removed'
@@ -280,16 +282,19 @@ def missing_digest(data_key: bytes, move: Move, kind: str = MISSING) -> str:
 
 
 def copy_row_object(s3: Any, bucket: str, ws: str, move: Move, data_key: bytes,
-                    renew: Callable[[], None]) -> tuple[str, str]:
+                    renew: Callable[[], None], *, recopy: bool = False) -> tuple[str, str]:
     """Copy one row's object (the module docstring): ``copied``, ``already``, ``changed`` (the migration's own earlier
     copy of a source changed since, left for M3's delta), or the source gone (``missing``; ``removed`` when an earlier
     copy is at its key), with its keyed digest (a missing one's: ``missing_digest``). The engine's own stops pass
     through: ObjectChanged (the source replaced between its HEAD and its GET: rerun), ObjectRefused (a target outside
-    default's prefix), ObjectDiffers (a new copy read back unlike its source)."""
+    default's prefix), ObjectDiffers (a new copy read back unlike its source, or with ``recopy`` a copy changed since
+    it was compared). ``recopy``, M3's delta pass: a changed copy is put again over itself (``recopied``, the engine's
+    ``If-Match`` on the copy compared) instead of left ``changed``; a row object is never under ``raw/``."""
     listed = engine.listed_object(s3, bucket, move.source)
     if listed is None:
         there = engine.object_exists(s3, bucket, move.target)
         outcome = REMOVED if there else MISSING
         return outcome, missing_digest(data_key, move, outcome)
-    copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True)
+    copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True,
+                                recopy=recopy)
     return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.target, copied))

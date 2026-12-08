@@ -305,6 +305,8 @@ ALREADY: Final = 'already'
 #: caller that asks (``changed_ok``: a project's row objects, P2, whose prototype pages are republished at their keys),
 #: left as it is for M3's delta, never overwritten.
 CHANGED: Final = 'changed'
+#: M3's delta pass: the migration's own differing copy put again over itself (``copy_object``'s ``recopy``).
+RECOPIED: Final = 'recopied'
 
 
 def _error_code(error: Exception) -> str | None:
@@ -346,7 +348,7 @@ def read_listed(s3: Any, bucket: str, family: str, listed: Listed) -> bytes:
 def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
                 renew: Callable[[], None] = _no_renewal, *, target: str | None = None,
                 placed: Callable[[str, str], str] | None = None, changed_ok: bool = False,
-                rewrite: Callable[[bytes], bytes] | None = None) -> Copied:
+                rewrite: Callable[[bytes], bytes] | None = None, recopy: bool = False) -> Copied:
     """Copy one listed object into default (the module docstring): the GET of the version listed; a HEAD of its key
     in default, where a copy already there is compared (never uploaded again); else a conditional PUT carrying the
     bytes' SHA-256 (S3 refuses bytes that do not match it), or past ``SINGLE_PUT_MAX`` a conditional multipart upload,
@@ -361,7 +363,15 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
     never ObjectDiffers. ``rewrite``: the bytes the copy holds instead of the source's (the engineering objects'
     re-keyed JSON): the object is read whole (past ``SINGLE_PUT_MAX`` it is refused, ``TOO_LARGE_TO_REWRITE``),
     rewritten, and the rewritten bytes are what is hashed, put, compared with a copy already there and read back
-    (their size)."""
+    (their size).
+
+    ``recopy``, M3's delta pass only (docs/multi-workspace.md, the cut-over's step 2): a copy there that differs (the
+    migration's own copy of a source changed since: nothing else writes a ``migrating`` default) is put again over
+    itself with ``If-Match`` on the ETag of the copy compared, the source read again at the version listed, and read
+    back (``RECOPIED``); a copy changed between the compare and the put fails the condition and stops
+    (ObjectDiffers), never overwritten blind, as does one put there between the HEAD and a new copy's put. Asked
+    only for a row's object (migration_row_objects.py): ``raw/``, ``silver/`` and the engineering objects never change
+    in place."""
     try:
         target = copy_key(ws, listed.key) if target is None else (placed or row_target)(ws, target)
     except ValueError as error:
@@ -372,6 +382,8 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
     headers, tags = _headers(source), _tags(s3, bucket, listed.key)
     header_sha = headers_digest(headers, tags)
     body, size = source['Body'], int(source.get('ContentLength', listed.size))
+    etag: str | None = None  # the differing copy's, when it is put again (``recopy``)
+    digest = _Hashed()
     try:
         data: bytes | None = None
         if rewrite is not None:  # its size checked against the listing's above; IfMatch reads that same version
@@ -379,29 +391,71 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
             size = len(data)
         if object_exists(s3, bucket, target):
             source_sha = hashlib.sha256(data).hexdigest() if data is not None else _read_digest(body).hexdigest()
-            return _compared(s3, bucket, target, family, source_sha, header_sha, changed_ok=changed_ok)
-        digest = _Hashed()
-        try:
-            if data is not None or size <= SINGLE_PUT_MAX:  # a rewritten body is put once, whatever it grew to
-                if data is None:
-                    data = _whole(body.read(), size, family)
-                digest.update(data)
-                renew()  # the hold still the caller's, right before the write
-                s3.put_object(Bucket=bucket, Key=target, Body=data, IfNoneMatch='*', ChecksumAlgorithm='SHA256',
-                              ChecksumSHA256=_b64_sha256(data), **_put_arguments(headers, tags))
-            else:
-                _multipart(s3, bucket, target, _chunks(body, part_size(size)), digest, _put_arguments(headers, tags),
-                           renew)
-        except Exception as error:
-            # A 412 answers the single put or the completion, each after the whole body was read and hashed: only
-            # then is the copy there compared (any other 412, or one before the whole body, is raised as it is).
-            if not _is_precondition_failed(error) or digest.length != size:
-                raise
-            return _compared(s3, bucket, target, family, digest.hexdigest(), header_sha, changed_ok=changed_ok)
+            found, etag = _compare_there(s3, bucket, target, family, source_sha, header_sha,
+                                         changed_ok=changed_ok or recopy)
+            if not (recopy and found.outcome == CHANGED):
+                return found
+        else:
+            try:
+                _write(s3, (bucket, target, family), body, size, data, (headers, tags), renew, digest,
+                       {'IfNoneMatch': '*'})
+            except Exception as error:
+                # A 412 answers the single put or the completion, each after the whole body was read and hashed: only
+                # then is the copy there compared (any other 412, or one before the whole body, is raised as it is).
+                if not _is_precondition_failed(error) or digest.length != size:
+                    raise
+                # A copy put between the HEAD and this put: in M3's delta never taken for the source (``recopy``).
+                return _compared(s3, bucket, target, family, digest.hexdigest(), header_sha,
+                                 changed_ok=changed_ok and not recopy)
     finally:
         body.close()
+    if etag is not None:
+        return _recopied(s3, (bucket, target, family), listed, data, size, (headers, tags, header_sha), renew, etag)
     _read_back(s3, bucket, target, family, header_sha, size)
     return Copied(COPIED, digest.hexdigest(), header_sha)
+
+
+def _write(s3: Any, where: tuple[str, str, str], body: Any, size: int, data: bytes | None,
+           kept: tuple[Mapping[str, Any], Mapping[str, str]], renew: Callable[[], None], digest: Any,
+           condition: Mapping[str, str]) -> None:
+    """The copy's bytes written at ``where`` (bucket, key, family) under ``condition`` (``If-None-Match: *`` for a new
+    copy, ``If-Match`` on the copy's ETag for one put again), with the source's ``kept`` headers and tags: one PUT
+    carrying the bytes' SHA-256 (a rewritten body whatever it grew to, else up to ``SINGLE_PUT_MAX``), or a multipart
+    upload; ``renew`` called before each write and ``digest`` fed as they go."""
+    bucket, target, family = where
+    arguments = _put_arguments(*kept)
+    if data is not None or size <= SINGLE_PUT_MAX:
+        if data is None:
+            data = _whole(body.read(), size, family)
+        digest.update(data)
+        renew()  # the hold still the caller's, right before the write
+        s3.put_object(Bucket=bucket, Key=target, Body=data, ChecksumAlgorithm='SHA256',
+                      ChecksumSHA256=_b64_sha256(data), **condition, **arguments)
+    else:
+        _multipart(s3, bucket, target, _chunks(body, part_size(size)), digest, arguments, renew, condition)
+
+
+def _recopied(s3: Any, where: tuple[str, str, str], listed: Listed, data: bytes | None, size: int,
+              source: tuple[Mapping[str, Any], Mapping[str, str], str], renew: Callable[[], None],
+              etag: str) -> Copied:
+    """The source put again over the migration's own differing copy (``copy_object``'s ``recopy``): its bytes
+    (``data``, a rewritten body, or read again at the version listed), only if the copy is still the one compared
+    (``If-Match: etag``; a 412 is ObjectDiffers), then read back."""
+    bucket, target, family = where
+    headers, tags, header_sha = source
+    again = None if data is not None else _listed_version(s3, bucket, family, listed)['Body']
+    digest = _Hashed()
+    try:
+        _write(s3, where, again, size, data, (headers, tags), renew, digest, {'IfMatch': etag})
+    except Exception as error:
+        if _is_precondition_failed(error):
+            raise ObjectDiffers(family) from error
+        raise
+    finally:
+        if again is not None:
+            again.close()
+    _read_back(s3, bucket, target, family, header_sha, size)
+    return Copied(RECOPIED, digest.hexdigest(), header_sha)
 
 
 class _Hashed:
@@ -497,9 +551,10 @@ def _read_digest(body: Any) -> Any:
 
 
 def _multipart(s3: Any, bucket: str, key: str, chunks: Iterator[bytes], digest: Any, arguments: Mapping[str, Any],
-               renew: Callable[[], None]) -> None:
+               renew: Callable[[], None], condition: Mapping[str, str] | None = None) -> None:
     """A multipart upload of ``chunks`` (each hashed into ``digest`` as it goes, each part sent with its own SHA-256,
-    ``renew`` called before each part and before the completion), completed with ``If-None-Match: *``; aborted when
+    ``renew`` called before each part and before the completion), completed under ``condition`` (``If-None-Match: *``
+    by default; ``If-Match`` on the copy for one put again); aborted when
     anything fails, the
     completion's 412 and a lost hold included, and the first error raised (an abort that fails too is left to the
     bucket's rule that aborts incomplete uploads)."""
@@ -514,8 +569,8 @@ def _multipart(s3: Any, bucket: str, key: str, chunks: Iterator[bytes], digest: 
                                     ChecksumAlgorithm='SHA256', ChecksumSHA256=checksum)
             parts.append({'ETag': answer['ETag'], 'PartNumber': number, 'ChecksumSHA256': checksum})
         renew()  # right before the completion, the write that makes the copy
-        s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=upload, IfNoneMatch='*',
-                                     MultipartUpload={'Parts': parts})
+        s3.complete_multipart_upload(Bucket=bucket, Key=key, UploadId=upload, MultipartUpload={'Parts': parts},
+                                     **(condition or {'IfNoneMatch': '*'}))
     except BaseException:
         with contextlib.suppress(Exception):
             s3.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload)
@@ -527,17 +582,24 @@ def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, h
     """The copy already at ``target`` read whole and compared with the source (its bytes' and headers' digests):
     ``already`` when equal, else ObjectDiffers; or, with ``changed_ok``, ``changed`` with the digests of the copy
     default holds (as a row's ``changed`` is digested: M3's verify reads default back, its delta the source)."""
+    return _compare_there(s3, bucket, target, family, source_sha, header_sha, changed_ok=changed_ok)[0]
+
+
+def _compare_there(s3: Any, bucket: str, target: str, family: str, source_sha: str, header_sha: str, *,
+                   changed_ok: bool = False) -> tuple[Copied, str]:
+    """``_compared``, and the ETag of the copy it read (what a put again over it names in ``If-Match``)."""
     there = s3.get_object(Bucket=bucket, Key=target)
     try:
         there_sha = _read_digest(there['Body']).hexdigest()
     finally:
         there['Body'].close()
+    etag = str(there.get('ETag', ''))
     there_headers = headers_digest(_headers(there), _tags(s3, bucket, target))
     if there_sha != source_sha or there_headers != header_sha:
         if not changed_ok:
             raise ObjectDiffers(family)
-        return Copied(CHANGED, there_sha, there_headers)
-    return Copied(ALREADY, there_sha, header_sha)
+        return Copied(CHANGED, there_sha, there_headers), etag
+    return Copied(ALREADY, there_sha, header_sha), etag
 
 
 #: The prefixes a row object's copy may sit under, below default's own (P2's avatars, product documents and

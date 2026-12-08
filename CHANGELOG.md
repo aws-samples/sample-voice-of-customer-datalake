@@ -18,6 +18,123 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.438.00] - 2026-12-08
+
+3h-M3, slice M3-3b, part 2: M3's delta for objects. The object walks run again in each freeze's delta and copy what
+was written since. A row's object whose source changed since its copy is put again over the migration's own copy,
+with `If-Match` on the ETag of the copy compared.
+
+### Added
+
+- **The object walks in the delta pass** (`scripts/workspaces/migrate_copy.py` `_copy_objects`,
+  `_copy_objects_page`; `objects`, `engineering-objects`).
+  - They are keyed on the pass's own checkpoint and digest records (`MIGRATION#{store}#{step}#delta#{pass}`,
+    `walk_step`), as the row walks are since 7.437.00. Each freeze's delta lists every prefix again and copies what
+    was written since. Before, they refused `delta_not_built`.
+  - Every prefix they walk is append-only: `raw/` and `silver/` (lib/stacks/core-buckets.ts `APPEND_ONLY_PREFIXES`,
+    at the root and in every workspace) and the engineering objects (`DenyWorkspaceWritesWithoutIfNoneMatch`). So a
+    copy unlike its source still stops the walk (`object_differs`), as in M2, and is never put again. Such a copy
+    means something else wrote default.
+- **A row's object put again** (P2, P4: an avatar, a project's file, a library item's file;
+  `scripts/workspaces/migration_row_objects.py` `copy_row_object`'s `recopy`, `migration_objects.py` `copy_object`'s
+  `recopy`, `RECOPIED`). These are the only objects that change in place: a persona's avatar regenerated, a
+  prototype page republished.
+  - In the delta, a copy that differs from its source (the migration's own copy of a source changed since: nothing
+    else writes a `migrating` default) is put again over itself before the page's rows (`objects_recopied`). So a
+    row put again never names the old copy. Before, the page refused `delta_not_built`. M2 still counts it
+    `changed` and keeps its copy.
+  - The put names the ETag of the copy it compared (`If-Match`, on the single PUT or on the multipart completion).
+    The source is read again at the version listed (or a caller's rewrite of it is put), and the new copy is read
+    back as a new one is.
+  - A copy changed between the compare and the put fails the condition and stops the page (`object_differs`),
+    never overwritten blind. So does a copy that lands at its key between the HEAD and a new copy's put: in M2
+    that is `changed`, in the delta a row is never put naming it.
+  - The store's `recopy_row_object` is that copy, wired with `recopy`, asked only in a delta pass.
+
+### Changed
+
+- `delta_not_built` now refuses only the plugins' and the design tools' settings (`_ready_outside_delta`) and,
+  at the carry, 7.436.00's `memory-imports` and `import-processed` (below).
+- The object copy's write is one function for a new copy and one put again (`_write`, by its condition), and
+  `_compared` reads the copy's ETag beside its digests (`_compare_there`). M2's copies are unchanged: their 174 tests
+  pass as they were.
+
+### Tests
+
+- New `lambda/shared/test/test_migrate_copy_delta_objects.py`, against moto through the store's real wiring:
+  - the delta walk copies an object written since M2 under its own checkpoint, M2's as it was;
+  - a later freeze's delta walks the objects again;
+  - an append-only copy (`raw/`, `silver/`) unlike its source stops the delta and is kept;
+  - a delta pass keeps the row objects put again across a resume (`objects_recopied` in its checkpoint), M2 never
+    showing it;
+  - a changed row object is put again in the delta, the one put naming the copy's ETag, and left in M2;
+  - an unchanged row object is left as it is in the delta, nothing put;
+  - the store's row copy for the delta puts a changed copy again;
+  - a copy changed between the compare and the put stops and stays;
+  - a copy that appears before a new copy's put stops in the delta and is `changed` in M2;
+  - a large changed row object goes again as a multipart upload completed with `If-Match` on the copy;
+  - a rewritten object is put again as its rewrite;
+  - a copy put again is read back, and one unlike its source stops.
+- `test_migrate_copy_delta_items.py`: the object walks leave the `delta_not_built` list, and a changed row object in
+  the delta goes through the copy that puts it again (`objects_recopied`), M2's counting it `changed`.
+
+  Each rule broken in a scratch copy turned a test red (14 breaks): the put again skipped, its `If-Match` dropped, a
+  failed condition taken for a copy, the multipart completion's condition fixed to `If-None-Match`, a rewrite
+  dropped for the source read again, a differing copy refused before the delta's put, a copy landing before the new put taken
+  for `changed` in the delta, the walk or its checkpoint row keyed on M2's step, the row objects' delta copy or its
+  count or its flag or the store's `recopy` dropped, and the read-back after the put again removed.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **The ETag `If-Match` names** is the one read with the copy compared, not one the migration recorded (the design's
+  step 2 says "the ETag the migration recorded for its copy"). M2 records the copy's keyed digest, not its ETag. Both
+  are the migration's own copy's while nothing else writes a `migrating` default, the same hold 7.437.00's rows rest
+  on. To decide with the lead: record the copy's ETag in M2, or amend the design's wording.
+- **No test ties the row prefixes to the bucket policy:** moto applies none, so a new row prefix under an append-only
+  one, or a wider workspace id pattern, would show first as a 403 under the freeze. A CDK test should match `ws/{d}/`
+  and each of `ROW_PREFIXES` against every Deny on the raw bucket.
+- **The design's step 2** (docs/multi-workspace.md, the cut-over mark) now says which objects are put again (a row's)
+  and which never are (`raw/`, `silver/`, the engineering objects), and with which ETag.
+- **The cost under the freeze:** the delta reads every object already copied whole twice, the source and the copy,
+  to compare them (as an M2 rerun does). Skipping on the listed ETag and size first would read only the candidates;
+  to measure in the staged rehearsal.
+- **A feedback item's own objects** copied inline by the feedback step (`_object_ready`) are compared by size,
+  headers and tags only, as in M2; their bytes are the object walk's to compare.
+- **The S3 prefixes of 7.436.00** (`memory-imports/`, the import bucket's `processed/`; not on this branch yet) walk
+  in the delta as the other prefixes do: a changed copy there stops it until their plans say whether they change in
+  place, each checked against its bucket's policy.
+- **A source deleted since its copy** keeps it until part 3 (the tombstones), as for the rows.
+
+### Tenet check
+
+- **Data first (tenet 1):** a row's object is put again only over the copy it compared (`If-Match`), so nothing
+  written at that key since is overwritten.
+- **D1:** `raw/`, `silver/` and the engineering objects stay append-only in default as in the deployment: a
+  difference there stops the cut-over, and nothing is put over them. The buckets' policies refuse such a put anyway.
+- **D4:** a row's object put again keeps its earlier copy as a noncurrent version (the raw bucket is versioned).
+- **D5:** no new copy of personal data: the object put again replaces a copy default's hard delete already reaches,
+  every version of it (`WorkspaceObjectVersions`).
+- **Build it as if it is already a service (tenet 6):** the same paged, checkpointed, digested walk as M2, its write
+  conditional both ways, its read-back the same.
+- **Scale:** the delta lists every object prefix again under the freeze and reads each copy already there whole to
+  compare it, so an unchanged object costs a GET of the source and of the copy, and a changed row object one PUT
+  more. The staged rehearsal measures the freeze before a ceiling is written.
+- **What it is not:** the tombstones for sources deleted since (part 3); the plugins' and design tools' delta; M3-3's
+  run, the mark, the routes.
+
+### At the carry (voc-lead)
+
+- **7.436.00's prefix steps keep refusing in a delta pass** (`migrate_copy.py` `NO_DELTA_PREFIX_STEPS`): this
+  part lets the object walks run in M3's delta through `_object_step`, which `memory-imports` and
+  `import-processed` share, but their delta (a staged upload put again, a `processed/` copy firing the import
+  trigger) is neither built nor tested, so they refuse `delta_not_built` before any read, as the plugins' and
+  design tools' steps do; `test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_nothing`
+  keeps their two cases. Their delta is voc-mp-h's to build.
+
 ## [7.437.00] - 2026-12-08
 
 3h-M3, slice M3-3b, part 1: M3's delta pass for a copy step's rows. In the cut-over's one process a copy step walks

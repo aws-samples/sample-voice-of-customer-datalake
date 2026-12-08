@@ -58458,6 +58458,18 @@
           "digest": "326c7f923bef882dfaf17f3c15bb1530d5c841c8bca6a66eff981fd3f297c735",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cb56bd2bef4ef5ea50a4b04f1a7afadf7543c528b6bf5ccbcad521de12ab0d10",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_a_changed_row_object_stops_the_delta_page_before_its_rows"
         }
       ],
       "e2e": [],
@@ -58465,6 +58477,120 @@
         "layer": "e2e",
         "kind": "no-user-flow",
         "reason": "An operator's script run by hand from a checkout (migrate_cutover.py's run, through migrate_copy.py's steps): no page, route or user flow changes, and nothing is deployed; its behaviour is pinned against moto in test_migrate_copy_delta_items.py.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.438.00",
+      "aliases": [
+        "7.438.0"
+      ],
+      "title": "3h-M3, slice M3-3b, part 2: in M3's delta an object whose source changed since its copy is put again over the migration's own copy, with If-Match on the ETag of the copy compared, where an object may…",
+      "source": {
+        "changelog": "7.438.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_the_delta_walk_copies_an_object_written_since_m2_under_its_own_checkpoint",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2c62f11363be962957f254e6ea29a73d250ee8b65d64b553e9227bbd4370bbab",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_the_delta_puts_a_changed_silver_object_again_over_the_migrations_copy"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_changed_between_the_compare_and_the_put_stops_and_stays",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2c62f11363be962957f254e6ea29a73d250ee8b65d64b553e9227bbd4370bbab",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_changed_between_the_compare_and_the_put_stops_the_walk_and_stays"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_that_appears_before_the_new_puts_is_a_stop_in_the_delta",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2c62f11363be962957f254e6ea29a73d250ee8b65d64b553e9227bbd4370bbab",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_differing_raw_copy_stops_the_delta_and_is_kept"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_later_freezes_delta_walks_the_objects_again",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2c62f11363be962957f254e6ea29a73d250ee8b65d64b553e9227bbd4370bbab",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_the_delta_walk_keeps_its_own_checkpoint_and_a_later_freeze_walks_again"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_large_changed_row_object_goes_again_as_a_multipart_upload_on_the_copy",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2c62f11363be962957f254e6ea29a73d250ee8b65d64b553e9227bbd4370bbab",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_large_changed_object_goes_again_as_a_multipart_upload_conditional_on_the_copy"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_changed_row_object_is_put_again_in_the_delta_and_left_in_m2",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "754761fd8c3eaf542ec01a4d35e0637109d31a92124e07e3876eda2c04c6ef2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_copy_put_again_is_read_back_and_one_unlike_its_source_stops",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "754761fd8c3eaf542ec01a4d35e0637109d31a92124e07e3876eda2c04c6ef2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_objects.py::test_a_delta_pass_keeps_the_row_objects_put_again_across_a_resume",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bf9e393124b6b57ffb03950e140dbbc636e46138d4ad060ae1ab9e723ad2631d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's script run by hand from a checkout (migrate_cutover.py's run, through migrate_copy.py's object walks): no page, route or user flow changes, and nothing is deployed; its behaviour is pinned against moto in test_migrate_copy_delta_objects.py.",
         "proposed_by": "voc-mp-h",
         "reviewed_by": null,
         "reviewed_at": null

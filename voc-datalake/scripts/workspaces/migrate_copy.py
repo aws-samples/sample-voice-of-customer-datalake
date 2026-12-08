@@ -331,6 +331,12 @@ class Store:
     bucket_copy: Callable[[str, str, str, objects.Listed, Callable[[], None], str,
                            Callable[[bytes], bytes] | None], objects.Copied] = (
         lambda _bucket, _ws, _family, _listed, _renew, _target, _rewrite: objects.Copied(objects.COPIED, '', ''))
+    #: M3's delta pass (M3-3b part 2): ``copy_row_object``, putting the migration's own differing copy of a row's
+    #: object changed since again over itself (migration_objects.py ``copy_object``'s ``recopy``, ``If-Match`` on the
+    #: copy compared). The only objects that change in place: ``raw/``, ``silver/`` and the engineering objects are
+    #: append-only (lib/stacks/core-buckets.ts ``APPEND_ONLY_PREFIXES``, ``DenyWorkspaceWritesWithoutIfNoneMatch``).
+    recopy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
+        lambda _ws, _move, _key, _renew: (row_objects.RECOPIED, ''))
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -701,9 +707,9 @@ def _refused_settings(plugin: str, values: Mapping[str, Any]) -> bool:
 
 def _ready_outside_delta(store: Store, report: Reporter,
                          dry_run: Callable[[], Mapping[str, Any]]) -> str | dict[str, Any]:
-    """``_own_default_ready`` for a step M3's delta pass does not put again yet (the object walks, the plugins' and
-    design tools' settings): in a delta pass refused ``delta_not_built`` before any read, never a walk reported done
-    that did not walk."""
+    """``_own_default_ready`` for a step M3's delta pass does not put again yet (the plugins' and design tools'
+    settings, each one record): in a delta pass refused ``delta_not_built`` before any read, never a walk reported
+    done that did not walk."""
     if store.delta:
         return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
     return _own_default_ready(store, report, dry_run)
@@ -1842,8 +1848,8 @@ WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
 FAMILY_DIFFERS: Final = 'family_differs'
-#: M3's delta pass reached what M3-3b does not put again yet (the object walks, a changed row object, the plugins'
-#: and design tools' settings): refused by name, never a walk reported done that did not walk.
+#: M3's delta pass reached what M3-3b does not put again yet (the plugins' and design tools' settings): refused by
+#: name, never a walk reported done that did not walk.
 DELTA_NOT_BUILT: Final = 'delta_not_built'
 #: An item of the step's families whose partition attribute already names a workspace (never copied).
 ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
@@ -2132,14 +2138,12 @@ def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key:
     reads the source and the copy whole), so the last renewal comes before the rows: a hold lost stops the page there
     (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep.
 
-    In M3's delta pass a row object whose source changed since its copy stops the page before its rows
-    (``delta_not_built``, until M3-3b part 2 puts it again with ``If-Match``): a row put again must never name the
-    old copy."""
+    In M3's delta pass a row object whose source changed since its copy is put again over it (``recopy_row_object``,
+    ``If-Match`` on the copy compared; ``objects_recopied``) before its rows, so a row put again never names the old
+    copy; a copy changed since it was compared stops the page (``object_differs``)."""
+    copy = store.recopy_row_object if store.delta else store.copy_row_object
     for move in dict.fromkeys(moves):
-        outcome, digest = store.copy_row_object(ws, move, key, renew)
-        if store.delta and outcome == row_objects.CHANGED:
-            raise copier.ItemRefused(move.family, DELTA_NOT_BUILT)
-        _count_object(counts, outcome, digest)
+        _count_object(counts, *copy(ws, move, key, renew))
         renew()
 
 
@@ -2159,6 +2163,8 @@ def _count_object(counts: copier.Counts, outcome: str, digest: str) -> None:
         counts.objects_already += 1
     elif outcome == row_objects.CHANGED:
         counts.objects_changed += 1  # the migration's own earlier copy, left for M3's delta
+    elif outcome == row_objects.RECOPIED:
+        counts.objects_recopied += 1  # M3's delta put it again over that copy
     else:
         counts.objects_copied += 1
     counts.object_digests.append(digest)
@@ -2281,6 +2287,8 @@ PROCESSED_PLAN: Final = ObjectPlan(
     step=IMPORT_PROCESSED, store_name=IMPORT_STORE, prefixes=objects.PROCESSED_PREFIXES,
     bucket=lambda store: store.import_bucket_name(), target=objects.processed_key, page=_bucket_page,
     copy=_bucket_copy, archived=objects.archived)
+#: The object steps M3's delta does not walk yet (``_object_step``): 7.436.00's, the staged uploads.
+NO_DELTA_PREFIX_STEPS: Final = frozenset({MEMORY_IMPORTS_PLAN.step, PROCESSED_PLAN.step})
 
 
 def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -2326,7 +2334,10 @@ def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]]
 def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
-    found = _ready_outside_delta(store, report, dry_run)  # the object walks: M3-3b part 2
+    # 7.436.00's prefix steps have no delta of their own yet (a ``processed/`` copy fires the import trigger): refused
+    # in a delta pass before any read, as the plugins' and design tools' steps are
+    ready = _ready_outside_delta if plan.step in NO_DELTA_PREFIX_STEPS else _own_default_ready
+    found = ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     bucket = plan.bucket(store)
@@ -2441,11 +2452,15 @@ def _copy_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: 
     """The object walk from its checkpoint, a listing page under each hold of the migration lock, as
     ``_copy_families`` walks a table: done when every prefix ended; a stop reports the last checkpoint's counts and
     keeps it, so a rerun redoes that page whole (each put conditional, each copy there compared). A walk that ended is
-    not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows."""
+    not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows. In M3's
+    delta pass (``Store.delta``) the walk is keyed on its own checkpoint (``walk_step``), so each freeze's delta lists
+    every prefix again and copies what was written since: every prefix it walks is append-only (``raw/``,
+    ``silver/``, the engineering objects), so a copy unlike its source stops it (``object_differs``), never put
+    again."""
     names = tuple(plan.prefixes)
     key = store.migration_key(ws, True)
-    row = store.checkpoint(copier.checkpoint_key(ws, plan.store_name, plan.step))
-    state = copier.resumed(row, names)
+    row = store.checkpoint(copier.checkpoint_key(ws, plan.store_name, copier.walk_step(plan.step, store.delta)))
+    state = copier.resumed(row, names, delta=bool(store.delta))
     families, cursor, pages, left = state.families, state.cursor, state.pages, _left_behind(row, plan)
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
@@ -2493,7 +2508,8 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
     before each write (PageLockHeld when it was lost), then its digest records and the checkpoint written; the next
     cursor (None at the walk's end) and the left-behind counts the checkpoint now holds."""
     names = tuple(plan.prefixes)
-    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, plan.store_name, plan.step)), names)
+    walked = copier.walk_step(plan.step, store.delta)  # M2's step, or M3's delta pass of it
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, plan.store_name, walked)), names)
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
         raise CheckpointMoved
     family, after = objects.cursor_family(cursor, plan.prefixes)
@@ -2532,10 +2548,10 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
             break
     following = objects.next_cursor(family, last, plan.prefixes)
     renew()  # held still, or the page's checkpoint is not written (an empty page's one check)
-    row = copier.checkpoint_row(ws, plan.store_name, plan.step, families, following, pages=page,
+    row = copier.checkpoint_row(ws, plan.store_name, walked, families, following, pages=page,
                                 release=m1.checkout_version(), at=now().isoformat())
     store.put_checkpoint({**row, **_left_fields(plan, kept)},
-                         copier.digest_records(ws, plan.store_name, plan.step, page, families))
+                         copier.digest_records(ws, plan.store_name, walked, page, families))
     for each in families.values():
         each.digests.clear()  # each page's digests are written once, in its own records
     return following, kept
@@ -2749,6 +2765,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         bucket_copy=lambda bucket, ws, family, listed, renew, target, rewrite: objects.copy_object(
             aws.client('s3'), bucket, ws, family, listed, renew, target=target, placed=objects.placed_by_caller,
             rewrite=rewrite),
+        recopy_row_object=lambda ws, move, key, renew: row_objects.copy_row_object(
+            aws.client('s3'), raw_bucket(), ws, move, key, renew, recopy=True),
     )
 
 
