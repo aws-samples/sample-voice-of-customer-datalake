@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.469.00] - 2026-12-08
+
+3h-M3, the cut-over, M3-4's reverse reach (the Mac's 08:51 decision (A), a precondition of the mark): **past the mark,
+an erasure naming the migration's default also reaches the deployment's old keys.** Until M4's cleanup those keys
+hold the originals of default's copies; a job naming default walked default only, and the deployment's own job is
+refused past the move (7.461.00), so nothing reached them. Nothing changes for anyone until a mark exists.
+
+### Changed
+
+- **jobs/retention/handler.py `_as_the_deployment`**: a job naming the workspace M3's mark names, by author,
+  `source_id` or `csv_row_id` (the fields that stay the deployment's: `reaches_workspaces` false, the ones 7.461.00
+  refuses on the deployment's own job past the move), runs as the deployment's scope with default as its copy. It
+  walks, filters and locks as a deployment erasure of those fields does (the migration lock, the deployment's Scans),
+  reaching the deployment's partitions, `raw/` and `silver/` and its form test responses, and default's own items,
+  and nothing of any other workspace (D8). An erasure by email naming default keeps its own walk: run as the deployment
+  it would reach every workspace, and the deployment's own erasure by email already reaches every copy and original.
+  Its job row stays in default's partition (`runs.py` `job_scope` reads the new `job_workspace_id`; a new
+  `walk_scope` decides the walk, the migration lock, the engineering lineage and the data version), and its audit
+  row names it (`job_workspace_id`, `as_deployment_of`, D4). Default's exports are closed at its start, as any job of
+  one workspace's are. It is not refused past the move (`DeploymentMoved`: it names default). Decided at its first
+  invocation (the mark read there) and carried at each hand-over (`as_deployment_of`, trusted only when it names the
+  job's own workspace and the mark still names it); a job begun as default's own walk before the mark and resumed
+  after it fails, named (`DefaultJobBegunBeforeTheMark`: start it again), rather than complete having missed the
+  originals. The form test responses' erasure reaches default's partition for it too; default's data version moves
+  when its items went.
+- `migration_hold.holds` reads the walk's scope, so such a run takes the migration lock as a deployment run does.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_reverse_reach.py` (new, 7), against moto through the handler: past the mark
+  default's job by name reaches the deployment's original and default's copy, no other workspace's, its row
+  completes in default's partition and its audit row names it; it is not refused past the move; handed over, it
+  still reaches every page of the old keys and frees the migration lock; an erasure by email naming default keeps its
+  own walk (another workspace's item stays); before the mark default's job walks default only; another workspace's
+  job walks that workspace only; a job begun before the mark and resumed after fails, named. Red with the flip taken
+  out, the form tests' reach undone, the carried flag not read back, an erasure by email flipped too, a resume begun
+  before the mark let complete, and the refusal not exempting it. The retention suite passes.
+- `lambda/jobs/retention/test/test_reverse_reach_carried.py` (new, 4): a carried `as_deployment_of` selects
+  nothing on its own: on a deployment's job, on an erasure by email, or naming another workspace than the job's,
+  the run fails before it reads or deletes anything (a retention window drops it); red with each guard taken out.
+  A run carried as a default's is the deployment's scope from the start of each invocation (`walk_scope`), so one
+  that fails before its setup still releases the migration lock (the fourth test).
+- `lambda/jobs/retention/test/test_reverse_reach_owed.py` (new, 3; review round 3's commit review): past the mark
+  default's job moves both data versions (the deployment's and default's, no other workspace's); waiting for the
+  migration lock it hands over with its own one-erasure lock renewed; and it owes the engineering lineage as the
+  deployment's run does. Red with default's bump taken out, with the renewal taken out, and with the lineage read
+  by the job's own scope.
+
+### Open
+
+- **voc-mp-k's 7.500.00** (default's own whole-source job, a separate commit): how its job meets this one past the
+  mark, the source lock included (its skip of the source lock for a named job reads `job_scope`, which stays
+  default's here), is that merge's to settle; on this branch a whole-source job naming a workspace still fails,
+  as before 7.500.00.
+- **The deployment-only phases** (the boards, the memberships, the agents' memory, the ballots) stay with the
+  deployment's own erasure by email, which runs past the move and reaches every copy and original; default's
+  job never runs them (the lead agreed, 10:1x: (A) for the fields that stay the deployment's only).
+- Ends at M4's cleanup (M4 changes it, with 7.460.00's reach).
+
+### Upgrade notes
+
+- Deploy as usual: no grant, table or route changes (the worker already holds every deployment read and the mark's).
+
+### Tenet check
+
+Tenets touched: 1 (data first: an erasure reaches every copy and original of the data it names). Data tenets: D5 (an
+erasure naming default past the mark reaches the deployment's originals of default's copies, until the cleanup: the
+route the refusal of 7.461.00 points to); D8 (it reaches the deployment, default's source, and default only; another
+workspace's job is unchanged). D4: its rows are default's, its audit as the deployment's run. Trust (T1-T6): no grant
+changes. Scale (S1-S7): such an erasure costs a deployment-wide run (the Scans of a deployment erasure today) until
+M4's cleanup; no new route, hot key or partition read. One suite (O1-O4): untouched. The bet: not moved. What it is
+not: no mark is written; no change before a mark exists.
+
 ## [7.468.00] - 2026-12-08
 
 The Agents page says when an automation that is on has no owner to run as, and offers Enable, which makes you its

@@ -37,7 +37,7 @@ def test_after_writes_open_an_erasure_by_name_fails_named_deletes_nothing_and_fr
     assert (_left(aws), _left(aws, default), _left(aws, WS)) == before
     job, _audit = erasure_rows(aws, JOB_ID)
     assert 'DeploymentMoved' in job['error']
-    assert 'no complete route past the move yet' in job['error']
+    assert 'naming the default workspace' in job['error']   # the route past the move (7.469.00)
     assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None
 
 

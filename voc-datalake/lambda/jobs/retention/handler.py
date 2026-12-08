@@ -115,7 +115,9 @@ it too late in its invocation hands over holding it (``continued``); a daily win
 invocation completes having run nothing (``skipped: migration_lock`` on its audit row). Since 7.461.00, once it holds
 the lock, an erasure that names no workspace and stays the deployment's (by author, ``source_id``, ``csv_row_id``, a
 whole source) after M3's mark and the opening of writes fails, named (``DeploymentMoved``), at each invocation; an
-erasure by email and the daily window run as before.
+erasure by email and the daily window run as before. Since 7.469.00 a job naming the marked
+default by those fields runs as the deployment's scope with default as its copy
+(``_as_the_deployment``): the route past the move.
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
 ``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
@@ -156,7 +158,9 @@ from jobs.retention import directory as directory_lookup
 from jobs.retention.copies import ItemDeleter, write_tombstones
 from jobs.retention.runs import (
     AGENT_MEMORY_DUE,
+    AS_DEPLOYMENT_OF,
     BOARD_BALLOTS_DUE,
+    JOB_WORKSPACE_FIELD,
     LOCK_WAITS,
     MODE_ERASE,
     MODE_RETENTION,
@@ -170,6 +174,7 @@ from jobs.retention.runs import (
     note_waiting,
     optional_counts,
     record_progress,
+    walk_scope,
     write_audit,
 )
 from shared import retention
@@ -187,7 +192,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
-from shared.migration_mark import deployment_moved
+from shared.migration_mark import deployment_moved, marked_workspace
 from shared.platform_workspaces import migrating_default
 from shared.retention import (
     BOARD_COUNTER,
@@ -327,10 +332,11 @@ class DeploymentMoved(registries.NeedsAnAdmin):
     reaches every workspace, and alone walks the deployment-only phases) and a daily window (the platform's, over every
     workspace) run as before."""
 
-    what_to_do: ClassVar[str] = ('the deployment has moved into its default workspace and writes are open: an erasure '
-                                 'that names no workspace by author, source_id, csv_row_id or a whole source has no '
-                                 'complete route past the move yet (docs/multi-workspace.md, the cut-over mark, Open); '
-                                 'an erasure by email still runs as before')
+    what_to_do: ClassVar[str] = ('the deployment has moved into its default workspace and writes are open: start an '
+                                 "erasure by author, source_id or csv_row_id again naming the default workspace (it "
+                                 "reaches the deployment's originals too); a whole-source erasure has no complete route "
+                                 'past the move yet (docs/multi-workspace.md, the cut-over mark, Open); an erasure by '
+                                 'email still runs as before')
 
 
 def _refuse_past_the_move(tables: dict[str, Any], run: dict[str, Any]) -> None:
@@ -339,6 +345,8 @@ def _refuse_past_the_move(tables: dict[str, Any], run: dict[str, Any]) -> None:
     names it: with none, no migration ever ran here). The cheap tests first, so a window or an erasure by email reads
     nothing more."""
     if run.get('mode') != MODE_ERASE or not migration_hold.holds(run) or reaches_workspaces(str(run.get('field'))):
+        return
+    if run.get(AS_DEPLOYMENT_OF):   # default's own job, run as the deployment's scope: the route past the move
         return
     listing = tables.get(members.STORE_MEMBERS)
     if listing is not None and deployment_moved(listing):
@@ -375,7 +383,49 @@ def _retention_setup(aggregates_table: Any, run: dict[str, Any]) -> Filters | No
     return lambda store, copy=None: retention.retention_filter(cutoffs, store)  # noqa: ARG005 - the walk's keyword
 
 
-def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any]) -> Filters | None:
+class DefaultJobBegunBeforeTheMark(registries.NeedsAnAdmin):
+    """A job naming the migration's default that began as default's own walk before M3's mark and resumes after it
+    (7.469.00): it fails, named, rather than complete having missed the deployment's originals of default's copies;
+    started again, its first invocation runs as the deployment's scope (``_as_the_deployment``)."""
+
+    what_to_do: ClassVar[str] = ('the deployment moved into this default workspace while the erasure ran: start it '
+                                 "again; it then reaches the deployment's originals of default's copies too")
+
+
+def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: Any) -> bool:
+    """7.469.00 (the reverse reach, the Mac's 08:51 (A)): past M3's mark, a job naming the marked default by author,
+    ``source_id`` or ``csv_row_id`` (the fields that stay the deployment's: shared/retention.py ``reaches_workspaces``
+    false) runs as the deployment's scope, with default as its copy, so it reaches the deployment's old keys (the
+    originals of default's copies, until M4's cleanup) as well as default's own items, under the migration lock,
+    exempt from the refusal past the move (``DeploymentMoved``: it names default). An erasure by email keeps its own
+    walk: as the deployment it would reach every workspace, and the deployment's own erasure by email already reaches
+    every copy and original. Its job row stays default's (runs.py ``JOB_WORKSPACE_FIELD``); the run drops
+    ``workspace_id``. Decided at its first invocation and carried (``AS_DEPLOYMENT_OF``); one that began as default's
+    own walk before the mark and resumes after it fails, named (``DefaultJobBegunBeforeTheMark``). With no
+    voc-workspaces named, no migration ran: unchanged."""
+    carried = run.get(AS_DEPLOYMENT_OF)
+    if carried is not None and carried != scope.ws:
+        raise ValueError("The run's carried scope names another workspace than its job")
+    if reaches_workspaces(str(run.get('field'))) or workspaces is None:
+        if carried is not None:
+            raise ValueError('The run was carried as the deployment for a field that never runs so')
+        return False   # an erasure by email keeps its own walk: run as the deployment it would reach every workspace
+    as_deployment = marked_workspace(workspaces) == scope.ws   # read at each invocation: a carried flag alone
+    # selects nothing
+    if carried and not as_deployment:
+        raise ValueError('The run was carried as the deployment of a workspace no mark names')
+    if as_deployment and not carried and run['generation'] > 0:
+        # begun as default's own walk before the mark: it would end having missed the deployment's originals
+        raise DefaultJobBegunBeforeTheMark
+    if as_deployment:
+        run[JOB_WORKSPACE_FIELD] = scope.ws
+        run[AS_DEPLOYMENT_OF] = scope.ws
+        run.pop(WORKSPACE_FIELD, None)
+    return as_deployment
+
+
+def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, Any],
+                 workspaces: Any = None) -> Filters | None:
     """The scan filters for an erasure job, or None when the job cannot (or need not) run."""
     job_id, value = event.get('job_id'), event.get('value')
     if not isinstance(job_id, str) or not JOB_ID_RE.match(job_id) or not isinstance(value, str) or not value:
@@ -399,6 +449,13 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
     scope = _named_workspace(job)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
+    if scope is None and run.get(AS_DEPLOYMENT_OF):
+        raise ValueError("The deployment's own job was carried as a default's")   # only a default's job flips
+    if scope is not None and _as_the_deployment(run, scope, workspaces):
+        if run['generation'] == 0:
+            # default's exports closed at its start, as any job of one workspace's are, before anything is read
+            exports.note_workspace(run, scope, aggregates_table)
+        scope = None   # the deployment's filter: its items, and default's as the copy (``_migration_copy``)
     if scope is not None and run['generation'] == 0:
         # A job of one workspace closes its exports at its start (the lock, every export marked erased), before
         # anything is read or deleted; the `exports` phase sweeps them and frees the lock (exports.py).
@@ -470,7 +527,8 @@ def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, A
     """Hand over before the first phase, unchanged (the same phase and cursor, the generation unmoved), for the
     migration lock (migration_hold.py): ``waiting`` while another holder has it, or holding it, taken too late in the
     invocation to start a page. Its own locks are renewed as at any hand-over: a whole-source job's, and the export
-    locks of the workspaces it still has to clear (a workspace's job never takes the migration lock).
+    locks of the workspaces it still has to clear, and a default's job's own lock when it runs as the deployment's
+    scope (7.469.00; any other workspace's job never takes the migration lock).
 
     Only a wait is counted (``LOCK_WAITS``, never one of the run's ``MAX_GENERATIONS``, which count its work: past
     ``MAX_LOCK_WAITS`` the run fails, ``migration_hold.WaitedTooLong``, named, as any failure) and puts the waiting
@@ -480,6 +538,9 @@ def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, A
         raise migration_hold.WaitedTooLong
     _whole_source_lock_call(aggregates_table, run, refresh_source_lock, 'renew')
     _renew_export_locks(aggregates_table, run)
+    # 7.469.00: a default's job run as the deployment's scope waits for the migration lock too; its own
+    # one-erasure lock (default's, through job_scope) stays renewed while it waits
+    _workspace_lock_call(aggregates_table, run, refresh_workspace_lock, 'renew')
     if waiting:
         note_waiting(aggregates_table, run, waiting=True)
     carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
@@ -711,7 +772,7 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
 
 def _named_scope(walk: Walk) -> WorkspaceScope:
     """The scope of a job that names a workspace."""
-    scope = job_scope(walk.run)
+    scope = walk_scope(walk.run)
     if scope is None:
         raise RuntimeError('a job that names a workspace has no workspace scope')
     return scope
@@ -739,6 +800,8 @@ def _migration_copy(walk: Walk) -> WorkspaceScope | None:
     listing = walk.tables.get(members.STORE_MEMBERS)
     if walk.run.get('workspace_id') or listing is None:
         return None
+    if walk.run.get(AS_DEPLOYMENT_OF):   # 7.469.00: default's own job run as the deployment's scope past the mark
+        return scope_from_message({WORKSPACE_FIELD: walk.run[AS_DEPLOYMENT_OF]})
     ws = migrating_default(listing)
     return None if ws is None else scope_from_message({WORKSPACE_FIELD: ws})
 
@@ -1190,13 +1253,17 @@ def _invocation(tables: dict[str, Any], event: dict[str, Any], context: Any, mod
     finally:
         # After deletes (a hand-over, completion or failure): cached reads move on. A job that names a workspace
         # deleted that workspace's items only: its own data_version moves (WS#{ws}#METRIC#meta), not the deployment's.
-        # (Only ``_workspace_job`` puts a workspace on the run, beside its job id.)
-        named = job_scope(state)
+        # (Only ``_workspace_job`` puts a workspace on the run, beside its job id; a default's job run as the
+        # deployment's scope bumps as the deployment's run does: walk_scope.)
+        named = walk_scope(state)
         if named is not None:
             if _workspace_items(state) > before[2]:
                 bump_data_version(tables['aggregates'], named)
         elif state['deleted_items'] > before[0]:
             bump_data_version(tables['aggregates'])
+        if state.get(AS_DEPLOYMENT_OF) and _workspace_items(state) > before[2]:
+            # default is active past the mark: its own readers' caches move on too
+            bump_data_version(tables['aggregates'], scope_from_message({WORKSPACE_FIELD: state[AS_DEPLOYMENT_OF]}))
         if state['deleted_radar_items'] > before[1] and STORE_RADAR in tables:
             # Each workspace whose Radar review went: its own Radar version; the deployment's only when one of the
             # deployment's own reviews went (a workspace's job reaches its own reviews only).
@@ -1213,7 +1280,7 @@ def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:
     here is logged, the run's own failure stays the one recorded or raised, and a run that deleted still says its marks
     are owed, that they could not be recorded (``OWE_FAILED_REASON``, the metric's ``OWE_FAILED``: q-1). Never a
     workspace's own job (its lineage is ``workspace_lineage``)."""
-    if ('projects' not in tables or run.get('workspace_id') or run.get(registries.LINEAGE_DONE) is True
+    if ('projects' not in tables or walk_scope(run) is not None or run.get(registries.LINEAGE_DONE) is True
             or run.get(registries.LINEAGE_OWED) is True):
         return
     try:
@@ -1235,9 +1302,11 @@ def _workspace_items(run: dict[str, Any]) -> int:
 def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dict[str, Any]) -> dict:
     """Set the run up for its mode, walk its phases, and record the outcome."""
     mode, aggregates_table = state['mode'], tables['aggregates']
+    if mode == MODE_RETENTION:
+        state.pop(AS_DEPLOYMENT_OF, None)   # only a default's erasure job runs so (7.469.00): a window never does
     try:
         filters = (_retention_setup(aggregates_table, state) if mode == MODE_RETENTION
-                   else _erase_setup(aggregates_table, event, state))
+                   else _erase_setup(aggregates_table, event, state, tables.get(members.STORE_MEMBERS)))
         owed_only = filters is None and mode == MODE_RETENTION and 'projects' in tables and registries.owes(
             aggregates_table)
         if filters is None and not owed_only:

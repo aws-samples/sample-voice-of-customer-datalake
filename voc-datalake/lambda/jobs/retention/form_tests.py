@@ -61,7 +61,7 @@ from botocore.exceptions import ClientError
 from jobs.retention import exports, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.project_people import DEPLOYMENT, DEPLOYMENT_DONE
-from jobs.retention.runs import MODE_ERASE, MODE_RETENTION
+from jobs.retention.runs import AS_DEPLOYMENT_OF, MODE_ERASE, MODE_RETENTION
 from shared.aws import is_conditional_check_failure
 from shared.feedback_form_raw import FEEDBACK_FORM_SOURCE
 from shared.form_test_responses import (
@@ -204,7 +204,8 @@ class FormTestEraser:
         # A run that stays the deployment's (by name, a whole source) also reaches the migration's copy of it while
         # both exist (addition 1): default's test partition, while default is migrating or the mark names it under the
         # freeze, and no other workspace.
-        copy = migrating_default(self._workspaces)
+        # 7.469.00: default's own job run as the deployment's scope past the mark reaches default's partition too
+        copy = self._run.get(AS_DEPLOYMENT_OF) or migrating_default(self._workspaces)
         if copy is None:
             return None
         return {'ws': [copy], 'listing': None, 'listing_done': True, 'at': {}, DEPLOYMENT_DONE: True}

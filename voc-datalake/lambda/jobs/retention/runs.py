@@ -35,6 +35,7 @@ from shared.retention import (
     NOT_ERASED_COUNTER,
 )
 from shared.timestamps import now_iso
+from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
 MODE_RETENTION: Final = 'retention'
@@ -109,9 +110,11 @@ _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_W
                          AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 _EMAIL_FIELD: Final = 'email'
-# ``workspace_id``: the one workspace a job named (its row's, checked by the handler's ``_named_workspace``).
+# ``workspace_id``: the one workspace a job named and walked (its row's, checked by the handler's
+# ``_named_workspace``); ``job_workspace_id`` and ``as_deployment_of`` (7.469.00): a default's job run as the
+# deployment's scope past the mark, its row default's (D4: the audit row says whose job it was).
 _AUDIT_OPTIONAL: Final = ('job_id', 'field', 'source', 'value_hash', 'cutoffs', 'legal_basis', 'legal_bases',
-                          'erased_sources', 'workspace_id', 'skipped')
+                          'erased_sources', 'workspace_id', 'skipped', 'job_workspace_id', 'as_deployment_of')
 
 
 def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
@@ -141,6 +144,10 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
     waits = carried.get(LOCK_WAITS)
     if isinstance(waits, int) and not isinstance(waits, bool) and waits > 0:
         run[LOCK_WAITS] = waits
+    moved = carried.get(AS_DEPLOYMENT_OF)
+    if isinstance(moved, str) and is_workspace_id(moved):
+        # 7.469.00: checked again at setup against the job's workspace and the mark (handler.py _as_the_deployment)
+        run[AS_DEPLOYMENT_OF] = moved
     _carry_registries(carried, run)
     return run
 
@@ -180,6 +187,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         **({DEPLOYMENT_FOUND: run[DEPLOYMENT_FOUND]} if run.get(DEPLOYMENT_FOUND) else {}),
         **{name: run[name] for name in _REGISTRIES_CARRIED if name in run},
         **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
+        **({AS_DEPLOYMENT_OF: run[AS_DEPLOYMENT_OF]} if run.get(AS_DEPLOYMENT_OF) else {}),
     }
 
 
@@ -337,9 +345,29 @@ def write_audit(aggregates_table: Any, run: Mapping[str, Any], status: str, erro
     aggregates_table.put_item(Item=item)
 
 
+#: A job of the migration's default run as the deployment's scope past M3's mark (handler.py ``_as_the_deployment``):
+#: the workspace whose partition holds its job row, kept apart from ``workspace_id``, which the run then drops.
+JOB_WORKSPACE_FIELD: Final = 'job_workspace_id'
+#: On such a run (and carried at each hand-over): the marked default it runs for, reached as the deployment's copy.
+AS_DEPLOYMENT_OF: Final = 'as_deployment_of'
+
+
 def job_scope(run: Mapping[str, Any]) -> WorkspaceScope | None:
     """The workspace whose partition holds the run's job row (``run['workspace_id']``, set by the handler from its
-    invoke event before the claim), or None for the deployment's ``JOB#erasure``."""
+    invoke event before the claim; ``job_workspace_id`` for a default's job run as the deployment's scope), or None
+    for the deployment's ``JOB#erasure``."""
+    if run.get(JOB_WORKSPACE_FIELD):
+        return scope_from_message({WORKSPACE_FIELD: run[JOB_WORKSPACE_FIELD]})
+    return scope_from_message(run) if run.get(WORKSPACE_FIELD) else None
+
+
+def walk_scope(run: Mapping[str, Any]) -> WorkspaceScope | None:
+    """The workspace the run walks (a job of one workspace), or None for a run of the deployment's scope, a
+    default's job run as the deployment's scope past the mark included (its job row stays its own: ``job_scope``),
+    from the start of each invocation (its carried ``as_deployment_of``), so a failure before the setup re-drops
+    ``workspace_id`` still releases the migration lock and owes the lineage as the deployment's run."""
+    if run.get(AS_DEPLOYMENT_OF):
+        return None
     return scope_from_message(run) if run.get(WORKSPACE_FIELD) else None
 
 

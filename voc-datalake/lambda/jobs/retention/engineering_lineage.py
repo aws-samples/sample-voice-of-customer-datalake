@@ -76,7 +76,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import workspaces
 from jobs.retention.lineage import MARK_FIELD, erased_ids, erased_mark
-from jobs.retention.runs import AUDIT_PK, MODE_ERASE, job_scope
+from jobs.retention.runs import AUDIT_PK, MODE_ERASE, walk_scope
 from shared.aws import is_conditional_check_failure
 from shared.dynamo_paging import query_all
 from shared.engineering_scope import DEFAULT_ENGINEERING_SCOPE, ENGINEERING_SCOPE
@@ -147,7 +147,7 @@ def has_work(run: Mapping[str, Any]) -> bool:
     """A run that names no workspace and is the deployment's erasure (always: a rerun reaches what an earlier one
     left), or a retention window that deleted an item of the deployment's own feedback (the only reviews an
     engineering run cites)."""
-    if job_scope(run) is not None:
+    if walk_scope(run) is not None:   # a default's job run as the deployment's scope (7.469.00) deletes its reviews too
         return False
     if run.get('mode') == MODE_ERASE:
         return True

@@ -3,7 +3,7 @@
 A run of the deployment's scope (an erasure that names no workspace, the daily retention window) holds the lock from
 its first step to its last, so the migration never copies a page into default while the run walks the deployment:
 each invocation takes it before its first phase (a hand-over takes it again, as its own), the hand-over renews it,
-the finish releases it. A workspace's own erasure (``job_scope``) does not take it: it walks that workspace only.
+the finish releases it. A workspace's own erasure (``walk_scope``) does not take it: it walks that workspace only.
 
 While another holder has it (the migration, or another run of the deployment's scope), the run waits: it tries again
 every ``WAIT_SECONDS``, at most ``MAX_TRIES`` times and only while the invocation has time left, then hands over
@@ -26,7 +26,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import registries
 from jobs.retention.exports import erasure_holder
-from jobs.retention.runs import WAITING_FOR_MIGRATION, job_scope
+from jobs.retention.runs import WAITING_FOR_MIGRATION, walk_scope
 from shared import migration_lock
 from shared.logging import logger
 
@@ -47,8 +47,9 @@ class WaitedTooLong(registries.NeedsAnAdmin):
 
 
 def holds(run: dict[str, Any]) -> bool:
-    """Whether the run holds the migration lock: a run of the deployment's scope (no workspace job), with its id."""
-    return job_scope(run) is None and bool(run.get('run_id'))
+    """Whether the run holds the migration lock: a run of the deployment's scope (no workspace job; a default's job
+    run as the deployment's scope past the mark too, runs.py ``walk_scope``), with its id."""
+    return walk_scope(run) is None and bool(run.get('run_id'))
 
 
 #: The run's name on the lock (the same across its hand-overs): the one it holds a workspace's export lock under.

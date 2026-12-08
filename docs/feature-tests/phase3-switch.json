@@ -90582,6 +90582,171 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.469.00",
+      "aliases": [
+        "7.469.0"
+      ],
+      "title": "3h-M3, the cut-over, M3-4's reverse reach (the Mac's 08:51 decision (A), a precondition of the mark): past the mark, an erasure naming the migration's default also reaches the deployment's old keys.",
+      "source": {
+        "changelog": "7.469.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_job_reaches_the_deployments_old_keys_and_defaults_own",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_job_is_not_refused_as_the_deployments_would_be",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_before_the_mark_defaults_job_walks_default_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_another_workspaces_job_walks_that_workspace_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_a_job_begun_before_the_mark_is_refused_named_when_it_resumes_after",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_job_handed_over_still_reaches_the_old_keys_and_frees_the_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_erasure_by_email_keeps_its_own_walk",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a4eb8d3fc8bff38d8538d899849d755f976ea676e4e19b006b43504fcf95e202",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_deployments_job_carried_as_a_defaults_fails_and_deletes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95e8a17ebfe2129bfeaaa7866a7796d21b6d718ef951aed0f77b1a675984a91c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_an_erasure_by_email_carried_as_the_deployment_fails",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95e8a17ebfe2129bfeaaa7866a7796d21b6d718ef951aed0f77b1a675984a91c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_flipped_run_failing_before_its_setup_frees_the_migration_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95e8a17ebfe2129bfeaaa7866a7796d21b6d718ef951aed0f77b1a675984a91c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_carried_scope_naming_another_workspace_than_the_job_fails",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95e8a17ebfe2129bfeaaa7866a7796d21b6d718ef951aed0f77b1a675984a91c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e3fbb313fde473cf7a9758e673f90a3b4c3b3d83293696799fb030e0633d2f4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e3fbb313fde473cf7a9758e673f90a3b4c3b3d83293696799fb030e0633d2f4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_a_defaults_job_run_as_the_deployments_owes_the_engineering_lineage",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e3fbb313fde473cf7a9758e673f90a3b4c3b3d83293696799fb030e0633d2f4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: past M3's mark the retention worker runs an erasure job naming the migration's default as the deployment's scope with default as its copy. Pinned at the unit layer against moto through the handler (the deployment's original and default's copy reached, no other workspace's; the row default's; not refused; unchanged before the mark and for another workspace; no mode change mid-walk). The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2), once the mark is written.",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }
