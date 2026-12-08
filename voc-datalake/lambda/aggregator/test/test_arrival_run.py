@@ -236,9 +236,9 @@ def test_contention_past_the_bound_applies_the_records_one_at_a_time(twin_paths)
 
 
 def test_a_record_that_cannot_be_summed_fails_alone_as_it_did_before(twin_paths):
-    """A score stored as text: the one-record path fails it; the joint run must fail only it."""
+    """A score stored as non-numeric text: the one-record path fails it; the joint run must fail only it."""
     one, joint = twin_paths
-    poison = _item(2, sentiment_score='0.5')
+    poison = _item(2, sentiment_score='n/a')
     records = _inserts([BULK[0], BULK[1], poison, BULK[3], BULK[4]])
 
     expected = _apply(one, records, _stock())
