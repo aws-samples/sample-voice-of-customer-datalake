@@ -18,6 +18,50 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.444.00] - 2026-12-08
+
+3h-M3-4's routes, the fourth: after M3's mark, each of default's routable forms gets its lookup row, so a public
+submission reaches default. Only the operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The route `forms`** (`scripts/workspaces/migration_routes.py` `route_forms`; the design's step 5, "each form
+  gets its lookup row"): default's forms a page (voc-aggregates `WS#{d}#FEEDBACK_FORM` / `FORM#{id}`, copied by M2's
+  forms step with their ids), and each one whose id the public routes route (`ff_` and 32 hex: M1's
+  `ROUTABLE_FORM_ID`, migration_people.py, which refuses while any enabled form has another) given its lookup in
+  voc-workspaces (`FORM#{id}` / `META`: `workspace_id` default's, `created_at` the run's time, read once;
+  shared/workspace_routing.py `claim_lookup`'s row), a conditional put, so `route_public_id` answers default. Any
+  other id (a disabled deployment form's `fd_`, an older one) is counted `unroutable` and stays the deployment's. A
+  lookup naming default already is `already`; one naming another workspace stops the route
+  (`form_routed_elsewhere`, never overwritten), as does one put between the read and the write (`lookup_changed`).
+  Each lookup is recorded by its keys and workspace (`LOOKUP_ROUTING_FIELDS`).
+
+### Not changed, said
+
+- **A deployment pin form** (a prototype page's widget, `pf_`) gets no lookup here and is counted apart (`pin_forms`),
+  so the operator sees what waits: 7.356.00's Open item (the copied pages rewritten to default's scoped ids, or the
+  CSP function accepting a deployment pin id under default only) decides it first.
+
+### Changed
+
+- The routes' store (`dynamodb_store`): `put_control` (a voc-workspaces row put only if new) and `read_control`.
+- `lambda/shared/test/routes_fixtures.py`: voc-aggregates made too (a test module's `AGGREGATE_ROWS`, the
+  `aggregates` fixture), named in the store; the modules the forms route brings (`migration_people`,
+  `migration_quiet`) unloaded with the module.
+- The routes' tests (voc-eval2's 22:44 and 23:13 asks): their asserts read a report's or row's key with `.get`, so
+  a missing one fails in words; the token and session reads assert `secret_hash` and `transcript` outside their
+  field lists.
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `route_forms` beside the other seams, until the runner lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_forms.py` (new, against moto): a dry run counts and writes nothing; a
+  routable form gets its lookup naming default and `route_public_id` answers default, a deployment id none; an
+  unroutable id gets no lookup; a rerun routes nothing twice; the lookups are recorded and the record closed;
+  another workspace's lookup stops the route and is kept; one put under the write is never overwritten and stops it;
+  one form a page closes by its exact pages and counts; a copied pin form is counted apart; a lost lock stops it
+  before any write. Each red before the route (the pin forms' count on review round 1's).
+
 ## [7.443.00] - 2026-12-08
 
 3h-M3-4's routes, the third: after M3's mark, each deleted deployment project's registry row in default gets its

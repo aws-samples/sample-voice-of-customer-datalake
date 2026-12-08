@@ -19,26 +19,41 @@ OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 MIGRATION_KEY = b'k' * 32
 PROJECTS = 'voc-projects'
 WORKSPACES = 'voc-workspaces'
+AGGREGATES = 'voc-aggregates'
 
 
 @pytest.fixture(scope='module')
 def routes() -> Iterator[ModuleType]:
-    """migration_routes.py, loaded for one test module (and migration_copy.py, which it brings, unloaded after)."""
-    yield from loaded_script('migration_routes', ROUTES_SCRIPT, ('migration_routes', 'migration_copy'))
+    """migration_routes.py, loaded for one test module (and what it brings, unloaded after)."""
+    yield from loaded_script('migration_routes', ROUTES_SCRIPT,
+                             ('migration_routes', 'migration_copy', 'migration_people', 'migration_quiet'))
 
 
 @pytest.fixture
 def tables(request: pytest.FixtureRequest) -> Iterator[tuple[Any, Any]]:
-    """Inside moto: voc-projects holding the requesting test module's ``ROWS``, and an empty voc-workspaces."""
+    """Inside moto: voc-projects holding the requesting test module's ``ROWS``, voc-aggregates its
+    ``AGGREGATE_ROWS`` (none when it has none; the ``aggregates`` fixture), and an empty voc-workspaces."""
     from moto import mock_aws
 
     from shared.test.moto_tables import create_pk_sk_table
 
     with mock_aws():
         projects, workspaces = create_pk_sk_table(PROJECTS), create_pk_sk_table(WORKSPACES)
+        aggregates = create_pk_sk_table(AGGREGATES)
         for row in request.module.ROWS:
             projects.put_item(Item=dict(row))
+        for row in getattr(request.module, 'AGGREGATE_ROWS', ()):
+            aggregates.put_item(Item=dict(row))
         yield projects, workspaces
+
+
+@pytest.fixture
+def aggregates(tables: tuple[Any, Any]) -> Any:
+    """voc-aggregates, inside the ``tables`` fixture's moto (its region, its context)."""
+    import boto3
+
+    projects, _workspaces = tables
+    return boto3.resource('dynamodb', region_name=projects.meta.client.meta.region_name).Table(AGGREGATES)
 
 
 @pytest.fixture
@@ -51,8 +66,9 @@ def routes_store(routes: ModuleType, tables: tuple[Any, Any], page_rows: int = 1
     import boto3
 
     projects, workspaces = tables
-    return routes.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'), {PROJECTS: projects.name},
-                                 workspaces.name, page_rows=page_rows)
+    return routes.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
+                                 {PROJECTS: projects.name, AGGREGATES: AGGREGATES}, workspaces.name,
+                                 page_rows=page_rows)
 
 
 def serving_records(workspaces: Any, route: str) -> dict[str, dict[str, Any]]:

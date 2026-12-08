@@ -54,8 +54,8 @@ def test_a_dry_run_counts_what_it_would_mark_and_writes_nothing(routes, tables, 
     projects, workspaces = tables
     before = rows_by_key(projects)
     report = _run(routes, store, apply=False)
-    assert (report['status'], report['outcome']) == ('ready', 'would_route'), report
-    assert (report['read'], report['routed'], report['already'], report['live']) == (5, 3, 1, 1)
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'would_route'), report
+    assert (report.get('read'), report.get('routed'), report.get('already'), report.get('live')) == (5, 3, 1, 1)
     assert rows_by_key(projects) == before
     assert rows_by_key(workspaces) == {}
 
@@ -65,12 +65,12 @@ def test_each_deleted_deployment_project_is_marked_with_its_delete_start(routes,
     marked already keeps its mark (``if_not_exists``, as a workspace's delete writes it)."""
     projects, _workspaces = tables
     report = _run(routes, store, apply=True)
-    assert (report['status'], report['outcome'], report['routed']) == ('ready', 'routed', 3), report
+    assert (report.get('status'), report.get('outcome'), report.get('routed')) == ('ready', 'routed', 3), report
     registry = _registry(projects)
-    assert registry['proj_gone']['deleted_at'] == STARTED
-    assert registry['proj_deleted']['deleted_at'] == NOW.isoformat()
-    assert registry['proj_nometa']['deleted_at'] == NOW.isoformat()
-    assert registry['proj_marked']['deleted_at'] == MARKED
+    assert registry['proj_gone'].get('deleted_at') == STARTED
+    assert registry['proj_deleted'].get('deleted_at') == NOW.isoformat()
+    assert registry['proj_nometa'].get('deleted_at') == NOW.isoformat()
+    assert registry['proj_marked'].get('deleted_at') == MARKED
     assert 'deleted_at' not in registry['proj_live']
     assert 'deleted_at' not in registry['company_personas']
 
@@ -92,7 +92,7 @@ def test_defaults_registry_reads_only_its_live_project_as_live_after(routes, tab
 def test_a_rerun_marks_nothing_twice(routes, store):
     _run(routes, store, apply=True)
     again = _run(routes, store, apply=True)
-    assert (again['routed'], again['already'], again['live']) == (0, 4, 1)
+    assert (again.get('routed'), again.get('already'), again.get('live')) == (0, 4, 1)
 
 
 def test_every_marked_row_is_recorded_and_the_record_closed(routes, tables, store):
@@ -101,7 +101,7 @@ def test_every_marked_row_is_recorded_and_the_record_closed(routes, tables, stor
     projects, workspaces = tables
     _run(routes, store, apply=True)
     records = serving_records(workspaces, ROUTE)
-    assert records[f'MIGRATION#serving#{ROUTE}#end']['done'] is True
+    assert records[f'MIGRATION#serving#{ROUTE}#end'].get('done') is True
     marked = [row for row in _registry(projects).values() if 'deleted_at' in row]
     expected = sorted(routes.serving_digest(KEY, row, routes.REGISTRY_ROUTING_FIELDS) for row in marked)
     assert routes.unpacked_digests(records[f'MIGRATION#serving#{ROUTE}#000000']) == expected
@@ -110,8 +110,8 @@ def test_every_marked_row_is_recorded_and_the_record_closed(routes, tables, stor
 def test_two_projects_a_page_record_each_page_and_close_by_their_count(routes, tables):
     _projects, workspaces = tables
     report = _run(routes, routes_store(routes, tables, page_rows=2), apply=True)
-    assert (report['status'], report['routed'], report['already']) == ('ready', 3, 1), report
-    assert int(serving_records(workspaces, ROUTE)[f'MIGRATION#serving#{ROUTE}#end']['pages']) == 3
+    assert (report.get('status'), report.get('routed'), report.get('already')) == ('ready', 3, 1), report
+    assert int(serving_records(workspaces, ROUTE)[f'MIGRATION#serving#{ROUTE}#end'].get('pages', -1)) == 3
 
 
 def test_a_row_marked_between_the_read_and_the_write_keeps_its_mark_and_stops_the_route(routes, tables, store):
@@ -126,8 +126,8 @@ def test_a_row_marked_between_the_read_and_the_write_keeps_its_mark_and_stops_th
         return real(table, key, attribute, value, **expect)
 
     report = _run(routes, replace(store, set_if_absent=racing), apply=True)
-    assert (report['status'], report['reason']) == ('stopped', 'registry_changed'), report
-    assert _registry(projects)['proj_deleted']['deleted_at'] == MARKED
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'registry_changed'), report
+    assert _registry(projects)['proj_deleted'].get('deleted_at') == MARKED
 
 
 def test_a_registry_row_not_shaped_like_a_project_id_stops_the_route(routes, tables, store):
@@ -135,7 +135,7 @@ def test_a_registry_row_not_shaped_like_a_project_id_stops_the_route(routes, tab
     projects, _workspaces = tables
     projects.put_item(Item={'pk': REGISTRY, 'sk': 'not a project id'})
     report = _run(routes, store, apply=False)
-    assert (report['status'], report['reason']) == ('stopped', 'registry_row_malformed'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'registry_row_malformed'), report
 
 
 def test_a_live_projects_row_marked_deleted_in_default_stops_the_route(routes, tables, store):
@@ -145,7 +145,7 @@ def test_a_live_projects_row_marked_deleted_in_default_stops_the_route(routes, t
     projects.update_item(Key={'pk': REGISTRY, 'sk': 'proj_live'}, UpdateExpression='SET deleted_at = :at',
                          ExpressionAttributeValues={':at': MARKED})
     report = _run(routes, store, apply=False)
-    assert (report['status'], report['reason']) == ('stopped', 'live_project_marked'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'live_project_marked'), report
 
 
 def test_a_lost_lock_stops_the_route_before_any_write(routes, tables, store):
@@ -153,5 +153,5 @@ def test_a_lost_lock_stops_the_route_before_any_write(routes, tables, store):
         return routes.route_deleted_projects(store, ws, key, now=lambda: NOW, **options)
 
     report, unchanged = lost_lock_run(routes, run, store, tables)
-    assert (report['status'], report['reason']) == ('stopped', 'lock_lost'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'lock_lost'), report
     assert unchanged

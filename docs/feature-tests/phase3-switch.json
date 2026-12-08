@@ -59195,6 +59195,120 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.444.00",
+      "aliases": [
+        "7.444.0"
+      ],
+      "title": "3h-M3-4's routes, the fourth: after M3's mark, each of default's routable forms gets its lookup row, so a public submission reaches default.",
+      "source": {
+        "changelog": "7.444.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_dry_run_counts_what_it_would_route_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_each_routable_form_gets_its_lookup_naming_default_and_routes_there",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_form_whose_id_the_public_routes_never_route_gets_no_lookup",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_rerun_routes_nothing_twice",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_every_lookup_that_serves_default_is_recorded_and_the_record_closed",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_lookup_naming_another_workspace_stops_the_route_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_lookup_put_between_the_read_and_the_write_is_never_overwritten",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_one_form_a_page_records_each_page_and_closes_by_their_count",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_forms.py::test_a_lost_lock_stops_the_route_before_any_write",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb87de1911e0b3792e205c57b01de235b39d886a207479baf52c879b0a73e9b0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's step of M3 under the freeze (scripts/workspaces/migration_routes.py, the forms' route, called by M3's runner): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive it against moto.",
+        "proposed_by": "voc-lead/t26",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

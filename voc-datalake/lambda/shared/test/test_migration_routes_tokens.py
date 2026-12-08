@@ -41,8 +41,8 @@ def test_a_dry_run_counts_what_it_would_route_and_writes_nothing(routes, tables,
     projects, workspaces = tables
     before = rows_by_key(projects)
     report = routes.route_tokens(store, WS, KEY, apply=False)
-    assert (report['status'], report['outcome']) == ('ready', 'would_route'), report
-    assert (report['read'], report['routed'], report['already'], report['elsewhere']) == (6, 3, 1, 2)
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'would_route'), report
+    assert (report.get('read'), report.get('routed'), report.get('already'), report.get('elsewhere')) == (6, 3, 1, 2)
     assert rows_by_key(projects) == before
     assert rows_by_key(workspaces) == {}
 
@@ -52,21 +52,22 @@ def test_each_deployment_token_and_grant_gets_defaults_id_and_acts_there(routes,
 
     projects, _workspaces = tables
     report = routes.route_tokens(store, WS, KEY, apply=True)
-    assert (report['status'], report['outcome'], report['routed'], report['already']) == ('ready', 'routed', 3, 1)
+    assert (report.get('status'), report.get('outcome'), report.get('routed'), report.get('already')) \
+        == ('ready', 'routed', 3, 1)
     rows = rows_by_key(projects)
     for token in (TOKEN, GRANT, ROUTED, NULLED):
         scope = token_scope(rows['MCPGTOKEN', f'TOKEN#{token}'])
         assert scope is not None
         assert scope.ws == WS
-    assert rows['MCPGTOKEN', f'TOKEN#{TOKEN}']['secret_hash'] == 'h1'  # nothing else of the row changes
+    assert rows['MCPGTOKEN', f'TOKEN#{TOKEN}'].get('secret_hash') == 'h1'  # nothing else of the row changes
 
 
 def test_a_token_of_another_workspace_or_naming_none_is_left_as_it_is(routes, tables, store):
     projects, _workspaces = tables
     routes.route_tokens(store, WS, KEY, apply=True)
     rows = rows_by_key(projects)
-    assert rows['MCPGTOKEN', f'TOKEN#{ELSEWHERE}']['workspace'] == OTHER_WS
-    assert rows['MCPGTOKEN', f'TOKEN#{BLANK}']['workspace'] == ' '  # still fails closed, never default's
+    assert rows['MCPGTOKEN', f'TOKEN#{ELSEWHERE}'].get('workspace') == OTHER_WS
+    assert rows['MCPGTOKEN', f'TOKEN#{BLANK}'].get('workspace') == ' '  # still fails closed, never default's
     assert rows['MCPGTOKEN', f'CREATOR#sub-ada#{TOKEN}'] == {'pk': 'MCPGTOKEN', 'sk': f'CREATOR#sub-ada#{TOKEN}'}
     assert 'workspace' not in rows['PROJECT#p1', 'META']
 
@@ -74,7 +75,7 @@ def test_a_token_of_another_workspace_or_naming_none_is_left_as_it_is(routes, ta
 def test_a_rerun_routes_nothing_twice(routes, store):
     routes.route_tokens(store, WS, KEY, apply=True)
     again = routes.route_tokens(store, WS, KEY, apply=True)
-    assert (again['routed'], again['already'], again['elsewhere']) == (0, 4, 2)
+    assert (again.get('routed'), again.get('already'), again.get('elsewhere')) == (0, 4, 2)
 
 
 def test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest(routes, tables, store):
@@ -85,12 +86,13 @@ def test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest(
     routes.route_tokens(store, WS, KEY, apply=True)
     records = serving_records(workspaces, 'tokens')
     assert set(records) == {'MIGRATION#serving#tokens#000000', 'MIGRATION#serving#tokens#end'}
-    assert (records['MIGRATION#serving#tokens#end']['done'], int(records['MIGRATION#serving#tokens#end']['pages'])) \
+    closing = records['MIGRATION#serving#tokens#end']
+    assert (closing.get('done'), int(closing.get('pages', -1))) \
         == (True, 1)
     record = records['MIGRATION#serving#tokens#000000']
     serving = [row for (pk, sk), row in sorted(rows_by_key(projects).items())
                if sk.startswith('TOKEN#') and row.get('workspace') == WS]
-    assert (record['route'], int(record['count'])) == ('tokens', 4)
+    assert (record.get('route'), int(record.get('count', -1))) == ('tokens', 4)
     assert routes.unpacked_digests(record) == sorted(routes.serving_digest(KEY, row) for row in serving)
 
 
@@ -113,6 +115,7 @@ def test_the_route_never_reads_a_tokens_secret(routes, store):
     rows, _cursor = store.query_page(PROJECTS, 'MCPGTOKEN', 'TOKEN#', routes.TOKEN_ROUTING_FIELDS, None)
     assert rows
     assert all(set(row) <= set(routes.TOKEN_ROUTING_FIELDS) for row in rows)
+    assert 'secret_hash' not in routes.TOKEN_ROUTING_FIELDS
 
 
 def test_pages_are_routed_and_recorded_each_and_closed_by_their_count(routes, tables):
@@ -120,11 +123,11 @@ def test_pages_are_routed_and_recorded_each_and_closed_by_their_count(routes, ta
     row's once."""
     projects, workspaces = tables
     report = routes.route_tokens(routes_store(routes, tables, page_rows=2), WS, KEY, apply=True)
-    assert (report['status'], report['routed'], report['already']) == ('ready', 3, 1), report
+    assert (report.get('status'), report.get('routed'), report.get('already')) == ('ready', 3, 1), report
     records = serving_records(workspaces, 'tokens')
     pages = sorted(sk for sk in records if not sk.endswith('#end'))
     assert pages == [f'MIGRATION#serving#tokens#{page:06d}' for page in range(3)]
-    assert int(records['MIGRATION#serving#tokens#end']['pages']) == 3
+    assert int(records['MIGRATION#serving#tokens#end'].get('pages', -1)) == 3
     recorded = sorted(digest for sk in pages for digest in routes.unpacked_digests(records[sk]))
     serving = [row for (_pk, sk), row in rows_by_key(projects).items()
                if sk.startswith('TOKEN#') and row.get('workspace') == WS]
@@ -134,13 +137,13 @@ def test_pages_are_routed_and_recorded_each_and_closed_by_their_count(routes, ta
 def test_more_pages_than_the_cap_stop_the_route_its_record_not_closed(routes, tables):
     _projects, workspaces = tables
     report = routes.route_tokens(routes_store(routes, tables, page_rows=2), WS, KEY, apply=True, max_pages=2)
-    assert (report['status'], report['reason']) == ('stopped', 'page_cap_reached'), report
-    assert serving_records(workspaces, 'tokens')['MIGRATION#serving#tokens#end']['done'] is False
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'page_cap_reached'), report
+    assert serving_records(workspaces, 'tokens')['MIGRATION#serving#tokens#end'].get('done') is False
 
 
 def test_a_lost_lock_stops_the_route_before_any_write(routes, tables, store):
     report, unchanged = lost_lock_run(routes, routes.route_tokens, store, tables)
-    assert (report['status'], report['reason']) == ('stopped', 'lock_lost'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'lock_lost'), report
     assert unchanged
 
 
@@ -160,9 +163,9 @@ def test_a_token_routed_elsewhere_between_the_read_and_the_write_is_never_overwr
         return real(table, key, attribute, value)
 
     report = routes.route_tokens(replace(store, set_if_absent=racing), WS, KEY, apply=True)
-    assert (report['status'], report['reason']) == ('stopped', 'token_changed'), report
-    assert rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{GRANT}']['workspace'] == OTHER_WS
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'token_changed'), report
+    assert rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{GRANT}'].get('workspace') == OTHER_WS
     records = serving_records(workspaces, 'tokens')
     first = rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{TOKEN}']
     assert routes.unpacked_digests(records['MIGRATION#serving#tokens#000000']) == [routes.serving_digest(KEY, first)]
-    assert records['MIGRATION#serving#tokens#end']['done'] is False
+    assert records['MIGRATION#serving#tokens#end'].get('done') is False

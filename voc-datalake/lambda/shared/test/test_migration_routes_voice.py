@@ -54,8 +54,9 @@ def test_a_dry_run_counts_what_it_would_stamp_and_writes_nothing(routes, tables,
     projects, workspaces = tables
     before = rows_by_key(projects)
     report = routes.route_voice_sessions(store, WS, KEY, apply=False)
-    assert (report['status'], report['outcome']) == ('ready', 'would_route'), report
-    assert (report['read'], report['routed'], report['already'], report['elsewhere'], report['missing']) \
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'would_route'), report
+    assert (report.get('read'), report.get('routed'), report.get('already'), report.get('elsewhere'),
+            report.get('missing')) \
         == (4, 1, 1, 1, 1)
     assert rows_by_key(projects) == before
     assert rows_by_key(workspaces) == {}
@@ -71,9 +72,9 @@ def test_a_session_default_points_to_is_stamped_with_its_id_and_default_releases
     key = {'pk': 'VOICE#s1', 'sk': 'SESSION'}
     assert release_workspace_session(projects, key, 'p1', workspace=WorkspaceScope(WS)) is False
     report = routes.route_voice_sessions(store, WS, KEY, apply=True)
-    assert (report['status'], report['outcome'], report['routed']) == ('ready', 'routed', 1), report
+    assert (report.get('status'), report.get('outcome'), report.get('routed')) == ('ready', 'routed', 1), report
     row = rows_by_key(projects)['VOICE#s1', 'SESSION']
-    assert (row['workspace_id'], row['transcript']) == (WS, 'a talk')
+    assert (row.get('workspace_id'), row.get('transcript')) == (WS, 'a talk')
     assert release_workspace_session(projects, key, 'p1', workspace=WorkspaceScope(WS)) is True
 
 
@@ -81,7 +82,7 @@ def test_another_workspaces_session_and_one_no_pointer_names_are_left(routes, ta
     projects, _workspaces = tables
     routes.route_voice_sessions(store, WS, KEY, apply=True)
     rows = rows_by_key(projects)
-    assert rows['VOICE#s2', 'SESSION']['workspace_id'] == OTHER_WS
+    assert rows['VOICE#s2', 'SESSION'].get('workspace_id') == OTHER_WS
     assert 'workspace_id' not in rows['VOICE#s9', 'SESSION']
     assert ('VOICE#s4', 'SESSION') not in rows  # a pointer whose row is gone stamps nothing
 
@@ -89,7 +90,7 @@ def test_another_workspaces_session_and_one_no_pointer_names_are_left(routes, ta
 def test_a_rerun_stamps_nothing_twice(routes, store):
     routes.route_voice_sessions(store, WS, KEY, apply=True)
     again = routes.route_voice_sessions(store, WS, KEY, apply=True)
-    assert (again['routed'], again['already'], again['elsewhere'], again['missing']) == (0, 2, 1, 1)
+    assert (again.get('routed'), again.get('already'), again.get('elsewhere'), again.get('missing')) == (0, 2, 1, 1)
 
 
 def test_every_session_that_serves_default_is_recorded_and_the_record_closed(routes, tables, store):
@@ -97,7 +98,7 @@ def test_every_session_that_serves_default_is_recorded_and_the_record_closed(rou
     routes.route_voice_sessions(store, WS, KEY, apply=True)
     records = serving_records(workspaces, 'voice-sessions')
     assert set(records) == {f'MIGRATION#serving#{ROUTE}#000000', f'MIGRATION#serving#{ROUTE}#end'}
-    assert records[f'MIGRATION#serving#{ROUTE}#end']['done'] is True
+    assert records[f'MIGRATION#serving#{ROUTE}#end'].get('done') is True
     rows = rows_by_key(projects)
     serving = [rows['VOICE#s1', 'SESSION'], rows['VOICE#s3', 'SESSION']]
     expected = sorted(routes.serving_digest(KEY, row, routes.SESSION_ROUTING_FIELDS) for row in serving)
@@ -107,10 +108,10 @@ def test_every_session_that_serves_default_is_recorded_and_the_record_closed(rou
 def test_one_project_a_page_records_each_page_and_closes_by_their_count(routes, tables):
     _projects, workspaces = tables
     report = routes.route_voice_sessions(routes_store(routes, tables, page_rows=1), WS, KEY, apply=True)
-    assert (report['status'], report['routed'], report['already']) == ('ready', 1, 1), report
+    assert (report.get('status'), report.get('routed'), report.get('already')) == ('ready', 1, 1), report
     records = serving_records(workspaces, 'voice-sessions')
-    assert int(records[f'MIGRATION#serving#{ROUTE}#end']['pages']) == 2
-    assert [int(records[f'MIGRATION#serving#{ROUTE}#{page:06d}']['count']) for page in range(2)] == [1, 1]
+    assert int(records[f'MIGRATION#serving#{ROUTE}#end'].get('pages', -1)) == 2
+    assert [int(records[f'MIGRATION#serving#{ROUTE}#{page:06d}'].get('count', -1)) for page in range(2)] == [1, 1]
 
 
 def test_a_session_naming_another_project_stops_the_route_by_name(routes, tables, store):
@@ -119,7 +120,7 @@ def test_a_session_naming_another_project_stops_the_route_by_name(routes, tables
     projects, _workspaces = tables
     projects.put_item(Item=_session('s1', 'p7'))
     report = routes.route_voice_sessions(store, WS, KEY, apply=True)
-    assert (report['status'], report['reason']) == ('stopped', 'session_project_differs'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'session_project_differs'), report
     assert 'workspace_id' not in rows_by_key(projects)['VOICE#s1', 'SESSION']
 
 
@@ -141,7 +142,7 @@ def test_a_session_changed_between_the_read_and_the_stamp_is_never_stamped(route
         return real(table, key, attribute, value, **expect)
 
     report = routes.route_voice_sessions(replace(store, set_if_absent=racing), WS, KEY, apply=True)
-    assert (report['status'], report['reason']) == ('stopped', 'session_changed'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'session_changed'), report
     row = rows_by_key(projects)['VOICE#s1', 'SESSION']
     assert row[field] == kept
     assert row.get('workspace_id') != WS
@@ -152,12 +153,12 @@ def test_more_pointers_in_a_project_than_the_cap_stop_the_route_by_their_own_rea
     registry's cap so the operator knows which to raise."""
     report = routes.route_voice_sessions(routes_store(routes, tables, page_rows=1), WS, KEY, apply=True,
                                          max_pages=1)
-    assert (report['status'], report['reason']) == ('stopped', 'pointer_page_cap_reached'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'pointer_page_cap_reached'), report
 
 
 def test_a_lost_lock_stops_the_route_before_any_write(routes, tables, store):
     report, unchanged = lost_lock_run(routes, routes.route_voice_sessions, store, tables)
-    assert (report['status'], report['reason']) == ('stopped', 'lock_lost'), report
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'lock_lost'), report
     assert unchanged
 
 
@@ -166,6 +167,7 @@ def test_the_session_read_never_returns_the_talk(routes, store):
     row = store.read_row(PROJECTS, {'pk': 'VOICE#s1', 'sk': 'SESSION'}, routes.SESSION_ROUTING_FIELDS)
     assert row is not None
     assert set(row) <= set(routes.SESSION_ROUTING_FIELDS)
+    assert 'transcript' not in routes.SESSION_ROUTING_FIELDS
 
 
 def test_a_lost_lock_mid_page_stops_before_the_next_project(routes, tables, store):
@@ -180,6 +182,6 @@ def test_a_lost_lock_mid_page_stops_before_the_next_project(routes, tables, stor
             raise routes.RouteStopped('lock_lost')
 
     report = routes.route_voice_sessions(store, WS, KEY, apply=True, guard=guard)
-    assert (report['status'], report['reason']) == ('stopped', 'lock_lost'), report
-    assert rows_by_key(projects)['VOICE#s1', 'SESSION']['workspace_id'] == WS  # the first project's, stamped
-    assert report['read'] == 2  # the second project's pointers never read
+    assert (report.get('status'), report.get('reason')) == ('stopped', 'lock_lost'), report
+    assert rows_by_key(projects)['VOICE#s1', 'SESSION'].get('workspace_id') == WS  # the first project's, stamped
+    assert report.get('read') == 2  # the second project's pointers never read
