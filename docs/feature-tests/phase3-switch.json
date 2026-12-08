@@ -73757,6 +73757,143 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.467.01",
+      "aliases": [
+        "7.467.1"
+      ],
+      "title": "The heartbeat skips an agent that is on with no owner, named, instead of reading its trigger again every tick; the owner refusals carry codes and say which race they lost (7.462.00's follow-up).",
+      "source": {
+        "changelog": "7.467.01",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_it_is_skipped_named_before_its_trigger_is_read",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0df6a81c9cb9247e1ba96e238c23b596af137e5a4354f6a069cddf41c83dbfc7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_new_reviews_are_not_read_again_every_tick",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0df6a81c9cb9247e1ba96e238c23b596af137e5a4354f6a069cddf41c83dbfc7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_an_engineering_agent_is_skipped_before_its_readiness_and_trigger",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0df6a81c9cb9247e1ba96e238c23b596af137e5a4354f6a069cddf41c83dbfc7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_no_owner.py::TestAnAgentOnWithNoOwner::test_it_runs_again_once_it_has_an_owner",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0df6a81c9cb9247e1ba96e238c23b596af137e5a4354f6a069cddf41c83dbfc7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_run_now_of_an_ownerless_agent_names_its_code",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_a_run_now_an_erasure_beat_to_the_lock_says_no_owner_not_busy",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_a_resume_an_erasure_beat_to_the_lock_says_no_owner_not_busy",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_a_run_now_refused_by_another_run_still_says_busy",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_owner_moved_meanwhile_names_its_code",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_agent_archived_meanwhile_is_404_not_owner_moved",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_owner_codes.py::test_a_second_engineering_run_now_is_refused_as_busy",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "26b4c52ac7010251c6c449a72a0d133d0f41ca119a10b1105a21a661c2ca680f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_owner_codes.py::test_a_run_now_an_erasure_beat_to_the_lock_says_no_owner",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "26b4c52ac7010251c6c449a72a0d133d0f41ca119a10b1105a21a661c2ca680f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

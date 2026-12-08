@@ -81,8 +81,9 @@ def _ctx(**overrides: Any) -> hb.Context:
 
 
 def _agent(**overrides: Any) -> dict[str, Any]:
+    # (an owner, as every agent made since 7.462.00 has: one without is skipped, test_heartbeat_no_owner.py)
     agent: dict[str, Any] = {'agent_id': AGENT_ID, 'enabled': True, 'status': 'active', 'scope': SCOPE,
-                             'created_at': _iso(NOW - timedelta(days=30)), 'triggers': []}
+                             'created_at': _iso(NOW - timedelta(days=30)), 'triggers': [], 'owner_sub': 'admin-sub'}
     agent.update(overrides)
     return agent
 

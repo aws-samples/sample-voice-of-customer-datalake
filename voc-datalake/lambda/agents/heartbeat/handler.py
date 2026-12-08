@@ -5,9 +5,11 @@ enabled, non-archived agent an administrator has not paused (7.52.00) it:
 
 1. heals the run lock — a lock pointing at a finished or missing run is cleared,
    and a run active for longer than ``STALE_RUN_HOURS`` is failed as stale;
-2. skips the agent while it has an active run (one active run per agent), when
-   the month's model calls reached ``budget.monthly_call_cap``, or when today's
-   scheduled runs reached ``budget.max_scheduled_runs_per_day`` (≤ 2);
+2. skips the agent while it has an active run (one active run per agent), when it
+   has no owner to run as (7.467.01: ``no_owner``, before any trigger is read; no
+   run of it could start, agents_store.start_run), when the month's model calls
+   reached ``budget.monthly_call_cap``, or when today's scheduled runs reached
+   ``budget.max_scheduled_runs_per_day`` (≤ 2);
 3. evaluates every trigger — ``new_reviews`` (reviews in scope processed since the
    agent's ``last_run_cursor``, read from the feedback date GSI, with a cooldown
    after the last run), ``schedule`` (12h / 24h / cron in the trigger's time zone)
@@ -451,6 +453,10 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     """One agent's tick; the outcome (``started`` or a skip reason)."""
     if _heal_lock(table, agent, ctx.now):
         return 'active_run'
+    if not _has_owner(agent):
+        # (7.467.01, VBF-2 part b2's follow-up) no run starts without an owner (agents_store.start_run), so its trigger would stay
+        # due and be read again every tick: skipped, named, before any trigger is read.
+        return store.record_skip(table, agent, NO_OWNER)
     reason = _skip_reason(agent, ctx.now)
     if reason:
         return store.record_skip(table, agent, reason)
@@ -478,6 +484,16 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     logger.info('Agent run started', extra={'agent_id': agent['agent_id'], 'run_id': run['run_id'],
                                             'trigger': decision.trigger})
     return 'started'
+
+
+#: (7.467.01) The skip of an agent that is on with no owner to run as (an erasure of its owner raced its turn-off, or an
+#: agent older than owners): the administrator who turns it on again owns it (api/agents_handler.py).
+NO_OWNER: Final = 'no_owner'
+
+
+def _has_owner(agent: Mapping[str, Any]) -> bool:
+    owner = agent.get('owner_sub')
+    return isinstance(owner, str) and bool(owner)
 
 
 def _eligible(agent: Mapping[str, Any]) -> bool:

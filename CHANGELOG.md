@@ -18,6 +18,37 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.467.01] - 2026-12-08
+
+The heartbeat skips an agent that is on with no owner, named, instead of reading its trigger again every tick; the
+owner refusals carry codes and say which race they lost (7.462.00's follow-up).
+
+### Fixed
+
+- **An agent on with no owner (7.462.00's follow-up, a train 28 landing blocker).** Such an agent (one an erasure's
+  turn-off raced, or one older than owners; 7.462.00's upgrade notes) can start no run: `store.start_run` holds its
+  lock to an agent with an owner, in the same transaction as the trigger's state (`last_schedule_fired_at`, a
+  threshold's baselines, the `new_reviews` cursor). So its trigger stayed due, and every 15-minute tick read it
+  again (up to 30 days of reviews for `new_reviews`), with nothing saying why. Now the heartbeat
+  (`lambda/agents/heartbeat/handler.py` `process_agent`) skips it before any trigger is read, recording
+  `last_skip_reason` `no_owner` on the agent (once, as every skip). An engineering agent is skipped the same way, before
+  its readiness and its trigger are read. The administrator who turns it on again owns it (7.462.00), and its next
+  tick runs it.
+- **The owner refusals' codes.** `OWNER_FIRST` answers with `code` `agent_owner_missing`, and `OWNER_MOVED` with
+  `agent_owner_moved`.
+- **`owner_read`'s failed conditions told apart** (`shared/agents_store.py` `update_agent`). A write held to the owner
+  it read whose condition failed reads the agent again, strongly consistent: if the agent was archived or deleted
+  meanwhile it answers 404, as before 7.462.00; only an agent still there answers 409 `OWNER_MOVED`.
+- **The race-lost message** (`api/agents_handler.py` `_run_refused`). A Run now (an agent's or an engineering
+  agent's) or a resume whose lock an erasure won between the route's read and the start answers 409 `OWNER_FIRST`,
+  read again strongly consistent, not "This agent already has a run in progress", which stays for a lock another run
+  holds.
+
+### Upgrade notes
+
+- None beyond 7.462.00's: an agent that is on with no owner now reads `last_skip_reason: no_owner` until an
+  administrator turns it on again.
+
 ## [7.467.00] - 2026-12-08
 
 3h-M3, slice M3-3b, part 3b-2: M3's delta deletes a conversation's copy when its owner deleted it in the deployment

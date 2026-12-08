@@ -798,6 +798,7 @@ def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now:
 
 #: (7.462.00) An agent whose ``owner_sub`` changed since the route read it: an erasure may have cleared it.
 OWNER_MOVED: Final = "This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again"
+OWNER_MOVED_CODE: Final = 'agent_owner_moved'
 #: ``update_agent``'s ``owner_read`` default: no condition on the owner.
 ANY_OWNER: Final = object()
 
@@ -835,12 +836,19 @@ def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, update
         )['Attributes']
     except ClientError as exc:
         if is_conditional_check_failure(exc):
-            if owner_read is not ANY_OWNER:
-                raise ConflictError(OWNER_MOVED) from exc
+            if owner_read is not ANY_OWNER and _still_there(table, agent_id, workspace, allow_archived):
+                raise ConflictError(OWNER_MOVED, code=OWNER_MOVED_CODE) from exc
             raise NotFoundError('Agent not found') from exc
         raise _service_error('update the agent', exc) from exc
     except BotoCoreError as exc:
         raise _service_error('update the agent', exc) from exc
+
+
+def _still_there(table: Any, agent_id: str, workspace: WorkspaceScope | None, allow_archived: bool) -> bool:
+    """Whether an agent whose conditioned update failed still exists (and, unless ``allow_archived``, is not archived),
+    read strongly consistent (``get_agent``): then its owner moved (409), else it is gone (404, as before 7.462.00)."""
+    found = get_agent(table, agent_id, workspace=workspace)
+    return found is not None and (allow_archived or found.get('status') != AGENT_STATUS_ARCHIVED)
 
 
 def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any]) -> None:

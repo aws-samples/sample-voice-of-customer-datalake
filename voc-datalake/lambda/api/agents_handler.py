@@ -450,6 +450,9 @@ OWNER_NOT_A_MEMBER: Final = "owner_sub names who this agent's runs act as: one o
 #: of its owner turned it off and cleared ``owner_sub`` (jobs/retention/person_fields.py ``_turned_off``), or an older
 #: agent never had one. Turning it on makes the administrator who does it its owner (``_owner_when_turned_on``).
 OWNER_FIRST: Final = "This agent has no owner to run as: turn it on (you become its owner) before running it"
+OWNER_FIRST_CODE: Final = 'agent_owner_missing'
+#: A start or a resume whose lock is held by another run.
+RUN_IN_PROGRESS: Final = 'This agent already has a run in progress'
 
 
 def _owner_kept(fields: Mapping[str, Any], read: Mapping[str, Any]) -> object:
@@ -474,7 +477,17 @@ def _owner_when_turned_on(fields: Mapping[str, Any], caller: Caller) -> dict[str
 def _refuse_ownerless_run(agent: Mapping[str, Any]) -> None:
     """409 for a run of an agent with no ``owner_sub`` (Run now, a decided run's resume): it would act as no one."""
     if not agent.get('owner_sub'):
-        raise ConflictError(OWNER_FIRST)
+        raise ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
+
+
+def _run_refused(agent_id: str, busy: str) -> ConflictError:
+    """The 409 for a start or a resume its lock refused: ``OWNER_FIRST`` when the agent has lost its owner since the
+    route read it (an erasure won the race: agents_store.start_run and agent_run_resume hold the lock to an owner),
+    else ``busy``, read again strongly consistent (``_stored_agent``: 404 for one archived or gone meanwhile, as
+    update_agent answers)."""
+    if not _stored_agent(agent_id).get('owner_sub'):
+        return ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
+    return ConflictError(busy)
 
 
 def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext | None,
@@ -703,7 +716,7 @@ def run_agent(agent_id: str):
         workflow_revision=store.plain(workflow.get('revision')) or 1,
     ), now=now)
     if run is None:
-        raise ConflictError('This agent already has a run in progress')
+        raise _run_refused(agent_id, RUN_IN_PROGRESS)
     run = store.launch_run(table, run, now=now)
     logger.info('Agent run started', extra={'agent_id': agent_id, 'run_id': run['run_id'], 'trigger': 'manual'})
     return _json(202, {'run': store.run_view(run)})
@@ -802,7 +815,7 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
                             model_choice=model),
         client=_start_client(), function=function, now=store.utc_now())
     if started.run is None or started.answer is None:
-        raise ConflictError('This agent already has a run in progress')
+        raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS)
     answer, run = started.answer, started.run
     logger.info('Engineering agent run', extra={'agent_id': agent['agent_id'], 'run_id': run['run_id'],
                                                 'outcome': answer.outcome})
@@ -896,7 +909,7 @@ def _resume(table: Any, agent: dict, run: dict, record: dict) -> dict:
         return agent_run_resume.resume_run(table, agent, run, record, now=store.utc_now())
     except agent_run_resume.ResumeRefused as refused:
         if refused.reason == agent_run_resume.AGENT_BUSY:
-            raise ConflictError('This agent already has a run in progress') from refused
+            raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS) from refused
         raise ConflictError(RUN_ALREADY_DECIDED) from refused
 
 
