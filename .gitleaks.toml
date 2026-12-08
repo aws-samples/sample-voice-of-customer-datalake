@@ -84,7 +84,7 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 paths = ['''^docs/feature-tests/phase3-switch\.json$''']
 regexTarget = "line"
-regexes = ['''^\s*"(voc-datalake|scripts|docs|\.)[^"]*": "[0-9a-f]{64}",?$''']
+regexes = ['''"(voc-datalake|scripts|docs|\.)[^"]*": "[0-9a-f]{64}"''']
 
 [[allowlists]]
 description = "`logo_pending_s3_key` is a DynamoDB attribute NAME (an S3 object key), not a credential."
