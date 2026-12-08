@@ -87,6 +87,17 @@ regexTarget = "line"
 regexes = ['''"(voc-datalake|scripts|docs|\.)[^"]*": "[0-9a-f]{64}"''']
 
 [[allowlists]]
+description = """The same registry pairs, judged by the match itself: train 26's landing scan flagged one
+`…project_keys.py` pair the line rule above did not clear, while every identical pair passed (gitleaks' line for that
+finding was not the pair's own). Only that file, and only a match that is a file's name beside a 64-hex content
+hash."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/feature-tests/phase3-switch\.json$''']
+regexTarget = "match"
+regexes = ['''^[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,8}":\s*"[0-9a-f]{64}"$''']
+
+[[allowlists]]
 description = "`logo_pending_s3_key` is a DynamoDB attribute NAME (an S3 object key), not a credential."
 targetRules = ["generic-api-key"]
 regexTarget = "match"
