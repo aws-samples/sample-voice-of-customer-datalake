@@ -90,7 +90,8 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,design-tools} [--apply]
+         company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,design-tools,memory-imports,
+         import-processed} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -307,6 +308,9 @@ class Store:
     #: 3g3-c, E2: the engineering workspace bucket's name, or None when the deployment has none (it is made only with
     #: -c engineeringAgents=true: migrate_default.py ``blocker_bucket``). Unwired, none: the step copies nothing.
     engineering_bucket: Callable[[], str | None] = lambda: None
+    #: 7.436.00: the S3 import bucket's name (M1's lookup, migrate_default.py ``bucket_names``: SetupError when absent),
+    #: read when the ``import-processed`` step first needs it.
+    import_bucket_name: Callable[[], str] = lambda: ''
     #: E2, on a bucket the caller names: one listing page (``object_page``'s), a listed object's bytes read whole
     #: (migration_objects.py ``read_listed``: the rules' check before a page writes), and one object's copy at its
     #: key in default with its bytes rewritten (migration_objects.py ``copy_object``'s ``target`` and ``rewrite``).
@@ -841,8 +845,8 @@ def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder:
 #: Each copy step: the table it walks and the families it copies there (migration_families.py's names), whose keys
 #: move by default's prefix; a family with a rule of its own rewrites its items further (``COPY_TRANSFORMS``: the
 #: settings' ``sources``). ``feedback``'s rows hold object keys (rewritten to the objects' copies, ``feedback_item``),
-#: and so do the row-object steps' (``ROW_OBJECT_STEPS``); an import's page is named by its id
-#: (``memory-imports/{id}.json``), left for the S3 prefix copy. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
+#: and so do the row-object steps' (``ROW_OBJECT_STEPS``); an import's page (``memory-imports/{id}.json``) is the
+#: ``memory-imports`` step's to copy, its record's key renamed by ``memory``'s rule. ``forms`` copies the feedback forms (``FEEDBACK_FORM``:
 #: each form, its revisions, funnel counters and saved AI reports, the prototypes' pin forms; ``FEEDBACK_FORM_TEST``:
 #: the test responses) and the pins (``PINS#{form}``), their ids as they are: every deployment form id is the one its
 #: row or prototype names (shared/prototype_pins.py ``form_id_of``). The short-lived rows (``form_sessions``, ttl: a
@@ -876,8 +880,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
     # (``MEMCURSOR`` / ``SESSION#{id}``, so a copied session is not mined again after the switch) and the imports'
     # records; an event whose memory the deployment does not hold refuses (``EventMemories``). An
-    # import's original page is an object (``memory-imports/{id}.json``, named by its id, never on the row), which a
-    # later slice's S3 prefix copy will move, not this step.
+    # import's original page is an object (``memory-imports/{id}.json``, its record's ``s3_key``, which the readers
+    # rebuild from the id): the ``memory-imports`` step copies it (7.436.00), and this step names the copy's key on
+    # default's record (``memory_item``).
     'memory': ('voc-memory', ('memory',)),
     # M2 #4: each person's own conversations (``USER#{sub}`` / ``CONV#{id}``; a stopped run's ``RUNCANCEL#`` marker is
     # short-lived, never copied), each owner listed in
@@ -1118,11 +1123,31 @@ def memory_item(item: dict[str, Any]) -> dict[str, Any]:
     if _is_memory_partition(source) and sort_key.startswith(MEMORY_SK_PREFIX) and (
             item.get('memory_id') != sort_key.removeprefix(MEMORY_SK_PREFIX)):
         raise copier.ItemRefused('memory', MEMORY_ID_MISMATCH)
+    if source == IMPORT_PK and 's3_key' in item:
+        item['s3_key'] = _import_page_key(item)
     return item
 
 
 #: A memory whose ``memory_id`` is not its sort key's id (shared/memory_store.py writes both from one id).
 MEMORY_ID_MISMATCH: Final = 'memory_id_mismatch'
+#: An import's record (shared/memory_store.py ``IMPORT_PK``), and its refusal when it names anything but its page.
+IMPORT_PK: Final = memory_store.IMPORT_PK
+UNKNOWN_IMPORT_KEY: Final = 'unknown_import_key'
+
+
+def _import_page_key(item: Mapping[str, Any]) -> str:
+    """7.436.00: an import record's ``s3_key`` in default, the key the ``memory-imports`` step copies its page to
+    (migration_objects.py ``memory_import_key``), so no row of default names a key default does not hold; ItemRefused
+    (``unknown_import_key``) for one naming anything but a page under ``memory-imports/``."""
+    ws = str(item['pk']).removeprefix('WS#').removesuffix(f'#{IMPORT_PK}')
+    key = item.get('s3_key')
+    own = f'{memory_store.IMPORT_PREFIX}{item.get("sk")}.json'  # its own page in the deployment, by its id
+    if key != own:
+        raise copier.ItemRefused('memory', UNKNOWN_IMPORT_KEY)
+    try:
+        return objects.memory_import_key(ws, own)
+    except ValueError as error:
+        raise copier.ItemRefused('memory', UNKNOWN_IMPORT_KEY) from error
 
 
 def conversations_item(item: dict[str, Any]) -> dict[str, Any]:
@@ -2155,6 +2180,9 @@ class ObjectPlan:
     rewrite: Callable[[str, bytes, str], bytes] | None = None
     rewritten: Callable[[str], bool] = lambda _key: False
     left_behind: Callable[[str], bool] | None = None
+    #: 7.436.00: a listed object the step cannot read (migration_objects.py ``archived``: GLACIER), which stops it by
+    #: ``object_archived`` before its page writes anything; none for a bucket no rule archives.
+    archived: Callable[[objects.Listed], bool] = lambda _listed: False
 
 
 #: M2g2: the raw data bucket's ``raw/`` and ``silver/`` into ``ws/{d}/raw/`` and ``ws/{d}/silver/``, as they were,
@@ -2188,6 +2216,40 @@ ENGINEERING_PLAN: Final = ObjectPlan(
     rewrite=lambda key, body, ws: eng_objects.moved_body(key, body, ws, _rescoped), rewritten=eng_objects.rewritten)
 
 
+#: 7.436.00, the two S3 prefixes M1 placed ``moves`` with no step until then (docs/multi-workspace.md, "What moves: the
+#: S3 prefixes"), each a walk of its own: a done ``objects`` walk is never walked again, so a prefix added to it would
+#: never be copied. The steps' names, their walked stores' names in their checkpoints and digest records (each step's
+#: checkpoint is its own: the raw bucket's import pages beside the ``objects`` step's), and the import bucket's own.
+MEMORY_IMPORTS: Final = 'memory-imports'
+IMPORT_PROCESSED: Final = 'import-processed'
+IMPORT_STORE: Final = 'import-bucket'
+
+
+def _bucket_page(store: Store, bucket: str, prefix: str, after: str | None) -> tuple[list[objects.Listed], str | None]:
+    return store.bucket_page(bucket, prefix, after)
+
+
+def _bucket_copy(store: Store, bucket: str, ws: str, family: str, listed: objects.Listed, renew: Callable[[], None],
+                 target: str, rewrite: Callable[[bytes], bytes] | None) -> objects.Copied:
+    return store.bucket_copy(bucket, ws, family, listed, renew, target, rewrite)
+
+
+#: The raw data bucket's ``memory-imports/{id}.json`` into ``ws/{d}/memory-imports/{id}.json``, as they are (the key
+#: default's import reader builds from the id: shared/memory_store.py ``import_object_key``); nothing left behind.
+MEMORY_IMPORTS_PLAN: Final = ObjectPlan(
+    step=MEMORY_IMPORTS, store_name=OBJECTS_STORE, prefixes=objects.MEMORY_IMPORTS_PREFIXES,
+    bucket=lambda store: store.raw_bucket_name(), target=objects.memory_import_key, page=_bucket_page,
+    copy=_bucket_copy)
+#: The S3 import bucket's ``processed/<source>/<file>`` into ``ws/{d}/processed/<source>/<file>`` in the same bucket, as
+#: they are (where default's import list and reprocess read them). An archived one (GLACIER past 30 days) stops the
+#: step, named, before its page writes. Each copy fires the bucket's trigger, whose ingestor imports only for an
+#: active workspace: M2 never runs once default is (the steps' opening check, ``_own_default_ready``).
+PROCESSED_PLAN: Final = ObjectPlan(
+    step=IMPORT_PROCESSED, store_name=IMPORT_STORE, prefixes=objects.PROCESSED_PREFIXES,
+    bucket=lambda store: store.import_bucket_name(), target=objects.processed_key, page=_bucket_page,
+    copy=_bucket_copy, archived=objects.archived)
+
+
 def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
                  now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
     """M2g2, ``objects`` (migration_objects.py says how each object is copied): the raw data bucket's current
@@ -2209,6 +2271,25 @@ def engineering_objects_step(store: Store, dry_run: Callable[[], Mapping[str, An
     return _object_step(ENGINEERING_PLAN, store, dry_run, apply=apply, holder=holder, now=now, max_pages=max_pages)
 
 
+def memory_imports_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                        now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+    """7.436.00, ``memory-imports``: the raw data bucket's current import pages into default's
+    ``ws/{d}/memory-imports/`` (``MEMORY_IMPORTS_PLAN``), by the objects step's walk: each put only if new, a copy
+    already there compared, paged, checkpointed and digested, each page under the migration lock. A dry run lists and
+    counts, and reads no object."""
+    return _object_step(MEMORY_IMPORTS_PLAN, store, dry_run, apply=apply, holder=holder, now=now, max_pages=max_pages)
+
+
+def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                          now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+    """7.436.00, ``import-processed``: the S3 import bucket's current ``processed/`` files into default's
+    ``ws/{d}/processed/`` in the same bucket (``PROCESSED_PLAN``), by the same walk; an archived file (GLACIER) stops
+    the step by ``object_archived`` before its page writes anything (the dry run counts the whole listing; ``--apply``
+    stops at the first page holding one, its earlier pages copied: run the dry run first), for the operator to
+    restore them first. The source folders' waiting files stay where they are."""
+    return _object_step(PROCESSED_PLAN, store, dry_run, apply=apply, holder=holder, now=now, max_pages=max_pages)
+
+
 def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
@@ -2228,6 +2309,8 @@ def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[s
 def _object_stop(stopped: Exception) -> dict[str, Any]:
     """An object walk's stop as its report names it: its reason (a refusal's own, else ``object_refused``) and the
     family (the prefix)."""
+    if isinstance(stopped, objects.ObjectArchived):  # counted by prefix, never a key (7.436.00)
+        return {'reason': stopped.reason, 'family': stopped.family, f'{stopped.family}_archived': stopped.count}
     if isinstance(stopped, objects.ObjectRefused):
         return {'reason': stopped.reason or OBJECT_REFUSED, 'family': stopped.family}
     reasons = {objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED}
@@ -2271,6 +2354,17 @@ def _left(plan: ObjectPlan, key: str) -> bool:
     return plan.left_behind is not None and plan.left_behind(key)
 
 
+def _archived_count(plan: ObjectPlan, listed: list[objects.Listed]) -> int:
+    return sum(1 for entry in listed if not _left(plan, entry.key) and plan.archived(entry))
+
+
+def _refuse_archived(plan: ObjectPlan, family: str, listed: list[objects.Listed]) -> None:
+    """ObjectArchived (``object_archived``, the page's count) when the page lists an object the step cannot read
+    (``plan.archived``), before the page writes anything."""
+    if count := _archived_count(plan, listed):
+        raise objects.ObjectArchived(family, count)
+
+
 def _left_fields(plan: ObjectPlan, left: Mapping[str, int]) -> dict[str, Any]:
     """The report's and the checkpoint's count of what the walk left behind: only for a plan that leaves any."""
     return {LEFT_BEHIND_FIELD: dict(left)} if plan.left_behind is not None else {}
@@ -2285,19 +2379,26 @@ def _count_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str,
     counts = {family: {'objects': 0, 'bytes': 0, **({'left_behind': 0} if plan.left_behind is not None else {})}
               for family in plan.prefixes}
     cursor: Mapping[str, Any] | None = None
+    archived: dict[str, int] = {}  # the archived objects per prefix (7.436.00): the whole listing's, refused at its end
     for _page in range(max_pages):
         family, after = objects.cursor_family(cursor, plan.prefixes)
         listed, last = plan.page(store, bucket, plan.prefixes[family], after)
+        archived[family] = archived.get(family, 0) + _archived_count(plan, listed)
         for entry in listed:
             if _left(plan, entry.key):
                 counts[family]['left_behind'] += 1
                 continue
+            if plan.archived(entry):
+                continue  # counted: the whole listing's archived objects refuse at its end
             _placed(plan, ws, family, entry.key)
             _checked_rules(store, plan, bucket, ws, family, entry)
             counts[family]['objects'] += 1
             counts[family]['bytes'] += entry.size
         cursor = objects.next_cursor(family, last, plan.prefixes)
         if cursor is None:
+            for name, count in archived.items():
+                if count:
+                    raise objects.ObjectArchived(name, count)
             return counts
     return None
 
@@ -2374,6 +2475,7 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
         if not store.renew_lock(holder):
             raise PageLockHeld(MIGRATION_LOCK)
 
+    _refuse_archived(plan, family, listed)  # an archived object stops the page before it writes anything
     if plan.rewrite is not None:
         for entry in listed:  # the rules first: an object they refuse stops the page before it writes anything
             if not _left(plan, entry.key):
@@ -2410,9 +2512,10 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                     **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
                     DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
-                    ENGINEERING_OBJECTS: engineering_objects_step}
+                    ENGINEERING_OBJECTS: engineering_objects_step, MEMORY_IMPORTS: memory_imports_step,
+                    IMPORT_PROCESSED: import_processed_step}
 #: The steps that walk pages, given the operator's ``--max-pages``.
-PAGED_STEPS: Final = frozenset({*COPY_STEPS, OBJECTS, ENGINEERING_OBJECTS})
+PAGED_STEPS: Final = frozenset({*COPY_STEPS, OBJECTS, ENGINEERING_OBJECTS, MEMORY_IMPORTS, IMPORT_PROCESSED})
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -2605,6 +2708,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                                                                  move, key, renew),
         # E2: the engineering workspace bucket M1 finds (its blocker bucket, by its logical id; None when not deployed).
         engineering_bucket=lambda: m1.blocker_bucket(deployment.resources, ENGINEERING_BUCKET),
+        import_bucket_name=lambda: m1.bucket_names(deployment.resources)['import'],
         bucket_page=lambda bucket, prefix, after: objects.listing_page(aws.client('s3'), bucket, prefix, after),
         bucket_object=lambda bucket, family, listed: objects.read_listed(aws.client('s3'), bucket, family, listed),
         bucket_copy=lambda bucket, ws, family, listed, renew, target, rewrite: objects.copy_object(

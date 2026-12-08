@@ -21,10 +21,12 @@ decisions, the S3 client injected.
   already there is compared, never uploaded again.
 - **As it was** (addition 3): its content type, cache control, encoding, disposition and language, its user metadata
   (``connector``, ``connector-version`` and the rest), its tags, and its encryption (the same customer-managed key:
-  ``SSEKMSKeyId``, and the bucket key setting). The copy wakes no ingestion and no extraction: the raw bucket's one
-  notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its handler
-  takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
-  ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there.
+  ``SSEKMSKeyId``, and the bucket key setting). In the raw bucket the copy wakes no ingestion and no extraction: its
+  one notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its
+  handler takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
+  ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there. In the S3 import bucket (7.436.00's
+  ``processed/``) each copied ``.csv``/``.json``/``.jsonl`` fires the ingestor, which refuses a workspace that is not
+  active: M2 runs only while default is the migration's ``migrating`` one.
 - **Checked by digest**: a SHA-256 of the bytes as read (never S3's composite checksum of a multipart object, which
   is not one) and of the headers above with the tags (``headers_digest``). A new copy is sent with its SHA-256
   (``ChecksumSHA256``, each part's on a multipart upload), so S3 refuses bytes that are not the ones read, and its
@@ -52,7 +54,7 @@ import hashlib
 import json
 import sys
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode
@@ -128,20 +130,88 @@ def copy_key(ws: str, key: str) -> str:
     """The copy's key in default: ``ws/{d}/`` and the key as it is (shared/retention.py ``migration_copy_key``, the
     key an erasure deletes; a folder marker's trailing ``/`` kept). ValueError for a key under neither prefix, or
     with a ``//``, ``.`` or ``..`` segment."""
-    if not key.startswith(tuple(COPY_PREFIXES.values())):
-        raise ValueError('only raw/ and silver/ objects are copied')
+    return _under_default(ws, key, tuple(COPY_PREFIXES.values()))
+
+
+def _under_default(ws: str, key: str, prefixes: tuple[str, ...]) -> str:
+    if not key.startswith(prefixes):
+        raise ValueError(f'only {", ".join(prefixes)} objects are copied by this step')
     if any(part in ('.', '..') for part in key.split('/')) or '//' in key:
         raise ValueError('an object key with a //, . or .. segment is never copied')
     return f'ws/{ws}/{key}'
 
 
+#: 7.436.00, the ``memory-imports`` step: the raw data bucket's import pages (shared/memory_store.py
+#: ``import_object_key``: ``memory-imports/{id}.json``, a workspace's under ``ws/{ws}/``), one family.
+MEMORY_IMPORTS_PREFIXES: Final[Mapping[str, str]] = {'memory-imports': 'memory-imports/'}
+#: 7.436.00, the ``import-processed`` step: the S3 import bucket's archived files (``processed/<source>/<file>``, put
+#: there by hand: api/s3_import_handler.py; a workspace's under ``ws/{ws}/``, its ``_bucket_key``), one family. Every
+#: other top-level folder is a source's waiting files, kept where they are (M1's ``import_files_waiting``).
+PROCESSED_PREFIXES: Final[Mapping[str, str]] = {'processed': 'processed/'}
+
+
+def memory_import_key(ws: str, key: str) -> str:
+    """An import page's copy in default: ``ws/{d}/memory-imports/{id}.json``, the key default's reader builds from the
+    import's id; ValueError for any other key, or one with a ``//``, ``.`` or ``..`` segment."""
+    return _under_default(ws, key, tuple(MEMORY_IMPORTS_PREFIXES.values()))
+
+
+def processed_key(ws: str, key: str) -> str:
+    """An archived import file's copy in default: ``ws/{d}/processed/<source>/<file>``, where default's import list and
+    reprocess read it; ValueError for any other key, or one with a ``//``, ``.`` or ``..`` segment."""
+    return _under_default(ws, key, tuple(PROCESSED_PREFIXES.values()))
+
+
+#: The storage classes whose objects a GET is refused until they are restored (S3's ``InvalidObjectState``): the
+#: import bucket's rule moves ``processed/`` to GLACIER after 30 days (lib/stacks/ingestion-stack.ts).
+ARCHIVED_CLASSES: Final = frozenset({'GLACIER', 'DEEP_ARCHIVE'})
+#: A step's stop when a listed object is archived: named by prefix, before its page writes anything, for the operator
+#: to restore the objects (or decide to leave them) first; never copied at another key or in part.
+OBJECT_ARCHIVED: Final = 'object_archived'
+
+
 @dataclass(frozen=True)
 class Listed:
-    """One object of a listing page: its key, its size and its ETag (the version the copy reads)."""
+    """One object of a listing page: its key, its size, its ETag (the version the copy reads) and its storage class
+    (``''`` when the listing gave none: S3 names STANDARD)."""
 
     key: str
     size: int
     etag: str
+    storage: str = ''
+    #: An archive-class object whose restore has finished (its GET answers until the restore expires).
+    restored: bool = False
+
+
+#: HEAD's answers for an object no longer there (the import bucket's 90-day expiry runs in the background).
+_GONE: Final = frozenset({'404', 'NoSuchKey', 'NotFound'})
+
+
+def _restored(s3: Any, bucket: str, key: str) -> bool | None:
+    """Whether an archived object's restore has finished: its HEAD's ``Restore`` header names
+    ``ongoing-request="false"`` (S3's form; absent: never restored, ``"true"``: still restoring); None when the
+    object is gone since the listing (expired), so the page leaves it out as if never listed."""
+    try:
+        head = s3.head_object(Bucket=bucket, Key=key)
+    except Exception as error:
+        if _error_code(error) in _GONE:
+            return None
+        raise
+    return 'ongoing-request="false"' in str(head.get('Restore', ''))
+
+
+class ObjectArchived(ObjectRefused):
+    """Archived objects the step cannot read (``OBJECT_ARCHIVED``), counted (``count``: the dry run's over the whole
+    listing, ``--apply``'s over its page), never named by key."""
+
+    def __init__(self, family: str, count: int) -> None:
+        super().__init__(family, OBJECT_ARCHIVED)
+        self.count = count
+
+
+def archived(listed: Listed) -> bool:
+    """Whether the listed object is in an archive class and not restored, its GET refused (``ARCHIVED_CLASSES``)."""
+    return listed.storage in ARCHIVED_CLASSES and not listed.restored
 
 
 def listing_page(s3: Any, bucket: str, prefix: str, after: str | None,
@@ -152,10 +222,20 @@ def listing_page(s3: Any, bucket: str, prefix: str, after: str | None,
     if after:
         request['StartAfter'] = after
     response = s3.list_objects_v2(**request)
-    found = [Listed(str(entry['Key']), int(entry.get('Size', 0)), str(entry.get('ETag', '')))
+    found = [Listed(str(entry['Key']), int(entry.get('Size', 0)), str(entry.get('ETag', '')),
+                    str(entry.get('StorageClass', '')))
              for entry in response.get('Contents', [])]
-    more = bool(response.get('IsTruncated')) and bool(found)
-    return found, found[-1].key if more else None
+    # An archived object stays in its class once restored (readable while the restore lasts): its HEAD says so. Only
+    # an archive-class object is asked, so a listing of any other bucket reads nothing more.
+    last = found[-1].key if found else None  # the listing's own last key, whatever the HEADs then leave out
+    kept: list[Listed] = []
+    for entry in found:
+        if entry.storage not in ARCHIVED_CLASSES:
+            kept.append(entry)
+        elif (restored := _restored(s3, bucket, entry.key)) is not None:
+            kept.append(replace(entry, restored=restored))
+    more = bool(response.get('IsTruncated')) and last is not None
+    return kept, last if more else None
 
 
 def next_cursor(family: str, last: str | None,

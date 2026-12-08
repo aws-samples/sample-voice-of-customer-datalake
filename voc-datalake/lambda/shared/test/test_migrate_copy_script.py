@@ -102,9 +102,13 @@ def test_m1s_stepped_families_are_exactly_the_copy_steps_families(script):
 
 
 def test_m1s_stepped_prefixes_are_exactly_the_objects_steps_prefixes(script):
-    """M1's list holds the ``objects`` step's prefixes and the row-object steps' (P2: the objects a row names)."""
-    stepped = set(script.objects.COPY_PREFIXES.values()) | set(script.objects.ROW_PREFIXES)
+    """M1's list holds the ``objects`` step's prefixes, the row-object steps' (P2: the objects a row names), and
+    7.436.00's ``memory-imports`` and ``import-processed`` steps' (the import bucket's by M1's ``import:`` name)."""
+    stepped = (set(script.objects.COPY_PREFIXES.values()) | set(script.objects.ROW_PREFIXES)
+               | set(script.objects.MEMORY_IMPORTS_PREFIXES.values())
+               | {f'import:{prefix}' for prefix in script.objects.PROCESSED_PREFIXES.values()})
     assert stepped == script.m1.quiet.STEPPED_PREFIXES
+    assert {plan.step for plan in (script.MEMORY_IMPORTS_PLAN, script.PROCESSED_PLAN)} <= set(script.PAGED_STEPS)
 
 
 # ── The decision ─────────────────────────────────────────────────────────────

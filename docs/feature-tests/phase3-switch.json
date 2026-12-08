@@ -58231,6 +58231,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.436.00",
+      "aliases": [
+        "7.436.0"
+      ],
+      "title": "3h-M2's two S3 prefixes with no step: migrate_copy.py memory-imports copies the raw data bucket's import pages and import-processed the import bucket's archived files into default, so M1 no longer re…",
+      "source": {
+        "changelog": "7.436.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_import_page_is_copied_where_defaults_reader_looks_for_it",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_an_archived_processed_file_stops_the_step_before_its_page_writes",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_once_the_archived_files_are_restored_a_rerun_copies_them",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_import_processed_refuses_once_default_is_no_longer_the_migrations",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_memory_step_names_the_import_pages_copy_on_defaults_import_row",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_m1_no_longer_holds_on_either_prefix_now_they_have_a_step",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d4620f3de9858ffd4791c10ebe075390caf61ed1fde2a8ab498a08a1baa998de",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Operator steps of the migration (scripts/workspaces/migrate_copy.py memory-imports and import-processed): no page, route or user flow changes, so no e2e can drive them; their behaviour is pinned by the registered unit tests against moto.",
+        "proposed_by": "voc-mp-h/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

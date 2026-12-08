@@ -2368,8 +2368,8 @@ project's partition, moves with the projects.
 | `prototypes/{id}/`, its `drafts/` | `ws/{d}/prototypes/{id}/…` | S6, S7 (served since 7.356.00; M2 copies each prototype row's page, 7.409.00, its pin metadata as it was, and no draft: a moved prototype's standalone pin widget needs its scoped form or the CSP function to accept its row's form before it posts: CHANGELOG 7.356.00, Open) |
 | `avatars/…` | `ws/{d}/avatars/…` | S6 (3e's checks, 7.37.00) |
 | `library/{item}/` | `ws/{d}/library/{item}/` | 7.62.00 |
-| `memory-imports/` | `ws/{d}/memory-imports/` | 7.15.00 (a page import's original) |
-| the import bucket's `processed/` | `ws/{d}/processed/` | 7.86.00 |
+| `memory-imports/` | `ws/{d}/memory-imports/` | 7.15.00 (a page import's original; M2's `memory-imports` step copies it, 7.436.00) |
+| the import bucket's `processed/` | `ws/{d}/processed/` | 7.86.00 (M2's `import-processed` step, 7.436.00: an archived file, GLACIER after 30 days, stops it until restored) |
 
 Quiescence leaves no file waiting in the import bucket (its root, its source folders, `ws/<file>`, and `processed/`
 within the trigger's retry window).
@@ -2787,7 +2787,8 @@ link's id.
     status, the one place default's hard delete finds it, refuses (`unlisted_partition`), as does one without its rank
     key (`gsi1sk`: no index row) or with no sub (both 7.376.00), and a memory in any other `MEM#` partition. An import's
     original page
-    (`memory-imports/{id}.json`, named by its id) is an object, for a later slice's S3 prefix copy. Memory retention
+    (`memory-imports/{id}.json`, named by its id and by its record's `s3_key`) is an object, which the
+    `memory-imports` step copies (7.436.00); this step names the copy's key on default's record. Memory retention
     archives (never deletes) and sweeps only active workspaces: an archive in the deployment after the copy reads as
     `changed`, for M3's delta. An event whose memory the deployment does not hold (only a failed write leaves one)
     refuses the step (`orphan_event`, 7.376.00): default's hard delete finds a memory's events from the memory, and
@@ -2866,8 +2867,25 @@ link's id.
 
     The notifications are confirmed: the product-doc extractor's suffix rules on `ws/` invoke it for a copied `.txt`
     or `.md`, and its full-match key pattern drops the copy. The other prefixes follow, each with its family: the
-    projects' objects (product documents, prototypes, avatars) with the projects (P2, below), and the library,
-    memory imports and the import bucket's `processed/` each with theirs.
+    projects' objects (product documents, prototypes, avatars) with the projects (P2, below), and the library with
+    its items. Memory imports and the import bucket's `processed/` have a step each (7.436.00, below).
+  - **The S3 prefixes with no family (7.436.00):** `migrate_copy.py memory-imports` copies the raw data bucket's
+    `memory-imports/` into `ws/{d}/memory-imports/`, and `import-processed` the import bucket's `processed/` into
+    `ws/{d}/processed/` in that bucket. Each is a walk of its own, by the objects step's rules (only current versions,
+    a GET then a conditional PUT, compared, paged under the lock, checkpointed, resumable): a done `objects` walk is
+    never walked again, so a prefix added to it would never be copied. `processed/` files older than 30 days are in
+    GLACIER, whose GET is refused until a restore finishes (the listing still says GLACIER; the HEAD's `Restore`
+    tells): the step counts them (`processed_archived: N`, no key named) and stops before its page writes. The dry run
+    counts the whole listing when it ends within `--max-pages`; `--apply` stops at the first page holding one, its
+    earlier pages copied, so run the dry run first and restore what it counts. A copy is a new object: the bucket's
+    90-day expiration counts from the copy, and the Glacier rule (on `processed/` only) never moves it, so a file lives
+    in default up to its age again past its own expiry (Open, the owner: keep that, or have the cleanup delete
+    default's copies 90 days after their source's date). Each copy into the import bucket fires its trigger, whose ingestor imports
+    only for an active workspace: M2 never runs once default is, and M3's delta must not copy `processed/` after it
+    opens default. Default's hard delete reaches both copies (each bucket's `ws/{d}/` sweep). M1's `s3_prefixes` lists
+    both as stepped (`import:processed/`, as it reports the import bucket's). The `memory` step names each import
+    record's copy key whenever it runs (no reader uses it: both rebuild the key from the id); a `memory` walk finished
+    before 7.436.00 is never walked again, so its records keep the old key.
   - **The projects (the voc-projects wave's P1, 7.408.00):** `migrate_copy.py projects` copies voc-projects'
     `projects` family (each project's partition, its document versions, its comment threads, the two registries),
     `pk` and `gsi1pk` under default's prefix; `migrate_copy.py project_links` copies a project's links in

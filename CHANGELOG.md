@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.436.00] - 2026-12-08
+
+3h-M2's two S3 prefixes with no step: `migrate_copy.py memory-imports` copies the raw data bucket's import pages and
+`import-processed` the import bucket's archived files into default, so M1 no longer refuses on either (the Mac's
+19:43; docs/multi-workspace.md, "What moves: the S3 prefixes").
+
+### Added
+
+- **`memory-imports`** (`scripts/workspaces/migrate_copy.py`): the raw data bucket's `memory-imports/{id}.json` into
+  `ws/{d}/memory-imports/{id}.json`, the key default's import reader builds from the id
+  (`shared/memory_store.py import_object_key`). A walk of its own (a done `objects` walk is never walked again), by the
+  objects step's rules: only current versions, a GET then a PUT with `If-None-Match: *`, a copy already there compared,
+  paged under the migration lock, checkpointed, digested and resumable.
+- **`import-processed`**: the S3 import bucket's `processed/<source>/<file>` into `ws/{d}/processed/<source>/<file>` in
+  that bucket, where default's import list and reprocess read it; the source folders' waiting files stay. A file
+  past 30 days is in GLACIER (the bucket's rule), whose GET is refused: the step counts them
+  (`processed_archived: N`, no key named) and stops before its page writes, dry run and `--apply` alike, until the
+  operator restores them; a restored file (still GLACIER in the listing, its HEAD's `Restore` finished) is copied.
+  The dry run counts the whole listing when it ends within `--max-pages`; `--apply` counts its page. Each copy fires
+  the bucket's trigger, whose ingestor imports only for an active workspace: M2 never runs once default is (pinned);
+  M3's delta must not copy `processed/` after it opens default.
+
+### Changed
+
+- **The `memory` step names an import record's copy:** each `MEMIMPORT` copy's `s3_key` becomes
+  `ws/{d}/memory-imports/{id}.json`, so no row of default names a key default does not hold (both readers rebuild it
+  from the id); a record naming anything but its page refuses (`unknown_import_key`).
+- **M1's `s3_prefixes`:** `memory-imports/` and `import:processed/` (the import bucket's, by the name M1 reports it
+  under) are stepped, so neither refuses any longer. A prefix placed `moves` with no step still refuses, named.
+- `company-context/` stays unplaced: its objects are named by the design system's rows, whose M2 step (voc-mp-g's)
+  copies them; placing the prefix waits for that step and for a count of the objects no row names.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_s3_prefixes.py` (against moto): each prefix's dry run and copy at the key its
+  reader builds, a rerun writing nothing new, `memory-imports` copied after a finished `objects` walk, an archived
+  file counted and stopping the step with nothing written, a restored one copied on a rerun, the step refused once
+  default is active, an import record's key renamed and any other key refused, and M1's list. The list-equality
+  tests in `test_migrate_copy_script.py` and `test_migration_quiet_script.py` hold both new names.
+
+### Upgrade notes
+
+- None for the app: operator steps. On b-, run `memory-imports` and `import-processed` (each a dry run first), and
+  restore any archived `processed/` files before `--apply` (the dry run names how many).
+- M2 has not run on any deployment yet (it waits on M1). A `memory` step run before this release would have left
+  default's import records naming the old key; its rerun would report them as differing, not rewrite them.
+- **Open (the owner):** a copy is a new object, so the import bucket's 90-day expiration counts from the copy: a
+  `processed/` file lives in default up to its age again past its own expiry (the deployment's original still
+  expires on time). Keep that, or have the cleanup delete default's copies past 90 days from their source's date.
+
 ## [7.435.00] - 2026-12-08
 
 3h-M2, a blocker family's step: **the Radar's reviews move into default** (the Mac's 19:43; on voc-mp-c's 7.427.00,

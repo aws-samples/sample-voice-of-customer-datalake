@@ -2275,9 +2275,10 @@ def test_the_report_names_a_family_and_a_prefix_waiting_for_its_step(script, mon
                                          ('voc-aggregates', 'SETTINGS#brand', 'config')))
     shown = script.families_block(counts)
     assert (shown['board'].get('awaiting_step'), 'awaiting_step' in shown['settings']) == (True, False)
-    prefixes = script.prefixes_block({'memory-imports/': script.quiet.PrefixCount('moves', current=1),
-                                      'raw/': script.quiet.PrefixCount('moves', current=1)})
-    assert (prefixes['memory-imports/'].get('awaiting_step'), 'awaiting_step' in prefixes['raw/']) == (True, False)
+    # A prefix placed ``moves`` whose step has not landed (none today since 7.436.00: the rule's own case).
+    prefixes = script.prefixes_block({'later/': script.quiet.PrefixCount('moves', current=1),
+                                      'memory-imports/': script.quiet.PrefixCount('moves', current=1)})
+    assert (prefixes['later/'].get('awaiting_step'), 'awaiting_step' in prefixes['memory-imports/']) == (True, False)
 
 
 @pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [

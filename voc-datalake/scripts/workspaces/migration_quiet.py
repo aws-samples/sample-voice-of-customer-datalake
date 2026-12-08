@@ -507,7 +507,12 @@ RAW_PREFIXES: Final[Mapping[str, str]] = {
 #: the cleanup too); a test on M2's side holds the
 #: lists equal. Any other prefix placed ``moves``, the import bucket's included (named ``import:…``), refuses as a
 #: blocker's until its step lands with its name here.
-STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/', 'prototypes/', 'library/'})
+STEPPED_PREFIXES: Final = frozenset({'raw/', 'silver/', 'avatars/', 'projects/', 'prototypes/', 'library/',
+                                     # 7.436.00: migrate_copy.py's ``memory-imports`` and ``import-processed`` steps
+                                     # (migration_objects.py ``MEMORY_IMPORTS_PREFIXES``, ``PROCESSED_PREFIXES``), the
+                                     # import bucket's by the name M1 reports it under (migrate_default.py
+                                     # ``object_counts``: ``import:``)
+                                     'memory-imports/', 'import:processed/'})
 
 
 def awaiting_step(name: str, kind: str) -> bool:

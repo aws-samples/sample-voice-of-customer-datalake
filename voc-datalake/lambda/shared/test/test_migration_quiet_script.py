@@ -571,9 +571,11 @@ def test_the_import_buckets_source_folders_are_kept_together_and_processed_moves
     counts = quiet.bucket_counts(bucket, 'import', quiet.IMPORT_PREFIXES, quiet.KEPT, 10)
     assert {name: (entry.kind, entry.current) for name, entry in counts.items()} == {
         'processed/': ('moves', 1), 'source folders': ('kept', 2)}
-    # ``processed/`` moves, but no M2 step copies it yet (``STEPPED_PREFIXES``): refused, named, until its step lands
-    assert quiet.prefixes_verdict(counts) == (
-        False, ('objects of a family with no workspace form or no M2 step yet: processed/ (1 versions)'))
+    # ``processed/`` moves, and its M2 step (7.436.00) is in ``STEPPED_PREFIXES`` by the name M1 reports it under
+    # (migrate_default.py ``object_counts``: ``import:processed/``): placed. The bare name is never reported.
+    named = {f'import:{name}': entry for name, entry in counts.items()}
+    assert quiet.prefixes_verdict(named)[0] is True
+    assert quiet.awaiting_step('processed/', quiet.MOVES)
 
 
 @pytest.mark.parametrize(('logical', 'shown'), [('RetentionSchedule1A2B3C4D', 'RetentionSchedule'),
@@ -763,7 +765,8 @@ def test_an_object_of_a_blocker_refuses_and_an_empty_one_does_not(quiet):
     ('raw/', True), ('silver/', True),  # the objects step's
     ('avatars/', True), ('prototypes/', True), ('projects/', True),  # the projects step's (P2), what its rows name
     ('library/', True),  # the library step's (P4), each item's files
-    ('memory-imports/', False), ('import:processed/', False),
+    ('memory-imports/', True), ('import:processed/', True),  # 7.436.00's two steps
+    ('later/', False),  # a prefix placed ``moves`` whose step has not landed (none today: the rule's own case)
 ])
 def test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named(quiet, prefix, passed):
     """voc-mp-e's finding 1 (D5): objects under a prefix placed ``moves`` that no M2 step copies refuse, named, as a
@@ -774,7 +777,9 @@ def test_a_prefix_that_moves_with_no_m2_step_yet_refuses_named(quiet, prefix, pa
 
 
 def test_every_stepped_prefix_is_one_m1_places_moves(quiet):
-    assert {p for p, kind in quiet.RAW_PREFIXES.items() if kind == quiet.MOVES} >= quiet.STEPPED_PREFIXES
+    placed = ({p for p, kind in quiet.RAW_PREFIXES.items() if kind == quiet.MOVES}
+              | {f'import:{p}' for p, kind in quiet.IMPORT_PREFIXES.items() if kind == quiet.MOVES})
+    assert placed >= quiet.STEPPED_PREFIXES
 
 
 def test_the_listings_page_on_both_markers_and_the_top_level_has_its_cap(quiet):
