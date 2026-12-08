@@ -1982,7 +1982,8 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
                   if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
     moved = {SWEPT_AS.get(form.family, form.family) for form in script.families.FORMS
              if form.kind == 'moves'} | {'watermarks'}
-    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}  # not moved
+    # not moved; the feedback boards a blocker until their M2 step (their delete is in before it)
+    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'feedback_boards'}
     assert moved - registered == {'mcp_tokens'}
 
 

@@ -3959,7 +3959,11 @@ controller's own request, with its stated basis and a tombstone per deleted item
      the bucket's trigger refuses to ingest it, the workspace being no longer active, and the bucket's expiry removes
      it after `IMPORT_STAGED_EXPIRATION_DAYS`, 90 days); the
      workspace's Radar in voc-radar (`WS#{ws}#SETTINGS#radar`: config, brands and version; `WS#{ws}#RADARSCAN`; every
-     partition its owner list `WS#{ws}#RADAR_OWNED` names, releases and brand states, then the list); the workspace's settings
+     partition its owner list `WS#{ws}#RADAR_OWNED` names, releases and brand states, then the list); the
+     workspace's feedback boards in voc-feature-requests (`feedback_boards`: each board its listing `WS#{ws}#BOARDS`
+     names and its slug's guard `WS#{ws}#SLUG#{slug}`, the seed marker, and each request the listing `WS#{ws}#FRS`
+     names, its META, +1s and kept enrichments in one partition, read for their keys and a board's slug alone; its
+     rate counters expire in two days); the workspace's settings
      rows (`WS#{ws}#SETTINGS#{adoption, app_feedback, brand, categories, company_context, dimensions, resolved_problems, sources}`, after the
      counters sweep has listed the closed families from them into the inventory: a later round re-derives only the
      defaults and walks the inventory, which still lists round 1's partitions); each member's own objectives row,

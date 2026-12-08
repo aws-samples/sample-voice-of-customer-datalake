@@ -71,6 +71,7 @@ export const CONTROL_ROW_DELETES = [WORKSPACE_CONTROL_PARTITION, 'FORM#*', 'PLUG
 const FEEDBACK_BY_DATE_INDEX = 'gsi1-by-date';
 const AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type';
 const MEMORY_BY_STATUS_INDEX = 'gsi1-by-memory-status';
+const FEATURE_REQUESTS_LISTING_INDEX = 'gsi1';
 /** The memory partitions read by their own key (the personal memories through the status index). */
 export const MEMORY_PARTITIONS = [`WS#${ONE}#MEM#company`, `WS#${ONE}#MEMCURSOR`, `WS#${ONE}#MEMIMPORT`,
   `WS#${ONE}#MEMEVT#*`];
@@ -171,6 +172,8 @@ export interface WorkspaceDeleteWorkerProps {
   conversationsTable: dynamodb.ITable;
   /** voc-agents: the workspace's agents, workflows and their registry (the `agents` grant, 7.80.00). */
   agentsTable: dynamodb.ITable;
+  /** voc-feature-requests: the workspace's feedback boards and their requests (the `featureRequests` grant). */
+  featureRequestsTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
   /** The S3 import's staging bucket (VocIngestionStack `s3ImportBucket`): a workspace's staged files under `ws/{id}/`
    * (the `importObjects` grant). */
@@ -185,10 +188,23 @@ export interface WorkspaceDeleteWorkerProps {
 
 const keys = (partitions: readonly string[]) => ({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...partitions] } });
 
-/** One Query statement on a table or one of its indexes, held to `partitions`. */
-function query(role: iam.Role, resource: string, partitions: readonly string[]): void {
-  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [resource],
-    conditions: keys(partitions) }));
+/** The role's managed policy of reads alone, per role (made on the first `query`). */
+const readPolicies = new WeakMap<iam.Role, iam.ManagedPolicy>();
+
+/**
+ * One Query statement on a table or one of its indexes, held to `partitions`: a read alone, in the role's managed
+ * policy of reads (`WorkspaceDeleteReads`), so the inline policy keeps its room for the deletes, which stay inline
+ * (IAM's inline limit is 10,240 characters per role; customer-data-deletes.test.ts holds no delete in a managed one).
+ * `attributes`: the only attributes it may read (a named projection, `dynamodb:Select` `SPECIFIC_ATTRIBUTES`).
+ */
+function query(role: iam.Role, resource: string, partitions: readonly string[], attributes?: readonly string[]): void {
+  const reads = readPolicies.get(role) ?? new iam.ManagedPolicy(role, 'WorkspaceDeleteReads', { roles: [role] });
+  readPolicies.set(role, reads);
+  const only = attributes === undefined ? {} : {
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': [...attributes] },
+    StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } };
+  reads.addStatements(new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [resource],
+    conditions: { ...keys(partitions), ...only } }));
 }
 
 /** The sweep statements made so far, per role: actions and partitions → the statement (its tables added to it). */
@@ -419,6 +435,14 @@ const GRANTS_OF_THEIR_OWN: Partial<Record<DeleteGrant,
   engineering: (role, { engineering }) => {
     if (engineering !== undefined) grantEngineering(role, engineering);
   },
+  // The workspace's feedback boards (sweeps.py `feedback_boards`): its partitions read and batch-deleted, its own only,
+  // in the workspace partitions' one statement beside the Radar's; its two listings read on the listing index
+  // (`WS#{id}#BOARDS`, `WS#{id}#FRS`), held to a board's key and slug and a request's key: no title, address or name.
+  featureRequests: (role, { featureRequestsTable: table }) => {
+    sweep(role, [table], [WORKSPACE_PARTITIONS], ['GetItem', 'Query']);
+    query(role, `${table.tableArn}/index/${FEATURE_REQUESTS_LISTING_INDEX}`, [`WS#${ONE}#BOARDS`, `WS#${ONE}#FRS`],
+      ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'slug']);
+  },
 };
 
 /** Each grant's statements (lib/utils/workspace-delete-grants.ts). */
@@ -537,6 +561,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
       PARTICIPANTS_TABLE: props.participantsTable.tableName,
       CONVERSATIONS_TABLE: props.conversationsTable.tableName,
       AGENTS_TABLE: props.agentsTable.tableName,
+      FEATURE_REQUESTS_TABLE: props.featureRequestsTable.tableName,
       RAW_DATA_BUCKET: props.rawDataBucket.bucketName,
       [S3_IMPORT_BUCKET_ENV]: props.s3ImportBucket.bucketName,
       // The engineering sweep's table and bucket (lambda/jobs/workspace_delete/handler.py), with the agents and

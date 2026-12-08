@@ -124,6 +124,14 @@ FAMILIES: Final = {
     'radar_item': 'radar', '_scoped_marker': 'radar', '_transaction': 'radar',
     # The same review's marker as voc-retention deletes it (shared/retention.py, R2).
     'delete_radar_item': 'radar',
+    # voc-feature-requests' rows in a workspace (shared/feature_boards_store.py, shared/feature_requests_store.py): each
+    # board and its slug's guard, the seed marker, and each request's partition (META, +1s, kept enrichments), found
+    # through the boards' and the requests' listings (gsi1 WS#{ws}#BOARDS, WS#{ws}#FRS).
+    'board_key': 'feedback_boards', 'slug_key': 'feedback_boards', 'seeded_marker_key': 'feedback_boards',
+    'boards_partition': 'feedback_boards', 'request_pk': 'feedback_boards', 'requests_partition': 'feedback_boards',
+    'rate_key': ('TTL: voc-feature-requests WS#{ws}#RATE#{board}#{poster}#{day} counters (an anyone board\'s daily '
+                 'limits, no content: a hash of the poster\'s address) expire two days after they start '
+                 '(feature_boards_limits.py RATE_TTL_SECONDS)'),
 }
 #: The most ``GAP: `` entries there may be: lower it when a gap closes, never raise it.
 MAX_GAPS: Final = 0

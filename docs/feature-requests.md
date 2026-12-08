@@ -251,6 +251,13 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 
 The participants table holds the derived sign-up row `SETTINGS` / `board_audience` (above).
 
+**A workspace's boards (the store's workspace form; no route passes a workspace yet):** every row above under
+`WS#{ws}#` (`WS#{ws}#BOARD#{id}`, `WS#{ws}#SLUG#{slug}`, `WS#{ws}#BOARDS#SEEDED`, `WS#{ws}#FR#{id}`,
+`WS#{ws}#RATE#…`), the listings `WS#{ws}#BOARDS` and `WS#{ws}#FRS`. A slug is unique within its workspace, the
+Sales board is seeded by the workspace's own first read, and the counters are the workspace's own. A workspace's
+board writes no sign-up row yet, so the board pool admits no one by it until that row's own workspace form is built
+(fail closed). The deployment's rows are as above.
+
 **Migration (forward-only, no script):** requests filed before boards have no `board_id` and read as the seeded
 Sales board's; their customer, deal and impact stay on the reporter's support and show as the request's `fields`
 in the request's detail (`GET /feature-requests/{id}`; the listing shows `fields: {}` for them).

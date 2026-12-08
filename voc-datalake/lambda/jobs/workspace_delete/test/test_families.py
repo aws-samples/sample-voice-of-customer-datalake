@@ -25,6 +25,8 @@ from jobs.workspace_delete.test.conftest import (
 )
 from jobs.workspace_delete.test.families import FAMILIES
 from shared import agents_store, radar_store, workflow_schema
+from shared import feature_boards_store as feature_boards
+from shared import feature_requests_store as feature_requests
 from shared.adoption import rollup_partition
 from shared.company_context import my_context_key, put_my_context
 from shared.conversations import conversant_key, conversation_partition
@@ -439,7 +441,43 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     '_scoped_marker': lambda w: _stored_review(w, 'marker'),
     '_transaction': lambda w: _stored_review(w, 'counter'),
     'delete_radar_item': lambda w: _stored_review(w, 'marker'),
+    # voc-feature-requests' rows in a workspace, each written by its own store's function (as a route will, B2).
+    'board_key': lambda w: _feature_board(w, 'fam-board'),
+    'boards_partition': lambda w: _feature_board(w, 'fam-listed'),
+    'slug_key': lambda w: _feature_slug(w, 'fam-guarded'),
+    'seeded_marker_key': lambda w: _put(w, 'feature_requests', feature_boards.seeded_marker_key(workspace=SCOPE)),
+    'request_pk': lambda w: _feature_request(w, 'fam-request', support=False),
+    'requests_partition': lambda w: _feature_request(w, 'fam-supported', support=True),
+    'rate_key': None,
 }
+
+
+def _new_feature_board(world: World, slug: str) -> dict[str, Any]:
+    """A board of the workspace (shared/feature_boards_store.py ``create_board``; a workspace's board writes no
+    sign-up row, so no participants table is named)."""
+    values = feature_boards.validate_create({'name': slug, 'template': 'beta', 'slug': slug})
+    return feature_boards.create_board(world.feature_requests, None, values, 'sub-fam', workspace=SCOPE)
+
+
+def _feature_board(world: World, slug: str) -> Probe:
+    board = _new_feature_board(world, slug)
+    return Probe('feature_requests', feature_boards.board_key(str(board['board_id']), workspace=SCOPE))
+
+
+def _feature_slug(world: World, slug: str) -> Probe:
+    _new_feature_board(world, slug)
+    return Probe('feature_requests', feature_boards.slug_key(slug, workspace=SCOPE))
+
+
+def _feature_request(world: World, slug: str, *, support: bool) -> Probe:
+    """A request on a workspace board (``create_request``: its META and the reporter's +1), and where its META (or
+    the +1) is."""
+    board = _new_feature_board(world, slug)
+    meta, sup = feature_requests.create_request(
+        world.feature_requests, board, {'title': 'Fam', 'description': '', 'status': 'new'}, {},
+        ('fam@example.com', 'Fam'), workspace=SCOPE)
+    row = sup if support else meta
+    return Probe('feature_requests', {'pk': row['pk'], 'sk': row['sk']})
 
 
 def _stored_review(world: World, part: str) -> Probe:

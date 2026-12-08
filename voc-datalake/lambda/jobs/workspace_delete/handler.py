@@ -38,7 +38,7 @@ events older than 40 minutes dropped, at most ``MAX_GENERATIONS``, two invocatio
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``MEMORY_TABLE``, ``WATERMARKS_TABLE``, ``RADAR_TABLE``,
 ``WORKSPACES_TABLE``, ``PROJECTS_TABLE``, ``JOBS_TABLE``, ``PARTICIPANTS_TABLE``, ``CONVERSATIONS_TABLE``,
-``AGENTS_TABLE`` (7.80.00), ``RAW_DATA_BUCKET``, ``S3_IMPORT_BUCKET`` (the S3 import's staging bucket),
+``AGENTS_TABLE`` (7.80.00), ``FEATURE_REQUESTS_TABLE`` (the feedback boards), ``RAW_DATA_BUCKET``, ``S3_IMPORT_BUCKET`` (the S3 import's staging bucket),
 ``ENGINEERING_TABLE`` and ``ENGINEERING_WORKSPACE_BUCKET`` (3g3-c part 3, with the engineering agents only: the
 engineering scope's own workspace's rows and objects, sweeps.py ``engineering``, checked again by the verify pass),
 ``WORKSPACE_PARAMETER_PREFIX``, ``PLUGIN_IDS`` (the deployment's plugin ids, a JSON list),
@@ -114,6 +114,8 @@ PROJECTS_TABLE, JOBS_TABLE, PARTICIPANTS_TABLE = (
 CONVERSATIONS_TABLE: Final = os.environ.get('CONVERSATIONS_TABLE', '')
 #: voc-agents (7.80.00): the workspace's agents, workflows and their registry (sweeps.py ``agents``).
 AGENTS_TABLE: Final = os.environ.get('AGENTS_TABLE', '')
+#: voc-feature-requests: the workspace's feedback boards and their requests (sweeps.py ``feedback_boards``).
+FEATURE_REQUESTS_TABLE: Final = os.environ.get('FEATURE_REQUESTS_TABLE', '')
 #: The S3 import's staging bucket (VocIngestionStack ``s3ImportBucket``): a workspace's staged files under ``ws/{ws}/``
 #: (sweeps.py ``import_objects``). Empty, the layer refuses it as it does an empty RAW_DATA_BUCKET: the invocation
 #: stops before the fence, deleting nothing, and the job is never completed.
@@ -258,6 +260,7 @@ class DeleteRun:
             project_claims=resource.Table(PROJECTS_TABLE),
             conversations=ingest_table(scope, resource, CONVERSATIONS_TABLE),
             agents=ingest_table(scope, resource, AGENTS_TABLE),
+            feature_requests=ingest_table(scope, resource, FEATURE_REQUESTS_TABLE),
             engineering=ingest_table(scope, resource, ENGINEERING_TABLE) if ENGINEERING_TABLE else None,
             engineering_objects=(WorkspaceObjectVersions(scope, s3, ENGINEERING_WORKSPACE_BUCKET)
                                  if ENGINEERING_WORKSPACE_BUCKET else None),

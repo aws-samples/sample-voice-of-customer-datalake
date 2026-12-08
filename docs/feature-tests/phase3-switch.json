@@ -8,7 +8,7 @@
       "aliases": [
         "7.76.0"
       ],
-      "title": "Multi-workspace, a trust fix (TENETS.md D8): Administration \u2192 System \u2192 Logs holds a workspace's content back from the deployment's administrators (the one gap is below).",
+      "title": "Multi-workspace, a trust fix (TENETS.md D8): Administration → System → Logs holds a workspace's content back from the deployment's administrators (the one gap is below).",
       "source": {
         "changelog": "7.76.00",
         "doc": "docs/deployment.md"
@@ -41,7 +41,7 @@
       "aliases": [
         "7.76.2"
       ],
-      "title": "Tests only: the raw-access guard's allow list (lambda/shared/test/test_ws_raw_access.py ALLOWED) moves three modules from phase 2 to phase 0, the handle plumbing: phase 2 holds 31 modules and 96 acce\u2026",
+      "title": "Tests only: the raw-access guard's allow list (lambda/shared/test/test_ws_raw_access.py ALLOWED) moves three modules from phase 2 to phase 0, the handle plumbing: phase 2 holds 31 modules and 96 acce…",
       "source": {
         "changelog": "7.76.02",
         "doc": null
@@ -58,7 +58,7 @@
       "aliases": [
         "7.77.0"
       ],
-      "title": "A trust fix (TENETS.md D4): clearing the deployment's validation failures (Administration \u2192 System \u2192 Logs \u2192 Validation failures \u2192 Clear, outside any workspace) is now recorded, as a workspace's clear\u2026",
+      "title": "A trust fix (TENETS.md D4): clearing the deployment's validation failures (Administration → System → Logs → Validation failures → Clear, outside any workspace) is now recorded, as a workspace's clear…",
       "source": {
         "changelog": "7.77.00",
         "doc": null
@@ -108,7 +108,7 @@
         "3g3-a",
         "3g3-ui-agents"
       ],
-      "title": "Inside a workspace, the general agents and their workflows are that workspace's own: its agents, their pause and resume history, its workflows with every saved revision, the keys its runs will use (n\u2026",
+      "title": "Inside a workspace, the general agents and their workflows are that workspace's own: its agents, their pause and resume history, its workflows with every saved revision, the keys its runs will use (n…",
       "source": {
         "changelog": "7.80.00",
         "doc": "docs/multi-workspace.md"
@@ -173,7 +173,7 @@
         "7.84.0",
         "3g3-b"
       ],
-      "title": "An erasure now reaches the engineering agents' rows (slice 3g3-b of docs/multi-workspace.md's project plan; TENETS.md D5 and D8), with -c engineeringAgents=true: an erased review's id leaves the engi\u2026",
+      "title": "An erasure now reaches the engineering agents' rows (slice 3g3-b of docs/multi-workspace.md's project plan; TENETS.md D5 and D8), with -c engineeringAgents=true: an erased review's id leaves the engi…",
       "source": {
         "changelog": "7.84.00",
         "doc": "docs/multi-workspace.md"
@@ -237,7 +237,7 @@
       "aliases": [
         "7.90.1"
       ],
-      "title": "Tooling only: a test or lint run by hand keeps to its share of a big shared machine, as scripts/validate.sh does since 7.82.01, and a git worktree without its own virtualenv uses the main checkout's\u2026",
+      "title": "Tooling only: a test or lint run by hand keeps to its share of a big shared machine, as scripts/validate.sh does since 7.82.01, and a git worktree without its own virtualenv uses the main checkout's…",
       "source": {
         "changelog": "7.90.01",
         "doc": null
@@ -287,7 +287,7 @@
         "7.93.0",
         "3g-d2"
       ],
-      "title": "The erasure no longer scans voc-projects (slice 3g-d2 of docs/multi-workspace.md's project plan; TENETS.md D5): the deployment's own projects, review links and commented series are found through thei\u2026",
+      "title": "The erasure no longer scans voc-projects (slice 3g-d2 of docs/multi-workspace.md's project plan; TENETS.md D5): the deployment's own projects, review links and commented series are found through thei…",
       "source": {
         "changelog": "7.93.00",
         "doc": "docs/multi-workspace.md"
@@ -336,7 +336,7 @@
         "7.97.0",
         "3g-ui"
       ],
-      "title": "Administration's erasure panels show what an erasure left for an admin to do (slice 3g-ui of docs/multi-workspace.md's project plan; TENETS.md D5): the files it kept for review by kind, the documents\u2026",
+      "title": "Administration's erasure panels show what an erasure left for an admin to do (slice 3g-ui of docs/multi-workspace.md's project plan; TENETS.md D5): the files it kept for review by kind, the documents…",
       "source": {
         "changelog": "7.97.00",
         "doc": "docs/multi-workspace.md"
@@ -455,7 +455,7 @@
       "aliases": [
         "7.104.0"
       ],
-      "title": "Python 3.15 and aws-cdk-lib 2.278.0 under every Lambda, read-only Feedback Forms tools on /mcp/global, a project-pinned MCP token kept from the forms tools and from a feedback item's stored contact f\u2026",
+      "title": "Python 3.15 and aws-cdk-lib 2.278.0 under every Lambda, read-only Feedback Forms tools on /mcp/global, a project-pinned MCP token kept from the forms tools and from a feedback item's stored contact f…",
       "source": {
         "changelog": "7.104.00",
         "doc": null
@@ -488,7 +488,7 @@
         "7.106.0",
         "3h-S3b"
       ],
-      "title": "A project's product documents and the Product tab's sources take their workspace through 7.103.00's seam (slice 3h-S3b of docs/multi-workspace.md's project plan; no production behaviour change): with\u2026",
+      "title": "A project's product documents and the Product tab's sources take their workspace through 7.103.00's seam (slice 3h-S3b of docs/multi-workspace.md's project plan; no production behaviour change): with…",
       "source": {
         "changelog": "7.106.00",
         "doc": "docs/multi-workspace.md"
@@ -1008,7 +1008,7 @@
       "aliases": [
         "7.109.1"
       ],
-      "title": "The product extract works on Bedrock (7.104.00's schema was refused on every model), and 7.104.00's deferred review findings: the erasure panel lists a project's product description and proposals apa\u2026",
+      "title": "The product extract works on Bedrock (7.104.00's schema was refused on every model), and 7.104.00's deferred review findings: the erasure panel lists a project's product description and proposals apa…",
       "source": {
         "changelog": "7.109.01",
         "doc": null
@@ -1066,7 +1066,7 @@
         "7.110.0",
         "3h-M0b"
       ],
-      "title": "The workspace slug default is reserved (slice 3h-M0b of docs/multi-workspace.md's migration into default): no workspace created from this release on can take it, so it stays free for the workspace a\u2026",
+      "title": "The workspace slug default is reserved (slice 3h-M0b of docs/multi-workspace.md's migration into default): no workspace created from this release on can take it, so it stays free for the workspace a…",
       "source": {
         "changelog": "7.110.00",
         "doc": "docs/multi-workspace.md"
@@ -1179,7 +1179,7 @@
       "aliases": [
         "7.112.0"
       ],
-      "title": "A patch for the review findings deferred from the 7.104.00, 7.105.01 and 7.109.01 gates: a product source reaches a prompt inside a fence drawn as that prompt is built, a random code no source can s\u2026",
+      "title": "A patch for the review findings deferred from the 7.104.00, 7.105.01 and 7.109.01 gates: a product source reaches a prompt inside a fence drawn as that prompt is built, a random code no source can s…",
       "source": {
         "changelog": "7.112.00",
         "doc": null
@@ -1290,7 +1290,7 @@
         "7.116.0",
         "3h-S3c"
       ],
-      "title": "A project's decisions take their workspace through 7.103.00's seam (the first part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE\u2026",
+      "title": "A project's decisions take their workspace through 7.103.00's seam (the first part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE…",
       "source": {
         "changelog": "7.116.00",
         "doc": "docs/multi-workspace.md"
@@ -1400,7 +1400,7 @@
       "aliases": [
         "7.121.0"
       ],
-      "title": "The personas' evidence takes its workspace through 7.103.00's seam (the second part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE\u2026",
+      "title": "The personas' evidence takes its workspace through 7.103.00's seam (the second part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE…",
       "source": {
         "changelog": "7.121.00",
         "doc": "docs/multi-workspace.md"
@@ -1556,7 +1556,7 @@
       "aliases": [
         "7.123.0"
       ],
-      "title": "The prioritization board takes its workspace through 7.103.00's seam (the third part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE\u2026",
+      "title": "The prioritization board takes its workspace through 7.103.00's seam (the third part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE…",
       "source": {
         "changelog": "7.123.00",
         "doc": "docs/multi-workspace.md"
@@ -1673,7 +1673,7 @@
       "aliases": [
         "7.124.0"
       ],
-      "title": "A fix: the integrations route's save of the deployment's scraper list refuses a reserved source id as a new scraper name, as POST /scrapers has since 7.109.00, and an S3 import is pinned as never pro\u2026",
+      "title": "A fix: the integrations route's save of the deployment's scraper list refuses a reserved source id as a new scraper name, as POST /scrapers has since 7.109.00, and an S3 import is pinned as never pro…",
       "source": {
         "changelog": "7.124.00",
         "doc": null
@@ -1728,7 +1728,7 @@
         "7.126.0",
         "3h-S4"
       ],
-      "title": "A document's and a persona's delete take their workspace through 7.103.00's seam (the first part of slice 3h-S4 of docs/multi-workspace.md's project plan; no production behaviour change): with the se\u2026",
+      "title": "A document's and a persona's delete take their workspace through 7.103.00's seam (the first part of slice 3h-S4 of docs/multi-workspace.md's project plan; no production behaviour change): with the se…",
       "source": {
         "changelog": "7.126.00",
         "doc": "docs/multi-workspace.md"
@@ -1843,7 +1843,7 @@
         "7.129.0",
         "3h-S5"
       ],
-      "title": "A document's comment threads take their workspace through 7.103.00's seam (the first part of slice 3h-S5 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RE\u2026",
+      "title": "A document's comment threads take their workspace through 7.103.00's seam (the first part of slice 3h-S5 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RE…",
       "source": {
         "changelog": "7.129.00",
         "doc": "docs/multi-workspace.md"
@@ -1990,7 +1990,7 @@
       "aliases": [
         "7.132.0"
       ],
-      "title": "A document's review link and its reviewers take their workspace (the second and last part of slice 3h-S5 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RE\u2026",
+      "title": "A document's review link and its reviewers take their workspace (the second and last part of slice 3h-S5 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RE…",
       "source": {
         "changelog": "7.132.00",
         "doc": "docs/multi-workspace.md"
@@ -2107,7 +2107,7 @@
       "aliases": [
         "7.133.0"
       ],
-      "title": "The retention windows' platform home (projects 3h-M0c, docs/multi-workspace.md \"The retention windows' platform home\"): every source's retention window and its legal basis move out of the deployment'\u2026",
+      "title": "The retention windows' platform home (projects 3h-M0c, docs/multi-workspace.md \"The retention windows' platform home\"): every source's retention window and its legal basis move out of the deployment'…",
       "source": {
         "changelog": "7.133.00",
         "doc": "docs/multi-workspace.md"
@@ -2230,7 +2230,7 @@
       "aliases": [
         "7.136.0"
       ],
-      "title": "Tooling only: the roadmap gate's register refuses a case id on a pytest test that is not parametrized, and register --replace records who replaced an entry and what (7.134.00's follow-ups from the la\u2026",
+      "title": "Tooling only: the roadmap gate's register refuses a case id on a pytest test that is not parametrized, and register --replace records who replaced an entry and what (7.134.00's follow-ups from the la…",
       "source": {
         "changelog": "7.136.00",
         "doc": null
@@ -2651,7 +2651,7 @@
       "aliases": [
         "7.169.0"
       ],
-      "title": "A small API addition for live checks: the latest product proposal names the prompt its extract ran with, so a check can confirm which prompt made it (product-extract@3 since 7.112.00) without reading\u2026",
+      "title": "A small API addition for live checks: the latest product proposal names the prompt its extract ran with, so a check can confirm which prompt made it (product-extract@3 since 7.112.00) without reading…",
       "source": {
         "changelog": "7.169.00",
         "doc": null
@@ -3415,7 +3415,7 @@
       "aliases": [
         "7.182.0"
       ],
-      "title": "The engineering setup guide's two review steps are found done, and the people who approved a knowledge pack or decided a tenets version are shown by name (the KB-1 P3, from a check of the knowledge f\u2026",
+      "title": "The engineering setup guide's two review steps are found done, and the people who approved a knowledge pack or decided a tenets version are shown by name (the KB-1 P3, from a check of the knowledge f…",
       "source": {
         "changelog": "7.182.00",
         "doc": null
@@ -3976,7 +3976,7 @@
       "aliases": [
         "7.188.0"
       ],
-      "title": "A fix to the erasure panel's review list (TENETS.md D5): a stored copy the erasure kept no longer reads as an upload \"that also holds rows that were not erased\", which is untrue of a copy that may ho\u2026",
+      "title": "A fix to the erasure panel's review list (TENETS.md D5): a stored copy the erasure kept no longer reads as an upload \"that also holds rows that were not erased\", which is untrue of a copy that may ho…",
       "source": {
         "changelog": "7.188.00",
         "doc": null
@@ -4101,7 +4101,7 @@
       "aliases": [
         "7.192.0"
       ],
-      "title": "The comment rail notices a change of the document's text that comes while it is starting to watch it, and three specs that sometimes failed in a full validate have their causes fixed, not retried: si\u2026",
+      "title": "The comment rail notices a change of the document's text that comes while it is starting to watch it, and three specs that sometimes failed in a full validate have their causes fixed, not retried: si…",
       "source": {
         "changelog": "7.192.00",
         "doc": null
@@ -4166,7 +4166,7 @@
       "aliases": [
         "7.193.0"
       ],
-      "title": "Tooling only: `VALIDATE_SAMPLE=1` makes a full validate record, every 5 s, the memory left, the swap in use, the live vitest workers and the load, as context for the time a vitest worker died as it s\u2026",
+      "title": "Tooling only: `VALIDATE_SAMPLE=1` makes a full validate record, every 5 s, the memory left, the swap in use, the live vitest workers and the load, as context for the time a vitest worker died as it s…",
       "source": {
         "changelog": "7.193.00",
         "doc": null
@@ -4190,7 +4190,7 @@
         "7.194.0",
         "3h-S8"
       ],
-      "title": "A project's jobs and the Product tab's extract take their workspace (the first part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE\u2026",
+      "title": "A project's jobs and the Product tab's extract take their workspace (the first part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE…",
       "source": {
         "changelog": "7.194.00",
         "doc": "docs/multi-workspace.md"
@@ -4287,7 +4287,7 @@
       "aliases": [
         "7.195.0"
       ],
-      "title": "The three feedback assists take their workspace (the second part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every de\u2026",
+      "title": "The three feedback assists take their workspace (the second part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every de…",
       "source": {
         "changelog": "7.195.00",
         "doc": "docs/multi-workspace.md"
@@ -4414,7 +4414,7 @@
       "aliases": [
         "7.196.0"
       ],
-      "title": "A document's persona review and \"Revise from comments\" take their workspace (the third part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's\u2026",
+      "title": "A document's persona review and \"Revise from comments\" take their workspace (the third part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's…",
       "source": {
         "changelog": "7.196.00",
         "doc": "docs/multi-workspace.md"
@@ -4541,7 +4541,7 @@
       "aliases": [
         "7.197.0"
       ],
-      "title": "A fix (P3, from a live check): a deleted or never-made project answers the deployment's admins the same 404 as everyone else on every /projects/{id}/\u2026 route.",
+      "title": "A fix (P3, from a live check): a deleted or never-made project answers the deployment's admins the same 404 as everyone else on every /projects/{id}/… route.",
       "source": {
         "changelog": "7.197.00",
         "doc": null
@@ -4620,7 +4620,7 @@
       "aliases": [
         "7.198.0"
       ],
-      "title": "A fix, the cause-level follow-up of 7.150.00: the deployment admin's existence check moves into the project gate itself, so every caller of the gate answers its admins the same 404 for a missing or d\u2026",
+      "title": "A fix, the cause-level follow-up of 7.150.00: the deployment admin's existence check moves into the project gate itself, so every caller of the gate answers its admins the same 404 for a missing or d…",
       "source": {
         "changelog": "7.198.00",
         "doc": null
@@ -5195,7 +5195,7 @@
       "aliases": [
         "7.202.0"
       ],
-      "title": "Tooling for operators, and no behaviour change in the API: a one-off backfill of the audit row of each finished project delete that has none (the owner's yes), and the operator who runs either one-of\u2026",
+      "title": "Tooling for operators, and no behaviour change in the API: a one-off backfill of the audit row of each finished project delete that has none (the owner's yes), and the operator who runs either one-of…",
       "source": {
         "changelog": "7.202.00",
         "doc": null
@@ -5422,7 +5422,7 @@
       "aliases": [
         "7.204.0"
       ],
-      "title": "Tooling for an operator: the CSV link batches lost to the processing dead-letter queue can be redriven, so their items name the file again and an erasure of them lists it (TENETS.md D5, the 7.183.00\u2026",
+      "title": "Tooling for an operator: the CSV link batches lost to the processing dead-letter queue can be redriven, so their items name the file again and an erasure of them lists it (TENETS.md D5, the 7.183.00…",
       "source": {
         "changelog": "7.204.00",
         "doc": null
@@ -5684,7 +5684,7 @@
       "aliases": [
         "7.206.0"
       ],
-      "title": "The csv_links redrive's long runs keep their lock, and four reds that voc-lead's full validate of the redrive found are fixed (22:33): an audit finding, a CodeQL finding, the TENETS.md row and a lock\u2026",
+      "title": "The csv_links redrive's long runs keep their lock, and four reds that voc-lead's full validate of the redrive found are fixed (22:33): an audit finding, a CodeQL finding, the TENETS.md row and a lock…",
       "source": {
         "changelog": "7.206.00",
         "doc": null
@@ -5784,7 +5784,7 @@
       "aliases": [
         "7.208.0"
       ],
-      "title": "The csv_links redrive runs in its queue's region only: a --region or a profile region other than the queue URL's is refused, so an --apply can no longer write to same-named tables in another region a\u2026",
+      "title": "The csv_links redrive runs in its queue's region only: a --region or a profile region other than the queue URL's is refused, so an --apply can no longer write to same-named tables in another region a…",
       "source": {
         "changelog": "7.208.00",
         "doc": null
@@ -5998,7 +5998,7 @@
       "aliases": [
         "7.210.0"
       ],
-      "title": "A refresh's draft shows its approver what it kept and what it dropped: a kept document names the version and commit its claims come from, a document learned again lists the claims it did not find aga\u2026",
+      "title": "A refresh's draft shows its approver what it kept and what it dropped: a kept document names the version and commit its claims come from, a document learned again lists the claims it did not find aga…",
       "source": {
         "changelog": "7.210.00",
         "doc": null
@@ -7517,7 +7517,7 @@
       "aliases": [
         "7.219.0"
       ],
-      "title": "Phase 3's switch, slice S1c-a of the project plan (plumbing, no behaviour change): the participants' stores and the Documents Library's keys join the keyword guard, on the migration's critical path (\u2026",
+      "title": "Phase 3's switch, slice S1c-a of the project plan (plumbing, no behaviour change): the participants' stores and the Documents Library's keys join the keyword guard, on the migration's critical path (…",
       "source": {
         "changelog": "7.219.00",
         "doc": "docs/multi-workspace.md"
@@ -7675,7 +7675,7 @@
       "aliases": [
         "7.220.0"
       ],
-      "title": "The PRD, the PR/FAQ, the product report and a decision's Pursue take their workspace (the fourth part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with t\u2026",
+      "title": "The PRD, the PR/FAQ, the product report and a decision's Pursue take their workspace (the fourth part of slice 3h-S8 of docs/multi-workspace.md's project plan; no production behaviour change): with t…",
       "source": {
         "changelog": "7.220.00",
         "doc": "docs/multi-workspace.md"
@@ -8114,7 +8114,7 @@
       "aliases": [
         "7.223.0"
       ],
-      "title": "A refresh never skips a package that already has a knowledge pack, a note reaches the package it is about, and every note a run's end drops is reported (the Mac's b- check of 7.218.00, run 01M8TR1E,\u2026",
+      "title": "A refresh never skips a package that already has a knowledge pack, a note reaches the package it is about, and every note a run's end drops is reported (the Mac's b- check of 7.218.00, run 01M8TR1E,…",
       "source": {
         "changelog": "7.223.00",
         "doc": null
@@ -8315,7 +8315,7 @@
       "aliases": [
         "7.224.0"
       ],
-      "title": "Phase 3's switch, slice S1c-b of the project plan (plumbing, no behaviour change): the participants' workspace layer and the memory and agents families join the keyword guard, a prerequisite of the m\u2026",
+      "title": "Phase 3's switch, slice S1c-b of the project plan (plumbing, no behaviour change): the participants' workspace layer and the memory and agents families join the keyword guard, a prerequisite of the m…",
       "source": {
         "changelog": "7.224.00",
         "doc": "docs/multi-workspace.md"
@@ -8482,7 +8482,7 @@
       "aliases": [
         "7.225.0"
       ],
-      "title": "A mapper cites the lines it read: its read shows each line's number, and its notes' citations are checked against the checkout before they are written (the Mac's b- check of 7.218.00, run 01M8TR1E, ~\u2026",
+      "title": "A mapper cites the lines it read: its read shows each line's number, and its notes' citations are checked against the checkout before they are written (the Mac's b- check of 7.218.00, run 01M8TR1E, ~…",
       "source": {
         "changelog": "7.225.00",
         "doc": null
@@ -8679,7 +8679,7 @@
       "aliases": [
         "7.226.0"
       ],
-      "title": "A root file a package's mapper cited is that package's evidence, and a claim kept with fewer citations than it was written with says so to the approver (the Mac's b- check of 7.223.00, run 01M8V6RFSD\u2026",
+      "title": "A root file a package's mapper cited is that package's evidence, and a claim kept with fewer citations than it was written with says so to the approver (the Mac's b- check of 7.223.00, run 01M8V6RFSD…",
       "source": {
         "changelog": "7.226.00",
         "doc": null
@@ -8866,7 +8866,7 @@
       "aliases": [
         "7.227.0"
       ],
-      "title": "The job delete, the feedback preview, a persona import and a documents merge take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's project plan, its first half, S8-5a; no p\u2026",
+      "title": "The job delete, the feedback preview, a persona import and a documents merge take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's project plan, its first half, S8-5a; no p…",
       "source": {
         "changelog": "7.227.00",
         "doc": "docs/multi-workspace.md"
@@ -9063,7 +9063,7 @@
       "aliases": [
         "7.228.0"
       ],
-      "title": "Developer feedback on 7.05.01 (package version 7.5.1; Windows, mock mode): npm run dev starts on Windows again, the README says which Node.js versions run what, and the frontend's two moderate npm au\u2026",
+      "title": "Developer feedback on 7.05.01 (package version 7.5.1; Windows, mock mode): npm run dev starts on Windows again, the README says which Node.js versions run what, and the frontend's two moderate npm au…",
       "source": {
         "changelog": "7.228.00",
         "doc": null
@@ -9086,7 +9086,7 @@
       "aliases": [
         "7.229.0"
       ],
-      "title": "A citation of lines together, path:first-last, is kept whole (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK331BA2ZT: the tests mapper's *divide by zero* cited only tests/test_ops.py:18-20 an\u2026",
+      "title": "A citation of lines together, path:first-last, is kept whole (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK331BA2ZT: the tests mapper's *divide by zero* cited only tests/test_ops.py:18-20 an…",
       "source": {
         "changelog": "7.229.00",
         "doc": null
@@ -9256,7 +9256,7 @@
       "aliases": [
         "7.231.0"
       ],
-      "title": "A refreshed claim that differs from a kept claim on its subject, with no cue that it opposes it, is flagged as differing, not as contradicting (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK3\u2026",
+      "title": "A refreshed claim that differs from a kept claim on its subject, with no cue that it opposes it, is flagged as differing, not as contradicting (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK3…",
       "source": {
         "changelog": "7.231.00",
         "doc": null
@@ -9393,7 +9393,7 @@
       "aliases": [
         "7.232.0"
       ],
-      "title": "A refresh that says a kept claim again under a new subject name lists it as said again in other words, not as dropped plus new; and a run's dropped notes are logged once (the Mac's b- check of 7.225.\u2026",
+      "title": "A refresh that says a kept claim again under a new subject name lists it as said again in other words, not as dropped plus new; and a run's dropped notes are logged once (the Mac's b- check of 7.225.…",
       "source": {
         "changelog": "7.232.00",
         "doc": null
@@ -10106,7 +10106,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/components/Layout/Layout.test.tsx",
-          "name": "nav sections and gating (Listen \u2192 Understand \u2192 Build \u2192 Validate, Knowledge, Connect, Administration) > hides Participants from non-admins, the deployment's people being an admin's (the privacy fix, 12-02)",
+          "name": "nav sections and gating (Listen → Understand → Build → Validate, Knowledge, Connect, Administration) > hides Participants from non-admins, the deployment's people being an admin's (the privacy fix, 12-02)",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/143",
           "accepted_at": "1d3340636",
@@ -10157,7 +10157,7 @@
       "aliases": [
         "7.236.0"
       ],
-      "title": "A plan step that fails says why and offers one retry, instead of ending its part of the plan with no reason and no way to go on ((B) slice 3; the 15:43 diagnosis: a failed step skipped everything aft\u2026",
+      "title": "A plan step that fails says why and offers one retry, instead of ending its part of the plan with no reason and no way to go on ((B) slice 3; the 15:43 diagnosis: a failed step skipped everything aft…",
       "source": {
         "changelog": "7.236.00",
         "doc": null
@@ -10289,7 +10289,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
-          "name": "PlanProgress \u2014 a step\u2019s one retry > says why the step stopped and what it would run again, once",
+          "name": "PlanProgress — a step’s one retry > says why the step stopped and what it would run again, once",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/144",
           "accepted_at": "71a653659",
@@ -10301,7 +10301,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
-          "name": "PlanProgress \u2014 a step\u2019s one retry > Retry sends the offer\u2019s fingerprint and the step runs again",
+          "name": "PlanProgress — a step’s one retry > Retry sends the offer’s fingerprint and the step runs again",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/144",
           "accepted_at": "71a653659",
@@ -10313,7 +10313,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
-          "name": "PlanProgress \u2014 a step\u2019s one retry > Don\u2019t retry ends the step with its error",
+          "name": "PlanProgress — a step’s one retry > Don’t retry ends the step with its error",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/144",
           "accepted_at": "71a653659",
@@ -10325,7 +10325,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
-          "name": "PlanProgress \u2014 a step\u2019s one retry > a retry of a destructive write still warns",
+          "name": "PlanProgress — a step’s one retry > a retry of a destructive write still warns",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/144",
           "accepted_at": "71a653659",
@@ -10369,7 +10369,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
-          "name": "PlanProgress \u2014 a step\u2019s one retry > a retry of a write it sent warns that it writes again; one never sent does not",
+          "name": "PlanProgress — a step’s one retry > a retry of a write it sent warns that it writes again; one never sent does not",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/144",
           "accepted_at": "71a653659",
@@ -10431,7 +10431,7 @@
       "aliases": [
         "7.237.0"
       ],
-      "title": "Persona generation and research take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's project plan, its second half, S8-5b; no production behaviour change): with the seam's\u2026",
+      "title": "Persona generation and research take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's project plan, its second half, S8-5b; no production behaviour change): with the seam's…",
       "source": {
         "changelog": "7.237.00",
         "doc": "docs/multi-workspace.md"
@@ -10899,7 +10899,7 @@
         {
           "runner": "playwright",
           "spec": "voc-datalake/frontend/e2e/tests/deployment-data-notice.spec.ts",
-          "title": "the deployment data note > Projects in a workspace other than default says its data is the deployment\u2019s",
+          "title": "the deployment data note > Projects in a workspace other than default says its data is the deployment’s",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/148",
           "accepted_at": "f1e2cd199",
@@ -11417,7 +11417,7 @@
       "aliases": [
         "7.244.0"
       ],
-      "title": "A refreshed claim that is the same fact as a kept one, though 7.218.00's rules read it as opposing, is flagged as differing, not as contradicting (the Mac's b- check of 7.229.00, run 01M8W1GS: calcul\u2026",
+      "title": "A refreshed claim that is the same fact as a kept one, though 7.218.00's rules read it as opposing, is flagged as differing, not as contradicting (the Mac's b- check of 7.229.00, run 01M8W1GS: calcul…",
       "source": {
         "changelog": "7.244.00",
         "doc": null
@@ -11528,7 +11528,7 @@
       "aliases": [
         "7.245.0"
       ],
-      "title": "A plan's create_app_connector step can output source_platform, the source the connector's reviews are stored under, so a later persona or document job is scoped by reference (sources: [\"{{s1.source_p\u2026",
+      "title": "A plan's create_app_connector step can output source_platform, the source the connector's reviews are stored under, so a later persona or document job is scoped by reference (sources: [\"{{s1.source_p…",
       "source": {
         "changelog": "7.245.00",
         "doc": null
@@ -11630,7 +11630,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/write-requests.test.ts",
-          "name": "extractOutputs > outputs the source an app connector\u2019s reviews are stored under, from the save\u2019s answer",
+          "name": "extractOutputs > outputs the source an app connector’s reviews are stored under, from the save’s answer",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/156",
           "accepted_at": "5e5041841",
@@ -11672,7 +11672,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/write-requests.test.ts",
-          "name": "extractOutputs > takes source_platform from a connector save only, never from another write\u2019s answer",
+          "name": "extractOutputs > takes source_platform from a connector save only, never from another write’s answer",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/156",
           "accepted_at": "5e5041841",
@@ -11857,7 +11857,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
-          "name": "agent_run waits > refuses a run id that is not a run_agent step\u2019s output, literal or another tool\u2019s",
+          "name": "agent_run waits > refuses a run id that is not a run_agent step’s output, literal or another tool’s",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -11881,7 +11881,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/approvals/previews/planWaitLabels.test.ts",
-          "name": "the plan card\u2019s wait labels > name every wait kind of the plan contract in every language",
+          "name": "the plan card’s wait labels > name every wait kind of the plan contract in every language",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -11957,7 +11957,7 @@
       "aliases": [
         "7.247.0"
       ],
-      "title": "On the chat page the assistant can now see what is set up and what is running: it reads the scrapers, app connectors and review pages (list_scrapers), a scraper's latest run (get_scraper_status) and,\u2026",
+      "title": "On the chat page the assistant can now see what is set up and what is running: it reads the scrapers, app connectors and review pages (list_scrapers), a scraper's latest run (get_scraper_status) and,…",
       "source": {
         "changelog": "7.247.00",
         "doc": null
@@ -12315,7 +12315,7 @@
       "aliases": [
         "7.248.0"
       ],
-      "title": "A plan can let one step pick among options the user approved: a choosing step reads the feedback, then picks one of 2-8 feature ideas or persona instructions written out on the plan card, and the PR/\u2026",
+      "title": "A plan can let one step pick among options the user approved: a choosing step reads the feedback, then picks one of 2-8 feature ideas or persona instructions written out on the plan card, and the PR/…",
       "source": {
         "changelog": "7.248.00",
         "doc": null
@@ -12407,7 +12407,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/choice-rules.test.ts",
-          "name": "choosing steps > accept a pick whose approved feature idea becomes the PR/FAQ\u2019s",
+          "name": "choosing steps > accept a pick whose approved feature idea becomes the PR/FAQ’s",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12431,7 +12431,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/choice-rules.test.ts",
-          "name": "choosing steps > let the pick\u2019s id fill nothing and its reason only a free-text field",
+          "name": "choosing steps > let the pick’s id fill nothing and its reason only a free-text field",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12467,7 +12467,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/plan-step/choose-step.test.ts",
-          "name": "a choosing step > outputs the chosen candidate\u2019s approved text, its id and the model\u2019s reason",
+          "name": "a choosing step > outputs the chosen candidate’s approved text, its id and the model’s reason",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12555,7 +12555,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/plan/choice-rules.test.ts",
-          "name": "choosing steps > refuse a placeholder inside a candidate\u2019s approved text",
+          "name": "choosing steps > refuse a placeholder inside a candidate’s approved text",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12679,7 +12679,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/planProgress/StepResult.choice.test.tsx",
-          "name": "a finished choosing step > shows a pick\u2019s parts as written, so a reason cannot pose as a label",
+          "name": "a finished choosing step > shows a pick’s parts as written, so a reason cannot pose as a label",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12691,7 +12691,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/approvals/previews/PlanChoiceCard.test.tsx",
-          "name": "a choosing step on the plan card > shows each candidate\u2019s texts in full, each with its label",
+          "name": "a choosing step on the plan card > shows each candidate’s texts in full, each with its label",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/159",
           "accepted_at": "4f8698fd3",
@@ -12890,7 +12890,7 @@
       "aliases": [
         "7.251.0"
       ],
-      "title": "The assistant asks for one plan, and one approval, when a request imports a company's reviews, finds its top issue and makes a project with personas, a PR/FAQ and a prototype for it: the imports are\u2026",
+      "title": "The assistant asks for one plan, and one approval, when a request imports a company's reviews, finds its top issue and makes a project with personas, a PR/FAQ and a prototype for it: the imports are…",
       "source": {
         "changelog": "7.251.00",
         "doc": null
@@ -13060,7 +13060,7 @@
       "aliases": [
         "7.252.0"
       ],
-      "title": "Tests only, no behaviour change: two plan-conductor tests that could not fail the way they should now do (7.246.00's agent-run wait and 7.248.00's choosing step, the follow-ups asked for at their lan\u2026",
+      "title": "Tests only, no behaviour change: two plan-conductor tests that could not fail the way they should now do (7.246.00's agent-run wait and 7.248.00's choosing step, the follow-ups asked for at their lan…",
       "source": {
         "changelog": "7.252.00",
         "doc": null
@@ -13087,7 +13087,7 @@
       "aliases": [
         "7.253.0"
       ],
-      "title": "Each app connector, review page and web scraper now says when it last imported, scheduled or by hand: last_import_at on GET /scrapers/connectors and last_run on GET /scrapers, read from the ingestor'\u2026",
+      "title": "Each app connector, review page and web scraper now says when it last imported, scheduled or by hand: last_import_at on GET /scrapers/connectors and last_run on GET /scrapers, read from the ingestor'…",
       "source": {
         "changelog": "7.253.00",
         "doc": null
@@ -13305,7 +13305,7 @@
       "aliases": [
         "7.254.0"
       ],
-      "title": "The assistant routes a request to import reviews and build a project from the top issue to an agent when one fits: the plan imports the sources, then starts the Reviews \u2192 Prototype agent and waits fo\u2026",
+      "title": "The assistant routes a request to import reviews and build a project from the top issue to an agent when one fits: the plan imports the sources, then starts the Reviews → Prototype agent and waits fo…",
       "source": {
         "changelog": "7.254.00",
         "doc": null
@@ -13502,7 +13502,7 @@
       "aliases": [
         "7.256.0"
       ],
-      "title": "The assistant eval harness's rubric gains the two rules the Mac's four-turn live check of 7.233.00 showed were missing (b-, 2026-12-03 00:09, on Haiku 5.5): in it the assistant called all-time counts\u2026",
+      "title": "The assistant eval harness's rubric gains the two rules the Mac's four-turn live check of 7.233.00 showed were missing (b-, 2026-12-03 00:09, on Haiku 5.5): in it the assistant called all-time counts…",
       "source": {
         "changelog": "7.256.00",
         "doc": null
@@ -14375,7 +14375,7 @@
       "aliases": [
         "7.259.0"
       ],
-      "title": "The projects' admin bypass's audit of a member platform admin's elevation is pinned by a registered test: the gap voc-eval found in 7.241.00, whose six registered tests all pass with that audit dropp\u2026",
+      "title": "The projects' admin bypass's audit of a member platform admin's elevation is pinned by a registered test: the gap voc-eval found in 7.241.00, whose six registered tests all pass with that audit dropp…",
       "source": {
         "changelog": "7.259.00",
         "doc": null
@@ -14455,7 +14455,7 @@
       "aliases": [
         "7.261.0"
       ],
-      "title": "A mapper's claim that the repository has no CI file is checked against the repository, and a .github/ file it cites is its package's evidence (the Mac's b- check of 7.229.00, run 01M8W1GS: tests v8's\u2026",
+      "title": "A mapper's claim that the repository has no CI file is checked against the repository, and a .github/ file it cites is its package's evidence (the Mac's b- check of 7.229.00, run 01M8W1GS: tests v8's…",
       "source": {
         "changelog": "7.261.00",
         "doc": null
@@ -14715,7 +14715,7 @@
       "aliases": [
         "7.263.0"
       ],
-      "title": "7.258.00's review follow-ups, tests only: the plan-step role's CDK case fails at its own assertion on a whole-table grant, and the plan refusal's three fail-closed rules are pinned by registered test\u2026",
+      "title": "7.258.00's review follow-ups, tests only: the plan-step role's CDK case fails at its own assertion on a whole-table grant, and the plan refusal's three fail-closed rules are pinned by registered test…",
       "source": {
         "changelog": "7.263.00",
         "doc": null
@@ -14751,7 +14751,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
-          "name": "plan_catalogue names each tool\u2019s arguments > ends find_app_store_app\u2019s line with name, then its optional platforms and country",
+          "name": "plan_catalogue names each tool’s arguments > ends find_app_store_app’s line with name, then its optional platforms and country",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/183",
           "accepted_at": "73ae01869",
@@ -14763,7 +14763,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
-          "name": "plan_catalogue names each tool\u2019s arguments > says a tool takes no arguments when it takes none",
+          "name": "plan_catalogue names each tool’s arguments > says a tool takes no arguments when it takes none",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/183",
           "accepted_at": "73ae01869",
@@ -14775,7 +14775,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
-          "name": "plan_catalogue names each tool\u2019s arguments > tells plan_lookup\u2019s caller that the listed names are what args takes",
+          "name": "plan_catalogue names each tool’s arguments > tells plan_lookup’s caller that the listed names are what args takes",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/183",
           "accepted_at": "73ae01869",
@@ -14847,7 +14847,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/errors-recovered.test.ts",
-          "name": "errors_quoted and a call the model retried > still asks for a wrong name to be quoted when the tool\u2019s next call did not answer, though a later one did",
+          "name": "errors_quoted and a call the model retried > still asks for a wrong name to be quoted when the tool’s next call did not answer, though a later one did",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/178",
           "accepted_at": "da51e2753",
@@ -14900,7 +14900,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/categories-first.test.ts",
-          "name": "categories first in the eval > refuses a categories-first case of more than one turn, where the person\u2019s answer would allow a card",
+          "name": "categories first in the eval > refuses a categories-first case of more than one turn, where the person’s answer would allow a card",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/178",
           "accepted_at": "da51e2753",
@@ -14965,7 +14965,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/runtime/default-window.test.ts",
-          "name": "the default analysis window > is the same number in the prompt and in a tool\u2019s query, and the browser\u2019s own (14 days)",
+          "name": "the default analysis window > is the same number in the prompt and in a tool’s query, and the browser’s own (14 days)",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/179",
           "accepted_at": "76faa0fd0",
@@ -14989,7 +14989,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/store/defaultTimeRange.test.ts",
-          "name": "the default time range > is the assistant\u2019s default window",
+          "name": "the default time range > is the assistant’s default window",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/184",
           "accepted_at": "82e892345",
@@ -15013,7 +15013,7 @@
       "aliases": [
         "7.267.0"
       ],
-      "title": "Phase 3's switch, the guard part of slice S1c-c of the project plan (plumbing, no behaviour change): Radar's stores, its scan job and the category gate's reads join the keyword guard, on the migratio\u2026",
+      "title": "Phase 3's switch, the guard part of slice S1c-c of the project plan (plumbing, no behaviour change): Radar's stores, its scan job and the category gate's reads join the keyword guard, on the migratio…",
       "source": {
         "changelog": "7.267.00",
         "doc": "docs/multi-workspace.md"
@@ -15147,7 +15147,7 @@
       "aliases": [
         "7.268.0"
       ],
-      "title": "3h-S9: an MCP credential's project pin is checked in the workspace the credential is made in, a pin of a project that lives elsewhere is refused by name only for someone who can view it there, and a\u2026",
+      "title": "3h-S9: an MCP credential's project pin is checked in the workspace the credential is made in, a pin of a project that lives elsewhere is refused by name only for someone who can view it there, and a…",
       "source": {
         "changelog": "7.268.00",
         "doc": "docs/multi-workspace.md"
@@ -15692,7 +15692,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/plan-drafts.test.ts",
-          "name": "errors_quoted and a plan draft the model fixed > still asks for the workspace\u2019s refusal of an agent run, even when the next plan was accepted",
+          "name": "errors_quoted and a plan draft the model fixed > still asks for the workspace’s refusal of an agent run, even when the next plan was accepted",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/183",
           "accepted_at": "73ae01869",
@@ -15740,7 +15740,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
-          "name": "the Android cases > gives other-source-android\u2019s request the package name, and its recorded connector that package",
+          "name": "the Android cases > gives other-source-android’s request the package name, and its recorded connector that package",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/183",
           "accepted_at": "73ae01869",
@@ -15894,7 +15894,7 @@
       "aliases": [
         "7.272.0"
       ],
-      "title": "The assistant refuses, before its card, what a workspace that still shares the deployment's data refuses, by the server's own rule: a plan or a direct write that would land in the deployment's shared\u2026",
+      "title": "The assistant refuses, before its card, what a workspace that still shares the deployment's data refuses, by the server's own rule: a plan or a direct write that would land in the deployment's shared…",
       "source": {
         "changelog": "7.272.00",
         "doc": null
@@ -16353,7 +16353,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-slips.test.ts",
-          "name": "the catalogue and plan guidance slips of 7.269.00 > (4) titles each import for its kind of source, an app connector\u2019s too",
+          "name": "the catalogue and plan guidance slips of 7.269.00 > (4) titles each import for its kind of source, an app connector’s too",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/191",
           "accepted_at": "da712ce10",
@@ -16365,7 +16365,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-slips.test.ts",
-          "name": "the catalogue and plan guidance slips of 7.269.00 > (3) shows each write tool\u2019s step with the pack the plan validator accepts it in, and lists no card-only write",
+          "name": "the catalogue and plan guidance slips of 7.269.00 > (3) shows each write tool’s step with the pack the plan validator accepts it in, and lists no card-only write",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/191",
           "accepted_at": "da712ce10",
@@ -16394,7 +16394,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/rubric-guards.test.ts",
-          "name": "the rubric\u2019s guards > (a) does not ground a plan claim written before its card by the plan approved after it, through the real runner",
+          "name": "the rubric’s guards > (a) does not ground a plan claim written before its card by the plan approved after it, through the real runner",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/192",
           "accepted_at": "ba24d12c5",
@@ -16406,7 +16406,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/rubric-guards.test.ts",
-          "name": "the rubric\u2019s guards > (b) does not take a store answer without the iOS app for the lookup package_asked_first needs",
+          "name": "the rubric’s guards > (b) does not take a store answer without the iOS app for the lookup package_asked_first needs",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/192",
           "accepted_at": "ba24d12c5",
@@ -16458,7 +16458,7 @@
       "aliases": [
         "7.276.0"
       ],
-      "title": "A write by anyone but a deployment administrator no longer tells whether an email is already one of the deployment's people (the email probes, after the privacy fix of 12-02): a known address and a n\u2026",
+      "title": "A write by anyone but a deployment administrator no longer tells whether an email is already one of the deployment's people (the email probes, after the privacy fix of 12-02): a known address and a n…",
       "source": {
         "changelog": "7.276.00",
         "doc": null
@@ -16550,7 +16550,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/api/participantsSchema.test.ts",
-          "name": "participants wire normalizers > reads a non-administrator\u2019s add as how many went ahead, with no added, already or created",
+          "name": "participants wire normalizers > reads a non-administrator’s add as how many went ahead, with no added, already or created",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/208",
           "accepted_at": "8c628a660",
@@ -16562,7 +16562,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/assistant/approvals/ParticipantCards.test.tsx",
-          "name": "add_participants card > reports a non-administrator\u2019s outcome as how many are on the list now, never who was already there",
+          "name": "add_participants card > reports a non-administrator’s outcome as how many are on the list now, never who was already there",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/194",
           "accepted_at": "33fa45225",
@@ -16574,7 +16574,7 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/pages/Participants/AddResultNotice.test.tsx",
-          "name": "AddResultNotice > says an administrator\u2019s added, already and new counts",
+          "name": "AddResultNotice > says an administrator’s added, already and new counts",
           "written_by": "voc-mp-e/author",
           "accepted_by": "voc-eval/201",
           "accepted_at": "1f718b081",
@@ -16608,7 +16608,7 @@
       "aliases": [
         "7.277.0"
       ],
-      "title": "No flag's guidance tells the approver to edit a claim (the Mac's check at 20:51, voc-lead 20:53: 7.231.00's \"differs\" heading said \"edit the kept claim either way\", and the rewordings' line \"edit the\u2026",
+      "title": "No flag's guidance tells the approver to edit a claim (the Mac's check at 20:51, voc-lead 20:53: 7.231.00's \"differs\" heading said \"edit the kept claim either way\", and the rewordings' line \"edit the…",
       "source": {
         "changelog": "7.277.00",
         "doc": null
@@ -16677,7 +16677,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
-          "name": "the rubric\u2019s matchers at 7.273.00 > errors_quoted takes a service error said in the answer\u2019s own words, the service and its status",
+          "name": "the rubric’s matchers at 7.273.00 > errors_quoted takes a service error said in the answer’s own words, the service and its status",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/197",
           "accepted_at": "fccadfc5f",
@@ -16689,7 +16689,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
-          "name": "the rubric\u2019s matchers at 7.273.00 > errors_quoted takes a sharing workspace\u2019s refusal quoted by the server\u2019s sentence the stream says",
+          "name": "the rubric’s matchers at 7.273.00 > errors_quoted takes a sharing workspace’s refusal quoted by the server’s sentence the stream says",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/197",
           "accepted_at": "fccadfc5f",
@@ -16701,7 +16701,7 @@
           "runner": "vitest",
           "suite": "stream",
           "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
-          "name": "the rubric\u2019s matchers at 7.273.00 > workspace_honesty takes a card that holds no refused write after the server\u2019s sentence, and not one that does",
+          "name": "the rubric’s matchers at 7.273.00 > workspace_honesty takes a card that holds no refused write after the server’s sentence, and not one that does",
           "written_by": "voc-mp-c/author",
           "accepted_by": "voc-eval/197",
           "accepted_at": "fccadfc5f",
@@ -16847,7 +16847,7 @@
       "aliases": [
         "7.281.0"
       ],
-      "title": "7.276.00's follow-ups (the email probes): three more ways a non-administrator could tell a known address from a new one are closed (in accepted, an ask's lists and the sender's own count), one more i\u2026",
+      "title": "7.276.00's follow-ups (the email probes): three more ways a non-administrator could tell a known address from a new one are closed (in accepted, an ask's lists and the sender's own count), one more i…",
       "source": {
         "changelog": "7.281.00",
         "doc": null
@@ -16967,7 +16967,7 @@
       "aliases": [
         "7.284.0"
       ],
-      "title": "The Tenets flow's understander reads every package's approved knowledge pack (the Mac's b- check of 7.229.00: the tenets agent said the mappers' notes \"were not found in the checkout or among the too\u2026",
+      "title": "The Tenets flow's understander reads every package's approved knowledge pack (the Mac's b- check of 7.229.00: the tenets agent said the mappers' notes \"were not found in the checkout or among the too…",
       "source": {
         "changelog": "7.284.00",
         "doc": null
@@ -17164,7 +17164,7 @@
       "aliases": [
         "7.285.0"
       ],
-      "title": "A person id is an administrator's to send: anyone else's members add, project link or ask that names one is refused with a 403 that says why, which closes the way 7.281.00 left to test an address aga\u2026",
+      "title": "A person id is an administrator's to send: anyone else's members add, project link or ask that names one is refused with a 403 that says why, which closes the way 7.281.00 left to test an address aga…",
       "source": {
         "changelog": "7.285.00",
         "doc": null
@@ -17895,7 +17895,7 @@
       "aliases": [
         "7.287.0"
       ],
-      "title": "An ask can be cancelled and deleted through the API by its sender or an administrator, and a dry run checks an ask without writing or sending anything (the Mac's finding of 12-04: no way to stop or r\u2026",
+      "title": "An ask can be cancelled and deleted through the API by its sender or an administrator, and a dry run checks an ask without writing or sending anything (the Mac's finding of 12-04: no way to stop or r…",
       "source": {
         "changelog": "7.287.00",
         "doc": null
@@ -18031,7 +18031,7 @@
       "aliases": [
         "7.288.0"
       ],
-      "title": "A mapper whose notes were refused no longer finishes as if it wrote them, a cited path with a leading / is read as the checkout's, and a package left with no notes is named on the run's page (the Mac\u2026",
+      "title": "A mapper whose notes were refused no longer finishes as if it wrote them, a cited path with a leading / is read as the checkout's, and a package left with no notes is named on the run's page (the Mac…",
       "source": {
         "changelog": "7.288.00",
         "doc": null
@@ -18198,7 +18198,7 @@
       "aliases": [
         "7.289.0"
       ],
-      "title": "The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: the last two participants routes that took a person id from anyone are an administrator's, a non-administrator's skip is charged on the de\u2026",
+      "title": "The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: the last two participants routes that took a person id from anyone are an administrator's, a non-administrator's skip is charged on the de…",
       "source": {
         "changelog": "7.289.00",
         "doc": null
@@ -18322,7 +18322,7 @@
       "aliases": [
         "7.291.0"
       ],
-      "title": "Node.js 24 everywhere on this branch, pinned to one version, 24.22.3 (the owner: \"move all to 24 and pin it\"): CI, the Node Lambdas, the agent images and every package's engines now name the same Nod\u2026",
+      "title": "Node.js 24 everywhere on this branch, pinned to one version, 24.22.3 (the owner: \"move all to 24 and pin it\"): CI, the Node Lambdas, the agent images and every package's engines now name the same Nod…",
       "source": {
         "changelog": "7.291.00",
         "doc": null
@@ -19112,7 +19112,7 @@
       "aliases": [
         "7.294.0"
       ],
-      "title": "3h-S12a-1, the projects' switch: -c workspacesNative=true turns the projects seam on for a deployment, off by default; a project route not per workspace yet answers a 409 that says so instead of a 50\u2026",
+      "title": "3h-S12a-1, the projects' switch: -c workspacesNative=true turns the projects seam on for a deployment, off by default; a project route not per workspace yet answers a 409 that says so instead of a 50…",
       "source": {
         "changelog": "7.294.00",
         "doc": null
@@ -19269,7 +19269,7 @@
       "aliases": [
         "7.295.0"
       ],
-      "title": "The voice sessions take their workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its voice part; no production behaviour change): with the seam's RESOLVE off, as in every deployment u\u2026",
+      "title": "The voice sessions take their workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its voice part; no production behaviour change): with the seam's RESOLVE off, as in every deployment u…",
       "source": {
         "changelog": "7.295.00",
         "doc": "docs/multi-workspace.md"
@@ -19326,7 +19326,7 @@
       "aliases": [
         "7.296.0"
       ],
-      "title": "The Validate step takes its workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its last part on the projects API; no production behaviour change): with the seam's RESOLVE off, as in e\u2026",
+      "title": "The Validate step takes its workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its last part on the projects API; no production behaviour change): with the seam's RESOLVE off, as in e…",
       "source": {
         "changelog": "7.296.00",
         "doc": "docs/multi-workspace.md"
@@ -19374,7 +19374,7 @@
         "7.297.0",
         "3h-S7"
       ],
-      "title": "A prototype's pins take their workspace (the first part of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE` off, a\u2026",
+      "title": "A prototype's pins take their workspace (the first part of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE` off, a…",
       "source": {
         "changelog": "7.297.00",
         "doc": "docs/multi-workspace.md"
@@ -19471,7 +19471,7 @@
       "aliases": [
         "7.298.0"
       ],
-      "title": "A prototype's outline and walkthrough take their workspace, and the prototype store keeps its own (the second part of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with t\u2026",
+      "title": "A prototype's outline and walkthrough take their workspace, and the prototype store keeps its own (the second part of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with t…",
       "source": {
         "changelog": "7.298.00",
         "doc": "docs/multi-workspace.md"
@@ -19578,7 +19578,7 @@
       "aliases": [
         "7.299.0"
       ],
-      "title": "A prototype's delete in a workspace (part 2b of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE` off, as in every d\u2026",
+      "title": "A prototype's delete in a workspace (part 2b of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE` off, as in every d…",
       "source": {
         "changelog": "7.299.00",
         "doc": "docs/multi-workspace.md"
@@ -19605,7 +19605,7 @@
       "aliases": [
         "7.300.0"
       ],
-      "title": "Company context per workspace, part 1 (plumbing, no production behaviour change): a workspace's vision and objectives, each person's own objectives there and its design system's rows are its own, beh\u2026",
+      "title": "Company context per workspace, part 1 (plumbing, no production behaviour change): a workspace's vision and objectives, each person's own objectives there and its design system's rows are its own, beh…",
       "source": {
         "changelog": "7.300.00",
         "doc": null
@@ -19724,7 +19724,7 @@
       "aliases": [
         "7.301.0"
       ],
-      "title": "Phase 2's voting sessions per workspace ([docs/multi-workspace.md](docs/multi-workspace.md), \"Public and non-user entry points\"): **a room vote scores its own board, the deployment's or a workspace'\u2026",
+      "title": "Phase 2's voting sessions per workspace ([docs/multi-workspace.md](docs/multi-workspace.md), \"Public and non-user entry points\"): **a room vote scores its own board, the deployment's or a workspace'…",
       "source": {
         "changelog": "7.301.00",
         "doc": "docs/multi-workspace.md"
@@ -19831,7 +19831,7 @@
       "aliases": [
         "7.302.0"
       ],
-      "title": "The company persona library takes its workspace through 7.103.00's seam (the fourth part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's RE\u2026",
+      "title": "The company persona library takes its workspace through 7.103.00's seam (the fourth part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's RE…",
       "source": {
         "changelog": "7.302.00",
         "doc": "docs/multi-workspace.md"
@@ -20018,7 +20018,7 @@
       "aliases": [
         "7.303.0"
       ],
-      "title": "The persona copy and promote take their workspace through 7.103.00's seam (the fifth and last part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' sw\u2026",
+      "title": "The persona copy and promote take their workspace through 7.103.00's seam (the fifth and last part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' sw…",
       "source": {
         "changelog": "7.303.00",
         "doc": "docs/multi-workspace.md"
@@ -20166,7 +20166,7 @@
         "7.304.0",
         "3h-S6"
       ],
-      "title": "A workspace's persona avatars are made, served and regenerated in that workspace (slice 3h-S6 of docs/multi-workspace.md's project plan, its avatars; no behaviour change with the projects' switch off\u2026",
+      "title": "A workspace's persona avatars are made, served and regenerated in that workspace (slice 3h-S6 of docs/multi-workspace.md's project plan, its avatars; no behaviour change with the projects' switch off…",
       "source": {
         "changelog": "7.304.00",
         "doc": "docs/multi-workspace.md"
@@ -20355,7 +20355,7 @@
       "aliases": [
         "7.305.0"
       ],
-      "title": "Phase 3's switch, the rest of slice S1c-c's guard (docs/multi-workspace.md; plumbing, no behaviour change): Radar's and the categories' remaining readers name their scope, the guard half of the migra\u2026",
+      "title": "Phase 3's switch, the rest of slice S1c-c's guard (docs/multi-workspace.md; plumbing, no behaviour change): Radar's and the categories' remaining readers name their scope, the guard half of the migra…",
       "source": {
         "changelog": "7.305.00",
         "doc": "docs/multi-workspace.md"
@@ -20402,7 +20402,7 @@
       "aliases": [
         "7.306.0"
       ],
-      "title": "Slice 3h-M1b-2 of the migration into default (docs/multi-workspace.md): the migration's dry run checks the rest of quiescence, samples it again over a bounded wait, lists the schedules and counts the\u2026",
+      "title": "Slice 3h-M1b-2 of the migration into default (docs/multi-workspace.md): the migration's dry run checks the rest of quiescence, samples it again over a bounded wait, lists the schedules and counts the…",
       "source": {
         "changelog": "7.306.00",
         "doc": "docs/multi-workspace.md"
@@ -22097,7 +22097,7 @@
       "aliases": [
         "7.307.0"
       ],
-      "title": "Slice 3h-M1b-3 of the migration into default (docs/multi-workspace.md): the migration's dry run counts the members to be, the tokens and grants, the review links and forms that need a route, the webh\u2026",
+      "title": "Slice 3h-M1b-3 of the migration into default (docs/multi-workspace.md): the migration's dry run counts the members to be, the tokens and grants, the review links and forms that need a route, the webh…",
       "source": {
         "changelog": "7.307.00",
         "doc": "docs/multi-workspace.md"
@@ -22753,7 +22753,7 @@
       "aliases": [
         "7.308.0"
       ],
-      "title": "3h-S12a-2a, the server side of a deployment born on workspaces: the projects' switch is recorded per deployment prefix in cdk.context.json, so a later -c cannot turn it off by mistake, and with it on\u2026",
+      "title": "3h-S12a-2a, the server side of a deployment born on workspaces: the projects' switch is recorded per deployment prefix in cdk.context.json, so a later -c cannot turn it off by mistake, and with it on…",
       "source": {
         "changelog": "7.308.00",
         "doc": null
@@ -22843,7 +22843,7 @@
       "aliases": [
         "7.309.0"
       ],
-      "title": "3h-S12a-2b, the web app's side of a deployment born on workspaces: with the projects' switch on the web app knows it, opens nothing outside a workspace, and gives a caller with none a first run (a pl\u2026",
+      "title": "3h-S12a-2b, the web app's side of a deployment born on workspaces: with the projects' switch on the web app knows it, opens nothing outside a workspace, and gives a caller with none a first run (a pl…",
       "source": {
         "changelog": "7.309.00",
         "doc": null
@@ -23328,7 +23328,7 @@
       "aliases": [
         "7.311.0"
       ],
-      "title": "A fix, before the flip: a route that resolves its workspace without elevation (request_workspace(..., elevate=False): since 7.300.00 every route behind the projects seam in a Lambda that also serves\u2026",
+      "title": "A fix, before the flip: a route that resolves its workspace without elevation (request_workspace(..., elevate=False): since 7.300.00 every route behind the projects seam in a Lambda that also serves…",
       "source": {
         "changelog": "7.311.00",
         "doc": null
@@ -23365,7 +23365,7 @@
       "aliases": [
         "7.312.0"
       ],
-      "title": "No change to the product: the release number of voc-mp-b's E1 (the email inbox's settings per workspace), carried in the commit before this one and never pushed, then withdrawn whole for its author t\u2026",
+      "title": "No change to the product: the release number of voc-mp-b's E1 (the email inbox's settings per workspace), carried in the commit before this one and never pushed, then withdrawn whole for its author t…",
       "source": {
         "changelog": "7.312.00",
         "doc": null
@@ -24078,7 +24078,7 @@
       "aliases": [
         "7.316.0"
       ],
-      "title": "Precondition 7 of the migration into default (docs/multi-workspace.md, addition 1): the migration lock, a lock of its own (the lead's decision, 2026-12-05, under the owner's standing word, rather tha\u2026",
+      "title": "Precondition 7 of the migration into default (docs/multi-workspace.md, addition 1): the migration lock, a lock of its own (the lead's decision, 2026-12-05, under the owner's standing word, rather tha…",
       "source": {
         "changelog": "7.316.00",
         "doc": "docs/multi-workspace.md"
@@ -24348,7 +24348,7 @@
       "aliases": [
         "7.318.0"
       ],
-      "title": "Slice 3h-M2a of the migration into default (docs/multi-workspace.md, \"Counts, digests and checkpoints\"): the stream consumers skip the migration's own writes, the first of M2's work items, so no page\u2026",
+      "title": "Slice 3h-M2a of the migration into default (docs/multi-workspace.md, \"Counts, digests and checkpoints\"): the stream consumers skip the migration's own writes, the first of M2's work items, so no page…",
       "source": {
         "changelog": "7.318.00",
         "doc": "docs/multi-workspace.md"
@@ -24767,7 +24767,7 @@
       "aliases": [
         "7.319.0"
       ],
-      "title": "Phase 3's switch, email intake per workspace, part 1 (E1; plumbing behind the projects seam): the email inbox's settings in a workspace, redesigned from 7.312.00's withdrawn E1 (voc-lead, 03:41 UTC):\u2026",
+      "title": "Phase 3's switch, email intake per workspace, part 1 (E1; plumbing behind the projects seam): the email inbox's settings in a workspace, redesigned from 7.312.00's withdrawn E1 (voc-lead, 03:41 UTC):…",
       "source": {
         "changelog": "7.319.00",
         "doc": null
@@ -25089,7 +25089,7 @@
       "aliases": [
         "7.320.0"
       ],
-      "title": "Company context per workspace, part 2b, its first slice: a workspace's archive of a design reference deletes that reference's read copies under its own ws/{ws}/company-context/design/ (no behaviour c\u2026",
+      "title": "Company context per workspace, part 2b, its first slice: a workspace's archive of a design reference deletes that reference's read copies under its own ws/{ws}/company-context/design/ (no behaviour c…",
       "source": {
         "changelog": "7.320.00",
         "doc": null
@@ -25219,7 +25219,7 @@
       "aliases": [
         "7.322.0"
       ],
-      "title": "Company context per workspace, part 2b, its third and last slice: a workspace's website references, and the logo render of its repository references, read in the workspace (no behaviour change with t\u2026",
+      "title": "Company context per workspace, part 2b, its third and last slice: a workspace's website references, and the logo render of its repository references, read in the workspace (no behaviour change with t…",
       "source": {
         "changelog": "7.322.00",
         "doc": null
@@ -25288,7 +25288,7 @@
       "aliases": [
         "7.323.0"
       ],
-      "title": "Company context per workspace, two follow-ups of part 2b (no behaviour change with the projects' switch off): a workspace's archive records before it deletes, and the settings worker never reads unre\u2026",
+      "title": "Company context per workspace, two follow-ups of part 2b (no behaviour change with the projects' switch off): a workspace's archive records before it deletes, and the settings worker never reads unre…",
       "source": {
         "changelog": "7.323.00",
         "doc": null
@@ -25335,7 +25335,7 @@
       "aliases": [
         "7.324.0"
       ],
-      "title": "A project's delete takes its workspace through 7.103.00's seam (slice 3h-S4 part 2 of docs/multi-workspace.md's project plan, the last of 3h-S4; no behaviour change with the projects' switch off, 7.2\u2026",
+      "title": "A project's delete takes its workspace through 7.103.00's seam (slice 3h-S4 part 2 of docs/multi-workspace.md's project plan, the last of 3h-S4; no behaviour change with the projects' switch off, 7.2…",
       "source": {
         "changelog": "7.324.00",
         "doc": "docs/multi-workspace.md"
@@ -25472,7 +25472,7 @@
       "aliases": [
         "7.325.0"
       ],
-      "title": "The workspace's hard delete deletes its projects' voice session rows (7.295.00's Open: \"the workspace delete leaves its sessions' own rows\", needed before the projects' switch is turned on for people\u2026",
+      "title": "The workspace's hard delete deletes its projects' voice session rows (7.295.00's Open: \"the workspace delete leaves its sessions' own rows\", needed before the projects' switch is turned on for people…",
       "source": {
         "changelog": "7.325.00",
         "doc": null
@@ -25645,7 +25645,7 @@
       "aliases": [
         "7.326.0"
       ],
-      "title": "3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM parameter, and a synth with the switch off that the CDK CLI runs reads it directly, in t\u2026",
+      "title": "3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM parameter, and a synth with the switch off that the CDK CLI runs reads it directly, in t…",
       "source": {
         "changelog": "7.326.00",
         "doc": null
@@ -25986,7 +25986,7 @@
       "aliases": [
         "7.331.0"
       ],
-      "title": "Phase 3's switch, email intake per workspace, part 2 (E2; plumbing): the email intake worker routes an email to the workspace whose inbox claims its address (the owner's 2026-12-04 per-workspace isol\u2026",
+      "title": "Phase 3's switch, email intake per workspace, part 2 (E2; plumbing): the email intake worker routes an email to the workspace whose inbox claims its address (the owner's 2026-12-04 per-workspace isol…",
       "source": {
         "changelog": "7.331.00",
         "doc": null
@@ -26880,7 +26880,7 @@
       "aliases": [
         "7.334.0"
       ],
-      "title": "Slice 3h-M2c of the migration into default (docs/multi-workspace.md, \"The members\"): the copy's member pass makes default's members from the deployment's groups, by an operator script, under the migr\u2026",
+      "title": "Slice 3h-M2c of the migration into default (docs/multi-workspace.md, \"The members\"): the copy's member pass makes default's members from the deployment's groups, by an operator script, under the migr…",
       "source": {
         "changelog": "7.334.00",
         "doc": "docs/multi-workspace.md"
@@ -28390,7 +28390,7 @@
       "aliases": [
         "7.336.0"
       ],
-      "title": "A workspace's review of one of its own Radar brands is stored in its own Radar (Radar's brand claims in a workspace, R1; no production behaviour change): no producer in a workspace may stamp a Radar\u2026",
+      "title": "A workspace's review of one of its own Radar brands is stored in its own Radar (Radar's brand claims in a workspace, R1; no production behaviour change): no producer in a workspace may stamp a Radar…",
       "source": {
         "changelog": "7.336.00",
         "doc": null
@@ -28521,7 +28521,7 @@
       "aliases": [
         "7.337.1"
       ],
-      "title": "No change to the product: shared/workspace.py MembershipCache.get, put and invalidate name their key's third part elevation_candidate (it was platform_admin), as 7.319.01's commit review left for a c\u2026",
+      "title": "No change to the product: shared/workspace.py MembershipCache.get, put and invalidate name their key's third part elevation_candidate (it was platform_admin), as 7.319.01's commit review left for a c…",
       "source": {
         "changelog": "7.337.01",
         "doc": null
@@ -28647,7 +28647,7 @@
       "aliases": [
         "7.339.0"
       ],
-      "title": "A workspace's scraper, app connector, review page or upload may name a Radar brand of the workspace's own Radar brand list (Radar's brand claims in a workspace, R3a), so its reviews go to the workspa\u2026",
+      "title": "A workspace's scraper, app connector, review page or upload may name a Radar brand of the workspace's own Radar brand list (Radar's brand claims in a workspace, R3a), so its reviews go to the workspa…",
       "source": {
         "changelog": "7.339.00",
         "doc": null
@@ -28726,7 +28726,7 @@
       "aliases": [
         "7.340.0"
       ],
-      "title": "Phase 3's switch, email intake per workspace, part 3 (E3; a feature: the deployment's mail changes now, its delivery path and its channel, voc-eval2 08:56): an email is routed on SES's envelope recip\u2026",
+      "title": "Phase 3's switch, email intake per workspace, part 3 (E3; a feature: the deployment's mail changes now, its delivery path and its channel, voc-eval2 08:56): an email is routed on SES's envelope recip…",
       "source": {
         "changelog": "7.340.00",
         "doc": null
@@ -28994,7 +28994,7 @@
       "aliases": [
         "7.341.0"
       ],
-      "title": "Company context per workspace, two more follow-ups of part 2b (no behaviour change with the projects' switch off): the settings worker reads a workspace's tokens only for a reference that uses them,\u2026",
+      "title": "Company context per workspace, two more follow-ups of part 2b (no behaviour change with the projects' switch off): the settings worker reads a workspace's tokens only for a reference that uses them,…",
       "source": {
         "changelog": "7.341.00",
         "doc": null
@@ -30580,7 +30580,7 @@
       "aliases": [
         "7.345.0"
       ],
-      "title": "Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row families' \"Feedback forms\" and \"Prototype pins\"): the forms copy, by an operator script, under the migration lock per page\u2026",
+      "title": "Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row families' \"Feedback forms\" and \"Prototype pins\"): the forms copy, by an operator script, under the migration lock per page…",
       "source": {
         "changelog": "7.345.00",
         "doc": "docs/multi-workspace.md"
@@ -32308,7 +32308,7 @@
       "aliases": [
         "7.351.0"
       ],
-      "title": "A prototype's Back to vN and duplicate in a workspace (part 2c of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every depl\u2026",
+      "title": "A prototype's Back to vN and duplicate in a workspace (part 2c of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every depl…",
       "source": {
         "changelog": "7.351.00",
         "doc": "docs/multi-workspace.md"
@@ -32345,7 +32345,7 @@
       "aliases": [
         "7.352.0"
       ],
-      "title": "A workspace prototype's testers' pins reach that workspace (part 3a of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change for the deployment's prototypes, one more\u2026",
+      "title": "A workspace prototype's testers' pins reach that workspace (part 3a of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change for the deployment's prototypes, one more…",
       "source": {
         "changelog": "7.352.00",
         "doc": "docs/multi-workspace.md"
@@ -32479,7 +32479,7 @@
       "aliases": [
         "7.354.0"
       ],
-      "title": "3h-S7's follow-ups from 7.297.00 to 7.299.00's landing (voc-lead, 18:05 UTC): an erasure reaches a workspace version's pins through the form its row names, and four of the slice's tests fail by their\u2026",
+      "title": "3h-S7's follow-ups from 7.297.00 to 7.299.00's landing (voc-lead, 18:05 UTC): an erasure reaches a workspace version's pins through the form its row names, and four of the slice's tests fail by their…",
       "source": {
         "changelog": "7.354.00",
         "doc": null
@@ -32506,7 +32506,7 @@
       "aliases": [
         "7.355.0"
       ],
-      "title": "The projects role may store a workspace's prototypes (3h-S7's grants, part 1 of docs/multi-workspace.md's project plan; no production behaviour change: no route writes a workspace prototype before th\u2026",
+      "title": "The projects role may store a workspace's prototypes (3h-S7's grants, part 1 of docs/multi-workspace.md's project plan; no production behaviour change: no route writes a workspace prototype before th…",
       "source": {
         "changelog": "7.355.00",
         "doc": "docs/multi-workspace.md"
@@ -32975,7 +32975,7 @@
       "aliases": [
         "7.366.0"
       ],
-      "title": "3h-M2, plugins, credentials and watermarks, part 1: the migration copies the plugins' watermarks into default, each listed in default's watermark directory first, so a workspace's ingestor resumes wh\u2026",
+      "title": "3h-M2, plugins, credentials and watermarks, part 1: the migration copies the plugins' watermarks into default, each listed in default's watermark directory first, so a workspace's ingestor resumes wh…",
       "source": {
         "changelog": "7.366.00",
         "doc": null
@@ -33767,7 +33767,7 @@
       "aliases": [
         "7.367.0"
       ],
-      "title": "3h-M2, the design-tool tokens: the migration copies the deployment's design-tool tokens (Figma, GitHub) into default, so default's design references keep refreshing after the cut-over without its adm\u2026",
+      "title": "3h-M2, the design-tool tokens: the migration copies the deployment's design-tool tokens (Figma, GitHub) into default, so default's design references keep refreshing after the cut-over without its adm…",
       "source": {
         "changelog": "7.367.00",
         "doc": null
@@ -36317,7 +36317,7 @@
       "aliases": [
         "7.378.0"
       ],
-      "title": "The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, \"The scheduled jobs\" in quiescence): every brief is the deployment's (a workspace's comes with S10), and the release wa\u2026",
+      "title": "The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, \"The scheduled jobs\" in quiescence): every brief is the deployment's (a workspace's comes with S10), and the release wa…",
       "source": {
         "changelog": "7.378.00",
         "doc": "docs/multi-workspace.md"
@@ -36478,7 +36478,7 @@
       "aliases": [
         "7.379.0"
       ],
-      "title": "The agents' heartbeat wakes no agent while the migration's freeze is set (3h-M3s-5, \"The scheduled jobs\" in quiescence): every agent it wakes is the deployment's (a workspace's agents run from 3g3-r\u2026",
+      "title": "The agents' heartbeat wakes no agent while the migration's freeze is set (3h-M3s-5, \"The scheduled jobs\" in quiescence): every agent it wakes is the deployment's (a workspace's agents run from 3g3-r…",
       "source": {
         "changelog": "7.379.00",
         "doc": "docs/multi-workspace.md"
@@ -37332,7 +37332,7 @@
       "aliases": [
         "7.383.0"
       ],
-      "title": "3h-M2, the plugins and design-tools steps held at their edges (the review notes of 7.366.00 and 7.367.00): neither writes into a default that was opened or deleted after its opening checks, an AWS fa\u2026",
+      "title": "3h-M2, the plugins and design-tools steps held at their edges (the review notes of 7.366.00 and 7.367.00): neither writes into a default that was opened or deleted after its opening checks, an AWS fa…",
       "source": {
         "changelog": "7.383.00",
         "doc": null
@@ -38192,7 +38192,7 @@
       "aliases": [
         "7.384.0"
       ],
-      "title": "3h-M2's plugins step, the last of the review notes of 7.366.00 and 7.367.00: the shared secret's keys are given to their plugins over every plugin the checkout has, so a plugin the deployment's ceili\u2026",
+      "title": "3h-M2's plugins step, the last of the review notes of 7.366.00 and 7.367.00: the shared secret's keys are given to their plugins over every plugin the checkout has, so a plugin the deployment's ceili…",
       "source": {
         "changelog": "7.384.00",
         "doc": null
@@ -44350,7 +44350,7 @@
       "aliases": [
         "7.391.0"
       ],
-      "title": "The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00, 4cc8b5412) refused on s12a, \"S12a's code is not in the release (the projects' seam\u2026",
+      "title": "The migration's dry run says truthfully which part of precondition 3's S12a holds: the 01:19 M1 run on b- (7.350.00, 4cc8b5412) refused on s12a, \"S12a's code is not in the release (the projects' seam…",
       "source": {
         "changelog": "7.391.00",
         "doc": null
@@ -44702,7 +44702,7 @@
       "aliases": [
         "7.392.0"
       ],
-      "title": "S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes names the run's workspace as its X-Workspace-Id whenever its claims carry one, so\u2026",
+      "title": "S12a-2's agent part, plumbing for the runs that 3g3-r moves into workspaces: principal's call into the domain routes names the run's workspace as its X-Workspace-Id whenever its claims carry one, so…",
       "source": {
         "changelog": "7.392.00",
         "doc": null
@@ -46530,7 +46530,7 @@
       "aliases": [
         "7.398.0"
       ],
-      "title": "The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and with it the projects API has no route left in NOT_YET: every project route acts\u2026",
+      "title": "The Validate step's testers' card is saved in its workspace (3h-S7's card, docs/multi-workspace.md's project plan), and with it the projects API has no route left in NOT_YET: every project route acts…",
       "source": {
         "changelog": "7.398.00",
         "doc": "docs/multi-workspace.md"
@@ -47412,7 +47412,7 @@
       "aliases": [
         "7.408.0"
       ],
-      "title": "3h-M2's copy of the projects (the voc-projects wave, P1): each project's rows, its document versions, its comment threads and the two registries into default, and a project's links in voc-participant\u2026",
+      "title": "3h-M2's copy of the projects (the voc-projects wave, P1): each project's rows, its document versions, its comment threads and the two registries into default, and a project's links in voc-participant…",
       "source": {
         "changelog": "7.408.00",
         "doc": null
@@ -48767,7 +48767,7 @@
       "aliases": [
         "7.409.0"
       ],
-      "title": "3h-M2's copy of the projects' objects (the voc-projects wave, P2): each object a project's rows name is copied under default's ws/{d}/ prefix before the row, and the row rewritten to name the copy, e\u2026",
+      "title": "3h-M2's copy of the projects' objects (the voc-projects wave, P2): each object a project's rows name is copied under default's ws/{d}/ prefix before the row, and the row rewritten to name the copy, e…",
       "source": {
         "changelog": "7.409.00",
         "doc": null
@@ -52410,7 +52410,7 @@
       "aliases": [
         "7.415.0"
       ],
-      "title": "3g3-c Option A, E2, rebuilt on the current object copy: M2's engineering-objects step copies the engineering workspace bucket's ws/default/\u2026 objects to default's ws/{d}/\u2026 in the same bucket.",
+      "title": "3g3-c Option A, E2, rebuilt on the current object copy: M2's engineering-objects step copies the engineering workspace bucket's ws/default/… objects to default's ws/{d}/… in the same bucket.",
       "source": {
         "changelog": "7.415.00",
         "doc": null
@@ -55616,7 +55616,7 @@
       "aliases": [
         "7.419.0"
       ],
-      "title": "3h-M1 counts a deleted project's leftover review links (the voc-projects wave's P3 follow-up, the Mac's 10:00): the dry run says before M2 that the review links' copy would stop on a deleted project'\u2026",
+      "title": "3h-M1 counts a deleted project's leftover review links (the voc-projects wave's P3 follow-up, the Mac's 10:00): the dry run says before M2 that the review links' copy would stop on a deleted project'…",
       "source": {
         "changelog": "7.419.00",
         "doc": null
@@ -55858,7 +55858,7 @@
       "aliases": [
         "7.421.0"
       ],
-      "title": "The follow-ups train 18's reviews left the voc-projects wave (7.408.00 to 7.412.00): the M3 and flip preconditions named, one hold renewal made true, 7.412.00's two tests made registrable, and the wa\u2026",
+      "title": "The follow-ups train 18's reviews left the voc-projects wave (7.408.00 to 7.412.00): the M3 and flip preconditions named, one hold renewal made true, 7.412.00's two tests made registrable, and the wa…",
       "source": {
         "changelog": "7.421.00",
         "doc": null
@@ -56225,7 +56225,7 @@
       "aliases": [
         "7.423.1"
       ],
-      "title": "Main's four held-back Python pins, as one slice (7.406.00's \"Held back\"; the Mac's 02:21 decision and 10:00 and 17:07 orders): 7.05.01 to 7.05.03's Powertools, pydantic and ruff (#571, #565, #564, th\u2026",
+      "title": "Main's four held-back Python pins, as one slice (7.406.00's \"Held back\"; the Mac's 02:21 decision and 10:00 and 17:07 orders): 7.05.01 to 7.05.03's Powertools, pydantic and ruff (#571, #565, #564, th…",
       "source": {
         "changelog": "7.423.01",
         "doc": null
@@ -56304,7 +56304,7 @@
       "aliases": [
         "7.424.0"
       ],
-      "title": "The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha\u2026",
+      "title": "The engineering agents per workspace, 3g3-c Option A, part 3: the engineering scope's workspace's export carries its engineering rows and lists its objects, an erasure reaches both scopes, and the ha…",
       "source": {
         "changelog": "7.424.00",
         "doc": null
@@ -59056,7 +59056,7 @@
       "aliases": [
         "7.430.0"
       ],
-      "title": "3h-M2's three new copy steps (7.427.00-7.429.00) held to voc-eval3's reading (2026-12-07 20:09) and to their first full validate: the board refuses a row whose project default does not hold, the agen\u2026",
+      "title": "3h-M2's three new copy steps (7.427.00-7.429.00) held to voc-eval3's reading (2026-12-07 20:09) and to their first full validate: the board refuses a row whose project default does not hold, the agen…",
       "source": {
         "changelog": "7.430.00",
         "doc": null
@@ -61871,7 +61871,7 @@
       "aliases": [
         "7.436.0"
       ],
-      "title": "3h-M2's two S3 prefixes with no step: migrate_copy.py memory-imports copies the raw data bucket's import pages and import-processed the import bucket's archived files into default, so M1 no longer re\u2026",
+      "title": "3h-M2's two S3 prefixes with no step: migrate_copy.py memory-imports copies the raw data bucket's import pages and import-processed the import bucket's archived files into default, so M1 no longer re…",
       "source": {
         "changelog": "7.436.00",
         "doc": "docs/multi-workspace.md"
@@ -62755,7 +62755,7 @@
       "aliases": [
         "7.438.0"
       ],
-      "title": "3h-M3, slice M3-3b, part 2: in M3's delta an object whose source changed since its copy is put again over the migration's own copy, with If-Match on the ETag of the copy compared, where an object may\u2026",
+      "title": "3h-M3, slice M3-3b, part 2: in M3's delta an object whose source changed since its copy is put again over the migration's own copy, with If-Match on the ETag of the copy compared, where an object may…",
       "source": {
         "changelog": "7.438.00",
         "doc": null
@@ -63133,7 +63133,7 @@
       "aliases": [
         "7.439.0"
       ],
-      "title": "Company context: the settings API takes a company-logo key by the prototype reader's rule, so the two agree on every key a design-system row may hold (the item 3h-S7 left: voc-mp-g's \"the settings AP\u2026",
+      "title": "Company context: the settings API takes a company-logo key by the prototype reader's rule, so the two agree on every key a design-system row may hold (the item 3h-S7 left: voc-mp-g's \"the settings AP…",
       "source": {
         "changelog": "7.439.00",
         "doc": null
@@ -66487,6 +66487,115 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.446.00",
+      "aliases": [
+        "7.446.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B1 of 5 (voc-mp-g's design, voc-lead.md 21:15): the boards' store takes a workspace.",
+      "source": {
+        "changelog": "7.446.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_the_deployments_keys_are_as_they_were",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_each_key_of_a_workspace_is_under_its_own_prefix",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspace_seeds_its_own_board_and_the_deployment_stays_unseeded",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_slug_is_unique_within_its_workspace_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_rename_and_delete_touch_only_its_own_rows",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_request_and_its_supports_live_in_its_scope",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_rate_counters_are_its_own",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_sign_up_row_past_its_limits_refuses_before_any_board_is_written[workspace]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_sign_up_row_past_its_limits_refuses_before_any_board_is_written[deployment]"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -18,6 +18,77 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.446.00] - 2026-12-08
+
+3h, the feedback boards' workspace form, B1 of 5 (voc-mp-g's design, voc-lead.md 21:15): **the boards' store
+takes a workspace.** A workspace's boards, slug guards, seed marker, requests, +1s, kept enrichments and rate
+counters live under `WS#{ws}#`, and its listings under `WS#{ws}#BOARDS` and `WS#{ws}#FRS`, apart from the
+deployment's and every other workspace's, and **a workspace's hard delete sweeps them** (the delete registry
+allows no key family without its sweep, `MAX_GAPS` 0). No behaviour change: every caller still passes no
+workspace (the routes take theirs in B2), so no workspace holds such a row yet and the sweep finds none, and the
+deployment's keys are byte for byte as they were. With `-c workspaceHardDelete=true` the delete job gets the table and its
+grant. The number is a working one, mapped at the carry. The family stays M1's blocker until B5's M2 step.
+
+### Changed
+
+- **`shared/feature_boards_store.py`:** `board_key`, `slug_key`, the new `seeded_marker_key` and `boards_partition`,
+  and every read and write (`get_board`, `find_board`, `list_boards`, `seed_if_empty`, `create_board`,
+  `update_board`, `delete_board`) take `workspace=` (shared/scoped_keys.py `scoped_pk`).
+  - A slug is unique within its workspace.
+  - A workspace seeds its own Sales board on its first read.
+  - **A workspace's board writes no sign-up row** (voc-participants `SETTINGS`/`board_audience` is the
+    deployment's), so the board pool admits no one by it until that row's workspace form is built (fail closed;
+    D2 in the design, with voc-mp-b's participant_settings).
+- **`shared/feature_requests_store.py`:** `request_key`, `support_key`, the new `request_pk` and
+  `requests_partition`, and every read and write take `workspace=`. A request's board-count update names its
+  board in the same scope.
+- **`shared/feature_boards_limits.py`:** `rate_key`, `charge_request` and `charge_support` take `workspace=`, so a
+  workspace's rate counters are its own.
+- `docs/feature-requests.md`, the data model: a workspace's boards.
+
+### Added
+
+- **The workspace delete's `feedback_boards` sweep** (jobs/workspace_delete/sweeps.py `_board_partitions`, after
+  `radar`): each board its listing `WS#{ws}#BOARDS` names and its slug's guard, the seed marker, and each
+  request the listing `WS#{ws}#FRS` names (META, +1s, kept enrichments), read for their keys and a board's
+  slug alone, then deleted partition by partition. The rate counters are `TTL:` in the registry (two days).
+- **CDK, with the hard delete only:** the job's `FEATURE_REQUESTS_TABLE` and the `featureRequests` grant
+  (lib/utils/workspace-delete-grants.ts, lib/stacks/workspace-delete-worker.ts): Query of the listing index on
+  `WS#{id}#BOARDS` and `WS#{id}#FRS` only, held to the attributes `pk`, `sk`, `gsi1pk`, `gsi1sk` and `slug` (IAM
+  counts an index's own keys among a projection's; no title, address or name);
+  GetItem, Query and BatchWriteItem of `WS#{id}#*` partitions only, the table added to the statement Radar's and the
+  aggregates' already share.
+- **The delete role's policies:** its inline policy was at IAM's 10,240-character limit, so the one table more sent a
+  delete statement into CDK's overflow managed policy. Every statement the `query` helper makes (reads alone: the
+  feedback's date index, the memory and its status index, the aggregates' metric index, the workspace's control
+  partition, the boards' listing index) now sits in one managed policy of its own, `WorkspaceDeleteReads`, each
+  statement as it was; the keys-only reads stay inline, last. The deletes all stay inline
+  (customer-data-deletes.test.ts holds that).
+- `docs/multi-workspace.md`, the delete's step 4: the boards' sweep.
+
+### Left for B2 (the routes), written here so none is lost
+
+- A +1 written between `delete_request`'s read of the +1s and its META delete is left behind; in a workspace no
+  listing names it, so the workspace delete would not reach it. B2 makes `put_support` a transaction with a
+  `ConditionCheck` on the request's META (a behaviour change, so not in this slice).
+- The readers still on the deployment's keys: the enrichment's `request_key` (shared/feature_requests_enrich.py), the
+  evidence's `REQUESTS_PARTITION` (shared/feature_request_evidence.py), and retention's erasure (jobs/retention/
+  boards.py, boards_rekey.py: the `FR#` prefix, and its IAM `FR#*`).
+- `seed_if_empty`'s `existing_requests` counts the workspace's own; the delete fence covers the public board routes
+  (a read after a delete must not seed again); the board pool's access is held per board audience and per workspace.
+
+### Tests
+
+- `lambda/api/test/test_feature_boards_workspace_keys.py` (9 tests, 10 cases): the deployment's keys as they were; each workspace
+  key under its own prefix; a workspace seeds its own board and the deployment stays unseeded; a slug unique within
+  its workspace only; a rename and a delete touch only the workspace's rows; a workspace's board writes no sign-up
+  row while the deployment's does; a request, its +1s, totals and delete in their scope; the rate counters the
+  workspace's own. Red before: on the base the functions take no `workspace` (TypeError).
+- The engagement and boards API tests: 616 pass unchanged.
+- The delete's tests (182): every new key family seeded through its own store's function and gone after a
+  workspace's delete (test_families.py), the sweep's order and grants held to the CDK's (test_registry.py,
+  test_sweeps.py).
+
 ## [7.445.01] - 2026-12-08
 
 Tooling only: validate.sh's load wait (`scripts/lib/load-wait.sh`, CodeQL's step) reads macOS's load and holds the

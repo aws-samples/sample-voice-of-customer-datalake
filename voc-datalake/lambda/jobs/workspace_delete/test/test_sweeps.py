@@ -90,7 +90,8 @@ def test_the_entries_run_in_the_designs_order():
         'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs',
         'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods',
         'board',
-        'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares', 'projects',
+        'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
+        'user_contexts', 'docshares', 'projects',
         'participants', 'library', 'agents', 'engineering', 'conversations', 'control_rows']
 
 

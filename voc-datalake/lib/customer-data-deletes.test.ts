@@ -163,6 +163,9 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
   FeatureRequestsTable: {
     [ENGAGEMENT_API]: { scope: WHOLE_TABLE, why: 'board, request and +1 deletes' },
     [RETENTION_ROLE]: { scope: ['FR#*'], why: 'an erasure by email re-keys the erased +1 (its id derives from the email)' },
+    // A workspace's hard delete: its feedback boards, slug guards, seed marker and requests, one workspace's
+    // partitions only (lambda/jobs/workspace_delete/sweeps.py `feedback_boards`).
+    [DELETE_ROLE]: WORKSPACE_DELETE,
   },
   ConversationsTable: {
     'VocApiStack/ChatLambdaRole': { scope: WHOLE_TABLE, why: 'DELETE /chat/conversations/{id} (the caller\'s own)' },

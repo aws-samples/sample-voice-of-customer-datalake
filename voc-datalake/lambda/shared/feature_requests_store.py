@@ -7,6 +7,10 @@ shape from before boards). Creating a request writes META, the reporter's own su
 (``is_reporter``) and the board's ``request_count`` in one transaction. ``totals`` on META are
 RECOMPUTED from the support rows (the keys per board template, ``TEMPLATE_TOTALS``) after every
 change and written with a ``version`` condition, retried once on a conflict.
+
+**A workspace's requests** (``workspace``): every key and the listing partition under ``WS#{ws}#``
+(shared/scoped_keys.py ``scoped_pk``: ``WS#{ws}#FR#{id}``, gsi1 ``WS#{ws}#FRS``), its board the workspace's
+(shared/feature_boards_store.py); the deployment's, ``workspace=None``, are as they were.
 """
 from __future__ import annotations
 
@@ -33,6 +37,8 @@ from shared.exceptions import ConflictError, NotFoundError
 from shared.feature_board_fields import SUPPORT_FIELD_KEYS, TEMPLATE_TOTALS, template_of
 from shared.feature_boards_store import BOARD_NOT_FOUND, SEEDED_BOARD_ID, board_key
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
+from shared.scoped_keys import scoped_pk
+from shared.ws_repo import WorkspaceScope
 
 REQUEST_PREFIX: Final = 'fr'
 SUPPORT_PREFIX: Final = 'sup'
@@ -53,12 +59,22 @@ _HIDDEN: Final = frozenset({'version', 'enrich_queued_at'})
 DEIDENTIFIED_FIELD: Final = 'deidentified_at'
 
 
-def request_key(request_id: str) -> dict[str, str]:
-    return {'pk': f'FR#{request_id}', 'sk': 'META'}
+def request_pk(request_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+    """A request's partition in its scope (``FR#{id}``, under ``WS#{ws}#`` in a workspace)."""
+    return scoped_pk(workspace, f'FR#{request_id}')
 
 
-def support_key(request_id: str, support_id: str) -> dict[str, str]:
-    return {'pk': f'FR#{request_id}', 'sk': f'SUP#{support_id}'}
+def requests_partition(*, workspace: WorkspaceScope | None = None) -> str:
+    """The requests' listing partition (gsi1pk) of a scope."""
+    return scoped_pk(workspace, REQUESTS_PARTITION)
+
+
+def request_key(request_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    return {'pk': request_pk(request_id, workspace=workspace), 'sk': 'META'}
+
+
+def support_key(request_id: str, support_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    return {'pk': request_pk(request_id, workspace=workspace), 'sk': f'SUP#{support_id}'}
 
 
 def supporters_of(request: Mapping[str, Any]) -> int:
@@ -111,64 +127,66 @@ def poster_name(body: Mapping[str, Any]) -> str:
 
 # ── Reads ─────────────────────────────────────────────────────────────────────
 
-def get_request(table: Any, request_id: str) -> dict[str, Any] | None:
-    item = table.get_item(Key=request_key(request_id), ConsistentRead=True).get('Item')
+def get_request(table: Any, request_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, Any] | None:
+    item = table.get_item(Key=request_key(request_id, workspace=workspace), ConsistentRead=True).get('Item')
     return item if isinstance(item, dict) else None
 
 
-def require_request(table: Any, request_id: str) -> dict[str, Any]:
-    item = get_request(table, request_id)
+def require_request(table: Any, request_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+    item = get_request(table, request_id, workspace=workspace)
     if item is None:
         raise NotFoundError(REQUEST_NOT_FOUND)
     return item
 
 
-def supports_of(table: Any, request_id: str) -> list[dict[str, Any]]:
+def supports_of(table: Any, request_id: str, *, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
     """The request's supports, oldest first."""
     rows = query_all(table, {
         'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :s)',
-        'ExpressionAttributeValues': {':pk': f'FR#{request_id}', ':s': 'SUP#'},
+        'ExpressionAttributeValues': {':pk': request_pk(request_id, workspace=workspace), ':s': 'SUP#'},
         'ConsistentRead': True,
     }, max_items=MAX_SUPPORTS)
     return sorted(rows, key=lambda row: str(row.get('created_at', '')))
 
 
-def list_requests(table: Any) -> list[dict[str, Any]]:
-    """Every request of every board, newest first (``gsi1``)."""
+def list_requests(table: Any, *, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+    """Every request of every board of the scope, newest first (``gsi1``)."""
     return query_all(table, {
         'IndexName': FEATURE_REQUESTS_LISTING_INDEX, 'KeyConditionExpression': 'gsi1pk = :p',
-        'ExpressionAttributeValues': {':p': REQUESTS_PARTITION}, 'ScanIndexForward': False,
+        'ExpressionAttributeValues': {':p': requests_partition(workspace=workspace)}, 'ScanIndexForward': False,
     }, max_items=MAX_REQUESTS_LISTED)
 
 
-def requests_of_board(table: Any, board_id: str) -> list[dict[str, Any]]:
+def requests_of_board(table: Any, board_id: str, *, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
     """The board's requests, newest first (at most ``MAX_REQUESTS_LISTED`` OF THIS BOARD)."""
-    return board_requests(table, board_id, limit=MAX_REQUESTS_LISTED, newest_first=True)
+    return board_requests(table, board_id, limit=MAX_REQUESTS_LISTED, newest_first=True, workspace=workspace)
 
 
-def _board_requests_query(board_id: str) -> dict[str, Any]:
-    """The gsi1 ``FRS`` partition filtered to one board (the seeded board also owns every request
+def _board_requests_query(board_id: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The scope's gsi1 ``FRS`` partition filtered to one board (the seeded board also owns every request
     without ``board_id``, the ones filed before boards)."""
     condition = 'board_id = :b'
     if board_id == SEEDED_BOARD_ID:
         condition += ' OR attribute_not_exists(board_id)'
     return {'IndexName': FEATURE_REQUESTS_LISTING_INDEX, 'KeyConditionExpression': 'gsi1pk = :p',
-            'FilterExpression': condition, 'ExpressionAttributeValues': {':p': REQUESTS_PARTITION, ':b': board_id}}
+            'FilterExpression': condition,
+            'ExpressionAttributeValues': {':p': requests_partition(workspace=workspace), ':b': board_id}}
 
 
-def board_requests(table: Any, board_id: str, *, limit: int, newest_first: bool = False) -> list[dict[str, Any]]:
+def board_requests(table: Any, board_id: str, *, limit: int, newest_first: bool = False,
+                   workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
     """Up to ``limit`` of the board's requests, oldest first by default. Pages the whole ``FRS``
     partition until ``limit`` match, so it never depends on how many OTHER boards' requests exist."""
-    kwargs = {**_board_requests_query(board_id), 'ScanIndexForward': not newest_first}
+    kwargs = {**_board_requests_query(board_id, workspace), 'ScanIndexForward': not newest_first}
     return query_all(table, kwargs, max_items=limit)
 
 
-def has_requests(table: Any, board_id: str) -> bool:
-    return bool(board_requests(table, board_id, limit=1))
+def has_requests(table: Any, board_id: str, *, workspace: WorkspaceScope | None = None) -> bool:
+    return bool(board_requests(table, board_id, limit=1, workspace=workspace))
 
 
-def count_board_requests(table: Any, board_id: str) -> int:
-    return count_query(table, _board_requests_query(board_id))
+def count_board_requests(table: Any, board_id: str, *, workspace: WorkspaceScope | None = None) -> int:
+    return count_query(table, _board_requests_query(board_id, workspace))
 
 
 # ── Totals ────────────────────────────────────────────────────────────────────
@@ -213,9 +231,10 @@ def compute_totals(supports: Sequence[Mapping[str, Any]], template: str = 'sales
     return totals
 
 
-def _write_totals(table: Any, request_id: str, totals: Mapping[str, Any], version: int) -> dict[str, Any]:
+def _write_totals(table: Any, request_id: str, totals: Mapping[str, Any], version: int,
+                  workspace: WorkspaceScope | None) -> dict[str, Any]:
     response = table.update_item(
-        Key=request_key(request_id),
+        Key=request_key(request_id, workspace=workspace),
         UpdateExpression='SET totals = :t, version = :next, updated_at = :now',
         ConditionExpression='attribute_exists(pk) AND version = :v',
         ExpressionAttributeValues={':t': dict(totals), ':v': version, ':next': version + 1, ':now': now_iso()},
@@ -228,14 +247,15 @@ TOTALS_ATTEMPTS: Final = 2
 TOTALS_CONFLICT: Final = 'The request changed while it was being updated. Please retry.'
 
 
-def recompute_totals(table: Any, request_id: str, template: str = 'sales') -> dict[str, Any]:
+def recompute_totals(table: Any, request_id: str, template: str = 'sales', *,
+                     workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     """Recompute and store ``totals`` (version-conditional, retried once); the new META."""
     for _ in range(TOTALS_ATTEMPTS):
-        meta = require_request(table, request_id)
+        meta = require_request(table, request_id, workspace=workspace)
         values = meta.get('fields') if isinstance(meta.get('fields'), dict) else {}
-        totals = compute_totals(supports_of(table, request_id), template, values)
+        totals = compute_totals(supports_of(table, request_id, workspace=workspace), template, values)
         try:
-            return _write_totals(table, request_id, totals, int(meta.get('version') or 0))
+            return _write_totals(table, request_id, totals, int(meta.get('version') or 0), workspace)
         except ClientError as error:
             if not is_conditional_check_failure(error):
                 raise
@@ -254,33 +274,36 @@ def support_id_for(request_id: str, email: str) -> str:
     return f'{SUPPORT_PREFIX}_{digest[:ID_HEX_BYTES * 2]}'
 
 
-def new_support(request_id: str, fields: Mapping[str, Any], email: str, *, is_reporter: bool) -> dict[str, Any]:
+def new_support(request_id: str, fields: Mapping[str, Any], email: str, *, is_reporter: bool,
+                workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     support_id = support_id_for(request_id, email) if email else new_id(SUPPORT_PREFIX)
     now = now_iso()
-    return {**support_key(request_id, support_id), 'support_id': support_id, 'request_id': request_id,
+    return {**support_key(request_id, support_id, workspace=workspace), 'support_id': support_id, 'request_id': request_id,
             **fields, 'email': email, 'is_reporter': is_reporter, 'created_at': now, 'updated_at': now}
 
 
 def create_request(table: Any, board: Mapping[str, Any], meta_fields: Mapping[str, Any],
-                   support: Mapping[str, Any], reporter: tuple[str, str]) -> tuple[dict[str, Any], dict[str, Any]]:
+                   support: Mapping[str, Any], reporter: tuple[str, str], *,
+                   workspace: WorkspaceScope | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """META (``meta_fields``: title, description, status, fields) + the reporter's support + the
-    board's ``request_count``, in one transaction; ``(META, support)``. ``reporter``: (email, name)."""
+    board's ``request_count``, in one transaction, in the board's scope; ``(META, support)``. ``reporter``: (email,
+    name)."""
     email, name = reporter
     request_id = new_id(REQUEST_PREFIX)
     now = now_iso()
     board_id = str(board['board_id'])
-    sup = new_support(request_id, support, email, is_reporter=True)
+    sup = new_support(request_id, support, email, is_reporter=True, workspace=workspace)
     values = meta_fields.get('fields') or {}
-    meta = {**request_key(request_id), 'request_id': request_id, **meta_fields, 'board_id': board_id,
+    meta = {**request_key(request_id, workspace=workspace), 'request_id': request_id, **meta_fields, 'board_id': board_id,
             'reporter_email': email, 'reporter_name': name, 'created_at': now, 'updated_at': now,
             'totals': compute_totals([sup], str(board.get('template', '')), values), 'version': 0,
-            'gsi1pk': REQUESTS_PARTITION, 'gsi1sk': f'{now}#{request_id}'}
+            'gsi1pk': requests_partition(workspace=workspace), 'gsi1sk': f'{now}#{request_id}'}
     absent = 'attribute_not_exists(pk)'
     try:
         table.meta.client.transact_write_items(TransactItems=[
             {'Put': {'TableName': table.name, 'Item': meta, 'ConditionExpression': absent}},
             {'Put': {'TableName': table.name, 'Item': sup, 'ConditionExpression': absent}},
-            {'Update': {'TableName': table.name, 'Key': board_key(board_id),
+            {'Update': {'TableName': table.name, 'Key': board_key(board_id, workspace=workspace),
                         'UpdateExpression': 'ADD request_count :one', 'ConditionExpression': 'attribute_exists(pk)',
                         'ExpressionAttributeValues': {':one': 1}}},
         ])
@@ -291,36 +314,43 @@ def create_request(table: Any, board: Mapping[str, Any], meta_fields: Mapping[st
     return meta, sup
 
 
-def update_request(table: Any, request_id: str, fields: Mapping[str, Any]) -> dict[str, Any]:
+def update_request(table: Any, request_id: str, fields: Mapping[str, Any], *,
+                   workspace: WorkspaceScope | None = None) -> dict[str, Any]:
     """SET ``fields`` (at least one) on META, bumping ``version`` so a concurrent recompute retries."""
-    return update_existing(table, request_key(request_id), fields, REQUEST_NOT_FOUND, bump_version=True)
+    return update_existing(table, request_key(request_id, workspace=workspace), fields, REQUEST_NOT_FOUND,
+                           bump_version=True)
 
 
-def enrichment_versions_of(table: Any, request_id: str) -> list[dict[str, Any]]:
+def enrichment_versions_of(table: Any, request_id: str, *,
+                           workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
     """Every kept enrichment result of the request (``ENRICH#…`` rows), oldest first; all of them (one per
     model result for a new text, so a delete never leaves one behind)."""
     return query_all(table, {
         'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :s)',
-        'ExpressionAttributeValues': {':pk': f'FR#{request_id}', ':s': ENRICHMENT_VERSION_SK_PREFIX},
+        'ExpressionAttributeValues': {':pk': request_pk(request_id, workspace=workspace),
+                                      ':s': ENRICHMENT_VERSION_SK_PREFIX},
         'ConsistentRead': True,
     })
 
 
-def delete_request(table: Any, request: Mapping[str, Any]) -> None:
+def delete_request(table: Any, request: Mapping[str, Any], *, workspace: WorkspaceScope | None = None) -> None:
     """The request, every support and kept enrichment, and one off its board's ``request_count`` (never below 0)."""
     request_id = str(request['request_id'])
+    rows = [*supports_of(table, request_id, workspace=workspace),
+            *enrichment_versions_of(table, request_id, workspace=workspace)]
     with table.batch_writer() as batch:
-        for row in [*supports_of(table, request_id), *enrichment_versions_of(table, request_id)]:
+        for row in rows:
             batch.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
-    table.delete_item(Key=request_key(request_id))
-    conditional_write(table.update_item, Key=board_key(board_id_of(request)),
+    table.delete_item(Key=request_key(request_id, workspace=workspace))
+    conditional_write(table.update_item, Key=board_key(board_id_of(request), workspace=workspace),
                       UpdateExpression='ADD request_count :minus',
                       ConditionExpression='attribute_exists(pk) AND request_count > :zero',
                       ExpressionAttributeValues={':minus': -1, ':zero': 0})
 
 
-def get_support(table: Any, request_id: str, support_id: str) -> dict[str, Any]:
-    item = table.get_item(Key=support_key(request_id, support_id), ConsistentRead=True).get('Item')
+def get_support(table: Any, request_id: str, support_id: str, *,
+                workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+    item = table.get_item(Key=support_key(request_id, support_id, workspace=workspace), ConsistentRead=True).get('Item')
     if not isinstance(item, dict):
         raise NotFoundError(SUPPORT_NOT_FOUND)
     return item
@@ -339,5 +369,5 @@ def put_support(table: Any, item: Mapping[str, Any], *, replacing: bool = False)
         raise NotFoundError(SUPPORT_NOT_FOUND)
 
 
-def delete_support(table: Any, request_id: str, support_id: str) -> None:
-    table.delete_item(Key=support_key(request_id, support_id))
+def delete_support(table: Any, request_id: str, support_id: str, *, workspace: WorkspaceScope | None = None) -> None:
+    table.delete_item(Key=support_key(request_id, support_id, workspace=workspace))

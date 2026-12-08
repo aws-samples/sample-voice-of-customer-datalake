@@ -68,12 +68,17 @@
  *     may read every key of the table, the `default` originals M2 leaves included: the code's prefix filter on
  *     `WS#{ws}#` and its per-key check hold it to the id's keys, and it runs only for that one workspace, whose delete
  *     is refused until part 4); in voc-eng-workspace the `objects` statements, under `ws/<that id>/`.
+ *   - `featureRequests`: in voc-feature-requests, Query of the listing index (`gsi1`) on the workspace's two listings
+ *     only, `WS#{id}#BOARDS` (a board's key and slug) and `WS#{id}#FRS` (a request's key), held to the attributes
+ *     `pk`, `sk`, the index's own keys and `slug`, then GetItem, Query and BatchWriteItem of `WS#{id}#*` partitions (its boards, slug guards,
+ *     seed marker and requests; the statement Radar's shares), never the deployment's boards (sweeps.py
+ *     `feedback_boards`).
  * Reserved: MCP tokens, once phase 3 pins one to a workspace (sweeps.py says so).
  */
 export type DeleteGrant =
   | 'aggregates' | 'metricTypeIndex' | 'tombstones' | 'exportJobs' | 'feedback'
   | 'watermarks' | 'memory' | 'objects' | 'importObjects' | 'credentials' | 'controlRows' | 'radar' | 'projects'
-  | 'docshares' | 'participants' | 'conversations' | 'agents' | 'engineering';
+  | 'docshares' | 'participants' | 'conversations' | 'agents' | 'engineering' | 'featureRequests';
 
 /** Each sweep (SWEEPS' names, in order) and the grants it needs. */
 export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGrant[]>> = {
@@ -99,6 +104,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   objects: ['objects'],
   import_objects: ['importObjects'],
   radar: ['radar', 'aggregates'],
+  feedback_boards: ['featureRequests', 'aggregates'],
   settings: ['aggregates'],
   user_contexts: ['aggregates'],
   docshares: ['docshares'],
@@ -120,8 +126,9 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
 export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
   'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
-  'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares',
-  'projects', 'participants', 'library', 'agents', 'engineering', 'conversations', 'control_rows',
+  'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
+  'user_contexts', 'docshares', 'projects', 'participants', 'library', 'agents', 'engineering', 'conversations',
+  'control_rows',
 ];
 
 /** Throws, naming them, when `registry` lacks any of `REQUIRED_DELETE_SWEEPS`. */

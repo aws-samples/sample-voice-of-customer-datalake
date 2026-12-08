@@ -370,7 +370,7 @@ export class VocProcessingStack extends VocStack {
       createWorkspaceDeleteWorker(this, 'WorkspaceDeleteWorker', {
         uniqueName: (baseName) => this.uniqueName(baseName),
         parameterBasePath: this.prefixed(WORKSPACE_PARAMETER_BASE_PATH),
-        layer: processingLayer,
+        layer: processingLayer, featureRequestsTable: props.featureRequestsTable,
         kmsKey, feedbackTable, aggregatesTable, workspacesTable: props.workspacesTable,
         memoryTable: props.memoryTable, watermarksTable: props.watermarksTable, radarTable: props.radarTable,
         projectsTable, jobsTable, participantsTable: props.participantsTable, s3ImportBucket: props.s3ImportBucket,

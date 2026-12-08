@@ -66,9 +66,11 @@ from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
 from shared.export_jobs import mark_erased
+from shared.feature_boards_store import boards_partition, is_slug, seeded_marker_key, slug_key
+from shared.feature_requests_store import requests_partition
 from shared.form_test_responses import TEST_RESPONSES_PK
 from shared.import_runs import LIST_PK
-from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX, FEEDBACK_BY_DATE_INDEX
+from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX, FEATURE_REQUESTS_LISTING_INDEX, FEEDBACK_BY_DATE_INDEX
 from shared.library_keys import library_pk, listed_chunk_partitions
 from shared.logging import logger
 from shared.memory_partitions import memory_partitions
@@ -266,6 +268,10 @@ class Context:
     #: voc-agents (7.80.00): the workspace's registry of its agents' and workflows' partitions
     #: (``WS#{ws}#AGENT_REGISTRY``) and the partitions it names (the ``agents`` entry), read for their keys alone.
     agents: WorkspaceTable
+    #: voc-feature-requests: the workspace's feedback boards, their slug guards and seed marker, and its requests with
+    #: their +1s and kept enrichments (shared/feature_boards_store.py, shared/feature_requests_store.py; the
+    #: ``feedback_boards`` entry).
+    feature_requests: WorkspaceTable
     #: voc-engineering and voc-eng-workspace (3g3-c part 3, the ``engineering`` entry): the engineering scope's rows
     #: (``WS#{ws}#…``) and objects (``ws/{ws}/…``), each through the workspace's view; None without the engineering
     #: agents (the job is told neither table nor bucket).
@@ -421,7 +427,7 @@ def _sources(ctx: Context) -> list[str]:
 # ── Partition families: listed once into the inventory, then each partition deleted page by page ─────────────────
 
 def _partitions_sweep(name: str, partitions: Callable[[Context], Iterable[str]], *, table: str = 'aggregates',
-                      note_rows: Step | None = None) -> Sweep:
+                      note_rows: Step | None = None, grant: str | None = None) -> Sweep:
     """A sweep of every row of a set of partitions of ``table`` (a Context view, voc-aggregates by default; the
     inventory is always voc-aggregates'): the first step lists them (``partitions``,
     read while what they are found from still exists) under ``name`` in the inventory, then each is read and deleted
@@ -433,7 +439,7 @@ def _partitions_sweep(name: str, partitions: Callable[[Context], Iterable[str]],
             return Batch([], {'inv': None, 'todo': [], 'inv_done': False, 'start': None})
         return walk_listed(ctx, getattr(ctx, table), name, cursor)
 
-    grants = ('aggregates',) if table == 'aggregates' else (table, 'aggregates')
+    grants = ('aggregates',) if table == 'aggregates' else (grant or table, 'aggregates')
     return Sweep(name, table, pages, delete_keys(lambda ctx: getattr(ctx, table)), note=note_rows, grants=grants)
 
 
@@ -1395,6 +1401,27 @@ def _settings(ctx: Context) -> Iterator[str]:
     yield rollup_partition(ctx.scope)
 
 
+#: A board's listing row carries its slug, whose guard partition the sweep deletes with it (no other attribute read).
+_BOARD_LISTING: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #slug',
+                         'ExpressionAttributeNames': {'#pk': 'pk', '#slug': 'slug'}}
+
+
+def _board_partitions(ctx: Context) -> list[str]:
+    """The workspace's feedback board partitions (shared/feature_boards_store.py, feature_requests_store.py): each board
+    its listing names (``WS#{ws}#BOARDS``, gsi1) and its slug's guard, the seed marker, and each request the requests'
+    listing names (``WS#{ws}#FRS``: META with its +1s and kept enrichments, one partition), read for their keys and a
+    board's slug alone. A request's META is written in one transaction with its listing entry and deleted last of its
+    rows, so a request partition is listed while any row of it is left. The rate counters expire in two days
+    (``rate_key``, ``ttl``)."""
+    table, index = ctx.feature_requests, FEATURE_REQUESTS_LISTING_INDEX
+    boards = list(table.iter_query('gsi1pk', boards_partition(workspace=ctx.scope), IndexName=index,
+                                   **_BOARD_LISTING))
+    requests = table.iter_query('gsi1pk', requests_partition(workspace=ctx.scope), IndexName=index, **KEYS_ONLY)
+    slugs = [slug_key(str(row['slug']), workspace=ctx.scope)['pk'] for row in boards if is_slug(row.get('slug'))]
+    return sorted({*(str(row['pk']) for row in boards), *slugs, seeded_marker_key(workspace=ctx.scope)['pk'],
+                   *(str(row['pk']) for row in requests)})
+
+
 def _radar_partitions(ctx: Context) -> list[str]:
     """The workspace's Radar partitions: the fixed ones, each one its owner list names (read for keys alone; only
     the workspace's), then the list."""
@@ -1434,16 +1461,22 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # its owner list names (releases, scan state; a review's when written; shared/radar_keys.py), then
     # the list itself, last.
     'radar': _radar_partitions,
+    # voc-feature-requests: the workspace's feedback boards, their slug guards, the seed marker and every request
+    # partition (META, +1s, kept enrichments), found through the two listings (``_board_partitions``).
+    'feedback_boards': _board_partitions,
     # The workspace's own settings: after every reader of them (the counters).
     'settings': _settings,
 }
 #: The table each partition family is in, when not voc-aggregates (a Context view's name).
-PARTITION_FAMILY_TABLES: Final = {'radar': 'radar'}
+PARTITION_FAMILY_TABLES: Final = {'radar': 'radar', 'feedback_boards': 'feature_requests'}
+#: The grant group of lib/utils/workspace-delete-grants.ts a family's table needs, when not the view's own name.
+PARTITION_FAMILY_GRANTS: Final = {'feedback_boards': 'featureRequests'}
 
 
 def _family(name: str) -> Sweep:
     return _partitions_sweep(name, PARTITION_FAMILIES[name], table=PARTITION_FAMILY_TABLES.get(name, 'aggregates'),
-                             note_rows=_note_forms if name == 'feedback_forms' else None)
+                             note_rows=_note_forms if name == 'feedback_forms' else None,
+                             grant=PARTITION_FAMILY_GRANTS.get(name))
 
 
 #: Every sweep, in the order the job runs them (docs/multi-workspace.md, "Export and delete", step 4).
@@ -1473,6 +1506,7 @@ SWEEPS: Final = (
     Sweep('import_objects', 'import_bucket', _object_pages_for(_import_objects, 'import_uploads_aborted'),
           _delete_objects_for(_import_objects), grants=('importObjects',)),
     _family('radar'),
+    _family('feedback_boards'),
     _family('settings'),
     owner_list_sweep('user_contexts', OWNER_LISTS['user_contexts']),
     # The workspace's review links first, so every project's links go dark before its rows: for each link its

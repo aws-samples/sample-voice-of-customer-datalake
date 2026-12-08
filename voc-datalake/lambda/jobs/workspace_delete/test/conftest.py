@@ -22,7 +22,12 @@ from moto import mock_aws
 
 from jobs.test.lambda_budget import LambdaBudget
 from jobs.workspace_delete import handler
-from shared.indexes import AGENTS_LISTING_INDEX, FEEDBACK_BY_DATE_INDEX, MEMORY_BY_STATUS_INDEX
+from shared.indexes import (
+    AGENTS_LISTING_INDEX,
+    FEATURE_REQUESTS_LISTING_INDEX,
+    FEEDBACK_BY_DATE_INDEX,
+    MEMORY_BY_STATUS_INDEX,
+)
 from shared.participants_lists import add_member, create_list
 from shared.participants_store import create_person
 from shared.project_keys import (
@@ -60,6 +65,7 @@ JOBS_TABLE: Final = 'test-jobs'
 PARTICIPANTS_TABLE: Final = 'test-participants'
 CONVERSATIONS_TABLE: Final = 'test-conversations'
 AGENTS_TABLE: Final = 'test-agents'
+FEATURE_REQUESTS_TABLE: Final = 'test-feature-requests'
 #: Per workspace, the people who kept conversations there (a former member's too), each with these rows.
 CONVERSANTS: Final = ('sub-ada', 'sub-vic', 'sub-former')
 CONVERSATION_ROWS: Final = ('CONV#c1', 'CONV#c2', 'RUNCANCEL#c1')
@@ -93,6 +99,7 @@ class World:
     conversations: Any = None
     #: voc-agents (7.80.00, the ``agents`` sweep), with its listing index.
     agents: Any = None
+    feature_requests: Any = None
 
 
 def _watermarks_table(resource: Any) -> Any:
@@ -118,6 +125,7 @@ def world() -> Iterator[World]:
         participants = create_pk_sk_table(PARTICIPANTS_TABLE, resource)
         conversations = create_pk_sk_table(CONVERSATIONS_TABLE, resource)
         agents = create_table_with_gsi1(resource, AGENTS_TABLE, AGENTS_LISTING_INDEX)
+        feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)
         s3.put_bucket_versioning(Bucket=BUCKET, VersioningConfiguration={'Status': 'Enabled'})
@@ -138,12 +146,13 @@ def world() -> Iterator[World]:
                 patch.object(handler, 'PARTICIPANTS_TABLE', PARTICIPANTS_TABLE), \
                 patch.object(handler, 'CONVERSATIONS_TABLE', CONVERSATIONS_TABLE), \
                 patch.object(handler, 'AGENTS_TABLE', AGENTS_TABLE), \
+                patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE), \
                 patch.object(handler, 'RAW_DATA_BUCKET', BUCKET), \
                 patch.object(handler, 'S3_IMPORT_BUCKET', IMPORT_BUCKET), \
                 patch.object(handler, 'PARAMETER_PREFIX', PREFIX), \
                 patch.dict('os.environ', {'PLUGIN_IDS': json.dumps(list(PLUGINS)), 'WORKSPACE_HARD_DELETE': 'true'}):
             yield World(feedback, aggregates, memory, watermarks, workspaces, s3, ssm, invoke, radar, projects, jobs,
-                        participants, conversations, agents)
+                        participants, conversations, agents, feature_requests)
 
 
 class Budget(LambdaBudget):
@@ -449,7 +458,7 @@ def snapshot(world: World) -> dict[str, list]:
         'feedback': rows(world.feedback), 'aggregates': rows(world.aggregates), 'memory': rows(world.memory),
         'watermarks': rows(world.watermarks), 'workspaces': rows(world.workspaces), 'radar': rows(world.radar),
         'projects': rows(world.projects), 'jobs': rows(world.jobs), 'participants': rows(world.participants),
-        'conversations': rows(world.conversations),
+        'conversations': rows(world.conversations), 'feature_requests': rows(world.feature_requests),
         'objects': versions(BUCKET), 'uploads': uploads(BUCKET),
         'import_objects': versions(IMPORT_BUCKET), 'import_uploads': uploads(IMPORT_BUCKET),
         'parameters': sorted(parameter['Name'] for page in world.ssm.get_paginator('describe_parameters').paginate()

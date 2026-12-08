@@ -198,14 +198,17 @@ describe('the voc-workspace-delete job', () => {
   });
 
   it('every sweep names its grants, and the job holds exactly their union', () => {
+    // jscpd:ignore-start: the oracle is written out rather than imported (REQUIRED_DELETE_SWEEPS), so it repeats it
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toStrictEqual([
       'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
       'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
-      'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares',
-      'projects', 'participants', 'library', 'agents', 'engineering', 'conversations', 'control_rows']);
+      'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
+      'user_contexts', 'docshares', 'projects', 'participants', 'library', 'agents', 'engineering', 'conversations',
+      'control_rows']);
+    // jscpd:ignore-end of the written-out oracle
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
-      'credentials', 'docshares', 'engineering', 'exportJobs', 'feedback', 'importObjects', 'memory', 'metricTypeIndex',
-      'objects', 'participants', 'projects', 'radar', 'tombstones', 'watermarks']);
+      'credentials', 'docshares', 'engineering', 'exportJobs', 'featureRequests', 'feedback', 'importObjects', 'memory',
+      'metricTypeIndex', 'objects', 'participants', 'projects', 'radar', 'tombstones', 'watermarks']);
   });
 
   it('voc-agents: BatchWriteItem and a keys-only Query of one workspace\'s registry and the partitions it names', () => {
@@ -322,6 +325,17 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:GetItem', 'dynamodb:Query'], index: null,
         condition: keys([`WS#${ONE}#*`]) },
     ]);
+  });
+
+  it('voc-feature-requests: its two listings read on the index, its own partitions read and batch-deleted only', () => {
+    expect(on('FeatureRequests')).toStrictEqual(sorted([
+      { actions: ['dynamodb:BatchWriteItem', 'dynamodb:GetItem', 'dynamodb:Query'], index: null,
+        condition: keys([`WS#${ONE}#*`]) },
+      { actions: ['dynamodb:Query'], index: 'gsi1', condition: {
+        ...keys([`WS#${ONE}#BOARDS`, `WS#${ONE}#FRS`]),
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'slug'] },
+        StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' }, Null: { 'dynamodb:Attributes': 'false' } } },
+    ]));
   });
 
   it('voc-workspaces: its job row, its audit partition, and the workspace\'s control rows by their partitions', () => {
