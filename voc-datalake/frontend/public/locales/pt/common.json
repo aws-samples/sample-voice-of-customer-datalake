@@ -224,6 +224,8 @@
       "joined": "Entrou em {{date}}",
       "roleFor": "Papel de {{who}}",
       "removeWho": "Remover {{who}}",
+      "accessFor": "Acesso a categorias de {{who}}",
+      "accessSaved": "Acesso a categorias salvo para {{who}}.",
       "removeTitle": "Remover este membro?",
       "removeConfirm": "Remover {{who}} de {{name}}? A pessoa não poderá mais abrir este espaço de trabalho.",
       "remove": "Remover",

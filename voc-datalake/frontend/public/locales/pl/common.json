@@ -214,6 +214,8 @@
       "joined": "Dołączenie: {{date}}",
       "roleFor": "Rola: {{who}}",
       "removeWho": "Usuń: {{who}}",
+      "accessFor": "Dostęp do kategorii: {{who}}",
+      "accessSaved": "Zapisano dostęp do kategorii: {{who}}.",
       "removeTitle": "Usunąć tego członka?",
       "removeConfirm": "Usunąć {{who}} z {{name}}? Ta osoba nie będzie już mogła otworzyć tego obszaru roboczego.",
       "remove": "Usuń",

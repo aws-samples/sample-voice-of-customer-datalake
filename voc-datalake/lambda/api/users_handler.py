@@ -716,6 +716,18 @@ def _access_workspace(event: dict, *, fresh: bool) -> WorkspaceScope | None:
     return None if context is None else scope_of(context)
 
 
+def _access_subject(workspace: WorkspaceScope | None, name: str) -> str:
+    """The sub a category-access route acts on. Inside a workspace, a ``name`` that is one of its members' subs is that
+    member (the Members page names a member by sub, the one it shows: a member row's email is a copy kept since they
+    joined, and an address that changed or was reused could name another account); any other name, and every name
+    without a workspace, resolves through the user pool (a username or an email alias), then must be a member there."""
+    if workspace is not None and is_current_member(workspace.ws, name):
+        return name
+    sub = _user_sub(name)
+    _require_member(workspace, sub)
+    return sub
+
+
 def _require_member(workspace: WorkspaceScope | None, sub: str) -> None:
     """A workspace's admin sets access only for one of its members (the one 404 for anyone else)."""
     if workspace is not None and not is_current_member(workspace.ws, sub):
@@ -774,8 +786,7 @@ def get_user_category_access(username: str):
     """The categories and sources ``username`` may see: in the workspace ``X-Workspace-Id`` names (its admins only,
     one of its members only), else on the deployment (its admins)."""
     workspace = _access_workspace(app.current_event.raw_event, fresh=False)
-    sub = _user_sub(username)
-    _require_member(workspace, sub)
+    sub = _access_subject(workspace, username)
     return _access_response(username, sub, _read_access_row(sub, workspace), _categories_config(workspace))
 
 
@@ -798,8 +809,7 @@ def put_user_category_access(username: str):
         categories = category_access.validate_access_categories(body.get('categories'), known)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    sub = _user_sub(username)
-    _require_member(workspace, sub)
+    sub = _access_subject(workspace, username)
     sources = _granted_sources(body, sub, workspace)
     row = {
         **category_access.access_key(sub, workspace=workspace),

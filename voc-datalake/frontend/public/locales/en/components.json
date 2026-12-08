@@ -450,6 +450,8 @@
       "noCategories": "No categories are configured yet.",
       "adminNote": "This user is an administrator and always sees every category, whatever is saved here.",
       "deploymentNote": "This access applies to the deployment's data, outside workspaces. Inside a workspace, its own admins set each member's access.",
+      "workspaceNote": "This access applies in {{name}} only. What this person sees on the deployment and in other workspaces is set there.",
+      "workspaceAdminNote": "People in the deployment's administrators group always see every category here, whatever is saved.",
       "all": "All categories",
       "selected": "Only selected categories",
       "ownersNote": "Product owners always see their own categories, even if they are not selected here.",

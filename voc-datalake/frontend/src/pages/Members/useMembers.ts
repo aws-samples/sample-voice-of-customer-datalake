@@ -103,5 +103,5 @@ export function useMemberActions(selfSub: string | undefined) {
     }
   }
 
-  return { busy, pending, setPending, error, done, add, changeRole, confirm }
+  return { busy, pending, setPending, error, done, showDone, add, changeRole, confirm }
 }

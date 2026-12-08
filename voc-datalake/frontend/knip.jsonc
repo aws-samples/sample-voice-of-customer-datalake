@@ -38,7 +38,8 @@
     "scripts/mock-app-names.test.mjs",
     "scripts/mock-connect-pin.test.mjs",
     "scripts/mock-assistant-plans.test.mjs",
-    "scripts/mock-radar-brands.test.mjs"
+    "scripts/mock-radar-brands.test.mjs",
+    "scripts/mock-category-access.test.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}!",

@@ -28,3 +28,15 @@ describe("a user's category access in Administration", () => {
       'deployment')
   })
 })
+
+// Members → Category access (7.458.00, the owner's (i)): a workspace's admins set its members' access, in that workspace.
+describe("a member's category access on the Members page", () => {
+  it('reads and saves in the workspace it names (X-Workspace-Id), the member by sub', async () => {
+    routeFetchApi({ 'GET /users/sub-vic/category-access': () => GRANT, 'PUT /users/sub-vic/category-access': () => GRANT })
+    const acme = { workspaceId: 'ws_01JCACME0000000000000000A1' }
+    await categoryAccessApi.getUserGrant('sub-vic', acme)
+    await categoryAccessApi.saveUserGrant('sub-vic', { all: true, categories: [] }, undefined, acme)
+    expect(fetchApi).toHaveBeenCalledWith('/users/sub-vic/category-access', { method: 'GET' }, acme)
+    expect(fetchApi).toHaveBeenCalledWith('/users/sub-vic/category-access', expect.objectContaining({ method: 'PUT' }), acme)
+  })
+})

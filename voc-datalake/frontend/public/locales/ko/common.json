@@ -221,6 +221,8 @@
       "joined": "참여일: {{date}}",
       "roleFor": "{{who}}의 역할",
       "removeWho": "{{who}} 제거",
+      "accessFor": "{{who}}의 카테고리 액세스",
+      "accessSaved": "{{who}}의 카테고리 액세스를 저장했습니다.",
       "removeTitle": "이 구성원을 제거할까요?",
       "removeConfirm": "{{name}}에서 {{who}}을(를) 제거할까요? 더 이상 이 워크스페이스를 열 수 없습니다.",
       "remove": "제거",

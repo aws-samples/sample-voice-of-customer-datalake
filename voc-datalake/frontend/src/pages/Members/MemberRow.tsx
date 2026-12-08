@@ -1,11 +1,12 @@
 /**
  * @fileoverview One member of the workspace: who (name, email), their role, when they joined and, for a workspace
- * admin, a role menu and Remove (never on their own row: they leave instead). Everyone else reads the role.
+ * admin, a role menu, Category access (what they see here) and Remove
+ * (never on their own row: they leave instead). Everyone else reads the role.
  *
  * @module pages/Members/MemberRow
  */
 import { useTranslation } from 'react-i18next'
-import { UserMinus } from 'lucide-react'
+import { ShieldCheck, UserMinus } from 'lucide-react'
 import { formatDate } from '../../utils/dateUtils'
 import { WORKSPACE_ROLES } from '../../api/workspacesApi'
 import type { WorkspaceRole } from '../../api/workspacesApi'
@@ -25,9 +26,10 @@ interface MemberRowProps {
   readonly busy: boolean
   readonly onRoleChange: (member: WorkspaceMember, role: WorkspaceRole) => void
   readonly onRemove: (member: WorkspaceMember) => void
+  readonly onAccess: (member: WorkspaceMember) => void
 }
 
-export default function MemberRow({ member, isSelf, canManage, busy, onRoleChange, onRemove }: MemberRowProps) {
+export default function MemberRow({ member, isSelf, canManage, busy, onRoleChange, onRemove, onAccess }: MemberRowProps) {
   const { t, i18n } = useTranslation()
   const who = memberLabel(member)
   // A row written before the members routes may hold no date: no line then.
@@ -56,6 +58,19 @@ export default function MemberRow({ member, isSelf, canManage, busy, onRoleChang
         ) : (
           <span className="badge badge-muted">{t(`workspaces.role.${member.role}`)}</span>
         )}
+        {canManage ? (
+          <Tooltip kind="label" content={t('workspaces.members.accessFor', { who })}>
+            <button
+              type="button"
+              className="icon-btn focus-ring text-muted hover:text-text-strong"
+              disabled={busy}
+              onClick={() => onAccess(member)}
+              aria-label={t('workspaces.members.accessFor', { who })}
+            >
+              <ShieldCheck size={16} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        ) : null}
         {canManage && !isSelf ? (
           <Tooltip kind="label" content={t('workspaces.members.removeWho', { who })}>
             <button

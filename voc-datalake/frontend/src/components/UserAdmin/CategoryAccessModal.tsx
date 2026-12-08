@@ -12,13 +12,17 @@
  * restoring "All categories" can never keep an unnoticed source list. "Give full
  * access" fills the form with all categories + every source; Save applies it.
  *
+ * Two places use it ({@link CategoryAccessDialog}): Administration edits the deployment's row (the default export),
+ * Members → Category access a member's row in the current workspace (its admins; 7.456.00's route). Each lists the
+ * categories and sources of the place it saves to, the ones the server checks the save against.
+ *
  * @module components/UserAdmin/CategoryAccessModal
  */
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Loader2, ShieldCheck, Unlock } from 'lucide-react'
-import { callerCategoryScopeKey, categoryAccessApi, userCategoryAccessKey } from '../../api/categoryAccessApi'
+import { callerCategoryScopeKey, categoryAccessApi, memberCategoryAccessKey, userCategoryAccessKey } from '../../api/categoryAccessApi'
 import { useInvalidateFeedbackData } from '../../api/invalidateFeedbackData'
 import { useCategoriesConfig } from '../../hooks/useCategories'
 import { useDisplayLabels } from '../../hooks/useDisplayLabels'
@@ -29,20 +33,48 @@ import AccessSummary from './AccessSummary'
 import DialogClose from '../DialogClose/DialogClose'
 import type { CategoryScope, SourceGrant, UserCategoryGrant } from '../../api/categoryAccessApi'
 import type { CognitoUser } from '../../api/types'
+import type { HeaderScope } from '../../api/baseUrl'
 
-interface CategoryAccessModalProps {
-  readonly user: CognitoUser | null
-  readonly onClose: () => void
-  readonly onSaved: (email: string) => void
+/** Whose access the dialog edits. */
+interface AccessTarget {
+  /** The name the route takes: the username (the deployment's row) or the member's sub (a workspace's). */
+  readonly id: string
+  /** How the dialog and the saved line name them (an email, or a member's name). */
+  readonly label: string
+  /** In the deployment's admins group, who sees every category whatever is saved (Administration knows; Members
+   *  does not, so its note says it for everyone). */
+  readonly isAdmin: boolean
 }
 
-function CategoryChecklist({ selected, onToggle, disabled }: Readonly<{
+/** Where the row lives: the deployment's, or a workspace's (named by id in each request; `name` for the note). */
+type AccessPlace =
+  | { readonly scope: 'deployment' }
+  | { readonly scope: 'workspace'; readonly workspaceId: string; readonly name: string }
+
+interface DialogProps {
+  readonly target: AccessTarget | null
+  readonly place: AccessPlace
+  readonly onClose: () => void
+  readonly onSaved: (label: string) => void
+}
+
+function grantKey(target: AccessTarget, place: AccessPlace) {
+  return place.scope === 'deployment' ? userCategoryAccessKey(target.id) : memberCategoryAccessKey(place.workspaceId, target.id)
+}
+
+/** The request's `X-Workspace-Id`: none for the deployment's row, else the place's own workspace, named. */
+function requestScope(place: AccessPlace): HeaderScope {
+  return place.scope === 'deployment' ? 'deployment' : { workspaceId: place.workspaceId }
+}
+
+function CategoryChecklist({ selected, onToggle, disabled, place }: Readonly<{
   selected: ReadonlySet<string>
   onToggle: (name: string) => void
   disabled: boolean
+  place: AccessPlace
 }>) {
   const { t } = useTranslation('components')
-  const { data, isLoading } = useCategoriesConfig()
+  const { data, isLoading } = useCategoriesConfig(place.scope)
   const labels = useDisplayLabels()
   const categories = data?.categories ?? []
   // "Other" (reviews with no category or the fallback one) is not configured but is grantable,
@@ -92,8 +124,28 @@ function CategoryChecklist({ selected, onToggle, disabled }: Readonly<{
   )
 }
 
-function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
-  user: CognitoUser
+function PlaceNote({ target, place }: Readonly<{ target: AccessTarget; place: AccessPlace }>) {
+  const { t } = useTranslation('components')
+  if (place.scope === 'workspace') {
+    return (
+      <>
+        <p className="text-xs text-muted">{t('userAdmin.categoryAccess.workspaceNote', { name: place.name })}</p>
+        <p className="text-xs text-muted">{t('userAdmin.categoryAccess.workspaceAdminNote')}</p>
+      </>
+    )
+  }
+  return (
+    <>
+      {target.isAdmin && <p className="text-sm text-text bg-info-subtle border border-info/30 rounded-md px-3 py-2">{t('userAdmin.categoryAccess.adminNote')}</p>}
+      {/* 7.456.00: this editor sets the deployment's access; a workspace's own admins set theirs. */}
+      <p className="text-xs text-muted">{t('userAdmin.categoryAccess.deploymentNote')}</p>
+    </>
+  )
+}
+
+function AccessForm({ target, place, grant, onClose, onSaved }: Readonly<{
+  target: AccessTarget
+  place: AccessPlace
   grant: UserCategoryGrant
   onClose: () => void
   onSaved: (email: string) => void
@@ -105,15 +157,15 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(grant.categories))
   const [sourceGrant, setSourceGrant] = useState<SourceGrant>(grant.sourceGrant)
   const save = useMutation({
-    mutationFn: (scope: CategoryScope) => categoryAccessApi.saveUserGrant(user.username, scope, sourceGrant),
+    mutationFn: (scope: CategoryScope) => categoryAccessApi.saveUserGrant(target.id, scope, sourceGrant, requestScope(place)),
     onSuccess: (saved) => {
-      queryClient.setQueryData(userCategoryAccessKey(user.username), saved)
+      queryClient.setQueryData(grantKey(target, place), saved)
       // Only matters when an admin edits their own row, but it is cheap and
       // keeps that admin's filters in step with what was just stored.
       void queryClient.invalidateQueries({ queryKey: callerCategoryScopeKey() })
       // And everything that grant filters (metrics, lists, Radar), for the same case.
       invalidateFeedbackData()
-      onSaved(user.email)
+      onSaved(target.label)
       onClose()
     },
   })
@@ -123,7 +175,6 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
     else next.add(name)
     return next
   })
-  const isAdmin = user.groups.includes('admins')
   // Full access = every category and the DEFAULT source rule (every source that is not restricted),
   // what a never-limited user sees. A restricted source stays a separate, deliberate grant (owner, 2026-10-21).
   const isFull = all && sourceGrant.mode === 'default'
@@ -135,9 +186,7 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
   return (
     <>
       <div className="dialog-body space-y-3">
-        {isAdmin && <p className="text-sm text-text bg-info-subtle border border-info/30 rounded-md px-3 py-2">{t('userAdmin.categoryAccess.adminNote')}</p>}
-        {/* 7.456.00: this editor sets the deployment's access; a workspace's own admins set theirs. */}
-        <p className="text-xs text-muted">{t('userAdmin.categoryAccess.deploymentNote')}</p>
+        <PlaceNote target={target} place={place} />
         <AccessSummary grant={grant} />
         <div>
           <button type="button" onClick={giveFullAccess} disabled={save.isPending || isFull} className="btn btn-ghost btn-sm">
@@ -156,9 +205,9 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
             <span className="text-text-strong">{t('userAdmin.categoryAccess.selected')}</span>
           </label>
         </fieldset>
-        {!all && <CategoryChecklist selected={selected} onToggle={toggle} disabled={save.isPending} />}
+        {!all && <CategoryChecklist selected={selected} onToggle={toggle} disabled={save.isPending} place={place} />}
         <p className="text-xs text-muted">{t('userAdmin.categoryAccess.ownersNote')}</p>
-        <SourceAccessFields value={sourceGrant} onChange={setSourceGrant} disabled={save.isPending} />
+        <SourceAccessFields value={sourceGrant} onChange={setSourceGrant} disabled={save.isPending} scope={place.scope} />
         {save.isError && (
           <p role="alert" className="text-sm text-danger flex items-center gap-2">
             <AlertCircle size={14} aria-hidden="true" /> {t('userAdmin.categoryAccess.saveError')}
@@ -181,11 +230,16 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
   )
 }
 
-function AccessBody({ user, onClose, onSaved }: Readonly<{ user: CognitoUser; onClose: () => void; onSaved: (email: string) => void }>) {
+function AccessBody({ target, place, onClose, onSaved }: Readonly<{
+  target: AccessTarget
+  place: AccessPlace
+  onClose: () => void
+  onSaved: (email: string) => void
+}>) {
   const { t } = useTranslation('components')
   const { data: grant, isLoading, isError } = useQuery({
-    queryKey: userCategoryAccessKey(user.username),
-    queryFn: () => categoryAccessApi.getUserGrant(user.username),
+    queryKey: grantKey(target, place),
+    queryFn: () => categoryAccessApi.getUserGrant(target.id, requestScope(place)),
   })
   if (isLoading) {
     return <div className="dialog-body flex justify-center py-6"><Loader2 className="animate-spin text-accent" size={24} aria-hidden="true" /></div>
@@ -193,13 +247,14 @@ function AccessBody({ user, onClose, onSaved }: Readonly<{ user: CognitoUser; on
   if (isError || grant === undefined) {
     return <div className="dialog-body"><p role="alert" className="text-sm text-danger">{t('userAdmin.categoryAccess.loadError')}</p></div>
   }
-  return <AccessForm key={user.username} user={user} grant={grant} onClose={onClose} onSaved={onSaved} />
+  return <AccessForm key={target.id} target={target} place={place} grant={grant} onClose={onClose} onSaved={onSaved} />
 }
 
-export default function CategoryAccessModal({ user, onClose, onSaved }: CategoryAccessModalProps) {
+/** The dialog for `target`'s row in `place` (nothing while `target` is null). */
+export function CategoryAccessDialog({ target, place, onClose, onSaved }: DialogProps) {
   const { t } = useTranslation('components')
   const titleId = useId()
-  if (user === null) return null
+  if (target === null) return null
   return (
     <ModalShell isOpen onClose={onClose} ariaLabelledBy={titleId} panelClassName="max-w-md w-full max-h-[90vh]">
       <div className="dialog-header justify-between">
@@ -207,12 +262,24 @@ export default function CategoryAccessModal({ user, onClose, onSaved }: Category
           <ShieldCheck size={20} className="text-accent shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <h2 id={titleId} className="dialog-title">{t('userAdmin.categoryAccess.title')}</h2>
-            <p className="dialog-description truncate">{user.email}</p>
+            <p className="dialog-description truncate">{target.label}</p>
           </div>
         </div>
         <DialogClose onClick={onClose} />
       </div>
-      <AccessBody user={user} onClose={onClose} onSaved={onSaved} />
+      <AccessBody target={target} place={place} onClose={onClose} onSaved={onSaved} />
     </ModalShell>
   )
+}
+
+const DEPLOYMENT: AccessPlace = { scope: 'deployment' }
+
+/** Administration → Users: one user's deployment row. */
+export default function CategoryAccessModal({ user, onClose, onSaved }: Readonly<{
+  user: CognitoUser | null
+  onClose: () => void
+  onSaved: (email: string) => void
+}>) {
+  const target = user === null ? null : { id: user.username, label: user.email, isAdmin: user.groups.includes('admins') }
+  return <CategoryAccessDialog target={target} place={DEPLOYMENT} onClose={onClose} onSaved={onSaved} />
 }

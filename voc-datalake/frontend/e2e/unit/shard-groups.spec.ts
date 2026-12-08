@@ -27,6 +27,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/deployment-data-notice.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
   'tests/connector-app-names.spec.ts': 'dev mock only (its plain save creates a connector that imports reviews on its schedule)',
   'tests/boards-workspace.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and makes a board in one)',
+  'tests/workspace-category-access.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and sets a member\'s access in one)',
   'tests/promote-refused.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
   'tests/participant-settings-refused.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
   'tests/radar-workspace-brands.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and sets a workspace\'s Radar brand list)',

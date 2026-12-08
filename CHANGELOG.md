@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.458.00] - 2026-12-08
+
+category_access's workspace editor: a workspace's admins set what each member sees there, from its Members page (the
+owner's (i)). With it, 7.456.00's deploy hold is met.
+
+### Added
+
+- **Members → Category access** (each member's row, for a workspace admin): the access dialog for that member's row in
+  this workspace (`GET`/`PUT /users/{sub}/category-access`, the workspace named in `X-Workspace-Id`; 7.456.00's routes).
+  - It lists this workspace's categories and source profiles, the ones the server checks the save against.
+  - It says the access applies in this workspace only, and that the deployment's admins always see every category
+    there (the gate's rule; the page cannot tell who they are).
+  - A save reads as the page's other changes do ("Category access saved for …", the member as the page names them).
+  - The strings are in all nine languages.
+
+### Changed
+
+- **The users API's category-access routes inside a workspace take a member's sub** (`users_handler.py`
+  `_access_subject`).
+  - A path that is one of that workspace's members' subs is that member, with no user pool lookup.
+  - Any other name resolves through the user pool as before (a username or an email alias), then must be a member.
+  - Without `X-Workspace-Id` every name is the user pool's, as before.
+  - Why: a member row's email is a copy kept since they joined. An address that changed, or was reused by another
+    account, could name another person, so the Members page names a member by the sub it shows.
+- `shared/category_access.py`'s docstring: the deployment's admins see every category (in every workspace too). A
+  workspace's own admin role grants nothing there: its admins can be restricted.
+- **Dev mock** (`mock-server.js` `accessRows`): the category-access route has the workspace branch (its admins, its
+  members, a member's sub or a username or an email, the workspace's own rows).
+
+### Fixed
+
+- **Administration → Users → Category access** now lists the deployment's categories and sources. They are the ones
+  its save is checked against. Since 7.456.00 it had listed the current workspace's, so inside a workspace whose
+  categories differ, a pick could be refused.
+
+### Tests
+
+Each was red before its change, except where marked:
+- `frontend/src/pages/Members/MemberAccess.test.tsx`:
+  - a workspace admin reads and saves a member's row in the workspace it names, the member by sub, then sees the
+    saved line;
+  - the dialog lists the workspace's own categories and sources and says where the access applies;
+  - a row without an email has its editor too;
+  - no editor for an editor or a viewer (a guard, green before).
+- `frontend/src/api/categoryAccessApi.scope.test.ts`: the member's calls name the workspace and the member by sub.
+- `frontend/src/components/UserAdmin/CategoryAccessModal.test.tsx`: Administration's dialog lists the deployment's
+  categories and sources, not the current workspace's.
+- `lambda/api/test/test_users_category_access_member_sub.py`:
+  - a member's sub is that member, with no user pool lookup (red before: the pool was asked);
+  - any other name in a workspace still resolves through the pool;
+  - without a workspace, a sub is not taken as a member's (both green before, as guards).
+- `frontend/scripts/mock-category-access.test.mjs` (validate's mock step, green, not run red): the mock's route inside a
+  workspace:
+  - its own row, by sub and by email;
+  - its admins only, its members only;
+  - the deployment's row untouched.
+- `frontend/e2e/tests/workspace-category-access.spec.ts` (dev mock only, in `MOCK_SPEC_NAMES`). On Acme's Members
+  page the admin limits Vic to one category; the save names Acme and says so, the row reads back, and the deployment's
+  row still reads every category. Run at the carry (voc-lead, `scripts/mock-e2e.sh` on 7.458.00's tree): both
+  tests pass.
+
+### Upgrade notes
+
+- 7.456.00, 7.457.00 and this release deploy together: this one is what 7.456.00's hold waited for.
+
+### Tenet check
+
+- **D8:** a workspace's admins set access only in their workspace, for its members (the server decides), each row the
+  person the page shows (by sub), and the dialog says so.
+- **Tenet 6 (least privilege):** a restriction lifted inside a workspace by 7.456.00 can be set again from the
+  product.
+- **What it is not:**
+  - no new route, grant or read (a workspace route skips the user pool lookup for a member's sub);
+  - no change to what the gate enforces;
+  - the assistant's user-access tools stay on the deployment's rows (a follow-up);
+  - the summary's labels still come from the current workspace's names (as before).
+
 ## [7.457.00] - 2026-12-08
 
 category_access's M2 step: default takes a copy of the deployment's category restrictions (the owner's choice (a)).

@@ -14,7 +14,8 @@ Model:
   deployment's row.
 - **No row means every category.** Deploying this module therefore hides
   nothing from anyone until an admin restricts a user.
-- Workspace admins always see every category.
+- The deployment's admins (its ``admins`` group, acting as themselves) always see every category, in every
+  workspace too. A workspace's own admin role grants nothing here: its admins set access, and can be restricted.
 - A category's product owners (``owners[].sub`` in the categories config) see
   that category even when their row does not list it.
 - A restricted caller sees an item only when its category is in scope. An item

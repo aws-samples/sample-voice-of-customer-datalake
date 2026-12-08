@@ -6,7 +6,8 @@
  * - all: every source, restricted ones included (`['*']`);
  * - selected: exactly the ticked profiles.
  *
- * Choosing "default" again saves `sources: null`, which clears a stored list.
+ * Choosing "default" again saves `sources: null`, which clears a stored list. The profiles listed are `scope`'s:
+ * the deployment's for Administration's editor, the current workspace's for Members (each checked there).
  *
  * @module components/UserAdmin/SourceAccessFields
  */
@@ -14,11 +15,14 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Lock } from 'lucide-react'
 import { useSourceProfiles } from '../../hooks/useDimensions'
 import type { SourceGrant, SourceGrantMode } from '../../api/categoryAccessApi'
+import type { RequestScope } from '../../api/baseUrl'
 
 interface SourceAccessFieldsProps {
   value: SourceGrant
   onChange: (grant: SourceGrant) => void
   disabled: boolean
+  /** Whose source profiles are listed: the place the grant is saved to. */
+  scope: RequestScope
 }
 
 const MODES: ReadonlyArray<{ mode: SourceGrantMode; labelKey: string }> = [
@@ -27,11 +31,11 @@ const MODES: ReadonlyArray<{ mode: SourceGrantMode; labelKey: string }> = [
   { mode: 'list', labelKey: 'components:userAdmin.sourceAccess.selected' },
 ]
 
-function SourceChecklist({ selected, onToggle, disabled }: Readonly<{
-  selected: readonly string[]; onToggle: (id: string) => void; disabled: boolean
+function SourceChecklist({ selected, onToggle, disabled, scope }: Readonly<{
+  selected: readonly string[]; onToggle: (id: string) => void; disabled: boolean; scope: RequestScope
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'userAdmin.sourceAccess' })
-  const { data: profiles = [], isLoading } = useSourceProfiles()
+  const { data: profiles = [], isLoading } = useSourceProfiles(scope)
   if (isLoading) return <Loader2 size={16} className="animate-spin text-muted" aria-hidden="true" />
   if (profiles.length === 0) return <p className="text-sm text-muted">{t('noProfiles')}</p>
   return (
@@ -50,7 +54,7 @@ function SourceChecklist({ selected, onToggle, disabled }: Readonly<{
   )
 }
 
-export default function SourceAccessFields({ value, onChange, disabled }: Readonly<SourceAccessFieldsProps>) {
+export default function SourceAccessFields({ value, onChange, disabled, scope }: Readonly<SourceAccessFieldsProps>) {
   const { t } = useTranslation('components', { keyPrefix: 'userAdmin.sourceAccess' })
   const { t: tAll } = useTranslation()
   const toggle = (id: string) => onChange({
@@ -73,7 +77,7 @@ export default function SourceAccessFields({ value, onChange, disabled }: Readon
           <span className="text-text-strong">{tAll(m.labelKey)}</span>
         </label>
       ))}
-      {value.mode === 'list' && <SourceChecklist selected={value.sources} onToggle={toggle} disabled={disabled} />}
+      {value.mode === 'list' && <SourceChecklist selected={value.sources} onToggle={toggle} disabled={disabled} scope={scope} />}
     </fieldset>
   )
 }

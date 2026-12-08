@@ -450,6 +450,8 @@
       "noCategories": "Es sind noch keine Kategorien konfiguriert.",
       "adminNote": "Dieser Benutzer ist Administrator und sieht immer alle Kategorien, unabhängig davon, was hier gespeichert ist.",
       "deploymentNote": "Dieser Zugriff gilt für die Daten der Bereitstellung, außerhalb von Arbeitsbereichen. In einem Arbeitsbereich legen dessen eigene Administratoren den Zugriff jedes Mitglieds fest.",
+      "workspaceNote": "Dieser Zugriff gilt nur in {{name}}. Was diese Person in der Bereitstellung und in anderen Arbeitsbereichen sieht, wird dort festgelegt.",
+      "workspaceAdminNote": "Personen in der Administratorengruppe der Bereitstellung sehen hier immer alle Kategorien, unabhängig davon, was gespeichert ist.",
       "all": "Alle Kategorien",
       "selected": "Nur ausgewählte Kategorien",
       "ownersNote": "Product Owner sehen ihre eigenen Kategorien immer, auch wenn sie hier nicht ausgewählt sind.",

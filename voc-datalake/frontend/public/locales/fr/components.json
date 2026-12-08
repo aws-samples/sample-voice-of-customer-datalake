@@ -474,6 +474,8 @@
       "noCategories": "Aucune catégorie n'est encore configurée.",
       "adminNote": "Cet utilisateur est administrateur et voit toujours toutes les catégories, quel que soit le réglage enregistré ici.",
       "deploymentNote": "Cet accès s'applique aux données du déploiement, hors des espaces de travail. Dans un espace de travail, ses propres administrateurs définissent l'accès de chaque membre.",
+      "workspaceNote": "Cet accès s'applique uniquement dans {{name}}. Ce que cette personne voit dans le déploiement et dans les autres espaces de travail se règle là-bas.",
+      "workspaceAdminNote": "Les personnes du groupe des administrateurs du déploiement voient toujours toutes les catégories ici, quel que soit le réglage enregistré.",
       "all": "Toutes les catégories",
       "selected": "Uniquement les catégories sélectionnées",
       "ownersNote": "Les responsables produit voient toujours leurs propres catégories, même si elles ne sont pas sélectionnées ici.",

@@ -41,7 +41,7 @@ import { handleDecisionRoutes } from './mock-decisions.js';
 import { handleRadarRoutes } from './mock-radar.js';
 import { handleParticipantsRoutes } from './mock-participants.js';
 import { handleFeatureRequestRoutes } from './mock-feature-requests.js';
-import { handleWorkspaceRoutes } from './mock-workspaces.js';
+import { NOT_WORKSPACE_ADMIN, handleWorkspaceRoutes, named, resolve as resolveWorkspace } from './mock-workspaces.js';
 import { handleWorkspaceSettingsRoutes } from './mock-workspace-settings.js';
 import { handleWorkspaceExportRoutes } from './mock-workspace-export.js';
 import { handleWorkspaceDeleteRoutes } from './mock-workspace-delete.js';
@@ -1812,12 +1812,31 @@ function changeFeedbackCategory(id, body) {
   return [200, { success: true, feedback: { feedback_id, category, subcategory: item.subcategory, category_source, category_override } }];
 }
 
+/**
+ * Whose row a category-access route acts on: the deployment's (no X-Workspace-Id: `mockCategoryAccess`, by username),
+ * or, inside a workspace (7.456.00), that workspace's own: its admins only (403), one of its members only (the one
+ * 404), the person named by a member's sub (the Members page's, 7.458.00) or else by username or email (an alias the
+ * user pool resolves), kept on the workspace (a switch resets it).
+ */
+function accessRows(req, name) {
+  const notFound = { refusal: [404, { success: false, error: 'User not found' }] };
+  if (!named(req)) return mockUsers.some((u) => u.username === name) ? { rows: mockCategoryAccess, username: name } : notFound;
+  const entry = resolveWorkspace(req, { mockUsers, mockCaller: MOCK_CALLER, mockSub });
+  if (entry.refusal) return { refusal: [entry.refusal[0], { success: false, error: entry.refusal[1] }] };
+  if (entry.role !== 'admin') return { refusal: [403, { success: false, error: NOT_WORKSPACE_ADMIN }] };
+  const user = mockUsers.find((u) => mockSub(u.username) === name || u.username === name || u.email === name);
+  if (!user || !entry.workspace.members.some((member) => member.sub === mockSub(user.username))) return notFound;
+  entry.workspace.categoryAccess ??= new Map();
+  return { rows: entry.workspace.categoryAccess, username: user.username };
+}
+
 function handleUserAccessRoutes(req, url, body) {
   const match = url.pathname.match(/^\/users\/([^/]+)\/category-access$/);
   if (!match) return null;
-  const username = decodeURIComponent(match[1]);
-  if (!mockUsers.some((u) => u.username === username)) return [404, { success: false, error: 'User not found' }];
-  if (req.method === 'GET') return [200, userAccessResponse(username, mockCategoryAccess.get(username))];
+  const place = accessRows(req, decodeURIComponent(match[1]));
+  if (place.refusal) return place.refusal;
+  const { rows, username } = place;
+  if (req.method === 'GET') return [200, userAccessResponse(username, rows.get(username))];
   if (req.method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
   const categories = body?.categories;
   const valid = Array.isArray(categories) && categories.length > 0
@@ -1830,10 +1849,10 @@ function handleUserAccessRoutes(req, url, body) {
   if (!validSources) return [400, { success: false, error: "sources must be ['*'] or configured source profile ids" }];
   // Omitted sources = unchanged (the contract), so the stored list survives a categories-only PUT;
   // null clears it back to the default rule.
-  const previous = mockCategoryAccess.get(username)?.sources;
+  const previous = rows.get(username)?.sources;
   const kept = sources === undefined ? previous : sources ?? undefined;
   const grant = { categories, ...(kept === undefined ? {} : { sources: kept }), updated_at: new Date().toISOString() };
-  mockCategoryAccess.set(username, grant);
+  rows.set(username, grant);
   return [200, userAccessResponse(username, grant)];
 }
 

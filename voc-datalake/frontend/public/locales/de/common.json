@@ -221,6 +221,8 @@
       "joined": "Beigetreten am {{date}}",
       "roleFor": "Rolle von {{who}}",
       "removeWho": "{{who}} entfernen",
+      "accessFor": "Kategoriezugriff für {{who}}",
+      "accessSaved": "Kategoriezugriff für {{who}} gespeichert.",
       "removeTitle": "Dieses Mitglied entfernen?",
       "removeConfirm": "{{who}} aus {{name}} entfernen? Die Person kann diesen Arbeitsbereich dann nicht mehr öffnen.",
       "remove": "Entfernen",

@@ -221,6 +221,8 @@
       "joined": "加入于 {{date}}",
       "roleFor": "{{who}} 的角色",
       "removeWho": "移除 {{who}}",
+      "accessFor": "{{who}} 的类别访问权限",
+      "accessSaved": "已保存 {{who}} 的类别访问权限。",
       "removeTitle": "要移除此成员吗？",
       "removeConfirm": "要从 {{name}} 中移除 {{who}} 吗？对方将无法再打开此工作区。",
       "remove": "移除",

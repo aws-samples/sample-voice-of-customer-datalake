@@ -70919,6 +70919,160 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.458.00",
+      "aliases": [
+        "7.458.0"
+      ],
+      "title": "category_access's workspace editor: a workspace's admins set what each member sees there, from its Members page (the owner's (i)).",
+      "source": {
+        "changelog": "7.458.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_member_sub.py::test_a_members_sub_names_that_member_with_no_user_pool_lookup",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b373d366d362d1dc7d514d9a82984000925241b6d0e1c638ee260eaebd42456",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_member_sub.py::test_any_other_name_in_a_workspace_resolves_through_the_user_pool",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b373d366d362d1dc7d514d9a82984000925241b6d0e1c638ee260eaebd42456",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_member_sub.py::test_without_a_workspace_a_sub_is_not_taken_as_a_member",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5b373d366d362d1dc7d514d9a82984000925241b6d0e1c638ee260eaebd42456",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Members/MemberAccess.test.tsx",
+          "name": "Members → a member's category access, for a workspace admin > reads and saves the member's row in this workspace, named by its id and the member by sub, then says so",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15ebef4e89ba1ded026db5e71aa88f7d78fecb92a2dfb6a5d777e27328f0a76e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Members/MemberAccess.test.tsx",
+          "name": "Members → a member's category access, for a workspace admin > lists this workspace's own categories and sources and says where the access applies",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15ebef4e89ba1ded026db5e71aa88f7d78fecb92a2dfb6a5d777e27328f0a76e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Members/MemberAccess.test.tsx",
+          "name": "Members → a member's category access, for a workspace admin > offers the editor on a row without an email too, saving that member by sub",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15ebef4e89ba1ded026db5e71aa88f7d78fecb92a2dfb6a5d777e27328f0a76e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Members/MemberAccess.test.tsx",
+          "name": "Members → a member's category access, for an editor or a viewer > offers no editor",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "15ebef4e89ba1ded026db5e71aa88f7d78fecb92a2dfb6a5d777e27328f0a76e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/categoryAccessApi.scope.test.ts",
+          "name": "a member's category access on the Members page > reads and saves in the workspace it names (X-Workspace-Id), the member by sub",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7022702f501c891ebb903787842f8d0bd1b7d65ff981e9b98d253f73d0c9c9d6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/UserAdmin/CategoryAccessModal.test.tsx",
+          "name": "CategoryAccessModal > lists the deployment's categories, the ones its save is checked against (not the current workspace's)",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fc2bcd4c072d178ab100b99b1a2ca6723f527e52c0578191ac92d8c34c8153ff",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/UserAdmin/CategoryAccessModal.test.tsx",
+          "name": "CategoryAccessModal > lists the deployment's sources, the ones its save is checked against",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fc2bcd4c072d178ab100b99b1a2ca6723f527e52c0578191ac92d8c34c8153ff",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-category-access.spec.ts",
+          "title": "Members → Category access > a workspace admin limits a member to one category in the workspace",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "070be8a0c09728dc80c31481fb4f481b7fa37fb78fa59aebaa9cbb4c7badd64a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-category-access.spec.ts",
+          "title": "Members → Category access > the workspace's row reads back, and the deployment's row is untouched",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "070be8a0c09728dc80c31481fb4f481b7fa37fb78fa59aebaa9cbb4c7badd64a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

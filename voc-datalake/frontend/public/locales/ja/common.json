@@ -221,6 +221,8 @@
       "joined": "参加日: {{date}}",
       "roleFor": "{{who}} のロール",
       "removeWho": "{{who}} を削除",
+      "accessFor": "{{who}} のカテゴリアクセス",
+      "accessSaved": "{{who}} のカテゴリアクセスを保存しました。",
       "removeTitle": "このメンバーを削除しますか？",
       "removeConfirm": "{{who}} を {{name}} から削除しますか？このワークスペースを開けなくなります。",
       "remove": "削除",

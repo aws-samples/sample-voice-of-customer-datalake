@@ -221,6 +221,8 @@
       "joined": "Joined {{date}}",
       "roleFor": "Role of {{who}}",
       "removeWho": "Remove {{who}}",
+      "accessFor": "Category access for {{who}}",
+      "accessSaved": "Category access saved for {{who}}.",
       "removeTitle": "Remove this member?",
       "removeConfirm": "Remove {{who}} from {{name}}? They will no longer be able to open this workspace.",
       "remove": "Remove",

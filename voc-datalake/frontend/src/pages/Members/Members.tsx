@@ -5,7 +5,8 @@
  * - Every member reads the list (name or email, role, joined), a page at a time.
  * - A workspace admin (the role the server applies here: a member admin, or a platform admin who entered) adds a
  *   member by email with a role, changes a role and removes a member, each removal confirmed (and lowering their
- *   own role confirmed too).
+ *   own role confirmed too), and sets which categories and sources a member sees here (Category access: this
+ *   workspace's own row, never the deployment's; 7.456.00).
  * - A member leaves with a confirmation, then a full page load to `/`: the gate offers the workspaces left.
  * - Every refusal is said in words (`workspace/workspaceRefusals.ts`): the last admin, a membership changed
  *   meanwhile, an admin demoted meanwhile, a new email from someone who may not create accounts.
@@ -19,9 +20,11 @@
  *
  * @module pages/Members
  */
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Info, LogOut, UsersRound } from 'lucide-react'
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
+import { CategoryAccessDialog } from '../../components/UserAdmin/CategoryAccessModal'
 import CursorPagesList from '../../components/CursorPagesList/CursorPagesList'
 import Notice from '../../components/Notice/Notice'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
@@ -72,6 +75,7 @@ function MembersView({ workspace, role, embedded }: Readonly<{ workspace: Curren
   const { data: mine } = useMyWorkspaces()
   const { query, members } = useMembersList(workspace.id)
   const actions = useMemberActions(selfSub)
+  const [accessFor, setAccessFor] = useState<WorkspaceMember | null>(null)
   const isAdmin = role === 'admin'
   // Leave is for a member (a platform admin who entered without a membership has nothing to leave).
   const canLeave = selfSub !== undefined && (mine ?? []).some((own) => own.id === workspace.id)
@@ -108,8 +112,13 @@ function MembersView({ workspace, role, embedded }: Readonly<{ workspace: Curren
           {t('workspaces.members.listTitle')}
         </h2>
         <MembersList query={query} members={members} selfSub={selfSub} canManage={isAdmin} busy={actions.busy}
-          onRoleChange={actions.changeRole} onRemove={(member) => actions.setPending({ kind: 'remove', member })} />
+          onRoleChange={actions.changeRole} onRemove={(member) => actions.setPending({ kind: 'remove', member })}
+          onAccess={setAccessFor} />
       </section>
+
+      <CategoryAccessDialog target={accessFor === null ? null : { id: accessFor.sub, label: memberLabel(accessFor), isAdmin: false }}
+        place={{ scope: 'workspace', workspaceId: workspace.id, name: workspace.name }} onClose={() => setAccessFor(null)}
+        onSaved={(who) => actions.showDone(t('workspaces.members.accessSaved', { who }))} />
 
       <PendingDialog pending={actions.pending} workspaceName={workspace.name} busy={actions.busy}
         onConfirm={actions.confirm} onCancel={() => actions.setPending(null)} />
@@ -150,7 +159,7 @@ function pendingCopy(pending: PendingWrite, name: string, t: (key: string, value
   }
 }
 
-function MembersList({ query, members, selfSub, canManage, busy, onRoleChange, onRemove }: Readonly<{
+function MembersList({ query, members, selfSub, canManage, busy, onRoleChange, onRemove, onAccess }: Readonly<{
   query: CursorPagesQuery
   members: readonly WorkspaceMember[]
   selfSub: string | undefined
@@ -158,6 +167,7 @@ function MembersList({ query, members, selfSub, canManage, busy, onRoleChange, o
   busy: boolean
   onRoleChange: (member: WorkspaceMember, role: WorkspaceRole) => void
   onRemove: (member: WorkspaceMember) => void
+  onAccess: (member: WorkspaceMember) => void
 }>) {
   const { t } = useTranslation()
   const copy = {
@@ -169,7 +179,7 @@ function MembersList({ query, members, selfSub, canManage, busy, onRoleChange, o
       <ul className="divide-y divide-border">
         {members.map((member) => (
           <MemberRow key={member.sub} member={member} isSelf={member.sub === selfSub} canManage={canManage} busy={busy}
-            onRoleChange={onRoleChange} onRemove={onRemove} />
+            onRoleChange={onRoleChange} onRemove={onRemove} onAccess={onAccess} />
         ))}
       </ul>
     </CursorPagesList>

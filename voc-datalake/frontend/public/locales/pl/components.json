@@ -490,6 +490,8 @@
       "noCategories": "Nie skonfigurowano jeszcze żadnych kategorii.",
       "adminNote": "Ten użytkownik jest administratorem i zawsze widzi wszystkie kategorie, niezależnie od zapisanych tutaj ustawień.",
       "deploymentNote": "Ten dostęp dotyczy danych wdrożenia, poza obszarami roboczymi. W obszarze roboczym dostęp każdego członka ustalają jego własni administratorzy.",
+      "workspaceNote": "Ten dostęp obowiązuje tylko w {{name}}. To, co ta osoba widzi we wdrożeniu i w innych obszarach roboczych, ustala się tam.",
+      "workspaceAdminNote": "Osoby z grupy administratorów wdrożenia zawsze widzą tutaj wszystkie kategorie, niezależnie od zapisanych ustawień.",
       "all": "Wszystkie kategorie",
       "selected": "Tylko wybrane kategorie",
       "ownersNote": "Właściciele produktów zawsze widzą swoje kategorie, nawet jeśli nie zostały tutaj zaznaczone.",

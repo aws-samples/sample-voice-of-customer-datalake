@@ -474,6 +474,8 @@
       "noCategories": "Todavía no hay categorías configuradas.",
       "adminNote": "Este usuario es administrador y siempre ve todas las categorías, se guarde aquí lo que se guarde.",
       "deploymentNote": "Este acceso se aplica a los datos de la implementación, fuera de los espacios de trabajo. Dentro de un espacio de trabajo, sus propios administradores definen el acceso de cada miembro.",
+      "workspaceNote": "Este acceso se aplica solo en {{name}}. Lo que esta persona ve en la implementación y en otros espacios de trabajo se define allí.",
+      "workspaceAdminNote": "Las personas del grupo de administradores de la implementación siempre ven aquí todas las categorías, se guarde lo que se guarde.",
       "all": "Todas las categorías",
       "selected": "Solo las categorías seleccionadas",
       "ownersNote": "Los responsables de producto siempre ven sus propias categorías, aunque no estén seleccionadas aquí.",
