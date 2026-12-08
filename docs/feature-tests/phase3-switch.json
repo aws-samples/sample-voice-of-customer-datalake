@@ -73621,6 +73621,142 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.467.00",
+      "aliases": [
+        "7.467.0"
+      ],
+      "title": "3h-M3, slice M3-3b, part 3b-2: M3's delta deletes a conversation's copy when its owner deleted it in the deployment since M2, with its tombstone, and drops the user's conversant row once their partit…",
+      "source": {
+        "changelog": "7.467.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_conversation_goes_with_its_tombstone_and_its_users_listing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eef2eb467a4848ba22c6a69c620c5b802316b0dcbb0651c0a11ed3179bb1e3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eef2eb467a4848ba22c6a69c620c5b802316b0dcbb0651c0a11ed3179bb1e3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eef2eb467a4848ba22c6a69c620c5b802316b0dcbb0651c0a11ed3179bb1e3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eef2eb467a4848ba22c6a69c620c5b802316b0dcbb0651c0a11ed3179bb1e3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_and_confirms",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79086b58aedbb9465f15078fa3ba0c3cb41c18c0569f927d30752b4944675fdf",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_an_agents_copy_goes_with_its_registry_row_once_its_partition_is_empty"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_sweeps.py::TestControlRows::test_the_migrations_tombstones_and_checkpoints_go_with_the_control_rows",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "50cad23145b9cadd2b2d2747b2e4425d058a27fcfb6e2c01e4fb6c8eb62fbd22",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79086b58aedbb9465f15078fa3ba0c3cb41c18c0569f927d30752b4944675fdf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_tombstone_digest_is_keyed_and_names_no_key",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79086b58aedbb9465f15078fa3ba0c3cb41c18c0569f927d30752b4944675fdf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a95b522a39dee52721dd016a387821d9ae5746f15a7daf9c8e466bd13b6ce5ed",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b59efce2a1d7c7e5b8c99de0ae2173115eb6dbc07fc985582a597d17168b63d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_listing_delete_stops_the_family",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b59efce2a1d7c7e5b8c99de0ae2173115eb6dbc07fc985582a597d17168b63d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's script run by hand from a checkout (migrate_cutover.py's run, through migrate_copy.py's delta-gone apply): no page, route or user flow changes, and nothing is deployed; its behaviour is pinned against moto in test_migrate_copy_delta_gone.py and the workspace delete's test_sweeps.py.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

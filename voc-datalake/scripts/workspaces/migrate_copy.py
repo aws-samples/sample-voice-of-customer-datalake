@@ -259,6 +259,14 @@ class Store:
     #: ``delta-gone``'s apply (M3-3b part 3b-1): a copy deleted only while it is the migration's copy read (its
     #: ``migrated_at`` and ``migrated_from``; False when not).
     delete_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _copy: True
+    #: Part 3b-2: whether a partition of a table holds no item (one strongly consistent Query, at most one item), and
+    #: the tombstones in default's control partition (voc-workspaces): put only if new, put as it is, removed only while
+    #: ``pending``, and those still ``pending``.
+    partition_empty: Callable[[str, str], bool] = lambda _table, _pk: False
+    put_tombstone: Callable[[Mapping[str, Any]], bool] = lambda _row: True
+    save_tombstone: Callable[[Mapping[str, Any]], None] = lambda _row: None
+    drop_pending_tombstone: Callable[[Mapping[str, Any]], None] = lambda _row: None
+    pending_tombstones: Callable[[str], list[dict[str, Any]]] = lambda _ws: []
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
@@ -543,7 +551,7 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied', 'gone', 'read', 'expired')
+                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -2633,12 +2641,16 @@ DELTA_GONE_UNPLACED: Final = 'delta_gone_unplaced'
 GONE_DELETE: Final = 'delete'
 #: An expiry, not an owner's delete (voc-lead, 01:18): the copy deleted with no tombstone, counted ``expired``.
 GONE_EXPIRE: Final = 'expire'
-#: The families whose apply is built (M3-3b part 3b-1): expiring ones whose copy alone goes (nothing lists or names
-#: it), with no tombstone. Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own
+#: The families whose apply is built: expiring ones whose copy alone goes (nothing lists or names it), with no
+#: tombstone (M3-3b part 3b-1); a conversation, the one listing family an owner deletes
+#: (``chat_handler.delete_conversation``), each copy with its tombstone and its listing row once the partition it lists
+#: is empty in default (part 3b-2). Not ``agents`` nor ``agent_runs``: the deployment never deletes one (an agent
+#: and a workflow are archived, ``agents_handler.archive_agent``), so a gone one is no owner's delete; refused
+#: ``delta_not_built`` until voc-lead places them. Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own
 #: part: the forms (a pin form's row is how default's hard delete finds its ``PINS#`` partition), ``import_runs`` (a
 #: run's summary row is how the hard delete and the export find its detail partition), ``memory`` (an import row
 #: names its page's copy), the listing families, the registered ones and those with row objects.
-GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods'})
+GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations'})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -2646,8 +2658,18 @@ NO_TTL: Final = '#no_ttl'
 #: The apply's own walk (checkpoints ``MIGRATION#{table}#delta-gone-apply#delta#{pass}``), after the judging walk ended
 #: with nothing that stops M3.
 DELTA_GONE_APPLY: Final = 'delta-gone-apply'
-#: The apply ended: what expired (``expired``), by family.
+#: The apply ended (``applied``): what expired (``expired``), by family.
+APPLIED: Final = 'applied'
 EXPIRED: Final = 'expired'
+#: ... and what an owner deleted (``deleted``, each with its tombstone), by family.
+DELETED: Final = 'deleted'
+#: The tombstones of the copies the delta deleted (voc-lead, 07:46): default's control partition in voc-workspaces,
+#: ``WS#{d}`` / ``MIGRATION#tombstone#{family}#{keyed digest of the source's keys}``, which default's hard delete sweeps with
+#: its other control rows (jobs/workspace_delete/sweeps.py ``_partition_rows``). ``pending`` before the copy's delete,
+#: ``deleted`` after it; a refused delete removes its pending one, so none stands for a delete that did not happen.
+TOMBSTONE_SK: Final = 'MIGRATION#tombstone#'
+TOMBSTONE_PENDING: Final = 'pending'
+TOMBSTONE_DELETED: Final = 'deleted'
 #: The walk ended and found nothing gone.
 CHECKED: Final = 'checked'
 GONE_STOP: Final = 'stop'
@@ -2833,23 +2855,69 @@ def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[st
     return _apply_gone(store, ws, holder, report, now, (max_pages, pages, read), lock)
 
 
-def gone_apply_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
-                    held: Callable[[], None], noted: Callable[[], None]) -> None:
-    """Each of a page's copies in a family whose apply is built (the expiring ones) whose source is still gone (read
-    again): the hold renewed (``held``: PageLockHeld when lost), then the copy deleted only while it is the migration's
-    copy read (``delete_copy``: copier.FamilyDiffers when not), counted ``{family}#expired`` and noted at once
-    (``noted``: the checkpoint, so a page redone after a stop never loses a count)."""
+#: Why a tombstone's copy went: its source was gone from the deployment at the cut-over (an owner's delete since M2).
+TOMBSTONE_REASON: Final = 'source_gone_since_m2'
+
+
+def gone_tombstone(ws: str, family: str, source: Mapping[str, Any], key: bytes,
+                   run: tuple[str, str, str]) -> dict[str, Any]:
+    """The contentless tombstone of a copy the delta deletes (``TOMBSTONE_SK``): keyed by the family and the keyed
+    digest of the source's keys (migration_copy.py ``keyed_digest``, under the migration's own data key, so no one can
+    try guesses of a key against it), with ``run`` (the run's holder, the release, when), why (``TOMBSTONE_REASON``)
+    and its state (``pending``); no other attribute, no key, no content."""
+    holder, release, at = run
+    text = json.dumps({name: str(value) for name, value in source.items()}, sort_keys=True, separators=(',', ':'))
+    return {'pk': f'WS#{ws}', 'sk': f'{TOMBSTONE_SK}{family}#{copier.keyed_digest(key, text)}', 'family': family,
+            'holder': holder, 'release': release, 'at': at, 'reason': TOMBSTONE_REASON, 'state': TOMBSTONE_PENDING}
+
+
+def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
+                    held: Callable[[], None], noted: Callable[[], None], run: tuple[str, str, str, bytes]) -> None:
+    """Each of a page's copies in a family whose apply is built whose source is still gone (read again): the hold
+    renewed (``held``: PageLockHeld when lost); for a ``delete`` family its tombstone put ``pending``; the copy deleted
+    only while it is the migration's copy read (``delete_copy``; one gone already, its own ttl's sweep, counts as
+    deleted; one still there and changed is copier.FamilyDiffers, its pending tombstone removed first); the tombstone
+    confirmed; counted ``{family}#{deleted|expired}`` and noted at once (``noted``: the checkpoint); then for a listing
+    family its listing row dropped once the partition it lists is empty in default (``_drop_listing``)."""
     for copy in items:
         family = gone_family(table, copy)
         if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
             continue
         held()
+        expired = GONE_POLICY[family] == GONE_EXPIRE
+        holder, release, at, key = run
+        tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
+                                                        (holder, release, at))
+        if tombstone is not None:
+            store.put_tombstone(tombstone)  # only if new: a redone page's is there already
         if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
+            if tombstone is not None:
+                store.drop_pending_tombstone(tombstone)
             raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
-        # deleted, or gone already (its own ttl swept it between the Scan and the delete): expired either way
-        outcome = f'{family}#{EXPIRED}'
+        if tombstone is not None:
+            store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+        outcome = f"{family}#{EXPIRED if expired else DELETED}"
         counts[outcome] = counts.get(outcome, 0) + 1
         noted()
+        if family in copier.LISTING_FAMILIES:
+            _drop_listing(store, ws, table, family, copy)
+
+
+def _drop_listing(store: Store, ws: str, table: str, family: str, copy: Mapping[str, Any]) -> None:
+    """The listing row of the partition ``copy`` sat in (migration_copy.py ``listing_of``, as its source listed it),
+    dropped only once that partition holds nothing more in default and only while the row is the migration's own
+    (``delete_copy``, its marks as read); a partition still holding a copy keeps its listing."""
+    partition = copier.table_keys(table)[0]
+    if not store.partition_empty(table, str(copy[partition])):
+        return
+    source = {**copy, **copy[copier.MIGRATED_FROM]}
+    listing = copier.listing_of(table, family, source, ws)
+    if listing is None:
+        return
+    listed_in = copier.listing_table(table, family)
+    there = store.read_copy(listed_in, listing)
+    if there is not None and copier.MIGRATED_AT in there and not store.delete_copy(listed_in, there):
+        raise copier.FamilyDiffers(family)
 
 
 def _applied(counts: Mapping[str, int], kind: str) -> dict[str, int]:
@@ -2864,6 +2932,7 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
     checkpointed after each delete (the page's own cursor kept, so a stop redoes the page) and the next cursor at the
     page's end. A copy changed since it was read stops the family (``family_differs``), the copy kept."""
     max_pages, pages, read = walked
+    data_key = store.migration_key(ws, True)  # the tombstones' digests' key: M2's own data key (M2 made it)
 
     def apply(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
         items, after = store.scan_default(table, ws, cursor)
@@ -2872,8 +2941,9 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
             if not store.renew_lock(holder):
                 raise PageLockHeld(MIGRATION_LOCK)
 
-        gone_apply_page(store, table, items, state, held,
-                        lambda: _checkpointed(store, key, now, cursor, False, applied=dict(state)))
+        gone_apply_page(store, ws, table, items, state, held,
+                        lambda: _checkpointed(store, key, now, cursor, False, applied=dict(state)),
+                        (holder, m1.checkout_version(), now().isoformat(), data_key))
         _checkpointed(store, key, now, after, after is None, applied=dict(state))
         return after
 
@@ -2886,8 +2956,13 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
     for state in states:
         for name, count in state.items():
             counts[name] = counts.get(name, 0) + count
-    return report(m1.READY, outcome=EXPIRED, workspace_id=ws, read=read, pages=pages,
-                  expired=_applied(counts, EXPIRED), **lock.shown())
+    for tombstone in store.pending_tombstones(ws):
+        # A completed apply leaves a pending tombstone only where its delete went through and its confirmation did
+        # not (a stop between the two): every refused delete removed its own, so each is confirmed now. This holds
+        # because the freeze keeps a gone source from coming back between two runs of the apply.
+        store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+    return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
+                  expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED), **lock.shown())
 
 
 #: Each step's run, by its name on the command line.
@@ -3065,6 +3140,12 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                                     keys=copier.table_keys(table)) is not None,
         delete_copy=lambda table, copy: delete_ours(dynamodb.Table(deployment.family_tables[table]), copy,
                                                     keys=copier.table_keys(table)),
+        partition_empty=lambda table, pk: partition_empty(dynamodb.Table(deployment.family_tables[table]), pk,
+                                                          keys=copier.table_keys(table)),
+        put_tombstone=lambda row: put_new(workspaces, row),
+        save_tombstone=lambda row: workspaces.put_item(Item=dict(row)),
+        drop_pending_tombstone=lambda row: drop_pending(workspaces, row),
+        pending_tombstones=lambda ws: pending_tombstones(workspaces, ws),
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
@@ -3240,20 +3321,56 @@ def _put_if(table: Any, item: Mapping[str, Any], condition: str, names: Mapping[
     return True
 
 
-def delete_ours(table: Any, copy: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
-    """Delete ``copy`` (``delta-gone``'s apply) only if the item at its key is still the migration's copy read
-    (``migrated_at`` and ``migrated_from`` as ``copy`` holds them); False when the condition failed (anything else
-    raises)."""
+def partition_empty(table: Any, pk: str, *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
+    """Whether ``table`` holds no item in partition ``pk`` (one strongly consistent Query of at most one item)."""
+    response = table.query(KeyConditionExpression='#pk = :pk', ExpressionAttributeNames={'#pk': keys[0]},
+                           ExpressionAttributeValues={':pk': pk}, ConsistentRead=True, Limit=1)
+    return not response.get('Items')
+
+
+def drop_pending(workspaces: Any, row: Mapping[str, Any]) -> None:
+    """Remove a tombstone only while it is ``pending`` (a refused delete's); a confirmed one is never removed."""
+    _delete_if(workspaces, {'pk': row['pk'], 'sk': row['sk']}, '#s = :pending', {'#s': 'state'},
+               {':pending': TOMBSTONE_PENDING})
+
+
+def _delete_if(table: Any, key: Mapping[str, Any], condition: str, names: Mapping[str, str],
+               values: Mapping[str, Any]) -> bool:
+    """Delete the item at ``key`` only if ``condition`` holds; False when it does not (anything else raises)."""
     try:
-        table.delete_item(Key={name: copy[name] for name in keys}, ConditionExpression='#at = :at AND #from = :from',
-                          ExpressionAttributeNames={'#at': copier.MIGRATED_AT, '#from': copier.MIGRATED_FROM},
-                          ExpressionAttributeValues={':at': copy[copier.MIGRATED_AT],
-                                                     ':from': copy[copier.MIGRATED_FROM]})
+        table.delete_item(Key=dict(key), ConditionExpression=condition, ExpressionAttributeNames=dict(names),
+                          ExpressionAttributeValues=dict(values))
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False
         raise
     return True
+
+
+def pending_tombstones(workspaces: Any, ws: str) -> list[dict[str, Any]]:
+    """Default's tombstones still ``pending`` (strongly consistent, every page of its control partition's tombstones)."""
+    found: list[dict[str, Any]] = []
+    start: Mapping[str, Any] | None = None
+    while True:
+        request: dict[str, Any] = {
+            'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :tomb)', 'FilterExpression': '#s = :pending',
+            'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#s': 'state'},
+            'ExpressionAttributeValues': {':pk': f'WS#{ws}', ':tomb': TOMBSTONE_SK, ':pending': TOMBSTONE_PENDING},
+            'ConsistentRead': True, **({'ExclusiveStartKey': dict(start)} if start else {})}
+        response = workspaces.query(**request)
+        found.extend(response.get('Items', []))
+        start = response.get('LastEvaluatedKey')
+        if not start:
+            return found
+
+
+def delete_ours(table: Any, copy: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
+    """Delete ``copy`` (``delta-gone``'s apply) only if the item at its key is still the migration's copy read
+    (``migrated_at`` and ``migrated_from`` as ``copy`` holds them); False when the condition failed (anything else
+    raises)."""
+    return _delete_if(table, {name: copy[name] for name in keys}, '#at = :at AND #from = :from',
+                      {'#at': copier.MIGRATED_AT, '#from': copier.MIGRATED_FROM},
+                      {':at': copy[copier.MIGRATED_AT], ':from': copy[copier.MIGRATED_FROM]})
 
 
 def replace_ours(table: Any, copied: Mapping[str, Any], there: Mapping[str, Any]) -> bool:

@@ -18,6 +18,108 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.467.00] - 2026-12-08
+
+3h-M3, slice M3-3b, part 3b-2: M3's delta deletes a conversation's copy when its owner deleted it in the deployment
+since M2, with its tombstone, and drops the user's conversant row once their partition is empty in default. The
+tombstone's place is voc-lead's (07:46). Agents and their runs stay refused: the deployment never deletes one.
+
+### Added
+
+- **A conversation's delete** (`scripts/workspaces/migrate_copy.py` `gone_apply_page`, `GONE_APPLIED` gains
+  `conversations`: an owner deletes one, `chat_handler.delete_conversation`). After the judging walk ends with
+  nothing that stops M3, the apply walk, for each such copy whose source is gone on a second read:
+  1. **The tombstone, `pending`** (`gone_tombstone`), in default's control partition in voc-workspaces: `WS#{d}` /
+     `MIGRATION#tombstone#{family}#{keyed digest of the source's keys}` (`keyed_digest`, under the migration's own data
+     key, so no one can test guesses of a key against it), with the run's holder, the release, when, why
+     (`source_gone_since_m2`) and its state. It holds no key and no content. It is put only if new, so a page redone
+     after a stop finds its own.
+  2. **The copy deleted** only while it is the migration's copy read (`delete_ours`). A copy gone already counts as
+     deleted. One still there and changed stops the family (`family_differs`), and its pending tombstone is removed
+     first, so no tombstone stands for a delete that did not happen.
+  3. **The tombstone confirmed** (`deleted`), the count noted in the apply's checkpoint.
+  4. **The listing row** of the partition the copy sat in (`_drop_listing`; `migration_copy.py` `listing_of`, as its
+     source listed it): dropped only once that partition holds nothing more in default, and only while it is the
+     migration's own (a listing row default wrote itself is never dropped). A partition still holding a copy keeps
+     its listing: a user's conversant row while another of their conversations is there.
+- **Confirmed at the end:** once the apply walk ends, any tombstone still `pending` belongs to a delete that went
+  through, with only its confirmation lost to a stop, because every refused delete removed its own. Each is
+  confirmed (`pending_tombstones`).
+- **Default's hard delete reaches them:** `jobs/workspace_delete/sweeps.py` `_partition_rows` deletes every row of
+  `WS#{ws}` but `META`, so the tombstones and the delta's checkpoints go with default (a test pins it).
+- The apply ends `applied`, with `expired` and `deleted` by family; the run record keeps both (`RUN_FIELDS`).
+
+### Changed
+
+- The apply's outcome is `applied` (7.466.00's `expired`), now that it deletes as well as expires.
+- `delete_ours` and the new `drop_pending` share one conditional delete (`_delete_if`), as `put_new` and
+  `replace_ours` share `_put_if`.
+- `test_migrate_copy_s3_prefixes.py` (7.466.01's tests): its two expired-restore stubs are one (`_Expired`). The
+  second came after 7.466.01's full validate, and that release's last checks were Python's only, so its jscpd clone
+  got through; no test changed what it checks.
+- 7.440.00's `test_a_gone_conversation_is_refused_until_its_delete_is_built_and_kept` becomes
+  `test_a_gone_memory_is_refused_until_its_delete_is_built_and_kept`: a conversation is deleted now, and `memory`
+  is the family still waiting (an import row names its page's copy). Its old registry node collects no test.
+- **`agents` and `agent_runs` are not applied,** though voc-lead's 01:18 table names them `delete`: the deployment
+  never deletes an agent, a workflow or a run (`agents_handler.py` archives them, "Archive (never delete)"), so a
+  gone one is no owner's delete. Deleting its copy with an owner's tombstone would record what did not happen. They
+  stay refused `delta_not_built`, the copy kept, for the lead to place (`stop` fits the evidence).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`, against moto through the store's real wiring:
+  - a gone conversation goes with its tombstone (confirmed, holder, release and reason, no key in it) and its
+    user's conversant row;
+  - a listing whose partition still holds a copy is kept; a listing row the migration did not write is never
+    dropped;
+  - a refused delete leaves no tombstone; a refused listing delete stops the family;
+  - a pending tombstone left by a stop after the delete is confirmed by the completed apply, and one left by a stop
+    before it is deleted and confirmed by the rerun;
+  - only a pending tombstone is ever removed;
+  - the tombstone's digest is keyed and names no key; two gone conversations leave two tombstones, each named by
+    the keyed digest of its own source under the migration's own key;
+  - an agent and an agent's run stay refused `delta_not_built`;
+  - the run record keeps what was deleted.
+- `lambda/jobs/workspace_delete/test/test_sweeps.py`: the migration's tombstones and checkpoints go with default's
+  control rows.
+
+  Each rule broken in a scratch copy turned a test red (17 breaks): the tombstone not put, or put for an expiry; a
+  refused delete's pending tombstone kept; the confirmation dropped; the end's confirmation dropped; the listing left;
+  a listing dropped while its partition still holds a copy; conversations not applied, or agents taken as applied;
+  the emptiness check inverted; the listing read from the copy's keys instead of its source's; the tombstone naming
+  the source's keys, or without its holder and reason; the run record without `deleted`; a listing row the
+  migration did not write dropped; a refused listing delete passed over; a confirmed tombstone removable.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **For the lead:** `agents` and `agent_runs`: `stop` (no deployment path deletes one), or name the delete path.
+- **3b-3:** `memory` (an import row's page copy), `import_runs` (its summary row lists its detail partition), the
+  forms (a pin form's row lists its pins), the registered families (`projects`, `docshares`, `library`) and those
+  with row objects (`company_personas`), each with its side rows before its copy.
+- **A stop between a copy's delete and its listing's drop** leaves a listing row naming an empty partition in
+  default: harmless (default's delete and export read an empty partition), and gone with default's hard delete.
+
+### Tenet check
+
+- **Data first (tenet 1):** a copy goes only when its source is gone on a second read and it is the migration's own
+  as read; every other case stops with the copy kept.
+- **D5:** an owner's delete of a conversation since M2 now reaches default's copy before the cut-over. The tombstone
+  is a keyed digest of the source's keys (no personal data, no guessable id), in default's control partition, swept
+  with default; the deployment's own delete audit stays where it is.
+- **D4:** every delete has its tombstone, confirmed only once the delete went through, and is counted in the run
+  record.
+- **Build it as if it is already a service (tenet 6):** pending, then deleted, then confirmed, each step resumable;
+  a listing goes only with the last copy it lists.
+- **Scale:** per deleted copy, a tombstone put and confirmed, one conditional delete, and for a listing family one
+  Query of at most one item; once per apply, one Query of default's pending tombstones. The staged rehearsal measures
+  the freeze.
+- **What it is not:** the families of 3b-3; the plugins' and design tools' delta (next, voc-lead's 07:4x); M3-3's run,
+  the mark, the routes.
+
 ## [7.466.01] - 2026-12-08
 
 A fix to 7.436.00's `import-processed` step: a restore that expires between the listing and the copy's GET stops the

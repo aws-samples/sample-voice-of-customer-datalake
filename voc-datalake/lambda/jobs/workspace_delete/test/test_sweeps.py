@@ -881,6 +881,18 @@ class TestControlRows:
         assert seeded.workspaces.get_item(Key={'pk': 'FORM#ff_1', 'sk': 'META'})['Item']['workspace_id'] == OTHER
         assert counts['control_rows_of_another_workspace'] == 1
 
+    def test_the_migrations_tombstones_and_checkpoints_go_with_the_control_rows(self, seeded):
+        """M3's delta keeps its tombstones and checkpoints in default's control partition (``WS#{d}`` /
+        ``MIGRATION#…``, migrate_copy.py ``TOMBSTONE_SK``): default's hard delete takes them with its other rows."""
+        seeded.workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'deleting'})
+        tombstone = f"MIGRATION#tombstone#conversations#{'a' * 64}"
+        for sk in (tombstone, 'MIGRATION#voc-aggregates#delta-gone#delta#frz-1'):
+            seeded.workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': sk, 'state': 'deleted'})
+        run(seeded, 'control_rows')
+        left = [row['sk'] for row in snapshot(seeded)['workspaces']
+                if row['pk'] == f'WS#{WS}' and str(row['sk']).startswith('MIGRATION#')]
+        assert left == []
+
     def test_an_active_workspaces_meta_is_never_deleted(self, seeded):
         from shared.ws_repo import OutOfScopeError
 

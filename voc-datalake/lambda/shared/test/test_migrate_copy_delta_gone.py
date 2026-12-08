@@ -7,6 +7,7 @@ the pass's own checkpoints, and names no key. Against moto (DynamoDB and KMS), t
 from __future__ import annotations
 
 import dataclasses
+import json
 from typing import Any, Final
 
 import pytest
@@ -19,6 +20,7 @@ FREEZE: Final = '2026-12-07T22:00:00+00:00'
 TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
                  'voc-projects', 'voc-agents', 'voc-radar')
 AT: Final = '2026-12-01T10:00:00+00:00'
+MEMORY: Final = {'pk': 'MEM#company', 'sk': 'm1'}
 
 
 @pytest.fixture(scope='module')
@@ -76,12 +78,14 @@ def test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key(script, deploy
     assert rows_by_key(deployment.tables['voc-feedback'])  # the copy kept
 
 
-def test_a_gone_conversation_is_refused_until_its_delete_is_built_and_kept(script, deployment):
-    _gone(deployment, 'voc-conversations', {'pk': 'USER#u1', 'sk': 'CONV#c1'})
+def test_a_gone_memory_is_refused_until_its_delete_is_built_and_kept(script, deployment):
+    """A memory waits for its part (an import row names its page's copy): refused, its copy kept."""
+    _with_copy(deployment, 'voc-memory', MEMORY)
+    _gone(deployment, 'voc-memory', MEMORY)
     report = _run(script, deployment.store)
     assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', 'delta_not_built',
-                                                                             {'conversations': 1})
-    assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') in rows_by_key(deployment.tables['voc-conversations'])
+                                                                             {'memory': 1})
+    assert (f'WS#{deployment.ws}#MEM#company', 'm1') in rows_by_key(deployment.tables['voc-memory'])
 
 
 def test_a_gone_source_in_a_family_no_policy_names_is_refused_first(script, deployment):
@@ -155,18 +159,22 @@ def test_every_copied_family_is_placed_or_named_unplaced_and_never_both(script):
 @pytest.mark.parametrize(('table', 'key', 'reason', 'family'), [
     ('voc-radar', {'pk': 'RADAR#acme#ITEMS#2026-11', 'sk': '2026-11-30#r1'}, 'delta_source_gone', 'radar_reviews'),
     ('voc-radar', {'pk': 'RELEASE#acme', 'sk': '2026-11-30#rel_1'}, 'delta_source_gone', 'radar'),
-    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'META'}, 'delta_not_built', 'agents'),
+    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'META'}, 'delta_not_built', 'agents'),  # never deleted: archived
     ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'delta_not_built', 'agent_runs'),
     ('voc-aggregates', {'pk': 'PRIORITIZATION', 'sk': 'ROW#p1'}, 'delta_gone_unplaced', 'board'),
 ], ids=['radar-review', 'radar-release', 'agent', 'agent-run', 'board'])
 def test_the_families_the_copy_steps_gained_are_judged_by_their_place(script, deployment, table, key, reason,
                                                                       family):
-    """The Radar's rows are kept (a gone source stops M3), an agent and its runs wait for 3b's delete, the board waits
-    to be placed (7.440.00's carry, the lead's 01:18 table)."""
+    """The Radar's rows are kept (a gone source stops M3), an agent and its runs wait (the deployment never deletes
+    one, it archives it), the board waits to be placed (7.440.00's carry, the lead's 01:18 table)."""
     _with_copy(deployment, table, key)
     _gone(deployment, table, key)
     report = _run(script, deployment.store)
-    assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', reason, {family: 1}), report
+    if reason is None:
+        assert (report['status'], report.get('outcome'), report.get('deleted')) == ('ready', 'applied',
+                                                                                   {family: 1}), report
+    else:
+        assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', reason, {family: 1}), report
 
 
 def test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head(script, deployment):
@@ -298,7 +306,7 @@ def test_a_copy_whose_source_goes_by_design_expires(script, deployment, key):
     report = _run(script, deployment.store)
 
     family = 'circuits' if key is CIRCUIT else 'web_review_methods'
-    assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'expired', {family: 1})
+    assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'applied', {family: 1})
     assert not _held(deployment, key)
     tombstones = [row for row in rows_by_key(deployment.aggregates) if 'AUDIT#tombstone' in row[0]]
     assert not tombstones
@@ -322,13 +330,13 @@ def test_an_import_run_with_its_ttl_waits_for_its_part_and_one_without_stops(scr
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
     ('voc-aggregates', FORM, 'delta_not_built'),  # a form: a pin form's row is how the delete finds its pins
-    ('voc-conversations', {'pk': 'USER#u1', 'sk': 'CONV#c1'}, 'delta_not_built'),  # its listing rows: 3b-2
+    ('voc-memory', {'pk': 'MEM#company', 'sk': 'm1'}, 'delta_not_built'),  # an import row names its page
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
 def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
     """Fail-closed over the whole walk: one gone source the apply cannot carry stops it before any delete."""
     _gone_copy(deployment, CIRCUIT)
-    if key is FORM:
+    if key is FORM or table == 'voc-memory':
         _with_copy(deployment, table, key)
     _gone(deployment, table, key)
 
@@ -343,7 +351,7 @@ def test_a_rerun_after_the_apply_expires_nothing_more_and_reports_the_same(scrip
     first = _run(script, deployment.store)
     again = _run(script, deployment.store)
     assert (again.get('outcome'), again['expired']) == (first.get('outcome'), first['expired']) == (
-        'expired', {'circuits': 1})
+        'applied', {'circuits': 1})
 
 
 def test_a_source_back_by_the_apply_keeps_its_copy(script, deployment):
@@ -417,7 +425,7 @@ def test_a_page_redone_after_a_stop_keeps_the_counts_of_what_it_already_deleted(
     first = _run(script, dataclasses.replace(store, delete_copy=once_then_refuse))
     assert first.get('reason') == 'family_differs'
     report = _run(script, store)
-    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 2})
+    assert (report.get('outcome'), report['expired']) == ('applied', {'circuits': 2})
 
 
 def test_the_apply_keeps_its_own_checkpoints_and_its_page_cap(script, deployment):
@@ -431,7 +439,7 @@ def test_the_apply_keeps_its_own_checkpoints_and_its_page_cap(script, deployment
 
 
 def test_the_run_record_keeps_what_expired(script):
-    assert {'gone', 'read', 'expired'} <= set(script.RUN_FIELDS)
+    assert {'gone', 'read', 'expired', 'deleted'} <= set(script.RUN_FIELDS)
 
 
 def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
@@ -440,7 +448,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
                                                  'scraper_runs', 'engineering', 'feedback_forms')} == {
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
-    assert {'circuits', 'web_review_methods'} == script.GONE_APPLIED
+    assert {'circuits', 'web_review_methods', 'conversations'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
@@ -454,7 +462,7 @@ def test_a_copy_its_own_ttl_swept_before_the_delete_counts_expired(script, deplo
         return store.delete_copy(table, copy)
 
     report = _run(script, dataclasses.replace(store, delete_copy=swept_first))
-    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 1})
+    assert (report.get('outcome'), report['expired']) == ('applied', {'circuits': 1})
 
 
 def test_a_stop_mid_page_redoes_that_page_and_keeps_every_count(script, deployment):
@@ -474,7 +482,7 @@ def test_a_stop_mid_page_redoes_that_page_and_keeps_every_count(script, deployme
     first = _run(script, dataclasses.replace(paged, delete_copy=refuse_the_second))
     assert first.get('reason') == 'family_differs'
     report = _run(script, paged)
-    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 3})
+    assert (report.get('outcome'), report['expired']) == ('applied', {'circuits': 3})
 
 
 def test_a_throttled_delete_is_raised_not_taken_for_a_changed_copy(script):
@@ -489,3 +497,166 @@ def test_a_throttled_delete_is_raised_not_taken_for_a_changed_copy(script):
             'migrated_from': {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'}}
     with pytest.raises(ClientError):
         script.delete_ours(Throttled(), copy)
+
+
+# ── 3b-2: the listing families, each copy with its tombstone and its listing row ─
+
+CONVERSATION: Final = {'pk': 'USER#u1', 'sk': 'CONV#c1'}
+CONVERSATION_TWO: Final = {'pk': 'USER#u1', 'sk': 'CONV#c2'}
+
+
+def _listed(script, deployment, table: str, family: str, source: dict[str, str]) -> tuple[str, str]:
+    """The listing row the copy step put for ``source``'s partition in default (with its marks), and its key."""
+    listing = script.copier.listing_of(table, family, source, deployment.ws)
+    listed_in = script.copier.listing_table(table, family)
+    deployment.tables[listed_in].put_item(Item={**listing, 'migrated_at': AT})
+    return listing['pk'], listing['sk']
+
+
+def _tombstones_of(deployment) -> dict[str, dict[str, Any]]:
+    return {row['sk']: row for (pk, sk), row in rows_by_key(deployment.workspaces).items()
+            if pk == f'WS#{deployment.ws}' and sk.startswith('MIGRATION#tombstone#')}
+
+
+def test_a_gone_conversation_goes_with_its_tombstone_and_its_users_listing(script, deployment):
+    source = CONVERSATION
+    listing = _listed(script, deployment, 'voc-conversations', 'conversations', source)
+    _gone(deployment, 'voc-conversations', source)
+
+    report = _run(script, deployment.store)
+
+    assert (report['status'], report.get('outcome'), report['deleted']) == ('ready', 'applied', {'conversations': 1})
+    rows = rows_by_key(deployment.tables['voc-conversations'])
+    assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') not in rows
+    assert listing not in rows  # the user's partition is empty in default: its conversant row goes too
+    [(sk, tombstone)] = _tombstones_of(deployment).items()
+    assert sk.startswith('MIGRATION#tombstone#conversations#')
+    assert 'USER#u1' not in sk  # the source's keys only by a keyed digest
+    assert 'CONV#c1' not in sk
+    assert (tombstone['state'], set(tombstone)) == ('deleted', {'pk', 'sk', 'family', 'holder', 'release', 'at',
+                                                                'reason', 'state'})
+    assert (tombstone['holder'], tombstone['reason'], tombstone['release']) == (
+        HOLDER, 'source_gone_since_m2', script.m1.checkout_version())
+
+
+def test_a_listing_whose_partition_still_holds_a_copy_is_kept(script, deployment):
+    """One of the user's two conversations gone: its copy goes, the user's conversant row stays."""
+    _with_copy(deployment, 'voc-conversations', CONVERSATION_TWO)
+    listing = _listed(script, deployment, 'voc-conversations', 'conversations', CONVERSATION)
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+
+    report = _run(script, deployment.store)
+
+    assert report['deleted'] == {'conversations': 1}
+    rows = rows_by_key(deployment.tables['voc-conversations'])
+    assert listing in rows
+    assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c2') in rows
+
+
+def test_a_refused_delete_leaves_no_tombstone(script, deployment):
+    """A copy changed since it was read stops the family; its pending tombstone is removed, so none stands for a delete
+    that did not happen."""
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    store = deployment.store
+    report = _run(script, dataclasses.replace(store, delete_copy=lambda _table, _copy: False))
+    assert (report.get('reason'), report.get('family')) == ('family_differs', 'conversations')
+    assert not _tombstones_of(deployment)
+
+
+def test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply(script, deployment):
+    """The copy deleted, then a stop before its tombstone's confirmation: the rerun no longer sees the copy, and the
+    completed apply confirms every pending tombstone left (each is a delete that went through)."""
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    store = deployment.store
+    from botocore.exceptions import ClientError
+
+    def lost(_row: Any) -> None:
+        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'PutItem')
+
+    first = _run(script, dataclasses.replace(store, save_tombstone=lost))
+    assert first['status'] == 'error'
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
+
+    report = _run(script, store)
+
+    assert report.get('outcome') == 'applied'
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['deleted']
+
+
+def test_a_listing_row_the_migration_did_not_write_is_never_dropped(script, deployment):
+    """A conversant row with no migration marks (default wrote it itself) stays, its partition empty or not."""
+    listing = script.copier.listing_of('voc-conversations', 'conversations', CONVERSATION,
+                                       deployment.ws)
+    deployment.tables['voc-conversations'].put_item(Item={'pk': listing['pk'], 'sk': listing['sk']})
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    report = _run(script, deployment.store)
+    assert report['deleted'] == {'conversations': 1}
+    assert (listing['pk'], listing['sk']) in rows_by_key(deployment.tables['voc-conversations'])
+
+
+def test_a_refused_listing_delete_stops_the_family(script, deployment):
+    listing = _listed(script, deployment, 'voc-conversations', 'conversations', CONVERSATION)
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    store = deployment.store
+
+    def refuse_the_listing(table: str, copy: Any) -> bool:
+        return False if copy['sk'] == listing[1] else store.delete_copy(table, copy)
+
+    report = _run(script, dataclasses.replace(store, delete_copy=refuse_the_listing))
+    assert (report.get('reason'), report.get('family')) == ('family_differs', 'conversations')
+    assert listing in rows_by_key(deployment.tables['voc-conversations'])
+
+
+def test_a_stop_before_the_delete_leaves_a_pending_tombstone_the_rerun_deletes_and_confirms(script, deployment):
+    _gone(deployment, 'voc-conversations', CONVERSATION)
+    store = deployment.store
+    from botocore.exceptions import ClientError
+
+    def throttled(_table: str, _copy: Any) -> bool:
+        raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'DeleteItem')
+
+    assert _run(script, dataclasses.replace(store, delete_copy=throttled))['status'] == 'error'
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['pending']
+    report = _run(script, store)
+    assert report['deleted'] == {'conversations': 1}
+    assert (f'WS#{deployment.ws}#USER#u1', 'CONV#c1') not in rows_by_key(deployment.tables['voc-conversations'])
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['deleted']
+
+
+def test_only_a_pending_tombstone_is_ever_removed(script, deployment):
+    row = {'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#tombstone#conversations#d', 'state': 'deleted'}
+    deployment.workspaces.put_item(Item=row)
+    script.drop_pending(deployment.workspaces, row)
+    assert rows_by_key(deployment.workspaces)[row['pk'], row['sk']]['state'] == 'deleted'
+    deployment.workspaces.put_item(Item={**row, 'state': 'pending'})
+    script.drop_pending(deployment.workspaces, row)
+    assert (row['pk'], row['sk']) not in rows_by_key(deployment.workspaces)
+
+
+def test_the_tombstone_digest_is_keyed_and_names_no_key(script):
+    one = script.gone_tombstone('ws_x', 'conversations', CONVERSATION, b'k' * 32, ('h', 'r', 'a'))
+    other = script.gone_tombstone('ws_x', 'conversations', CONVERSATION, b'j' * 32,
+                                  ('h', 'r', 'a'))
+    assert one['sk'] != other['sk']  # under another key, another digest: no one can test guesses against it
+    assert 'USER#u1' not in one['sk']
+    assert 'CONV#c1' not in one['sk']
+
+
+def test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source(script, deployment):
+    """One tombstone a deleted copy, its name the keyed digest of that copy's source under the migration's own key."""
+    _with_copy(deployment, 'voc-conversations', CONVERSATION_TWO)
+    first = CONVERSATION
+    for key in (first, CONVERSATION_TWO):
+        _gone(deployment, 'voc-conversations', key)
+
+    report = _run(script, deployment.store)
+
+    assert report['deleted'] == {'conversations': 2}
+    data_key = deployment.store.migration_key(deployment.ws, False)
+    copier = script.copier
+
+    def named(source: dict[str, str]) -> str:
+        text = json.dumps(source, sort_keys=True, separators=(',', ':'))
+        return f"MIGRATION#tombstone#conversations#{copier.keyed_digest(data_key, text)}"
+
+    assert set(_tombstones_of(deployment)) == {named(first), named(CONVERSATION_TWO)}

@@ -234,23 +234,28 @@ def test_once_the_archived_files_are_restored_a_rerun_copies_them(script, deploy
         f'ws/{deployment.ws}/{old}', f'ws/{deployment.ws}/{PROCESSED}'}
 
 
+class _Expired:
+    """The S3 client, refusing PROCESSED's GET as ``InvalidObjectState`` (its restore expired) while ``expired``."""
+
+    def __init__(self, s3: Any) -> None:
+        self._s3, self.expired = s3, True
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._s3, name)
+
+    def get_object(self, **request: Any) -> Any:
+        from botocore.exceptions import ClientError
+
+        if request['Key'] == PROCESSED and self.expired:
+            raise ClientError({'Error': {'Code': 'InvalidObjectState'}}, 'GetObject')
+        return self._s3.get_object(**request)
+
+
 def test_a_restore_that_expired_before_the_get_stops_the_step_by_name(script, deployment):
     """The listing's HEAD saw the restore; it expired before the copy's GET, which S3 refuses as ``InvalidObjectState``:
     the step stops ``object_archived``, counted, no key named, nothing written."""
-    from botocore.exceptions import ClientError
-
     s3 = deployment.s3
-
-    class Expired:
-        def __getattr__(self, name: str) -> Any:
-            return getattr(s3, name)
-
-        def get_object(self, **request: Any) -> Any:
-            if request['Key'] == PROCESSED:
-                raise ClientError({'Error': {'Code': 'InvalidObjectState'}}, 'GetObject')
-            return s3.get_object(**request)
-
-    report = run_copy_step(script, 'import-processed', _wired(script, deployment.store, Expired()), HOLDER)
+    report = run_copy_step(script, 'import-processed', _wired(script, deployment.store, _Expired(s3)), HOLDER)
 
     assert (report.get('reason'), report.get('processed_archived')) == ('object_archived', 1), report
     assert 'reviews' not in str(report)
@@ -260,27 +265,15 @@ def test_a_restore_that_expired_before_the_get_stops_the_step_by_name(script, de
 def test_an_expired_restore_later_on_a_page_stops_there_and_the_rerun_finds_the_first_already(script, deployment):
     """The page's objects before the refused one are copied (a rerun finds them already); the page's checkpoint is not
     written, so the rerun redoes the page."""
-    from botocore.exceptions import ClientError
-
     s3, early = deployment.s3, 'processed/reviews_0/2026-11-01.csv'
     s3.put_object(Bucket=IMPORT, Key=early, Body=b'id,text\n1,early\n', ContentType='text/csv')
-    expired = [True]
-
-    class Expired:
-        def __getattr__(self, name: str) -> Any:
-            return getattr(s3, name)
-
-        def get_object(self, **request: Any) -> Any:
-            if request['Key'] == PROCESSED and expired[0]:
-                raise ClientError({'Error': {'Code': 'InvalidObjectState'}}, 'GetObject')
-            return s3.get_object(**request)
-
-    store = _wired(script, deployment.store, Expired())
+    client = _Expired(s3)
+    store = _wired(script, deployment.store, client)
     report = run_copy_step(script, 'import-processed', store, HOLDER)
     assert (report.get('reason'), report.get('processed_archived')) == ('object_archived', 1)
     assert set(_keys(s3, IMPORT, f'ws/{deployment.ws}/')) == {f'ws/{deployment.ws}/{early}'}
 
-    expired[0] = False  # restored again by the operator
+    client.expired = False  # restored again by the operator
     again = run_copy_step(script, 'import-processed', store, HOLDER)
     assert again['families'] == {'processed': {'read': 2, 'copied': 1, 'already': 1, 'changed': 0}}
 
