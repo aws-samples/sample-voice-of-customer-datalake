@@ -215,6 +215,9 @@ BOARD_BALLOTS_NOT_ERASED_COUNTER: Final = 'board_ballots_accounts_not_erased'
 # The asks whose sender's address an erasure by email removed (``created_by_email``, the emails' Reply-To; the
 # deployment's job only: jobs/retention/participants.py).
 ASK_SENDER_COUNTER: Final = 'ask_senders_cleared'
+# (VBF-2) The Radar rows' fields an erasure by email took the person off: a settings row's ``updated_by``, the latest
+# scan's ``requested_by`` (jobs/retention/person_fields.py, in the prioritization ballots' walk).
+RADAR_PEOPLE_FIELDS_COUNTER: Final = 'radar_people_fields_cleared'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -222,7 +225,8 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     NOT_ERASED_COUNTER, GUARD_MALFORMED_COUNTER, INDEX_KEPT_COUNTER,
                                     ENGINEERING_MARK_COUNTER, AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER,
                                     AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
-                                    BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER)
+                                    BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER,
+                                    RADAR_PEOPLE_FIELDS_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

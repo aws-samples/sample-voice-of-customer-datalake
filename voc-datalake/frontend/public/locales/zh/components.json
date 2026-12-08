@@ -819,6 +819,7 @@
       "agentMemoryRefused": "智能体记忆今后不再保留的人员：{{n, number}}",
       "boardBallots": "已删除的优先级排序投票：{{n, number}}",
       "askSenders": "已删除发件人地址的请求：{{n, number}}",
+      "radarPeopleFields": "已删除保存者或启动者记录的 Radar 设置和扫描：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

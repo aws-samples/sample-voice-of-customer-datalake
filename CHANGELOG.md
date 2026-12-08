@@ -18,6 +18,101 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.450.00] - 2026-12-08
+
+VBF-2 part a: an erasure by email now takes the person off Radar's rows that record who saved or started them, in
+the deployment's scope and every workspace's, default's copies included.
+
+### Fixed
+
+- **Radar's `updated_by` and `requested_by` (TENETS.md D5).** Before, no erasure phase read them, so an erased
+  person's username or `sub` stayed on:
+  - a scope's Radar settings, `SETTINGS#radar` / `config` and `brands` (`updated_by`: the saver's username, or their
+    `sub`, api/radar_handler.py `_put_signed`);
+  - its latest scan, `RADARSCAN` / `LAST` (`requested_by`: who pressed "Scan now", the `sub`).
+- **How:** the new `lambda/jobs/retention/person_fields.py` `clear_scope` reads those three rows (strongly
+  consistent) and REMOVEs the field, in one UpdateItem conditioned on its still naming the person. Nothing reads
+  either field back, so the row's other fields, its times included, stay as they were.
+- **Where:** the prioritization ballots' walk (`board_ballots.py`) calls it once per scope, as that scope's board
+  ends. That walk already resolves the address's one verified account, saves its `sub` first, and visits the
+  deployment's scope and then every workspace on the platform listing (default's copies too). A workspace's own job
+  visits its own scope only. No new phase, so the erasure panel's phases and rerun advice are unchanged:
+  `board_ballots_walked` and `board_ballots_complete` now cover these rows too.
+- **The match:** every field against the saved `sub` and the account's username, carried in the walk's cursor
+  (`usernames`, at most one, checked; never saved). Both are unique in the user pool, so a namesake is never taken; the
+  directory `name` is never compared. A scheduled scan's empty `requested_by` is left.
+- **The record (TENETS.md D4):** before a job's first REMOVE the walk puts its one record pair (`ballots#{job}`, naming
+  nothing but the job and its legal basis), as before a ballot's delete, so a job whose only change is a Radar field
+  is recorded too. The row keeps no marker and its `updated_at` stays: the field is removed, not replaced.
+- **The count:** `radar_people_fields_cleared` (`ERASURE_OPTIONAL_COUNTERS`), on the job and audit rows, and shown in
+  the erasure panel ("Radar settings and scans no longer naming who saved or started them", in the nine locales).
+- **The grant:** a new managed policy on the worker's role, `RetentionPeopleFieldsPolicy`
+  (`lib/stacks/retention-worker.ts`): `GetItem` of the four person-field partitions (`SETTINGS#radar`, `RADARSCAN`
+  and one workspace id's two), and `UpdateItem` there touching `pk`, `sk`, `updated_by` and `requested_by` only, with no
+  returned values. The CDK baseline moves by its template hashes only.
+
+### Tests
+
+- New `lambda/jobs/retention/test/test_radar_people_fields.py`, through the real handler against moto, the user pool a
+  stand-in. Six cases red on 7e311fc0e, each at its own assertion:
+  - the deployment's job takes the person off the deployment's three rows, every other field as it was, counted 3;
+  - a saver named by their `sub` is taken off too;
+  - every listed workspace is reached, a default-like copy included (counted 6);
+  - a rerun finds nothing and still reads complete;
+  - a workspace's own job reaches its own rows only, never the deployment's or another workspace's;
+  - a job whose only change is a Radar field puts the walk's record pair.
+  - A seventh case (green before and after, a guard): another person's rows, a namesake's (the directory `name`) and a
+    scheduled scan's empty field are left.
+- New `lambda/jobs/retention/test/test_person_fields.py`:
+  - a field saved again between its read and its REMOVE is left as saved, uncounted;
+  - a scan requested under the account's username is taken off too;
+  - the record callback is called before each change, never for a row naming nobody, nor without voc-radar;
+  - the walk's first step carries the account's username;
+  - a cursor carried from before this release matches by `sub` only;
+  - a malformed carried username fails the job.
+- `lib/stacks/processing-stack-retention.test.ts`: the new policy is listed in both builds; its two statements are
+  pinned (partitions, attributes, no returned values); the no-returned-values count is seven.
+
+### Upgrade notes
+
+- **Run again every erasure by email that finished, or was under way, before 7.450.00.** One that finished never
+  reached these fields. One under way at the deploy reaches only the scopes its walk had not passed yet, and its cursor
+  carries no `usernames`, so it matches by `sub` only. A rerun finds the account's rows anew (the account must still
+  exist for its username to match).
+- The worker's role gains one managed policy, `RetentionPeopleFieldsPolicy` (docs/source-policies.md, the retention
+  worker's least privilege).
+
+### Open
+
+- **VBF-2 part b** (the agents' and workflows' people fields) joins the same walk next. A copy's `migration_paused`
+  waits for 7.428.00's train to be on origin (it is, since train 25).
+- **Not reached:** the username of an account deleted before any erasure of its address reached it, including an
+  erasure rerun after the account was deleted (its saved `sub` still matches; its username is gone). As for the
+  ballots' legacy labels (TENETS.md D5's gap): an operator finds such a row by hand.
+- **Not reached either:** a "Scan now" the person started that is still running when the walk passes its scope (up to
+  about 15 minutes): the scan writes `LAST` whole when it ends, `requested_by` included. Rerun the erasure once the
+  scan has ended. The follow-up below (Radar stops writing the field) closes it.
+- **A follow-up for Radar itself:** stop writing `updated_by` and `requested_by` at all, since nothing reads them
+  (the first-principles review's suggestion). This erasure is still needed for the rows already stored.
+
+### Tenet check
+
+- **D5 (customer data is removed only by a legal obligation, and then completely):** an erasure by email reaches two
+  more places a person is named, in every scope, so default's copies close before M3's mark. Erasures that finished
+  before this release did not: the upgrade notes say to rerun them. TENETS.md D5's list of the names the erasure does
+  not strip (7.418.00, 7.427.00 to 7.429.00) drops the Radar's two fields.
+- **D4 (full audit and lineage), traded against D5:** the walk's one record pair per job covers these changes (put
+  before the first). The rows themselves keep no marker of an erased saver, since a marker would say someone was
+  erased there; D5 ranks first.
+- **D8 (each workspace is its own boundary):** a workspace's own erasure reaches its own rows only; the deployment's job
+  reaches every listed workspace's.
+- **Build it as if it is already a service (tenet 6):** the new policy is least privilege (leading keys, attributes, no
+  returned values) and pinned by the CDK tests. The cost is three GetItems per scope on voc-radar plus at most three
+  UpdateItems: no Query, no Scan, no hot key.
+- **Data first (tenet 1):** only the person field goes; each write is conditioned on it still naming the person, so a
+  namesake or a newer saver is never touched, and the username is never saved.
+- **What it is not:** no new phase, no change to Radar's routes or scans, and no change to the panel's rerun rules.
+
 ## [7.449.01] - 2026-12-08
 
 Tests only: how M3's delta reads is pinned, and one test of 7.437.00 asserts what it showed.

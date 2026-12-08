@@ -819,6 +819,7 @@
       "agentMemoryRefused": "エージェントのメモリが今後保持しない人: {{n, number}}",
       "boardBallots": "消去した優先順位付けの投票: {{n, number}}",
       "askSenders": "送信者のアドレスを削除した依頼: {{n, number}}",
+      "radarPeopleFields": "保存者または開始者の記録を削除した Radar の設定とスキャン: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
       "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
     },

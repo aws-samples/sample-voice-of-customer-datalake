@@ -881,6 +881,7 @@
       "agentMemoryRefused": "Osoby, których pamięć agentów już nie zachowa: {{n, number}}",
       "boardBallots": "Usunięte głosy priorytetyzacji: {{n, number}}",
       "askSenders": "Prośby, z których usunięto adres nadawcy: {{n, number}}",
+      "radarPeopleFields": "Ustawienia i skany Radaru, które nie wskazują już, kto je zapisał lub uruchomił: {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
       "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
     },

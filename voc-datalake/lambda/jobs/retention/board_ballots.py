@@ -42,6 +42,11 @@ between its read and its delete writes both, having erased nothing); a rerun fin
 hand-over keeps the first. The table's point-in-time recovery keeps the original rows for up to 35 days, as for every
 erasure.
 
+The same walk takes the person off the rows that only record who saved or started them (VBF-2, person_fields.py:
+Radar's settings ``updated_by`` and latest scan's ``requested_by``): once per scope, as that scope's board ends,
+matched by the saved subs and the account's username (the cursor's ``usernames``, never saved), counted in
+``radar_people_fields_cleared``. ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
+
 Not reached: a room vote (``BALLOT#{row_id}#anon:{ballot_id}``, api/ballots_handler.py): it holds no person key, and
 its optional ``display_name`` is the voter's own free text (TENETS.md D5's gap; the voter's device keeps the vote's
 ``ballot_id``, the path a fix needs).
@@ -70,7 +75,7 @@ author, source id, CSV row, or of one source) does not apply. Each step reads on
 one board (``BOARD_PAGE`` rows): every page of every listed workspace's board, per deployment erasure that names a
 person.
 
-The cursor: ``{resolved: true, people: [sub, …], labels: [str, …], recorded?: true, …}`` with the workspace walk's own
+The cursor: ``{resolved: true, people: [sub, …], labels: [str, …], usernames?: [str], recorded?: true, …}`` with the workspace walk's own
 state (workspaces.py) and, the deployment's first, its ``deployment`` part (a board's part: ``{from: key}``), then
 ``deployment_done``; one of the wrong shape fails the job (ValueError).
 """
@@ -83,7 +88,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import workspaces
+from jobs.retention import person_fields, workspaces
 from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.members import STORE_MEMBERS
@@ -111,6 +116,10 @@ SAVED_PREFIX: Final = 'BOARD_BALLOTS#'
 MAX_SAVED: Final = 50
 #: The labels a cursor carries: one account's username and name.
 MAX_LABELS: Final = 2
+#: The cursor's field of the account's username as Cognito holds it (person_fields.py matches the rows that record a
+#: saver by it; a cursor from before VBF-2 has none, and matches by ``sub`` only), and the most it carries: one.
+USERNAMES: Final = 'usernames'
+MAX_USERNAMES: Final = 1
 #: How long ``CONFIG.updated_by`` is, at most (api/projects_handler.py ``_setup_editor_label``).
 MAX_LABEL_CHARS: Final = 128
 SAVED_FOR: Final = timedelta(days=30)
@@ -176,9 +185,11 @@ class BoardBallotEraser(PersonPhase):
         # The phase's saved row of the address (directory.py), its cap read as the module holds it at each use.
         super().__init__(run, tables, value, directory, clock, prefix=SAVED_PREFIX, cap=lambda: MAX_SAVED,
                          error=_BAD_STATE)
+        self._tables = tables
         self._workspaces = tables.get(STORE_MEMBERS)
         self._people: frozenset[str] = frozenset()
         self._labels: frozenset[str] = frozenset()
+        self._usernames: frozenset[str] = frozenset()
         self._recorded = False
 
     # ── The walk ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -191,20 +202,22 @@ class BoardBallotEraser(PersonPhase):
             return None
         only = workspaces.named(self._run)
         if not cursor:
-            people, labels = self._resolve()
+            people, labels, usernames = self._resolve()
             if not people:
                 self._run[BOARD_BALLOTS_WALKED] = True
                 return None
             here: dict[str, Any] = workspaces.start(self._run, self._clock)
             if only is None:
                 here[DEPLOYMENT] = {}
-            return {**here, 'resolved': True, 'people': people, 'labels': labels}
+            return {**here, 'resolved': True, 'people': people, 'labels': labels, USERNAMES: usernames}
         here = dict(cursor)
         if here.get('resolved') is not True:
             raise ValueError(_BAD_STATE)
         people = self._saved.checked(here.get('people'))
         labels = workspaces.checked_strings(here.get('labels'), cap=MAX_LABELS, pattern=_ANY_LABEL, error=_BAD_STATE)
-        self._people, self._labels = frozenset(people), frozenset(labels)
+        usernames = workspaces.checked_strings(here.get(USERNAMES, []), cap=MAX_USERNAMES, pattern=_ANY_LABEL,
+                                               error=_BAD_STATE)
+        self._people, self._labels, self._usernames = frozenset(people), frozenset(labels), frozenset(usernames)
         self._recorded = here.get(JOB_RECORDED) is True
         moved = self._walk(here, only, people)
         return None if moved is None else {**moved, **({JOB_RECORDED: True} if self._recorded else {})}
@@ -224,6 +237,8 @@ class BoardBallotEraser(PersonPhase):
         scope = scope_from_message({WORKSPACE_FIELD: page[0]})
         with workspaces.inside(scope):
             moved = self._board_page(scope, _board_part(here.get('at') or {}))
+            if moved is None:
+                self._clear_fields(scope)
         return {**here, 'ws': page[1:], 'at': {}} if moved is None else {**here, 'at': moved}
 
     def _deployment_step(self, here: dict[str, Any], only: str | None) -> dict[str, Any]:
@@ -235,6 +250,7 @@ class BoardBallotEraser(PersonPhase):
         moved = self._board_page(None, _board_part(here[DEPLOYMENT]))
         if moved is not None:
             return {**here, DEPLOYMENT: moved}
+        self._clear_fields(None)
         rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
         return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
 
@@ -246,6 +262,11 @@ class BoardBallotEraser(PersonPhase):
         for item in items:
             self._judge(scope, item)
         return None if following is None else {'from': following}
+
+    def _clear_fields(self, scope: WorkspaceScope | None) -> None:
+        """The scope's board is walked: the person taken off its rows that record who saved or started them
+        (person_fields.py), the job's record put before the first change, before the walk moves to the next scope."""
+        person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')
@@ -273,18 +294,20 @@ class BoardBallotEraser(PersonPhase):
 
     # ── Resolve and save ──────────────────────────────────────────────────────────────────────────────────────────
 
-    def _resolve(self) -> tuple[list[str], list[str]]:
+    def _resolve(self) -> tuple[list[str], list[str], list[str]]:
         """The verified account the address names (one at most, directory.py), with whom an earlier job of the
-        address left saved, all saved before any is erased; and that account's username and name. An account held but
-        not taken is counted on the deployment's job; a workspace's job reads it as no account."""
+        address left saved, all saved before any is erased; that account's username and name as labels; and its
+        username as Cognito holds it. An account held but not taken is counted on the deployment's job; a workspace's
+        job reads it as no account."""
         found = resolve(self._directory, self._typed, str(self._address))
         if workspaces.named(self._run) is None:
             workspaces.count(self._run, BOARD_BALLOTS_NOT_ERASED_COUNTER, found.held)
         people = self._saved.with_saved([account.sub for account in found.taken])
         labels = sorted({label for account in found.taken for label in (_label(account.username), _label(account.name))
                          if label is not None})
+        usernames = sorted({account.username for account in found.taken if _ANY_LABEL.fullmatch(account.username)})
         self._saved.add(people, SAVED_FOR)
-        return people, labels
+        return people, labels, usernames
 
     def _finish(self, people: list[str]) -> None:
         """Every board walked: the job's outcome record (when it changed anything), each person taken off the saved

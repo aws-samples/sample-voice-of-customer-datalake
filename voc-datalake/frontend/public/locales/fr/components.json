@@ -850,6 +850,7 @@
       "agentMemoryRefused": "Personnes que la mémoire des agents ne gardera plus : {{n, number}}",
       "boardBallots": "Votes de priorisation effacés : {{n, number}}",
       "askSenders": "Demandes dont l'adresse de l'expéditeur a été supprimée : {{n, number}}",
+      "radarPeopleFields": "Réglages et analyses Radar qui ne nomment plus qui les a enregistrés ou lancés : {{n, number}}",
       "engineeringRows": "Lignes d'exécutions d'ingénierie mises à jour : {{n, number}}",
       "unscopedRows": "Lignes ignorées qui ne nomment aucun espace de travail : {{n, number}}"
     },

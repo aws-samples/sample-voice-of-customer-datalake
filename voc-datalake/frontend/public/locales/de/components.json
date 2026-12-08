@@ -819,6 +819,7 @@
       "agentMemoryRefused": "Personen, die das Gedächtnis der Agenten nicht mehr speichert: {{n, number}}",
       "boardBallots": "Gelöschte Priorisierungsstimmen: {{n, number}}",
       "askSenders": "Anfragen, deren Absenderadresse entfernt wurde: {{n, number}}",
+      "radarPeopleFields": "Radar-Einstellungen und -Scans, die nicht mehr nennen, wer sie gespeichert oder gestartet hat: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

@@ -58,7 +58,10 @@
  *     bump (UpdateItem on `SETTINGS#radar`, and a workspace's `WS#{ws}#SETTINGS#radar`, only), and a workspace
  *     job's Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions (R2, its own reviews) — no Put;
  *     IAM matches any one workspace id there, and only the code (the workspace layer) holds a job to its own
- *     (TENETS.md tenet 6's gap row);
+ *     (TENETS.md tenet 6's gap row); and (VBF-2, 7.450.00, `RetentionPeopleFieldsPolicy`) a GetItem of
+ *     `SETTINGS#radar`, `RADARSCAN` and one workspace id's two such partitions, and an UpdateItem there touching
+ *     `updated_by` / `requested_by` only, no returned values (an erasure by email's REMOVE of who saved or started a
+ *     row, lambda/jobs/retention/person_fields.py), the same one-workspace-id pattern;
  *   - projects: no Scan (7.93.00, projects 3g-d2: the deployment's walks require the review registries' backfill
  *     marker, and the Scans that found the same rows until then are the operator's backfill's alone); a Query of
  *     `gsi1-by-type`'s `TYPE#PROJECT` partition for the table's and the index's keys only (`PROJECTS_INDEX_*`) and a
@@ -165,6 +168,13 @@ const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
 const RADAR_VERSION_ATTRIBUTES = ['pk', 'sk', 'updated_at', 'v'];
 /** A workspace's Radar owner list and review partitions (lambda/shared/radar_keys.py, radar_store.py), one id. */
 const WORKSPACE_RADAR_REVIEW_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#RADAR_OWNED`, `WS#${WORKSPACE_ID_PATTERN}#RADAR#*`];
+/** VBF-2: the Radar partitions whose rows record who saved or started them (lambda/jobs/retention/person_fields.py:
+ *  the settings' `config` and `brands`, the scan's `LAST`), the deployment's and one workspace id's. */
+const RADAR_PEOPLE_PARTITIONS = [
+  RADAR_VERSION_PARTITION, 'RADARSCAN', WORKSPACE_RADAR_SETTINGS_PARTITION, `WS#${WORKSPACE_ID_PATTERN}#RADARSCAN`,
+];
+/** What an erasure by email removes from those rows, and the key the update names. */
+const RADAR_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'updated_by', 'requested_by'];
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
  *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
@@ -696,6 +706,24 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     roles: [role],
     statements: [workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION])],
   });
+  // VBF-2: an erasure by email takes the person off the rows that record who saved or started them
+  // (lambda/jobs/retention/person_fields.py), in a policy of its own (the walks' and reads' policies are at their
+  // quota): on voc-radar, a GetItem of each scope's settings and scan rows, and an UpdateItem that touches only
+  // `updated_by` or `requested_by` there, asking for no returned values, so the worker cannot rewrite a brand list,
+  // the scan settings or a scan's outcome.
+  const peopleFields = new iam.ManagedPolicy(worker, 'RetentionPeopleFieldsPolicy', {
+    description: 'The retention worker\'s erasure of who saved or started a row: Radar\'s settings and latest scan, '
+      + 'their person field only',
+    roles: [role],
+    statements: [
+      new iam.PolicyStatement({
+        sid: 'ReadRadarPeopleRows', actions: ['dynamodb:GetItem'], resources: [radarTable.tableArn],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RADAR_PEOPLE_PARTITIONS } },
+      }),
+      keyScopedWriteStatement(radarTable, ['UpdateItem'], RADAR_PEOPLE_PARTITIONS, RADAR_PEOPLE_ATTRIBUTES,
+        { noReturnValues: true }),
+    ],
+  });
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
   // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
@@ -799,7 +827,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   });
   // The function waits for its managed policies as it waits for the role's own (an invocation before one is attached
   // would fail its first read: the walks' Query, the migration's guard GetItem).
-  fn.node.addDependency(walks, reads, migration);
+  fn.node.addDependency(walks, reads, migration, peopleFields);
   if (engineeringPolicy) fn.node.addDependency(engineeringPolicy);
 
   scheduleWorker(worker, 'RetentionSchedule', fn, uniqueName('voc-retention-schedule'),

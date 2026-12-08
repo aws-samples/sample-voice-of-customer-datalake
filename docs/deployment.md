@@ -786,6 +786,17 @@ requests an admin starts. It is the only role with a delete permission on custom
 are kept forever. See
 [source-policies.md](source-policies.md) and [dimensions.md](dimensions.md).
 
+**Radar's person fields (since 7.450.00, VBF-2).** An erasure by email takes the person off Radar's settings
+`updated_by` and latest scan `requested_by` in every scope
+([source-policies.md](source-policies.md#retention-and-erasure)). The worker's role gains one managed policy,
+`RetentionPeopleFieldsPolicy`, with two grants on voc-radar, both pinned by `dynamodb:LeadingKeys` to `SETTINGS#radar`,
+`RADARSCAN` and one workspace id's `WS#ws_<26 ?>#SETTINGS#radar` and `WS#ws_<26 ?>#RADARSCAN`:
+- `dynamodb:GetItem` of those rows;
+- `dynamodb:UpdateItem` touching `pk`, `sk`, `updated_by` and `requested_by` only, asking for no returned values: it
+  cannot rewrite a brand list, the scan settings or a scan's outcome.
+
+Run again every erasure by email that finished, or was under way, before 7.450.00.
+
 **The prioritization ballots (since 7.170.00).** An erasure by email deletes the person's prioritization ballots
 ([source-policies.md](source-policies.md#retention-and-erasure)), which gives the worker's role two grants in a
 default build (one with `-c engineeringAgents=true`, which already had the first):

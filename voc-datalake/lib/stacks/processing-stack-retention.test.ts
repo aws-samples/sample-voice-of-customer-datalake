@@ -187,12 +187,22 @@ describe('voc-retention worker', () => {
     expect(pins.filter((pin) => /FEEDBACK_FORM"/.test(pin) || pin.includes('*'))).toStrictEqual([]);
   });
 
-  it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s', () => {
+  it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s, and the person fields\' read and REMOVE (VBF-2)', () => {
     const radar = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Radar')
       && s.actions.some((a) => a.startsWith('dynamodb:')));
     expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(','))).toStrictEqual([
       'dynamodb:DeleteItem,dynamodb:Scan', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
+      'dynamodb:GetItem', 'dynamodb:UpdateItem',
     ]);
+    // VBF-2 (lambda/jobs/retention/person_fields.py): a GetItem of the four person-field partitions only, and an
+    // UpdateItem there that touches `updated_by` or `requested_by` alone, asking for no returned values: never a
+    // brand list, the scan settings or a scan's outcome.
+    const peopleKeys = '"dynamodb:LeadingKeys":["SETTINGS#radar","RADARSCAN","WS#ws_??????????????????????????#SETTINGS#radar",'
+      + '"WS#ws_??????????????????????????#RADARSCAN"]';
+    expect(JSON.stringify(template.toJSON())).toContain(`{"Action":"dynamodb:GetItem","Condition":{"ForAllValues:StringLike":{${peopleKeys}}}`);
+    expect(JSON.stringify(template.toJSON())).toContain(`"Condition":{"ForAllValues:StringLike":{${peopleKeys}},`
+      + '"ForAllValues:StringEquals":{"dynamodb:Attributes":["pk","sk","updated_by","requested_by"]},'
+      + '"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}}');
     // A workspace job's Radar reviews by its owner list (R2): a Query of one workspace id's owner list and Radar
     // partitions only, never another key shape.
     const json = JSON.stringify(template.toJSON());
@@ -308,14 +318,14 @@ describe('voc-retention worker', () => {
     }));
   });
 
-  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two and a workspace\'s Radar version', () => {
+  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two, a workspace\'s Radar version and the Radar person fields (VBF-2)', () => {
     // An UpdateItem limited to some attributes could otherwise read the whole row back (ALL_OLD, ALL_NEW).
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
-    // naming their partition once: left out, the stack's other ones are this worker's six.
+    // naming their partition once: left out, the stack's other ones are this worker's seven.
     const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(6);
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(7);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     expect(limited).toHaveLength(5);
@@ -396,8 +406,8 @@ describe('voc-retention worker', () => {
     // Policies of its own (7.84.00: the reads policy too), never a CDK overflow (which would move the role's last
     // statements, deletes included).
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
-      'RetentionWorkerRetentionMigrationPolicy', 'RetentionWorkerRetentionReadsPolicy',
-      'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionMigrationPolicy', 'RetentionWorkerRetentionPeopleFieldsPolicy',
+      'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
     expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
       'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
@@ -654,7 +664,8 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit),
       `the role's own policy needs ${inline} of 10240 characters`).toStrictEqual([
       'RetentionWorkerRetentionEngineeringPolicy', 'RetentionWorkerRetentionMigrationPolicy',
-      'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
+      'RetentionWorkerRetentionPeopleFieldsPolicy', 'RetentionWorkerRetentionReadsPolicy',
+      'RetentionWorkerRetentionWalksPolicy']);
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);

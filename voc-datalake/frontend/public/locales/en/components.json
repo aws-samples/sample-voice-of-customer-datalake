@@ -819,6 +819,7 @@
       "agentMemoryRefused": "People the agents' memory will no longer keep: {{n, number}}",
       "boardBallots": "Prioritization ballots erased: {{n, number}}",
       "askSenders": "Asks whose sender's address was removed: {{n, number}}",
+      "radarPeopleFields": "Radar settings and scans no longer naming who saved or started them: {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

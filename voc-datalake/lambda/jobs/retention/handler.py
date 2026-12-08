@@ -65,7 +65,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    erased from the engineering agents' memory (``agent_memory.py``); then ``board_ballots`` — every erasure by email
    without a source, the deployment's and a workspace's own, with ``USER_POOL_ID`` set (since 7.170.00): the address's
    verified account in the user pool, its ``sub`` saved first, and its prioritization ballots deleted on the
-   deployment's board and every listed workspace's, or a workspace job's own board only (``board_ballots.py``);
+   deployment's board and every listed workspace's, or a workspace job's own board only (``board_ballots.py``), and
+   (since 7.450.00, VBF-2) in each of those scopes the person taken off Radar's settings ``updated_by`` and latest
+   scan ``requested_by`` (``person_fields.py``, counted in ``radar_people_fields_cleared``);
 3. ``raw`` — whole-source erasure only: every object version left under
    ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the migration
    copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
@@ -921,7 +923,8 @@ def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
 
 def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, on the prioritization boards, the ballots of the person the address's account names
-    (``board_ballots.py``: deleted), step by step."""
+    (``board_ballots.py``: deleted), and in each scope it walks take them off Radar's rows that record who saved or
+    started them (``person_fields.py``), step by step."""
     directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
     eraser = board_ballots.BoardBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                              clock=walk.clock)
