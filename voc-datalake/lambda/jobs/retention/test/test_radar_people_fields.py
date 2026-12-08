@@ -67,7 +67,16 @@ def named(aws, ws: str | None) -> dict[str, Any]:
 
 
 def _job(aws, job_id: str = JOB_ID) -> dict[str, Any]:
+    """The deployment's erasure job row (also test_agent_people_fields.py's)."""
     return aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': job_id})['Item']
+
+
+def erase_in_ws(aws, context) -> None:
+    """``WS``'s own erasure by email of the address, ``WS`` and ``WS_TWO`` listed; it completes (also
+    test_agent_people_fields.py's)."""
+    _list_workspace(aws, WS, 'Acme')
+    _list_workspace(aws, WS_TWO, 'Larkspur')
+    assert handler.handle_event(workspace_job(aws, 'email', ADDRESS), context)['status'] == 'completed'
 
 
 class TestTheDeploymentsErasure:
@@ -144,10 +153,8 @@ class TestAWorkspacesOwnErasure:
         avery = _account(pool, ADDRESS, username=USERNAME)
         for ws in (None, WS, WS_TWO):
             radar_rows(aws, ws, USERNAME, avery)
-        _list_workspace(aws, WS, 'Acme')
-        _list_workspace(aws, WS_TWO, 'Larkspur')
 
-        assert handler.handle_event(workspace_job(aws, 'email', ADDRESS), worker_context)['status'] == 'completed'
+        erase_in_ws(aws, worker_context)
 
         assert named(aws, WS) == NOBODY
         for ws in (None, WS_TWO):

@@ -820,6 +820,7 @@
       "boardBallots": "Gelöschte Priorisierungsstimmen: {{n, number}}",
       "askSenders": "Anfragen, deren Absenderadresse entfernt wurde: {{n, number}}",
       "radarPeopleFields": "Radar-Einstellungen und -Scans, die nicht mehr nennen, wer sie gespeichert oder gestartet hat: {{n, number}}",
+      "agentPeopleFields": "Angaben zu Agenten und Workflows, die die Person nicht mehr nennen: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

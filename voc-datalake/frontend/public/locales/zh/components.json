@@ -820,6 +820,7 @@
       "boardBallots": "已删除的优先级排序投票：{{n, number}}",
       "askSenders": "已删除发件人地址的请求：{{n, number}}",
       "radarPeopleFields": "已删除保存者或启动者记录的 Radar 设置和扫描：{{n, number}}",
+      "agentPeopleFields": "已删除此人记录的代理和工作流信息：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

@@ -787,6 +787,21 @@ How it works:
   the deletion included (the saved `sub` still matches; the username is gone): rerun before the account is deleted, or
   find such a row by hand. Nor a "Scan now" the person started that is still running (up to about 15 minutes) when the
   walk passes its scope: the scan writes its outcome, `requested_by` included, when it ends. Rerun once it has ended.
+- **The agents' and workflows' attribution fields** (since 7.451.00, VBF-2 part b1; `person_fields.py`
+  `agents_step`). Then, in the same scope, the walk pages its agents and workflows (voc-agents' listing index; archived
+  ones too) and each one's own partition, and clears what names the person (an id REMOVEd; a name a view shows,
+  `paused_by`, a LOG row's `username`, `updated_by_username`, `saved_by_username` and a decision's `by_username`, and
+  a workflow's `archived_by`, set to "Team member", so the history never reads a revision as the built-in
+  template's): an agent's `created_by`, `updated_by`,
+  `paused_by`; its LOG rows' `by` and `username`; its runs' `requested_by` and a decision's `by_sub` / `by_username`; a
+  workflow's `created_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`; its revisions'
+  `saved_by` and `saved_by_username`. Each field is cleared in its own update, only while it still names the person (a
+  run's `requested_by` by the person's `sub` alone). The job counts `agent_people_fields_cleared`. Run again every
+  erasure by email finished or under way before 7.451.00. Not reached yet: an agent's `owner_sub` / `owner_username` (part b2: the agent
+  runs as its owner), a migration copy's `migration_paused`, plan mode's `approver_sub` / `approver_username` and its
+  `PLANS#{sub}` / `PLANCAP#{sub}` rows, and the run journal's free text ("Closed by <username>"). Cost: one paged Query
+  of each agent's and workflow's partition per listed scope, billed on each row's whole size (a run's row carries its
+  context).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
   `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
   and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
@@ -960,5 +975,6 @@ inline policy):
 | Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); since 7.98.00 (3g-pin) the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and (since 7.170.00) in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
 | User pool (since 7.170.00 in every build, in `RetentionReadsPolicy`; before it, with the engineering agents only) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
 | Agents and engineering tables (since 7.84.00, with `-c engineeringAgents=true` only; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*`, `UpdateItem` of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#default#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard) |
+| Agents table, every build (since 7.451.00, VBF-2 part b1, in `RetentionPeopleFieldsPolicy`) | `Query` of the listing index's `AGENTS`, `WORKFLOWS` and one workspace id's `WS#ws_<26 ?>#AGENTS` / `#WORKFLOWS` partitions, of `agent_id`, `workflow_id` and the keys only; `Query` of `AGENT#*`, `WORKFLOW#*` and their `WS#ws_<26 ?>#…` forms, of the keys and the people fields only (`created_by`, `updated_by`, `paused_by`, `by`, `username`, `requested_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`, and a run's `decision`; `SPECIFIC_ATTRIBUTES` required), and `UpdateItem` there touching those only, asking for no returned values |
 | KMS | Encrypt/decrypt |
 | Lambda | Invoke itself |

@@ -56,7 +56,7 @@ from shared.retention import (
     ENGINEERING_MARK_COUNTER,
     ERASURE_JOB_PK,
 )
-from shared.test.moto_tables import create_pk_sk_table
+from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 
 ENGINEERING_TABLE: Final = 'test-engineering'
 AGENTS_TABLE: Final = 'test-agents'
@@ -118,8 +118,9 @@ def engineering(aws) -> Iterator[dict[str, Any]]:
     active): the deployment built with ``-c engineeringAgents=true``."""
     resource = aws['aggregates'].meta.client.meta  # the conftest's resource shares this region and endpoint
     dynamodb = boto3.resource('dynamodb', region_name=resource.region_name)
+    # voc-agents with its listing index, as core-stack.ts (VBF-2 part b: an erasure by email pages its listings).
     tables = {'engineering': create_pk_sk_table(ENGINEERING_TABLE, dynamodb),
-              'agents': create_pk_sk_table(AGENTS_TABLE, dynamodb)}
+              'agents': create_table_with_gsi1(dynamodb, AGENTS_TABLE, agents_store.AGENTS_INDEX)}
     cognito, pool = _UserPool(), _UserPool.POOL
     # The memory's erasure writes typed values, through a low-level client of its own (the handler's).
     client = boto3.client('dynamodb', region_name=resource.region_name)
@@ -833,10 +834,24 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     claims, runs_read = _ts_partitions(source, 'issueClaims'), _ts_partitions(source, 'runReads')
     run_updates, memory = _ts_partitions(source, 'runUpdates'), _ts_partitions(source, 'agentMemory')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
-    return {(AGENTS_TABLE, 'Query'): claims, (AGENTS_TABLE, 'UpdateItem'): claims,
+    # VBF-2 part b (every build): the people fields' listings and partitions, the deployment's (the quoted entries).
+    people, listings = _ts_list(source, 'AGENT_PEOPLE_PARTITIONS'), _ts_list(source, 'AGENT_LISTING_PARTITIONS')
+    # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
+    listing_query = f'Query:{agents_store.AGENTS_INDEX}'
+    return {(AGENTS_TABLE, 'Query'): [*claims, *people], (AGENTS_TABLE, listing_query): listings,
+            (AGENTS_TABLE, 'UpdateItem'): [*claims, *people],
             (ENGINEERING_TABLE, 'Query'): [*runs_read, *memory], (ENGINEERING_TABLE, 'UpdateItem'): [*run_updates,
                                                                                                     *memory],
             (ENGINEERING_TABLE, 'PutItem'): [*audit, *memory], (ENGINEERING_TABLE, 'DeleteItem'): memory}
+
+
+def _agents_attributes(request: Mapping[str, Any], claims: set[str], people: set[str], listing: set[str]) -> set[str]:
+    """The attributes the voc-agents statement a request falls under allows: the listing index's (VBF-2 part b), the
+    issue claims' (``ISSUE_RUN#…``), or the people fields' (an agent's or workflow's own partition)."""
+    if request.get('IndexName'):
+        return listing
+    return claims if 'ISSUE_RUN#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues')) \
+        else people
 
 
 def test_the_python_keys_and_attributes_are_the_grants():
@@ -900,6 +915,8 @@ def test_every_call_on_the_engineering_tables_is_one_iam_grants(aws, engineering
     run_attributes = set(_ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES'))
     memory_attributes = set(_ts_list(source, 'AGENT_MEMORY_UPDATE_ATTRIBUTES'))
     confirmation_attributes = set(_ts_list(source, 'AGENT_MEMORY_CONFIRMATION_ATTRIBUTES'))
+    people_attributes = set(_ts_list(source, 'AGENT_PEOPLE_ATTRIBUTES'))
+    listing_attributes = set(_ts_list(source, 'AGENT_LISTING_ATTRIBUTES'))
     requests: list[dict[str, Any]] = []
 
     def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
@@ -936,7 +953,8 @@ def test_every_call_on_the_engineering_tables_is_one_iam_grants(aws, engineering
         if table not in (ENGINEERING_TABLE, AGENTS_TABLE) or operation not in ('Query', 'UpdateItem'):
             continue
         memory = 'AMEM#' in json.dumps(request.get('Key') or request.get('ExpressionAttributeValues'))
-        allowed = claim_attributes if table == AGENTS_TABLE else memory_attributes if memory else run_attributes
+        allowed = (_agents_attributes(request, claim_attributes, people_attributes, listing_attributes)
+                   if table == AGENTS_TABLE else memory_attributes if memory else run_attributes)
         if operation == 'Query' and not memory:
             assert request['Select'] == 'SPECIFIC_ATTRIBUTES'
             assert set(request['ExpressionAttributeNames'].values()) <= allowed

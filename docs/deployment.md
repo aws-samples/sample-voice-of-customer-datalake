@@ -797,6 +797,18 @@ are kept forever. See
 
 Run again every erasure by email that finished, or was under way, before 7.450.00.
 
+**The agents' and workflows' person fields (since 7.451.00, VBF-2 part b1).** The worker is handed voc-agents
+(`AGENTS_TABLE`) in every build, not only with `-c engineeringAgents=true`, and `RetentionPeopleFieldsPolicy` gains:
+- `dynamodb:Query` of voc-agents' listing index (`gsi1-by-agents-listing`), its `AGENTS` and `WORKFLOWS` partitions and
+  one workspace id's, for the ids and the index's keys only;
+- `dynamodb:Query` of `AGENT#*` and `WORKFLOW#*` (and their `WS#ws_<26 ?>#…` forms), for the keys, the people
+  fields and a run's `decision` only, `SPECIFIC_ATTRIBUTES` required (billed, as every Query, on each row's whole
+  size);
+- `dynamodb:UpdateItem` there touching those fields only, asking for no returned values. IAM cannot hold it to the
+  erased person's fields; the code's conditioned writes do (TENETS.md's tenet 6 gap row).
+
+Run again every erasure by email that finished, or was under way, before 7.451.00.
+
 **The prioritization ballots (since 7.170.00).** An erasure by email deletes the person's prioritization ballots
 ([source-policies.md](source-policies.md#retention-and-erasure)), which gives the worker's role two grants in a
 default build (one with `-c engineeringAgents=true`, which already had the first):

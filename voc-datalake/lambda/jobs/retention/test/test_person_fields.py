@@ -97,7 +97,7 @@ class TestTheBallotsWalk:
     def test_its_first_step_carries_the_account_s_username(self, aws, pool):
         avery = _account(pool, ADDRESS, username=USERNAME)
 
-        cursor = _eraser(pool,{'aggregates': aws['aggregates']}).step(None)
+        cursor = _eraser(pool, {'aggregates': aws['aggregates']}).step(None)
 
         assert cursor is not None
         assert (cursor['people'], cursor[board_ballots.USERNAMES]) == ([avery], [USERNAME])
@@ -105,7 +105,7 @@ class TestTheBallotsWalk:
     def test_a_cursor_from_before_vbf_2_matches_by_sub_only(self, aws, pool):
         avery = _account(pool, ADDRESS, username=USERNAME)
         radar_rows(aws, None, USERNAME, avery)
-        eraser = _eraser(pool,{'aggregates': aws['aggregates'], 'radar': aws['radar']})
+        eraser = _eraser(pool, {'aggregates': aws['aggregates'], 'radar': aws['radar']})
 
         eraser.step({'resolved': True, 'people': [avery], 'labels': [USERNAME], 'deployment': {}, 'ws': [],
                      'listing_done': False, 'at': {}})
@@ -114,7 +114,7 @@ class TestTheBallotsWalk:
 
     @pytest.mark.parametrize('bad', [['a', 'b'], [7], 'avery', ['']])
     def test_a_carried_username_that_is_not_one_fails_the_job(self, aws, pool, bad):
-        eraser = _eraser(pool,{'aggregates': aws['aggregates']})
+        eraser = _eraser(pool, {'aggregates': aws['aggregates']})
 
         with pytest.raises(ValueError, match='not one'):
             eraser.step({'resolved': True, 'people': [PERSON], 'labels': [], board_ballots.USERNAMES: bad,

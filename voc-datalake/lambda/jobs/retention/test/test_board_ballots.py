@@ -61,10 +61,12 @@ ERASED: Final = 'board_ballots_erased'
 @pytest.fixture
 def pool(aws) -> Iterator[_UserPool]:
     """The user pool, the handler pointed at it (``USER_POOL_ID`` set, as every build since 7.170.00 sets it); after
-    the conftest's ``aws``, whose pool names nobody."""
+    the conftest's ``aws``, whose pool names nobody. No voc-agents unless a test names its own (7.451.00: the walk
+    reads it; the handler takes ``AGENTS_TABLE`` from the process environment, which lambda/agents/test's conftest
+    sets in a whole-suite run; test_agent_people_fields.py's ``agents`` patches its own after this)."""
     del aws  # only its order matters: its patches first
     cognito = _UserPool()
-    with patch.object(handler, 'USER_POOL_ID', _UserPool.POOL), \
+    with patch.object(handler, 'USER_POOL_ID', _UserPool.POOL), patch.object(handler, 'AGENTS_TABLE', ''), \
             patch.object(handler, 'get_cognito_idp_client', return_value=cognito):
         yield cognito
 

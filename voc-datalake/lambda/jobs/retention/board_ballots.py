@@ -45,7 +45,9 @@ erasure.
 The same walk takes the person off the rows that only record who saved or started them (VBF-2, person_fields.py:
 Radar's settings ``updated_by`` and latest scan's ``requested_by``): once per scope, as that scope's board ends,
 matched by the saved subs and the account's username (the cursor's ``usernames``, never saved), counted in
-``radar_people_fields_cleared``. ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
+``radar_people_fields_cleared``; then (7.451.00, VBF-2 part b1) the scope's agents and workflows, a page a step (the
+scope's part carrying ``fields``: person_fields.py ``agents_step``), counted in ``agent_people_fields_cleared``.
+``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
 
 Not reached: a room vote (``BALLOT#{row_id}#anon:{ballot_id}``, api/ballots_handler.py): it holds no person key, and
 its optional ``display_name`` is the voter's own free text (TENETS.md D5's gap; the voter's device keeps the vote's
@@ -120,6 +122,8 @@ MAX_LABELS: Final = 2
 #: saver by it; a cursor from before VBF-2 has none, and matches by ``sub`` only), and the most it carries: one.
 USERNAMES: Final = 'usernames'
 MAX_USERNAMES: Final = 1
+#: A scope's part once its board is walked: its agents-and-workflows walk (person_fields.py ``agents_step``).
+FIELDS_PART: Final = 'fields'
 #: How long ``CONFIG.updated_by`` is, at most (api/projects_handler.py ``_setup_editor_label``).
 MAX_LABEL_CHARS: Final = 128
 SAVED_FOR: Final = timedelta(days=30)
@@ -236,9 +240,7 @@ class BoardBallotEraser(PersonPhase):
             return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
         scope = scope_from_message({WORKSPACE_FIELD: page[0]})
         with workspaces.inside(scope):
-            moved = self._board_page(scope, _board_part(here.get('at') or {}))
-            if moved is None:
-                self._clear_fields(scope)
+            moved = self._scope_step(scope, here.get('at') or {})
         return {**here, 'ws': page[1:], 'at': {}} if moved is None else {**here, 'at': moved}
 
     def _deployment_step(self, here: dict[str, Any], only: str | None) -> dict[str, Any]:
@@ -247,10 +249,9 @@ class BoardBallotEraser(PersonPhase):
         one-workspace job never walks it (ValueError)."""
         if only is not None:
             raise ValueError("a one-workspace job carried the deployment's board")
-        moved = self._board_page(None, _board_part(here[DEPLOYMENT]))
+        moved = self._scope_step(None, here[DEPLOYMENT])
         if moved is not None:
             return {**here, DEPLOYMENT: moved}
-        self._clear_fields(None)
         rest = {name: value for name, value in here.items() if name != DEPLOYMENT}
         return {**rest, **workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
 
@@ -263,10 +264,20 @@ class BoardBallotEraser(PersonPhase):
             self._judge(scope, item)
         return None if following is None else {'from': following}
 
-    def _clear_fields(self, scope: WorkspaceScope | None) -> None:
-        """The scope's board is walked: the person taken off its rows that record who saved or started them
-        (person_fields.py), the job's record put before the first change, before the walk moves to the next scope."""
-        person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
+    def _scope_step(self, scope: WorkspaceScope | None, carried: object) -> dict[str, Any] | None:
+        """One step of a scope: a page of its board; once the board is walked, the person taken off its Radar rows
+        that record who saved or started them, then its agents and workflows a page a step (person_fields.py, the
+        scope's part carrying ``fields``), the job's record put before the first change. None once the scope is done."""
+        if isinstance(carried, Mapping) and FIELDS_PART in carried:
+            fields = person_fields.agents_step(self._run, self._tables, scope, carried[FIELDS_PART], self._people,
+                                               self._usernames, self._started)
+        else:
+            moved = self._board_page(scope, _board_part(carried))
+            if moved is not None:
+                return moved
+            person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
+            fields = person_fields.agents_start(self._tables)
+        return None if fields is None else {FIELDS_PART: fields}
 
     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
         sk = str(item.get('sk') or '')

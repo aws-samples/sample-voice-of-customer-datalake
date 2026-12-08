@@ -318,14 +318,14 @@ describe('voc-retention worker', () => {
     }));
   });
 
-  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two, a workspace\'s Radar version and the Radar person fields (VBF-2)', () => {
+  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two, a workspace\'s Radar version and the Radar and agents person fields (VBF-2)', () => {
     // An UpdateItem limited to some attributes could otherwise read the whole row back (ALL_OLD, ALL_NEW).
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
     // The scheduled jobs' run-row puts carry it too, one each (3h-M1 item 6: scheduled-run-records.test.ts), each
-    // naming their partition once: left out, the stack's other ones are this worker's seven.
+    // naming their partition once: left out, the stack's other ones are this worker's eight.
     const runRecords = policy.split('"MIGRATION#job_runs"').length - 1;
-    expect(policy.split(noReturn).length - 1 - runRecords).toBe(7);
+    expect(policy.split(noReturn).length - 1 - runRecords).toBe(8);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     expect(limited).toHaveLength(5);
@@ -553,15 +553,34 @@ describe('voc-retention worker', () => {
   });
 
   it('cannot reach Bedrock, SQS, other tables or anything with a wildcard action', () => {
+    // voc-agents only through the people fields' three statements (VBF-2 part b), pinned exactly in the next test.
     const offenders = statements().filter((s) => s.actions.some((a) =>
       a.startsWith('bedrock:') || a.startsWith('sqs:') || a.endsWith(':*'))
-      || ['Jobs', 'Memory', 'Agents', 'Conversations'].some((t) => s.resource.includes(t)));
+      || ['Jobs', 'Memory', 'Conversations'].some((t) => s.resource.includes(t)));
     expect(offenders).toStrictEqual([]);
   });
 
+  it('reaches voc-agents in every build for the people fields only: the listing\'s ids, each partition\'s keys and people fields, and their clearing (REMOVE, or SET to "Team member") (VBF-2 part b)', () => {
+    const onAgents = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Agents'));
+    expect(onAgents.map((s) => [...s.actions].join(','))).toStrictEqual(
+      ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+    const json = JSON.stringify(template.toJSON());
+    const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
+      + '"updated_by_username","archived_by","saved_by","saved_by_username","decision"]';
+    const partitions = '["AGENT#*","WORKFLOW#*","WS#ws_??????????????????????????#AGENT#*",'
+      + '"WS#ws_??????????????????????????#WORKFLOW#*"]';
+    expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`
+      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people}},"StringEquals":{"dynamodb:Select":"SPECIFIC_ATTRIBUTES"}`);
+    expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`
+      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people}},"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}`);
+    expect(json).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS","WS#ws_??????????????????????????#AGENTS",'
+      + '"WS#ws_??????????????????????????#WORKFLOWS"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
+      + '["agent_id","workflow_id","pk","sk","gsi1pk","gsi1sk"]}');
+    expect(worker().Environment.Variables).toHaveProperty('AGENTS_TABLE');
+  });
+
   it('is handed no engineering table, and holds no grant there, without the engineering agents', () => {
-    const variables = worker().Environment.Variables;
-    for (const name of ['ENGINEERING_TABLE', 'AGENTS_TABLE']) expect(variables).not.toHaveProperty(name);
+    expect(worker().Environment.Variables).not.toHaveProperty('ENGINEERING_TABLE');
     expect(statements().filter((s) => s.resource.includes('Engineering'))).toStrictEqual([]);
   });
 
@@ -615,9 +634,9 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
       'ENGINEERING_TABLE', 'AGENTS_TABLE', 'USER_POOL_ID']));
   });
 
-  it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark', () => {
-    expect(on('Agents').map((s) => [...s.actions].sort(byCodeUnit))).toStrictEqual([['dynamodb:Query'],
-      ['dynamodb:UpdateItem']]);
+  it('reaches voc-agents\' issue claims only: their Query and an update of feedback_id and the mark (beside the people fields\' three, VBF-2 part b)', () => {
+    expect(on('Agents').map((s) => s.actions.join(',')).sort(byCodeUnit)).toStrictEqual(['dynamodb:Query',
+      'dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(engineering.toJSON());
     const attributes = { 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'feedback_id',
       'engineering_run_id', 'erased_evidence'] } };

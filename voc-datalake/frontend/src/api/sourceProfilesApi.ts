@@ -267,6 +267,8 @@ const OutcomeCountersSchema = z.object({
   /** VBF-2: the Radar settings' `updated_by` and the latest scans' `requested_by` an erasure by email took the
    *  person off (lambda/jobs/retention/person_fields.py). */
   radar_people_fields_cleared: count,
+  /** VBF-2 part b: the agents' and workflows' fields naming who created, saved, paused, archived or started them. */
+  agent_people_fields_cleared: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

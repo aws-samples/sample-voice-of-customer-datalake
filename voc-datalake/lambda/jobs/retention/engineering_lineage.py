@@ -85,7 +85,8 @@ from shared.logging import logger
 from shared.project_walk import StuckQuery, checked_key
 from shared.retention import ENGINEERING_MARK_COUNTER, WORKSPACE_ITEM_COUNTER
 
-#: The walk's tables keys: voc-engineering and voc-agents, configured only with -c engineeringAgents=true.
+#: The walk's tables keys: voc-engineering, configured only with -c engineeringAgents=true, and voc-agents, in every
+#: build since 7.451.00 (the people fields, person_fields.py); this walk needs both (``applies``).
 STORE_ENGINEERING: Final = 'engineering'
 STORE_AGENTS: Final = 'agents'
 def erasure_scopes(scope: str) -> tuple[str, ...]:

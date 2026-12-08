@@ -114,7 +114,12 @@
  *     erasure's own rows only by the code's keys and conditions (TENETS.md tenet 6's gaps);
  *   - (7.84.00, projects 3g3-b) with -c engineeringAgents=true only: the engineering runs' and issue claims' review ids
  *     and the agents' memory, in a customer-managed policy of their own, `RetentionEngineeringPolicy` (each grant at
- *     `grantEngineeringAccess` below); without the flag no engineering table or grant is handed over;
+ *     `grantEngineeringAccess` below); without the flag voc-engineering and those grants are not handed over;
+ *   - (7.451.00, VBF-2 part b1) voc-agents in every build (`AGENTS_TABLE`), in `RetentionPeopleFieldsPolicy`: a Query
+ *     of its listing index's `AGENTS` / `WORKFLOWS` partitions (and one workspace id's) for the ids and the index's
+ *     keys, a Query of `AGENT#*` / `WORKFLOW#*` (and one workspace id's) for the keys, the people fields and a run's
+ *     `decision` only (`SPECIFIC_ATTRIBUTES` required), and an UpdateItem there touching those only, no returned
+ *     values (IAM cannot hold it to clearing the erased person's: the code's conditioned writes do, TENETS.md tenet 6);
  *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
  *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
  *     the reads policy, and `USER_POOL_ID`;
@@ -175,6 +180,21 @@ const RADAR_PEOPLE_PARTITIONS = [
 ];
 /** What an erasure by email removes from those rows, and the key the update names. */
 const RADAR_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'updated_by', 'requested_by'];
+/** VBF-2 part b: voc-agents' listing index (lambda/shared/indexes.py `AGENTS_LISTING_INDEX`). */
+const AGENTS_LISTING_INDEX = 'gsi1-by-agents-listing';
+/** Its listing partitions an erasure pages, the deployment's and one workspace id's (lambda/shared/agents_store.py). */
+const AGENT_LISTING_PARTITIONS = ['AGENTS', 'WORKFLOWS', `WS#${WORKSPACE_ID_PATTERN}#AGENTS`,
+  `WS#${WORKSPACE_ID_PATTERN}#WORKFLOWS`];
+/** What a listing page reads: an agent's or workflow's id (and the index's keys of its next page). */
+const AGENT_LISTING_ATTRIBUTES = ['agent_id', 'workflow_id', 'pk', 'sk', 'gsi1pk', 'gsi1sk'];
+/** An agent's and a workflow's own partitions (META, LOG#, RUN#; CURRENT, REV#), the deployment's and one
+ *  workspace id's: never the `RUN#{run}` event partitions or a connection. */
+const AGENT_PEOPLE_PARTITIONS = ['AGENT#*', 'WORKFLOW#*', `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`,
+  `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`];
+/** The people fields there (lambda/jobs/retention/person_fields.py `_AGENT_FIELDS`, and a run's `decision` map, of
+ *  which it reads `by_sub` / `by_username` only), and the keys: it REMOVEs an id and sets a shown name to "Team member". */
+const AGENT_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'created_by', 'updated_by', 'paused_by', 'by', 'username', 'requested_by',
+  'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username', 'decision'];
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
  *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
@@ -421,6 +441,9 @@ export interface RetentionWorkerProps {
   workspacesTable: dynamodb.ITable;
   /** voc-participants: an erasure by email erases the participants its address names (7.72.00). */
   participantsTable: dynamodb.ITable;
+  /** voc-agents, in every build (VBF-2 part b): an erasure by email takes the person off the agents' and workflows'
+   *  rows that record who created, saved, paused, archived or started them (lambda/jobs/retention/person_fields.py). */
+  agentsTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
   /** The user pool an erasure by email resolves its address in (AdminGetUser, at most two calls: as typed, then
    *  lower-cased): since 7.170.00 in every build, for
@@ -710,10 +733,13 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // (lambda/jobs/retention/person_fields.py), in a policy of its own (the walks' and reads' policies are at their
   // quota): on voc-radar, a GetItem of each scope's settings and scan rows, and an UpdateItem that touches only
   // `updated_by` or `requested_by` there, asking for no returned values, so the worker cannot rewrite a brand list,
-  // the scan settings or a scan's outcome.
+  // the scan settings or a scan's outcome. VBF-2 part b, on voc-agents in every build: a Query of the listing index's
+  // agents and workflows partitions for their ids, a Query of each one's own partition for its keys and people fields
+  // only (`Select` SPECIFIC_ATTRIBUTES required: a Query naming no attribute would read whole rows), and an UpdateItem
+  // there touching those fields only, no returned values: never an instruction, a prompt, a run's context or events.
   const peopleFields = new iam.ManagedPolicy(worker, 'RetentionPeopleFieldsPolicy', {
     description: 'The retention worker\'s erasure of who saved or started a row: Radar\'s settings and latest scan, '
-      + 'their person field only',
+      + 'the agents\' and workflows\' rows, their person fields only',
     roles: [role],
     statements: [
       new iam.PolicyStatement({
@@ -721,6 +747,25 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
         conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': RADAR_PEOPLE_PARTITIONS } },
       }),
       keyScopedWriteStatement(radarTable, ['UpdateItem'], RADAR_PEOPLE_PARTITIONS, RADAR_PEOPLE_ATTRIBUTES,
+        { noReturnValues: true }),
+      new iam.PolicyStatement({
+        sid: 'QueryAgentListings', actions: ['dynamodb:Query'],
+        resources: [`${props.agentsTable.tableArn}/index/${AGENTS_LISTING_INDEX}`],
+        conditions: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': AGENT_LISTING_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': AGENT_LISTING_ATTRIBUTES },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }),
+      new iam.PolicyStatement({
+        sid: 'QueryAgentPeopleRows', actions: ['dynamodb:Query'], resources: [props.agentsTable.tableArn],
+        conditions: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': AGENT_PEOPLE_PARTITIONS },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': AGENT_PEOPLE_ATTRIBUTES },
+          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        },
+      }),
+      keyScopedWriteStatement(props.agentsTable, ['UpdateItem'], AGENT_PEOPLE_PARTITIONS, AGENT_PEOPLE_ATTRIBUTES,
         { noReturnValues: true }),
     ],
   });
@@ -810,10 +855,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       PARTICIPANTS_TABLE: participantsTable.tableName,
       // 7.170.00: in every build (the prioritization ballots' person; before it, with the engineering agents only).
       USER_POOL_ID: props.userPool.userPoolId,
-      ...(props.engineering ? {
-        ENGINEERING_TABLE: props.engineering.engineeringTable.tableName,
-        AGENTS_TABLE: props.engineering.agentsTable.tableName,
-      } : {}),
+      // VBF-2 part b: in every build (the engineering phases still need ENGINEERING_TABLE too).
+      AGENTS_TABLE: props.agentsTable.tableName,
+      ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

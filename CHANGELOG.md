@@ -18,6 +18,119 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.451.00] - 2026-12-08
+
+VBF-2 part b1: an erasure by email now takes the person off the agents' and workflows' rows that record who created,
+saved, paused, archived or started them, in the deployment's scope and every workspace's.
+
+### Fixed
+
+- **The agents' and workflows' attribution fields (TENETS.md D5).** No erasure phase read voc-agents outside the
+  engineering agents' issue claims, so an erased person's `sub` or username stayed on:
+  - an agent's `META`: `created_by`, `updated_by`, `paused_by`;
+  - its pause history, `LOG#…`: `by`, `username`;
+  - its runs, `RUN#…`: `requested_by` (the heartbeat's `heartbeat` names nobody and is left), and a run's human
+    decision, `decision.by_sub` and `decision.by_username` (shared/agent_run_resume.py; its note and time stay);
+  - a workflow's `CURRENT`: `created_by`, `updated_by_username`, `archived_by`, and its latest revision's
+    `saved_by` / `saved_by_username`, which `create_workflow` and `save_revision` copy onto it;
+  - its revisions, `REV#…`: `saved_by`, `saved_by_username`.
+- **How:** `lambda/jobs/retention/person_fields.py` `agents_step`, in the same walk as 7.450.00's Radar rows: once a
+  scope's board and its Radar rows are done, it pages the scope's agents listing and then its workflows listing
+  (voc-agents' listing index, `AGENTS` / `WORKFLOWS` or a workspace's `WS#{ws}#AGENTS` / `WS#{ws}#WORKFLOWS`; an
+  archived one stays listed), and each listed agent's or workflow's own partition, its keys and those fields only.
+  Each matching field is cleared in its own UpdateItem conditioned on its still holding the value read, so one that
+  moved meanwhile (an admin saved the agent) is left and the others still go. An id is REMOVEd; a name a view shows
+  (`paused_by`, a LOG row's `username`, `updated_by_username`, `saved_by_username`, `decision.by_username`) is set to
+  "Team member", as the prioritization setup's editor is, because the views read a missing name as another state (the
+  workflow history shows a revision without a saver as the built-in template's). A workflow's `archived_by` too, though
+  never served: the archive keeps the first one it finds (`if_not_exists`), so a removed one would let a repeat
+  archive record another archiver. A run's decision is read for its two names only, never its note. The job's record
+  is put before the
+  first change. One page a step, so a hand-over resumes mid-listing or mid-partition (the scope's part carries
+  `fields`).
+- **What people see after an erasure:** the agent shows no creator, and its pauser, its history's entries, the
+  workflow's and its revisions' saver and a run's decision read "Team member"; the person gets no more notices of
+  runs they started (agents/notices.py reads `requested_by`).
+- **The match:** every row read is matched against all of these fields: the saved `sub`s and the account's username,
+  as for Radar, both unique in the pool; never the directory `name`. A run's `requested_by` is matched by the subs
+  alone: it is a `sub` or the heartbeat's literal `heartbeat`, so an account named `heartbeat` never takes the
+  scheduled runs.
+- **The count:** `agent_people_fields_cleared`, on the job and audit rows and in the erasure panel (nine locales).
+- **The grant:** the worker is handed voc-agents (`AGENTS_TABLE`) in every build, not only with
+  `-c engineeringAgents=true`; the engineering phases still need voc-engineering too, so nothing else turns on.
+  `RetentionPeopleFieldsPolicy` gains three statements there: a Query of the listing index's four partitions for the
+  ids and the index's keys; a Query of `AGENT#*`, `WORKFLOW#*` and their workspace forms for the keys, the people
+  fields and a run's `decision` only (`Select` SPECIFIC_ATTRIBUTES required); and an UpdateItem there touching those
+  only, with no returned values. It never asks for an instruction, a prompt, a run's context or the `RUN#{run}` event
+  partitions. What IAM cannot pin: the UpdateItem could SET those attributes on any agent or workflow of any one
+  workspace id, not only REMOVE the erased person's; the code's conditioned updates hold it to that (TENETS.md tenet
+  6's gap row names it).
+
+### Tests
+
+- New `lambda/jobs/retention/test/test_agent_people_fields.py`, through the real handler against moto (voc-agents with
+  its listing index; each row in the store's own shape). Five cases red on 7.450.00 (18feca36d), each at its own
+  assertion:
+  - the deployment's job takes the person off every field of an agent, its LOG and RUN rows (the decision's too), a
+    workflow's CURRENT and its revision, the other fields as they were (counted 15);
+  - every listed workspace is reached;
+  - an archived agent is reached too;
+  - a rerun finds nothing (the first job counted 15, the second none);
+  - a workspace's own job reaches its own rows only.
+  - Two guards (green before and after): another person's rows, a namesake's and the heartbeat's `requested_by` are
+    left; an account named `heartbeat` never takes a scheduled run's `requested_by`.
+- New `lambda/jobs/retention/test/test_agent_people_walk.py`: the walk's parts step by step; a listing and a partition
+  each longer than a page, across steps; a listing row naming no id skipped; another person's fields left; of a row
+  saved again meanwhile, the moved field left and the others cleared (a decision's nested name too); a decision whose
+  `by_sub` alone names the person; a row deleted meanwhile, nothing written; twelve malformed carried parts each fail
+  the job.
+- `lambda/jobs/retention/test/test_engineering_erasure.py`: its voc-agents has the listing index, as core-stack.ts; its
+  every-call-is-granted test admits the people fields' statements, read from retention-worker.ts.
+- `lib/stacks/processing-stack-retention.test.ts`: the three new statements pinned; `AGENTS_TABLE` in every build;
+  the no-returned-values count is eight.
+
+### Upgrade notes
+
+- **Run again every erasure by email that finished, or was under way, before 7.451.00** (as for 7.450.00): those
+  never reached these rows.
+- The worker's environment gains `AGENTS_TABLE` in every build.
+
+### Open
+
+- **VBF-2 part b2, `owner_sub` / `owner_username`:** they are functional (an agent runs as its owner), so they wait
+  for a decision on what an erasure does to the agent. The proposal: turn it off and remove them, so an admin takes it
+  over when turning it on again (pausing alone is not enough: "Run now" still runs a paused agent).
+- **A migration copy's `migration_paused.by`:** not reached yet. 7.428.00's agents copy moves the pauser of an agent
+  that was on and paused off `paused_by` into `migration_paused` (`{at, by}`) on default's copy; the walk reads
+  neither that map nor its grant. A follow-up adds it as a shown name ("Team member").
+- **Not reached, in voc-agents:**
+  - plan mode's people (shared/plans_store.py): a plan's `PLAN#…` / `META` `approver_sub` and `approver_username`,
+    and the person-keyed `PLANS#{sub}` listing and `PLANCAP#{sub}` rows;
+  - the free text of a run's journal, the `RUN#{run}` event partitions: a decision's line reads "Closed by <username>"
+    or "<username> decided" (shared/agent_run_resume.py `decided_summary`), like the room ballots' `display_name`.
+- **Cost:** per erasure by email, one paged Query of each agent's and workflow's own partition in every listed scope.
+  DynamoDB bills a Query's reads, and applies its 1 MB page limit, on each item's whole size whatever the projection,
+  and a RUN# row carries the runtime's `context` and `steps`: an agent with many runs is the heaviest part (a page of
+  100 rows a step, each read whole for billing).
+
+### Tenet check
+
+- **D5:** an erasure by email reaches the agents' and workflows' attribution fields, and a run's decision's names,
+  in every scope; plan mode's approvers, the journal's free text and `owner_sub` are named under Open, not reached.
+  TENETS.md D5's list of the names the erasure does not strip keeps only those, a migration copy's
+  `migration_paused.by`, an agent run's `started_by` (7.433.00) and the persona's `copied_by`.
+- **D4 holds:** the erasure's own writes are recorded by the walk's record pair, put before the first change; the rows
+  keep no marker of whom they named, as D5's erasure requires ("Team member" is the neutral label, not a marker).
+- **D8:** a workspace's own erasure reaches its own rows only; the deployment's job reaches every listed workspace's.
+- **Data first (tenet 1):** only the matching fields change; each write is conditioned on the value read, so a newer
+  saver or a namesake is never touched.
+- **Build it as if it is already a service (tenet 6):** the statements are pinned to the key shapes and attributes,
+  with no returned values; IAM cannot hold the UpdateItem to REMOVE or to the erased person, the code does (named in
+  TENETS.md's tenet 6 gap row); the walk pages, so no invocation reads more than a page a step.
+- **Fully serverless, cost-optimised (tenet 7):** pay per use only: the reads happen per erasure by email, nothing
+  runs otherwise; the cost above is said.
+- **What it is not:** no change to the agents API, the runtime or the heartbeat; `owner_sub` is not touched yet.
+
 ## [7.450.00] - 2026-12-08
 
 VBF-2 part a: an erasure by email now takes the person off Radar's rows that record who saved or started them, in

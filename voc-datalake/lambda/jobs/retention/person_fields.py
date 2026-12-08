@@ -29,7 +29,17 @@ The audit trail (TENETS.md D4) is the walk's own: before the first REMOVE of a j
 whose only change is a Radar field is recorded as one that changed something. The row itself keeps no marker and its
 ``updated_at`` stays: the field is gone, not replaced (D5 over D4: a marker would say that someone was erased there).
 
-The rows a scope has are read by their keys, strongly consistent: three GetItems per scope, never a Query or a Scan.
+A scope's Radar rows are read by their keys, strongly consistent: three GetItems per scope, never a Query or a Scan.
+
+Then (7.451.00, VBF-2 part b1) the scope's agents and workflows (voc-agents, in every build), one page a step
+(``agents_start`` / ``agents_step``, the walk's cursor carrying the part): the scope's agents listing and each listed
+agent's own partition (META, LOG#, RUN#), then its workflows listing and each workflow's (CURRENT, REV#), every row read
+for its keys, its people fields (``_AGENT_FIELDS``) and a run's ``decision`` only. Each path that names the person is
+cleared in its own update while it still holds the value read (``_cleared``), so one that moved meanwhile is left and
+the others still go: an id is REMOVEd; a name a view shows (``_LABEL_PATHS``) becomes "Team member", so no view reads
+a missing name as another state (a revision without a saver reads as the built-in template's). Not reached here: an
+agent's ``owner_sub`` / ``owner_username`` (the agent runs as its owner: part b2), plan mode's approvers
+(shared/plans_store.py) and a run journal's free text (``RUN#{run}``'s events).
 """
 from __future__ import annotations
 
@@ -39,13 +49,18 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import workspaces
+from jobs.retention.engineering_lineage import STORE_AGENTS
+from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
+from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX, WORKFLOWS_GSI_PK, agent_key, workflow_current_key
 from shared.aws import is_conditional_check_failure
+from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
+from shared.project_walk import checked_key, query_page
 from shared.radar_keys import radar_settings_key, scan_key
-from shared.retention import RADAR_PEOPLE_FIELDS_COUNTER, STORE_RADAR
-from shared.ws_repo import WorkspaceScope
+from shared.retention import AGENT_PEOPLE_FIELDS_COUNTER, RADAR_PEOPLE_FIELDS_COUNTER, STORE_RADAR
+from shared.ws_repo import WorkspaceScope, agents_index_pk
 
-__all__ = ['clear_scope']
+__all__ = ['agents_start', 'agents_step', 'clear_scope']
 
 #: Each Radar row of a scope that records a person: (the row's key, its field). Every field is matched against the
 #: person's subs and their own username alike: both are unique in the pool, so a match is always this person.
@@ -69,19 +84,171 @@ def clear_scope(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
         key = key_of(scope)
         item = view.get_item(key, ConsistentRead=True).get('Item') or {}
         value = item.get(field)
-        if not (isinstance(value, str) and value and (value in people or value in usernames)):
+        if not _names_the_person(value, people, usernames):
             continue
         started()
-        if _removed(view, key, field, value):
+        if _cleared(view, key, (field,), str(value)):
             workspaces.count(run, RADAR_PEOPLE_FIELDS_COUNTER)
 
 
-def _removed(view: Any, key: dict[str, str], field: str, value: str) -> bool:
-    """``field`` REMOVEd from the row at ``key`` while it still holds ``value``; False when it no longer does (saved
-    again meanwhile, or gone)."""
+# ── The agents and workflows (VBF-2 part b) ────────────────────────────────────────────────────────────────────────
+
+#: The fields of an agent's or a workflow's partition that record a person (shared/agents_store.py): the agent's META
+#: ``created_by`` / ``updated_by`` / ``paused_by``; its pause history (LOG#) ``by`` / ``username``; its runs (RUN#)
+#: ``requested_by``; the workflow's CURRENT ``created_by`` / ``updated_by_username`` / ``archived_by`` and, copied
+#: from its latest revision, ``saved_by`` / ``saved_by_username``, as each revision (REV#) holds them. Every row read
+#: is matched against all of them: a match is a value equal to the person's ``sub`` or username, both unique in the
+#: pool, so it is always this person.
+_AGENT_FIELDS: Final = ('created_by', 'updated_by', 'paused_by', 'by', 'username', 'requested_by',
+                        'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username')
+#: A run's ``requested_by`` is a ``sub`` or the heartbeat's literal ``heartbeat`` (agents/notices.py), never a
+#: username: it is matched against the subs alone, so an account named ``heartbeat`` never takes the scheduled runs.
+_SUB_ONLY: Final = frozenset({('requested_by',)})
+#: A run's human decision (shared/agent_run_resume.py ``decision_record``, a map on the RUN# row): who decided.
+_DECISION: Final = 'decision'
+_DECISION_FIELDS: Final = ('by_sub', 'by_username')
+#: The paths the views show as a name (the agent's pauser, its history's, a workflow's and a revision's saver, a
+#: decision's maker): set to "Team member" (shared/document_comments.py ``TEAM_MEMBER_NAME``, as the prioritization
+#: setup's editor), so a view never reads a missing name as something else (a revision without a saver is the
+#: built-in template's, frontend WorkflowHistory.tsx). A workflow's ``archived_by`` too, though never served: the
+#: archive writes it ``if_not_exists`` (shared/agents_store.py ``archive_workflow``), so a removed one would let a
+#: repeat archive record another archiver against the first one's time. Every other path is an id, REMOVEd.
+_LABEL_PATHS: Final = frozenset({('paused_by',), ('username',), ('updated_by_username',), ('saved_by_username',),
+                                 ('archived_by',), (_DECISION, 'by_username')})
+#: Every path a partition's rows are read for (the projection), beside the keys: of a run's decision only who decided,
+#: never its note.
+_PROJECTED: Final = (*((field,) for field in _AGENT_FIELDS), *((_DECISION, field) for field in _DECISION_FIELDS))
+#: The listings walked in each scope, in order: (the gsi1 listing, the id attribute, the id's pattern, its key).
+_LISTINGS: Final = (
+    (AGENTS_GSI_PK, 'agent_id', AGENT_ID_RE, lambda row_id, scope: agent_key(row_id, workspace=scope)),
+    (WORKFLOWS_GSI_PK, 'workflow_id', WORKFLOW_ID_RE,
+     lambda row_id, scope: workflow_current_key(row_id, workspace=scope)),
+)
+#: The rows one step reads: of a listing, or of one agent's or workflow's partition.
+AGENTS_PAGE: Final = 100
+_BAD_AGENTS_PART: Final = 'a carried agents walk is not one'
+
+
+def agents_start(tables: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The walk of a scope's agents and workflows, before its first step; None without voc-agents."""
+    if tables.get(STORE_AGENTS) is None:
+        return None
+    return {'listing': 0, 'from': None, 'listed': False, 'ids': [], 'at': None}
+
+
+def agents_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceScope | None, carried: object,
+                people: Collection[str], usernames: Collection[str],
+                started: Callable[[], None]) -> dict[str, Any] | None:
+    """One page of the scope's agents-and-workflows walk from ``carried``: of the current listing (the ids it names),
+    or of the first listed id's own partition, each row that names the person cleared (``started`` called first); the
+    part for the next step, None once both listings are walked. A malformed part fails the job (ValueError)."""
+    part = _checked_agents_part(carried)
+    view = table_view(scope, tables[STORE_AGENTS])
+    listing, id_field, _, key_of = _LISTINGS[part['listing']]
+    if part['ids']:
+        partition = key_of(part['ids'][0], scope)['pk']
+        projection, names = _projection()
+        rows, following = query_page(view, partition, part['at'], ConsistentRead=True, Limit=AGENTS_PAGE,
+                                     ProjectionExpression=projection, ExpressionAttributeNames=names)
+        for row in rows:
+            _clear_agent_row(run, view, row, people, usernames, started)
+        if following is not None:
+            return {**part, 'at': following}
+        return {**part, 'ids': part['ids'][1:], 'at': None}
+    if not part['listed']:
+        rows, following = query_page(view, _listing_partition(listing, scope), part['from'],
+                                     partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=AGENTS_PAGE,
+                                     ProjectionExpression='#id', ExpressionAttributeNames={'#id': id_field})
+        ids = [str(row[id_field]) for row in rows if _LISTINGS[part['listing']][2].fullmatch(str(row.get(id_field)))]
+        return {**part, 'ids': ids, 'from': following, 'listed': following is None}
+    if part['listing'] + 1 < len(_LISTINGS):
+        return {'listing': part['listing'] + 1, 'from': None, 'listed': False, 'ids': [], 'at': None}
+    return None
+
+
+def _listing_partition(listing: str, scope: WorkspaceScope | None) -> str:
+    """A scope's gsi1 listing partition: the deployment's ``AGENTS`` / ``WORKFLOWS``, a workspace's
+    ``WS#{ws}#AGENTS`` / ``WS#{ws}#WORKFLOWS`` (shared/ws_repo.py ``agents_index_pk``)."""
+    return listing if scope is None else agents_index_pk(scope, listing)
+
+
+def _projection() -> tuple[str, dict[str, str]]:
+    """The partition Query's ``ProjectionExpression`` and its names: the keys, every people field, and of a run's
+    decision its two names only (nested paths, so its note is never read)."""
+    names = {'#pk': 'pk', '#sk': 'sk', '#d': _DECISION}
+    paths = ['#pk', '#sk']
+    for n, path in enumerate(_PROJECTED):
+        if len(path) == 1:
+            names[f'#f{n}'] = path[0]
+            paths.append(f'#f{n}')
+        else:
+            names[f'#f{n}'] = path[1]
+            paths.append(f'#d.#f{n}')
+    return ', '.join(paths), names
+
+
+def _names_the_person(value: object, people: Collection[str], usernames: Collection[str]) -> bool:
+    return isinstance(value, str) and bool(value) and (value in people or value in usernames)
+
+
+def _matched_paths(row: Mapping[str, Any], people: Collection[str],
+                   usernames: Collection[str]) -> dict[tuple[str, ...], str]:
+    """The row's attribute paths that name the person, and the value read at each (a sub-only path by the subs)."""
+    found: dict[tuple[str, ...], object] = {(field,): row.get(field) for field in _AGENT_FIELDS}
+    decision = row.get(_DECISION)
+    if isinstance(decision, Mapping):
+        found.update({(_DECISION, field): decision.get(field) for field in _DECISION_FIELDS})
+    return {path: str(value) for path, value in found.items()
+            if _names_the_person(value, people, () if path in _SUB_ONLY else usernames)}
+
+
+def _clear_agent_row(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
+                     usernames: Collection[str], started: Callable[[], None]) -> None:
+    """Each of the row's paths that names the person cleared, in its own update while it still does: a shown name
+    set to "Team member", an id REMOVEd; each counted (``agent_people_fields_cleared``)."""
+    matched = _matched_paths(row, people, usernames)
+    if not matched:
+        return
+    started()
+    key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+    cleared = sum(_cleared(view, key, path, value, TEAM_MEMBER_NAME if path in _LABEL_PATHS else None)
+                  for path, value in matched.items())
+    workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER, cleared)
+
+
+def _checked_agents_part(carried: object) -> dict[str, Any]:
+    """A carried agents walk part, checked (the listing's index, its next page, whether it is done, the ids still to
+    walk, at most a page, each of its listing's id shape, and the row of the first one's partition to resume after)."""
+    if not isinstance(carried, Mapping) or set(carried) != {'listing', 'from', 'listed', 'ids', 'at'}:
+        raise ValueError(_BAD_AGENTS_PART)
+    listing = carried['listing']
+    if not isinstance(listing, int) or isinstance(listing, bool) or not 0 <= listing < len(_LISTINGS):
+        raise ValueError(_BAD_AGENTS_PART)
+    ids = carried['ids']
+    pattern = _LISTINGS[listing][2]
+    if not isinstance(ids, list) or len(ids) > AGENTS_PAGE or not all(
+            isinstance(each, str) and pattern.fullmatch(each) for each in ids):
+        raise ValueError(_BAD_AGENTS_PART)
+    if not isinstance(carried['listed'], bool):
+        raise ValueError(_BAD_AGENTS_PART)
+    return {'listing': listing, 'from': checked_key(carried['from']), 'listed': carried['listed'], 'ids': list(ids),
+            'at': checked_key(carried['at'])}
+
+
+def _cleared(view: Any, key: dict[str, str], path: tuple[str, ...], value: str, label: str | None = None) -> bool:
+    """The attribute ``path`` of the row at ``key`` REMOVEd (or, given ``label``, set to it) while it still holds
+    ``value``, the one read; False when it no longer does (saved again meanwhile, or the row is gone: nothing is
+    written then, and no row is made)."""
+    names = {f'#p{depth}': part for depth, part in enumerate(path)}
+    target = '.'.join(names)
+    values: dict[str, str] = {':read': value}
+    expression = f'REMOVE {target}'
+    if label is not None:
+        values[':label'] = label
+        expression = f'SET {target} = :label'
     try:
-        view.update_item(key, UpdateExpression='REMOVE #field', ConditionExpression='#field = :value',
-                         ExpressionAttributeNames={'#field': field}, ExpressionAttributeValues={':value': value})
+        view.update_item(key, UpdateExpression=expression, ConditionExpression=f'{target} = :read',
+                         ExpressionAttributeNames=names, ExpressionAttributeValues=values)
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise

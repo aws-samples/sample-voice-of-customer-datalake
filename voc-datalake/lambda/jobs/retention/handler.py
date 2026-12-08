@@ -67,7 +67,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    verified account in the user pool, its ``sub`` saved first, and its prioritization ballots deleted on the
    deployment's board and every listed workspace's, or a workspace job's own board only (``board_ballots.py``), and
    (since 7.450.00, VBF-2) in each of those scopes the person taken off Radar's settings ``updated_by`` and latest
-   scan ``requested_by`` (``person_fields.py``, counted in ``radar_people_fields_cleared``);
+   scan ``requested_by`` (``person_fields.py``, counted in ``radar_people_fields_cleared``) and (since 7.451.00) off
+   the agents' and workflows' rows that record who created, saved, paused, archived or started them
+   (``agent_people_fields_cleared``; voc-agents, ``AGENTS_TABLE``, in every build);
 3. ``raw`` — whole-source erasure only: every object version left under
    ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the migration
    copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
@@ -113,7 +115,7 @@ invocation completes having run nothing (``skipped: migration_lock`` on its audi
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
 ``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
-7.170.00); with -c engineeringAgents=true also ``ENGINEERING_TABLE`` and ``AGENTS_TABLE``.
+7.170.00), ``AGENTS_TABLE`` (every build since 7.451.00); with -c engineeringAgents=true also ``ENGINEERING_TABLE``.
 """
 
 from __future__ import annotations
@@ -296,7 +298,8 @@ def _tables() -> dict[str, Any]:
                              (boards.STORE_BOARDS, FEATURE_REQUESTS_TABLE),
                              (members.STORE_MEMBERS, WORKSPACES_TABLE),
                              (participants.STORE_PARTICIPANTS, PARTICIPANTS_TABLE),
-                             # Only with -c engineeringAgents=true (7.84.00): voc-engineering and voc-agents.
+                             # voc-engineering only with -c engineeringAgents=true (7.84.00); voc-agents in every
+                             # build (7.451.00: the people fields; the engineering phases need both).
                              (engineering_lineage.STORE_ENGINEERING, ENGINEERING_TABLE),
                              (engineering_lineage.STORE_AGENTS, AGENTS_TABLE)):
         if table_name:

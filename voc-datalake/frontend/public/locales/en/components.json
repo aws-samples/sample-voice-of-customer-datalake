@@ -820,6 +820,7 @@
       "boardBallots": "Prioritization ballots erased: {{n, number}}",
       "askSenders": "Asks whose sender's address was removed: {{n, number}}",
       "radarPeopleFields": "Radar settings and scans no longer naming who saved or started them: {{n, number}}",
+      "agentPeopleFields": "Agent and workflow details that no longer name the person: {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

@@ -330,7 +330,8 @@ export class VocProcessingStack extends VocStack {
       radarTable: props.radarTable,
       projectsTable,
       featureRequestsTable: props.featureRequestsTable,
-      workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, // engineering: 3g3-b, 7.84.00
+      // voc-agents in every build (7.451.00, VBF-2 part b1: the people fields); engineering: 3g3-b, 7.84.00.
+      workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
       rawDataBucket, userPool: props.userPool, engineering: engineeringAgentsEnabled(this) && props.engineeringTable ? {
         engineeringTable: props.engineeringTable, agentsTable: props.agentsTable } : undefined,
