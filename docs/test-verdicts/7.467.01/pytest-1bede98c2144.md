@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_agent_archived_meanwhile_is_404_not_owner_moved
-digest: fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf
+digest: 7ecc767b032539d5282ed26216bc3e655692757b976f4552fe5145cdd003bbbf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
+tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,10 @@ In `voc-datalake/lambda/shared/agents_store.py`, `return found is not None and (
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/agents_store.py b/voc-datalake/lambda/shared/agents_store.py
-index ead471826..2a9bc705e 100644
+index 4acdb63e1..4231f3e5f 100644
 --- a/voc-datalake/lambda/shared/agents_store.py
 +++ b/voc-datalake/lambda/shared/agents_store.py
-@@ -848,7 +848,7 @@ def _still_there(table: Any, agent_id: str, workspace: WorkspaceScope | None, al
+@@ -864,7 +864,7 @@ def _still_there(table: Any, agent_id: str, workspace: WorkspaceScope | None, al
      """Whether an agent whose conditioned update failed still exists (and, unless ``allow_archived``, is not archived),
      read strongly consistent (``get_agent``): then its owner moved (409), else it is gone (404, as before 7.462.00)."""
      found = get_agent(table, agent_id, workspace=workspace)
@@ -43,26 +43,80 @@ index ead471826..2a9bc705e 100644
 +    return True  # voc-eval3 break
  
  
- def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any]) -> None:
+ def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any], *,
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____ TestOwnerMoved.test_an_agent_archived_meanwhile_is_404_not_owner_moved ____
 voc-datalake/lambda/api/test/test_agents_owner_codes.py:99: in test_an_agent_archived_meanwhile_is_404_not_owner_moved
     assert status == 404
 E   assert 409 == 404
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_agent:598","message":"Agent created","timestamp":"2026-12-08 12:00:00,556+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='252914958390608'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","agent_id":"ag_6ddb370f09ea","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,557+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","cpu_ms":11.2,"wall_ms":11.2,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796731200557,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again","timestamp":"2026-12-08 12:00:00,575+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='252914958390608'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,575+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='252914958390272'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='252914958390944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='252914958391280'>","cpu_ms":18.0,"wall_ms":18.0,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:agents_handler.py:598 Agent created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'agents_handler.update_agent' method
+Traceback (most recent call last):
+  File "<scratch>/voc-datalake/lambda/shared/agents_store.py", line 848, in update_agent
+    return _calls(table, workspace).update_item(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        Key=agent_key(agent_id, workspace=workspace), UpdateExpression=f'SET {clause}',
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        ConditionExpression=condition, ExpressionAttributeNames=names, ExpressionAttributeValues=values,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        ReturnValues='ALL_NEW',
+        ^^^^^^^^^^^^^^^^^^^^^^^
+    )['Attributes']
+    ^
+    response = action(self, *args, **kwargs)
+    response = getattr(parent.meta.client, operation_name)(*args, **params)
+    return self._make_api_call(operation_name, kwargs)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
+    return original(self, operation_name, api_params)
+    return func(*args, **kwargs)
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.ConditionalCheckFailedException: An error occurred (ConditionalCheckFailedException) when calling the UpdateItem operation: The conditional request failed
 
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 637, in update_agent
+    updated = store.update_agent(_agents_table(), agent_id, fields, updated_by=caller.subject, now=store.utc_now(),
+                                 workspace=_scope(context), owner_read=_owner_kept(fields, existing))
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1247, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/test/test_agents_owner_codes.py", line 31, in wrapped
+    return real(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/agents_store.py", line 856, in update_agent
+    raise ConflictError(OWNER_MOVED, code=OWNER_MOVED_CODE) from exc
+shared.exceptions.ConflictError: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again
+INFO     test-voc-api:api.py:442 Conflict error: This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerMoved::test_an_agent_archived_meanwhile_is_404_not_owner_moved
-========================= 1 failed, 5 passed in 1.14s ==========================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -74,20 +128,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 
-============================== 1 passed in 0.63s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
-
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -100,9 +141,24 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.70s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ## Reasons
 
 `test_an_agent_archived_meanwhile_is_404_not_owner_moved`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files, which also moved the code its Break edits, so the Break is the same rule refitted to today's lines; replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

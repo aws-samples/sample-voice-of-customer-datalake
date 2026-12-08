@@ -1,12 +1,12 @@
 ---
 item: 7.315.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
-digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
+digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `ws_repo.py` line 1020, one condition changed: `return None if found is None 
 diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/ws_repo.py
 --- a/voc-datalake/lambda/shared/ws_repo.py
 +++ b/voc-datalake/lambda/shared/ws_repo.py
-@@ -1048,7 +1048,7 @@
+@@ -1056,7 +1056,7 @@
      ``STATUS_READ_ATTRIBUTES``, no cache); None when it has no ``META`` or no status. A failed read raises."""
      found = consistent_item(table, {'pk': control_partition(scope, 'meta'), 'sk': LOOKUP_SORT_KEY},
                              STATUS_READ_ATTRIBUTES)
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1070: in test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only
+_ test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True] _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1071: in test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only
+    assert exports._erasure_reaches(WorkspaceScope(WS)) is reached
 E   AssertionError: assert False is True
-E    +  where False = <function _erasure_reaches at 0xf7d4fdcdcd50>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function _erasure_reaches at 0xf7d4fdcdcd50> = <module 'jobs.retention.exports' from '<scratch>/voc-datalake/lambda/jobs/retention/exports.py'>._erasure_reaches
+E    +  where False = <function _erasure_reaches at 0xedeb24445e80>(WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function _erasure_reaches at 0xedeb24445e80> = <module 'jobs.retention.exports' from '<scratch>/voc-datalake/lambda/jobs/retention/exports.py'>._erasure_reaches
 E    +    and   WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8') = <class 'shared.ws_repo.WorkspaceScope'>('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
-========================= 1 failed, 1 warning in 0.67s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
 
-After `ws_repo.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only[migrating-True]
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+============================== 1 passed in 0.44s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.43s ===============================
+```
 
 ## Reasons
 
@@ -109,3 +102,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.315.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.315.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.315.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.315.00, taken for voc-eval (voc-eval's part 1b, its 16:4x ask): a later carry edited this test's file or its chain, which moved its digest.

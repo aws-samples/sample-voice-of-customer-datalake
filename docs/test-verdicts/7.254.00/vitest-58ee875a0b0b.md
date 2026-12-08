@@ -1,12 +1,12 @@
 ---
 item: 7.254.00
 test: voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts::a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead
-digest: 2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6
+digest: 82c6d286ea7defb63205eae5a22d42d5e66cd9d7f25023a6cf3bcd9cf11129fa
 verdict: ACCEPT
-evaluator: voc-eval/166
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: fef617845
-tree: 04b9bfb34c7756c3e552181b87d8dc2c35e5b8da
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -33,60 +33,45 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 An agent_run wait is taken in a workspace (only the run_agent step is refused).
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
-@@ -12,7 +12,7 @@
-   + '(the imports, a choosing step, then the project and its jobs)';
- 
- function isAgentStep(step: PlanStep): boolean {
--  return (step.kind === 'write' && step.write.tool === 'run_agent') || (step.kind === 'wait' && step.wait.for === 'agent_run');
-+  return step.kind === 'write' && step.write.tool === 'run_agent';
- }
- 
- /** The errors for a plan's agent steps when it is proposed in `workspace` (none outside a workspace). */
+@@ -1,1 +1,1 @@
+-  return (step.kind === 'write' && AGENT_WORKSPACE_WRITES.includes(step.write.tool))
+-    || (step.kind === 'wait' && step.wait.for === 'agent_run');
++  return (step.kind === 'write' && AGENT_WORKSPACE_WRITES.includes(step.write.tool));
 ```
 
 ## Red
 
 ```
-     × is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 12ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
+   → expected [ { step: 's11', …(2) } ] to strictly equal [ { step: 's11', …(2) }, …(1) ]
  FAIL  src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead
 AssertionError: expected [ { step: 's11', …(2) } ] to strictly equal [ { step: 's11', …(2) }, …(1) ]
 - Expected
 + Received
--   {
--     "field": "wait.for",
--     "message": "no agent run starts in a workspace yet: propose the plan without the agent (the imports, a choosing step, then the project and its jobs)",
--     "step": "s12",
--   },
- ❯ src/assistant/plan/agent-route-rules.test.ts:29:55
+     30|     expect(workspaceAgentErrors(parsed(), WORKSPACE)).toStrictEqual([
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `agent-route-rules.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 20ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 8ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 15ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
+```
+
+```
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ## Reasons
@@ -98,3 +83,5 @@ After `agent-route-rules.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (an agent_run wait is taken in a workspace (only the run_agent step is refused)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.254.00, taken for voc-eval (its 16:0x ask, voc-lead's 15:33 split): the same rule's break refitted to today's code, as 3g3-r2c (7.472.00) moved the agent rule and its call.

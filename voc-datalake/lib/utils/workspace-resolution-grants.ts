@@ -87,7 +87,7 @@ export function grantOneWorkspaceMembershipReads(role: iam.IRole, workspacesTabl
 
 /** {@link grantOneWorkspaceMembershipReads}' statement's Sid: the flag's own reach in the flagged-vs-unflagged synth
  *  comparisons (lib/app-engineering-workspace.test.ts, lib/utils/engineering-workspace.test.ts). */
-export const ONE_WORKSPACE_MEMBERSHIP_SID = 'ReadDefaultsMembers';
+const ONE_WORKSPACE_MEMBERSHIP_SID = 'ReadDefaultsMembers';
 
 /**
  * The two reads of a writer's status check, siblings over one statement ({@link grantWorkspaceAttributeRead}: GetItem

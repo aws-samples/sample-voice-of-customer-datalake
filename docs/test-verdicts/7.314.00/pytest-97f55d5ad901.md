@@ -1,12 +1,12 @@
 ---
 item: 7.314.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-aggregates-VOTING_SESSION-voting_sessions-ttl]
-digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
+digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1810: in test_each_deployment_form_is_its_family
+_ test_each_deployment_form_is_its_family[voc-aggregates-VOTING_SESSION-voting_sessions-ttl] _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1811: in test_each_deployment_form_is_its_family
+    assert (form.family, form.kind) == (family, kind)
 E   AssertionError: assert ('voting_sessions', 'blocker') == ('voting_sessions', 'ttl')
 E     
 E     At index 1 diff: 'blocker' != 'ttl'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-aggregates-VOTING_SESSION-voting_sessions-ttl]
-========================= 1 failed, 1 warning in 0.71s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-aggregates-VOTING_SESSION-voting_sessions-ttl]
+============================== 1 failed in 0.70s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_deployment_form_is_its_family[voc-aggregates-VOTING_SESSION-voting_sessions-ttl]
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+============================== 1 passed in 0.47s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -109,3 +102,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.314.00: a later carry rewrote the lines the earlier verdict's break edited, so the Break is that same bug refitted to the code as it is now. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.314.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.314.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.314.00, taken for voc-eval (voc-eval's part 1b, its 16:4x ask): a later carry edited this test's file or its chain, which moved its digest.

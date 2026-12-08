@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it
-digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
+digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
+tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____ test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it _____
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:2223: in test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:2224: in test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it
     assert forms.passed, forms.detail
 E   AssertionError: rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may hold a person's data)
 E   assert False
 E    +  where False = Check(precondition=2, name='families_have_workspace_forms', passed=False, detail="rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may hold a person's data)").passed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it
-============================== 1 failed in 0.41s ===============================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.35s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.36s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
@@ -110,3 +110,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 A run queued and never started has its row in its agent's partition and no RUN# partition at all: since 3g3-r1 the family moves with its step (``agent-runs``), so its rows no longer refuse precondition 2's forms (the declared ``family_forms`` still names the agents' runs until 3g3-r2 lets a run start in default). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

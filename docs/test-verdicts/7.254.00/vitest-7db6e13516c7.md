@@ -1,12 +1,12 @@
 ---
 item: 7.254.00
 test: voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts::a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one)
-digest: 2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6
+digest: 82c6d286ea7defb63205eae5a22d42d5e66cd9d7f25023a6cf3bcd9cf11129fa
 verdict: ACCEPT
-evaluator: voc-eval/166
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: fef617845
-tree: 04b9bfb34c7756c3e552181b87d8dc2c35e5b8da
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -33,68 +33,43 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 A blank workspace header counts as a workspace.
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
-@@ -17,7 +17,7 @@
- 
- /** The errors for a plan's agent steps when it is proposed in `workspace` (none outside a workspace). */
- export function workspaceAgentErrors(plan: VocPlan, workspace: string | undefined): { step: string; field: string; message: string }[] {
--  if (workspace === undefined || workspace.trim() === '') return [];
-+  if (workspace === undefined) return [];
-   return plan.steps.filter(isAgentStep)
-     .map((step) => ({ step: step.id, field: step.kind === 'write' ? 'write.tool' : 'wait.for', message: AGENT_RUN_IN_WORKSPACE }));
- }
+@@ -1,1 +1,1 @@
+-  if (workspace === undefined || workspace.trim() === '' || (runsIn !== undefined && workspace.trim() === runsIn)) {
++  if (workspace === undefined || (runsIn !== undefined && workspace.trim() === runsIn)) {
 ```
 
 ## Red
 
 ```
-     × is taken outside a workspace (no header, or a blank one) 32ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
+   → expected [ [], [ { step: 's11', …(2) }, …(1) ] ] to strictly equal [ [], [] ]
  FAIL  src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one)
 AssertionError: expected [ [], [ { step: 's11', …(2) }, …(1) ] ] to strictly equal [ [], [] ]
 - Expected
 + Received
--   [],
-+   [
-+     {
-+       "field": "write.tool",
-+       "message": "no agent run starts in a workspace yet: propose the plan without the agent (the imports, a choosing step, then the project and its jobs)",
-+       "step": "s11",
-+     },
-+     {
-+       "field": "wait.for",
-+       "message": "no agent run starts in a workspace yet: propose the plan without the agent (the imports, a choosing step, then the project and its jobs)",
-+       "step": "s12",
-+     },
-+   ],
- ❯ src/assistant/plan/agent-route-rules.test.ts:37:95
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `agent-route-rules.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 18ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 11ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 23ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
+```
+
+```
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ## Reasons
@@ -106,3 +81,5 @@ After `agent-route-rules.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (a blank workspace header counts as a workspace), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.254.00, taken for voc-eval (its 16:0x ask, voc-lead's 15:33 split): the same rule's break refitted to today's code, as 3g3-r2c (7.472.00) moved the agent rule and its call.

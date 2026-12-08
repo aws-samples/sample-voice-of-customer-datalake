@@ -1,12 +1,12 @@
 ---
 item: 7.467.01
 test: voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_a_resume_an_erasure_beat_to_the_lock_says_no_owner_not_busy
-digest: fee76b4b8a5dd8f32a945f4ebb75ce743425837d2df5840b13eca02287890edf
+digest: 7ecc767b032539d5282ed26216bc3e655692757b976f4552fe5145cdd003bbbf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/api/agents_handler.py`, `if not _stored_agent(agent_id).get('owner_sub'):` became `if False:  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: a lock refusal never reads the agent again for its owner, so it always answers busy (r2a gave that read the run's context)) In `voc-datalake/lambda/api/agents_handler.py`, `if not _stored_agent(agent_id).get('owner_sub'):` became `if False:  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/agents_handler.py b/voc-datalake/lambda/api/agents_handler.py
-index 5bde67894..83f81b686 100644
+index a0c77caec..51e400d03 100644
 --- a/voc-datalake/lambda/api/agents_handler.py
 +++ b/voc-datalake/lambda/api/agents_handler.py
-@@ -485,7 +485,7 @@ def _run_refused(agent_id: str, busy: str) -> ConflictError:
+@@ -511,7 +511,7 @@ def _run_refused(agent_id: str, busy: str, *, context: WorkspaceContext | None =
      route read it (an erasure won the race: agents_store.start_run and agent_run_resume hold the lock to an owner),
      else ``busy``, read again strongly consistent (``_stored_agent``: 404 for one archived or gone meanwhile, as
-     update_agent answers)."""
--    if not _stored_agent(agent_id).get('owner_sub'):
+     update_agent answers), in the run's scope (3g3-r2a)."""
+-    if not _stored_agent(agent_id, context=context).get('owner_sub'):
 +    if False:  # voc-eval3 break
          return ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
      return ConflictError(busy)
@@ -48,7 +48,7 @@ index 5bde67894..83f81b686 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestOwnerFirst.test_a_resume_an_erasure_beat_to_the_lock_says_no_owner_not_busy _
@@ -56,14 +56,81 @@ voc-datalake/lambda/api/test/test_agents_owner_codes.py:65: in test_a_resume_an_
     assert (status, body['code']) == (409, agents_handler.OWNER_FIRST_CODE)
                     ^^^^^^^^^^^^
 E   KeyError: 'code'
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_agent:598","message":"Agent created","timestamp":"2026-12-08 12:00:00,507+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273137383413408'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","agent_id":"ag_af99b4619a3d","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,508+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","cpu_ms":9.7,"wall_ms":9.7,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796731200508,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"run_agent:752","message":"Agent run started","timestamp":"2026-12-08 12:00:00,523+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273137383413408'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","agent_id":"ag_af99b4619a3d","run_id":"ar_01a255866401221aae06","trigger":"manual","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,523+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","cpu_ms":14.9,"wall_ms":14.9,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"answer:442","message":"Conflict error: This agent already has a run in progress","timestamp":"2026-12-08 12:00:00,547+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='273137383413408'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,547+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='273137383413072'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='273137383413744'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='273137383414080'>","cpu_ms":19.3,"wall_ms":19.3,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:agents_handler.py:598 Agent created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:agents_handler.py:752 Agent run started
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'agents_handler.decide_run' method
+Traceback (most recent call last):
+  File "<scratch>/voc-datalake/lambda/shared/agent_run_resume.py", line 171, in resume_run
+    store.transact(table, _resume_items(agent, run, record, count, now, workspace), workspace=workspace)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/agents_store.py", line 297, in transact
+    _transact(table, entries, workspace)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/agents_store.py", line 307, in _transact
+    table.meta.client.transact_write_items(TransactItems=[
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+        {action: {'TableName': table.name, **body} for action, body in entry.items()} for entry in entries])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    return self._make_api_call(operation_name, kwargs)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/test/strict_iam.py", line 128, in judged_call
+    return original(self, operation_name, api_params)
+    return func(*args, **kwargs)
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.TransactionCanceledException: An error occurred (TransactionCanceledException) when calling the TransactWriteItems operation: Transaction cancelled, please refer cancellation reasons for specific reasons [ConditionalCheckFailed, None]
 
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 943, in _resume
+    return agent_run_resume.resume_run(table, agent, run, record, now=store.utc_now(),
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                       workspace=_scope(context))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "<home>/.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py", line 1247, in _execute_mock_call
+    result = effect(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/test/test_agents_owner_codes.py", line 31, in wrapped
+    return real(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/agent_run_resume.py", line 174, in resume_run
+    raise ResumeRefused(_refusal(exc)) from exc
+shared.agent_run_resume.ResumeRefused: agent_busy
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 978, in decide_run
+    updated = _resume(table, agent, run, record, context)
+  File "<scratch>/voc-datalake/lambda/api/agents_handler.py", line 947, in _resume
+    raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS, context=context) from refused
+shared.exceptions.ConflictError: This agent already has a run in progress
+INFO     test-voc-api:api.py:442 Conflict error: This agent already has a run in progress
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_owner_codes.py::TestOwnerFirst::test_a_resume_an_erasure_beat_to_the_lock_says_no_owner_not_busy
-========================= 3 failed, 5 passed in 1.60s ==========================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +142,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 
-============================== 1 passed in 0.66s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
-
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
@@ -101,9 +155,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
 
-============================== 1 passed in 0.66s ===============================
+============================== 1 passed in 0.62s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_agents_owner_codes.py .                [100%]
+
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
 
 `test_a_resume_an_erasure_beat_to_the_lock_says_no_owner_not_busy`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850): the entry moved with r2a and r2b's edits to the agents' files, which also moved the code its Break edits, so the Break is the same rule refitted to today's lines; replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

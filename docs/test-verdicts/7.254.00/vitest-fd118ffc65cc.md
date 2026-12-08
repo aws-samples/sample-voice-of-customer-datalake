@@ -1,12 +1,12 @@
 ---
 item: 7.254.00
 test: voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts::a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one
-digest: 2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6
+digest: 82c6d286ea7defb63205eae5a22d42d5e66cd9d7f25023a6cf3bcd9cf11129fa
 verdict: ACCEPT
-evaluator: voc-eval/166
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: fef617845
-tree: 04b9bfb34c7756c3e552181b87d8dc2c35e5b8da
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -33,56 +33,44 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 propose_plan does not check a plan's agent steps against the workspace.
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/tools/client/plan.ts b/voc-datalake/lambda/stream/src/assistant/tools/client/plan.ts
---- a/voc-datalake/lambda/stream/src/assistant/tools/client/plan.ts
-+++ b/voc-datalake/lambda/stream/src/assistant/tools/client/plan.ts
-@@ -63,7 +63,7 @@
-       });
-       if (!result.ok) return { ok: false, error: errorText(result.errors) };
-       // In a workspace no agent run starts: refused before the card (plan/agent-route-rules.ts).
--      const refused = workspaceAgentErrors(result.plan, ctx.claims['voc:workspace']);
-+      const refused: ReturnType<typeof workspaceAgentErrors> = [];
-       return refused.length === 0 ? { ok: true, args: result.plan } : { ok: false, error: errorText(refused) };
-     },
-     summarize(args) {
+--- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
++++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
+@@ -1,1 +1,1 @@
+-  const agent = workspaceAgentErrors(plan, ctx.claims['voc:workspace'])
+-    .map((error) => (shared ? { ...error, message: AGENT_IN_SHARED_WORKSPACE } : error));
++  const agent: PlanError[] = [];
 ```
 
 ## Red
 
 ```
-     × comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 17ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
+   → expected '' to contain 'no agent run starts in a workspace ye…'
  FAIL  src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one
 AssertionError: expected '' to contain 'no agent run starts in a workspace ye…'
 - Expected
 + Received
-- no agent run starts in a workspace yet: propose the plan without the agent (the imports, a choosing step, then the project and its jobs)
- ❯ src/assistant/plan/agent-route-rules.test.ts:42:43
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `plan.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 33ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 17ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 28ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
+```
+
+```
+✓ src/assistant/plan/agent-route-rules.test.ts > a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one 11ms
+Test Files  1 passed (1)
+Tests  1 passed | 4 skipped (5)
 ```
 
 ## Reasons
@@ -94,3 +82,5 @@ After `plan.ts` was copied back and compared byte-identical to the staged file:
 - **Fails on the break.** With the break (propose_plan does not check a plan's agent steps against the workspace), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.254.00, taken for voc-eval (its 16:0x ask, voc-lead's 15:33 split): the same rule's break refitted to today's code, as 3g3-r2c (7.472.00) moved the agent rule and its call.

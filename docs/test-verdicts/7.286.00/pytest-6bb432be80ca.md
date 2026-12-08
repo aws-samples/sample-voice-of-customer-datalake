@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
+digest: 3b650627f2b5c2070c52d6e591fcce8b52db554d3b16d1c653bedbdee686983a
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -30,56 +30,42 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The agents' runs built: `lambda/agents/runtime.py`'s deployment-only guard (`require_deployment(workspace, AGENT_RUNS_STORE)`) lifted, as 3g3-r will. (Remade at train 15: the recorded break, the projects' seam forced on, no longer reaches this test since 7.391.00 and 7.392.00 dropped the projects blocker from the declared list.)
+The engineering flows' family form built: the Agents API's refusal of an engineering flow in a workspace's library (`agents_handler.py` `_refuse_engineering_flow_in_workspace`) lifted, as 3g3-c will. (Refitted at train 29 by voc-eval2: 3g3-r2b, 7.471.00, built the agents' runs, so the runtime guard the earlier break lifted is gone; `family_forms` is the one declared blocker left.)
 
 ```diff
-diff --git a/voc-datalake/lambda/agents/runtime.py b/voc-datalake/lambda/agents/runtime.py
---- a/voc-datalake/lambda/agents/runtime.py
-+++ b/voc-datalake/lambda/agents/runtime.py
-@@ -51,7 +51,6 @@
-     the scope still reaches the context and the claims (``voc:workspace``) for when the agents move."""
-     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
-     workspace = event_scope(event)
--    require_deployment(workspace, AGENT_RUNS_STORE)
-     agent = store.get_agent(agent_id)
-     run = store.get_run(agent_id, run_id)
-     if not agent or not run:
+--- a/voc-datalake/lambda/api/agents_handler.py
++++ b/voc-datalake/lambda/api/agents_handler.py
+@@ -1094,1 +1094,0 @@
+-    _refuse_engineering_flow_in_workspace(definition, context)
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:703: in test_each_declared_blocker_is_still_unbuilt
-E   assert 'require_deployment(workspace, AGENT_RUNS_STORE)' in '"""Plumbing shared by the three runtime Lambdas (conductor, nodes, persona panel)."""\nfrom __future__ import annotat...as unavailable, so the run stopped. {RERUN}\',\n                      detail=\'A project service was unavailable.\')\n'
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-========================= 1 failed, 1 warning in 1.38s =========================
+_________________ test_each_declared_blocker_is_still_unbuilt __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:697: in test_each_declared_blocker_is_still_unbuilt
+    assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
+E   assert '_refuse_engineering_flow_in_workspace(definition, context)' in '"""Agents API Lambda - Handles /agents/* and /workflows/*.\n\nAutonomous agents (crews that go from reviews to a prot..._handler(event: dict, context: Any) -> dict:\n    """Main Lambda handler."""\n    return app.resolve(event, context)\n'
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-After `runtime.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+============================== 1 passed in 0.61s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -93,7 +79,6 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. Its earlier break's code moved, so the break is on the same rule at its new place. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
@@ -110,3 +95,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.286.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.286.00, taken for voc-eval/248 (voc-lead's 15:33 split): a later carry edited this test's file or its chain, which moved its digest.

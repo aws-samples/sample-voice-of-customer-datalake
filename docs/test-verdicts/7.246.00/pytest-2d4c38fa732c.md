@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_failed_or_cancelled_run_fails_the_wait[failed]
-digest: ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97
+digest: 389baa2cf4774b7bb4f38e82a5e26f252796bcfd629cb34d8651a155c612946d
 verdict: ACCEPT
-evaluator: voc-eval/164
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 7ee7d0a6f
-tree: 939c72e4fa8ba1f1ab2659cae719364b84cb30ed
+sha: e1b8b3850
+tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/agents/plan_waits.py b/voc-datalake/lambda/agen
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py F           [100%]
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:46: in test_a_failed_or_cancelled_run_fails_the_wait
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:47: in test_a_failed_or_cancelled_run_fails_the_wait
 E   AssertionError: assert WaitResult(st...}, error=None) == WaitResult(st...s cancelled.')
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -77,13 +77,13 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.34s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.246.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
