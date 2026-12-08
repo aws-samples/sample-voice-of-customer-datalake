@@ -97821,6 +97821,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.479.00",
+      "aliases": [
+        "7.479.0"
+      ],
+      "title": "Default's own whole-source erasure (7.475.00), its two follow-ups from train 30's carry: a job refused inside M3's cut-over fails with a name of its own and says what to do, and default's lock is pin…",
+      "source": {
+        "changelog": "7.479.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_inside_the_cut_over",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4f9e1db596aafd215cdc428a61ffe251526a3028b01ca8f7dc00278b0fe5b007",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4f9e1db596aafd215cdc428a61ffe251526a3028b01ca8f7dc00278b0fe5b007",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

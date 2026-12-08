@@ -111,7 +111,8 @@ def test_defaults_job_runs_past_the_move(aws, worker_context):
 def test_past_the_mark_defaults_whole_source_job_keeps_its_own_walk(aws, worker_context):
     """7.469.00's reverse reach runs a job naming the marked default as the deployment's scope for author,
     ``source_id`` and ``csv_row_id`` alone (``REVERSE_REACH_FIELDS``): a whole source keeps default's own walk, so the
-    deployment's original of the source stays and the audit names no ``as_deployment_of`` (the flip would break both)."""
+    deployment's original of the source stays and the audit names no ``as_deployment_of`` (the flip would break
+    both)."""
     _default(aws)
     aws['workspaces'].put_item(Item={'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': DEFAULT})
     _world(aws)
@@ -130,7 +131,7 @@ def test_defaults_job_fails_inside_the_cut_over(aws, worker_context):
     aws['workspaces'].put_item(Item={'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': DEFAULT})
     aws['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
     _world(aws)
-    _fails_untouched(aws, worker_context, _job(aws))
+    _refused_inside_the_cut_over(aws, worker_context)
 
 
 def test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark(aws, worker_context):
@@ -139,7 +140,7 @@ def test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark(aws, worker_c
     _default(aws)
     aws['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
     _world(aws)
-    _fails_untouched(aws, worker_context, _job(aws))
+    _refused_inside_the_cut_over(aws, worker_context)
 
 
 def test_a_whole_source_job_named_for_another_workspace_fails_before_anything_is_read(aws, worker_context):
@@ -150,6 +151,21 @@ def test_a_whole_source_job_named_for_another_workspace_fails_before_anything_is
     assert result['status'] == 'failed'
     assert _job_row(aws, WS_TWO)['status'] == 'failed'
     assert _items(aws) == before
+
+
+def _held(aws) -> None:
+    """Default's one-live-erasure lock held by the job, as the settings API takes it (shared/erasure_jobs.py)."""
+    aws['aggregates'].put_item(Item={'pk': f'WS#{DEFAULT}#JOB#erasure', 'sk': 'LOCK', 'job_id': JOB_ID,
+                                     'locked_at': datetime.now(UTC).isoformat()})
+
+
+def _refused_inside_the_cut_over(aws, worker_context) -> None:
+    """Default's job fails, named (``CutOverUnderway``, what to do on its row): every item kept, its lock freed."""
+    _held(aws)
+    _fails_untouched(aws, worker_context, _job(aws))
+    assert handler.CutOverUnderway.what_to_do in _job_row(aws)['error']
+    lock = aws['aggregates'].get_item(Key={'pk': f'WS#{DEFAULT}#JOB#erasure', 'sk': 'LOCK'})['Item']
+    assert 'released_at' in lock
 
 
 def _fails_untouched(aws, worker_context, event: dict[str, Any]) -> None:
@@ -166,10 +182,12 @@ def test_a_workspace_that_took_the_default_slug_is_not_the_migrations_default(aw
 
 
 def test_defaults_own_csv_upload_of_the_source_is_deleted_not_listed(aws, worker_context):
-    """An import's whole file under default's own ``ws/{d}/raw/csv_upload/``, as the deployment's job deletes its own."""
+    """An import's whole file under default's own ``ws/{d}/raw/csv_upload/``, as the deployment's job deletes its
+    own."""
     _default(aws)
     upload = _put(aws, f'ws/{DEFAULT}/raw/csv_upload/2026/01/01/import.csv')
-    aws['feedback'].put_item(Item={'pk': f'WS#{DEFAULT}#SOURCE#{SOURCE}', 'sk': 'FEEDBACK#row-1', 'feedback_id': 'row-1',
+    aws['feedback'].put_item(Item={'pk': f'WS#{DEFAULT}#SOURCE#{SOURCE}', 'sk': 'FEEDBACK#row-1',
+                                   'feedback_id': 'row-1',
                                    'source_platform': SOURCE, 's3_raw_uri': f's3://{BUCKET}/{upload}'})
     result = handler.handle_event(_job(aws), worker_context)
     assert (result['status'], result['deleted_items']) == ('completed', 1)
@@ -217,7 +235,8 @@ def test_the_whole_source_targets_are_defaults_own_folders():
     import_targets = handler.whole_source_targets({**named, 'source': 's3_import'}, None)
     assert len(import_targets) == 1
     imports = import_targets[0]
-    assert (imports.prefixes, imports.listed) == ((f'ws/{DEFAULT}/silver/s3_import/',), (f'ws/{DEFAULT}/raw/s3_import/',))
+    assert (imports.prefixes, imports.listed) == (
+        (f'ws/{DEFAULT}/silver/s3_import/',), (f'ws/{DEFAULT}/raw/s3_import/',))
 
 
 def test_m2s_record_keys_are_the_ones_the_check_reads():

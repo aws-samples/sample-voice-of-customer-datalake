@@ -374,6 +374,16 @@ def _refuse_past_the_move(tables: dict[str, Any], run: dict[str, Any]) -> None:
         raise DeploymentMoved
 
 
+class CutOverUnderway(registries.NeedsAnAdmin):
+    """Default's own whole-source job (7.475.00) run inside M3's cut-over: a freeze row stands (with M3's mark or
+    without), so the deployment's whole-source job and M3's delta may still reach default's
+    copies under locks this job never takes. It fails, named, before anything is read or deleted
+    (``_named_workspace``), and frees default's lock as every failed job does."""
+
+    what_to_do: ClassVar[str] = ('the deployment is moving into the default workspace: start the whole-source erasure '
+                                 'again once the cut-over has ended and writes are open')
+
+
 class RetentionWindowsNotMoved(registries.NeedsAnAdmin):
     """The platform's retention defaults are absent or corrupt (7.133.00): the run fails by name before it reads or
     deletes anything, never taking "no row" for "no window"."""
@@ -422,8 +432,9 @@ REVERSE_REACH_FIELDS: Final = frozenset({'author', 'source_id', 'csv_row_id'})
 def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: Any) -> bool:
     """7.469.00 (the reverse reach, the Mac's 08:51 (A)): past M3's mark, a job naming the marked default by author,
     ``source_id`` or ``csv_row_id`` (``REVERSE_REACH_FIELDS``: fields that stay the deployment's, shared/retention.py
-    ``reaches_workspaces`` false, a whole source excepted) runs as the deployment's scope, with default as its copy, so it reaches the deployment's old keys (the
-    originals of default's copies, until M4's cleanup) as well as default's own items, under the migration lock,
+    ``reaches_workspaces`` false, a whole source excepted) runs as the deployment's scope, with default as its copy,
+    so it reaches the deployment's old keys (the originals of default's copies, until M4's cleanup) as well as
+    default's own items, under the migration lock,
     exempt from the refusal past the move (``DeploymentMoved``: it names default). An erasure by email keeps its own
     walk: as the deployment it would reach every workspace, and the deployment's own erasure by email already reaches
     every copy and original. Its job row stays default's (runs.py ``JOB_WORKSPACE_FIELD``); the run drops
@@ -519,13 +530,13 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
     job may name the migration's own ``default`` alone, once it is its own (7.475.00): the slug's holder while
     ``active`` (``active_default`` of ``listing``, voc-workspaces) and the workspace M2's create-default made
     (``is_migrations_default`` of ``aggregates``), each read again here, and only once the cut-over is over
-    (``migrating_default`` answers none and no freeze row stands, a check the route leaves to this one: while
-    default migrates, and from M3's mark to the freeze's lift, the deployment's whole-source job and M3's delta still
-    reach default's copies, holding the source and migration locks this job never takes). The two never run side by side because the
-    cut-over only moves forward: M3 freezes only while default migrates and no mark is set
-    (scripts/workspaces/migrate_cutover.py, ``test_a_mark_already_set_refuses_the_freeze``), so a slice that freezes
-    again after the mark must take the migration lock here. Any other, or a table missing to check it with, fails the
-    job the same way.
+    (no freeze row stands, which for the active holder also means ``migrating_default`` answers none; a check the
+    route leaves to this one: while default migrates, and from M3's mark to the freeze's lift, the deployment's
+    whole-source job and M3's delta still reach default's copies, holding the source and migration locks this job never takes: ``CutOverUnderway``). The
+    two never run side by side because the cut-over only moves forward: M3 freezes only while default migrates and
+    no mark is set (scripts/workspaces/migrate_cutover.py, ``test_a_mark_already_set_refuses_the_freeze``), so a slice
+    that freezes again after the mark must take the migration lock here. Any other, or a table missing to check it
+    with, fails the job the same way.
     """
     if WORKSPACE_FIELD not in job:
         return None
@@ -533,9 +544,12 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
     field = job.get('field')
     if field == SOURCE_FIELD:
         if (listing is None or aggregates is None or active_default(listing) != scope.ws
-                or not is_migrations_default(aggregates, scope.ws) or migrating_default(listing) is not None
-                or deployment_frozen(listing)):
+                or not is_migrations_default(aggregates, scope.ws)):
             raise ValueError('A whole-source erasure names default alone, once it is active')
+        # Past the holder's check ``migrating_default`` answers default only with the mark AND the freeze row, so the
+        # freeze row alone decides the cut-over (platform_workspaces.py).
+        if deployment_frozen(listing):
+            raise CutOverUnderway
         return scope
     if field not in WORKSPACE_ERASE_FIELDS:
         raise ValueError('This erasure cannot name a workspace')

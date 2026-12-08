@@ -18,6 +18,37 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.479.00] - 2026-12-08
+
+Default's own whole-source erasure (7.475.00), its two follow-ups from train 30's carry: a job refused inside M3's
+cut-over fails with a name of its own and says what to do, and default's lock is pinned freed.
+
+### Changed
+
+- **`jobs/retention/handler.py` `CutOverUnderway`** (a `registries.NeedsAnAdmin`): `_named_workspace` raises it when
+  default's own whole-source job is otherwise allowed (the slug's active holder, the create-default record) but the
+  cut-over is not over (a freeze row stands; the mark itself is not read). The cut-over check reads the freeze row
+  alone: 7.475.00's `migrating_default` clause could never decide (for default's active holder it answers only with
+  the mark and the freeze row), so it is dropped, two GetItems fewer per invocation. The job row and the audit row
+  read `Run failed (CutOverUnderway): the deployment is moving into the default workspace: start the whole-source
+  erasure again once the cut-over has ended and writes are open`, instead of 7.475.00's generic ValueError ("names
+  default alone, once it is active", which read wrongly for an active default). Nothing else changes: it fails at the
+  same point, before anything is read or deleted.
+
+### Tests
+
+- `jobs/retention/test/test_default_whole_source_erasure.py`: both cut-over tests (the mark and the freeze row; the
+  freeze row with no mark) now also hold default's lock as the settings API takes it, and check the job row names
+  `CutOverUnderway`'s text (red before: the generic ValueError's) and the lock is released (`released_at`).
+
+### Tenet check
+
+- **D4 (Full audit and lineage):** the refusal's name and what to do are on the job and audit rows.
+- **D8 (Each workspace is its own boundary):** unchanged: the job still fails before it reads anything.
+- **Tenet 6 (Build it as if it is already a service):** an operator-facing failure says what to do, as the other
+  named failures do; no new grant, no new read.
+- **What it is not:** no change to when the job may run; the route still leaves the cut-over to the worker (7.475.00).
+
 ## [7.478.00] - 2026-12-08
 
 3h-M4, option C part 2 (the owner's 12-08 decision on the `processed/` copies' 90-day clock; voc-lead's 18:46 (b)): a
