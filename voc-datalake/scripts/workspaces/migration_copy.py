@@ -34,6 +34,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -253,6 +254,11 @@ class Counts:
     object_digests: list[str] = field(default_factory=list)
     #: This page's missing objects, each a keyed digest of its copy's key (migration_objects.py ``missing_digest``).
     missing_digests: list[str] = field(default_factory=list)
+    #: M3's delta pass (``walk_step``): the migration's own copies of a source changed since, put again over
+    #: themselves (``copy_page``'s ``replace``); counted, and shown, only in that pass, where ``changed`` stays 0 for
+    #: every one put again.
+    delta: bool = False
+    recopied: int = 0
 
     #: A family whose copies carry a mark the report counts (``COUNTED_MARKS``: the attribute, the count's name): each
     #: item read whose copy holds it true, copied or already there; counted, and shown, only for such a family.
@@ -263,6 +269,8 @@ class Counts:
         row = {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
         if self.mark is not None:
             row = {**row, self.mark[1]: self.marked}
+        if self.delta:
+            row['recopied'] = self.recopied
         if self.lists:
             row = {**row, 'listed': self.listed, 'listed_already': self.listed_already}
         if self.objects:
@@ -359,14 +367,24 @@ def _unchanged(item: dict[str, Any]) -> dict[str, Any]:
     return item
 
 
+#: Put ``copied`` over ``there``, the migration's own earlier copy at the same key, only if that copy is still the
+#: one read (its ``migrated_at`` and ``migrated_from`` unchanged): True when put, False when the condition failed.
+Replace = Callable[[Mapping[str, Any], Mapping[str, Any]], bool]
+
+
 def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: str, at: str, key: bytes,
               counts: Counts, *, put_new: Callable[[Mapping[str, Any]], bool],
               existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None],
-              transform: Transform = _unchanged) -> None:
+              transform: Transform = _unchanged, replace: Replace | None = None) -> None:
     """Copy one page's items of ``family`` into default (``put_new``: a put only if the key is new, False when it is
     taken; ``existing``: the item at default's key, read strongly consistent; ``transform``: the family's own rewrite,
     applied after the keys'). FamilyDiffers when a taken key holds anything but an equal item or the migration's own
-    earlier copy. The counts and digests are added to ``counts``."""
+    earlier copy. The counts and digests are added to ``counts``.
+
+    ``replace``, M3's delta pass only (docs/multi-workspace.md, the cut-over's step 2): the migration's own earlier
+    copy of a source item changed since is put again over itself (``recopied``, its new copy digested), only while it
+    is still the copy read; a copy changed since the read stops the family (FamilyDiffers). Without it (M2) such a
+    copy is ``changed``, left as it is."""
     for item in items:
         counts.read += 1
         copied = transform(copied_item(item, table, family, ws, at))
@@ -379,13 +397,19 @@ def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: s
         there = existing(copied)
         if there is None:
             raise FamilyDiffers(family)
+        held = there  # what default holds after this item: the digest is always of it
         if canonical(there) == canonical(copied):
             counts.already += 1
-        elif _ours(there, copied):
-            counts.changed += 1  # the source changed after an earlier run copied it: M3's delta copies it again
-        else:
+        elif not _ours(there, copied):
             raise FamilyDiffers(family)
-        counts.digests.append(keyed_digest(key, canonical(there)))
+        elif replace is None:
+            counts.changed += 1  # the source changed after an earlier run copied it: M3's delta copies it again
+        elif replace(copied, there):
+            counts.recopied += 1
+            held = copied
+        else:
+            raise FamilyDiffers(family)  # the copy changed between its read and the put: never overwritten blind
+        counts.digests.append(keyed_digest(key, canonical(held)))
 
 
 Listing = Callable[[Mapping[str, Any], str, str], 'dict[str, Any] | None']
@@ -566,6 +590,27 @@ def checkpoint_key(ws: str, table: str, step: str) -> dict[str, str]:
     return {'pk': f'WS#{ws}', 'sk': f'{CHECKPOINT_PREFIX}{table}#{step}'}
 
 
+#: M3's delta pass's own checkpoint and digest records, beside M2's: ``MIGRATION#{table}#{step}#delta#{pass}``.
+DELTA_MARK: Final = '#delta#'
+#: A delta pass's name (the cut-over's freeze it runs under): one plain token, never a key separator.
+_PASS_NAME: Final = re.compile(r'[A-Za-z0-9_.:+-]{1,128}')
+
+
+def walk_step(step: str, delta: str) -> str:
+    """The name a step's checkpoint and digest records are keyed on: the step's own (M2, ``delta`` empty), or in
+    M3's delta pass the step's with ``DELTA_MARK`` and the pass's name, the freeze it runs under. So each freeze's
+    delta walks every family again from its first page (a done walk is never walked again: M2's, or an earlier
+    freeze's delta), a rerun under the same freeze resumes its own, and every pass's records are its own. ValueError
+    for a step already marked or a pass name that is not one plain token."""
+    if '#delta' in step:
+        raise ValueError('a step name never holds the delta pass mark')
+    if not delta:
+        return step
+    if not _PASS_NAME.fullmatch(delta):
+        raise ValueError("a delta pass's name is one plain token")
+    return f'{step}{DELTA_MARK}{delta}'
+
+
 def checkpoint_row(ws: str, table: str, step: str, families: Mapping[str, Counts], cursor: Mapping[str, Any] | None,
                    *, pages: int, release: str, at: str) -> dict[str, Any]:
     """The step's checkpoint: each family's counts, the pages walked, the Scan's next start (absent once the walk
@@ -587,9 +632,10 @@ class Resumed:
 
 
 def resumed(row: Mapping[str, Any] | None, names: Sequence[str], *,
-            objects: frozenset[str] = frozenset()) -> Resumed:
+            objects: frozenset[str] = frozenset(), delta: bool = False) -> Resumed:
     """``row`` (or none) as the walk resumes it; every count an int (DynamoDB answers numbers as Decimal).
-    ``objects``: the step's families whose rows name objects it copies (their object counts kept)."""
+    ``objects``: the step's families whose rows name objects it copies (their object counts kept); ``delta``: M3's
+    delta pass (``recopied`` kept)."""
     found = (row or {}).get('families') or {}
 
     def counted(name: str, field_name: str) -> int:
@@ -604,7 +650,8 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str], *,
                              objects_changed=counted(name, 'objects_changed'),
                              objects_missing=counted(name, 'objects_missing'),
                              objects_removed=counted(name, 'objects_removed'), mark=COUNTED_MARKS.get(name),
-                             marked=counted(name, COUNTED_MARKS[name][1]) if name in COUNTED_MARKS else 0)
+                             marked=counted(name, COUNTED_MARKS[name][1]) if name in COUNTED_MARKS else 0,
+                             delta=delta, recopied=counted(name, 'recopied'))
                 for name in names}
     cursor = (row or {}).get('cursor')
     return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),

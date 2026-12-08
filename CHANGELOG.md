@@ -18,6 +18,102 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.437.00] - 2026-12-08
+
+3h-M3, slice M3-3b, part 1: M3's delta pass for a copy step's rows. In the cut-over's one process a copy step walks
+its table again, and puts the migration's own copy of a source item changed since M2 again over itself. What the
+delta does not put again yet refuses by name.
+
+### Added
+
+- **The delta pass** (`scripts/workspaces/migrate_copy.py` `Store.delta`, the pass's name: the freeze it runs under,
+  set by the cut-over's one process, M3-3's `held_store`; empty for M2).
+  - **Its own walk:** each copy step's checkpoint and digest records are keyed
+    `MIGRATION#{table}#{step}#delta#{pass}` (`migration_copy.py` `walk_step`, `DELTA_MARK`; the pass's name one plain
+    token).
+    - Before, a step whose M2 walk was done reported that walk's counts and walked nothing, so the delta never saw a
+      source changed after M2 passed it.
+    - Each freeze's delta walks every page again, and a rerun under the same freeze resumes its own walk. A later
+      freeze (M3 stopped, unfrozen, run anew) walks again from the first page. M2's own checkpoint and records, and
+      an earlier pass's, are left as they are.
+  - **A changed source put again** (`copy_page`'s `replace`; the store's `replace_copy`, `replace_ours`).
+    - The migration's own copy of a source item changed since is put over itself, counted `recopied`, and its new
+      copy digested. `changed` stays 0 for it, so M3's verify sees no change left.
+    - The put is conditional on the copy being the one read: its `migrated_at` and `migrated_from` as read. A copy
+      put again since stops the family (`family_differs`), never overwritten blind.
+    - That condition tells the migration's copies apart. That no other write changes default's copy in place between
+      the read and the put rests on the cut-over's hold: default is `migrating`, which every writer of a workspace
+      refuses, and the erasure waits for the lock M3 holds (`replace_ours`' docstring).
+    - An item at default's key that is not the migration's copy still stops the family, as in M2.
+  - **What was added since M2** is copied, as in M2 (`copied`).
+  - `recopied` is in a family's counts only in the delta pass; M2's reports are as they were.
+- **What the delta does not put again yet refuses by name** (`delta_not_built`), never a walk reported done that did
+  not walk:
+  - the object walks (`objects`, `engineering-objects`, and 7.436.00's `memory-imports` and `import-processed`,
+    whose copies of `processed/` the delta must never make once default is open: each fires the import trigger),
+    before they read M2's done checkpoint (part 2);
+  - a row object (P2, P4: an avatar, a project's file, a library item's file) whose source changed since its copy,
+    before the page's rows: a row put again must never name the old copy (part 2);
+  - the plugins' and the design tools' settings, whose steps hold one record each (a follow-up, named below).
+
+### Tests
+
+- New `lambda/shared/test/test_migrate_copy_delta_items.py`, through the store's real wiring, against moto:
+  - M2 run again after its walk is done walks nothing and leaves the change (why the pass is needed);
+  - M2 walking again counts the change `changed` and never puts it;
+  - the delta pass puts the changed source again over the migration's own copy, `migrated_from` kept;
+  - its own checkpoint, M2's left as it was; a rerun under the same freeze resumes and puts nothing again;
+  - a later freeze's delta walks again and puts what changed since the first;
+  - its digest records hold the digests of the copies it put;
+  - an item added since M2 is copied;
+  - a copy changed after the delta read it stops the family and is not overwritten, and so does one whose
+    `migrated_at` is the one read but whose `migrated_from` is not (both halves of the condition);
+  - an item at default's key that is not the migration's copy is never put over;
+  - a freeze's id (an ISO time, a holder's name, 128 characters) names its pass;
+  - the six steps it does not put again yet refuse `delta_not_built` and write nothing; a changed row object stops
+    the page;
+  - a step name holding the delta mark, and a pass name that is not one plain token, are refused.
+
+  Each rule broken in a scratch copy turned a test red (16 breaks): the replace's condition loosened (`AND` to
+  `OR`, or its `migrated_from` half alone), the pass name left out of the key or the pass keyed on M2's checkpoint,
+  `recopied` counted as `changed`, the "not ours" stop removed, a failed condition passed over, the new copy's digest
+  left out, the pass name unchecked, its length cap or its characters narrowed, `replace` passed in M2 too, and each
+  of the four refusals removed.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **A delta walk is not yet the whole delta:** a source deleted since M2 keeps its copy until part 3 (its
+  tombstones), so a delta step's `copied` report is no proof that default matches. M3-3's verify must not take it for
+  complete before part 3.
+- **A dry run in a delta pass** counts as M2's does (every row, no `recopied`); it is no preview of the delta.
+- **The plugins' and design tools' settings changed since M2** are not put again yet: their steps refuse in a delta.
+- **The cost of the delta under the freeze** (below): reading each page's copies first and putting only what is new
+  or changed would save the refused put; to measure in the staged rehearsal.
+- **Registry rows** (`register_rows`: a link's or a library item's registry row) count the migration's own stale row
+  `already`; each is a row of a walked table, put again when its own page comes, which a test should pin.
+
+### Tenet check
+
+- **Data first (tenet 1):** a copy is put again only while it is still the migration's own, as read, so nothing
+  written in default since is overwritten. What the delta does not put again yet stops it, by name.
+- **Build it as if it is already a service (tenet 6):** the delta is the same resumable, paged, conditional walk as
+  M2, under a checkpoint of each freeze's own, with its own keyed digests for the verify.
+- **D5:** no new copy of personal data: the delta replaces a copy the erasure and default's delete already reach; an
+  item erased from both before the delta is not walked, so nothing comes back. Default's hard delete removes the new
+  checkpoint and digest rows with `WS#{d}`'s control rows.
+- **D1 and D4:** putting a feedback item's copy again changes default's copy in place, never the deployment's item:
+  the copy mirrors the deployment's source as it is now, and the source's earlier versions under `silver/` are the
+  object walk's to carry (part 2, refused in a delta until then).
+- **Scale:** the delta walks every table again under the freeze: one Scan page at a time, and for every item already
+  copied a refused conditional put and a strongly consistent read, plus one put per changed item. The freeze lasts
+  about as long as a full M2 walk of the tables. No ceiling is written yet: the staged rehearsal measures it first.
+- **What it is not:** the objects' If-Match re-PUT and the tombstones for sources deleted since (M3-3b's parts 2
+  and 3); M3-3's run, the mark, the routes.
+
 ## [7.436.00] - 2026-12-08
 
 3h-M2's two S3 prefixes with no step: `migrate_copy.py memory-imports` copies the raw data bucket's import pages and

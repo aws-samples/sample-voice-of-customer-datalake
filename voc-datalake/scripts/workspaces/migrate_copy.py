@@ -236,6 +236,17 @@ class Store:
     #: Default's table for a copy: a conditional put (False: the key is taken) and a strongly consistent read.
     put_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _item: True
     read_copy: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _item: None
+    #: M3's delta pass (3h-M3-3b), named for the freeze it runs under (the cut-over's one process is to set it, M3-3's
+    #: ``held_store``, not on this branch yet): each walk keyed on that pass's own checkpoint (migration_copy.py
+    #: ``walk_step``), so each freeze's delta walks again from its first page and a rerun under the same freeze
+    #: resumes it, and the migration's own copy of a source changed since put again over itself (``replace_copy``).
+    #: A delta walk is not yet the whole delta: a source deleted since keeps its copy until part 3, so no verify may
+    #: take its ``copied`` for complete. A dry run in a delta pass counts as M2's does (every row, no ``recopied``).
+    #: Empty: M2.
+    delta: str = ''
+    #: Default's table: ``copied`` put over ``there``, the migration's own copy read at the same key, only if that copy
+    #: is still the one read (False when it is not; anything else raises).
+    replace_copy: Callable[[str, Mapping[str, Any], Mapping[str, Any]], bool] = lambda _table, _copied, _there: False
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
@@ -688,6 +699,16 @@ def _refused_settings(plugin: str, values: Mapping[str, Any]) -> bool:
     return False
 
 
+def _ready_outside_delta(store: Store, report: Reporter,
+                         dry_run: Callable[[], Mapping[str, Any]]) -> str | dict[str, Any]:
+    """``_own_default_ready`` for a step M3's delta pass does not put again yet (the object walks, the plugins' and
+    design tools' settings): in a delta pass refused ``delta_not_built`` before any read, never a walk reported done
+    that did not walk."""
+    if store.delta:
+        return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
+    return _own_default_ready(store, report, dry_run)
+
+
 def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
                  now: Callable[[], datetime]) -> dict[str, Any]:
     """M2's plugins step (docs/multi-workspace.md, "Plugins, credentials and watermarks"): each plugin of the
@@ -698,7 +719,7 @@ def plugins_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
     the schedule rules' state: M1's quiescence requires every rule off before an M2 step runs. Counted, never a value
     printed; each plugin's settings recorded by keyed digest."""
     report = Reporter(PLUGINS, apply, now)
-    found = _own_default_ready(store, report, dry_run)
+    found = _ready_outside_delta(store, report, dry_run)
     if not isinstance(found, str):
         return found
     ceiling = list(store.ceiling())
@@ -789,7 +810,7 @@ def design_tools_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *,
     audit is the run's record (``MIGRATION#runs``), as for the other M2 steps; an AWS fault is the step's error,
     recorded."""
     report = Reporter(DESIGN_TOOLS, apply, now)
-    found = _own_default_ready(store, report, dry_run)
+    found = _ready_outside_delta(store, report, dry_run)
     if not isinstance(found, str):
         return found
     tokens = design_tokens(store.design_secret())
@@ -1821,6 +1842,9 @@ WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
 FAMILY_DIFFERS: Final = 'family_differs'
+#: M3's delta pass reached what M3-3b does not put again yet (the object walks, a changed row object, the plugins'
+#: and design tools' settings): refused by name, never a walk reported done that did not walk.
+DELTA_NOT_BUILT: Final = 'delta_not_built'
 #: An item of the step's families whose partition attribute already names a workspace (never copied).
 ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
 #: A dry run's walk that did not end within ``--max-pages`` (raise it): never a part count.
@@ -1942,11 +1966,11 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
     (migration_copy.py ``copy_page``), then its digest records and the checkpoint written. Done when the walk ended.
     A stop (the lock another holder's between two pages, another item at default's key, an item naming a workspace,
     ``max_pages`` reached) reports the last checkpoint's counts and keeps it, so a rerun resumes there and redoes
-    that page whole."""
+    that page whole. In M3's delta pass (``Store.delta``) the walk is keyed on its own checkpoint (``walk_step``)."""
     table, names = COPY_STEPS[step]
     key = store.migration_key(ws, True)
-    state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names,
-                           objects=ROW_OBJECT_STEPS.get(step, frozenset()))
+    state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, copier.walk_step(step, store.delta))),
+                           names, objects=ROW_OBJECT_STEPS.get(step, frozenset()), delta=bool(store.delta))
     families, cursor, pages = state.families, state.cursor, state.pages
     if state.done:
         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
@@ -2020,8 +2044,9 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). After
     any object copied now, the hold is renewed before the page's items and again before its checkpoint."""
     table, names = COPY_STEPS[step]
-    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names,
-                           objects=ROW_OBJECT_STEPS.get(step, frozenset()))
+    walked = copier.walk_step(step, store.delta)  # M2's step, or M3's delta pass of it
+    standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, walked)), names,
+                              objects=ROW_OBJECT_STEPS.get(step, frozenset()))
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
         raise CheckpointMoved
     items, after = store.scan_page(table, cursor)
@@ -2063,12 +2088,13 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         copier.copy_page(rows, table, name, ws, at, key, families[name],
                          put_new=lambda item: store.put_copy(table, item),
                          existing=lambda item: store.read_copy(table, item),
+                         replace=partial(store.replace_copy, table) if store.delta else None,
                          **({'transform': transforms[name]} if name in transforms else {}))
     if copied_now:
         renew()  # and still this run's before the checkpoint
     store.put_checkpoint(
-        copier.checkpoint_row(ws, table, step, families, after, pages=page, release=m1.checkout_version(), at=at),
-        copier.digest_records(ws, table, step, page, families))
+        copier.checkpoint_row(ws, table, walked, families, after, pages=page, release=m1.checkout_version(), at=at),
+        copier.digest_records(ws, table, walked, page, families))
     for counts in families.values():
         counts.digests.clear()  # each page's digests are written once, in its own records
         counts.object_digests.clear()
@@ -2104,9 +2130,16 @@ def _move_objects(store: Store, ws: str, moves: Sequence[row_objects.Move], key:
     the page's record; one named twice on the page (two rows of one prototype, say) is copied once. The hold is renewed
     before each write (the engine's ``renew``) and after each object, written or found ``already`` (a rerun's compare
     reads the source and the copy whole), so the last renewal comes before the rows: a hold lost stops the page there
-    (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep."""
+    (``migration_lock``), its rows unwritten and every copy so far reachable by the prefix sweep.
+
+    In M3's delta pass a row object whose source changed since its copy stops the page before its rows
+    (``delta_not_built``, until M3-3b part 2 puts it again with ``If-Match``): a row put again must never name the
+    old copy."""
     for move in dict.fromkeys(moves):
-        _count_object(counts, *store.copy_row_object(ws, move, key, renew))
+        outcome, digest = store.copy_row_object(ws, move, key, renew)
+        if store.delta and outcome == row_objects.CHANGED:
+            raise copier.ItemRefused(move.family, DELTA_NOT_BUILT)
+        _count_object(counts, outcome, digest)
         renew()
 
 
@@ -2293,7 +2326,7 @@ def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]]
 def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
-    found = _own_default_ready(store, report, dry_run)
+    found = _ready_outside_delta(store, report, dry_run)  # the object walks: M3-3b part 2
     if not isinstance(found, str):
         return found
     bucket = plan.bucket(store)
@@ -2673,6 +2706,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                              keys=copier.table_keys(table)),
         read_copy=lambda table, item: read_item(dynamodb.Table(deployment.family_tables[table]), item,
                                                 keys=copier.table_keys(table)),
+        replace_copy=lambda table, copied, there: replace_ours(dynamodb.Table(deployment.family_tables[table]), copied,
+                                                               there),
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
@@ -2804,14 +2839,33 @@ def lower_earliest_date(aggregates: Any, ws: str, day: str, at: str) -> None:
 def put_new(table: Any, item: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
     """Put ``item`` only if its key is new (``keys[0]``, the table's partition attribute, absent there); False when it
     is taken (anything else raises)."""
+    return _put_if(table, item, 'attribute_not_exists(#partition)', {'#partition': keys[0]})
+
+
+def _put_if(table: Any, item: Mapping[str, Any], condition: str, names: Mapping[str, str],
+            values: Mapping[str, Any] | None = None) -> bool:
+    """Put ``item`` only if ``condition`` holds; False when it does not (anything else raises)."""
     try:
-        table.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(#partition)',
-                       ExpressionAttributeNames={'#partition': keys[0]})
+        table.put_item(Item=dict(item), ConditionExpression=condition, ExpressionAttributeNames=dict(names),
+                       **({'ExpressionAttributeValues': dict(values)} if values else {}))
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False
         raise
     return True
+
+
+def replace_ours(table: Any, copied: Mapping[str, Any], there: Mapping[str, Any]) -> bool:
+    """Put ``copied`` over ``there`` (M3's delta pass), only if the item at its key is still the migration's copy
+    read (``migrated_at`` and ``migrated_from`` as ``there`` holds them: a copy put again since, or any other item,
+    fails it); False when the condition failed (anything else raises).
+
+    The condition tells the migration's copies apart, not an in-place update that keeps both attributes: that no
+    such write reaches default between the read and the put rests on the cut-over's hold (default is ``migrating``,
+    which every writer of a workspace refuses, and the erasure waits for the lock M3 holds), not on this check."""
+    return _put_if(table, copied, '#at = :at AND #from = :from',
+                   {'#at': copier.MIGRATED_AT, '#from': copier.MIGRATED_FROM},
+                   {':at': there[copier.MIGRATED_AT], ':from': there[copier.MIGRATED_FROM]})
 
 
 def query_partition(table: Any, pk: str, max_pages: int) -> list[dict[str, Any]]:
