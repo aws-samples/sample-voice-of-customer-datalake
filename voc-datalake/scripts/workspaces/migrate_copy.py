@@ -247,6 +247,12 @@ class Store:
     #: Default's table: ``copied`` put over ``there``, the migration's own copy read at the same key, only if that copy
     #: is still the one read (False when it is not; anything else raises).
     replace_copy: Callable[[str, Mapping[str, Any], Mapping[str, Any]], bool] = lambda _table, _copied, _there: False
+    #: M3's delta, ``delta-gone`` (M3-3b part 3): one strongly consistent Scan page of default's own items in a
+    #: table (its partition attribute under ``WS#{d}#``), and the next cursor; and whether a source item is still in
+    #: the deployment (a strongly consistent GetItem of its keys, the table's own key attributes).
+    scan_default: Callable[[str, str, Mapping[str, Any] | None], tuple[list[dict[str, Any]], dict[str, Any] | None]] = (
+        lambda _table, _ws, _cursor: ([], None))
+    source_exists: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _keys: True
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
@@ -521,7 +527,7 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied')
+                     'tokens', 'copied', 'gone', 'read')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -2557,14 +2563,167 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
     return following, kept
 
 
+# ── M3-3b part 3: the copies whose source is gone since they were copied ──────────
+
+DELTA_GONE: Final = 'delta-gone'
+#: The step runs only in M3's delta pass (``Store.delta``): M2 never deletes and never stops on a gone source.
+DELTA_ONLY: Final = 'delta_only'
+#: Copies whose source is gone, in a family whose copy is kept (the design: the feedback items, the Radar's rows,
+#: ``ws/{d}/raw/``): a difference the delta names, stopping M3.
+DELTA_SOURCE_GONE: Final = 'delta_source_gone'
+#: Copies whose source is gone, in a family no policy names yet: refused, named, never guessed.
+DELTA_GONE_UNPLACED: Final = 'delta_gone_unplaced'
+GONE_DELETE: Final = 'delete'
+#: The walk ended and found nothing gone.
+CHECKED: Final = 'checked'
+GONE_STOP: Final = 'stop'
+#: What a copy whose source is gone since it was copied gets, by family (docs/multi-workspace.md, the cut-over's step
+#: 2). ``delete``: the families an owner may delete, the copy deleted with a contentless tombstone (not built yet:
+#: refused ``delta_not_built``). ``stop``: kept, M3 stops. Any family not named: ``delta_gone_unplaced``.
+GONE_POLICY: Final[Mapping[str, str]] = {
+    'projects': GONE_DELETE, 'docshares': GONE_DELETE, 'library': GONE_DELETE, 'conversations': GONE_DELETE,
+    'memory': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
+    # an agent and its runs (copy steps since 7.428.00 and 7.433.00): the design's "an agent" (voc-lead, 01:18)
+    'agents': GONE_DELETE, 'agent_runs': GONE_DELETE,
+    'feedback': GONE_STOP,
+    # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
+    'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
+}
+#: The families a copy step copies that no policy names yet, on purpose (voc-lead.md, voc-mp-h's 00:08 shape: the
+#: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
+#: two (a test holds it), so a family a copy step gains is refused until it is placed.
+GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
+                                  'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
+                                  'web_review_methods', 'board'})
+
+
+def gone_tables() -> list[str]:
+    """Every table a copy step writes, each once, in a fixed order."""
+    return sorted({table for table, _names in COPY_STEPS.values()})
+
+
+def gone_family(table: str, copy: Mapping[str, Any]) -> str | None:
+    """The family of one of default's items by its source's keys (``migrated_from``, as the copy step classified the
+    source: migration_families.py ``classify``), or None: no ``migrated_from`` with the table's every key attribute
+    (an item the migration did not copy, or a listing row, which follows its item)."""
+    source = copy.get(copier.MIGRATED_FROM)
+    keys = copier.table_keys(table)
+    if not isinstance(source, Mapping) or set(source) != set(keys):
+        return None
+    owners = m1.families.OWNER_ATTRIBUTES.get(table, ())
+    form = m1.families.classify(table, str(source[keys[0]]), str(source[keys[1]]) if len(keys) > 1 else '',
+                                {name: copy.get(name) for name in owners})
+    return None if form is None else form.family
+
+
+def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int]) -> int:
+    """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone``; the
+    copies read."""
+    read = 0
+    for copy in items:
+        family = gone_family(table, copy)
+        if family is None:
+            continue
+        read += 1
+        if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
+            gone[family] = gone.get(family, 0) + 1
+    return read
+
+
+def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
+    """The step's refusal for what it found (empty: none), by its first cause: an unplaced family, then a kept
+    family's gone sources, then the families whose copies are to be deleted (not built yet). ``gone`` counts every
+    family found, by family, no key, so one walk under the freeze shows them all."""
+    # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
+    unplaced = {family: count for family, count in gone.items() if family in GONE_UNPLACED or family not in GONE_POLICY}
+    kept = {family: count for family, count in gone.items() if GONE_POLICY.get(family) == GONE_STOP}
+    deleted = {family: count for family, count in gone.items() if GONE_POLICY.get(family) == GONE_DELETE}
+    found = dict(sorted(gone.items()))
+    if unplaced:
+        return {'reason': DELTA_GONE_UNPLACED, 'gone': found}
+    if kept:
+        return {'reason': DELTA_SOURCE_GONE, 'gone': found}
+    if deleted:
+        return {'reason': DELTA_NOT_BUILT, 'gone': found}
+    return {}
+
+
+def delta_gone_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                    now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+    """M3-3b part 3, ``delta-gone`` (M3's delta pass only, last of its steps): every copy table's items of default
+    walked, page by page under the hold, each copy's source read again, strongly consistent; a source gone since it
+    was copied is counted by family and judged by ``GONE_POLICY`` once the walk has ended (``gone_verdict``). Reads
+    only; resumable (each table's checkpoint, the pass's own). ``more_pages`` past ``max_pages``."""
+    report = Reporter(DELTA_GONE, apply, now)
+    if not store.delta:
+        return report(m1.REFUSED, reason=DELTA_ONLY)
+    found = _own_default_ready(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
+    if not apply:
+        return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, tables=gone_tables())
+    return _recorded(store, holder, report, lambda: _walk_gone(store, found, holder, report, now, max_pages))
+
+
+def _gone_checkpoint(ws: str, table: str, delta: str) -> dict[str, str]:
+    return copier.checkpoint_key(ws, table, copier.walk_step(DELTA_GONE, delta))
+
+
+def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+               now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+    """The walk of ``delta_gone_step``: each deployed table from its checkpoint, one page under each hold, the
+    checkpoint (the copies read, the gone counted by family, the cursor) written after each page."""
+    gone: dict[str, int] = {}
+    read, pages = 0, 0
+    lock = LockState()
+    for table in gone_tables():
+        if not store.has_table(table):
+            continue
+        row = store.checkpoint(_gone_checkpoint(ws, table, store.delta)) or {}
+        found = {str(family): int(count) for family, count in (row.get('gone') or {}).items()}
+        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), int(row.get('read', 0))
+        while not done:
+            if pages >= max_pages:
+                return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, pages=pages, **lock.shown())
+
+            walked: list[tuple[Any, int]] = []
+
+            def page(table: str = table, cursor: Any = cursor, found: dict[str, int] = found,
+                     read_here: int = read_here, walked: list[tuple[Any, int]] = walked) -> None:
+                items, after = store.scan_default(table, ws, cursor)
+                more = read_here + gone_on_page(store, table, items, found)
+                store.put_checkpoint({**_gone_checkpoint(ws, table, store.delta), 'gone': dict(found), 'read': more,
+                                      'done': after is None, 'release': m1.checkout_version(),
+                                      'at': now().isoformat(), **({'cursor': dict(after)} if after else {})}, [])
+                walked.append((after, more))
+
+            def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
+                return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
+
+            stopped = _held_or_stopped(store, holder, page, lock, stop)
+            if stopped is not None:  # the lock yielded or lost, default no longer migrating, an AWS fault: by name
+                return stopped
+            (cursor, read_here), = walked
+            pages += 1
+            done = cursor is None
+        read += read_here
+        for family, count in found.items():
+            gone[family] = gone.get(family, 0) + count
+    verdict = gone_verdict(gone)
+    if verdict:
+        return report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
+    return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
+
+
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                     **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
                     DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
                     ENGINEERING_OBJECTS: engineering_objects_step, MEMORY_IMPORTS: memory_imports_step,
-                    IMPORT_PROCESSED: import_processed_step}
+                    IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}
 #: The steps that walk pages, given the operator's ``--max-pages``.
-PAGED_STEPS: Final = frozenset({*COPY_STEPS, OBJECTS, ENGINEERING_OBJECTS, MEMORY_IMPORTS, IMPORT_PROCESSED})
+PAGED_STEPS: Final = frozenset({*COPY_STEPS, OBJECTS, ENGINEERING_OBJECTS, MEMORY_IMPORTS, IMPORT_PROCESSED,
+                                DELTA_GONE})
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -2724,6 +2883,11 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                                 keys=copier.table_keys(table)),
         replace_copy=lambda table, copied, there: replace_ours(dynamodb.Table(deployment.family_tables[table]), copied,
                                                                there),
+        scan_default=lambda table, ws, cursor: scan_default_page(
+            dynamodb.Table(deployment.family_tables[table]), ws, cursor, copier.SCAN_LIMIT,
+            keys=copier.table_keys(table), prefixes=default_prefixes(table, ws)),
+        source_exists=lambda table, keys: read_item(dynamodb.Table(deployment.family_tables[table]), keys,
+                                                    keys=copier.table_keys(table)) is not None,
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
@@ -2815,15 +2979,41 @@ def scan_page(table: Any, cursor: Mapping[str, Any] | None, limit: int | None = 
     """One strongly consistent Scan page of ``table``'s whole items but a workspace's (by its partition attribute,
     ``keys[0]``: ``source`` in voc-watermarks), and the next cursor (``limit``: the items a page reads, DynamoDB's 1 MB
     page by default)."""
-    request: dict[str, Any] = {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)',
-                               'ExpressionAttributeNames': {'#partition': keys[0]},
-                               'ExpressionAttributeValues': {':ws': WORKSPACE_ITEMS_PREFIX},
-                               **({'Limit': limit} if limit else {})}
+    return _filtered_scan(table, cursor, limit, keys[0], 'NOT begins_with(#partition, :ws)',
+                          {':ws': WORKSPACE_ITEMS_PREFIX})
+
+
+def _filtered_scan(table: Any, cursor: Mapping[str, Any] | None, limit: int | None, partition: str, condition: str,
+                   values: Mapping[str, str]) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """One strongly consistent Scan page of ``table`` whose items' ``partition`` attribute meets ``condition``
+    (``#partition`` and ``values`` in it), and the next cursor."""
+    request: dict[str, Any] = {'ConsistentRead': True, 'FilterExpression': condition,
+                               'ExpressionAttributeNames': {'#partition': partition},
+                               'ExpressionAttributeValues': dict(values), **({'Limit': limit} if limit else {})}
     if cursor:
         request['ExclusiveStartKey'] = dict(cursor)
     response = table.scan(**request)
     after = response.get('LastEvaluatedKey')
     return list(response.get('Items', [])), dict(after) if after else None
+
+
+def default_prefixes(table: str, ws: str) -> list[str]:
+    """Every prefix a copy of ``table``'s items takes in default's scope: ``WS#{ws}#``, and each head a family of the
+    table puts the scope after (migration_copy.py ``SCOPED_HEADS``: voc-agents' ``CONNECTIONS#{ws}``, ``ISSUE_RUN#{ws}``,
+    ``ISSUE_TRIAGE#{ws}``; a workspace id is of one length, so no other workspace's key begins with one)."""
+    heads = [head for (named, _family), found in copier.SCOPED_HEADS.items() if named == table for head in found]
+    return [f'WS#{ws}#', *(f'{head}{ws}' for head in heads)]
+
+
+def scan_default_page(table: Any, ws: str, cursor: Mapping[str, Any] | None, limit: int | None = None, *,
+                      keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS, prefixes: Sequence[str] = ()
+                      ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """One strongly consistent Scan page of ``table``'s items in default's scope (its partition attribute,
+    ``keys[0]``, under any of ``prefixes``, by default ``WS#{ws}#``), and the next cursor."""
+    starts = list(prefixes) or [f'WS#{ws}#']
+    values = {f':p{index}': start for index, start in enumerate(starts)}
+    return _filtered_scan(table, cursor, limit, keys[0],
+                          ' OR '.join(f'begins_with(#partition, {name})' for name in values), values)
 
 
 def erasure_waiting(aggregates: Any, now: datetime) -> bool:

@@ -18,6 +18,109 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.440.00] - 2026-12-08
+
+3h-M3, slice M3-3b, part 3a: M3's delta checks every copy's source again. A copy whose source is gone since M2 is
+judged by its family, and until its family's rule is built the delta stops, by name, instead of passing it over.
+
+### Added
+
+- **The `delta-gone` step** (`scripts/workspaces/migrate_copy.py` `delta_gone_step`, in `STEP_RUNS`, so M3-3's
+  `_delta` runs it last).
+  - It runs in M3's delta pass only: outside it, it refuses `delta_only` before any read.
+  - It walks every copy table's items of default (`scan_default_page`: a strongly consistent Scan, default's partition
+    attribute under each prefix a copy of the table takes, `default_prefixes`: `WS#{d}#`, and voc-agents' scoped
+    heads `CONNECTIONS#{d}`, `ISSUE_RUN#{d}`, `ISSUE_TRIAGE#{d}`), page by page under the hold (`_held_or_stopped`:
+    a lock lost, default no longer migrating, or an AWS fault stops it by name). Each table has the pass's own checkpoint
+    (`MIGRATION#{table}#delta-gone#delta#{pass}`): the copies read, the gone counted by family, the cursor.
+  - For each copy the migration made (its `migrated_from` holds every key attribute of its table: a listing row,
+    which follows its item, and an item written in default are not judged), it reads the source again, strongly
+    consistent (`source_exists`). A source no longer there is counted by its family (`gone_family`: migration_families
+    `classify` on the source's keys, as the copy step classified the source).
+  - It reads only. Once the walk has ended, what it found is judged (`gone_verdict`): the refusal names its first
+    cause, and `gone` counts every family found, by family, no key named, so one walk under the freeze shows them all;
+    nothing gone is `checked`. The deployment's run record keeps `gone` and `read` (`RUN_FIELDS`).
+- **The family policy, fail-closed** (`GONE_POLICY`; docs/multi-workspace.md, the cut-over's step 2):
+  - `stop` (the feedback items): the copy is kept, and M3 refuses `delta_source_gone`. The design names these.
+  - `delete` (the families an owner may delete: `projects`, `docshares`, `library`, `conversations`, `memory`,
+    `feedback_forms`, the company persona library): the copy is to be deleted with a contentless tombstone. Until that part is built, refused
+    `delta_not_built`, the copy kept.
+  - Any other family: refused `delta_gone_unplaced`, named first, never guessed. The families left unplaced on
+    purpose are listed (`GONE_UNPLACED`), and every family a copy step copies is in exactly one of the two lists, so
+    a family a copy step gains is refused until it is placed.
+
+### Tests
+
+- New `lambda/shared/test/test_migrate_copy_delta_gone.py`, against moto through the store's real wiring:
+  - outside the delta the step refuses before any read;
+  - with every source still there the walk passes and counts the copies;
+  - a gone feedback item stops M3 by family, names no key, and its copy is kept;
+  - a gone conversation is refused until its delete is built, its copy kept;
+  - a gone source in a family no policy names is refused first;
+  - an item the migration did not copy and a listing row are not judged;
+  - the walk resumes from the pass's own checkpoints, over two pages of one table, its counts kept;
+  - a dry run names the tables and writes nothing;
+  - every copied family is placed or named unplaced, never both;
+  - a gone engineering agent row is seen under its scoped head (`CONNECTIONS#{d}`);
+  - a gone watermark is read by its own key (`source`);
+  - a kept family's gone source is named before the deletes not built;
+  - a throttle mid-walk is the step's named error;
+  - the report counts every family found, its reason by the first cause; one run of one page reports one page.
+
+  Each rule broken in a scratch copy turned a test red (20 breaks): the page cap off by one, the report keeping only
+  its first cause's families, the delta-only refusal removed, a listing row
+  judged, the source check inverted (in the step or in the store's wiring), the verdict's order swapped, the feedback
+  items deleted, a policy given to an unplaced family, a family dropped from the unplaced list, a table checkpointed
+  done after one page, the checkpoint keyed on M2's step, the Scan's filter inverted, the scoped heads or the
+  prefixes or the table's keys left out of the Scan, a page taken without `_held_or_stopped`, a resume losing its
+  counts, an undeployed table walked, and the deletes' refusal dropped.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups (voc-lead.md, voc-mp-h's 00:08 shape)
+
+- **The cost under the freeze:** one strongly consistent GetItem per copy, serial. A batched read (100 keys a call),
+  or comparing the copies' `migrated_from` with the source keys the delta's copy steps have just scanned, would cut it;
+  to measure in the staged rehearsal.
+- **The policy table:** every family but the feedback items and the owner-deletable ones is unplaced (the runs, the
+  settings, the people, the objectives, the watermarks, the prototype pins, the engineering rows). Some of them lose
+  their source by design, not by an owner's delete, so as built every cut-over after one would refuse: a circuit
+  breaker that closes deletes its `CIRCUIT#` row (`shared/plugin_circuit.py` `clear_circuit`), and older
+  `import_runs` rows still carry a 90-day TTL. For the lead: a delete without a tombstone for those (an expiry, not
+  an owner's), or a skip of a copy whose own `ttl` has passed. The design names "an agent" as owner-deletable; its
+  engineering rows are unplaced here, stricter, for the same call.
+- **What this does not pin yet:** the Scan's and the GetItem's `ConsistentRead` (moto does not observe it), its
+  `Limit`, and the order of `delta-gone` last in M3-3's `_delta` (not on this branch): a stub-table test, and a test
+  in M3-3, to follow.
+- **The delete path** (part 3b): the conditional delete of the copy, its tombstone (`WS#{d}#AUDIT#tombstone#…`, or
+  the deployment's), its listing and registry rows, and its row objects. Waits for the lead's answers.
+- **Objects deleted since M2** (`raw/`, `silver/`, a row's object): not walked by this step; `raw/` and `silver/` are
+  removed only by `voc-retention`, from both copies, so a gone source there is to stop M3, as for the rows.
+
+### Tenet check
+
+- **Data first (tenet 1):** nothing is deleted yet: every gone source stops the cut-over, by family, with the copy
+  kept, so no data is lost and none is kept silently.
+- **D5:** a source erased from the deployment and not yet from default (an erasure between M2 and the delta) is now
+  found and stops M3, rather than outliving the cut-over in default. The report holds counts only, no key.
+- **Build it as if it is already a service (tenet 6):** paged, resumable, under the hold, a checkpoint per table and
+  pass; fail-closed for any family no rule names.
+- **Scale:** one more Scan of every copy table and one strongly consistent GetItem per copy, under the freeze. The
+  staged rehearsal measures it.
+- **What it is not:** the deletes and their tombstones (part 3b); the plugins' and design tools' delta; M3-3's run,
+  the mark, the routes.
+
+### At the carry (voc-lead)
+
+- **The families the copy steps gained since this part's base are placed** (`GONE_POLICY`, `GONE_UNPLACED`;
+  the lead's 01:18 table): `agents` and `agent_runs` (7.428.00, 7.433.00) are the design's "an agent", `delete`
+  (refused `delta_not_built` until 3b builds it); `radar` and `radar_reviews` (7.427.00, 7.435.00) are kept,
+  `stop`, as the design keeps the Radar's rows; `board` (7.429.00) waits with the other families 3b places.
+  The coverage test holds every copied family in one of the two, and `test_migrate_copy_delta_gone.py`'s
+  deployment holds voc-radar, a copy table since 7.427.00.
+
 ## [7.439.00] - 2026-12-08
 
 Company context: the settings API takes a company-logo key by the prototype reader's rule, so the two agree on every
