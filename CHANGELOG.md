@@ -18,6 +18,123 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.478.00] - 2026-12-08
+
+3h-M4, option C part 2 (the owner's 12-08 decision on the `processed/` copies' 90-day clock; voc-lead's 18:46 (b)): a
+command deletes each of default's copies of the import bucket's archived files on its source's own date, the date
+7.477.00 stamps on it. It is to be the first command of M4's cleanup script; until that script exists it stands alone
+in `scripts/workspaces/`, so the documented 90 days never wait on M4.
+
+### Added
+
+- **`scripts/workspaces/expire_processed.py expire-processed [--apply] [--max-pages N]`**, operator-run after the
+  cut-over. Opening checks before any write, each refusing by name: the cut-over's mark names a workspace
+  (`not_marked`), writes are open, the freeze lifted (`writes_not_open`), that workspace holds the `default` slug
+  (`default_not_the_migrations`) and is `active` (`default_not_active`); an apply needs the migration's own data key
+  (`no_migration_key`).
+- **The walk:** each listing page of `ws/{d}/processed/` is judged (below); applied, a page with a due copy is worked
+  under one hold of the migration lock (an erasure that waits is yielded to first, `erasure_waiting`; another holder
+  stops it, `migration_lock`), as M4's holders (`migration-m4-…`); a page with none takes no lock. A refusal of the
+  delete's (`copy_unversioned`, `outside_the_copies`) or an AWS fault (its code) stops the run by name with its counts
+  so far.
+- **The judging** (`scripts/workspaces/migration_processed_expiry.py`): a HEAD per listed copy (a listing names no
+  metadata; a copy gone since is left out). A copy is `due` once its stamp plus the bucket's 90 days
+  (`IMPORT_STAGED_EXPIRATION_DAYS`, held to the stack by a test) has passed, at the next day's midnight UTC as S3
+  rounds an expiration; `waiting` before that, the earliest such date reported (`next_due`); `unstamped` without a
+  stamp (a copy made before 7.477.00, or default's own file written after the cut-over, which ages under the bucket's
+  own rule) and `malformed` with a stamp that is no date with its offset: both counted and skipped, never deleted
+  here, never stopped on.
+- **The delete, as the bucket's rule deletes:** a delete marker over the copy's current version, so every version
+  stays noncurrent for the rule's 7 days (`IMPORT_NONCURRENT_VERSION_DAYS`) and no older version comes back; only
+  while the version read is still current (a second HEAD right before it; else `changed`, left, counted), and after
+  it the newest version must be the one read: an upload that landed in between has the marker taken off again
+  (`changed`, recorded), so nothing is hidden.
+- **Each delete's record (D4):** in default's control partition, `WS#{d}` / `MIGRATION#expired#processed#{keyed digest
+  of the key}#{version}` (the migration's own key: no key in it, none guessable), written `pending` before the delete
+  and `deleted` (or `changed`) after it; a delete that raises leaves it `pending`, since it may have gone through. It
+  names when, who (the run's holder; the operator stands in that run's record, the deployment's, so no operator's
+  identity sits in default's partition, as M2 keeps it), why (`import_staging_retention_90_days`), the source's date,
+  the date it fell due, the version and the release. A completed apply settles any record a stop left `pending` as
+  `not_current` (`not_current`): its copy was not current and due on that walk, so the version read is no longer
+  current (deleted, or replaced since; the record names no key to tell which), never claimed `deleted`. Default's
+  hard delete sweeps them with default's other rows.
+- **The report** counts `expired` with `due` and `changed` (or `would_expire` in a dry run), `waiting`, `unstamped`,
+  `malformed` and `next_due`, and, applied, names the operator and `not_current`; never a key. An applied run is
+  recorded in `MIGRATION#runs` with its operator, as M2's steps are, the report saying whether it could be
+  (`run_recorded`). An AWS fault settling the pending records stops by its code with the counts too. A dry run judges and counts, writing nothing. Each run walks the whole prefix again (copies fall due
+  over time), up to `--max-pages` (`more_pages` when it stops there; a rerun walks again from the first page).
+
+### Tests
+
+- `lambda/shared/test/test_migration_processed_expiry.py` (30), against moto's S3: the rule's days held to the
+  stack's constant; the due date (the next day's midnight, an exact midnight too, an offset); a copy due exactly at
+  its date and not a second before; each verdict by its stamp (due, waiting, unstamped, malformed); a page judging
+  default's copies only (not the deployment's, not another workspace's), counting without keys, paging, leaving out a
+  copy gone since its listing, reporting the earliest waiting date; a due copy under a delete marker with its record
+  before and after, its version kept; no older version coming back; a version written since, or the copy gone, left
+  with no record; an upload landing with the delete never hidden (the marker taken off, recorded `changed`); a delete
+  that raises, before or after S3 applied it, leaving its record pending; only a due copy deleted; a copy with no version, or a
+  key outside default's copies, never deleted.
+- `lambda/shared/test/test_expire_processed.py` (31): each opening check refusing by name in a dry run and an apply,
+  nothing written; no key, nothing deleted; a dry run counting what an apply would delete, recording nothing; an
+  apply's holds, deletes and records in order, page by page; no lock for a page with nothing due; a changed copy
+  counted and left; a record naming its copy and version by keyed digest only, with who and why; the pages' cap; the
+  lock held or an erasure waiting stopping it before any delete; a refused delete stopping by its reason with the
+  deletes so far, its record left pending; an AWS fault, reading a page or during a delete, stopping with its code,
+  the counts and the lock released; a lock that cannot be released said in the report; a fault settling the pending records stopping with its code; a completed apply
+  settling pending records `not_current`, a stopped one settling none; an applied run recorded with its operator,
+  the report saying whether it could be, a dry run not; the earliest
+  waiting date over pages; M4's holders; and the wired store on moto end to end (the mark, default active, the key:
+  the due copy under a delete marker with its version kept, the waiting one kept, the record confirmed with why and
+  no operator in it, the run recorded with its operator, the lock released).
+
+  Each rule broken in a scratch copy turned a test red (57 breaks: 25 of the logic's, 32 of the command's).
+
+### Upgrade notes
+
+- None: an operator's command, run by hand from a checkout after the cut-over. Nothing is deployed.
+- **When to run it:** from the first midnight UTC after M2 plus 90 days every stamped copy is due, so one run then
+  removes them all.
+  Until it runs, a copy lives at most its source's age at M2 longer than its source (the bucket's own rule expires it
+  90 days after the copy): under 90 days, bounded.
+
+### Open questions and follow-ups
+
+- **For voc-lead:** retention that holds without an operator. A copy tagged at M2 with the days left to its source's
+  date, and one lifecycle rule per such value (at most 90, under S3's 1,000), would expire every copy on its date with
+  no command at all. This command stays the reviewed path M4 runs either way.
+- **The review step:** M4's rule (a second person reviews the report, the maintainers approve the first real run)
+  applies to this command as to the cleanup; when M4's discard gate (its report matched by sha256, a reviewer other
+  than the operator) lands, this command takes the same gate.
+- **The cut-over's time:** once the mark records when the cut-over ran (M3-4 part 2's writer), a copy written after it
+  is skipped without its HEAD, and a stamp on one is never trusted.
+- **The unstamped copies' way out (next):** a copy made before 7.477.00 is stamped from its source while the source
+  is there (the migration's own copy put again under `If-Match`, D1; its tags, encryption and digest records kept),
+  or, its source gone, deleted at once and recorded, never stamped with its own date.
+
+### Tenet check
+
+- **Data first (tenet 1) and D1:** only a copy the migration stamped, past its source's own date, is deleted, and only
+  while the version read is current; nothing is overwritten, and every version stays recoverable for the bucket's 7
+  days.
+- **D2:** `processed/` is the import bucket's archive of files already imported, staging, not Bronze (DATA-1: staged
+  files are unredacted uploads outside retention and erasure; the items live under `raw/`).
+- **D3:** replay is unaffected (it reads `raw/`).
+- **D5:** the deletes rest on that archive's documented 90-day retention (lib/stacks/ingestion-stack.ts, DATA-1), now
+  on the source's own date for default's copies too; each with its contentless record.
+- **D4:** each delete recorded before and settled after: who (the run's holder, joined to its run record's operator),
+  when, why, the source's date and the version; the run recorded in `MIGRATION#runs`, the report saying if not.
+- **Tenet 6 (build it as a service):** a dry run, reruns, the lock per page, an erasure yielded to; the operator acts
+  through the migration's own powers, not a bypass. A written gap: the review of the dry run's report before the
+  first real run is the operator's, unenforced, until M4's discard gate is shared with it (docs/multi-workspace.md,
+  "What waits for the maintainers").
+- **Tenet 7 (pay per use):** nothing is deployed; an operator's run reads and deletes, no standing cost.
+- **Tenets 2 to 5:** untouched (no route, no sharing, no permission, no user-facing copy).
+- **Scale:** per copy one HEAD, per due copy a second HEAD, one delete, one version listing and two record writes; per page with a due
+  copy one lock take and release. Operator-run, after the cut-over.
+- **What it is not:** M4's cleanup script itself; the unstamped copies' way out (next); any change to the bucket's
+  lifecycle rules or to the deployment's own `processed/` files.
+
 ## [7.477.00] - 2026-12-08
 
 3h-M2, option C part 1 (the owner's 12-08 decision on the `processed/` copies' 90-day clock): each copy of an archived
