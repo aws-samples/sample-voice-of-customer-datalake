@@ -189,7 +189,7 @@ def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], 
     cancelled (read before each send, strongly consistent: it stops before the next email), else None. Each email's
     Reply-To is the sender's address as that read finds it: once an erasure of the address removed it, none has one
     (the emails sent before keep theirs: an email cannot be recalled)."""
-    settings = load_settings(table, engagement_config.brand_name())
+    settings = load_settings(table, engagement_config.brand_name(), workspace=None)
     queued = [row for row in rows if row.get('status') == RCPT_QUEUED]
     people = get_people(table, [str(row['person_id']) for row in queued], workspace=None)
     pacer = Pacer(MAX_SENDS_PER_SECOND)

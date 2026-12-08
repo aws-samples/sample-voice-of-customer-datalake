@@ -103,5 +103,5 @@ def derived_row(boards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def write_derived_row(participants: Any, row: Mapping[str, Any]) -> None:
-    # The deployment's row (board_audience_key's default): the boards' slice passes its workspace here (D2, B3).
-    participants.put_item(Item={**board_audience_key(), **row, 'updated_at': now_iso()})
+    # The deployment's row (workspace=None): the boards' slice passes its workspace here (D2, B3).
+    participants.put_item(Item={**board_audience_key(workspace=None), **row, 'updated_at': now_iso()})

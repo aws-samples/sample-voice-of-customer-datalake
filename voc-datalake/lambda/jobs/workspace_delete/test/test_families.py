@@ -413,8 +413,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'PARTICIPANTS': lambda w: _put(w, 'participants', participants_index_key(
         list_partition('lst_0123456789abcdef', workspace=SCOPE), workspace=SCOPE)),
     # A workspace's engagement settings (7.448.00, working): its row, beside its boards' audience in one partition.
-    'SETTINGS': lambda w: (_put(w, 'participants', {**board_audience_key(SCOPE), 'anyone': True}),
-                           _put(w, 'participants', {**participant_settings_key(SCOPE),
+    'SETTINGS': lambda w: (_put(w, 'participants', {**board_audience_key(workspace=SCOPE), 'anyone': True}),
+                           _put(w, 'participants', {**participant_settings_key(workspace=SCOPE),
                                                      'company_domains': ['example.com']}))[1],
     # A library item's row and one of its passages (7.62.00): the passages through the item, the item last.
     'library_pk': lambda w: _put(w, 'projects', {**library_item_key(_FAM_ITEM, workspace=SCOPE), 'item_id': _FAM_ITEM}),

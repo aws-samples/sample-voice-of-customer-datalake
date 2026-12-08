@@ -14,7 +14,8 @@ shared/test/test_project_workspace_keyword.py): with ``workspace=None`` each req
 workspace the person, its guard and its ``gsi1`` partition are the workspace's (shared/participants_keys.py), every call
 goes through the workspace layer (shared/participants_tables.py), and a new person's partition and guard are listed
 in the workspace's index (``WS#{ws}#PARTICIPANTS``) in the person's own transaction, so the hard delete finds them. A
-person's tokens are the asks' (deployment-wide): minting one in a workspace is refused (``PARTICIPANT_ASKS_STORE``).
+person's tokens are still the deployment's (the asks have their workspace form since 7.454.00): minting one in a
+workspace is refused (``PARTICIPANT_ASKS_STORE``).
 """
 from __future__ import annotations
 
@@ -167,7 +168,7 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
     existing = find_person_id(table, email_lc, workspace=workspace)
     if existing:
         return existing, False
-    judged = settings if workspace is None else load_settings(table, workspace=workspace)
+    judged = settings if workspace is None else load_settings(scoped_calls(table, workspace), workspace=workspace)
     if not may_add_person(judged, email_lc):
         raise ValueError(REASON_EXTERNAL)
     try:

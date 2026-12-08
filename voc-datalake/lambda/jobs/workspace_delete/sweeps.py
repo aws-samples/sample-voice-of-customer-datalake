@@ -1474,7 +1474,7 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # voc-participants: the workspace's engagement settings and its boards' audience (WS#{ws}#SETTINGS / engagement,
     # board_audience; shared/participants_settings.py, 7.448.00), one fixed partition: after the people and
     # lists (whom the settings decided), so nothing that reads them is left.
-    'participant_settings': lambda ctx: [participant_settings_partition(ctx.scope)],
+    'participant_settings': lambda ctx: [participant_settings_partition(workspace=ctx.scope)],
 }
 #: The table each partition family is in, when not voc-aggregates (a Context view's name).
 PARTITION_FAMILY_TABLES: Final = {'radar': 'radar', 'feedback_boards': 'feature_requests',

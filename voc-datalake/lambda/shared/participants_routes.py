@@ -86,7 +86,7 @@ def _sub() -> str:
 
 
 def _settings(table: Any) -> dict[str, Any]:
-    return load_settings(table, engagement_config.brand_name())
+    return load_settings(table, engagement_config.brand_name(), workspace=None)
 
 
 def _list_id(raw: str) -> str:

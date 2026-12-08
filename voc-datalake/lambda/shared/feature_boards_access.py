@@ -101,7 +101,7 @@ class BoardScope:
 
 
 def _company_domains() -> list[str]:
-    return list(load_settings(engagement_config.participants_table()).get('company_domains', []))
+    return list(load_settings(engagement_config.participants_table(), workspace=None).get('company_domains', []))
 
 
 def scope_from_event(event: Mapping[str, Any]) -> BoardScope:

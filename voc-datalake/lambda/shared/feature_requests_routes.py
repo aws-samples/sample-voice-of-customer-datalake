@@ -333,6 +333,6 @@ def promote_request(request_id: str):
     board_scope = scope_for(viewer)
     request, board = _scoped(board_scope, request_id)
     participants = engagement_config.participants_table()
-    settings = load_settings(participants, engagement_config.brand_name())
+    settings = load_settings(participants, engagement_config.brand_name(), workspace=None)
     answer = promote(board_scope.table, participants, request, board, project_id, settings, viewer.subject)
     return {**answer, 'request': request_view(answer['request'], _template(board))}

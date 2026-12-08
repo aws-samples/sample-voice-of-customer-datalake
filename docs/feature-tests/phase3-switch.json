@@ -70567,6 +70567,51 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.454.01",
+      "aliases": [
+        "7.454.1"
+      ],
+      "title": "The participants' settings name their scope everywhere: settings_partition, settings_key, board_audience_key and load_settings take workspace keyword-only with no default, and a workspace's settings…",
+      "source": {
+        "changelog": "7.454.01",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_layer.py::test_a_new_persons_check_reads_the_workspaces_settings_through_the_layer",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ed8647e67abbbada330c7c884ed82c65c963a05b7d98505cf1ec555af3e7e326",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_participant_settings_layer.py::test_an_intakes_check_reads_the_workspaces_settings_through_the_layer",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ed8647e67abbbada330c7c884ed82c65c963a05b7d98505cf1ec555af3e7e326",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A store-level scope change: the settings builders take workspace keyword-only and a workspace's read goes through the participants' layer; every caller names the scope it already used, so no route, page or job behaves differently and no user flow changes.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "a patch release that names no fix"
     }
   ]
 }

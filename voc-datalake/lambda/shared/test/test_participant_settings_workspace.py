@@ -49,19 +49,19 @@ def table():
 def test_the_settings_and_the_audience_are_the_participants_prefixed_settings_partition():
     """The participants' own prefix (shared/scoped_keys.py ``scoped_pk``), built without importing it: the trigger
     bundle ships this module alone."""
-    assert settings_key(A) == {'pk': scoped_pk(A, 'SETTINGS'), 'sk': 'engagement'} == {
+    assert settings_key(workspace=A) == {'pk': scoped_pk(A, 'SETTINGS'), 'sk': 'engagement'} == {
         'pk': f'WS#{A.ws}#SETTINGS', 'sk': 'engagement'}
-    assert board_audience_key(A) == {'pk': f'WS#{A.ws}#SETTINGS', 'sk': 'board_audience'}
-    assert (settings_key(), board_audience_key()) == (SETTINGS_KEY, BOARD_AUDIENCE_KEY)
+    assert board_audience_key(workspace=A) == {'pk': f'WS#{A.ws}#SETTINGS', 'sk': 'board_audience'}
+    assert (settings_key(workspace=None), board_audience_key(workspace=None)) == (SETTINGS_KEY, BOARD_AUDIENCE_KEY)
 
 
 def test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none(table):
     table.put_item(Item={**SETTINGS_KEY, 'company_domains': ['deployment.example'], 'daily_send_cap': 40})
-    table.put_item(Item={**settings_key(A), 'company_domains': ['example.com'], 'daily_send_cap': 90})
+    table.put_item(Item={**settings_key(workspace=A), 'company_domains': ['example.com'], 'daily_send_cap': 90})
 
     assert (load_settings(table, workspace=A)['company_domains'], load_settings(table, workspace=A)['daily_send_cap']) == (
         ['example.com'], 90)
-    assert load_settings(table)['company_domains'] == ['deployment.example']   # the deployment's, untouched
+    assert load_settings(table, workspace=None)['company_domains'] == ['deployment.example']   # the deployment's, untouched
     assert load_settings(table, workspace=B)['company_domains'] == []           # B saved none: the defaults
 
 
@@ -70,7 +70,7 @@ def test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_non
 def test_a_new_person_in_a_workspace_is_judged_by_its_own_settings_not_the_ones_passed(table):
     """The workspace's settings refuse an external address even when the caller passes the deployment's open ones;
     its company's address is added."""
-    table.put_item(Item={**settings_key(A), **CLOSED})
+    table.put_item(Item={**settings_key(workspace=A), **CLOSED})
 
     with pytest.raises(ValueError, match=REASON_EXTERNAL):
         upsert_person(table, OPEN, {'email': 'pat@elsewhere.test'}, origin='manual', created_by='sub-ada', workspace=A)
@@ -90,7 +90,7 @@ def test_a_workspace_with_no_settings_adds_as_the_defaults_say(table):
 def test_an_intake_in_a_workspace_is_judged_by_its_settings_alone(table, reader):
     """``collect_people`` reads the workspace's settings once and judges every new entry by them, its email probes'
     pre-check (``reader`` False) too: never the deployment's ``settings`` passed in."""
-    table.put_item(Item={**settings_key(A), **CLOSED})
+    table.put_item(Item={**settings_key(workspace=A), **CLOSED})
     intake = collect_people(table, OPEN, {'people': [{'email': 'pat@elsewhere.test'}, {'email': 'kim@example.com'}]},
                             created_by='sub-ada', workspace=A, reader=reader)
 
@@ -105,7 +105,7 @@ def test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address(table
 
     create_person(table, email='pat@elsewhere.test', email_lc='pat@elsewhere.test', fields={}, origin='manual',
                   created_by='sub-ada', workspace=A)
-    table.put_item(Item={**settings_key(A), **CLOSED})
+    table.put_item(Item={**settings_key(workspace=A), **CLOSED})
     intake = collect_people(table, OPEN, {'people': [{'email': 'pat@elsewhere.test'}]}, created_by='sub-probe',
                             workspace=A, reader=False)
 
@@ -113,7 +113,7 @@ def test_a_probe_in_a_workspace_learns_nothing_of_a_known_external_address(table
 
 
 def test_the_deployment_is_still_judged_by_the_settings_passed(table):
-    table.put_item(Item={**settings_key(A), 'allow_external_people': True})   # a workspace's: never the deployment's
+    table.put_item(Item={**settings_key(workspace=A), 'allow_external_people': True})   # a workspace's: never the deployment's
     with pytest.raises(ValueError, match=REASON_EXTERNAL):
         upsert_person(table, CLOSED, {'email': 'pat@elsewhere.test'}, origin='manual', created_by='sub-ada',
                       workspace=None)
@@ -167,8 +167,8 @@ def test_the_engagement_row_lands_on_defaults_form_whole_and_the_audience_is_not
     copies = copies_of(deployment, deployment.participants)
 
     assert (report['status'], report['outcome']) == ('ready', 'copied')
-    assert set(copies) == {_pk_sk(settings_key(scope))}
-    engagement = copies[_pk_sk(settings_key(scope))]
+    assert set(copies) == {_pk_sk(settings_key(workspace=scope))}
+    engagement = copies[_pk_sk(settings_key(workspace=scope))]
     assert (engagement['company_domains'], engagement['sender_name'], engagement['migrated_from']) == (
         ['example.com'], 'Research team', {'pk': 'SETTINGS', 'sk': 'engagement'})
 

@@ -18,6 +18,7 @@ from typing import Any, Final
 
 from shared.engagement_common import id_list, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
+from shared.ingest_tables import scoped_calls
 from shared.participants_settings import load_settings, may_add_person
 from shared.participants_store import (
     PERSON_NOT_FOUND,
@@ -95,7 +96,8 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
         raise NotFoundError(PERSON_NOT_FOUND)
     intake = Intake(person_ids=list(person_ids))
     taken: set[str] = set()
-    judged = settings if workspace is None or not new_people else load_settings(table, workspace=workspace)
+    judged = (settings if workspace is None or not new_people
+              else load_settings(scoped_calls(table, workspace), workspace=workspace))
     for entry in new_people:
         try:
             if not reader:

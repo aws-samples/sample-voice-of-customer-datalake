@@ -134,8 +134,8 @@ def post_project_participants(project_id: str):
     # (anyone but an administrator links their own lists only: another's is answered as an unknown list)
     own_lists(_event(), table, list_ids)
     admin = may_read_participants(_event())
-    intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub,
-                            workspace=None, reader=admin)
+    intake = collect_people(table, load_settings(table, engagement_config.brand_name(), workspace=None), body,
+                            created_by=sub, workspace=None, reader=admin)
     for list_id in list_ids:
         link(table, project_id, 'LIST', list_id, sub, workspace=None)
     for person_id in intake.person_ids:
@@ -239,7 +239,7 @@ def _check_capacity(table: Any, active: int, capped_sender: str) -> None:
         raise ValidationError('no_recipients')
     if capped_sender and sent_today_by(table, capped_sender) + active > PER_SENDER_DAILY_CAP:
         raise TooManyRequestsError(SENDER_CAP_REFUSAL)
-    settings = load_settings(table, engagement_config.brand_name())
+    settings = load_settings(table, engagement_config.brand_name(), workspace=None)
     if sent_today(table) + active > int(settings['daily_send_cap']):
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
 

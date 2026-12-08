@@ -78,19 +78,23 @@ def from_item(item: Mapping[str, Any] | None, brand_name: str = '') -> dict[str,
     return settings
 
 
-def settings_partition(workspace: WorkspaceScope | None = None) -> str:
+def settings_partition(*, workspace: WorkspaceScope | None) -> str:
     """The settings rows' partition: ``SETTINGS``, else the workspace's ``WS#{ws}#SETTINGS``."""
     return SETTINGS_PARTITION if workspace is None else workspace.key(SETTINGS_PARTITION)
 
 
-def settings_key(workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def settings_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The engagement settings row of the deployment, or of ``workspace``."""
-    return {'pk': settings_partition(workspace), 'sk': SETTINGS_KEY['sk']}
+    return {'pk': settings_partition(workspace=workspace), 'sk': SETTINGS_KEY['sk']}
 
 
-def load_settings(table: Any, brand_name: str = '', workspace: WorkspaceScope | None = None) -> dict[str, Any]:
-    """The effective settings of the deployment, or of ``workspace`` (its own row; the defaults while it has none)."""
-    return from_item(table.get_item(Key=settings_key(workspace)).get('Item'), brand_name)
+def load_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The effective settings of the deployment, or of ``workspace`` (its own row; the defaults while it has none).
+
+    In a workspace ``table`` is the participants' layer's view of it (``scoped_calls(table, workspace)``), which
+    refuses a key outside the workspace: this module cannot import the layer (the PreSignUp trigger's bundle ships it
+    alone, lib/stacks/core-board-auth.ts), so its callers pass the view (7.454.01)."""
+    return from_item(table.get_item(Key=settings_key(workspace=workspace)).get('Item'), brand_name)
 
 
 def validated_domains(value: object, field: str = 'company_domains', max_items: int = MAX_DOMAINS) -> list[str]:
@@ -163,10 +167,10 @@ def may_add_person(settings: Mapping[str, Any], email_lc: str) -> bool:
 BOARD_AUDIENCE_KEY: Final = {'pk': SETTINGS_PARTITION, 'sk': 'board_audience'}
 
 
-def board_audience_key(workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def board_audience_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The board audience row of the deployment, or of ``workspace`` (D2: the boards' slices write and read it there;
     the derived row's writer and the trigger still use the deployment's)."""
-    return {'pk': settings_partition(workspace), 'sk': BOARD_AUDIENCE_KEY['sk']}
+    return {'pk': settings_partition(workspace=workspace), 'sk': BOARD_AUDIENCE_KEY['sk']}
 
 
 def _strings(value: object) -> frozenset[str]:

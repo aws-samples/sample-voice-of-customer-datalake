@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.454.01] - 2026-12-08
+
+The participants' settings name their scope everywhere: `settings_partition`, `settings_key`, `board_audience_key` and
+`load_settings` take `workspace` keyword-only with no default, and a workspace's settings are read through the
+participants' layer (the commit review's two should-fixes on 7.448.00). No behaviour changes: every caller names the
+scope it already used.
+
+### Changed
+
+- **The builders** (`lambda/shared/participants_settings.py`): `workspace` is keyword-only with no default, so a caller
+  that forgets the scope fails instead of reading the deployment's rules for a workspace's people. The module joins
+  the store guard (`test_project_workspace_keyword.py` `GUARDED`).
+- **The reads through the layer:** `participants_store.upsert_person` and `participants_intake.collect_people` read a
+  workspace's settings through `scoped_calls(table, workspace)`, which refuses a key outside the workspace (D8). The
+  module itself still cannot import the layer, because the PreSignUp trigger's bundle ships it alone
+  (`lib/stacks/core-board-auth.ts`), so its callers pass the view.
+- **The callers** name the deployment (`workspace=None`): the boards' access and audience, the board's promote, the
+  ask routes, the participants' routes' settings read (the settings view, a person's create and its intake) and the
+  send job. The store guard's `LITERAL_NONE` rises by 7 in those six modules, each line saying which call. The hard
+  delete's sweep and the tests name the scope by keyword.
+
+### Tests
+
+- `lambda/shared/test/test_participant_settings_layer.py` (new, 2 tests): a new person's check and an intake's
+  pre-check read the workspace's settings through the layer.
+- Red first: each of 5 one-part breaks turns a test red (the store's or the intake's read back on the raw table; each
+  of `load_settings`, `settings_key` and `board_audience_key` given its default again: the store guard).
+- Changed to the new rule: `test_participant_settings_workspace.py` and the delete's `test_families.py` (the scope by
+  keyword); the store guard's ratchet.
+
+### Tenet check
+
+- **Trust:** D8 helped: a workspace's settings read is checked by the layer as well as by its key (defence in
+  depth: the key was already the workspace's), and a forgotten scope fails rather than reads the deployment's rules.
+  D5 untouched (nothing is deleted or erased).
+- **Scale:** unchanged: the same one GetItem of a fixed key.
+- **What it is not:** no route, job or trigger reads or saves a workspace's settings that did not before.
+
 ## [7.454.00] - 2026-12-08
 
 The asks get their workspace form: an ask, its recipients and their mirrors and its listing are a workspace's own (the
