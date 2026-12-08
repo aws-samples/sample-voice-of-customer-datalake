@@ -18,6 +18,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.453.00] - 2026-12-08
+
+A workspace's own erasure reads its Radar owner list by its prefix, so it reaches a brand keyed with any letters.
+
+### Fixed
+
+- **The Radar walk's owner-list bound (TENETS.md D5's 7.434.00 gap).** A job that names a workspace finds that
+  workspace's Radar review partitions through its owner list, `WS#{ws}#RADAR_OWNED`
+  (`lambda/jobs/retention/radar_walk.py`, 7.337.00). It read the list from the workspace's `RADAR#` prefix up to that
+  prefix plus U+FFFF (`_PAST_THE_LAST`), on the premise that a brand key holds only `[a-z0-9_-]`. The brand list and
+  a message's stamp still hold every new key to that (`is_brand_key`), but 7.434.00's M2 Radar step admits a legacy
+  brand keyed by any fixed point of `brand_key(label)`, which keeps letters of any script, and copies it into
+  default. DynamoDB orders sort keys by their UTF-8 bytes: a key with a letter past the BMP
+  (`brand_key('𝐀cme Labs')` is `'𝐀cme-labs'`, U+1D400) sorts after U+FFFF, so default's own erasure would never read
+  that brand's review partitions. TENETS.md D5 named it (7.434.00); it is closed here.
+- **Now:** the read is bounded by the prefix itself (`begins_with(#sk, :prefix)`), resumed after the partition last
+  walked (`ExclusiveStartKey`, exclusive), so every brand's partitions are reached and the rows named after them
+  (markers, scans) are still never read. `_PAST_THE_LAST` and its comment are gone.
+
+### Tests
+
+- New `lambda/jobs/retention/test/test_radar_walk_bound.py`, its reviews written by the store's own writer under a
+  brand key past the BMP (a legacy key 7.434.00's step copies). Two cases red on 833b482ac and on 1d6ff0105, each at
+  its own assertion:
+  - a workspace's own erasure by author deletes Jane's reviews of both an ASCII brand and that brand
+    (`deleted_radar_items` 2; it was 1);
+  - the walk, a page at a time, lists both brands' review partitions.
+- `test_radar_workspace_erasure.py`'s 27 cases pass unchanged, among them the owner-list test that no row past the
+  review partitions is read.
+
+### Upgrade notes
+
+- **If M2's Radar step (7.434.00) copied a legacy brand whose label holds a letter past the BMP into default**, run
+  again any erasure that named default and finished after that copy. The deployment's erasure Scans voc-radar and the
+  hard delete reads the owner list whole: neither had the bound.
+
+### Tenet check
+
+- **D5:** a workspace's own erasure reaches every Radar review its owner list names, whatever its brand key's letters;
+  TENETS.md D5's 7.434.00 gap is closed.
+- **D8:** the read stays on the workspace's own owner list, through its view (the start key is that list's own).
+- **Build it as if it is already a service (tenet 6):** a read bounded by what it means (the prefix) rather than by a
+  premise about the data; the cost is unchanged (the same Query, the same rows).
+- **What it is not:** no change to Radar's keys, its writers or the deployment's walk.
+
 ## [7.452.00] - 2026-12-08
 
 An erasure by email takes the pauser off a migration copy's `migration_paused`, the field 7.451.00 named as not

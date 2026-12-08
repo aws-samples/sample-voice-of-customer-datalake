@@ -67239,6 +67239,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.453.00",
+      "aliases": [
+        "7.453.0"
+      ],
+      "title": "A workspace's own erasure reads its Radar owner list by its prefix, so it reaches a brand keyed with any letters.",
+      "source": {
+        "changelog": "7.453.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_walk_bound.py::test_a_workspace_job_erases_a_review_of_a_brand_keyed_past_the_bmp",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "81ad278ffe6a131c7c7c5408740232db269aaa4560c01c70ed2f35eafa24c68d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_walk_bound.py::test_the_walk_lists_both_brands_partitions_page_by_page",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "81ad278ffe6a131c7c7c5408740232db269aaa4560c01c70ed2f35eafa24c68d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
