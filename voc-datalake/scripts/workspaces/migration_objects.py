@@ -324,12 +324,16 @@ def _no_renewal() -> None:
 
 
 def _listed_version(s3: Any, bucket: str, family: str, listed: Listed) -> Mapping[str, Any]:
-    """The GetObject of the version ``listed`` names (``IfMatch``); ObjectChanged when it was replaced or removed."""
+    """The GetObject of the version ``listed`` names (``IfMatch``); ObjectChanged when it was replaced or removed,
+    ObjectArchived (one object, never its key) when S3 refuses it as archived (``InvalidObjectState``: a restore that
+    expired between the listing's HEAD and this GET), so the step stops by name, for the operator to restore it."""
     try:
         return s3.get_object(Bucket=bucket, Key=listed.key, IfMatch=listed.etag)
     except Exception as error:
         if _error_code(error) in ('PreconditionFailed', '412', 'NoSuchKey', '404'):
             raise ObjectChanged(family) from error
+        if _error_code(error) == 'InvalidObjectState':
+            raise ObjectArchived(family, 1) from error
         raise
 
 

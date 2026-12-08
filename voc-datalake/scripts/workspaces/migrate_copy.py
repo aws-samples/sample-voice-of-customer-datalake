@@ -2075,6 +2075,8 @@ def _stopped_fields(stopped: Exception) -> dict[str, Any]:
         return {'reason': CHECKPOINT_MOVED}
     if isinstance(stopped, m1.PageCapReached):  # a registry past --max-pages (P1): never judged on part of it
         return {'reason': PAGE_CAP}
+    if isinstance(stopped, objects.ObjectArchived):  # a row's or a feedback item's object refused as archived
+        return _object_stop(stopped)
     if isinstance(stopped, REFUSALS):
         return {'reason': stopped.reason, 'family': stopped.family}
     reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,

@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.466.01] - 2026-12-08
+
+A fix to 7.436.00's `import-processed` step: a restore that expires between the listing and the copy's GET stops the
+step by name, not on a raw S3 error (voc-lead.md, 01:18: deferred to voc-mp-h).
+
+### Fixed
+
+- **An archived object whose restore expired mid-step** (`scripts/workspaces/migration_objects.py`
+  `_listed_version`).
+  - The listing's HEAD saw the restore finished, so the object was not counted archived. The copy's GET came after
+    the restore's days ran out, and S3 refused it with `InvalidObjectState`.
+  - Before, that error went up raw and the step ended as an AWS error.
+  - Now it is `ObjectArchived` for the one object: the step stops `object_archived`, counted (`processed_archived:
+    1`), no key named, before the page's checkpoint, for the operator to restore it again. The page's objects
+    before it are already copied; the rerun redoes the page and finds them `already`.
+  - The dry run reads no `processed/` object, so it cannot see this case: it is `--apply`'s stop alone.
+- **The copy steps name it too** (`scripts/workspaces/migrate_copy.py` `_stopped_fields`): every caller of the
+  listed GET now can see `ObjectArchived`, and a row's object or a feedback item's object refused as archived is
+  reported as the object walks report it (`object_archived`, `{family}_archived`). Without this branch those steps
+  would end on a `KeyError`. No raw or row-object bucket archives today, so it guards a case no rule makes yet.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_s3_prefixes.py`:
+  - a restore that expired before the GET stops the step by name, counted, with no key named and nothing written;
+  - one expired later on a page stops there; the rerun, once restored again, finds the page's first object
+    `already`;
+  - a copy step's page names an archived object as the object walks do;
+  - any other error of the GET (a denied one) goes up as it is, never taken for an archived object (red with every
+    error mapped).
+
+  Each is red with its mapping removed (`_listed_version`'s, `_stopped_fields`'), checked, then restored.
+
+### Upgrade notes
+
+- None: M2 runs by hand from a checkout. Nothing is deployed.
+
+### Tenet check
+
+- **Data first (tenet 1):** an object the copy cannot read stops the step, named, before the page's checkpoint; what
+  it copied before is found `already` by the rerun, so nothing is copied twice or lost.
+- **What it is not:** no change to which objects are copied, to the restore check, or to any other step's outcome.
+
 ## [7.466.00] - 2026-12-08
 
 3h-M3, slice M3-3b, part 3b-1: M3's delta applies what `delta-gone` judged, for the families whose source goes by

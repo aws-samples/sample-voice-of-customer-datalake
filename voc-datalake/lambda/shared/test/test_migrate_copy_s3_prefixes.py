@@ -234,6 +234,63 @@ def test_once_the_archived_files_are_restored_a_rerun_copies_them(script, deploy
         f'ws/{deployment.ws}/{old}', f'ws/{deployment.ws}/{PROCESSED}'}
 
 
+def test_a_restore_that_expired_before_the_get_stops_the_step_by_name(script, deployment):
+    """The listing's HEAD saw the restore; it expired before the copy's GET, which S3 refuses as ``InvalidObjectState``:
+    the step stops ``object_archived``, counted, no key named, nothing written."""
+    from botocore.exceptions import ClientError
+
+    s3 = deployment.s3
+
+    class Expired:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(s3, name)
+
+        def get_object(self, **request: Any) -> Any:
+            if request['Key'] == PROCESSED:
+                raise ClientError({'Error': {'Code': 'InvalidObjectState'}}, 'GetObject')
+            return s3.get_object(**request)
+
+    report = run_copy_step(script, 'import-processed', _wired(script, deployment.store, Expired()), HOLDER)
+
+    assert (report.get('reason'), report.get('processed_archived')) == ('object_archived', 1), report
+    assert 'reviews' not in str(report)
+    assert not _keys(s3, IMPORT, f'ws/{deployment.ws}/')
+
+
+def test_an_expired_restore_later_on_a_page_stops_there_and_the_rerun_finds_the_first_already(script, deployment):
+    """The page's objects before the refused one are copied (a rerun finds them already); the page's checkpoint is not
+    written, so the rerun redoes the page."""
+    from botocore.exceptions import ClientError
+
+    s3, early = deployment.s3, 'processed/reviews_0/2026-11-01.csv'
+    s3.put_object(Bucket=IMPORT, Key=early, Body=b'id,text\n1,early\n', ContentType='text/csv')
+    expired = [True]
+
+    class Expired:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(s3, name)
+
+        def get_object(self, **request: Any) -> Any:
+            if request['Key'] == PROCESSED and expired[0]:
+                raise ClientError({'Error': {'Code': 'InvalidObjectState'}}, 'GetObject')
+            return s3.get_object(**request)
+
+    store = _wired(script, deployment.store, Expired())
+    report = run_copy_step(script, 'import-processed', store, HOLDER)
+    assert (report.get('reason'), report.get('processed_archived')) == ('object_archived', 1)
+    assert set(_keys(s3, IMPORT, f'ws/{deployment.ws}/')) == {f'ws/{deployment.ws}/{early}'}
+
+    expired[0] = False  # restored again by the operator
+    again = run_copy_step(script, 'import-processed', store, HOLDER)
+    assert again['families'] == {'processed': {'read': 2, 'copied': 1, 'already': 1, 'changed': 0}}
+
+
+def test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do(script):
+    """A row's or a feedback item's object refused as archived (the copy steps' own stop): counted, never a key."""
+    assert script._stopped_fields(script.objects.ObjectArchived('projects', 1)) == {
+        'reason': 'object_archived', 'family': 'projects', 'projects_archived': 1}
+
+
 def test_import_processed_refuses_once_default_is_no_longer_the_migrations(script, deployment):
     """Each copy into the import bucket fires the ingestor, which imports for an active workspace: M2 never runs on
     one (the step's opening check), so no copy of a processed file is imported again."""
@@ -275,3 +332,16 @@ def test_m1_no_longer_holds_on_either_prefix_now_they_have_a_step(script):
     assert {'memory-imports/', 'import:processed/'} <= quiet.STEPPED_PREFIXES
     counts = {'memory-imports/': quiet.PrefixCount(quiet.MOVES, 2), 'import:processed/': quiet.PrefixCount(quiet.MOVES, 1)}
     assert quiet.prefixes_verdict(counts)[0] is True
+
+
+def test_any_other_error_of_the_get_goes_up_as_it_is(script):
+    """Only S3's archived refusal is ``object_archived``: a denied GET (or a throttle) is never taken for one."""
+    from botocore.exceptions import ClientError
+
+    class Denied:
+        def get_object(self, **_request: Any) -> Any:
+            raise ClientError({'Error': {'Code': 'AccessDenied'}}, 'GetObject')
+
+    listed = script.objects.Listed(PROCESSED, 1, '"e"')
+    with pytest.raises(ClientError):
+        script.objects.read_listed(Denied(), IMPORT, 'processed', listed)

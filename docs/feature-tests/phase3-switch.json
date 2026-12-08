@@ -73564,6 +73564,63 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.466.01",
+      "aliases": [
+        "7.466.1"
+      ],
+      "title": "A fix to 7.436.00's import-processed step: a restore that expires between the listing and the copy's GET stops the step by name, not on a raw S3 error (voc-lead.md, 01:18: deferred to voc-mp-h).",
+      "source": {
+        "changelog": "7.466.01",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_restore_that_expired_before_the_get_stops_the_step_by_name",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4bbdcef841d99ae84627f9bc9a07bb86a853ab17998d516d224abfb3474fe31c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_a_copy_steps_page_names_an_archived_object_as_the_object_walks_do",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1d62bcca42cce3b7a80b7e6a13167ca725a6e17784acab5e3ca62aae3839a1e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_an_expired_restore_later_on_a_page_stops_there_and_the_rerun_finds_the_first_already",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a1d62bcca42cce3b7a80b7e6a13167ca725a6e17784acab5e3ca62aae3839a1e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_any_other_error_of_the_get_goes_up_as_it_is",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1dea52352f48998a827e616f9c0f05f80eeff6772cbecb0ee102c3cced2dcefe",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
