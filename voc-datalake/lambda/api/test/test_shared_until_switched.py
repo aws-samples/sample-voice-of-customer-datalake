@@ -113,8 +113,10 @@ def test_each_engagement_write_is_refused_from_a_workspace_other_than_default(la
         assert world.participants.scan()['Items'] == before
 
 
-#: Each write's own answer from default with nothing seeded: it went on past the refusal to its own checks.
-GOES_ON = {'new-list': 201, 'promote': 404, 'list-members': 404, 'new-person': 201, 'project-participants': 404}
+#: Each write's own answer from default with nothing seeded: it went on past the refusal to its own checks. Promote's
+#: own first check, since 7.455.00, is the boards' refusal in any workspace (default's requests are its own; Promote
+#: reads the deployment's: shared/feature_boards_access.py ``refuse_in_workspace``), a 400 of its own code.
+GOES_ON = {'new-list': 201, 'promote': 400, 'list-members': 404, 'new-person': 201, 'project-participants': 404}
 
 
 @pytest.mark.parametrize(('case', 'method', 'path', 'body'),

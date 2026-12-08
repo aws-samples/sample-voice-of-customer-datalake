@@ -187,8 +187,8 @@
       "editor": "Edycja",
       "viewer": "Podgląd"
     },
-    "sharedData": "Każdy obszar roboczy ma własne opinie, pulpity, markę, rozwiązane problemy, kategorie, wymiary, zasady źródeł, rozmowy z asystentem, pamięć, bibliotekę dokumentów i Radar, a wtyczki włączone przez jego administratorów zbierają do niego opinie. Projekty, osoby, agenci, tablice opinii, podsumowanie na stronie głównej i pozostałe ustawienia są nadal wspólne dla wszystkich obszarów roboczych.",
-    "deploymentShared": "Projekty, osoby, agenci, tablice opinii, ustawienia firmy i podsumowanie na stronie głównej są wspólne dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
+    "sharedData": "Każdy obszar roboczy ma własne opinie, pulpity, markę, rozwiązane problemy, kategorie, wymiary, zasady źródeł, rozmowy z asystentem, pamięć, bibliotekę dokumentów i Radar, a wtyczki włączone przez jego administratorów zbierają do niego opinie. Projekty, osoby, agenci, podsumowanie na stronie głównej i pozostałe ustawienia są nadal wspólne dla wszystkich obszarów roboczych.",
+    "deploymentShared": "Projekty, osoby, agenci, ustawienia firmy i podsumowanie na stronie głównej są wspólne dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: to, co tu widzisz i tworzysz, nie należy tylko do {{name}}.",
     "sharedUntilSwitched": "Projekty, osoby i agenci są współdzielone w całym wdrożeniu, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym lub w domyślnym obszarze roboczym.",
     "sharedInEveryWorkspace": "Osoby i agenci są wspólni dla całego wdrożenia, dopóki obszary robocze nie zostaną włączone: zrób to poza obszarem roboczym.",
     "moreFailed": "Nie udało się wczytać następnej strony. Wybierz Pokaż więcej, aby spróbować ponownie.",

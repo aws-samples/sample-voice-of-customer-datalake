@@ -20,6 +20,9 @@ import { createHash } from 'node:crypto';
 const INSIGHTS = '/feature-requests/insights';
 const ENRICH = '/feature-requests/insights/enrich';
 const SEARCH = '/feature-requests/search';
+/** lambda/shared/feature_boards_access.py NOT_IN_WORKSPACE_YET, word for word. */
+const NOT_IN_WORKSPACE_YET = "The feedback boards' insights, search and Promote aren't available in a workspace yet: "
+  + "they read only the deployment's requests.";
 const MAX_DAYS = 3650;
 const TOP_LIMIT = 20;
 const ENRICH_PAGE = 2;
@@ -163,6 +166,12 @@ const HANDLERS = {
 export function handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer, entriesFor, onRefusal }) {
   const route = ownRoute(req, url);
   if (route === null) return false;
+  // Refused in any workspace, by the header alone (lambda/shared/feature_boards_access.py refuse_in_workspace).
+  const header = req.headers['x-workspace-id'];
+  if (typeof header === 'string' && header.trim() !== '') {
+    send(400, { success: false, error: NOT_IN_WORKSPACE_YET, code: 'not_per_workspace_yet' });
+    return true;
+  }
   shared.collectJson(req, res, (raw) => {
     const body = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     try {

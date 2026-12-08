@@ -22,6 +22,8 @@ import type { FeatureBoard } from '../../api/featureBoardsSchema'
 import { adminPath } from '../Settings/adminPaths'
 import { APP_BOARDS_PATH } from './boardPaths'
 import { pageHref } from '../../workspace/workspacePath'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { useIsAdmin } from '../../store/authStore'
 
 export interface BoardHost {
   readonly api: FeatureRequestsApi
@@ -67,8 +69,21 @@ export function boardEditorPath(boardId: string): string {
 }
 
 /** Board configuration is an app-pool admin's (the editor lives in the app's Administration). */
-export function isAppAdmin(viewer: BoardViewer | undefined): boolean {
+function isAppAdmin(viewer: BoardViewer | undefined): boolean {
   return viewer !== undefined && viewer.is_admin && viewer.pool === 'app'
+}
+
+/**
+ * Whether the board admin controls show: `isAppAdmin`, and inside a workspace also the deployment's `admins` group.
+ * The server makes a workspace's own admin its boards' admin (7.455.00), but those controls lead into Administration
+ * (the gear, a card's Edit), whose route is still the deployment's admins' (AdminRoute): someone with one and not the
+ * other would meet a dead end or a 403 there, so they show only to someone with both until the boards' administration
+ * follows the workspace's role. Outside a workspace the two are one rule, as before.
+ */
+export function useConfiguresBoards(viewer: BoardViewer | undefined): boolean {
+  const inWorkspace = useCurrentWorkspace() !== null
+  const deploymentAdmin = useIsAdmin()
+  return isAppAdmin(viewer) && (!inWorkspace || deploymentAdmin)
 }
 
 /**

@@ -20,7 +20,7 @@ import { currentWorkspaceKey } from '../api/workspacesApi'
 import { setCurrentWorkspace } from './currentWorkspace'
 import DeploymentDataNotice from './DeploymentDataNotice'
 
-const TEXT = /Projects, people, agents, feedback boards, company settings and the home brief are shared across the deployment until workspaces are switched on/
+const TEXT = /Projects, people, agents, company settings and the home brief are shared across the deployment until workspaces are switched on/
 
 function renderNotice(workspace: Record<string, unknown>): QueryClient {
   routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { platform_admin: false, trial: null, playbook: null, ...workspace } }) })
@@ -60,10 +60,11 @@ describe('DeploymentDataNotice', () => {
 
 describe('the pages that show or write the deployment’s data carry the note', () => {
   // Room votes render inside Prioritization and Plans inside Agents (PRFAQRow.tsx, Agents.tsx), so those pages' note
-  // covers them; the public vote page (/vote) is outside any workspace.
+  // covers them; the public vote page (/vote) is outside any workspace. The feedback boards are a workspace's own
+  // (7.455.00): their pages carry no note, and their Insights tab says it is not available in a workspace yet.
   it.each([
     'Projects/Projects.tsx', 'ProjectDetail/ProjectDetail.tsx', 'Prioritization/Prioritization.tsx',
-    'FeatureRequests/FeatureRequests.tsx', 'FeatureRequests/BoardPage.tsx', 'Participants/Participants.tsx', 'Company/Company.tsx', 'Home/Home.tsx',
+    'Participants/Participants.tsx', 'Company/Company.tsx', 'Home/Home.tsx',
     'Agents/Agents.tsx', 'Connect/Connect.tsx',
   ])('%s', (page) => {
     const source = readFileSync(join(__dirname, '..', 'pages', page), 'utf8')

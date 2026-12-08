@@ -135,6 +135,7 @@
     "deleteMessage": "«{{title}}» y todos sus apoyos se eliminan para todas las personas."
   },
   "promote": {
+    "notInWorkspace": "«Convertir en proyecto» aún no está disponible en un espacio de trabajo: solo lee las solicitudes de los tableros de la implementación.",
     "title": "Convertir en proyecto",
     "hint": "Cada apoyo y contacto de cliente entra en una lista de participantes vinculada al proyecto, para pedirles opinión por correo.",
     "project": "Proyecto",
@@ -280,6 +281,7 @@
     "archived": "Archivado",
     "paused": "En pausa",
     "pausedNotice": "En pausa: las nuevas solicitudes y los votos están cerrados por ahora.",
+    "filingNotInWorkspace": "Las nuevas solicitudes y los votos aún no están disponibles en un espacio de trabajo: lo estarán cuando un borrado por correo electrónico llegue a los tableros de un espacio de trabajo.",
     "lifecycle": {
       "pause": "Pausar",
       "resume": "Reanudar",
@@ -309,6 +311,7 @@
     "insights": "Análisis"
   },
   "insights": {
+    "notInWorkspace": "El análisis aún no está disponible en un espacio de trabajo: solo cuenta las solicitudes de los tableros de la implementación, nunca las de este espacio de trabajo.",
     "label": "Análisis de los tableros",
     "intro": "Lo que dicen las solicitudes de los tableros, separado de las métricas de reseñas.",
     "board": "Tablero",

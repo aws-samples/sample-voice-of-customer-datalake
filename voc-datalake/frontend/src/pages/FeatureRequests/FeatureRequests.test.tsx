@@ -4,7 +4,7 @@
  * `?request=<id>` link opening that request on its board.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { renderWithQueryClient } from '@test/query-client'
@@ -12,8 +12,16 @@ import { ApiError } from '../../lib/errors'
 import { SearchProbe } from './search-probe-fixtures'
 import { ADMIN, APP_USER, BOARD_USER, fakeBoard, fixtureBoard, fixtureRequest } from './feature-board-fixtures'
 import type { BoardViewer, FeatureRequestsApi } from '../../api/featureRequestsApi'
+import { ACME } from '../../test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 const app: { api: FeatureRequestsApi | null } = vi.hoisted(() => ({ api: null }))
+/** The deployment's admins group, as Administration's route reads it (store/authStore.ts useIsAdmin). */
+const auth = vi.hoisted(() => ({ deploymentAdmin: true }))
+vi.mock('../../store/authStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../store/authStore')>(),
+  useIsAdmin: () => auth.deploymentAdmin,
+}))
 vi.mock('./boardContext', async (importOriginal) => {
   const original = await importOriginal<typeof import('./boardContext')>()
   return { ...original, get APP_BOARD_HOST() { return { api: app.api, basePath: '/feature-requests', session: 'app' } } }
@@ -113,6 +121,38 @@ describe('admin-only controls', () => {
     expect(service.getByRole('link', { name: 'Edit Customer service issues' }))
       .toHaveAttribute('href', '/admin/access/boards/brd_service')
     expect(screen.getByRole('link', { name: 'Configure boards' })).toHaveAttribute('href', '/admin/access/boards')
+  })
+
+  it('in a workspace give its board admin Edit and the gear only when Administration admits them too', async () => {
+    // (7.455.00: the server's board admin there is the workspace's admin; Administration's route still asks the
+    // deployment's admins group, so one without the other would meet a dead end)
+    setCurrentWorkspace(ACME)
+    try {
+      auth.deploymentAdmin = false
+      renderPage(ADMIN)
+      const service = await card('brd_service')
+      expect(service.queryByRole('link', { name: 'Edit Customer service issues' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Configure boards' })).not.toBeInTheDocument()
+      cleanup()
+      auth.deploymentAdmin = true
+      renderPage(ADMIN)
+      expect((await card('brd_service')).getByRole('link', { name: 'Edit Customer service issues' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Configure boards' })).toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+      auth.deploymentAdmin = true
+    }
+  })
+
+  it('outside a workspace give the board admin Edit and the gear whatever the group check says, as before', async () => {
+    auth.deploymentAdmin = false
+    try {
+      renderPage(ADMIN)
+      expect((await card('brd_service')).getByRole('link', { name: 'Edit Customer service issues' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Configure boards' })).toBeInTheDocument()
+    } finally {
+      auth.deploymentAdmin = true
+    }
   })
 
   it('give an admin Pause and Archive on a board in use, but no Delete', async () => {
@@ -219,6 +259,17 @@ describe('the page tabs', () => {
     renderPage(ADMIN, '/feature-requests/insights')
     expect(await screen.findByRole('tab', { name: 'Insights' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText('3 boards, admin true')).toBeInTheDocument()
+  })
+
+  it('in a workspace says Insights are not available there yet, and renders none of the deployment’s', async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderPage(ADMIN, '/feature-requests/insights')
+      expect(await screen.findByRole('note')).toHaveTextContent("Insights aren't available in a workspace yet")
+      expect(screen.queryByTestId('insights-stub')).not.toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('reads no tab from the query (no `?tab=insights` link of before is redirected)', async () => {

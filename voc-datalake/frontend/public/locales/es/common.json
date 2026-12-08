@@ -197,8 +197,8 @@
       "editor": "Edición",
       "viewer": "Lectura"
     },
-    "sharedData": "Cada espacio de trabajo tiene sus propios comentarios, paneles, marca, problemas resueltos, categorías, dimensiones, políticas de fuentes, conversaciones con el asistente, memoria, biblioteca de documentos y Radar, y los plugins que activan sus administradores recopilan comentarios en él. Los proyectos, las personas, los agentes, los tableros de comentarios, el resumen de inicio y los demás ajustes siguen compartidos por todos los espacios de trabajo.",
-    "deploymentShared": "Los proyectos, las personas, los agentes, los tableros de comentarios, los ajustes de la empresa y el resumen de inicio se comparten en toda la implementación hasta que se activen los espacios de trabajo: lo que ves y creas aquí no es solo de {{name}}.",
+    "sharedData": "Cada espacio de trabajo tiene sus propios comentarios, paneles, marca, problemas resueltos, categorías, dimensiones, políticas de fuentes, conversaciones con el asistente, memoria, biblioteca de documentos y Radar, y los plugins que activan sus administradores recopilan comentarios en él. Los proyectos, las personas, los agentes, el resumen de inicio y los demás ajustes siguen compartidos por todos los espacios de trabajo.",
+    "deploymentShared": "Los proyectos, las personas, los agentes, los ajustes de la empresa y el resumen de inicio se comparten en toda la implementación hasta que se activen los espacios de trabajo: lo que ves y creas aquí no es solo de {{name}}.",
     "sharedUntilSwitched": "Los proyectos, las personas y los agentes se comparten en toda la implementación hasta que se activen los espacios de trabajo: hazlo fuera de un espacio de trabajo o en el espacio de trabajo predeterminado.",
     "sharedInEveryWorkspace": "Las personas y los agentes se comparten en todo el despliegue hasta que se activen los espacios de trabajo: hazlo fuera de un espacio de trabajo.",
     "moreFailed": "No se pudo cargar la página siguiente. Elige Mostrar más para volver a intentarlo.",

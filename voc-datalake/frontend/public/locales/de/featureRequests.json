@@ -134,6 +134,7 @@
     "deleteMessage": "„{{title}}“ und alle Unterstützungen werden für alle gelöscht."
   },
   "promote": {
+    "notInWorkspace": "„Zum Projekt machen“ ist in einem Arbeitsbereich noch nicht verfügbar: Es liest nur die Board-Anfragen der Bereitstellung.",
     "title": "Zum Projekt machen",
     "hint": "Alle Unterstützer und Kundenkontakte kommen auf eine mit dem Projekt verknüpfte Teilnehmerliste, damit Sie sie per E-Mail um Feedback bitten können.",
     "project": "Projekt",
@@ -273,6 +274,7 @@
     "archived": "Archiviert",
     "paused": "Pausiert",
     "pausedNotice": "Pausiert: Neue Anfragen und Stimmen sind vorerst geschlossen.",
+    "filingNotInWorkspace": "Neue Anfragen und Stimmen sind in einem Arbeitsbereich noch nicht verfügbar: Sie werden es, sobald eine Löschung per E-Mail-Adresse die Boards eines Arbeitsbereichs erreicht.",
     "lifecycle": {
       "pause": "Pausieren",
       "resume": "Fortsetzen",
@@ -302,6 +304,7 @@
     "insights": "Auswertung"
   },
   "insights": {
+    "notInWorkspace": "Die Auswertung ist in einem Arbeitsbereich noch nicht verfügbar: Sie zählt nur die Board-Anfragen der Bereitstellung, nie die dieses Arbeitsbereichs.",
     "label": "Board-Auswertung",
     "intro": "Was die Wünsche auf den Boards sagen, getrennt von den Bewertungskennzahlen.",
     "board": "Board",

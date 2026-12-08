@@ -206,28 +206,13 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /review/<share_id>/comments',
         'POST /review/<share_id>/comments/<comment_id>/replies',
     }),
-    'feature_boards_routes.py': frozenset({
-        'DELETE /feature-requests/boards/<board_ref>',
-        'GET /feature-requests/boards',
-        'GET /feature-requests/boards/<board_ref>',
-        'POST /feature-requests/boards',
-        'PUT /feature-requests/boards/<board_ref>',
-    }),
     'feature_requests_insights_routes.py': frozenset({
         'GET /feature-requests/insights',
         'POST /feature-requests/insights/enrich',
     }),
+    # Promote writes the deployment's participants (refused in a workspace until their seam opens): B2b.
     'feature_requests_routes.py': frozenset({
-        'DELETE /feature-requests/<request_id>',
-        'DELETE /feature-requests/<request_id>/supports/<support_id>',
-        'GET /feature-requests',
-        'GET /feature-requests/<request_id>',
-        'POST /feature-requests',
         'POST /feature-requests/<request_id>/promote',
-        'POST /feature-requests/<request_id>/supports',
-        'PUT /feature-requests/<request_id>',
-        'PUT /feature-requests/<request_id>/status',
-        'PUT /feature-requests/<request_id>/supports/<support_id>',
     }),
     'feature_requests_search_routes.py': frozenset({
         'GET /feature-requests/search',

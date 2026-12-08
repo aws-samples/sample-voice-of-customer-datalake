@@ -41,15 +41,15 @@ describe('FeatureRequestsMatched', () => {
   it('reads every board once in the wizard window when no board is picked', async () => {
     renderCount({})
     expect(await screen.findByTestId('feature-requests-matched')).toHaveTextContent('Also 4 feature requests from the boards.')
-    expect(getFeatureRequestInsights).toHaveBeenCalledExactlyOnceWith({ days: 30 })
+    expect(getFeatureRequestInsights).toHaveBeenCalledExactlyOnceWith({ days: 30 }, 'deployment')
   })
 
   it('reads each picked board and adds them up', async () => {
     getFeatureRequestInsights.mockImplementation(({ board }: { board?: string }) => Promise.resolve(insights(board === 'brd_a' ? 1 : 2)))
     renderCount({ featureRequestBoardIds: ['brd_a', 'brd_b'] })
     expect(await screen.findByTestId('feature-requests-matched')).toHaveTextContent('Also 3 feature requests from the boards.')
-    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_a', days: 30 })
-    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_b', days: 30 })
+    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_a', days: 30 }, 'deployment')
+    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_b', days: 30 }, 'deployment')
   })
 
   it('says "at least" when a board stopped at the read budget', async () => {
@@ -61,7 +61,7 @@ describe('FeatureRequestsMatched', () => {
   it.each([[0], [9999]])('reads a %i-day window as all time', async (days) => {
     renderCount({ days })
     await screen.findByTestId('feature-requests-matched')
-    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ days: 0 })
+    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ days: 0 }, 'deployment')
   })
 
   it('reads nothing and shows nothing when the box is not ticked', () => {
@@ -73,7 +73,7 @@ describe('FeatureRequestsMatched', () => {
   it('shows nothing when a read fails', async () => {
     getFeatureRequestInsights.mockRejectedValue(new Error('API Error: 500'))
     renderCount({})
-    await waitFor(() => { expect(getFeatureRequestInsights).toHaveBeenCalledWith({ days: 30 }) })
+    await waitFor(() => { expect(getFeatureRequestInsights).toHaveBeenCalledWith({ days: 30 }, 'deployment') })
     expect(screen.queryByTestId('feature-requests-matched')).not.toBeInTheDocument()
   })
 })
@@ -86,7 +86,7 @@ describe('in the wizard preview', () => {
       { wrapper: createWizardWrapper() },
     )
     expect(await screen.findByTestId('feature-requests-matched')).toHaveTextContent('Also 4 feature requests from the boards.')
-    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_sales', days: defaultContextConfig.days })
+    expect(getFeatureRequestInsights).toHaveBeenCalledWith({ board: 'brd_sales', days: defaultContextConfig.days }, 'deployment')
     expect(previewFeedback.mock.calls[0]?.[1]).not.toHaveProperty('include_feature_requests')
   })
 })

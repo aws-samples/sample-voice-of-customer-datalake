@@ -40,8 +40,9 @@ function evidenceCountQueries(selection: EvidenceCountSelection): InsightsQuery[
 function useEvidenceCount(selection: EvidenceCountSelection): EvidenceCount | null {
   return useQueries({
     queries: evidenceCountQueries(selection).map((query) => ({
-      queryKey: featureRequestInsightKeys.insights(query),
-      queryFn: () => getFeatureRequestInsights(query),
+      // The deployment's count, as the picker's boards and the evidence the run reads (7.455.00; the projects' switch off).
+      queryKey: [...featureRequestInsightKeys.insights(query), 'deployment'],
+      queryFn: () => getFeatureRequestInsights(query, 'deployment'),
       staleTime: COUNT_STALE_MS,
       retry: false,
     })),

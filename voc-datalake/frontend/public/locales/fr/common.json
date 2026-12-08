@@ -197,8 +197,8 @@
       "editor": "Édition",
       "viewer": "Lecture"
     },
-    "sharedData": "Chaque espace de travail a ses propres retours, tableaux de bord, marque, problèmes résolus, catégories, dimensions, politiques des sources, conversations avec l’assistant, mémoire, bibliothèque de documents et Radar, et les plugins qu’activent ses administrateurs y collectent des retours. Les projets, les personnes, les agents, les tableaux de retours, le brief de l’accueil et les autres paramètres restent partagés par tous les espaces de travail.",
-    "deploymentShared": "Les projets, les personnes, les agents, les tableaux de retours, les paramètres de l’entreprise et le brief de l’accueil sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : ce que vous voyez et créez ici n’appartient pas qu’à {{name}}.",
+    "sharedData": "Chaque espace de travail a ses propres retours, tableaux de bord, marque, problèmes résolus, catégories, dimensions, politiques des sources, conversations avec l’assistant, mémoire, bibliothèque de documents et Radar, et les plugins qu’activent ses administrateurs y collectent des retours. Les projets, les personnes, les agents, le brief de l’accueil et les autres paramètres restent partagés par tous les espaces de travail.",
+    "deploymentShared": "Les projets, les personnes, les agents, les paramètres de l’entreprise et le brief de l’accueil sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : ce que vous voyez et créez ici n’appartient pas qu’à {{name}}.",
     "sharedUntilSwitched": "Les projets, les personnes et les agents sont partagés dans tout le déploiement jusqu’à l’activation des espaces de travail : faites-le hors d’un espace de travail ou dans l’espace de travail par défaut.",
     "sharedInEveryWorkspace": "Les personnes et les agents sont partagés dans tout le déploiement jusqu'à l'activation des espaces de travail : faites-le en dehors d'un espace de travail.",
     "moreFailed": "La page suivante n’a pas pu être chargée. Choisissez Afficher plus pour réessayer.",

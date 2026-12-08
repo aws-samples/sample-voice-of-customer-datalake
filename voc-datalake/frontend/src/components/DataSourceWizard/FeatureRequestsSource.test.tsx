@@ -14,7 +14,8 @@ import type { FeatureBoard } from '../../api/featureBoardsSchema'
 const listBoards = vi.hoisted(() => vi.fn())
 vi.mock('../../api/featureRequestsApi', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../api/featureRequestsApi')>(),
-  appFeatureRequestsApi: { listBoards },
+  // The deployment's boards (7.455.00: a project's board evidence reads the deployment's requests from any page).
+  deploymentFeatureRequestsApi: { listBoards },
 }))
 vi.mock('../../hooks/useDisplayLabels', () => ({ useDisplayLabels: () => ({ source: (id: string) => id, category: (id: string) => id }) }))
 import FeatureRequestsSource from './FeatureRequestsSource'

@@ -10,7 +10,7 @@
 // `x-mock-board-viewer: user` to act as a second, non-admin app user with its own email (the e2e
 // "user" role: its +1 on a request the admin filed is its own, never the admin's 409).
 import {
-  Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, fieldValues, handleBoardRoutes, refuse, refuseWhenPaused, registerRequestQueries, templateOfBoard,
+  Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, enterPlace, fieldValues, handleBoardRoutes, refuse, refuseWhenPaused, registerRequestQueries, templateOfBoard,
 } from './mock-boards.js';
 import { handleFeatureRequestInsightRoutes, textSha16 } from './mock-feature-request-insights.js';
 import { refuseDeploymentWrite } from './mock-workspaces.js';
@@ -28,6 +28,14 @@ const BOARD_VIEWER = { email: 'sam.seller@example.com', name: 'Sam Seller', is_a
 const APP_USER_VIEWER = { email: 'e2e.user@example.com', name: 'E2E User', is_admin: false, pool: 'app' };
 
 const fail = (status, error) => [status, { success: false, error }];
+/** lambda/shared/feature_boards_access.py NOT_FILED_IN_WORKSPACE_YET and NOT_IN_WORKSPACE_YET, word for word, with their code. */
+const NOT_FILED_IN_WORKSPACE_YET = "New requests and +1s aren't available in a workspace yet: they will be once an "
+  + "erasure by email reaches a workspace's boards.";
+const NOT_IN_WORKSPACE_YET = "The feedback boards' insights, search and Promote aren't available in a workspace yet: "
+  + "they read only the deployment's requests.";
+const notInWorkspace = (error) => [400, { success: false, error, code: 'not_per_workspace_yet' }];
+/** The request names a workspace (a non-blank X-Workspace-Id, as shared/request_workspace.py names_a_workspace). */
+const namesWorkspace = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'].trim() !== '';
 const counter = { next: 100 };
 const newId = (prefix) => `${prefix}_${(counter.next++).toString(16).padStart(16, '0')}`;
 const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -341,14 +349,19 @@ function route(req, match, body, viewer, shared, url) {
   const [, rawId, sub, rawSupportId] = match;
   if (rawId === undefined) {
     if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
-    if (req.method === 'POST') return createRequest(body, viewer);
+    // A new request in a workspace: the API's 400 (no erasure by email reaches a workspace's boards before B4).
+    if (req.method === 'POST') return namesWorkspace(req) ? notInWorkspace(NOT_FILED_IN_WORKSPACE_YET) : createRequest(body, viewer);
     return fail(405, 'Method not allowed');
   }
   // Promote makes the deployment's list and links its project: refused first from another workspace, before the
   // request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
   const refusal = sub === 'promote' && req.method === 'POST' ? refuseDeploymentWrite(req, shared) : null;
   if (refusal !== null) return refusal;
+  if (sub === 'promote' && req.method === 'POST' && namesWorkspace(req)) return notInWorkspace(NOT_IN_WORKSPACE_YET);
   const entry = find(decodeURIComponent(rawId), viewer);
+  if (sub === 'supports' && rawSupportId === undefined && req.method === 'POST' && namesWorkspace(req)) {
+    return notInWorkspace(NOT_FILED_IN_WORKSPACE_YET);  // found, then refused, as the API (refuse_filing_in_workspace)
+  }
   if (sub === undefined) return requestRoute(req, entry, body, viewer);
   if (sub === 'supports' && rawSupportId !== undefined && (req.method === 'PUT' || req.method === 'DELETE')) {
     return changeSupport(entry, decodeURIComponent(rawSupportId), body, viewer, req.method);
@@ -393,12 +406,19 @@ const refusalAnswer = (error) => (error instanceof Refusal ? fail(error.status, 
 /** Returns true when it handled the request. */
 export function handleFeatureRequestRoutes(req, res, url, send, shared) {
   if (handleBoardRoutes(req, res, url, send, shared, viewerOf)) return true;
-  if (handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer: viewerOf(req), entriesFor, onRefusal: refusalAnswer })) return true;
+  // The insights read the deployment's boards (lambda/shared/feature_requests_insights_routes.py): entered when their
+  // read runs, inside the body's callback, so another request's place cannot slip in between.
+  const deploymentEntries = (...args) => {
+    enterPlace({ headers: {} });
+    return entriesFor(...args);
+  };
+  if (handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer: viewerOf(req), entriesFor: deploymentEntries, onRefusal: refusalAnswer })) return true;
   const match = url.pathname.match(PATH);
   if (!match) return false;
   const viewer = viewerOf(req);
   shared.collectJson(req, res, (body) => {
     try {
+      enterPlace(req);  // a request's board is the place's own (mock-boards.js)
       send(...route(req, match, body ?? {}, viewer, shared, url));
     } catch (error) {
       send(...refusalAnswer(error));

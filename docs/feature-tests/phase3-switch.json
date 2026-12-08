@@ -70612,6 +70612,125 @@
         "reviewed_at": null
       },
       "uncertain": "a patch release that names no fix"
+    },
+    {
+      "id": "7.455.00",
+      "aliases": [
+        "7.455.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B2a (voc-mp-g's design, voc-lead.md 21:15 and 00:09): the boards' and requests' routes act in the request's workspace, the engagement API's first routes to.",
+      "source": {
+        "changelog": "7.455.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_in_a_workspace_its_admins_are_the_board_admins_never_the_deployments_group",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_without_a_workspace_the_deployments_admins_are_the_board_admins_as_before",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_new_request_or_support_is_refused_in_a_workspace_and_stores_nothing_the_deployments_as_before",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_group[board-edit]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_board_has_no_share_link_the_deployments_has",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_insights_and_search_are_refused_in_a_workspace_and_answer_outside[insights]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_promote_is_refused_in_default_whose_requests_are_its_own",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_board_deleted_with_its_requests_in_a_workspace_leaves_every_other_place_whole",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_write_no_raw_copy_and_queue_no_enrichment_the_deployments_do",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e6d95875878291eb81cd47911ddce0b83e86331bd93ac840386b7c72209452a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts",
+          "title": "feedback boards in a workspace > a workspace's board is its own; the deployment's list does not show it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8e5ba0e7cf46378d673282b5f2369b425646c7365c7562b8316283d1d3eabc23",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

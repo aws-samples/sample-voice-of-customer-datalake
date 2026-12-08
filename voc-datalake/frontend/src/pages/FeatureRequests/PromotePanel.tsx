@@ -16,6 +16,7 @@ import { projectsKey } from '../../api/projectQueryKeys'
 import { LabeledField } from '../../components/LabeledField/LabeledField'
 import WriteError from './WriteError'
 import { useDeploymentShared, useSharedRefusalText, useSharedStoreWriteRefused } from '../../workspace/sharedUntilSwitched'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useBoardWrite } from './useBoardQueries'
 import type { FeatureRequest, PromoteResult } from '../../api/featureRequestsApi'
 import { SKIP_REASON_LABELS } from './boardLabels'
@@ -66,10 +67,15 @@ export default function PromotePanel({ request }: Readonly<{ request: FeatureReq
   )
   // A Promote writes the deployment's people (a shared store): refused here up front, before a new project is made
   // for it, as the server refuses the Promote (3h-S12a-1: with the projects' switch on the project would be made).
-  const refused = useSharedStoreWriteRefused()
+  // And in any workspace, default too (7.455.00): its requests are its own, and a Promote reads the deployment's
+  // (the server's 400, feature_boards_access.py refuse_in_workspace), so it is off there, before any project is made.
+  const inWorkspace = useCurrentWorkspace() !== null
+  const refused = useSharedStoreWriteRefused() || inWorkspace
   // (said only once the server answered that it shares: while the answer is coming, Promote is simply off)
   const shared = useDeploymentShared()
   const sharedText = useSharedRefusalText()
+  const workspaceNote = inWorkspace ? t('promote.notInWorkspace') : null
+  const note = shared ? sharedText : workspaceNote
   const ready = !refused && choice !== '' && (choice !== NEW_PROJECT || newName.trim() !== '')
   return (
     <section className="card p-3 space-y-3" aria-label={t('promote.title')}>
@@ -91,7 +97,7 @@ export default function PromotePanel({ request }: Readonly<{ request: FeatureReq
           {(id) => <input id={id} className="input w-full" value={newName} maxLength={200} onChange={(e) => setNewName(e.target.value)} />}
         </LabeledField>
       ) : null}
-      {shared ? <p role="note" className="text-xs text-muted">{sharedText}</p> : null}
+      {note === null ? null : <p role="note" className="text-xs text-muted">{note}</p>}
       <WriteError error={promote.error} />
       {result ? <PromoteOutcome result={result} /> : null}
       <button type="button" className="btn btn-primary btn-sm" disabled={!ready || promote.isPending}

@@ -135,6 +135,7 @@
     "deleteMessage": "“{{title}}” e todos os apoios serão excluídos para todos."
   },
   "promote": {
+    "notInWorkspace": "\"Promover a projeto\" ainda não está disponível em um espaço de trabalho: lê apenas as solicitações dos quadros da implantação.",
     "title": "Promover a projeto",
     "hint": "Cada apoiador e contato de cliente entra numa lista de participantes ligada ao projeto, para que você possa pedir feedback por e-mail.",
     "project": "Projeto",
@@ -280,6 +281,7 @@
     "archived": "Arquivado",
     "paused": "Pausado",
     "pausedNotice": "Pausado: novas solicitações e votos estão fechados por enquanto.",
+    "filingNotInWorkspace": "Novas solicitações e votos ainda não estão disponíveis em um espaço de trabalho: estarão quando uma exclusão por e-mail alcançar os quadros de um espaço de trabalho.",
     "lifecycle": {
       "pause": "Pausar",
       "resume": "Retomar",
@@ -309,6 +311,7 @@
     "insights": "Análise"
   },
   "insights": {
+    "notInWorkspace": "A análise ainda não está disponível em um espaço de trabalho: ela conta apenas as solicitações dos quadros da implantação, nunca as deste espaço de trabalho.",
     "label": "Análise dos quadros",
     "intro": "O que dizem os pedidos dos quadros, separado das métricas de avaliações.",
     "board": "Quadro",

@@ -111,6 +111,22 @@
       ],
       "name": "_table",
       "reason": "per-module table openers (`get_dynamodb_resource().Table(name)`): each module's one raw `.Table(` call, which lambda/shared/test/test_ws_raw_access.py counts per module; the heartbeat, the brief worker and memory retention open voc-workspaces through theirs for the migration's freeze read (3h-M3s-3 to 3h-M3s-5)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/feature_boards_routes.py",
+        "voc-datalake/lambda/shared/feature_requests_routes.py"
+      ],
+      "name": "_scope",
+      "reason": "each boards route module's own workspace resolution (7.455.00): the cross-workspace detector (api/test/test_cross_workspace_routes.py) reads one module, so the request_workspace call must be in the route's own module"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/feature_boards_routes.py",
+        "voc-datalake/lambda/shared/feature_requests_routes.py"
+      ],
+      "name": "_admin_scope",
+      "reason": "each boards route module's own admin gate (7.455.00): api/test/test_route_admin_gates.py reads a module's own `if not ...is_admin: raise AuthorizationError` functions as a route's gate, so it must be in the route's own module"
     }
   ]
 }

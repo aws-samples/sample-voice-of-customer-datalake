@@ -197,8 +197,8 @@
       "editor": "Edição",
       "viewer": "Leitura"
     },
-    "sharedData": "Cada espaço de trabalho tem seus próprios feedbacks, painéis, marca, problemas resolvidos, categorias, dimensões, políticas de fontes, conversas com o assistente, memória, biblioteca de documentos e Radar, e os plug-ins que seus administradores ativam coletam feedback para ele. Projetos, pessoas, agentes, quadros de feedback, o resumo da página inicial e as demais configurações continuam compartilhados por todos os espaços de trabalho.",
-    "deploymentShared": "Projetos, pessoas, agentes, quadros de feedback, configurações da empresa e o resumo da página inicial são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: o que você vê e cria aqui não é só de {{name}}.",
+    "sharedData": "Cada espaço de trabalho tem seus próprios feedbacks, painéis, marca, problemas resolvidos, categorias, dimensões, políticas de fontes, conversas com o assistente, memória, biblioteca de documentos e Radar, e os plug-ins que seus administradores ativam coletam feedback para ele. Projetos, pessoas, agentes, o resumo da página inicial e as demais configurações continuam compartilhados por todos os espaços de trabalho.",
+    "deploymentShared": "Projetos, pessoas, agentes, configurações da empresa e o resumo da página inicial são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: o que você vê e cria aqui não é só de {{name}}.",
     "sharedUntilSwitched": "Projetos, pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isto fora de um espaço de trabalho ou no espaço de trabalho padrão.",
     "sharedInEveryWorkspace": "Pessoas e agentes são compartilhados em toda a implantação até que os espaços de trabalho sejam ativados: faça isso fora de um espaço de trabalho.",
     "moreFailed": "Não foi possível carregar a próxima página. Escolha Mostrar mais para tentar novamente.",

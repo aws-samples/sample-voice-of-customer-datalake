@@ -9,7 +9,6 @@ import { PageTitle } from '../../components/PageTitle/PageTitle'
 import FeatureBoard from './FeatureBoard'
 import { APP_BOARD_HOST, BoardHostContext } from './boardContext'
 import type { FeatureBoard as Board } from '../../api/featureBoardsSchema'
-import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 /** The board's name and description as a page title; shared with `/board/:slug`. */
 export function BoardTitle({ board }: Readonly<{ board: Board }>) {
@@ -34,10 +33,9 @@ export default function BoardPage() {
   return (
     <div className="max-w-5xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
       <BoardHostContext.Provider value={APP_BOARD_HOST}>
-        {/* Under the title, as on the other pages: the app's board is the deployment's in any workspace until the
-            boards move (7.220.00). */}
+        {/* In a workspace the board is the workspace's own (7.455.00), so no deployment-data notice. */}
         <FeatureBoard key={slug} boardRef={slug}
-          header={(board) => <><BoardTitle board={board} /><DeploymentDataNotice /></>}
+          header={(board) => <BoardTitle board={board} />}
           notFound={<BoardNotFound boardsPath={APP_BOARD_HOST.basePath} />} />
       </BoardHostContext.Provider>
     </div>

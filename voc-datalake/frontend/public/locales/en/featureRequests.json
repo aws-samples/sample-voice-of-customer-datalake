@@ -134,6 +134,7 @@
     "deleteMessage": "“{{title}}” and every support on it are deleted for everyone."
   },
   "promote": {
+    "notInWorkspace": "Promote to project isn't available in a workspace yet: it reads only the deployment's board requests.",
     "title": "Promote to project",
     "hint": "Every supporter and customer contact joins a participant list linked to the project, so you can email them for feedback.",
     "project": "Project",
@@ -273,6 +274,7 @@
     "archived": "Archived",
     "paused": "Paused",
     "pausedNotice": "Paused: new requests and votes are closed for now.",
+    "filingNotInWorkspace": "New requests and votes aren't available in a workspace yet: they will be once an erasure by email reaches a workspace's boards.",
     "lifecycle": {
       "pause": "Pause",
       "resume": "Resume",
@@ -302,6 +304,7 @@
     "insights": "Insights"
   },
   "insights": {
+    "notInWorkspace": "Insights aren't available in a workspace yet: they count only the deployment's board requests, never this workspace's.",
     "label": "Board insights",
     "intro": "What the board requests say, kept apart from review metrics.",
     "board": "Board",

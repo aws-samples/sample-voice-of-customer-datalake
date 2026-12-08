@@ -4,7 +4,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ApiError, AuthError } from '../lib/errors'
 import {
-  boardTransport, createFeatureRequestsApi, normalizeRequestDetail, normalizeRequestList,
+  appFeatureRequestsApi, boardTransport, createFeatureRequestsApi, deploymentFeatureRequestsApi, normalizeRequestDetail,
+  normalizeRequestList,
 } from './featureRequestsApi'
 import { setCurrentWorkspace } from '../workspace/currentWorkspace'
 import { ACME } from '../test/workspaceFixtures'
@@ -120,5 +121,22 @@ describe('the board transport', () => {
     stubFetch(new Response(JSON.stringify({ success: false, message: 'Only an admin can do that' }), { status: 403 }))
     const api = createFeatureRequestsApi(boardTransport(() => Promise.resolve('t')))
     await expect(api.setStatus('fr_1', 'planned')).rejects.toMatchObject({ status: 403, message: 'Only an admin can do that' })
+  })
+})
+
+describe('the deployment board API (7.455.00)', () => {
+  it('asks for the deployment’s boards, never the workspace’s, from inside a workspace', async () => {
+    const { fetchApi } = await import('./client')
+    vi.mocked(fetchApi).mockResolvedValue({ boards: [], viewer: {} })
+    setCurrentWorkspace(ACME)
+    try {
+      await deploymentFeatureRequestsApi.listBoards()
+      expect(fetchApi).toHaveBeenCalledWith('/feature-requests/boards', undefined, 'deployment')
+      vi.mocked(fetchApi).mockClear()
+      await appFeatureRequestsApi.listBoards()
+      expect(vi.mocked(fetchApi).mock.calls[0]?.[2]).toBeUndefined()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 })

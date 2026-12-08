@@ -194,8 +194,8 @@
       "editor": "Editor",
       "viewer": "Viewer"
     },
-    "sharedData": "Each workspace keeps its own feedback, dashboards, brand, resolved problems, categories, dimensions, source policies, assistant conversations, memory, Documents Library and Radar, and the plugins its admins turn on collect feedback into it. Projects, people, agents, feedback boards, the home brief and the other settings are still shared by every workspace.",
-    "deploymentShared": "Projects, people, agents, feedback boards, company settings and the home brief are shared across the deployment until workspaces are switched on: what you see and create here does not belong to {{name}} alone.",
+    "sharedData": "Each workspace keeps its own feedback, dashboards, brand, resolved problems, categories, dimensions, source policies, assistant conversations, memory, Documents Library and Radar, and the plugins its admins turn on collect feedback into it. Projects, people, agents, the home brief and the other settings are still shared by every workspace.",
+    "deploymentShared": "Projects, people, agents, company settings and the home brief are shared across the deployment until workspaces are switched on: what you see and create here does not belong to {{name}} alone.",
     "sharedUntilSwitched": "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace.",
     "sharedInEveryWorkspace": "People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace.",
     "moreFailed": "The next page could not be loaded. Choose Show more to try again.",

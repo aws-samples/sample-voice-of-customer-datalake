@@ -7,7 +7,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FeedbackCorpus from './FeedbackCorpus'
-import { featureRequestHref, featureRequestIdsOf, linkFeatureRequestCitations } from './featureRequestCitations'
+import { citationsOpen, featureRequestHref, featureRequestIdsOf, linkFeatureRequestCitations } from './featureRequestCitations'
 
 describe('featureRequestIdsOf', () => {
   it('reads a persona or research report’s own list', () => {
@@ -38,6 +38,14 @@ describe('linkFeatureRequestCitations', () => {
   it('leaves review citations, an already linked citation and malformed ids alone', () => {
     const text = '[R:abc] [FR:fr_1](/x) [FR:has space]'
     expect(linkFeatureRequestCitations(text)).toBe(text)
+  })
+
+  it('leaves the citations unlinked in a workspace, whose boards hold none of them (7.455.00)', () => {
+    // (a project's evidence is the deployment's requests while the projects' switch is off; no page there opens them)
+    expect(citationsOpen(true)).toBe(false)
+    expect(citationsOpen(false)).toBe(true)
+    expect(linkFeatureRequestCitations('As asked [FR:fr_1].', false)).toBe('As asked [FR:fr_1].')
+    expect(linkFeatureRequestCitations('As asked [FR:fr_1].', true)).toContain('(/feature-requests/requests/fr_1)')
   })
 
   it('opens the request on its board', () => {

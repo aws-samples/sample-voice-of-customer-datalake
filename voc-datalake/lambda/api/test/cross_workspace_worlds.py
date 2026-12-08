@@ -18,7 +18,7 @@ change that moves it out of cross_workspace_pending.py.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -31,6 +31,7 @@ from moto import mock_aws
 from moto_helpers import invoke, pk_sk_table, rest_event
 
 #: Imported with the module, before conftest.py's autouse fixture replaces it for each test (``manual_import_world``).
+from shared.feature_requests_store import support_id_for as _support_id_for
 from shared.import_runs import _put_rows as _write_run_rows
 from shared.test.cognito_doubles import live_cognito
 from shared.test.mcp_oauth_fixtures import CLIENTS, WEB_CALLBACK, oauth_env
@@ -1563,6 +1564,109 @@ def metrics_reads_world(lambda_context: Any) -> Generator[World]:
         yield World(call=_caller(h, lambda_context), doubles={'cognito': cognito}, deployment_mark=_DEPLOYMENT_MARK)
 
 
+# ── voc-engagement-api (lambda/api/engagement_handler.py): the feedback boards and their requests (B2a) ──
+
+#: Each place's boards and requests (shared/feature_boards_store.py, feature_requests_store.py): a board with one
+#: request by Rhea and her +1, and an empty board (the delete's); the deployment's rows under A's ids (a request
+#: that names no workspace reads them, as before).
+_REPORTER = 'rhea@example.com'
+#: A delete's record (shared/delete_audit.py ``record_delete``): the deployment's audit partition, kept, its target
+#: naming the workspace (``delete_target``).
+_DELETE_AUDIT = {('AUDIT#delete', ''): "the deletes' audit row: kept deployment-wide, its target names A"}
+_BOARD_IDS = {
+    side: {'board_ref': board, 'empty_board': empty, 'request_id': request,
+           # Rhea's own +1 (shared/feature_requests_store.py ``support_id_for``: one key per person and request)
+           'support_id': _support_id_for(request, _REPORTER)}
+    for side, board, empty, request in (('A', 'brd_0000000a', 'brd_000000ea', 'fr_00000000000000a1'),
+                                        ('B', 'brd_0000000b', 'brd_000000eb', 'fr_00000000000000b1'),
+                                        (UNKNOWN, 'brd_0000000f', 'brd_000000ef', 'fr_00000000000000f1'))}
+#: Every board's sign-in pools (engagement_identity.py): the app pool's issuer.
+_APP_POOL = 'us-east-1_AppPool1'
+_ISSUER = f'https://cognito-idp.us-east-1.amazonaws.com/{_APP_POOL}'
+
+
+#: A new request or +1 inside a workspace (shared/feature_boards_access.py ``refuse_filing_in_workspace``): found there,
+#: then the 400; without the header the deployment's 201, as before.
+_FILING_REFUSED: dict[str, Any] = {
+    'ok_status': 400, 'status_without_a_workspace': 201, 'without_a_workspace': _AS_BEFORE,
+    'refusal': 'shared.feature_boards_access.NOT_FILED_IN_WORKSPACE_YET', 'refusal_code': 'not_per_workspace_yet'}
+
+
+def _seed_boards(requests: Any, scope: Any, ids: Mapping[str, str], mark: str) -> None:
+    """One place's board (its name and request carry ``mark``), its empty board, its request by Rhea and her +1."""
+    from shared import feature_boards_store as boards
+    from shared import feature_requests_store as store
+    from shared.feature_board_fields import template_fields, template_statuses
+
+    for board_id, name in ((ids['board_ref'], f'{mark} roadmap'), (ids['empty_board'], f'{mark} archive')):
+        requests.put_item(Item={**boards.board_key(board_id, workspace=scope), 'board_id': board_id,
+                                'slug': board_id.replace('_', '-'), 'name': name, 'description': '',
+                                'template': 'blank', 'fields': template_fields('blank'),
+                                'statuses': template_statuses('blank'), 'audience': {'mode': 'company'},
+                                'archived': False, 'paused': False,
+                                'request_count': 1 if board_id == ids['board_ref'] else 0,
+                                'created_at': '2026-11-01T00:00:00Z', 'created_by': 'sub-ada',
+                                'updated_at': '2026-11-01T00:00:00Z',
+                                'gsi1pk': boards.boards_partition(workspace=scope), 'gsi1sk': name.lower()})
+        requests.put_item(Item={**boards.slug_key(board_id.replace('_', '-'), workspace=scope), 'board_id': board_id})
+    requests.put_item(Item=boards.seeded_marker_key(workspace=scope))
+    request_id = ids['request_id']
+    support = store.new_support(request_id, {'name': 'Rhea'}, _REPORTER, is_reporter=True, workspace=scope)
+    requests.put_item(Item={**store.request_key(request_id, workspace=scope), 'request_id': request_id,
+                            'board_id': ids['board_ref'], 'title': f'{mark} offline mode', 'description': '',
+                            'status': template_statuses('blank')[0]['key'], 'fields': {},
+                            'reporter_email': _REPORTER, 'reporter_name': 'Rhea',
+                            'totals': store.compute_totals([support], 'blank'), 'version': 0,
+                            'created_at': '2026-11-01T00:00:00Z', 'updated_at': '2026-11-01T00:00:00Z',
+                            'gsi1pk': store.requests_partition(workspace=scope),
+                            'gsi1sk': f'2026-11-01T00:00:00Z#{request_id}'})
+    requests.put_item(Item=support)
+
+
+def _board_caller(handler: Any, lambda_context: Any) -> Callable[..., tuple[int, Any]]:
+    """``_caller``, each caller signed in through the app pool with a verified address (the boards' identity,
+    engagement_identity.py ``board_viewer``)."""
+    base = _caller(handler, lambda_context)
+
+    def call(method: str, path: str, *, ws: str | None, body: dict | None = None,
+             query: dict[str, str] | None = None, caller: dict = ADA) -> tuple[int, Any]:
+        signed_in = {**caller, 'iss': _ISSUER, 'email_verified': 'true',
+                     'email': f"{str(caller['sub']).removeprefix('sub-')}@example.com"}
+        return base(method, path, ws=ws, body=body, query=query, caller=signed_in)
+
+    return call
+
+
+@contextmanager
+def engagement_world(lambda_context: Any) -> Generator[World]:
+    """The engagement Lambda's board routes over two seeded workspaces, each with its boards and a request, and the
+    deployment's under A's ids; its resolver (shared/request_workspace.py) reads the seeded workspaces afresh."""
+    import engagement_handler
+    from shared import engagement_config
+    from shared.ws_repo import WorkspaceScope
+
+    with ExitStack() as stack:
+        cognito = _domain_resolution(stack)
+        stack.enter_context(patch.dict('os.environ', {
+            'FEATURE_REQUESTS_TABLE': 'requests', 'PARTICIPANTS_TABLE': 'participants', 'APP_USER_POOL_ID': _APP_POOL,
+            'BOARD_USER_POOL_ID': 'us-east-1_BoardPool1', 'FRONTEND_URL': 'https://voc.example.com',
+            'EMAIL_FROM': 'noreply@voc.example.com', 'ENGAGEMENT_FUNCTION': 'voc-engagement-api'}))
+        requests = pk_sk_table('requests', gsi1_index='gsi1')
+        pk_sk_table('participants', gsi1_index='gsi1')
+        resource = boto3.resource('dynamodb', region_name='us-east-1')
+        engagement_config._table.cache_clear()
+        stack.callback(engagement_config._table.cache_clear)
+        stack.enter_context(patch('shared.engagement_config.get_dynamodb_resource', return_value=resource))
+        enrich = MagicMock(name='enrich_invoke')
+        stack.enter_context(patch('shared.feature_requests_enrich.invoke_lambda_async', enrich))
+        for scope, ids, mark in ((None, _BOARD_IDS['A'], 'before workspaces'),
+                                 (WorkspaceScope(WS_A), _BOARD_IDS['A'], A_MARK),
+                                 (WorkspaceScope(WS_B), _BOARD_IDS['B'], B_MARK)):
+            _seed_boards(requests, scope, ids, mark)
+        yield World(call=_board_caller(engagement_handler, lambda_context),
+                    doubles={'cognito': cognito, 'enrich': enrich})
+
+
 WORLDS: dict[str, Callable[[Any], Any]] = {
     'feedback_edit_handler.py': feedback_edit_world,
     'feedback_form_handler.py': feedback_forms_world,
@@ -1595,6 +1699,9 @@ WORLDS: dict[str, Callable[[Any], Any]] = {
     'adoption_metrics_routes.py': metrics_world,
     # Included by the projects handler (the Documents Library, 7.62.00).
     'library_routes.py': library_world,
+    # Included by the engagement handler (the feedback boards and their requests, B2a).
+    'feature_boards_routes.py': engagement_world,
+    'feature_requests_routes.py': engagement_world,
 }
 
 #: (handler file, "METHOD /path") -> how to call it: exactly the workspace-scoped routes.
@@ -2242,4 +2349,48 @@ CASES: dict[tuple[str, str], RouteCase] = {
         echoes_its_ids="reported to voc-lead 2026-11-26 (~/reports/mut-voc-mp2.md): the 404 is "
                        "'Feedback <id> not found', the id it was sent")
        for tail in ('', '/similar')},
+    # The feedback boards (B2a): each place's boards and requests are its own; without the header the deployment's
+    # under A's ids, as before. A refused id (B's in A) is the unknown one's 404: 'Board not found', 'Feature request
+    # not found', never the id it was sent.
+    ('feature_boards_routes.py', 'GET /feature-requests/boards'): RouteCase(
+        no_ids="the header is its only id: check 1 (each place's boards are its own)", without_a_workspace=_AS_BEFORE),
+    ('feature_boards_routes.py', 'POST /feature-requests/boards'): RouteCase(
+        no_ids='the board is new, the workspace is the header: check 1', body={'name': 'Roadmap', 'template': 'beta'},
+        literals={'Roadmap': 'a name the admin typed', 'beta': 'a board template of the app'}, ok_status=201,
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    **{('feature_boards_routes.py', route): RouteCase(
+        ids={side: {'board_ref': ids[name]} for side, ids in _BOARD_IDS.items()}, body=body, literals=literals,
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=admins, outside_a=outside)
+       for route, name, body, literals, admins, outside in (
+           ('GET /feature-requests/boards/<board_ref>', 'board_ref', None, {}, False, {}),
+           ('PUT /feature-requests/boards/<board_ref>', 'board_ref', {'description': 'Ideas'},
+            {'Ideas': 'a description the admin typed'}, True, {}),
+           ('DELETE /feature-requests/boards/<board_ref>', 'empty_board', None, {}, True, _DELETE_AUDIT))},
+    ('feature_requests_routes.py', 'GET /feature-requests'): RouteCase(
+        ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()}, query={'board': '{board_ref}'},
+        without_a_workspace=_AS_BEFORE),
+    ('feature_requests_routes.py', 'POST /feature-requests'): RouteCase(
+        ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()},
+        body={'board': '{board_ref}', 'title': 'Dark mode', 'description': 'Please'},
+        literals={'Dark mode': 'a title the person typed', 'Please': 'a description the person typed'},
+        **_FILING_REFUSED),
+    # Found in the workspace, then refused (no +1 holds a person's address there before B4's erasure reaches it).
+    ('feature_requests_routes.py', 'POST /feature-requests/<request_id>/supports'): RouteCase(
+        ids={side: {'request_id': ids['request_id']} for side, ids in _BOARD_IDS.items()}, body={}, **_FILING_REFUSED),
+    # (admins: the deployment's admins without the header, as before: an admin's route, or another's entry.)
+    **{('feature_requests_routes.py', route): RouteCase(
+        ids={side: {name: ids[name] for name in names} for side, ids in _BOARD_IDS.items()}, body=body,
+        literals=literals, ok_status=ok, without_a_workspace=_AS_BEFORE, outside_a=outside,
+        deployment_admins_without_a_workspace=admins)
+       for route, names, body, literals, ok, outside, admins in (
+           ('GET /feature-requests/<request_id>', ('request_id',), None, {}, 200, {}, False),
+           ('PUT /feature-requests/<request_id>', ('request_id',), {'title': 'Renamed'},
+            {'Renamed': 'a title the person typed'}, 200, {}, True),
+           ('PUT /feature-requests/<request_id>/status', ('request_id',), {'status': 'done'},
+            {'done': "a status of the board's template"}, 200, {}, True),
+           ('DELETE /feature-requests/<request_id>', ('request_id',), None, {}, 200, _DELETE_AUDIT, True),
+           ('PUT /feature-requests/<request_id>/supports/<support_id>', ('request_id', 'support_id'), {}, {}, 200,
+            {}, True),
+           ('DELETE /feature-requests/<request_id>/supports/<support_id>', ('request_id', 'support_id'), None, {},
+            200, _DELETE_AUDIT, True))},
 }

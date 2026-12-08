@@ -183,6 +183,19 @@ an unverified one: 403); `name` comes from the token when there is one, else fro
 `{success: false, error}`; the stable codes are `slug_taken`, `board_limit`, `status_in_use`, `board_not_empty`,
 `already_supported`, `board_archived`, `board_paused` (409) and `rate_limited` (429).
 
+**In a workspace** (the request's `X-Workspace-Id`, resolved first by every board and request route but
+Insights, search and Promote, `shared/request_workspace.py`): the caller must be its member (anyone else gets the one 404), the boards, requests,
++1s and rate counters are the workspace's own (the data model below), and a board admin is an app-pool member whose
+role there is `admin`, never the deployment's `admins` group. A request that names no workspace is the deployment's,
+as before. Not yet in a workspace: **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or
+request is found; the board says so instead of New request and +1): it holds the person's address and name, and an
+erasure by email reaches only the deployment's board rows until a workspace's boards are walked too (B4, tenet D5).
+Then any member will post and +1, a viewer too, as on the deployment's boards, where every app user may: posting
+feedback is not editing the workspace. The raw copies and the enrichment (the readers' slice); Insights, search and Promote, which read only the deployment's requests, so a request that names any
+workspace (default too) gets a 400 (`not_per_workspace_yet`) and the Insights tab says so; and the board pool's
+public pages, which send no workspace, so a workspace's board has no share link until `/board/{workspace slug}/{board
+slug}`.
+
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
 | GET | `/feature-requests/boards` | any | `{boards: [Board], viewer}`, by name. The first call on a table that was never seeded creates the Sales board (once: see below); with zero boards the list is `[]` |

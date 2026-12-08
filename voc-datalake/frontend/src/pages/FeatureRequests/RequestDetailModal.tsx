@@ -13,6 +13,8 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import AddSupportForm from './AddSupportForm'
+import FilingClosedNotice from './FilingClosedNotice'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import AdminControls from './AdminControls'
 import StatusBadge from './StatusBadge'
 import SupportRow from './SupportRow'
@@ -107,7 +109,9 @@ function SupportAction({ requestId, mine, initialName, editingId, onEdit }: Read
   requestId: string; mine: FeatureSupport | undefined; initialName: string; editingId: string | null; onEdit: (supportId: string) => void
 }>) {
   const { t } = useTranslation('featureRequests')
-  if (mine === undefined) return <AddSupportForm requestId={requestId} initialName={initialName} />
+  const inWorkspace = useCurrentWorkspace() !== null
+  // (no new +1 in a workspace yet, 7.455.00: FilingClosedNotice says why; an existing one stays editable)
+  if (mine === undefined) return inWorkspace ? <FilingClosedNotice /> : <AddSupportForm requestId={requestId} initialName={initialName} />
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-sm text-muted">{t('detail.alreadySupporting')}</p>

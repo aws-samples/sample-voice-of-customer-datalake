@@ -37,7 +37,7 @@ before. Both branches refuse (403), so the route-gate inventory counts it as a g
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -64,8 +64,8 @@ from shared.workspace import (
 )
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['current_context', 'current_members', 'current_role', 'is_current_member', 'request_workspace',
-           'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
+__all__ = ['current_context', 'current_members', 'current_role', 'is_current_member', 'names_a_workspace',
+           'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
 
 #: This warm container's resolved memberships (30 s, shared/workspace.py).
 _MEMBERSHIPS: Final = MembershipCache()
@@ -74,6 +74,13 @@ _MEMBERSHIPS: Final = MembershipCache()
 def _names_a_workspace(event: dict) -> bool:
     value = request_header(event, WORKSPACE_HEADER)
     return isinstance(value, str) and bool(value.strip())
+
+
+def names_a_workspace(event: Mapping[str, Any]) -> bool:
+    """Whether ``X-Workspace-Id`` names a workspace (a non-blank value; a blank one is the deployment's, as none), as
+    ``request_workspace`` reads it: for a refusal of what a workspace cannot do yet, unresolved
+    (shared/feature_boards_access.py ``refuse_in_workspace``, ``refuse_filing_in_workspace``'s routes)."""
+    return _names_a_workspace(dict(event))
 
 
 def request_workspace(event: dict, public_error: str, *, fresh: bool = False,

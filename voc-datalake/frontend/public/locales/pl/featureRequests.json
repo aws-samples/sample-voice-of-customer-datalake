@@ -136,6 +136,7 @@
     "deleteMessage": "„{{title}}” i wszystkie poparcia zostaną usunięte dla wszystkich."
   },
   "promote": {
+    "notInWorkspace": "„Przenieś do projektu” nie jest jeszcze dostępne w obszarze roboczym: odczytuje tylko zgłoszenia z tablic wdrożenia.",
     "title": "Przenieś do projektu",
     "hint": "Każdy popierający i kontakt u klienta trafi na listę uczestników powiązaną z projektem, aby można było poprosić ich e-mailem o opinię.",
     "project": "Projekt",
@@ -287,6 +288,7 @@
     "archived": "Zarchiwizowana",
     "paused": "Wstrzymana",
     "pausedNotice": "Wstrzymana: nowe zgłoszenia i głosy są na razie zamknięte.",
+    "filingNotInWorkspace": "Nowe zgłoszenia i głosy nie są jeszcze dostępne w obszarze roboczym: będą, gdy usuwanie danych według adresu e-mail obejmie tablice obszaru roboczego.",
     "lifecycle": {
       "pause": "Wstrzymaj",
       "resume": "Wznów",
@@ -316,6 +318,7 @@
     "insights": "Analiza"
   },
   "insights": {
+    "notInWorkspace": "Analiza nie jest jeszcze dostępna w obszarze roboczym: liczy tylko zgłoszenia z tablic wdrożenia, nigdy z tego obszaru roboczego.",
     "label": "Analiza tablic",
     "intro": "Co mówią zgłoszenia z tablic, oddzielnie od wskaźników opinii.",
     "board": "Tablica",

@@ -83,7 +83,7 @@ function board(boardId, slug, name, template, audience, description = '') {
   };
 }
 
-const boards = new Map([
+const seededBoards = () => new Map([
   [SEEDED_BOARD_ID, board(SEEDED_BOARD_ID, 'sales-feature-requests', 'Sales feature requests', 'sales', { mode: 'company', domains: [], emails: [] },
     'Requests from the field, with the customers and revenue behind each one.')],
   ['brd_service', board('brd_service', 'customer-service-issues', 'Customer service issues', 'service',
@@ -91,6 +91,21 @@ const boards = new Map([
   ['brd_beta', board('brd_beta', 'beta-feedback', 'Beta feedback', 'beta', { mode: 'anyone', domains: [], emails: [] },
     'What beta testers find in the new checkout.')],
 ]);
+
+// Each place's own boards (lambda/shared/feature_boards_access.py: a request's X-Workspace-Id picks the workspace's
+// boards, none the deployment's), each seeded alike on its first use; '' is the deployment's. The requests stay one
+// list (mock-feature-requests.js), so a board's requests are not yet a place's own here.
+const boardsByPlace = new Map([['', seededBoards()]]);
+let boards = boardsByPlace.get('');
+let place = '';
+
+/** Every board route (and the requests' board reads) acts on the place the request names. */
+export function enterPlace(req) {
+  const header = req.headers['x-workspace-id'];
+  place = typeof header === 'string' ? header.trim() : '';
+  if (!boardsByPlace.has(place)) boardsByPlace.set(place, seededBoards());
+  boards = boardsByPlace.get(place);
+}
 
 /** What the feature-request module (which owns the requests) answers about a board's requests. */
 const requests = { count: () => 0, statusInUse: () => false, deletePage: () => 0 };
@@ -115,7 +130,8 @@ export function templateOfBoard(boardId) {
 export function boardWire(target, viewer) {
   const audience = viewer.is_admin ? structuredClone(target.audience) : { mode: target.audience.mode };
   const wire = {
-    ...structuredClone(target), audience, share_url: `${FRONTEND}/board/${target.slug}`,
+    // No share link in a workspace (feature_boards_access.py share_base): the public page opens the deployment's board.
+    ...structuredClone(target), audience, share_url: place === '' ? `${FRONTEND}/board/${target.slug}` : '',
     request_count: requests.count(target.board_id),
   };
   // Who created or paused it (Cognito subs in the API) is for admins only (feature_boards_store.board_view).
@@ -318,6 +334,7 @@ export function handleBoardRoutes(req, res, url, send, shared, viewerOf) {
   if (!match) return false;
   shared.collectJson(req, res, (body) => {
     try {
+      enterPlace(req);
       send(...route(req, url, match, body ?? {}, viewerOf(req)));
     } catch (error) {
       if (error instanceof Refusal) send(error.status, { success: false, error: error.message });

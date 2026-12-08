@@ -99,4 +99,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.339.00, Radar's brand claims R3a: a workspace's source names only its own Radar brands (the mock's workspaces;
   // mock only).
   'radar-workspace-brands',
+  // 7.455.00, the feedback boards' B2a: a workspace's boards are its own (the mock's workspaces; mock only).
+  'boards-workspace',
 ]

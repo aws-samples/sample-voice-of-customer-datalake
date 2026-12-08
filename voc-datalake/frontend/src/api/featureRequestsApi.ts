@@ -277,6 +277,14 @@ export type FeatureRequestsApi = ReturnType<typeof createFeatureRequestsApi>
 export const appFeatureRequestsApi: FeatureRequestsApi = createFeatureRequestsApi(appTransport)
 
 /**
+ * The deployment's boards from any page, a workspace's too (no `X-Workspace-Id`): a project's board evidence (the
+ * wizard's board picker) reads the deployment's requests while the projects' switch is off, so it offers the
+ * deployment's boards, not the workspace's own (7.455.00).
+ */
+export const deploymentFeatureRequestsApi: FeatureRequestsApi = createFeatureRequestsApi(
+  (endpoint, options) => appFetchApi(endpoint, options, 'deployment'))
+
+/**
  * The board cache's keys. Every key carries the hosting session (`app` | `board`), so an app
  * session and a board session in one tab never read each other's answers. Shared with the
  * breadcrumbs, which READ a board's name from the page's own list entry (never fetch it).

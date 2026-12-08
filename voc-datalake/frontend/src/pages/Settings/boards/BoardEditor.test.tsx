@@ -13,6 +13,8 @@ import { adminFlag, fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchAp
 import { boardSchema } from '../../../api/featureBoardsSchema'
 import { BETA_BOARD, SALES_BOARD, boardRoutes, refusal } from './board-fixtures'
 import { parsedJson } from '@test/jsonText'
+import { ACME } from '../../../test/workspaceFixtures'
+import { setCurrentWorkspace } from '../../../workspace/currentWorkspace'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 vi.mock('../../../store/authStore', () => import('@test/fetchApiRoutes').then((m) => m.authStoreModule()))
@@ -55,6 +57,18 @@ describe('basics', () => {
     await user.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(writeText).toHaveBeenCalledWith(SALES_BOARD.share_url)
     expect(await screen.findByText('Copied.')).toBeInTheDocument()
+  })
+
+  it('offers no share link in a workspace (7.455.00: the public page would open the deployment’s board)', async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      renderEditor()
+      await screen.findByRole('textbox', { name: 'Link name' })
+      expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
+      expect(screen.queryByText(/\/board\//)).not.toBeInTheDocument()
+    } finally {
+      setCurrentWorkspace(null)
+    }
   })
 
   it('refuses to save an invalid slug or an empty name', async () => {

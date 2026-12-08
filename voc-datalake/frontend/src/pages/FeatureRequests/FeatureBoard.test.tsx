@@ -53,6 +53,15 @@ async function openPromotePanel() {
   return { user, board, panel }
 }
 
+/** The panel says `note`, and Promote stays off even for a New project: no project made, no Promote sent. */
+async function expectPromoteOffUpFront({ user, board, panel }: Awaited<ReturnType<typeof openPromotePanel>>, note: RegExp) {
+  expect(await panel.findByRole('note')).toHaveTextContent(note)
+  await user.selectOptions(panel.getByLabelText('Project'), '__new__')
+  expect(panel.getByRole('button', { name: 'Promote' })).toBeDisabled()
+  expect(projectsApi.createProject).not.toHaveBeenCalled()
+  expect(board.api.promote).not.toHaveBeenCalled()
+}
+
 beforeEach(() => {
   vi.mocked(window.localStorage.getItem).mockReturnValue(null)
   vi.mocked(projectsApi.createProject).mockClear()
@@ -207,6 +216,21 @@ describe('the request detail', () => {
     }))
   })
 
+  it('in a workspace offers no New request and no +1, and says why (7.455.00: no erasure reaches them there yet)', async () => {
+    setCurrentWorkspace(ACME)
+    try {
+      const board = fakeBoard(APP_USER, [SSO], { fr_1: SSO_SUPPORTS.slice(0, 1) })
+      renderBoard(board.api, '/feature-requests/sales-feature-requests/fr_1')
+      const dialog = await screen.findByRole('dialog', { name: 'Single sign-on' })
+      expect(await within(dialog).findByText(/^New requests and votes aren't available in a workspace yet/)).toBeInTheDocument()
+      expect(within(dialog).queryByRole('button', { name: '+1 with my customer' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument()
+      expect(screen.getAllByTestId('board-filing-closed')).toHaveLength(2)
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
   it.each([
     ['a supporter', APP_USER, 'Example Air'],
     ['the reporter (their +1 is filed with the request)', { ...BOARD_USER, email: 'Dana.Lee@example.com' }, 'Acme'],
@@ -306,12 +330,27 @@ describe('promoting a request to a project', () => {
     it('says why up front and keeps Promote off, so no project is made for a Promote the server refuses', async () => {
       const { user, board, panel } = await openPromotePanel()
       // (the switch on: every workspace is refused, default too, so the note sends no one there)
-      expect(await panel.findByRole('note')).toHaveTextContent(
+      await expectPromoteOffUpFront({ user, board, panel },
         /^People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace\.$/)
-      await user.selectOptions(panel.getByLabelText('Project'), '__new__')
-      expect(panel.getByRole('button', { name: 'Promote' })).toBeDisabled()
-      expect(projectsApi.createProject).not.toHaveBeenCalled()
-      expect(board.api.promote).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('in a workspace that shares nothing, as default (7.455.00: its requests are its own)', () => {
+    beforeEach(() => {
+      setCurrentWorkspace(ACME)
+      const own: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: false,
+        projects_shared: false }
+      vi.spyOn(workspacesApi, 'current').mockResolvedValue(own)
+    })
+    afterEach(() => {
+      setCurrentWorkspace(null)
+      vi.restoreAllMocks()
+    })
+
+    it('keeps Promote off and says it reads only the deployment\'s requests, before any project is made', async () => {
+      const { user, board, panel } = await openPromotePanel()
+      await expectPromoteOffUpFront({ user, board, panel },
+        /^Promote to project isn't available in a workspace yet: it reads only the deployment's board requests\.$/)
     })
   })
 })

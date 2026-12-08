@@ -18,6 +18,147 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.455.00] - 2026-12-08
+
+3h, the feedback boards' workspace form, B2a (voc-mp-g's design, voc-lead.md 21:15 and 00:09): **the boards' and
+requests' routes act in the request's workspace**, the engagement API's first routes to. Each board and request
+route but Insights, search and Promote resolves the request's `X-Workspace-Id` first (shared/request_workspace.py, fresh for a write, no platform-admin
+entry). Its caller must be the workspace's member, every row it reads or writes is the workspace's own (B1's store,
+7.446.00), and its board admin is an app-pool member whose role there is `admin`. What still reads only the
+deployment's requests (Insights, search, Promote) is refused in any workspace with a 400 that says so, a
+workspace's board offers no share link until its public page exists (B3), and it takes no new request or +1 until
+an erasure by email reaches a workspace's boards (B4, tenet D5). A request that names no workspace is the
+deployment's, as before, so nothing changes for a deployment that sends none. The number is a working one, mapped at
+the carry.
+
+### Changed
+
+- **`shared/feature_boards_routes.py`, `feature_requests_routes.py`:** each route's own `_scope` resolves the
+  workspace first (the cross-workspace detector reads one module), then `shared/feature_boards_access.py` `scope_in`
+  builds the scope. `BoardScope` carries the workspace into every store call (its boards, the seed, a board by id or
+  slug, a request's board).
+  - **Board admin in a workspace:** an app-pool member who is its admin (`shared/workspace.py` `is_workspace_admin`,
+    the one role helper), never the deployment's `admins` group; without a workspace, the deployment's group as
+    before. Each admin route's gate is its module's `_admin_scope` (an `if not scope.viewer.is_admin: raise
+    AuthorizationError`, which `api/test/test_route_admin_gates.py` reads as the route's gate).
+  - **The delete records** name the workspace (`shared/delete_audit.py` `delete_target`); the audit partition stays
+    the deployment's, kept (shared/feature_boards_delete.py).
+  - **Not yet in a workspace:** the raw copies (the deployment's source profile gates them) and the enrichment's
+    self-invoke (its message names no workspace) are the deployment's only, B2b's; Promote stays refused outside the
+    deployment and stays pending; the board pool's public pages send no workspace and stay the deployment's
+    (`/board/{workspace slug}/{board slug}` is B3's).
+  - **An admin route's order:** the workspace is resolved before the admin check, so a caller who is not the
+    workspace's member gets its one 404 there (before, a non-admin's 403).
+  - **No new request or +1 in a workspace yet** (`feature_boards_access.py` `refuse_filing_in_workspace`, a 400
+    `not_per_workspace_yet` once the board or request is found, so another place's id is still the one 404): both
+    hold the person's address and name, and an erasure by email (`jobs/retention/boards.py`) reads only the
+    deployment's board rows, its grant `FR#*` only. Writing them in a workspace before B4 walks a workspace's boards
+    would leave them out of an erasure (tenet D5: the owner-form tenets review's block). The boards, their settings,
+    a board's or request's edit, status and delete work there. The SPA shows `boards.filingNotInWorkspace` (every
+    language) instead of New request and +1 (`FilingClosedNotice.tsx`). Once they open, any member posts and +1s, a
+    viewer too, as on the deployment's boards (docs/feature-requests.md).
+  - **No share link in a workspace** (`feature_boards_access.py` `share_base`: `share_url` ''): the public
+    `/board/{slug}` page sends no workspace and would open the deployment's board of that slug, the seeded Sales
+    board's in every workspace. The SPA hides Copy link then.
+- **Refused in any workspace, default too** (`feature_boards_access.py` `refuse_in_workspace`, a 400
+  `not_per_workspace_yet` naming what is missing): `GET /feature-requests/insights`, `POST
+  /feature-requests/insights/enrich`, `GET /feature-requests/search` (and so the assistant's and MCP's search) and
+  Promote (before, default passed Promote's refusal and promoted the deployment's request of that id; default's
+  requests are its own now). They read only the deployment's requests, never a workspace's: answering them there
+  would show the deployment's under the workspace's name. The header alone decides, unresolved: any caller who names
+  a workspace reads the same 400, which says nothing of it, and the routes stay pending in the cross-workspace suite
+  (B2b).
+- **The words:** the deployment-data notice and the workspaces' shared-data line no longer list the feedback boards
+  (common.json `workspaces.deploymentShared`, `workspaces.sharedData`, every language); the Insights tab in a workspace
+  says it is not available there yet (featureRequests.json `insights.notInWorkspace`, every language, in each tab's own
+  word) instead of the deployment's figures.
+- **The SPA in a workspace, default too:**
+  - Promote is off up front, with its own note (featureRequests.json `promote.notInWorkspace`, every language), before
+    any project is made for it (before, default offered it and a New project was made ahead of the 400).
+  - The board editor in Administration shows no share link and no Copy link (as the cards), the public page being the
+    deployment's.
+  - The board admin controls that lead into Administration (the gear, a card's Edit and its other admin actions, the
+    empty list's link) show only to someone who is both the server's board admin there (the workspace's admin) and in
+    the deployment's `admins` group, which Administration's route still asks (`boardContext.ts`
+    `useConfiguresBoards`): one without the other would meet a dead end or a 403. Outside a workspace one rule, as
+    before.
+  - A project's board evidence (the wizard's board picker) offers the deployment's boards from any page
+    (`featureRequestsApi.ts` `deploymentFeatureRequestsApi`, no `X-Workspace-Id`): while the projects' switch is off
+    the evidence reads the deployment's requests, which the workspace's own boards would not name (with it on a
+    workspace refuses the evidence, as before); its "Also N feature requests" count reads the deployment's Insights the
+    same way (`featureRequestInsights.ts` `getFeatureRequestInsights` scope `'deployment'`), so it still shows there.
+  - A project's cited requests (a document's `[FR:id]`, the corpus line's list) are shown unlinked in a workspace
+    (`featureRequestCitations.ts` `citationsOpen`): they are the deployment's requests, and the in-app link opens the
+    workspace's boards, which hold none of them (it answered "not found"); no page in a workspace opens the
+    deployment's boards yet. Outside a workspace they open as before.
+- `api/test/cross_workspace_pending.py`: the boards' 5 routes and the requests' 9 leave PHASE_3 (Promote stays);
+  `api/test/cross_workspace_worlds.py`: `engagement_world` (each place's boards, a request and a +1, the deployment's
+  under A's ids; each caller signed in through the app pool) and a case per route.
+- `docs/feature-requests.md`, the API: a workspace's boards.
+- **The SPA:** in a workspace the board list and a board page no longer carry the deployment-data notice (their
+  boards are the workspace's), and the Insights tab shows its note instead of the deployment's figures.
+- The dev mock (`frontend/mock-boards.js` `enterPlace`): each place's own boards, by the request's `X-Workspace-Id`,
+  with no share link in a workspace; Insights, search, Promote, a new request and a +1 answer the API's 400 there
+  (`mock-feature-request-insights.js`, `mock-feature-requests.js`); its requests stay one list, and it checks no membership or workspace admin
+  (the API's tests do).
+
+### Tests
+
+- `frontend/e2e/tests/boards-workspace.spec.ts` (mock only, the mock's workspaces): a board made in acme is on acme's
+  list and opens there with no notice and no Copy link; acme's Insights show their note; juniper's list does not
+  show the board and its slug is "Board not found" there; the deployment's boards (the API with no header: with
+  workspaces on the app opens none outside a workspace) do not hold it and keep their share links. In the mock run's list (`e2e/lib/mock-specs.ts`) and the shard check's
+  not-grouped list (`e2e/unit/shard-groups.spec.ts`, dev mock only).
+- `src/workspace/DeploymentDataNotice.test.tsx`: the board list and page leave the pages that must carry the notice,
+  and the notice's words lose the boards (as `e2e/tests/deployment-data-notice.spec.ts`'s); both are accepted tests
+  of 7.240.00 whose digests move, for an evaluator. `FeatureRequests.test.tsx`: in a workspace the Insights tab
+  shows its note and renders none of the deployment's. `api/test/test_shared_until_switched.py`: default's Promote
+  now answers the boards' 400 (its accepted entries' digests move too, for an evaluator). `FeatureBoard.test.tsx`: in
+  a workspace that shares nothing, as default, Promote is off with its note and no project is made.
+  `BoardEditor.test.tsx`: no share link in a workspace. `featureRequestsApi.test.ts`: the deployment board API asks
+  with the `'deployment'` scope inside a workspace, the app's without it. `FeatureRequestsSource.test.tsx` reads the
+  deployment board API. `FeatureRequests.test.tsx`: in a workspace the gear and a card's Edit show only with the
+  deployment's admins group too, outside one as before. `FeatureRequestsMatched.test.tsx`: the count reads with the
+  `'deployment'` scope. `featureRequestCitations.test.tsx`: in a workspace the citations stay unlinked, outside one
+  they link as before; `featureRequestCitations.workspace.test.tsx` (a page loaded in a workspace): the corpus line
+  lists the ids unlinked and a document's citations stay as written.
+- The cross-workspace suite: `POST /feature-requests` and `POST .../supports` are found in A, then the 400 with its
+  message and code, 201 without the header (`_FILING_REFUSED`).
+- The cross-workspace suite (2515 pass): every check of the 14 routes (a request inside A holds nothing of B's; B's
+  ids are the unknown ones' 404 inside A; without the header the deployment's rows as before; B's ids work in B).
+- `lambda/api/test/test_feature_boards_workspace_routes.py` (8 tests, 13 cases): a workspace's admins are its board admins, never the
+  deployment's group (a deployment admin who is A's viewer: 403; A's admin outside the group: 2xx), on the board's
+  create and on every admin write (a board's edit and delete, a request's status and delete); without a workspace
+  the deployment's group as before; a new request and a +1 in A are the 400 and store nothing, the deployment's
+  request is stored and enriched as before; a workspace's board has no share link, the deployment's has; Insights, their enrich and search are
+  the 400 in A and answer outside; Promote is the 400 in a workspace with the slug default; a board deleted with its
+  requests in A (every page) leaves the deployment's same-id board, request and +1 and B's board whole, and its
+  delete records name A. Red on B1 (the routes ignored the header).
+- The engagement and boards API tests: 626 pass (one fake widened to the stores' `workspace=`).
+
+### Left for B2b and B5
+
+- **B4:** the erasure by email walks every workspace's boards (its `WS#ws_*#FR#*` grant, the rows' keys from their
+  `pk`), then a workspace takes new requests and +1s (`refuse_filing_in_workspace` goes); a board's list audience
+  (`audience.emails`, an admin's input) is not reached by an erasure on the deployment's boards either today.
+- **B2b:** Insights, search, the enrichment and the raw copies per workspace, then Promote; and a way to open a
+  project's cited requests in a workspace (shown unlinked there until then); a workspace's request
+  edited before then keeps no earlier version (no raw copy), and that history cannot be backfilled.
+- **B5 (M2's step):** a member of default who opened the boards before M2 ran has a seeded Sales board there
+  (`WS#{default}#`, the same id and slug as the deployment's); M2's copy must take the deployment's board over it, not
+  stop on the slug. Before M3 no member is sent to default (`migration_pending`), so none should.
+- The dev mock keeps one list of requests for every place (a request filed in acme shows on the deployment's board of
+  that id there); only the boards are per place.
+- **The boards' administration by the workspace's role** (Administration's route asks the deployment's `admins`):
+  until then a workspace's admin outside that group administers its boards through the API only, and a deployment
+  admin who is only a viewer of a workspace can still open Administration → Boards there and read its boards, each
+  save answered 403 with no note yet.
+- **Raw copies (tenet 1):** a workspace's requests keep no raw copy until B2b. None is filed there before B4, so no
+  edit loses an earlier version now; B4 must not open filing in a workspace before B2b gives its requests their copies,
+  or the owner accepts the gap.
+- Tests left as nits: a workspace's request writes no raw copy (only the enrichment is asserted), and a board-pool
+  caller naming a workspace gets the 404.
+
 ## [7.454.01] - 2026-12-08
 
 The participants' settings name their scope everywhere: `settings_partition`, `settings_key`, `board_audience_key` and

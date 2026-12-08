@@ -14,6 +14,9 @@ bound was reached.
 ``POST /feature-requests/insights/enrich`` (app admins): queue enrichment for up to
 ``MAX_BACKFILL`` requests with no enrichment, a stale one (title / description changed) or a failed
 one; answers ``{queued, remaining}``. Call it again once the queued jobs finished for the rest.
+
+Both read the deployment's requests only: a request that names a workspace (default too) is a 400
+(``shared.feature_boards_access`` ``refuse_in_workspace``), until B2b.
 """
 from __future__ import annotations
 
@@ -25,7 +28,7 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared.engagement_identity import require_board_admin
 from shared.exceptions import ValidationError
-from shared.feature_boards_access import BoardScope, scope_for, scope_from_event
+from shared.feature_boards_access import BoardScope, refuse_in_workspace, scope_for, scope_from_event
 from shared.feature_requests_enrich import (
     ENRICHMENT_FIELD,
     STATUS_OK,
@@ -132,6 +135,7 @@ def _scoped_requests(scope: BoardScope, ref: str | None) -> tuple[dict[str, Any]
 @app.get('/feature-requests/insights')
 @tracer.capture_method
 def get_insights():
+    refuse_in_workspace(app.current_event.raw_event)  # the deployment's requests only (B2b)
     params = app.current_event.query_string_parameters or {}
     days = parse_days(params.get('days'))
     scope = scope_from_event(app.current_event.raw_event)
@@ -148,6 +152,7 @@ def get_insights():
 @tracer.capture_method
 def post_backfill():
     """Admin: queue enrichment for the requests that have none (or a stale / failed one)."""
+    refuse_in_workspace(app.current_event.raw_event)  # the deployment's requests only (B2b)
     viewer = require_board_admin(app.current_event.raw_event)
     scope = scope_for(viewer)
     waiting = [str(request['request_id']) for request in list_requests(scope.table)

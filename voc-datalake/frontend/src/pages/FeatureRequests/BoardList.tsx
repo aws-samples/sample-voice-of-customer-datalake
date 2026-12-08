@@ -12,7 +12,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import BoardCard from './BoardCard'
-import { BOARDS_ADMIN_PATH, isAppAdmin } from './boardContext'
+import { BOARDS_ADMIN_PATH, useConfiguresBoards } from './boardContext'
 import type { BoardViewer } from '../../api/featureRequestsApi'
 import type { FeatureBoard } from '../../api/featureBoardsSchema'
 
@@ -73,12 +73,12 @@ export interface BoardListQuery {
 export default function BoardList({ query }: Readonly<{ query: BoardListQuery }>) {
   const { t } = useTranslation('featureRequests')
   const toast = useCopyToast()
+  const isAdmin = useConfiguresBoards(query.data?.viewer)
   if (query.isLoading) return <p className="text-sm text-muted">{t('loading')}</p>
   if (!query.data) {
     return <LoadFailed message={t('boards.loadFailed')} onRetry={query.refetch} retrying={query.isFetching} />
   }
-  const { boards, viewer } = query.data
-  const isAdmin = isAppAdmin(viewer)
+  const { boards } = query.data
   return (
     <>
       {boards.length === 0 ? <EmptyBoards isAdmin={isAdmin} /> : (

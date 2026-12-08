@@ -1,6 +1,6 @@
 /**
  * The note on the pages that show or write the deployment's data while another workspace is picked (before the flip):
- * Projects inside the mock's Acme Outfitters says that projects, people, agents, feedback boards, company settings and
+ * Projects inside the mock's Acme Outfitters says that projects, people, agents, company settings and
  * the home brief are shared across the deployment and that what is made there does not belong to Acme Outfitters
  * alone; Projects outside any workspace says nothing. The server decides (`GET /me/workspaces/current`
  * `deployment_shared`; the mock answers it for every workspace but default, having no flip).
@@ -18,7 +18,7 @@ import { MOCK } from '../lib/env'
 import { settle, site } from '../lib/fixtures'
 
 /** common.json workspaces.deploymentShared (English), its start and its end with the workspace's name. */
-const NOTE = /^Projects, people, agents, feedback boards, company settings and the home brief are shared across the deployment until workspaces are switched on/
+const NOTE = /^Projects, people, agents, company settings and the home brief are shared across the deployment until workspaces are switched on/
 const ACME_END = 'does not belong to Acme Outfitters alone.'
 
 test.describe('the deployment data note', () => {
