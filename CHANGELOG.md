@@ -27,8 +27,8 @@ a whole source.
 ### Added
 
 - **`POST /settings/erasure {field: 'source'}` inside the migration's own default**, by its admins, once the cut-over
-  is over: default `active`, and M3's freeze row gone (the mark to the lift is refused: the deployment's whole-source
-  job and M3's delta still reach default's copies then, under locks this job never takes).
+  is over: default `active`, and M3's freeze row gone (from the mark to the lift the deployment's whole-source job
+  and M3's delta still reach default's copies, under locks this job never takes: the worker refuses the job then).
   - The migration's own default is recognised by its slug `default` and M2's create-default run record naming it
     (`MIGRATION#runs`, step `create-default`, outcome `created`: `platform_workspaces.is_migrations_default`). So a
     workspace that took the slug before 7.110.00 is refused, and a context resolves only for an active workspace.
@@ -38,16 +38,15 @@ a whole source.
     takes the deployment's source lock.
   - Any other workspace still gets the 400 (`whole_source_in`; its text now names default's exception, the dev mock's
     copy too).
-  - **IAM:** the settings role may read M3's freeze row, its keys alone on its one partition
-    (`migrationFreezeReadStatement`, the scheduled jobs' statement, in a customer-managed policy of its own,
-    `SettingsLambdaMigrationFreezeRead`: the role's inline policy keeps no voc-workspaces statement and its size is
-    unchanged). Two GetItems per whole-source start in default (the field's check and the job row's, each with its
-    `MIGRATION#runs` Query), one per `GET /settings/erasure` there.
+  - **The cut-over is the worker's to refuse, not the route's:** a start between M3's mark and the freeze's lift
+    gets its 202 and the worker fails the job, named, before anything is read or deleted (default's lock freed). So
+    the settings role reads no migration row and gains no grant. Two `MIGRATION#runs` Queries per whole-source start
+    in default (the field's check and the job row's), one per `GET /settings/erasure` there.
 - **The worker runs it** (`jobs/retention/handler.py`):
   - `_named_workspace` lets a whole-source job name the migration's default alone, once the cut-over is over: the
     slug's active holder (`platform_workspaces.active_default`), its create-default record, and `migrating_default`
-    answering none (not migrating, and not from the mark to the freeze's lift) with no freeze row standing (as the
-    route asks, so the two agree in every state), all read again. Any other job fails before anything is read.
+    answering none (not migrating, and not from the mark to the freeze's lift) with no freeze row standing, all read
+    again at each invocation. Any other job fails before anything is read.
   - Nothing it holds excludes M3: the two never overlap because the cut-over only moves forward (M3 freezes only
     while default migrates and no mark is set). A later slice that freezes again after the mark must take the
     migration lock in this job.
@@ -74,7 +73,7 @@ Each new one red before:
   - a workspace that took the slug without a create-default record fails;
   - the sweep's targets (the `s3_import` listing included);
   - the record's keys are M2's (lockstep);
-  - default's job fails while a freeze row stands with no mark (the route's own state);
+  - default's job fails while a freeze row stands with no mark;
   - default's job fails inside the cut-over (the mark and the freeze row both there), and runs past it (the mark,
     no freeze).
   - A job named for another workspace, default's while it migrates and default's once it is no longer active
@@ -82,7 +81,8 @@ Each new one red before:
 - `api/test/test_default_whole_source_erasure_route.py`:
   - default's admin starts one, under default's lock and never the source lock, and the worker's event names default;
   - default lists its own sources, another workspace none;
-  - a workspace that took the slug is refused, and so is a start while M3's freeze row stands;
+  - a workspace that took the slug is refused;
+  - a start while M3's freeze row stands is left to the worker: the route reads no migration row;
   - another workspace (also one a create-default record names: its slug alone refuses it), an unknown or
     unconfirmed source and an editor are refused (guards, green before).
 - Changed to the new rule: `test_retention_properties.py` (a named whole-source run sweeps raw before its exports;
@@ -93,9 +93,6 @@ Each new one red before:
 - `jobs/retention/test/test_default_whole_source_erasure.py` also: default's whole-source job past the mark keeps its
   `workspace_id`, holds default's lock alone and takes no migration lock (red with 7.469.00's flip).
 - `test_deployment_moved.py`: the deployment's whole-source job past the move is refused naming default's own route.
-- `lib/stacks/api-settings-freeze-read.test.ts`: the settings role reads the freeze row's keys alone, by GetItem (red
-  without the grant), attached to the role (its `ManagedPolicyArns`).
-
 ### Upgrade notes
 
 - The job needs the cut-over over (default `active`, the freeze row lifted), so it is useful only after M3.
@@ -114,9 +111,9 @@ Each new one red before:
   deployment is reached by it, and a workspace that took the slug is not default.
 - **D4:** tombstones and the job's audit row, as for every erasure.
 - **Tenet 4 (Headless by design):** the rule lives in the API and the worker, the same for every client.
-- **Tenet 6 (Build it as if it is already a service), least privilege:** one new read, the freeze row's keys alone;
-  the job holds default's lock alone, and runs only when nothing holding the deployment's locks can reach the same
-  keys.
+- **Tenet 6 (Build it as if it is already a service), least privilege:** no new grant (the route reads no
+  migration row); the job holds default's lock alone, and runs only when nothing holding the deployment's locks can
+  reach the same keys.
 - **What it is not:**
   - no other workspace's whole-source erasure;
   - no web app change: Administration's whole-source panel stays deployment-wide (it lists and starts without

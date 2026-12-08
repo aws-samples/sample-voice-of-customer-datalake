@@ -511,7 +511,7 @@ How it works:
   workspace is refused (400) before anything is read (an unknown field gets the usual "field must be one of"
   answer): the sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. **The
   migration's own default has its own** (7.475.00), once the cut-over is over (default `active` and M3's freeze row
-  lifted; its slug `default` and M2's create-default run record naming it, so a workspace that took the slug before
+  lifted, which the worker checks; its slug `default` and M2's create-default run record naming it, so a workspace that took the slug before
   7.110.00 is refused): its admins name one of its own
   sources (its profiles and its counted sources), the job row is default's (`WS#{d}#JOB#erasure`, under its
   one-live-erasure lock, never the deployment's source lock), and the worker erases default's items of the source

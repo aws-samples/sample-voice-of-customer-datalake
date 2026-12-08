@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py::TestAnErasureByEmailReachesTheDeploymentsProjects::test_every_deployment_record_names_its_time_by_its_action_never_deleted_at
-digest: 18364284bf8f4b82c6964572ef35050b64402f2e7a84d86eed30d4e33349dfae
+digest: fd17fe896883bedadacb2abaac6ea835a51b1a668bbf160ca8fe7510b384dfab
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 5a86bab0d
+tree: 627bd96ca9093c6dea643de8662f532c4a137f97
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Every tombstone record says `deleted_at` again, whatever its action (the base's 
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -92,7 +92,7 @@
+@@ -94,7 +94,7 @@
      ``action``, when given, is the record's (``action``) and decides its time's name: a de-identification's
      (``DEIDENTIFY_TIME_FIELDS``: the attempt's ``started_at``, the outcome's ``deidentified_at``); a deletion's (no
      action: a deleted item's tombstone; or any other, a ballots erasure's ``erasing`` / ``erased``) ``deleted_at``."""
@@ -56,8 +56,8 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py:356: 
 E   AssertionError: assert {('deidentifi...eleted_at',))} == {('deidentifi...tarted_at',))}
 E     
 E     Extra items in the left set:
-E     ('deidentifying', ('deleted_at',))
 E     ('deidentified', ('deleted_at',))
+E     ('deidentifying', ('deleted_at',))
 E     Extra items in the right set:
 E     ('deidentifying', ('started_at',))
 E     ('deidentified', ('deidentified_at',))
@@ -71,19 +71,19 @@ After `copies.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.65s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.390.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

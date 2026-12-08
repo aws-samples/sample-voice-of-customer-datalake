@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-digest: f369bd0ecf3e6ad32cee720d16a56160178cae78c15c9737d35d6ed25e202e0a
+digest: 142333f8eb67c3d5e9c689b9d28336cc88908f6be57ce6a40c51b790133b5977
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval/248
 author: voc-p7109-01/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 5a86bab0d
+tree: 627bd96ca9093c6dea643de8662f532c4a137f97
 checks:
   tests_item: true
   real_path: true
@@ -64,7 +64,7 @@ E
 E     Right contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/projects/proj_live_000001/product-proposals/pp_20261126T120005000000Z_ffffffffffff'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-========================= 1 failed, 1 warning in 0.59s =========================
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
@@ -74,19 +74,19 @@ After `project_people.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -126,3 +126,4 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 - **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/jobs/retention/project_people.py) red at line 412, green 3/3 (0.44, 0.44, 0.44 s).
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.109.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.109.01: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

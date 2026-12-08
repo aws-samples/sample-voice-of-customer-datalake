@@ -49,7 +49,6 @@ from shared.erasure_jobs import (
 from shared.exceptions import AuthorizationError, ConflictError, ValidationError
 from shared.ingest_tables import table_view
 from shared.logging import logger
-from shared.migration_freeze import deployment_frozen
 from shared.platform_workspaces import is_migrations_default
 from shared.project_gate import caller_from_event
 from shared.retention import ERASURE_JOB_PREFIX, SOURCE_FIELD
@@ -111,35 +110,33 @@ def _scope(context: WorkspaceContext | None) -> WorkspaceScope | None:
     return scope_of(context) if context is not None else None
 
 
-def whole_source_in(context: WorkspaceContext | None, aggregates: Any = None, workspaces: Any = None) -> bool:
+def whole_source_in(context: WorkspaceContext | None, aggregates: Any = None) -> bool:
     """Whether a whole-source erasure may be asked for where ``context`` acts: deployment-wide, or inside the
     migration's own ``default`` (7.475.00: its own sources), told apart from a workspace that took the slug before
     7.110.00 by its create-default run record in ``aggregates`` (``is_migrations_default``; no table: never). A context
     resolves only for an ``active`` workspace, so never while default migrates, when the deployment's job reaches its
-    copies; nor while M3's freeze row stands in ``workspaces`` (the mark to the lift: the deployment's job and M3's
-    delta still reach default's copies under locks this job never takes; no table: never). The worker checks it again
-    (jobs/retention/handler.py ``_named_workspace``)."""
+    copies. The cut-over (M3's mark to the freeze's lift) is the worker's to refuse (jobs/retention/handler.py
+    ``_named_workspace``: ``migrating_default`` none and no freeze row, read at each invocation): a job started then
+    fails, named, before anything is read or deleted, and the route needs no read of voc-workspaces' migration rows."""
     if context is None:
         return True
-    return (context.slug == DEFAULT_WORKSPACE_SLUG and aggregates is not None and workspaces is not None
-            and is_migrations_default(aggregates, context.ws) and not deployment_frozen(workspaces))
+    return context.slug == DEFAULT_WORKSPACE_SLUG and aggregates is not None and is_migrations_default(
+        aggregates, context.ws)
 
 
-def refuse_field_in_workspace(field: object, context: WorkspaceContext | None, aggregates: Any = None,
-                              workspaces: Any = None) -> None:
+def refuse_field_in_workspace(field: object, context: WorkspaceContext | None, aggregates: Any = None) -> None:
     """400 for a whole-source erasure asked for in a workspace other than default (``whole_source_in``), checked
     before any source list or lock is read. Any other field, an unknown or missing one included, goes on to the
     path's own checks (the same "field must be one of" answer). Deployment-wide nothing is refused here."""
-    if field == SOURCE_FIELD and not whole_source_in(context, aggregates, workspaces):
+    if field == SOURCE_FIELD and not whole_source_in(context, aggregates):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
 
 
-def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None, aggregates: Any = None,
-                   workspaces: Any = None) -> dict[str, Any]:
+def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None, aggregates: Any = None) -> dict[str, Any]:
     """The erasure job row to store: deployment-wide (``context`` None) in ``JOB#erasure`` without any
     ``workspace_id``; in a workspace in its own partition with the resolved workspace set after every other field
     (``workspace_payload``: never a value the row carried). A whole-source row names no workspace but default."""
-    if row.get('field') == SOURCE_FIELD and not whole_source_in(context, aggregates, workspaces):
+    if row.get('field') == SOURCE_FIELD and not whole_source_in(context, aggregates):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
     return workspace_payload({**row, 'pk': job_partition(_scope(context))}, context)
 

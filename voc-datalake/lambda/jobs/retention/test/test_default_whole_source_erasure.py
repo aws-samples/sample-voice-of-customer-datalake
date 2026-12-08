@@ -134,8 +134,8 @@ def test_defaults_job_fails_inside_the_cut_over(aws, worker_context):
 
 
 def test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark(aws, worker_context):
-    """The route refuses while the freeze row stands, whatever the mark; the worker refuses the same state, so the two
-    checks agree in every state of the listing (default active, no mark, the freeze row there)."""
+    """Default active, no mark, the freeze row there: the worker refuses it, as every state with the freeze row
+    standing (the route leaves the cut-over to this check)."""
     _default(aws)
     aws['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
     _world(aws)
@@ -204,13 +204,19 @@ def test_the_whole_source_targets_are_defaults_own_folders():
     """The seam the reverse reach extends (handler.py ``whole_source_targets``): a job named for default
     sweeps its own folders of the source; the deployment's job its own, as before."""
     named = {'field': 'source', 'source': SOURCE, 'workspace_id': DEFAULT}
-    [target] = handler.whole_source_targets(named, None)
+    targets = handler.whole_source_targets(named, None)
+    assert len(targets) == 1
+    target = targets[0]
     assert (target.scope, target.prefixes) == (
         WorkspaceScope(DEFAULT), (f'ws/{DEFAULT}/raw/{SOURCE}/', f'ws/{DEFAULT}/silver/{SOURCE}/'))
-    [deployment] = handler.whole_source_targets({'field': 'source', 'source': SOURCE}, None)
+    deployments = handler.whole_source_targets({'field': 'source', 'source': SOURCE}, None)
+    assert len(deployments) == 1
+    deployment = deployments[0]
     assert (deployment.scope, deployment.prefixes) == (None, (f'raw/{SOURCE}/', f'silver/{SOURCE}/'))
     # Default's S3 import originals: listed for review, never deleted (IAM keeps them).
-    [imports] = handler.whole_source_targets({**named, 'source': 's3_import'}, None)
+    import_targets = handler.whole_source_targets({**named, 'source': 's3_import'}, None)
+    assert len(import_targets) == 1
+    imports = import_targets[0]
     assert (imports.prefixes, imports.listed) == ((f'ws/{DEFAULT}/silver/s3_import/',), (f'ws/{DEFAULT}/raw/s3_import/',))
 
 

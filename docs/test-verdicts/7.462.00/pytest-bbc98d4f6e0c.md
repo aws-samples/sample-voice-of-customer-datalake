@@ -1,12 +1,12 @@
 ---
 item: 7.462.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentAlreadyOff::test_it_is_left_ownerless_and_not_counted
-digest: 5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de
+digest: ca6aa22ccd541999faf5e30da01d9def3b05ada05928efec9bc63f87731d1ee4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index fa9e8ca31..9c6c9fc52 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ TestAnAgentAlreadyOff.test_it_is_left_ownerless_and_not_counted ________
@@ -56,14 +56,14 @@ voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py:227: in test
     assert TURNED_OFF not in _job(aws)
 E   AssertionError: assert 'agents_turned_off' not in {'pk': 'JOB#erasure', 'sk': 'er_00000000c0de', 'job_id': 'er_00000000c0de', 'status': 'completed', ...}
 E    +  where {'pk': 'JOB#erasure', 'sk': 'er_00000000c0de', 'job_id': 'er_00000000c0de', 'status': 'completed', ...} = _job({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...})
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentAlreadyOff::test_it_is_left_ownerless_and_not_counted
-========================= 1 failed, 14 passed in 3.59s =========================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
-
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -101,9 +88,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.48s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
+
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
 `test_it_is_left_ownerless_and_not_counted`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -519,9 +519,9 @@ def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any =
     job may name the migration's own ``default`` alone, once it is its own (7.475.00): the slug's holder while
     ``active`` (``active_default`` of ``listing``, voc-workspaces) and the workspace M2's create-default made
     (``is_migrations_default`` of ``aggregates``), each read again here, and only once the cut-over is over
-    (``migrating_default`` answers none and no freeze row stands, as the route asks: while default migrates, and
-    from M3's mark to the freeze's lift, the deployment's whole-source job and M3's delta still reach default's
-    copies, holding the source and migration locks this job never takes). The two never run side by side because the
+    (``migrating_default`` answers none and no freeze row stands, a check the route leaves to this one: while
+    default migrates, and from M3's mark to the freeze's lift, the deployment's whole-source job and M3's delta still
+    reach default's copies, holding the source and migration locks this job never takes). The two never run side by side because the
     cut-over only moves forward: M3 freezes only while default migrates and no mark is set
     (scripts/workspaces/migrate_cutover.py, ``test_a_mark_already_set_refuses_the_freeze``), so a slice that freezes
     again after the mark must take the migration lock here. Any other, or a table missing to check it with, fails the

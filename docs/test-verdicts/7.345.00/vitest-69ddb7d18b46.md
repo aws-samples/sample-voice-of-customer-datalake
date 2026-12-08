@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: 53c798c8ba3bbf9ed32d8490001a8c9428bab94b3fabdcd049975a30cfe7bedd
+digest: 02199f4bdd80d33227c543296eda9ef6b201c6d7f9f3a845df7ef4fe00598437
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -26,8 +26,7 @@ Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row fam
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/processing-stack-retention.test.ts -t '^voc-retention worker > reads the default slug'"'"'s guard for its workspace id only \(7\.345\.00: the migration'"'"'s default while it copies\)$'
 ```
 
-Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run
-changes), from the root of my scratch tree at f8fa1920e (the same code as voc-mp-work's HEAD).
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -51,17 +50,21 @@ index a96e374b2..891c4c06a 100644
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
  × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
 AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
+- Expected
++ Received
 ```
 
 ## Green
 
-Three runs after restoring the file (byte-equal), one at a time.
+Three runs after restoring (byte-equal), one at a time.
 
 ```
  ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
@@ -70,7 +73,7 @@ Three runs after restoring the file (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -84,3 +87,4 @@ Three runs after restoring the file (byte-equal), one at a time.
 ## Reasons
 
 The worker's reads policy names the guard's three attributes only: CDK's own synth of the stack, nothing mocked. Red on the break at its own assertion; green 3/3. Re-recorded at train 28 (its line moved with 7.462.00's retention policy), first judged for voc-eval at train 27.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

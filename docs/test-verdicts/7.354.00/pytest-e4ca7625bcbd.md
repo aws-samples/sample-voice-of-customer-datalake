@@ -1,12 +1,12 @@
 ---
 item: 7.354.00
 test: voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-digest: 372d463037a3b213f4e3a7dcead87dc32a5eb834880b4404c20a03346b9247c9
+digest: ba09702dc320a7118031e461f044fb4fadb8bf1ad2983fab6e0a249bd7ba7355
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: de1b9b9d91705b66407fc98424baee55ad229844
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -59,13 +59,13 @@ E
 E     - Team member
 E     + rae@partner.example
 ----------------------------- Captured stdout call -----------------------------
-{"level":"ERROR","location":"_run:1212","message":"Retention run failed","timestamp":"2026-12-06 12:00:00,781+0000","service":"test-voc","mode":"erase","error_type":"OutOfScopeError","workspace_id":"DEPLOYMENT"}
-{"_aws": {"Timestamp": 1796558400781, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "OutOfScopeError", "RetentionRunFailed": 1}
+{"level":"ERROR","location":"_run:1467","message":"Retention run failed","timestamp":"2026-12-08 12:00:00,393+0000","service":"test-voc","mode":"erase","error_type":"OutOfScopeError","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796731200393, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "OutOfScopeError", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
-ERROR    test-voc:handler.py:1212 Retention run failed
+ERROR    test-voc:handler.py:1467 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names
-============================== 1 failed in 0.92s ===============================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -108,10 +108,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py .            [100%]
 
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
 
 What it asserts: Since 3h-S7 a version made in a workspace stores its own scoped pin form id (``PIN_FORM_FIELD``), never the deployment's ``pin_form_id`` of its document: the prototype walk reads it (``form_id_of``), so its pins are reached even when its form row is not in the forms partition (here never written). Run as registered, on the product code the break changes; its expected values are the test's own literals, not read back from that code. Red on this break, at its own assertion: the request's workspace dropped where the slice threads it: in `jobs/retention/pins.py`, `shaped, following = id_rows_page(view, project_pk(project_id, workspace=scope), at.get('prototypes_from'),` hands `workspace=None` (the deployment's) instead. (Lighter evaluation, plumbing behind RESOLVE: every isolation break of the slice was run against its registered tests at the frozen sha, voc-eval3's 18:44, 19:08 and 19:21 lines in voc-lead.md.)
 - **Re-recorded** by voc-eval3/1: train 15's frozen sha (de1b9b9d9): the entry moved with 7.390.00's record-time changes; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

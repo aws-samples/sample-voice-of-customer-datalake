@@ -41,7 +41,7 @@ def _migrations_default(aggregates: Any) -> None:
 
 
 @pytest.fixture
-def world() -> Iterator[tuple[Any, MagicMock]]:
+def world() -> Iterator[tuple[Any, MagicMock, Any]]:
     """Default (slug ``default``) and acme, both active; default counts SOURCE, the deployment counts ``tickets``."""
     with mock_aws():
         aggregates = create_aggregates_table_with_metric_index('test-aggregates-default-source-erasure')
@@ -60,7 +60,6 @@ def world() -> Iterator[tuple[Any, MagicMock]]:
                                   'sources': [{'id': 'deployment_only', 'label': 'Deployment only'}]})
         _migrations_default(aggregates)
         invoke = MagicMock()
-        _tables['workspaces'] = workspaces
         patched = {
             'aggregates_table': aggregates, 'RETENTION_FUNCTION': 'voc-retention', 'invoke_lambda_async': invoke,
             # The erasure routes' own resolver (never elevates); only its table is the test's.
@@ -71,16 +70,7 @@ def world() -> Iterator[tuple[Any, MagicMock]]:
         with ExitStack() as stack:
             for name, value in patched.items():
                 stack.enter_context(patch.object(settings_handler, name, value))
-            yield aggregates, invoke
-
-
-_tables: dict[str, Any] = {}
-
-
-@pytest.fixture
-def freeze() -> Any:
-    """Put M3's freeze row in the world's voc-workspaces (call inside the ``world`` fixture)."""
-    return lambda: _tables['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
+            yield aggregates, invoke, workspaces
 
 
 @pytest.fixture
@@ -95,7 +85,7 @@ def route(api_gateway_event, lambda_context):
 
 
 def test_defaults_admin_starts_an_erasure_of_one_of_its_own_sources(world, route):
-    aggregates, invoke = world
+    aggregates, invoke, _workspaces = world
     status, body = route('POST', body=_whole_source())
     assert status == 202, body
     job_id = body['job']['job_id']
@@ -132,7 +122,7 @@ def test_a_source_default_does_not_hold_or_an_unconfirmed_one_is_refused(world, 
 
 def test_a_workspace_that_took_the_default_slug_is_refused(world, route):
     """Made before 7.110.00, it holds the slug but no create-default record: the 400, nothing read or started."""
-    aggregates, invoke = world
+    aggregates, invoke, _workspaces = world
     aggregates.delete_item(Key={'pk': 'MIGRATION#runs', 'sk': '2026-12-01T00:00:00+00:00#m2-holder'})
     status, body = route('POST', body=_whole_source())
     assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
@@ -141,7 +131,7 @@ def test_a_workspace_that_took_the_default_slug_is_refused(world, route):
 
 def test_another_workspace_m2_named_is_refused_by_its_slug(world, route):
     """The create-default record naming acme, slug ``acme``: refused by the slug alone, nothing started."""
-    aggregates, invoke = world
+    aggregates, invoke, _workspaces = world
     aggregates.put_item(Item={'pk': 'MIGRATION#runs', 'sk': '2026-12-02T00:00:00+00:00#m2-holder',
                               'step': 'create-default', 'status': 'ready', 'outcome': 'created', 'workspace_id': ACME})
     status, body = route('POST', ws=ACME, body=_whole_source())
@@ -149,13 +139,14 @@ def test_another_workspace_m2_named_is_refused_by_its_slug(world, route):
     invoke.assert_not_called()
 
 
-def test_refused_while_the_cut_over_holds_the_freeze(world, route, freeze):
-    """M3's freeze row stands (the mark to the lift): default's own job would run beside the deployment's and M3's."""
-    _aggregates, invoke = world
-    freeze()
+def test_the_cut_over_is_left_to_the_worker(world, route):
+    """M3's freeze row stands: the route reads no migration row and starts the job; the worker fails it, named,
+    before anything is read (jobs/retention/test/test_default_whole_source_erasure.py, inside the cut-over)."""
+    _aggregates, invoke, workspaces = world
+    workspaces.put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
     status, body = route('POST', body=_whole_source())
-    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
-    invoke.assert_not_called()
+    assert status == 202, body
+    invoke.assert_called_once()
 
 
 @pytest.mark.usefixtures('world')

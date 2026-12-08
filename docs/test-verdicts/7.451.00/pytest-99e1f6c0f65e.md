@@ -1,12 +1,12 @@
 ---
 item: 7.451.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_a_rerun_finds_nothing
-digest: 2f0ebc1c258c60cab3b4ca4fbd2d2183077c75a7644d812189425bda4fa0dd40
+digest: 836a020eb730fac29a4f1723b720566ee6467263b8c9447c9c7d9384a6a1220b
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 605ae7140e74d9c89ba9cd85af09c48d987d4b60
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 4b21c9870..c2fb2a09d 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ TestTheDeploymentsErasure.test_a_rerun_finds_nothing _____________
@@ -58,14 +58,14 @@ E   assert (None, False) == (15, False)
 E     
 E     At index 0 diff: None != 15
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_a_rerun_finds_nothing
-========================= 5 failed, 2 passed in 2.04s ==========================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 
-============================== 1 passed in 0.71s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
-
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.62s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
+
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
 
 `test_a_rerun_finds_nothing`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Judged at the train, beside the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

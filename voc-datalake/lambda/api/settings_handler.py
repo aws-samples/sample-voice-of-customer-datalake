@@ -2854,7 +2854,7 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
     if request.source:
         item['source'] = request.source
     # The workspace the job erases in: the request's resolved membership only, never the body (shared/erasure_scope.py).
-    item = scoped_job_row(item, context, _configured_table(), get_workspaces_table())
+    item = scoped_job_row(item, context, _configured_table())
     if request.field == SOURCE_FIELD and context is None:
         # Closes the race the live-job check leaves open (shared/source_erasure.py). Default's own job holds default's
         # one-live-erasure lock instead (``put_job_row``).
@@ -2908,7 +2908,7 @@ def start_erasure_route():
     if not RETENTION_FUNCTION:
         raise ConfigurationError('Retention worker not configured')
     body = json_object_body(app)
-    refuse_field_in_workspace(body.get('field'), context, _configured_table(), get_workspaces_table())
+    refuse_field_in_workspace(body.get('field'), context, _configured_table())
     request = _erasure_request(body, context)
     job = _new_erasure_job(request, event, context)
     try:
@@ -2937,8 +2937,7 @@ def list_erasure_route():
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
     return {'jobs': [erasure_job_view(item) for item in jobs],
-            'sources': _erasable_sources(context) if whole_source_in(context, _configured_table(),
-                                                                     get_workspaces_table()) else []}
+            'sources': _erasable_sources(context) if whole_source_in(context, _configured_table()) else []}
 
 
 @api_handler

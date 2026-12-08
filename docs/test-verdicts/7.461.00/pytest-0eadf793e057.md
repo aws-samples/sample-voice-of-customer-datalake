@@ -1,12 +1,12 @@
 ---
 item: 7.461.00
 test: voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_an_erasure_that_started_under_the_freeze_is_refused_when_it_resumes_after_the_opening
-digest: b69a65cf2c74df570a86561a957ec6e85630d3578261d1887d28c3a43beecc26
+digest: 0d8a8fbd52263d450c819bcb92746b95177f9b51bed82a7f39117dc50c9aefae
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 43c817834b63e3e23f62b0427c0bca5eabbff28a
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -63,12 +63,12 @@ E
 E     - failed
 E     + completed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:193","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,249+0000","service":"test-voc","workspace_id":"ws_01M9ARCRQPMSYEQ28WHJ7B6WY5"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,236+0000","service":"test-voc","workspace_id":"ws_01M9ARCRQ9X6S6K9V664XJCYB3"}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc:platform_workspaces.py:193 Default created for the migration
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_an_erasure_that_started_under_the_freeze_is_refused_when_it_resumes_after_the_opening
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -111,7 +111,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.42s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 - **Judged again** by voc-eval2/1 on tree 1ea02c5e at e1b8b3850 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.461.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with 7.469.00's edits to its test file; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

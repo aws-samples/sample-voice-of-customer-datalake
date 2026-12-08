@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: 0ce2d990b35fe17994371051910a42804a85926bec82d6139df04fc8f18bb637
+digest: 78a0188ddbcbb4ec0f8218520bee0b9d08414bf77d1c5bc99c4b8d816d922891
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 5a86bab0d
+tree: 627bd96ca9093c6dea643de8662f532c4a137f97
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:417: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xe67d4228ef00>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xe67d4228ef00> = {'mode': 'erase', 'run_id': 'c2df07f404d4', 'started_at': '2026-12-08T12:00:00.467147+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': 'c2df07f404d4', 'started_at': '2026-12-08T12:00:00.467147+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe67d4221f110>._run
+E    +  where 1 = <built-in method get of dict object at 0xe606d68b08c0>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xe606d68b08c0> = {'mode': 'erase', 'run_id': '81b072f9cbae', 'started_at': '2026-12-08T12:00:00.516582+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': '81b072f9cbae', 'started_at': '2026-12-08T12:00:00.516582+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xe606d681b750>._run
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ A second erasure of the same address finds nothing to clear: the first record is
 - **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

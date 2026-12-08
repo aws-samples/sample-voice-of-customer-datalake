@@ -1,12 +1,12 @@
 ---
 item: 7.462.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnotherPersonsAgent::test_a_stale_username_of_the_person_beside_it_is_removed_and_it_stays_on
-digest: 5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de
+digest: ca6aa22ccd541999faf5e30da01d9def3b05ada05928efec9bc63f87731d1ee4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,24 @@ index fa9e8ca31..467858e4a 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestAnotherPersonsAgent.test_a_stale_username_of_the_person_beside_it_is_removed_and_it_stays_on _
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py:159: in test_a_stale_username_of_the_person_beside_it_is_removed_and_it_stays_on
     assert (meta['enabled'], meta['owner_sub'], 'owner_username' in meta) == (True, blake, False)
-E   AssertionError: assert (True, 'a2206...78b15e', True) == (True, 'a2206...8b15e', False)
+E   AssertionError: assert (True, 'd1e80...63b200', True) == (True, 'd1e80...3b200', False)
 E     
 E     At index 2 diff: True != False
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnotherPersonsAgent::test_a_stale_username_of_the_person_beside_it_is_removed_and_it_stays_on
-========================= 1 failed, 14 passed in 3.50s =========================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -103,9 +103,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
 
 An agent once enabled by the person as an engineering agent, then given another owner by hand: it runs as its ``owner_sub``, so only the person's leftover ``owner_username`` goes. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

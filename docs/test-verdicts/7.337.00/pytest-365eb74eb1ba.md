@@ -1,12 +1,12 @@
 ---
 item: 7.337.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-digest: 45734e0ed4dc9fbd2650e86590f4e3bd7c0a4f3601dfb771f72b3efc0abb0d6f
+digest: cd4e8537f3e8b8942d22cc98bdab28a0541d1b08d4dfb728bd300eb40fcc4b63
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval2/1
 author: voc-mp-h/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 5a86bab0d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A job that names a workspace walks no Radar phase (its own reviews left).
+A job that names a workspace walks no Radar phase (its own reviews left). (Refitted at train 30 by voc-eval2, from voc-eval's draft: The same line lost *radar_phase as before; 7.475.00 added *raw_phase to the workspace job's return (now split over two lines), so the old line no longer matched.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -968,7 +968,7 @@
-     # person's erasure or a window (``shared/retention.py`` ``_store_items``).
-     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
-     if walk.run.get('workspace_id'):
--        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
-+        return [*phases, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
-     phases.extend(radar_phase)
-     if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
-         phases.append(PHASE_BOARDS)
+@@ -1183,1 +1183,1 @@
+-        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
++        return [*phases, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:202: in test_a_workspaces_job_reaches_its_own_radar_review_only
+_ test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com] _
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:202: in test_a_workspaces_job_reaches_its_own_radar_review_only
+    assert (result['status'], result['deleted_radar_items']) == ('completed', 1)
 E   AssertionError: assert ('completed', 0) == ('completed', 1)
 E     
 E     At index 1 diff: 0 != 1
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
-========================= 1 failed, 1 warning in 0.52s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+============================== 1 passed in 0.56s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +84,5 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.337.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ad970e4a at 5a86bab0d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 30 (at 5a86bab0d) as 7.337.00, taken for voc-eval (its 20:4x ask; the break refitted from its draft): a later carry edited this test's file or its chain, which moved its digest.

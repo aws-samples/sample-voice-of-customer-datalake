@@ -1,12 +1,12 @@
 ---
 item: 7.347.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
-digest: 45734e0ed4dc9fbd2650e86590f4e3bd7c0a4f3601dfb771f72b3efc0abb0d6f
+digest: cd4e8537f3e8b8942d22cc98bdab28a0541d1b08d4dfb728bd300eb40fcc4b63
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 5a86bab0d
+tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,46 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The owner list is read up to the end of the workspace's whole prefix, so its marker and scan rows (`RADARID#`, `RADARSCAN#`) are read too.
+The owner list is read over the workspace's whole prefix (WS#{ws}#), not its RADAR# rows only, so its marker and scan rows (RADARID#, RADARSCAN#) are read too. (Refitted at train 30 by voc-eval2, from voc-eval's draft: 7.453.00 replaced the BETWEEN :lo AND :hi read (whose :hi the old break widened to the whole prefix) with begins_with(#sk, :prefix); the same widening now strips 'RADAR#' from the begins_with prefix.)
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lambda/jobs/retention/radar_walk.py
 --- a/voc-datalake/lambda/jobs/retention/radar_walk.py
 +++ b/voc-datalake/lambda/jobs/retention/radar_walk.py
-@@ -44,7 +44,7 @@
-         # BETWEEN is inclusive, so `after` itself is skipped.
-         kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames']),
-                                   'ExpressionAttributeValues': {':lo': after or workspace_radar_prefix(scope),
--                                                                ':hi': workspace_radar_prefix(scope) + _PAST_THE_LAST}}
-+                                                                ':hi': workspace_radar_prefix(scope)[:-6] + _PAST_THE_LAST}}
-         for row in view.iter_query('pk', radar_owned_pk(scope), sort_condition='#sk BETWEEN :lo AND :hi', **kwargs):
-             partition = str(row.get('sk') or '')
-             if partition != after and is_workspace_review_partition(scope, partition):
+@@ -41,1 +41,1 @@
+-        prefix = workspace_radar_prefix(scope)
++        prefix = workspace_radar_prefix(scope)[:-6]
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:280: in test_the_owner_list_is_read_for_review_partitions_only
+____________ test_the_owner_list_is_read_for_review_partitions_only ____________
+<scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:280: in test_the_owner_list_is_read_for_review_partitions_only
+    assert [sk for sk in read if f'WS#{WS}#RADAR#' not in sk] == []
 E   AssertionError: assert ['WS#ws_01JC3...brand05', ...] == []
 E     
 E     Left contains 61 more items, first extra item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RADARID#brand00'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
-========================= 1 failed, 1 warning in 0.53s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-After `radar_walk.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 0.71s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.75s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +82,5 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.347.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.347.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ad970e4a at 5a86bab0d (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 30 (at 5a86bab0d) as 7.347.00, taken for voc-eval (its 20:4x ask; the break refitted from its draft): a later carry edited this test's file or its chain, which moved its digest.
