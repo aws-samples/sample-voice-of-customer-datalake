@@ -61,6 +61,8 @@ from shared.test.moto_tables import create_pk_sk_table, create_table_with_gsi1
 ENGINEERING_TABLE: Final = 'test-engineering'
 AGENTS_TABLE: Final = 'test-agents'
 RETENTION_WORKER: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts'
+#: The people fields' policy, split out of retention-worker.ts (VBF-2): its voc-agents partitions and attributes.
+PEOPLE_FIELDS: Final = RETENTION_WORKER.with_name('retention-people-fields.ts')
 ADDRESS: Final = 'dana.reviewer@example.com'
 OTHER_ADDRESS: Final = 'oscar.reviewer@example.com'
 RUN_ERASED, RUN_KEPT, RUN_DECEMBER = ('01JD0000000000000000000001', '01JD0000000000000000000002',
@@ -835,7 +837,9 @@ def _engineering_grants() -> dict[tuple[str, str], list[str]]:
     run_updates, memory = _ts_partitions(source, 'runUpdates'), _ts_partitions(source, 'agentMemory')
     audit = _ts_list(source, 'AGENT_MEMORY_AUDIT_PARTITIONS')
     # VBF-2 part b (every build): the people fields' listings and partitions, the deployment's (the quoted entries).
-    people, listings = _ts_list(source, 'AGENT_PEOPLE_PARTITIONS'), _ts_list(source, 'AGENT_LISTING_PARTITIONS')
+    people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
+    people = _ts_list(people_source, 'AGENT_PEOPLE_PARTITIONS')
+    listings = _ts_list(people_source, 'AGENT_LISTING_PARTITIONS')
     # A Query of the listing index is recorded as ``Query:<index>`` (its statement names that index's ARN).
     listing_query = f'Query:{agents_store.AGENTS_INDEX}'
     return {(AGENTS_TABLE, 'Query'): [*claims, *people], (AGENTS_TABLE, listing_query): listings,
@@ -915,8 +919,9 @@ def test_every_call_on_the_engineering_tables_is_one_iam_grants(aws, engineering
     run_attributes = set(_ts_list(source, 'ENGINEERING_RUN_ATTRIBUTES'))
     memory_attributes = set(_ts_list(source, 'AGENT_MEMORY_UPDATE_ATTRIBUTES'))
     confirmation_attributes = set(_ts_list(source, 'AGENT_MEMORY_CONFIRMATION_ATTRIBUTES'))
-    people_attributes = set(_ts_list(source, 'AGENT_PEOPLE_ATTRIBUTES'))
-    listing_attributes = set(_ts_list(source, 'AGENT_LISTING_ATTRIBUTES'))
+    people_source = PEOPLE_FIELDS.read_text(encoding='utf-8')
+    people_attributes = set(_ts_list(people_source, 'AGENT_PEOPLE_ATTRIBUTES'))
+    listing_attributes = set(_ts_list(people_source, 'AGENT_LISTING_ATTRIBUTES'))
     requests: list[dict[str, Any]] = []
 
     def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:

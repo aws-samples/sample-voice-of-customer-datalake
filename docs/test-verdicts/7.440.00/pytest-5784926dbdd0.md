@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
-digest: ccbf1182b633b4995f0e8e0b8e12a2d3997f3cba96421a5b210ccdfb62d5cae4
+digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -40,46 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A gone feedback item is taken for one whose copy is to be deleted. In the scratch tree:
+A gone feedback item is taken for one whose copy is to be deleted.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2588,1 +2588,1 @@
+@@ -2621,7 +2621,7 @@
+     'memory': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
+     # an agent and its runs (copy steps since 7.428.00 and 7.433.00): the design's "an agent" (voc-lead, 01:18)
+     'agents': GONE_DELETE, 'agent_runs': GONE_DELETE,
 -    'feedback': GONE_STOP,
 +    'feedback': GONE_DELETE,
+     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
+     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
+ }
 ```
 
 ## Red
 
 ```
-________ test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:73: in test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
-    assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', 'delta_source_gone',
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:73: in test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
 E   AssertionError: assert ('refused', '...feedback': 1}) == ('refused', '...feedback': 1})
 E     
 E     At index 1 diff: 'delta_not_built' != 'delta_source_gone'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
-============================== 1 failed in 1.23s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
+========================= 1 failed, 1 warning in 0.84s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key
-============================== 1 passed in 1.11s ===============================
-```
-
-```
-============================== 1 passed in 1.05s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

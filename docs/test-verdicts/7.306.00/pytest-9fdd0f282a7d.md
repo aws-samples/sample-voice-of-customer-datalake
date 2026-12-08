@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_logical_id_is_matched_exactly_never_by_its_start[FeedbackTable1A2B3C4DX-False]
-digest: 99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4
+digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:217: in test_a_logical_id_is_matched_exactly_never_by_its_start
 E   AssertionError: assert True is False
-E    +  where True = <function is_logical at 0xef71bb3235e0>('FeedbackTable1A2B3C4DX', 'FeedbackTable')
-E    +    where <function is_logical at 0xef71bb3235e0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.is_logical
+E    +  where True = <function is_logical at 0xfec598e6f5e0>('FeedbackTable1A2B3C4DX', 'FeedbackTable')
+E    +    where <function is_logical at 0xfec598e6f5e0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.is_logical
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_logical_id_is_matched_exactly_never_by_its_start[FeedbackTable1A2B3C4DX-False]
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -108,3 +108,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.306.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

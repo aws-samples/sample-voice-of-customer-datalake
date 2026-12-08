@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-digest: ccbf1182b633b4995f0e8e0b8e12a2d3997f3cba96421a5b210ccdfb62d5cae4
+digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -40,46 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The walk reads default's `WS#` prefix only, not the scoped heads. In the scratch tree:
+The walk reads default's `WS#` prefix only, not the scoped heads.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3005,1 +3005,1 @@
+@@ -3039,7 +3039,7 @@
+     table puts the scope after (migration_copy.py ``SCOPED_HEADS``: voc-agents' ``CONNECTIONS#{ws}``, ``ISSUE_RUN#{ws}``,
+     ``ISSUE_TRIAGE#{ws}``; a workspace id is of one length, so no other workspace's key begins with one)."""
+     heads = [head for (named, _family), found in copier.SCOPED_HEADS.items() if named == table for head in found]
 -    return [f'WS#{ws}#', *(f'{head}{ws}' for head in heads)]
 +    return [f'WS#{ws}#']
+ 
+ 
+ def scan_default_page(table: Any, ws: str, cursor: Mapping[str, Any] | None, limit: int | None = None, *,
 ```
 
 ## Red
 
 ```
-_______ test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:169: in test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-    assert (report.get('reason'), report.get('gone')) == ('delta_gone_unplaced', {'engineering': 1})
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:169: in test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
 E   AssertionError: assert (None, None) == ('delta_gone_...ineering': 1})
 E     
 E     At index 0 diff: None != 'delta_gone_unplaced'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-============================== 1 failed in 1.08s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-============================== 1 passed in 1.05s ===============================
-```
-
-```
-============================== 1 passed in 0.91s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
-============================== 1 passed in 1.20s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.78s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

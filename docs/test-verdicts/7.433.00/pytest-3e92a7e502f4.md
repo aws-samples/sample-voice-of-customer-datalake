@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-digest: 99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4
+digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,28 @@ index 85dd7b135..4e8b95e6c 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_the_agents_runs_are_swept_by_the_agents_sweep ______________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1958: in test_the_agents_runs_are_swept_by_the_agents_sweep
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1964: in test_the_agents_runs_are_swept_by_the_agents_sweep
     assert sweeps._agent_partitions(scope, {'sk': f'RUN#{run}'}) == [f'WS#{WS}#RUN#{run}']
 E   AssertionError: assert [] == ['WS#ws_01JC3...456789abcdef']
 E     
 E     Right contains one more item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#ar_0123456789abcdef'
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_agent_partitions:805","message":"agents registry row naming a malformed id left to the registry's own delete","timestamp":"2026-12-08 12:00:00,354+0000","service":"test-shared","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-shared:sweeps.py:805 agents registry row naming a malformed id left to the registry's own delete
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-======================== 1 failed, 314 passed in 4.47s =========================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.37s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -103,9 +94,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.44s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.40s ===============================
 ```
 
 ## Reasons
 
 ``SWEPT_AS``' ``agent_runs`` (3g3-r1), held by code: a run's journal (``agent_run_pk``) and its own row, in its agent's partition (``agent_pk``), are partitions the delete's registry places under ``agents``, and the agents sweep builds a journal's partition from the run's ``RUN#{run}`` registry row (sweeps.py ``_AGENT_REGISTRY_KINDS``), so default's delete reaches each run the copy registers. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_walking_again_counts_the_change_and_never_puts_it
-digest: 5e9ecab20f831999b69d964a690a4b8f4a39206f9f91cdcf732374e8b6f6bd05
+digest: a4ae8c2e341640f2d1af8fe57f2b3286451248e5704139c6c7881b9b0a92ac78
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -40,48 +40,62 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-M2 puts a changed source again over its copy too. In the scratch tree:
+M2 puts a changed source again over its copy too.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2103,1 +2103,1 @@
+@@ -2136,7 +2136,7 @@
+         copier.copy_page(rows, table, name, ws, at, key, families[name],
+                          put_new=lambda item: store.put_copy(table, item),
+                          existing=lambda item: store.read_copy(table, item),
 -                         replace=partial(store.replace_copy, table) if store.delta else None,
 +                         replace=partial(store.replace_copy, table),
+                          **({'transform': transforms[name]} if name in transforms else {}))
+     if copied_now:
+         renew()  # and still this run's before the checkpoint
 ```
 
 ## Red
 
 ```
-__________ test_m2_walking_again_counts_the_change_and_never_puts_it ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:73: in test_m2_walking_again_counts_the_change_and_never_puts_it
-    assert report['families'][STEP] == {'read': 2, 'copied': 0, 'already': 1, 'changed': 1}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py F       [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:74: in test_m2_walking_again_counts_the_change_and_never_puts_it
 E   AssertionError: assert {'read': 2, '... 'changed': 0} == {'read': 2, '... 'changed': 1}
 E     
 E     Omitting 3 identical items, use -vv to show
 E     Differing items:
 E     {'changed': 0} != {'changed': 1}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_walking_again_counts_the_change_and_never_puts_it
-============================== 1 failed in 0.85s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_walking_again_counts_the_change_and_never_puts_it
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_walking_again_counts_the_change_and_never_puts_it
-============================== 1 passed in 0.83s ===============================
-```
-
-```
-============================== 1 passed in 0.94s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +105,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.437.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

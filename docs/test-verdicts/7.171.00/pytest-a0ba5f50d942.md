@@ -1,12 +1,12 @@
 ---
 item: 7.171.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-digest: a94aa407ce903128a682c4fc756908d7496bb7a62abed5cf91e49ea7eabbdd8b
+digest: af71bf281be8ff7644b71e4be9d53c2ba87a6288939ef48359677abbd35cbea9
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 05fd5383d
-tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 605ae7140e74d9c89ba9cd85af09c48d987d4b60
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A legacy setup whose label matches the person's name is listed under a wrong rou
 diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/lambda/jobs/retention/board_ballots.py
 --- a/voc-datalake/lambda/jobs/retention/board_ballots.py
 +++ b/voc-datalake/lambda/jobs/retention/board_ballots.py
-@@ -269,7 +269,7 @@
+@@ -301,7 +301,7 @@
              elif _label(item.get('updated_by')) in self._labels:
                  # Saved before its editor's sub was kept: a name only, which cannot be tied to the person. Never
                  # rewritten; listed for an admin to clear if it is them.
@@ -49,41 +49,63 @@ diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py F          [100%]
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py:556: in test_a_namesake_s_legacy_label_is_left_and_listed_for_review
+_ TestWhoTheAddressNames.test_a_namesake_s_legacy_label_is_left_and_listed_for_review _
+voc-datalake/lambda/jobs/retention/test/test_board_ballots.py:558: in test_a_namesake_s_legacy_label_is_left_and_listed_for_review
+    assert row['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
 E   AssertionError: assert ['prioritization/config-x'] == ['ws/ws_01JC3...ation/config']
 E     
 E     At index 0 diff: 'prioritization/config-x' != 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prioritization/config'
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-========================= 1 failed, 1 warning in 0.88s =========================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-After `board_ballots.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
+
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +121,5 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714), taken for voc-eval (its session gone; voc-lead's ask): the entry moved with the landing fix's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: af2074a04da07bfb2df35e45f061fdaa8a7e8853be08be10714d32dc1a8a1a3b
+digest: 9fe30e9f7a32d2e5661e6f74d19875ae2316e8efe86abb10360faac63a38a976
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 605ae7140e74d9c89ba9cd85af09c48d987d4b60
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The worker's grant on the default slug's guard names one more attribute than the
 diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stacks/retention-worker.ts
 --- a/voc-datalake/lib/stacks/retention-worker.ts
 +++ b/voc-datalake/lib/stacks/retention-worker.ts
-@@ -153,7 +153,7 @@
+@@ -162,7 +162,7 @@
   *  lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY` and `DEFAULT_GUARD_ATTRIBUTES`): 7.345.00, the migration's
   *  default while it is migrating, which an erasure that stays the deployment's reaches too (`migrating_default`). */
  const DEFAULT_GUARD_PARTITION = 'SLUG#default';
@@ -49,39 +49,38 @@ diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stac
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 21ms
  Test Files  1 failed (1)
-      Tests  1 failed | 45 skipped (46)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 failed | 48 skipped (49)
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
 AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
 - Expected
 + Received
-+           "status",
- ❯ lib/stacks/processing-stack-retention.test.ts:117:84
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 29ms
  Test Files  1 passed (1)
-      Tests  1 passed | 45 skipped (46)
-```
-
-```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
- Test Files  1 passed (1)
-      Tests  1 passed | 45 skipped (46)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ```
-✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 18ms
  Test Files  1 passed (1)
-      Tests  1 passed | 45 skipped (46)
+      Tests  1 passed | 48 skipped (49)
+```
+
+```
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 10ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
@@ -95,3 +94,5 @@ After the file was copied back and compared byte-identical:
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714), taken for voc-eval (its session gone; voc-lead's ask): the entry moved with the landing fix's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

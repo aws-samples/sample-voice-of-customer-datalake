@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_outside_the_delta_the_step_refuses_before_any_read
-digest: ccbf1182b633b4995f0e8e0b8e12a2d3997f3cba96421a5b210ccdfb62d5cae4
+digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -40,48 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-The step runs outside a delta pass. In the scratch tree:
+The step runs outside a delta pass.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2658,2 +2658,2 @@
+@@ -2692,7 +2692,7 @@
+     was copied is counted by family and judged by ``GONE_POLICY`` once the walk has ended (``gone_verdict``). Reads
+     only; resumable (each table's checkpoint, the pass's own). ``more_pages`` past ``max_pages``."""
+     report = Reporter(DELTA_GONE, apply, now)
 -    if not store.delta:
--        return report(m1.REFUSED, reason=DELTA_ONLY)
 +    if False:
-+        return report(m1.REFUSED, reason=DELTA_ONLY)
+         return report(m1.REFUSED, reason=DELTA_ONLY)
+     found = _own_default_ready(store, report, dry_run)
+     if not isinstance(found, str):
 ```
 
 ## Red
 
 ```
-___________ test_outside_the_delta_the_step_refuses_before_any_read ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:61: in test_outside_the_delta_the_step_refuses_before_any_read
-    assert (report['status'], report.get('reason')) == ('refused', 'delta_only')
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:61: in test_outside_the_delta_the_step_refuses_before_any_read
 E   AssertionError: assert ('ready', None) == ('refused', 'delta_only')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_outside_the_delta_the_step_refuses_before_any_read
-============================== 1 failed in 0.99s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_outside_the_delta_the_step_refuses_before_any_read
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_outside_the_delta_the_step_refuses_before_any_read
-============================== 1 passed in 1.41s ===============================
-```
-
-```
-============================== 1 passed in 1.01s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
-============================== 1 passed in 0.82s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -91,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

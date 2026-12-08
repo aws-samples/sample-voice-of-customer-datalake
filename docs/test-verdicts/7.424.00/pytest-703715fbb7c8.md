@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
-digest: 9239c8edb61f942838c4ce0202c8012be00f12d52ba2fa8b4f58d273246d6e1f
+digest: 34dd106cc64511995084911974e6c657e3ea8c8ce8409e1d59585ce31854b7e3
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 05fd5383dc2731e73d97153ea186ddf34350d0f6
-tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 605ae7140e74d9c89ba9cd85af09c48d987d4b60
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 1d2b5dc16..ac1fbf0d0 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______ TestTheScopes.test_without_the_setting_the_walk_is_defaults_alone _______
@@ -58,14 +58,14 @@ E   AssertionError: assert ('default', 'default') == ('default',)
 E     
 E     Left contains one more item: 'default'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestTheScopes::test_without_the_setting_the_walk_is_defaults_alone
-======================== 1 failed, 47 passed in 34.56s =========================
+============================== 1 failed in 0.21s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.17s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
-
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
@@ -103,9 +90,24 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.17s ===============================
+============================== 1 passed in 0.18s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+
+============================== 1 passed in 0.18s ===============================
 ```
 
 ## Reasons
 
 Without the setting the erasure walks `default` alone, byte for byte as before: the plumbing decision's no-flag claim on the erasure side. Red on this break at its own assertion (1 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714: the retention people-fields policy moved to its own construct, the split CDK tests, person_fields.py's public listing_pk): the entry moved with the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

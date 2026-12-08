@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: 99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4
+digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-d/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -54,11 +54,11 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:1044: in test_precondition_7_reads_the_lock_from_voc_aggregates
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xf8bae6f9eae0>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xf8bae6f9eae0> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf8bae7018300>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xf8bae6f9eb90>, lock_holder=<function readers_for.<locals>.<lambda> at 0xf8bae6f9eae0>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xf8bae7018300>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xf8bae6f9eb90>, lock_holder=<function readers_for.<locals>.<lambda> at 0xf8bae6f9eae0>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shar
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xec8eae5eaae0>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xec8eae5eaae0> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xec8eae660300>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xec8eae5eab90>, lock_holder=<function readers_for.<locals>.<lambda> at 0xec8eae5eaae0>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xec8eae660300>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xec8eae5eab90>, lock_holder=<function readers_for.<locals>.<lambda> at 0xec8eae5eaae0>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shar
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -107,3 +107,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 24 (at 78db8383a) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.316.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

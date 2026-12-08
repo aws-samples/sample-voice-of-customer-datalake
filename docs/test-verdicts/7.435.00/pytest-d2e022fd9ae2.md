@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_radar_reviews_are_swept_with_the_radar
-digest: 99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4
+digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -48,21 +48,21 @@ index 85dd7b135..3212f1489 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______________ test_the_radar_reviews_are_swept_with_the_radar ________________
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1972: in test_the_radar_reviews_are_swept_with_the_radar
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1978: in test_the_radar_reviews_are_swept_with_the_radar
     assert 'radar_owned_pk(ctx.scope)' in radar[:radar.index('\ndef ', 1)]
-E   assert 'radar_owned_pk(ctx.scope)' in 'def _radar_partitions(ctx: Context) -> list[str]:\n    """The workspace\'s Radar partitions: the fixed ones, each one... is in, when not voc-aggregates (a Context view\'s name).\nPARTITION_FAMILY_TABLES: Final = {\'radar\': \'radar\'}\n\n'
-
+E   assert 'radar_owned_pk(ctx.scope)' in 'def _radar_partitions(ctx: Context) -> list[str]:\n    """The workspace\'s Radar partitions: the fixed ones, each one...r read).\nPARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {\'participant_settings\': KEYS_ONLY}\n\n'
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_radar_reviews_are_swept_with_the_radar
-======================== 1 failed, 314 passed in 3.99s =========================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -74,7 +74,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
@@ -106,3 +106,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ## Reasons
 
 ``SWEPT_AS``'s Radar reviews, held by code: every builder of a workspace's review, counter and marker (shared/radar_store.py) is the delete registry's ``radar`` family, and the sweep reads the owner list the writer names each partition in (sweeps.py ``_radar_partitions``). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

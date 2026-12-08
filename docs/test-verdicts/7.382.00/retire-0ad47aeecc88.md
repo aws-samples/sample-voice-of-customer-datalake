@@ -2,9 +2,9 @@
 item: 7.382.00
 change: retire voc-datalake/lambda/shared/test/test_migration_families_placed.py::test_the_participants_settings_are_a_named_personal_blocker[board_audience]
 proposed_by: voc-mp-b/author
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval3/1
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 ---
 
 ## Reasons

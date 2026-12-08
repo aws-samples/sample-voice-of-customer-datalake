@@ -63,6 +63,16 @@ A workspace's own erasure reads its Radar owner list by its prefix, so it reache
   premise about the data; the cost is unchanged (the same Query, the same rows).
 - **What it is not:** no change to Radar's keys, its writers or the deployment's walk.
 
+### Train 27's landing fix (voc-mp-j, voc-lead)
+
+- **The retention worker's people-fields policy carries the voc-agents hard-cap Denies** (`RetentionPeopleFieldsPolicy`,
+  moved to `lib/stacks/retention-people-fields.ts`; `lib/stacks/hard-cap-guard.test.ts`): every write on
+  `SETTINGS#engineering`, the connections' partitions and `ISSUE_TRIAGE#` is denied it, as every other voc-agents
+  writer's policy is. 7.451.00 and 7.452.00 granted the UpdateItem without them.
+- `processing-stack-retention.test.ts`'s three long tests split (eslint `vitest/max-expects`), `retention-worker.ts`
+  under 400 lines, and `jobs/retention/person_fields.py` builds a listing partition with `shared/agents_store.py`'s
+  public `listing_pk` (clones_struct). The CDK baseline moves with the policy.
+
 ## [7.452.00] - 2026-12-08
 
 An erasure by email takes the pauser off a migration copy's `migration_paused`, the field 7.451.00 named as not

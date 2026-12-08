@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
-digest: 5e9ecab20f831999b69d964a690a4b8f4a39206f9f91cdcf732374e8b6f6bd05
+digest: a4ae8c2e341640f2d1af8fe57f2b3286451248e5704139c6c7881b9b0a92ac78
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -43,54 +43,69 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 M2 walks a done step again (two walls, broken together: the step's done short cut and the page's check of its checkpoint). In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -1986,2 +1986,2 @@
--    families, cursor, pages = state.families, state.cursor, state.pages
+@@ -2020,7 +2020,7 @@
+     state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, copier.walk_step(step, store.delta))),
+                            names, objects=ROW_OBJECT_STEPS.get(step, frozenset()), delta=bool(store.delta))
+     families, cursor, pages = state.families, state.cursor, state.pages
 -    if state.done:
-+    families, cursor, pages = state.families, state.cursor, state.pages
 +    if state.done and False:
-@@ -2061,2 +2061,2 @@
--                              objects=ROW_OBJECT_STEPS.get(step, frozenset()))
+         return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
+     lock = LockState()
+     inline: list[str] = []  # the feedback step's objects copied now (``_object_ready``): this run's, stops included
+@@ -2095,7 +2095,7 @@
+     walked = copier.walk_step(step, store.delta)  # M2's step, or M3's delta pass of it
+     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, walked)), names,
+                               objects=ROW_OBJECT_STEPS.get(step, frozenset()))
 -    if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
-+                              objects=ROW_OBJECT_STEPS.get(step, frozenset()))
 +    if (standing.pages, standing.cursor, False) != (page - 1, dict(cursor) if cursor else None, False):
+         raise CheckpointMoved
+     items, after = store.scan_page(table, cursor)
+     at = now().isoformat()
 ```
 
 ## Red
 
 ```
-_ test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:64: in test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
-    assert report['families'][STEP] == {'read': 2, 'copied': 2, 'already': 0, 'changed': 0}
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py F       [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py:65: in test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
 E   AssertionError: assert {'read': 4, '... 'changed': 1} == {'read': 2, '... 'changed': 0}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'changed': 1} != {'changed': 0}
-E     {'already': 1} != {'already': 0}
 E     {'read': 4} != {'read': 2}
+E     {'already': 1} != {'already': 0}
+E     {'changed': 1} != {'changed': 0}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
-============================== 1 failed in 0.88s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_m2_run_again_after_its_walk_is_done_walks_nothing_and_leaves_the_change
-============================== 1 passed in 0.97s ===============================
-```
-
-```
-============================== 1 passed in 0.80s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -100,3 +115,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.p
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.437.00, for its own evaluator: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, each of its hunks applied in turn to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

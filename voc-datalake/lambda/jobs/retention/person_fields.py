@@ -52,14 +52,21 @@ from botocore.exceptions import ClientError
 from jobs.retention import workspaces
 from jobs.retention.engineering_lineage import STORE_AGENTS
 from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
-from shared.agents_store import AGENTS_GSI_PK, AGENTS_INDEX, WORKFLOWS_GSI_PK, agent_key, workflow_current_key
+from shared.agents_store import (
+    AGENTS_GSI_PK,
+    AGENTS_INDEX,
+    WORKFLOWS_GSI_PK,
+    agent_key,
+    listing_pk,
+    workflow_current_key,
+)
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, query_page
 from shared.radar_keys import radar_settings_key, scan_key
 from shared.retention import AGENT_PEOPLE_FIELDS_COUNTER, RADAR_PEOPLE_FIELDS_COUNTER, STORE_RADAR
-from shared.ws_repo import WorkspaceScope, agents_index_pk
+from shared.ws_repo import WorkspaceScope
 
 __all__ = ['agents_start', 'agents_step', 'clear_scope']
 
@@ -163,7 +170,7 @@ def agents_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
             return {**part, 'at': following}
         return {**part, 'ids': part['ids'][1:], 'at': None}
     if not part['listed']:
-        rows, following = query_page(view, _listing_partition(listing, scope), part['from'],
+        rows, following = query_page(view, listing_pk(listing, workspace=scope), part['from'],
                                      partition_attribute='gsi1pk', IndexName=AGENTS_INDEX, Limit=AGENTS_PAGE,
                                      ProjectionExpression='#id', ExpressionAttributeNames={'#id': id_field})
         ids = [str(row[id_field]) for row in rows if _LISTINGS[part['listing']][2].fullmatch(str(row.get(id_field)))]
@@ -171,12 +178,6 @@ def agents_step(run: dict[str, Any], tables: Mapping[str, Any], scope: Workspace
     if part['listing'] + 1 < len(_LISTINGS):
         return {'listing': part['listing'] + 1, 'from': None, 'listed': False, 'ids': [], 'at': None}
     return None
-
-
-def _listing_partition(listing: str, scope: WorkspaceScope | None) -> str:
-    """A scope's gsi1 listing partition: the deployment's ``AGENTS`` / ``WORKFLOWS``, a workspace's
-    ``WS#{ws}#AGENTS`` / ``WS#{ws}#WORKFLOWS`` (shared/ws_repo.py ``agents_index_pk``)."""
-    return listing if scope is None else agents_index_pk(scope, listing)
 
 
 def _projection() -> tuple[str, dict[str, str]]:

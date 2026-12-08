@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
-digest: ffc23e8f8c9817b373559d152de31bb9e512c96310db76b1f6488e4d730139a5
+digest: e7d642a5ca0b0e99ffd8a18fd61956cf9d251587840987406af7776515e01e16
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: 05fd5383d
-tree: 181c6eb72e995746c3e6d1735650c2fca087fb2f
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/jobs/workspace_delete/sweeps.py`, `deleted = _remove(_en
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1070,7 +1070,7 @@
+@@ -1080,7 +1080,7 @@
      stages = {row.get(_STAGE) for row in batch.rows}
      if stages == {_ROWS}:
          keys = [_own_engineering_key(ctx, row) for row in batch.rows]
@@ -67,19 +67,19 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.45s =========================
+========================= 1 passed, 1 warning in 2.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.55s =========================
+========================= 1 passed, 1 warning in 2.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.58s =========================
+========================= 1 passed, 1 warning in 2.46s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,3 +88,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%
 
 The delete leaves the `default` originals M2 keeps, another workspace's rows and a near-miss key as they were. Red on this break at its own assertion (5 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

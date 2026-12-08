@@ -203,6 +203,9 @@ describe('voc-retention worker', () => {
     expect(JSON.stringify(template.toJSON())).toContain(`"Condition":{"ForAllValues:StringLike":{${peopleKeys}},`
       + '"ForAllValues:StringEquals":{"dynamodb:Attributes":["pk","sk","updated_by","requested_by"]},'
       + '"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}}');
+  });
+
+  it('queries a workspace\'s Radar reviews and bumps its own Radar version only (R2)', () => {
     // A workspace job's Radar reviews by its owner list (R2): a Query of one workspace id's owner list and Radar
     // partitions only, never another key shape.
     const json = JSON.stringify(template.toJSON());
@@ -576,6 +579,9 @@ describe('voc-retention worker', () => {
     expect(json).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS","WS#ws_??????????????????????????#AGENTS",'
       + '"WS#ws_??????????????????????????#WORKFLOWS"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
       + '["agent_id","workflow_id","pk","sk","gsi1pk","gsi1sk"]}');
+  });
+
+  it('is handed voc-agents in every build, for the people fields (VBF-2 part b)', () => {
     expect(worker().Environment.Variables).toHaveProperty('AGENTS_TABLE');
   });
 

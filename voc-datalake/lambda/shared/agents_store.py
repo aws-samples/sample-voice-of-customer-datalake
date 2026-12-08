@@ -243,8 +243,9 @@ def _events_partition(run_id: str, workspace: WorkspaceScope | None) -> str:
     return f'RUN#{run_id}' if workspace is None else agent_run_pk(workspace, run_id)
 
 
-def _listing(gsi_pk: str, workspace: WorkspaceScope | None) -> str:
-    """A ``gsi1`` listing partition (``AGENTS``, ``WORKFLOWS``, ``RUNS_ACTIVE``), the workspace's in one."""
+def listing_pk(gsi_pk: str, *, workspace: WorkspaceScope | None) -> str:
+    """A ``gsi1`` listing partition (``AGENTS``, ``WORKFLOWS``, ``RUNS_ACTIVE``), the workspace's in one (also the
+    erasure's agents walk's, jobs/retention/person_fields.py)."""
     return gsi_pk if workspace is None else agents_index_pk(workspace, gsi_pk)
 
 
@@ -351,7 +352,7 @@ def _query_index(table: Any, gsi_pk: str, what: str, workspace: WorkspaceScope |
     """Every row of one ``gsi1`` partition (agents, workflows, active runs: small by design), the workspace's in one."""
     try:
         if workspace is not None:
-            return list(ws_table(workspace, table).iter_query('gsi1pk', _listing(gsi_pk, workspace),
+            return list(ws_table(workspace, table).iter_query('gsi1pk', listing_pk(gsi_pk, workspace=workspace),
                                                               IndexName=AGENTS_INDEX))
         kwargs: dict[str, Any] = {'IndexName': AGENTS_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(gsi_pk)}
         return query_all(table, kwargs)
@@ -776,7 +777,8 @@ def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now:
     agent_id = new_agent_id()
     stamp = iso(now)
     item = {
-        **agent_key(agent_id, workspace=workspace), 'gsi1pk': _listing(AGENTS_GSI_PK, workspace),
+        **agent_key(agent_id, workspace=workspace),
+        'gsi1pk': listing_pk(AGENTS_GSI_PK, workspace=workspace),
         'gsi1sk': fields['name'], 'agent_id': agent_id, **fields, 'owner_sub': fields.get('owner_sub') or created_by,
         'status': AGENT_STATUS_ACTIVE, 'created_by': created_by, 'created_at': stamp,
         'updated_by': created_by, 'updated_at': stamp,
@@ -1041,7 +1043,8 @@ def create_workflow(table: Any, definition: Mapping[str, Any], *, created_by: st
     stamp = iso(now)
     revision = _revision_attrs(definition, 1, saved_by=created_by, username=username, stamp=stamp)
     current = {
-        **workflow_current_key(workflow_id, workspace=workspace), 'gsi1pk': _listing(WORKFLOWS_GSI_PK, workspace),
+        **workflow_current_key(workflow_id, workspace=workspace),
+        'gsi1pk': listing_pk(WORKFLOWS_GSI_PK, workspace=workspace),
         'gsi1sk': f"{definition['name'].lower()}#{workflow_id}", 'workflow_id': workflow_id,
         'slug': workflow_schema.slugify(definition['name']), 'description': definition.get('description', ''),
         'derived_from': derived_from, 'created_at': stamp, 'created_by': created_by,

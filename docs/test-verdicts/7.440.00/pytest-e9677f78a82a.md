@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-digest: ccbf1182b633b4995f0e8e0b8e12a2d3997f3cba96421a5b210ccdfb62d5cae4
+digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: a38210c7d
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
 checks:
   tests_item: true
   real_path: true
@@ -40,44 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Each run of the step walks every table from its first page. In the scratch tree:
+A resumed walk keeps its cursor but drops the count it had read, so the step's read total is short.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2682,1 +2682,1 @@
--        row = store.checkpoint(_gone_checkpoint(ws, table, store.delta)) or {}
-+        row = {}
+@@ -2718,7 +2718,7 @@
+             continue
+         row = store.checkpoint(_gone_checkpoint(ws, table, store.delta)) or {}
+         found = {str(family): int(count) for family, count in (row.get('gone') or {}).items()}
+-        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), int(row.get('read', 0))
++        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), 0  # voc-eval break
+         while not done:
+             if pages >= max_pages:
+                 return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, pages=pages, **lock.shown())
 ```
 
 ## Red
 
 ```
-_____________ test_the_walk_resumes_from_the_passs_own_checkpoints _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:125: in test_the_walk_resumes_from_the_passs_own_checkpoints
-    assert (last.get('reason'), last.get('gone'), last['read']) == ('delta_source_gone', {'feedback': 2}, 4)
-                                                  ^^^^^^^^^^^^
-E   KeyError: 'read'
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-============================== 1 failed in 2.78s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:125: in test_the_walk_resumes_from_the_passs_own_checkpoints
+E   AssertionError: assert ('delta_sourc...dback': 2}, 0) == ('delta_sourc...dback': 2}, 4)
+E     
+E     At index 2 diff: 0 != 4
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
+========================= 1 failed, 1 warning in 1.18s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-============================== 1 passed in 2.47s ===============================
-```
-
-```
-============================== 1 passed in 1.60s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.12s =========================
 ```
 
 ```
-============================== 1 passed in 1.98s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+========================= 1 passed, 1 warning in 1.24s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -87,3 +103,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator (voc-eval2, whose session has finished: voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The earlier break (each run walking from the first page) now ends in a KeyError on the test's own assert line, so this Break is a new one that keeps the report's shape. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

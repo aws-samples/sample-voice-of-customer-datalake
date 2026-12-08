@@ -1,0 +1,112 @@
+---
+item: 7.447.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
+digest: e8fff988a692bfbefcf49abcafdd8da2da10a154a67a7cffa678ddd9feb9ced9
+verdict: ACCEPT
+evaluator: voc-eval3/1
+author: voc-mp-b/author
+sha: a38210c7d30065b31094f17136ad139c8763f80a
+tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+M2 copies the email inbox into default: its caps, counters and dedupe rows move by two new steps, email-intake and email-intake-dedupe, and email_intake is no longer a blocker family (the Mac's 19:43…
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
+```
+
+## Break
+
+In `voc-datalake/scripts/workspaces/migrate_copy.py`, `'email-intake': ('voc-aggregates', ('email_intake',)),` became `'email-intake': ('voc-aggregates', ('email_intake', 'settings')),  # voc-eval3 break`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index b1c8bf3f3..d4fcdc0c2 100644
+--- a/voc-datalake/scripts/workspaces/migrate_copy.py
++++ b/voc-datalake/scripts/workspaces/migrate_copy.py
+@@ -937,7 +937,7 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
+     # the forms E1's settings and E2's worker read (shared/email_intake_settings.py ``workspace_config_key``,
+     # ``workspace_stats_key``). The copied caps never turn default's address on: ``address_enabled`` is a workspace's
+     # own field, absent in the deployment's row, so default's address stays off and no slug is claimed.
+-    'email-intake': ('voc-aggregates', ('email_intake',)),
++    'email-intake': ('voc-aggregates', ('email_intake', 'settings')),  # voc-eval3 break
+     # Its dedupe rows (``email_intake#{thread,subject,content,message,forward,sender}#…``, their ttl kept) as
+     # ``WS#{d}#email_intake#…`` (shared/ws_repo.py ``watermark_key``, as E2's worker keys them), each listed first in
+     # voc-aggregates' ``WS#{d}#WATERMARK_KEYS`` (migration_copy.py ``LISTINGS``), the directory default's hard delete
+```
+
+## Red
+
+The test file run on this break; its section, red at its own assertion:
+
+```
+_ test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default _
+voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py:121: in test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
+    assert set(copies_of(inbox)) == {_pk_sk(workspace_config_key(ws)),
+E   AssertionError: assert {('WS#ws_01M9...e', 'config')} == {('WS#ws_01M9...e', 'config')}
+E     
+E     Extra items in the left set:
+E     ('WS#ws_01M9ARCTJNW0XN6FHSGY0Z7RER#SETTINGS#brand', 'config')
+E     Use -v to get more diff
+
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py::test_the_caps_and_each_days_counters_land_on_the_keys_the_inbox_reads_in_default
+========================= 4 failed, 13 passed in 5.42s =========================
+```
+
+## Green
+
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
+
+============================== 1 passed in 0.77s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
+
+============================== 1 passed in 0.79s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_email_intake.py .      [100%]
+
+============================== 1 passed in 0.84s ===============================
+```
+
+## Reasons
+
+E1's settings route and E2's worker read default's inbox at ``workspace_config_key`` and ``workspace_stats_key``: the copies are there, and nothing else of this step's is. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
