@@ -256,6 +256,9 @@ class Store:
     scan_default: Callable[[str, str, Mapping[str, Any] | None], tuple[list[dict[str, Any]], dict[str, Any] | None]] = (
         lambda _table, _ws, _cursor: ([], None))
     source_exists: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _keys: True
+    #: ``delta-gone``'s apply (M3-3b part 3b-1): a copy deleted only while it is the migration's copy read (its
+    #: ``migrated_at`` and ``migrated_from``; False when not).
+    delete_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _copy: True
     #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
@@ -540,7 +543,7 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied', 'gone', 'read')
+                     'tokens', 'copied', 'gone', 'read', 'expired')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -2626,6 +2629,23 @@ DELTA_SOURCE_GONE: Final = 'delta_source_gone'
 #: Copies whose source is gone, in a family no policy names yet: refused, named, never guessed.
 DELTA_GONE_UNPLACED: Final = 'delta_gone_unplaced'
 GONE_DELETE: Final = 'delete'
+#: An expiry, not an owner's delete (voc-lead, 01:18): the copy deleted with no tombstone, counted ``expired``.
+GONE_EXPIRE: Final = 'expire'
+#: The families whose apply is built (M3-3b part 3b-1): expiring ones whose copy alone goes (nothing lists or names
+#: it), with no tombstone. Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own
+#: part: the forms (a pin form's row is how default's hard delete finds its ``PINS#`` partition), ``import_runs`` (a
+#: run's summary row is how the hard delete and the export find its detail partition), ``memory`` (an import row
+#: names its page's copy), the listing families, the registered ones and those with row objects.
+GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods'})
+#: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
+#: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
+EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
+NO_TTL: Final = '#no_ttl'
+#: The apply's own walk (checkpoints ``MIGRATION#{table}#delta-gone-apply#delta#{pass}``), after the judging walk ended
+#: with nothing that stops M3.
+DELTA_GONE_APPLY: Final = 'delta-gone-apply'
+#: The apply ended: what expired (``expired``), by family.
+EXPIRED: Final = 'expired'
 #: The walk ended and found nothing gone.
 CHECKED: Final = 'checked'
 GONE_STOP: Final = 'stop'
@@ -2640,14 +2660,20 @@ GONE_POLICY: Final[Mapping[str, str]] = {
     'feedback': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,
+    # lose their source by design (voc-lead, 01:18 (a)): a breaker that closes deletes its CIRCUIT# row
+    # (shared/plugin_circuit.py ``clear_circuit``); "Re-check methods" deletes a learned method
+    # (shared/web_review_methods.py ``clear_record``); a legacy import run carries a 90-day ttl (shared/import_runs.py;
+    # one without a ttl stops, EXPIRES_BY_TTL). No writer of source_runs or scraper_runs deletes or sets a ttl: stop.
+    'circuits': GONE_EXPIRE, 'import_runs': GONE_EXPIRE, 'web_review_methods': GONE_EXPIRE,
+    'source_runs': GONE_STOP, 'scraper_runs': GONE_STOP,
+    # stricter than the design's "an agent" until 3g3-c places them (voc-lead, 01:18 (b))
+    'engineering': GONE_STOP,
 }
 #: The families a copy step copies that no policy names yet, on purpose (voc-lead.md, voc-mp-h's 00:08 shape: the
 #: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
 #: two (a test holds it), so a family a copy step gains is refused until it is placed.
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
-                                  'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
-                                  'web_review_methods', 'board', 'email_intake',
-                                  'participant_settings', 'category_access'})
+                                  'board', 'email_intake', 'participant_settings', 'category_access'})
 
 
 def gone_tables() -> list[str]:
@@ -2679,24 +2705,28 @@ def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], g
             continue
         read += 1
         if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
-            gone[family] = gone.get(family, 0) + 1
+            counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not copy.get('ttl') else family
+            gone[counted] = gone.get(counted, 0) + 1
     return read
 
 
 def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
-    """The step's refusal for what it found (empty: none), by its first cause: an unplaced family, then a kept
-    family's gone sources, then the families whose copies are to be deleted (not built yet). ``gone`` counts every
+    """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
+    an unplaced family, then a kept family's gone sources, then a family whose apply is not built yet. ``gone`` counts every
     family found, by family, no key, so one walk under the freeze shows them all."""
     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
-    unplaced = {family: count for family, count in gone.items() if family in GONE_UNPLACED or family not in GONE_POLICY}
-    kept = {family: count for family, count in gone.items() if GONE_POLICY.get(family) == GONE_STOP}
-    deleted = {family: count for family, count in gone.items() if GONE_POLICY.get(family) == GONE_DELETE}
+    unplaced = {family: count for family, count in gone.items()
+                if not family.endswith(NO_TTL) and (family in GONE_UNPLACED or family not in GONE_POLICY)}
+    kept = {family: count for family, count in gone.items()
+            if GONE_POLICY.get(family) == GONE_STOP or family.endswith(NO_TTL)}
+    not_built = {family: count for family, count in gone.items()
+                 if GONE_POLICY.get(family) in (GONE_DELETE, GONE_EXPIRE) and family not in GONE_APPLIED}
     found = dict(sorted(gone.items()))
     if unplaced:
         return {'reason': DELTA_GONE_UNPLACED, 'gone': found}
     if kept:
         return {'reason': DELTA_SOURCE_GONE, 'gone': found}
-    if deleted:
+    if not_built:
         return {'reason': DELTA_NOT_BUILT, 'gone': found}
     return {}
 
@@ -2718,54 +2748,144 @@ def delta_gone_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, a
     return _recorded(store, holder, report, lambda: _walk_gone(store, found, holder, report, now, max_pages))
 
 
-def _gone_checkpoint(ws: str, table: str, delta: str) -> dict[str, str]:
-    return copier.checkpoint_key(ws, table, copier.walk_step(DELTA_GONE, delta))
-
-
-def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
-               now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
-    """The walk of ``delta_gone_step``: each deployed table from its checkpoint, one page under each hold, the
-    checkpoint (the copies read, the gone counted by family, the cursor) written after each page."""
-    gone: dict[str, int] = {}
-    read, pages = 0, 0
-    lock = LockState()
+def _walk_tables(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]], lock: LockState,
+                 walk: tuple[str, int, int], load: Callable[[Mapping[str, Any]], dict[str, Any]],
+                 on_page: Callable[[str, Any, dict[str, Any], Mapping[str, str]], Any],
+                 differs: bool = False) -> tuple[int, list[dict[str, Any]]] | dict[str, Any]:
+    """Both ``delta-gone`` walks' loop (``walk``: the walk's step name, ``max_pages`` and the pages walked so far):
+    each deployed copy table from its own checkpoint (the pass's: ``walk_step``), its state read back (``load``), one
+    page under each hold (``on_page``: it reads and judges or applies the page, writes the checkpoint and answers the
+    next cursor), until the table's walk ends. The pages walked and each table's state, or the report to answer: past
+    the page cap (``more_pages``), or a stop by name (``_held_or_stopped``; with ``differs``, a copy changed since it
+    was read stops the family)."""
+    step, max_pages, pages = walk
+    states: list[dict[str, Any]] = []
     for table in gone_tables():
         if not store.has_table(table):
             continue
-        row = store.checkpoint(_gone_checkpoint(ws, table, store.delta)) or {}
-        found = {str(family): int(count) for family, count in (row.get('gone') or {}).items()}
-        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), int(row.get('read', 0))
+        key = copier.checkpoint_key(ws, table, copier.walk_step(step, store.delta))
+        row = store.checkpoint(key) or {}
+        state = load(row)
+        cursor, done = row.get('cursor'), bool(row.get('done'))
         while not done:
             if pages >= max_pages:
                 return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, pages=pages, **lock.shown())
+            walked: list[Any] = []
 
-            walked: list[tuple[Any, int]] = []
-
-            def page(table: str = table, cursor: Any = cursor, found: dict[str, int] = found,
-                     read_here: int = read_here, walked: list[tuple[Any, int]] = walked) -> None:
-                items, after = store.scan_default(table, ws, cursor)
-                more = read_here + gone_on_page(store, table, items, found)
-                store.put_checkpoint({**_gone_checkpoint(ws, table, store.delta), 'gone': dict(found), 'read': more,
-                                      'done': after is None, 'release': m1.checkout_version(),
-                                      'at': now().isoformat(), **({'cursor': dict(after)} if after else {})}, [])
-                walked.append((after, more))
+            def page(table: str = table, cursor: Any = cursor, state: dict[str, Any] = state,
+                     key: Mapping[str, str] = key, walked: list[Any] = walked) -> None:
+                walked.append(on_page(table, cursor, state, key))
 
             def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
                 return report(status, workspace_id=ws, pages=pages, **fields, **lock.shown())
 
-            stopped = _held_or_stopped(store, holder, page, lock, stop)
+            def changed(family: str, stop: Callable[..., dict[str, Any]] = stop) -> dict[str, Any]:
+                return stop(m1.REFUSED, reason=FAMILY_DIFFERS, family=family)
+
+            stopped = _held_or_stopped(store, holder, page, lock, stop, differs=changed if differs else None)
             if stopped is not None:  # the lock yielded or lost, default no longer migrating, an AWS fault: by name
                 return stopped
-            (cursor, read_here), = walked
+            (cursor,) = walked
             pages += 1
             done = cursor is None
-        read += read_here
-        for family, count in found.items():
+        states.append(state)
+    return pages, states
+
+
+def _checkpointed(store: Store, key: Mapping[str, str], now: Callable[[], datetime], following: Any, done: bool,
+                  **fields: Any) -> None:
+    """A ``delta-gone`` walk's checkpoint: its own ``fields``, whether the table's walk ended, the next cursor."""
+    store.put_checkpoint({**key, **fields, 'done': done, 'release': m1.checkout_version(), 'at': now().isoformat(),
+                          **({'cursor': dict(following)} if following else {})}, [])
+
+
+def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+               now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+    """The walk of ``delta_gone_step`` (``_walk_tables``): the copies read and the gone counted by family into each
+    table's checkpoint after each page; once every table is walked, judged (``gone_verdict``), then applied
+    (``_apply_gone``) when only families whose apply is built have gone sources."""
+    lock = LockState()
+
+    def judge(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
+        items, after = store.scan_default(table, ws, cursor)
+        state['read'] += gone_on_page(store, table, items, state['gone'])
+        _checkpointed(store, key, now, after, after is None, gone=dict(state['gone']), read=state['read'])
+        return after
+
+    walked = _walk_tables(store, ws, holder, report, lock, (DELTA_GONE, max_pages, 0), lambda row: {
+        'gone': {str(family): int(count) for family, count in (row.get('gone') or {}).items()},
+        'read': int(row.get('read', 0))}, judge)
+    if isinstance(walked, dict):
+        return walked
+    pages, states = walked
+    gone: dict[str, int] = {}
+    for state in states:
+        for family, count in state['gone'].items():
             gone[family] = gone.get(family, 0) + count
+    read = sum(state['read'] for state in states)
     verdict = gone_verdict(gone)
     if verdict:
         return report(m1.REFUSED, workspace_id=ws, read=read, pages=pages, **verdict, **lock.shown())
-    return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
+    if not gone:
+        return report(m1.READY, outcome=CHECKED, workspace_id=ws, read=read, pages=pages, **lock.shown())
+    return _apply_gone(store, ws, holder, report, now, (max_pages, pages, read), lock)
+
+
+def gone_apply_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], counts: dict[str, int],
+                    held: Callable[[], None], noted: Callable[[], None]) -> None:
+    """Each of a page's copies in a family whose apply is built (the expiring ones) whose source is still gone (read
+    again): the hold renewed (``held``: PageLockHeld when lost), then the copy deleted only while it is the migration's
+    copy read (``delete_copy``: copier.FamilyDiffers when not), counted ``{family}#expired`` and noted at once
+    (``noted``: the checkpoint, so a page redone after a stop never loses a count)."""
+    for copy in items:
+        family = gone_family(table, copy)
+        if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
+            continue
+        held()
+        if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
+            raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
+        # deleted, or gone already (its own ttl swept it between the Scan and the delete): expired either way
+        outcome = f'{family}#{EXPIRED}'
+        counts[outcome] = counts.get(outcome, 0) + 1
+        noted()
+
+
+def _applied(counts: Mapping[str, int], kind: str) -> dict[str, int]:
+    return {key.rpartition('#')[0]: count for key, count in sorted(counts.items()) if key.endswith(f'#{kind}')}
+
+
+def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]], now: Callable[[], datetime],
+                walked: tuple[int, int, int], lock: LockState) -> dict[str, Any]:
+    """The apply's walk (``_walk_tables``, ``walked``: ``max_pages``, the pages walked so far, the copies read), once the
+    judging walk ended with only families whose apply is built: each table again from its own checkpoint
+    (``DELTA_GONE_APPLY``), each gone copy of an expiring family deleted with the hold renewed first, the counts
+    checkpointed after each delete (the page's own cursor kept, so a stop redoes the page) and the next cursor at the
+    page's end. A copy changed since it was read stops the family (``family_differs``), the copy kept."""
+    max_pages, pages, read = walked
+
+    def apply(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
+        items, after = store.scan_default(table, ws, cursor)
+
+        def held() -> None:
+            if not store.renew_lock(holder):
+                raise PageLockHeld(MIGRATION_LOCK)
+
+        gone_apply_page(store, table, items, state, held,
+                        lambda: _checkpointed(store, key, now, cursor, False, applied=dict(state)))
+        _checkpointed(store, key, now, after, after is None, applied=dict(state))
+        return after
+
+    applied = _walk_tables(store, ws, holder, report, lock, (DELTA_GONE_APPLY, max_pages, pages), lambda row: {
+        str(name): int(count) for name, count in (row.get('applied') or {}).items()}, apply, differs=True)
+    if isinstance(applied, dict):
+        return applied
+    pages, states = applied
+    counts: dict[str, int] = {}
+    for state in states:
+        for name, count in state.items():
+            counts[name] = counts.get(name, 0) + count
+    return report(m1.READY, outcome=EXPIRED, workspace_id=ws, read=read, pages=pages,
+                  expired=_applied(counts, EXPIRED), **lock.shown())
 
 
 #: Each step's run, by its name on the command line.
@@ -2941,6 +3061,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
             keys=copier.table_keys(table), prefixes=default_prefixes(table, ws)),
         source_exists=lambda table, keys: read_item(dynamodb.Table(deployment.family_tables[table]), keys,
                                                     keys=copier.table_keys(table)) is not None,
+        delete_copy=lambda table, copy: delete_ours(dynamodb.Table(deployment.family_tables[table]), copy,
+                                                    keys=copier.table_keys(table)),
         checkpoint=lambda key: read_item(workspaces, key),
         erasure_waiting=lambda: erasure_waiting(aggregates, now()),
         put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
@@ -3109,6 +3231,22 @@ def _put_if(table: Any, item: Mapping[str, Any], condition: str, names: Mapping[
     try:
         table.put_item(Item=dict(item), ConditionExpression=condition, ExpressionAttributeNames=dict(names),
                        **({'ExpressionAttributeValues': dict(values)} if values else {}))
+    except ClientError as error:
+        if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
+
+
+def delete_ours(table: Any, copy: Mapping[str, Any], *, keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> bool:
+    """Delete ``copy`` (``delta-gone``'s apply) only if the item at its key is still the migration's copy read
+    (``migrated_at`` and ``migrated_from`` as ``copy`` holds them); False when the condition failed (anything else
+    raises)."""
+    try:
+        table.delete_item(Key={name: copy[name] for name in keys}, ConditionExpression='#at = :at AND #from = :from',
+                          ExpressionAttributeNames={'#at': copier.MIGRATED_AT, '#from': copier.MIGRATED_FROM},
+                          ExpressionAttributeValues={':at': copy[copier.MIGRATED_AT],
+                                                     ':from': copy[copier.MIGRATED_FROM]})
     except ClientError as error:
         if is_conditional_check_failure(error):
             return False

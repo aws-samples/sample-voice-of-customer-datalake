@@ -18,6 +18,122 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.466.00] - 2026-12-08
+
+3h-M3, slice M3-3b, part 3b-1: M3's delta applies what `delta-gone` judged, for the families whose source goes by
+design: their copies expire with it. Every family an owner may delete still stops M3, by name, until its own part
+builds its delete and tombstone. The policy table is as voc-lead decided (voc-lead.md, 01:18), with two corrections
+review found.
+
+### Added
+
+- **The apply** (`scripts/workspaces/migrate_copy.py` `_apply_gone`, `gone_apply_page`).
+  - It runs only after the judging walk ended with nothing that stops M3: no unplaced family, no kept family, and
+    no family whose apply is not built. Fail-closed over the whole walk: nothing is deleted while any gone source
+    stops the cut-over.
+  - It walks each table again under its own checkpoint (`MIGRATION#{table}#delta-gone-apply#delta#{pass}`), one page
+    under each hold. Each copy's source is read again; one there again is kept.
+  - **`expire`:** the hold renewed, then the copy deleted only while it is the migration's copy read (`delete_ours`:
+    `migrated_at` and `migrated_from` as read). There is no tombstone, since it is an expiry, not an owner's delete.
+    Counted `expired`, and checkpointed after each delete, so a page redone after a stop never loses a count.
+  - A copy changed since the walk read it stops the family (`family_differs`), the copy kept. A hold lost before a
+    delete stops the apply (`migration_lock`).
+  - It ends `expired`, with `expired` by family; the run record keeps it (`RUN_FIELDS`). A rerun under the same
+    freeze repeats the counts and deletes nothing more.
+- **Built in this part** (`GONE_APPLIED`), the families whose source goes by design:
+  - `circuits`: a breaker that closes deletes its `CIRCUIT#` row (`shared/plugin_circuit.py` `clear_circuit`);
+  - `web_review_methods`: "Re-check methods" deletes a learned method (`shared/web_review_methods.py`
+    `clear_record`);
+  - not `import_runs` yet. A legacy run carries a 90-day `ttl` (`shared/import_runs.py`), so it is an `expire`
+    family. But a run's summary row in `IMPORT_RUN` is how default's hard delete and the export find its detail
+    partition (`jobs/workspace_delete/sweeps.py`, `workspace_export/entities.py`), so its copy cannot go alone: it
+    is refused `delta_not_built` until 3b-2. A gone run whose copy has no `ttl` is no expiry, so it stops M3, counted
+    `import_runs#no_ttl` (`EXPIRES_BY_TTL`).
+  - A delete refused because the copy is no longer there (its own `ttl` swept it between the Scan and the delete) is
+    read again and counted `expired`, not a stop.
+
+### Changed
+
+- **The policy table** (`GONE_POLICY`, `GONE_UNPLACED`), as voc-lead decided at 01:18, with review's corrections:
+  - `expire`: `circuits`, `web_review_methods` and `import_runs` (with its `ttl`; its apply waits for 3b-2). The lead's table had
+    `web_review_methods` under `stop`, but its source is deleted by design, so `stop` would refuse every cut-over
+    after one re-check. No writer of `source_runs` or `scraper_runs` deletes a row or sets a `ttl`, so they `stop`.
+  - `stop`: the engineering rows (until 3g3-c places them), `source_runs`, `scraper_runs`, and as before the
+    feedback items and the Radar's rows.
+  - Still unplaced: `settings`, `participants`, `user_contexts`, `prototype_pins`, `watermarks`, `board`, and the
+    families trains 27 and 28 named at their carries (`email_intake`, `participant_settings`, `category_access`).
+- `delta_not_built` now names every `delete` or `expire` family whose apply is not built:
+  - every `delete` family, each with its tombstone, in 3b-2 and 3b-3;
+  - the forms: a pin form's `FORM#pf_…` row is how default's hard delete finds its `PINS#` partition, so a form's
+    copy cannot go alone;
+  - `import_runs`: a run's summary row is how the hard delete and the export find its detail partition;
+  - `memory`: an import row names its page's copy;
+  - the listing families `conversations`, `agents` and `agent_runs`;
+  - the registered families and those with row objects: `projects`, `docshares`, `library`, `company_personas`.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`, against moto through the store's real wiring:
+  - a copy whose source goes by design (a closed circuit, a re-checked method) expires, with no tombstone;
+  - an import run with its `ttl` waits for its part (`delta_not_built`), and one with none gone stops M3, both
+    copies kept;
+  - a copy its own `ttl` swept before the delete counts expired;
+  - a stop mid-page redoes that page from its own cursor and keeps every count (pages of two, key-based like
+    DynamoDB's own cursor);
+  - nothing expires while any gone source stops M3: a form (not built), a conversation (not built), a feedback item
+    (kept);
+  - a rerun after the apply expires nothing more and reports the same;
+  - a source back by the apply keeps its copy;
+  - a copy changed since the walk read it stops the family and is kept, for each half of the delete's condition;
+  - a hold lost before a delete stops the apply with the copy kept;
+  - a page redone after a stop keeps the counts of what it already deleted;
+  - the apply keeps its own checkpoints and its page cap;
+  - the run record keeps what expired; the policy places the expiring and the kept families;
+  - a throttled delete is raised to the step's named error, never taken for a changed copy;
+  - the engineering rows now stop M3 (were unplaced), and every policy is `delete`, `expire` or `stop`.
+- **7.394.00's refusing case** (voc-eval's 03:09: since 7.436.00 gave `memory-imports/` its step, its
+  `[memory-imports/-False]` node collects no test): `test_migration_quiet_script.py`'s `[later/-False]`, the rule's own
+  case (a prefix placed `moves` with no step), is registered for 7.394.00 in its place. With M1's `awaiting_step`
+  made to pass every prefix, it alone turns red.
+
+  Each rule broken in a scratch copy turned a test red (21 breaks): every error of the delete taken for a
+  failed condition, the apply skipped, the source not read again, a
+  failed delete passed over, a copy the ttl swept taken for a stop, the mid-page checkpoint naming the next page's
+  cursor, the delete's condition loosened, the not-built check dropped, the forms or the import runs taken as built,
+  the apply's checkpoint shared with the walk's, `web_review_methods` kept, the `ttl` rule dropped (in the count or
+  in the verdict), the hold not renewed, a delete's count not checkpointed, a resumed apply losing its counts, the run
+  record without `expired`, the counts' family names left with their kind, and the apply's page cap dropped.
+
+### Upgrade notes
+
+- None: M3 runs by hand from a checkout, and its `run --apply` refuses until M3-2's 503s exist. Nothing is deployed.
+
+### Open questions and follow-ups
+
+- **3b-2 and 3b-3:** the `delete` families and their tombstones. Review found two things the tombstone's design must
+  meet:
+  - default's hard delete does not sweep `WS#{d}#AUDIT#…`, and the audit-row guard denies deletes there, so a
+    tombstone outlives default (voc-lead's (c) assumed the sweep reaches it);
+  - a tombstone put before a delete that fails its condition must not stand as a record of a delete that did not
+    happen.
+  - Also: `migration_delta` is to be reserved in `source_profiles.py` `RECORD_SOURCE_IDS`.
+- From train 26's carry: a finished pass repeating its stored verdict, and the dry run's table list and outcome.
+
+### Tenet check
+
+- **Data first (tenet 1):** a copy goes only when its source went by design, is gone on a second read, and the copy is
+  still the migration's own as read; anything else stops the cut-over with the copy kept. No owner data is deleted
+  in this part.
+- **D4:** every expiry is counted in the run record and in the apply's checkpoint, per delete.
+- **D5:** a source erased by an owner since M2 still stops the cut-over, by family, until its delete and tombstone are
+  built (3b-2, 3b-3); nothing is left in default unseen.
+- **Build it as if it is already a service (tenet 6):** two resumable walks, a checkpoint each, under the hold, which
+  is renewed before each delete; fail-closed for every family whose apply is not built.
+- **Scale:** the apply walks every copy table again under the freeze and reads each source once more; it writes one
+  conditional delete and one checkpoint per expired copy. The staged rehearsal measures it.
+- **What it is not:** any owner's delete, any tombstone; the plugins' and design tools' delta; M3-3's run, the mark,
+  the routes.
+
 ## [7.465.00] - 2026-12-08
 
 3h-M3-4's old webhook address's route (the Mac's 2026-12-08 05:38 (b)): once M3's mark names default and writes are

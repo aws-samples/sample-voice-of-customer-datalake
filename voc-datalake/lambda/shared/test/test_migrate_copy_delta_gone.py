@@ -101,16 +101,24 @@ def test_an_item_the_migration_did_not_copy_and_a_listing_row_are_not_judged(scr
     assert (report['status'], report['read']) == ('ready', 3)
 
 
-def test_the_walk_resumes_from_the_passs_own_checkpoints(script, deployment):
-    store = deployment.store
+def _paged(store: Any, size: int) -> Any:
+    """``store`` with its default scan answering ``size`` copies a page, keyed as DynamoDB's own cursor is (the last
+    key read, so deletes behind it move nothing; moto's small tables come back whole)."""
     scan = store.scan_default
 
-    def one_a_page(table: str, ws: str, cursor: Any) -> Any:
+    def page(table: str, ws: str, cursor: Any) -> Any:
         items, _after = scan(table, ws, None)
-        start = int((cursor or {}).get('at', 0))
-        return items[start:start + 1], ({'at': start + 1} if start + 1 < len(items) else None)
+        rest = sorted((item for item in items
+                       if cursor is None or (item['pk'], item['sk']) > (cursor['pk'], cursor['sk'])),
+                      key=lambda item: (item['pk'], item['sk']))
+        found = rest[:size]
+        return found, ({'pk': found[-1]['pk'], 'sk': found[-1]['sk']} if len(rest) > size else None)
 
-    paged = dataclasses.replace(store, scan_default=one_a_page)
+    return dataclasses.replace(store, scan_default=page)
+
+
+def test_the_walk_resumes_from_the_passs_own_checkpoints(script, deployment):
+    paged = _paged(deployment.store, 1)
     second = {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f2'}
     _with_copy(deployment, 'voc-feedback', second)
     for key in ({'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, second):  # two pages of one table, both gone
@@ -140,7 +148,8 @@ def test_every_copied_family_is_placed_or_named_unplaced_and_never_both(script):
     copied = {name for _table, names in script.COPY_STEPS.values() for name in names}
     assert set(script.GONE_POLICY) | script.GONE_UNPLACED == copied
     assert not set(script.GONE_POLICY) & script.GONE_UNPLACED
-    assert set(script.GONE_POLICY.values()) <= {'delete', 'stop'}
+    assert set(script.GONE_POLICY.values()) <= {'delete', 'expire', 'stop'}
+    assert {family for family, rule in script.GONE_POLICY.items() if rule != 'stop'} >= script.GONE_APPLIED
 
 
 @pytest.mark.parametrize(('table', 'key', 'reason', 'family'), [
@@ -166,7 +175,7 @@ def test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head(script, depl
     rows.put_item(Item={'pk': f'CONNECTIONS#{deployment.ws}', 'sk': 'CI#c', 'migrated_at': AT,
                         'migrated_from': {'pk': 'CONNECTIONS#default', 'sk': 'CI#c'}})  # its source gone
     report = _run(script, deployment.store)
-    assert (report.get('reason'), report.get('gone')) == ('delta_gone_unplaced', {'engineering': 1})
+    assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'engineering': 1})  # stop (01:18 (b))
 
 
 def test_a_gone_watermark_is_read_by_its_own_key(script, deployment):
@@ -250,3 +259,233 @@ def test_a_sources_read_is_strongly_consistent_by_its_tables_keys(script):
     table = _Recording({})
     assert script.read_item(table, {'source': 'webscraper#k1', 'other': 'x'}, keys=('source',)) is None
     assert table.calls == [('get_item', {'Key': {'source': 'webscraper#k1'}, 'ConsistentRead': True})]
+
+
+# ── 3b-1: the apply (the expiring families), once nothing that stops M3 is gone ─
+
+CIRCUIT: Final = {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'}
+CIRCUIT_TWO: Final = {'pk': 'CIRCUIT#appstore', 'sk': 'TRIPPED'}
+METHOD: Final = {'pk': 'WEB_REVIEWS#METHODS', 'sk': 'example.com'}
+IMPORT_RUN: Final = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#1'}
+FORM: Final = {'pk': 'FEEDBACK_FORM', 'sk': 'form_1'}
+
+
+def _gone_copy(deployment, key: dict[str, str], **fields: Any) -> None:
+    """``key``'s copy in default (with ``fields``), its source gone from the deployment."""
+    _with_copy(deployment, 'voc-aggregates', key)
+    if fields:
+        copy_key = {'pk': f"WS#{deployment.ws}#{key['pk']}", 'sk': key['sk']}
+        deployment.aggregates.update_item(
+            Key=copy_key, UpdateExpression='SET ' + ', '.join(f'#{n} = :{n}' for n in fields),
+            ExpressionAttributeNames={f'#{n}': n for n in fields},
+            ExpressionAttributeValues={f':{n}': value for n, value in fields.items()})
+    _gone(deployment, 'voc-aggregates', key)
+
+
+def _copy_key(deployment, key: dict[str, str]) -> tuple[str, str]:
+    return f"WS#{deployment.ws}#{key['pk']}", key['sk']
+
+
+def _held(deployment, key: dict[str, str]) -> bool:
+    return _copy_key(deployment, key) in rows_by_key(deployment.aggregates)
+
+
+@pytest.mark.parametrize('key', [CIRCUIT, METHOD])
+def test_a_copy_whose_source_goes_by_design_expires(script, deployment, key):
+    """A breaker that closes, a method re-checked: the copy goes too, with no tombstone, counted ``expired``."""
+    _gone_copy(deployment, key)
+
+    report = _run(script, deployment.store)
+
+    family = 'circuits' if key is CIRCUIT else 'web_review_methods'
+    assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'expired', {family: 1})
+    assert not _held(deployment, key)
+    tombstones = [row for row in rows_by_key(deployment.aggregates) if 'AUDIT#tombstone' in row[0]]
+    assert not tombstones
+
+
+def test_an_import_run_with_its_ttl_waits_for_its_part_and_one_without_stops(script, deployment):
+    """A legacy run expired on its ttl: its copy waits for 3b-2 (its summary row is how the delete and the export find
+    its detail partition), refused ``delta_not_built``; one with no ttl gone is no expiry: M3 stops. Both kept."""
+    _gone_copy(deployment, IMPORT_RUN, ttl=1700000000)
+    report = _run(script, deployment.store)
+    assert (report.get('reason'), report.get('gone')) == ('delta_not_built', {'import_runs': 1})
+
+    second = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#2'}
+    _gone_copy(deployment, second)
+    report = _run(script, deployment.store, delta='frz-2')
+    assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'import_runs': 1,
+                                                                               'import_runs#no_ttl': 1})
+    assert _held(deployment, IMPORT_RUN)
+    assert _held(deployment, second)
+
+
+@pytest.mark.parametrize(('table', 'key', 'reason'), [
+    ('voc-aggregates', FORM, 'delta_not_built'),  # a form: a pin form's row is how the delete finds its pins
+    ('voc-conversations', {'pk': 'USER#u1', 'sk': 'CONV#c1'}, 'delta_not_built'),  # its listing rows: 3b-2
+    ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
+])
+def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
+    """Fail-closed over the whole walk: one gone source the apply cannot carry stops it before any delete."""
+    _gone_copy(deployment, CIRCUIT)
+    if key is FORM:
+        _with_copy(deployment, table, key)
+    _gone(deployment, table, key)
+
+    report = _run(script, deployment.store)
+
+    assert report.get('reason') == reason
+    assert _held(deployment, CIRCUIT)
+
+
+def test_a_rerun_after_the_apply_expires_nothing_more_and_reports_the_same(script, deployment):
+    _gone_copy(deployment, CIRCUIT)
+    first = _run(script, deployment.store)
+    again = _run(script, deployment.store)
+    assert (again.get('outcome'), again['expired']) == (first.get('outcome'), first['expired']) == (
+        'expired', {'circuits': 1})
+
+
+def test_a_source_back_by_the_apply_keeps_its_copy(script, deployment):
+    """The apply reads every source again: one there again is not deleted."""
+    _gone_copy(deployment, CIRCUIT)
+    store = deployment.store
+    seen: list[Any] = []
+
+    def back_on_the_second_read(table: str, keys: Any) -> bool:
+        seen.append(dict(keys))
+        if dict(keys) == CIRCUIT and seen.count(CIRCUIT) == 2:
+            deployment.aggregates.put_item(Item={**CIRCUIT, 'text': 'source'})
+        return store.source_exists(table, keys)
+
+    report = _run(script, dataclasses.replace(store, source_exists=back_on_the_second_read))
+
+    assert report['expired'] == {}
+    assert _held(deployment, CIRCUIT)
+
+
+@pytest.mark.parametrize('changed', [{'migrated_at': '2000-01-01T00:00:00+00:00'},
+                                     {'migrated_from': {'pk': 'CIRCUIT#other', 'sk': 'TRIPPED'}}])
+def test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept(script, deployment, changed):
+    """Both halves of the delete's condition: the copy read must still be the migration's copy at its key."""
+    _gone_copy(deployment, CIRCUIT)
+    scan = deployment.store.scan_default
+
+    def read_changed(table: str, ws: str, cursor: Any) -> Any:
+        items, after = scan(table, ws, cursor)
+        return [{**item, **changed} if item.get('pk', '').endswith('CIRCUIT#webscraper') else item
+                for item in items], after
+
+    store = dataclasses.replace(deployment.store, scan_default=read_changed,
+                                source_exists=lambda _table, keys: dict(keys) != CIRCUIT
+                                and deployment.store.source_exists(_table, keys))
+    report = _run(script, store)
+
+    assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
+                                                                             'circuits')
+    assert _held(deployment, CIRCUIT)
+
+
+def test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept(script, deployment):
+    _gone_copy(deployment, CIRCUIT)
+    renewals: list[str] = []
+
+    def lost_on_the_apply(holder: str) -> bool:
+        renewals.append(holder)
+        return False
+
+    store = dataclasses.replace(deployment.store, renew_lock=lost_on_the_apply)
+    report = _run(script, store)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'migration_lock')
+    assert renewals
+    assert _held(deployment, CIRCUIT)
+
+
+def test_a_page_redone_after_a_stop_keeps_the_counts_of_what_it_already_deleted(script, deployment):
+    """Two expiring copies on one page, the second's delete refused: the first's count is checkpointed at once, so
+    the rerun (the page redone, the first copy no longer there) still counts both."""
+    _gone_copy(deployment, CIRCUIT)
+    _gone_copy(deployment, CIRCUIT_TWO)
+    store = deployment.store
+    calls: list[int] = []
+
+    def once_then_refuse(table: str, copy: Any) -> bool:
+        calls.append(1)
+        return store.delete_copy(table, copy) if len(calls) == 1 else False
+
+    first = _run(script, dataclasses.replace(store, delete_copy=once_then_refuse))
+    assert first.get('reason') == 'family_differs'
+    report = _run(script, store)
+    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 2})
+
+
+def test_the_apply_keeps_its_own_checkpoints_and_its_page_cap(script, deployment):
+    _gone_copy(deployment, CIRCUIT)
+    walk = _run(script, deployment.store, max_pages=len(script.gone_tables()))  # the walk's pages: one a table
+    assert walk.get('outcome') == 'more_pages'  # the apply's first page is past the cap
+    _run(script, deployment.store)
+    key = script.copier.checkpoint_key(deployment.ws, 'voc-aggregates', f'delta-gone-apply#delta#{FREEZE}')
+    row = rows_by_key(deployment.workspaces)[key['pk'], key['sk']]
+    assert (row['done'], row['applied']) == (True, {'circuits#expired': 1})
+
+
+def test_the_run_record_keeps_what_expired(script):
+    assert {'gone', 'read', 'expired'} <= set(script.RUN_FIELDS)
+
+
+def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
+    policy = script.GONE_POLICY
+    assert {family: policy[family] for family in ('circuits', 'import_runs', 'web_review_methods', 'source_runs',
+                                                 'scraper_runs', 'engineering', 'feedback_forms')} == {
+        'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
+        'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
+    assert {'circuits', 'web_review_methods'} == script.GONE_APPLIED
+    assert {'import_runs'} == script.EXPIRES_BY_TTL
+
+
+def test_a_copy_its_own_ttl_swept_before_the_delete_counts_expired(script, deployment):
+    """The delete's condition fails on a copy no longer there (DynamoDB's sweep came first): expired, not a stop."""
+    _gone_copy(deployment, CIRCUIT)
+    store = deployment.store
+
+    def swept_first(table: str, copy: Any) -> bool:
+        deployment.aggregates.delete_item(Key={'pk': copy['pk'], 'sk': copy['sk']})
+        return store.delete_copy(table, copy)
+
+    report = _run(script, dataclasses.replace(store, delete_copy=swept_first))
+    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 1})
+
+
+def test_a_stop_mid_page_redoes_that_page_and_keeps_every_count(script, deployment):
+    """Pages of two copies, the first page's second delete refused once after its first went: the rerun redoes that
+    page from its own cursor (not the next page's), so all three expire and are counted."""
+    third = {'pk': 'CIRCUIT#third', 'sk': 'TRIPPED'}
+    for key in (CIRCUIT, CIRCUIT_TWO, third):
+        _gone_copy(deployment, key)
+    store = deployment.store
+    deletes: list[int] = []
+
+    def refuse_the_second(table: str, copy: Any) -> bool:
+        deletes.append(1)
+        return False if len(deletes) == 2 else store.delete_copy(table, copy)
+
+    paged = _paged(store, 2)
+    first = _run(script, dataclasses.replace(paged, delete_copy=refuse_the_second))
+    assert first.get('reason') == 'family_differs'
+    report = _run(script, paged)
+    assert (report.get('outcome'), report['expired']) == ('expired', {'circuits': 3})
+
+
+def test_a_throttled_delete_is_raised_not_taken_for_a_changed_copy(script):
+    """Only a failed condition answers False; any other error of the delete goes up, to the step's named error."""
+    from botocore.exceptions import ClientError
+
+    class Throttled:
+        def delete_item(self, **_request: Any) -> None:
+            raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'DeleteItem')
+
+    copy = {'pk': 'WS#ws_x#CIRCUIT#webscraper', 'sk': 'TRIPPED', 'migrated_at': AT,
+            'migrated_from': {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'}}
+    with pytest.raises(ClientError):
+        script.delete_ours(Throttled(), copy)
