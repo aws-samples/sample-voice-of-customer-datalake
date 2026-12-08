@@ -154,7 +154,7 @@ class TestStop:
             agent_id, run_id = _needs_human_run(env, lambda_context, END_STOP,
                                                 error='Needs a human: the workflow asks for a human.')
             store.append_event(env.agents, agent_id, run_id, 'decision',
-                               'Needs a human: the workflow asks for a human.', now=store.utc_now())
+                               'Needs a human: the workflow asks for a human.', now=store.utc_now(), workspace=None)
             run = _decide(lambda_context, agent_id, run_id, {'decision': 'stop'})[1]['run']
 
             assert (run['status'], run['error']) == ('completed', None)

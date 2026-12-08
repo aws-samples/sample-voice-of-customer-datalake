@@ -18,6 +18,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.470.00] - 2026-12-08
+
+3g3-r2a: a run of default's agent in default's workspace, started, cancelled and decided by a person (the Mac's 22:08:
+3g3-r in the one-scope shape). The one workspace a run may be in is the engineering scope's
+(shared/agent_runs_scope.py: default's id, once `-c engineeringWorkspace` names it); every other workspace keeps
+every refusal, and without the setting nothing changes.
+
+### Added
+
+- **shared/agent_runs_scope.py:** `run_scope`, the deployment's or the engineering scope's own workspace, any other
+  refused with the store's own `NotPerWorkspaceError`; `runs_in`.
+- **A run in that workspace** (shared/agents_store.py):
+  - its row, journal, active listing, agent lock and counters are written in the workspace's keys, through its view
+    (`RunStart.workspace`), and the row names its workspace (`workspace_id`, read back by `run_workspace`);
+  - its journal's registry row `WS#{d}#AGENT_REGISTRY` / `RUN#{run}` is in the start's transaction, so default's hard
+    delete reaches it;
+  - the step machine's input names the workspace (`run_scope`); the deployment's input is as before.
+- **The runtime** (agents/store.py) keys every row in the run's scope, bound once per invocation by the run
+  interpreter's `build_context` and the conductor's `_scope_gate` (`bind_scope`), after `run_scope` checks it. The
+  conductor's two claims calls name it (`voc:workspace`, sent as `X-Workspace-Id`).
+- **The Agents API:** Run now, cancel and decision act in that workspace, in the scope the request resolved, never
+  one read off the run's row: M2's copies of the deployment's runs (7.433.00) name no `workspace_id`, so a decision
+  or cancel read off the row would have acted on the deployment's original (voc-lead's carry review). A resume
+  stamps the run's `workspace_id` in a workspace (the conductor's failure recorder reads it) and its execution's
+  input names the workspace (`start_execution(..., workspace=)`, `resume_run(..., workspace=)`). An agent is not
+  turned on in a workspace yet (409, `_refuse_turning_on_in_workspace`): the heartbeat wakes only the deployment's
+  agents until 3g3-r2b, so its schedule would show on and never run. A start refuses (409) an agent whose
+  owner is no longer a current member (`is_current_member`, strongly consistent).
+
+### Changed
+
+- The run writers' `workspace` is a required keyword (test_project_workspace_keyword.py's rule); the heartbeat and
+  the engineering runs pass the deployment's.
+- A workspace run's end removes its own active listing on the table (shared/agents_store.py `run_end_calls`), its
+  key checked in the scope and its expression one `SET …` then one `REMOVE` list holding both listing attributes, the
+  SET naming no partition attribute and the REMOVE none but the listing's. The workspace layer refuses any index
+  removal, since it could hide a row from an index-walking sweep; the runs are reached through their registry rows
+  and their agent's partition, never that listing. Every end goes through it: the shared store's `finish_run`, and the
+  runtime's own `finish_run` and `mark_cancelled_finished` (agents/store.py), whose REMOVE lists also drop `resume`
+  and `decision` (voc-lead's carry review: without it a run's end in the workspace was refused, the run stayed
+  running and its agent's lock was never released).
+- An engineering agent in that workspace (a row no route writes there) is refused its Run now and its enable (400)
+  before anything is written: the engineering agents are the deployment's.
+- `shared/ws_repo.py` `named_scope`: a stored row's workspace, now read by the runs and the participants' tokens alike.
+
+### Tests
+
+- New:
+  - `test_agent_runs_scope.py`;
+  - `test_agents_workspace.py`: a copied run (no `workspace_id`) stopped, accepted and cancelled in the workspace,
+    the deployment's original untouched (red on the carried code); no agent turned on there yet;
+  - `lambda/agents/test/test_store_workspace_runs.py` (the runtime's ends under a bound workspace scope, moto: red
+    on the carried code with `gsi1pk outside the workspace`);
+  - `test_agents_store_workspace_runs.py` (a workspace run's keys, registry row, journal, counter, finish and
+    execution input; the deployment's as before; the end's removal refusing anything else);
+  - `test_agents_workspace.py` `TestRunsInTheEngineeringScopesWorkspace` (Run now, enable, cancel and decision in
+    the scope's workspace; an owner who left; another workspace's 409; a second Run now refused as busy, the agent
+    read again in the workspace: 7.462.00's re-read named the deployment's rows, a 404, red before);
+  - `test_state_machine_run_scope.py` `TestTheEngineeringScopesWorkspace` (both gates bind the scope; another
+    workspace is refused before any read).
+  - Red first: each failed on 7e311fc0e.
+- Pins moved:
+  - test_conductor_run_claims_pin.py now holds the new contract;
+  - the declared blocker "the agents' runs until 3g3-r" (test_migrate_default_script.py) is now held by the
+    heartbeat's deployment-only listing, until r2b;
+  - the raw-access and literal-None ratchets.
+- 6677 pass in the agents, store, API and heartbeat suites, 317 in the participants and the workspace layer's.
+- Clean: ruff, pyright, jscpd, py_env_contract (three runtime functions allowed to read the setting unset, as every
+  other reader), py_reachability, py_iam_contract, py_shared_constants, py_doc_refs and clones_struct.
+
+**What it is not:**
+- No scheduled run in a workspace: the heartbeat still wakes only the deployment's agents (r2b).
+- No plan's `agent_run` wait there (r2c).
+- No start-time check of an agent's fixed personas against the workspace: their projects are read through the
+  workspace's own routes at run time, which refuse another scope's.
+- No IAM change (the agents roles' voc-agents grants are table-wide).
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.469.00] - 2026-12-08
 
 3h-M3, the cut-over, M3-4's reverse reach (the Mac's 08:51 decision (A), a precondition of the mark): **past the mark,

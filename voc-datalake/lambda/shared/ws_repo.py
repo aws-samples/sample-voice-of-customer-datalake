@@ -175,6 +175,7 @@ __all__ = [
     'message_scope',
     'metric_pk',
     'metric_type',
+    'named_scope',
     'optional_scope',
     'partition_query',
     'partition_scope',
@@ -352,6 +353,13 @@ def scope_from_message(body: Mapping[str, Any]) -> WorkspaceScope:
     if not isinstance(value, str):
         raise ValueError('the message names no workspace')
     return WorkspaceScope(value)
+
+
+def named_scope(row: Mapping[str, Any]) -> WorkspaceScope | None:
+    """The workspace a stored row names in ``workspace_id`` (our own code writes it, from a scope), or None for the
+    deployment's (no such field). ValueError for a field that names no workspace: such a row is never used, and never
+    under the deployment instead (``scope_from_message``)."""
+    return scope_from_message(row) if WORKSPACE_FIELD in row else None
 
 
 def event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:

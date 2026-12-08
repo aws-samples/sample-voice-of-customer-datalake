@@ -7,6 +7,7 @@ runtime moves into the workspace. The two-workspace isolation of every route is 
 (cross_workspace_worlds.py); these are the rules inside one workspace."""
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from typing import Any
 from unittest.mock import patch
@@ -15,8 +16,8 @@ import pytest
 from agents_handler_fixtures import ADMIN, api, call
 
 import agents_handler
+from shared import agent_runs_scope, engineering_templates, request_workspace, workflow_schema
 from shared import agents_store as store
-from shared import engineering_templates, request_workspace, workflow_schema
 from shared.test.agents_fixtures import CATEGORIES, AgentsEnv, agent_body
 from shared.workspace import MembershipCache
 from shared.workspace_settings import settings_key
@@ -57,6 +58,16 @@ def _create(lambda_context: Any, **overrides: Any) -> dict:
     status, body = _in_a(lambda_context, 'POST', '/agents', body=agent_body(**overrides))
     assert status == 201, body
     return body['agent']
+
+
+def _assert_turning_on_refused(env: AgentsEnv, lambda_context: Any, agent: dict) -> None:
+    """The agent's enable and an update turning it on each answer 409 ``runs_not_in_workspace``, nothing written."""
+    before = _rows(env)
+    for method, path, body in (('POST', f"/agents/{agent['agent_id']}/enable", None),
+                               ('PUT', f"/agents/{agent['agent_id']}", {'enabled': True})):
+        status, answer = _in_a(lambda_context, method, path, body=body)
+        assert (status, answer['code']) == (409, 'runs_not_in_workspace'), (method, path)
+    assert _rows(env) == before
 
 
 class TestAgentsOfAWorkspace:
@@ -160,12 +171,7 @@ class TestNoRunStartsInAWorkspace:
         assert _in_a(lambda_context, 'POST', '/agents', body=agent_body(enabled=True))[0] == 409
         assert _rows(env) == []
         agent = _create(lambda_context)
-        before = _rows(env)
-        for method, path, body in (('POST', f"/agents/{agent['agent_id']}/enable", None),
-                                   ('PUT', f"/agents/{agent['agent_id']}", {'enabled': True})):
-            status, answer = _in_a(lambda_context, method, path, body=body)
-            assert (status, answer['code']) == (409, 'runs_not_in_workspace'), (method, path)
-        assert _rows(env) == before
+        _assert_turning_on_refused(env, lambda_context, agent)
         # Turning it off is a plain update.
         assert _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/disable")[0] == 200
 
@@ -197,6 +203,144 @@ class TestNoRunStartsInAWorkspace:
         assert _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/pause")[0] == 409
         status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/resume")
         assert (status, answer['agent']['paused']) == (200, False)
+
+
+class TestRunsInTheEngineeringScopesWorkspace:
+    """3g3-r2a: with ``-c engineeringWorkspace`` naming A (default's id after the cut-over), a run of A's agent is
+    started, cancelled and decided in A, every row in A's keys; every other workspace keeps its 409 (shared/
+    agent_runs_scope.py)."""
+
+    @pytest.fixture(autouse=True)
+    def scope_is_a(self) -> Iterator[None]:
+        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS_A):
+            yield
+
+    def test_run_now_starts_a_run_in_the_workspaces_own_keys(self, env, lambda_context):
+        agent = _create(lambda_context)
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
+        assert status == 202, answer
+        run_id = answer['run']['run_id']
+        rows = {(row['pk'], row['sk']): row for row in _rows(env)}
+        assert all(pk.startswith(f'WS#{WS_A}#') for pk, _sk in rows)
+        run = rows[f"WS#{WS_A}#AGENT#{agent['agent_id']}", f'RUN#{run_id}']
+        assert (run['workspace_id'], run['gsi1pk']) == (WS_A, f'WS#{WS_A}#RUNS_ACTIVE')
+        assert rows[f'WS#{WS_A}#AGENT_REGISTRY', f'RUN#{run_id}']['run_id'] == run_id
+        assert any(pk == f'WS#{WS_A}#RUN#{run_id}' and sk.startswith('EVT#') for pk, sk in rows)
+        execution = json.loads(env.sfn.start_execution.call_args.kwargs['input'])
+        assert execution == {'run_id': run_id, 'agent_id': agent['agent_id'], 'workspace_id': WS_A}
+
+    def test_it_is_not_turned_on_there_until_the_heartbeat_wakes_it(self, env, lambda_context):
+        """The heartbeat wakes only the deployment's agents until 3g3-r2b: an agent turned on would show its schedule
+        on and never run, so its enable stays refused (Run now is the way to run it)."""
+        agent = _create(lambda_context)
+        _assert_turning_on_refused(env, lambda_context, agent)
+
+    def test_a_second_run_now_there_is_refused_as_busy_read_in_its_own_keys(self, env, lambda_context):
+        """The run lock's refusal reads the agent again (7.462.00 ``_run_refused``) in the run's workspace: the busy
+        409, never the 404 of the deployment's rows, where the agent is not."""
+        agent = _create(lambda_context)
+        first, _answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
+        assert (first, status, answer['error']) == (202, 409, agents_handler.RUN_IN_PROGRESS)
+        assert env.sfn.start_execution.call_count == 1
+
+    def test_a_run_whose_owner_left_the_workspace_starts_nothing(self, env, lambda_context):
+        agent = _create(lambda_context)
+        before = _rows(env)
+        with patch.object(agents_handler, 'is_current_member', return_value=False):
+            status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
+        assert (status, answer['error']) == (409, agents_handler.OWNER_LEFT)
+        assert _rows(env) == before
+        env.sfn.start_execution.assert_not_called()
+
+    def test_its_run_is_cancelled_in_its_own_keys(self, env, lambda_context):
+        agent = _create(lambda_context)
+        run_id = 'ar_019a2b3c4d5e0123'
+        env.agents.put_item(Item={**store.run_key(agent['agent_id'], run_id, workspace=A), 'run_id': run_id,
+                                  'agent_id': agent['agent_id'], 'status': 'running', 'workspace_id': WS_A})
+        status, _answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/runs/{run_id}/cancel")
+        assert status == 200
+        rows = {(row['pk'], row['sk']): row for row in _rows(env)}
+        assert rows[f"WS#{WS_A}#AGENT#{agent['agent_id']}", f'RUN#{run_id}']['status'] == 'cancelled'
+        assert any(pk == f'WS#{WS_A}#RUN#{run_id}' for pk, _sk in rows)
+        assert all(pk.startswith(f'WS#{WS_A}#') for pk, _sk in rows)
+
+    def test_its_run_is_decided_in_its_own_keys(self, env, lambda_context):
+        agent = _create(lambda_context)
+        run_id = 'ar_019a2b3c4d5e0123'
+        env.agents.put_item(Item={**store.run_key(agent['agent_id'], run_id, workspace=A), 'run_id': run_id,
+                                  'agent_id': agent['agent_id'], 'status': 'needs_human', 'workspace_id': WS_A})
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/runs/{run_id}/decision",
+                               body={'decision': 'stop'})
+        assert (status, answer['run']['status']) == (200, 'completed'), answer
+        assert all(row['pk'].startswith(f'WS#{WS_A}#') for row in _rows(env))
+
+    @pytest.mark.parametrize(('decision', 'status'), [('stop', 'completed'), ('accept', 'queued')])
+    def test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row(self, env, lambda_context,
+                                                                                       decision, status):
+        """M2's copy of a deployment run (7.433.00) names no ``workspace_id``: it is still decided in the scope it was
+        read in, its resume stamped with the workspace and its execution naming it; the deployment's own row (the
+        copy's original) is never touched."""
+        agent = _create(lambda_context)
+        run_id = 'ar_019a2b3c4d5e0123'
+        copied = {'run_id': run_id, 'agent_id': agent['agent_id'], 'status': 'needs_human', 'model_calls': 0,
+                  'steps': 0, 'needs_human': {'reason': 'no_fail_path', 'node_id': 'a'}}  # a gate: accept or stop
+        env.agents.put_item(Item={**store.run_key(agent['agent_id'], run_id, workspace=A), **copied})
+        original = {**store.run_key(agent['agent_id'], run_id, workspace=None), **copied}
+        env.agents.put_item(Item=original)
+        status_code, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/runs/{run_id}/decision",
+                                    body={'decision': decision})
+        assert (status_code, answer['run']['status']) == (200, status), answer
+        rows = {(row['pk'], row['sk']): row for row in _rows(env)}
+        assert rows[original['pk'], original['sk']] == original
+        copy = rows[f"WS#{WS_A}#AGENT#{agent['agent_id']}", f'RUN#{run_id}']
+        assert copy['status'] == status
+        assert any(pk == f'WS#{WS_A}#RUN#{run_id}' for pk, _sk in rows)
+        if decision == 'accept':
+            assert copy['workspace_id'] == WS_A
+            execution = json.loads(env.sfn.start_execution.call_args.kwargs['input'])
+            assert execution['workspace_id'] == WS_A
+
+    def test_a_copied_run_is_cancelled_in_the_workspace(self, env, lambda_context):
+        agent = _create(lambda_context)
+        run_id = 'ar_019a2b3c4d5e0123'
+        copied = {'run_id': run_id, 'agent_id': agent['agent_id'], 'status': 'running'}
+        env.agents.put_item(Item={**store.run_key(agent['agent_id'], run_id, workspace=A), **copied})
+        original = {**store.run_key(agent['agent_id'], run_id, workspace=None), **copied}
+        env.agents.put_item(Item=original)
+        status_code, _answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/runs/{run_id}/cancel")
+        assert status_code == 200
+        rows = {(row['pk'], row['sk']): row for row in _rows(env)}
+        assert rows[original['pk'], original['sk']] == original
+        assert rows[f"WS#{WS_A}#AGENT#{agent['agent_id']}", f'RUN#{run_id}']['status'] == 'cancelled'
+
+    def test_an_engineering_agent_there_is_refused_its_run_and_enable_before_any_write(self, env, lambda_context):
+        """The engineering agents are the deployment's (their runs start on its keys): one in the workspace (a row no
+        route writes) is never started or turned on there."""
+        agent = _create(lambda_context)
+        env.agents.update_item(Key=store.agent_key(agent['agent_id'], workspace=A), UpdateExpression='SET engineering = :e',
+                               ExpressionAttributeValues={':e': {'feedback_type': 'bug'}})
+        before = _rows(env)
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
+        assert (status, answer['error']) == (400, agents_handler.ENGINEERING_NOT_IN_WORKSPACE)
+        # (no agent is turned on in a workspace until 3g3-r2b)
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/enable")
+        assert (status, answer['code']) == (409, 'runs_not_in_workspace')
+        assert _rows(env) == before
+        env.sfn.start_execution.assert_not_called()
+
+    def test_another_workspace_keeps_its_refusal(self, env, lambda_context):
+        bea = {'sub': 'sub-bea', 'cognito:username': 'bea', 'cognito:groups': 'users'}
+        in_b = {'X-Workspace-Id': WS_B}
+        env.aggregates.put_item(Item={**settings_key(WS_B, 'categories'), 'categories': CATEGORIES})
+        status, made = call(lambda_context, 'POST', '/agents', claims=bea, headers=in_b, body=agent_body())
+        assert status == 201, made
+        before = _rows(env)
+        status, answer = call(lambda_context, 'POST', f"/agents/{made['agent']['agent_id']}/run", claims=bea,
+                              headers=in_b)
+        assert (status, answer['code']) == (409, 'runs_not_in_workspace')
+        assert _rows(env) == before
+        env.sfn.start_execution.assert_not_called()
 
 
 class TestWorkflowsOfAWorkspace:

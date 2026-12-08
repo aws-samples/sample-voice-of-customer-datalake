@@ -228,7 +228,7 @@ def test_an_agents_run_claims_its_issue_with_the_run_and_invokes_the_start_as_it
         assert (claim['agent_run_id'], claim['engineering_run_id'], claim['feedback_id']) == (
             run['run_id'], run['engineering_run_id'], 'example-org/shop#7')
         # One run per issue, ever: the next start of it is refused before anything is written.
-        store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed')
+        store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed', workspace=None)
         with pytest.raises(store.IssueClaimed):
             eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None), row,
                                      _start(), client=client, function='voc-engineering-start', now=NOW)
@@ -242,7 +242,7 @@ def test_a_run_now_reruns_a_claimed_issue_and_keeps_the_first_claim() -> None:
         first = eng_runs.start_agent_run(env.agents, agent, workflow, row, _start(), client=Lambda(),
                                          function='f', now=NOW)
         assert first.run is not None
-        store.release_lock(env.agents, agent['agent_id'], first.run['run_id'], 'completed')
+        store.release_lock(env.agents, agent['agent_id'], first.run['run_id'], 'completed', workspace=None)
         again = eng_runs.start_agent_run(env.agents, agent, workflow, row, _start(trigger='manual', claim=False),
                                          client=Lambda(), function='f', now=NOW)
         assert again.run is not None

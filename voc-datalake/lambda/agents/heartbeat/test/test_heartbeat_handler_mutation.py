@@ -515,7 +515,7 @@ class TestHealLock:
                                       'started_at': _iso(NOW - timedelta(hours=24, seconds=1))}
             assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
         m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
-                                             error='No progress for 24 hours')
+                                             error='No progress for 24 hours', workspace=None)
         m.logger.warning.assert_called_once_with('Stale agent run failed',
                                                  extra={'agent_id': AGENT_ID, 'run_id': RUN_ID})
 
@@ -530,7 +530,7 @@ class TestHealLock:
                                       'resumed_at': _iso(NOW - timedelta(hours=24, seconds=1))}
             assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is True
         m.finish_run.assert_called_once_with('T', AGENT_ID, RUN_ID, 'failed', now=NOW,
-                                             error='No progress for 24 hours')
+                                             error='No progress for 24 hours', workspace=None)
 
 
 SCHEDULED = {'kind': 'schedule', 'every': '12h'}

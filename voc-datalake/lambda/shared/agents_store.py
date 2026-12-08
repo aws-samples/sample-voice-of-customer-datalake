@@ -23,8 +23,9 @@ transaction as its first row: the export and the hard delete walk it. The functi
 history, a workflow or a run's rows take a keyword-only ``workspace`` (None: the deployment's rows, every request the
 one sent before) and send every call in a workspace through the workspace layer (``ws_table``, shared/ingest_tables.py
 ``scoped_calls``, shared/scoped_query.py ``query_partition``), which refuses a key outside it before DynamoDB. The
-run writers (``start_run``, ``finish_run``, ``append_event``, the lock and the counters) take none: runs are the
-deployment's runtime's only, and the agents API refuses a run in a workspace before it reaches them.
+run writers (``start_run``, ``finish_run``, ``append_event``, the lock and the counters) take it too (3g3-r2a): a run
+is the deployment's, or in the one workspace a run may be in (shared/agent_runs_scope.py), whose end alone is sent
+beside the layer (``run_end_calls``).
 
 One active run per agent is enforced by a lock on the agent row
 (``active_run_id``), taken in the SAME transaction that writes the run, and the
@@ -79,12 +80,16 @@ from shared.row_ids import validated_row_id
 from shared.scoped_query import SortRange, query_partition
 from shared.source_profiles import SOURCE_ID_RE
 from shared.update_expressions import set_clause
+from shared.workspace_ids import WORKSPACE_FIELD
 from shared.ws_repo import (
+    PARTITION_ATTRIBUTES,
+    OutOfScopeError,
     WorkspaceScope,
     agent_pk,
     agent_registry_pk,
     agent_run_pk,
     agents_index_pk,
+    named_scope,
     workflow_pk,
     ws_table,
 )
@@ -279,6 +284,17 @@ def _calls(table: Any, workspace: WorkspaceScope | None) -> Any:
     """``table``'s single-item calls in ``workspace``: the table itself without one (every request as before), else
     the workspace's view (shared/ingest_tables.py ``scoped_calls``), which refuses a key outside it."""
     return scoped_calls(table, workspace)
+
+
+def active_listing(*, workspace: WorkspaceScope | None) -> str:
+    """The active runs' listing partition (``gsi1pk``) of ``workspace`` (``RUNS_ACTIVE``, the workspace's in one)."""
+    return listing_pk(RUNS_ACTIVE_GSI_PK, workspace=workspace)
+
+
+def transact(table: Any, entries: list[dict[str, Any]], *, workspace: WorkspaceScope | None) -> None:
+    """One ``TransactWriteItems`` of ``entries`` in ``workspace``'s scope (:func:`_transact`), for the run's resume
+    (shared/agent_run_resume.py)."""
+    _transact(table, entries, workspace)
 
 
 def _transact(table: Any, entries: list[dict[str, Any]], workspace: WorkspaceScope | None) -> None:
@@ -1221,6 +1237,9 @@ class RunStart:
     issue_claim: Mapping[str, Any] | None = None
     #: The run's id when the starter minted it (the issue claim names it); else one is minted here.
     run_id: str | None = None
+    #: The run's scope (3g3-r2a): None, the deployment's; or the one workspace a run may be in
+    #: (shared/agent_runs_scope.py ``run_scope``, which the starter has checked).
+    workspace: WorkspaceScope | None = None
 
 
 class IssueClaimed(Exception):
@@ -1316,6 +1335,7 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
     if request.counts_against_daily_cap and request.daily_cap <= 0:
         return None
     agent_id, run_id, stamp = agent['agent_id'], request.run_id or new_run_id(now), iso(now)
+    workspace = request.workspace
     sets = {'active_run_id': run_id, 'last_run_at': stamp, 'last_run_id': run_id,
             'last_run_status': RUN_QUEUED, 'last_run_cursor': stamp, **(request.extra_agent_sets or {})}
     clause, names, values = set_clause(sets)
@@ -1329,7 +1349,8 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
         update, condition = f'{update}, {cap_set}', f'{condition} AND {cap_condition}'
         values.update(cap_values)
     run = {
-        **run_key(agent_id, run_id, workspace=None), 'gsi1pk': RUNS_ACTIVE_GSI_PK, 'gsi1sk': f'{stamp}#{run_id}',
+        **run_key(agent_id, run_id, workspace=workspace), 'gsi1pk': listing_pk(RUNS_ACTIVE_GSI_PK, workspace=workspace),
+        'gsi1sk': f'{stamp}#{run_id}',
         'run_id': run_id, 'agent_id': agent_id, 'status': RUN_QUEUED, 'trigger': request.trigger,
         'trigger_detail': dict(request.trigger_detail or {}), 'requested_by': request.requested_by,
         'started_at': stamp, 'workflow_id': agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID,
@@ -1339,17 +1360,23 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
         # back by the conductor and the node steps. A scheduled run has no request, so none.
         **payload_fields(),
         **(request.run_fields or {}),
+        # A run in a workspace names it (``run_workspace``: its cancel, its finish, its execution's input).
+        **({WORKSPACE_FIELD: workspace.ws} if workspace is not None else {}),
     }
     items: list[dict[str, Any]] = [
-        {'Update': {'Key': agent_key(agent_id, workspace=None), 'UpdateExpression': update,
+        {'Update': {'Key': agent_key(agent_id, workspace=workspace), 'UpdateExpression': update,
                     'ConditionExpression': condition, 'ExpressionAttributeNames': names,
                     'ExpressionAttributeValues': values}},
         {'Put': {'Item': run, 'ConditionExpression': 'attribute_not_exists(pk)'}},
     ]
     if request.issue_claim is not None:
         items.append({'Put': {'Item': dict(request.issue_claim), 'ConditionExpression': 'attribute_not_exists(pk)'}})
+    if workspace is not None:
+        # The run's journal in the workspace's registry (``RUN#{run}``), which its hard delete walks
+        # (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); last, so the issue claim keeps its place.
+        items.append(_registry_entry(f'RUN#{run_id}', 'run_id', run_id, stamp, workspace))
     try:
-        _transact(table, items, None)   # (the deployment's runtime only: no run starts in a workspace yet)
+        _transact(table, items, workspace)
     except ClientError as exc:
         if _is_cancelled_transaction(exc):
             codes = cancellation_codes(exc)
@@ -1407,8 +1434,13 @@ def run_view(item: Mapping[str, Any]) -> dict[str, Any]:
             'actions': agent_run_decisions.allowed_actions(data)}
 
 
+#: The one removal a run's update may send in a workspace beside the layer: its own active listing, on its end
+#: (:func:`finish_run`).
+_LISTING_REMOVAL: Final = ' REMOVE gsi1pk, gsi1sk'
+
+
 def _run_update(table: Any, agent_id: str, run_id: str, update: str, names: dict, values: dict,
-                condition: str) -> dict | None:
+                condition: str, *, workspace: WorkspaceScope | None, ends_listing: bool = False) -> dict | None:
     """One conditional run update; None when the condition refused it.
 
     ``ExpressionAttributeNames`` is sent only when there are names: DynamoDB refuses an
@@ -1416,13 +1448,14 @@ def _run_update(table: Any, agent_id: str, run_id: str, update: str, names: dict
     answer 500 after its execution had already started (E2E s2 F3).
     """
     kwargs: dict[str, Any] = {
-        'Key': run_key(agent_id, run_id, workspace=None), 'UpdateExpression': update, 'ConditionExpression': condition,
+        'Key': run_key(agent_id, run_id, workspace=workspace), 'UpdateExpression': update,
+        'ConditionExpression': condition,
         'ExpressionAttributeValues': values, 'ReturnValues': 'ALL_NEW',
     }
     if names:
         kwargs['ExpressionAttributeNames'] = names
     try:
-        return table.update_item(**kwargs)['Attributes']
+        return _run_calls(table, workspace, kwargs, ends_listing).update_item(**kwargs)['Attributes']
     except ClientError as exc:
         if is_conditional_check_failure(exc):
             return None
@@ -1431,9 +1464,48 @@ def _run_update(table: Any, agent_id: str, run_id: str, update: str, names: dict
         raise _service_error('update the run', exc) from exc
 
 
-def attach_execution(table: Any, agent_id: str, run_id: str, execution_arn: str) -> None:
+def _run_calls(table: Any, workspace: WorkspaceScope | None, update: Mapping[str, Any], ends_listing: bool) -> Any:
+    """Where a run's update is sent: the workspace's view (``_calls``), but for its end (``run_end_calls``)."""
+    if ends_listing:
+        return run_end_calls(table, update, workspace=workspace)
+    return _calls(table, workspace)
+
+
+#: The partition attributes a run's end may name, in its one REMOVE clause only: its active listing's.
+_LISTING_ATTRIBUTES: Final = frozenset({'gsi1pk', 'gsi1sk'})
+_REMOVE_CLAUSE: Final = re.compile(r'\s+REMOVE\s+')
+
+
+def run_end_calls(table: Any, update: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> Any:
+    """Where a run's end is sent, the shared store's (:func:`finish_run`) and the runtime's (agents/store.py
+    ``finish_run``, ``mark_cancelled_finished``): the table for the deployment's, as before. In a workspace the end
+    removes the run's active listing (``REMOVE gsi1pk, gsi1sk``), which the workspace's view refuses for any update
+    (shared/ws_repo.py ``check_update``: an index removal could hide a row from a sweep that walks that index). The runs
+    are reached by their registry rows and their agent's partition (jobs/workspace_delete/sweeps.py,
+    jobs/workspace_export/agents.py), never through that listing, so the end alone is sent on the table, once its key
+    is checked in the scope and its expression is ``SET …`` then one ``REMOVE`` list that holds both listing
+    attributes; the SET names no partition attribute, and the REMOVE none but the listing's. Anything else is
+    refused (``OutOfScopeError``) before DynamoDB."""
+    if workspace is None:
+        return table
+    expression = str(update.get('UpdateExpression') or '')
+    names = update.get('ExpressionAttributeNames') or {}
+    parts = _REMOVE_CLAUSE.split(expression)
+    if not (workspace.owns(update['Key']['pk']) and len(parts) == 2 and parts[0].startswith('SET ')):
+        raise OutOfScopeError("a run's end outside its own listing")
+    removed = {names.get(name.strip(), name.strip()) for name in parts[1].split(',')}
+    partitions = set(PARTITION_ATTRIBUTES) | _LISTING_ATTRIBUTES
+    set_named = {names.get(token, token) for token in re.findall(r'#?\w+', parts[0])}
+    if not (removed >= _LISTING_ATTRIBUTES and not (removed & partitions) - _LISTING_ATTRIBUTES
+            and not set_named & partitions):
+        raise OutOfScopeError("a run's end outside its own listing")
+    return table
+
+
+def attach_execution(table: Any, agent_id: str, run_id: str, execution_arn: str, *,
+                     workspace: WorkspaceScope | None) -> None:
     _run_update(table, agent_id, run_id, 'SET execution_arn = :arn', {}, {':arn': execution_arn},
-                'attribute_exists(pk)')
+                'attribute_exists(pk)', workspace=workspace)
 
 
 def mark_engineering_running(table: Any, agent_id: str, run_id: str) -> dict | None:
@@ -1441,20 +1513,24 @@ def mark_engineering_running(table: Any, agent_id: str, run_id: str) -> dict | N
     until the heartbeat reads that run ended (agents/heartbeat/engineering.py), and (7.71.03) the agent's own
     ``last_run_status`` with it (``record_last_run_running``). None when it is no longer queued."""
     run = _run_update(table, agent_id, run_id, 'SET #st = :running', {'#st': 'status'},
-                      {':running': RUN_RUNNING, ':queued': RUN_QUEUED}, 'attribute_exists(pk) AND #st = :queued')
+                      {':running': RUN_RUNNING, ':queued': RUN_QUEUED}, 'attribute_exists(pk) AND #st = :queued',
+                      workspace=None)
     if run is not None:
-        record_last_run_running(table, agent_id, run_id)
+        record_last_run_running(table, agent_id, run_id, workspace=None)
     return run
 
 
-def write_last_run_status(table: Any, agent_id: str, update: str, condition: str, values: Mapping[str, Any]) -> None:
+def write_last_run_status(table: Any, agent_id: str, update: str, condition: str, values: Mapping[str, Any], *,
+                          workspace: WorkspaceScope | None) -> None:
     """The agent row's conditional ``last_run_status`` write, raising a ClientError or BotoCoreError (each caller
     decides whether a failure is logged or raised). A condition that fails is no error: a newer run took the row."""
-    update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None), UpdateExpression=update,
-                                  ConditionExpression=condition, ExpressionAttributeValues=dict(values))
+    update_unless_condition_fails(_calls(table, workspace), Key=agent_key(agent_id, workspace=workspace),
+                                  UpdateExpression=update, ConditionExpression=condition,
+                                  ExpressionAttributeValues=dict(values))
 
 
-def record_last_run_running(table: Any, agent_id: str, run_id: str) -> None:
+def record_last_run_running(table: Any, agent_id: str, run_id: str, *,
+                            workspace: WorkspaceScope | None) -> None:
     """The agent's ``last_run_status`` follows its run from queued to running: the agents list and the agent's stats
     read only the agent row, which said "Queued" for a run that had been working for an hour (a workflow agent's
     before, an engineering agent's until 7.71.03). Conditional on this run still being the agent's last one and still
@@ -1464,14 +1540,15 @@ def record_last_run_running(table: Any, agent_id: str, run_id: str) -> None:
     try:
         write_last_run_status(table, agent_id, 'SET last_run_status = :running',
                               'last_run_id = :run AND last_run_status = :queued',
-                              {':run': run_id, ':running': RUN_RUNNING, ':queued': RUN_QUEUED})
+                              {':run': run_id, ':running': RUN_RUNNING, ':queued': RUN_QUEUED},
+                              workspace=workspace)
     except (ClientError, BotoCoreError):
         logger.exception('Agent last run status not recorded as running', extra={'agent_id': agent_id,
                                                                                   'run_id': run_id})
 
 
 def finish_run(table: Any, agent_id: str, run_id: str, status: str, *, now: datetime,
-               error: str | None = None) -> dict | None:
+               error: str | None = None, workspace: WorkspaceScope | None) -> dict | None:
     """Move an active run to a terminal ``status`` and release the agent's lock.
 
     Returns the updated run, or None when it was already terminal (idempotent).
@@ -1484,15 +1561,16 @@ def finish_run(table: Any, agent_id: str, run_id: str, status: str, *, now: date
     clause, names, values = set_clause(sets)
     names['#st'] = 'status'
     values.update({':queued': RUN_QUEUED, ':running': RUN_RUNNING})
-    run = _run_update(table, agent_id, run_id, f'SET {clause} REMOVE gsi1pk, gsi1sk', names, values,
-                      'attribute_exists(pk) AND #st IN (:queued, :running)')
+    run = _run_update(table, agent_id, run_id, f'SET {clause}{_LISTING_REMOVAL}', names, values,
+                      'attribute_exists(pk) AND #st IN (:queued, :running)', workspace=workspace, ends_listing=True)
     if run is None:
         return None
-    release_lock(table, agent_id, run_id, status)
+    release_lock(table, agent_id, run_id, status, workspace=workspace)
     return run
 
 
-def release_lock(table: Any, agent_id: str, run_id: str, status: str) -> None:
+def release_lock(table: Any, agent_id: str, run_id: str, status: str, *,
+                 workspace: WorkspaceScope | None) -> None:
     """Free the agent's run lock held by ``run_id`` and count the terminal ``status``.
 
     Every path that ends a run calls this — the API (cancel), the heartbeat
@@ -1502,8 +1580,8 @@ def release_lock(table: Any, agent_id: str, run_id: str, status: str) -> None:
     """
     try:
         released = update_unless_condition_fails(
-            table,
-            Key=agent_key(agent_id, workspace=None),
+            _calls(table, workspace),
+            Key=agent_key(agent_id, workspace=workspace),
             UpdateExpression='REMOVE active_run_id SET last_run_status = :s, #c = if_not_exists(#c, :zero) + :one',
             ConditionExpression='active_run_id = :run',
             ExpressionAttributeNames={'#c': f'runs_{status}'},
@@ -1515,7 +1593,8 @@ def release_lock(table: Any, agent_id: str, run_id: str, status: str) -> None:
         logger.info('Agent lock already held by another run', extra={'agent_id': agent_id, 'run_id': run_id})
 
 
-def count_month_calls(table: Any, agent: Mapping[str, Any], calls: int, *, now: datetime) -> None:
+def count_month_calls(table: Any, agent: Mapping[str, Any], calls: int, *, now: datetime,
+                      workspace: WorkspaceScope | None) -> None:
     """Add ``calls`` to the agent's model calls this month (``month_key``/``month_calls`` on META).
 
     The ONE counter the heartbeat's monthly cap and the agents list read
@@ -1525,18 +1604,19 @@ def count_month_calls(table: Any, agent: Mapping[str, Any], calls: int, *, now: 
     same_month = agent.get('month_key') == month
     update = 'ADD month_calls :n' if same_month else 'SET month_key = :m, month_calls = :n'
     condition = 'month_key = :m' if same_month else '(attribute_not_exists(month_key) OR month_key <> :m)'
+    calls_table = _calls(table, workspace)
     try:
-        table.update_item(Key=agent_key(agent['agent_id'], workspace=None), UpdateExpression=update,
-                          ConditionExpression=condition, ExpressionAttributeValues={':n': calls, ':m': month})
+        calls_table.update_item(Key=agent_key(agent['agent_id'], workspace=workspace), UpdateExpression=update,
+                                ConditionExpression=condition, ExpressionAttributeValues={':n': calls, ':m': month})
     except ClientError as exc:
         if not is_conditional_check_failure(exc):
             raise _service_error('count model calls', exc) from exc
         # Another writer rolled the month between our read and this write: it now
         # holds `month`, so the plain add is the right write.
         try:
-            table.update_item(Key=agent_key(agent['agent_id'], workspace=None), UpdateExpression='ADD month_calls :n',
-                              ConditionExpression='month_key = :m',
-                              ExpressionAttributeValues={':n': calls, ':m': month})
+            calls_table.update_item(Key=agent_key(agent['agent_id'], workspace=workspace),
+                                    UpdateExpression='ADD month_calls :n', ConditionExpression='month_key = :m',
+                                    ExpressionAttributeValues={':n': calls, ':m': month})
         except (ClientError, BotoCoreError):
             logger.warning('Model calls not counted against the month', extra={'agent_id': agent['agent_id']})
     except BotoCoreError as exc:
@@ -1562,16 +1642,18 @@ def _event_fields(kind: str, summary: str, node_id: str | None, role: str | None
 
 def append_event(table: Any, agent_id: str, run_id: str, kind: str, summary: str, *, now: datetime,
                  node_id: str | None = None, role: str | None = None,
-                 ref: Mapping[str, Any] | None = None) -> dict:
-    """Append one event to a run's journal with the next sequence number."""
+                 ref: Mapping[str, Any] | None = None, workspace: WorkspaceScope | None) -> dict:
+    """Append one event to a run's journal (in the run's scope) with the next sequence number."""
     fields = _event_fields(kind, summary, node_id, role, ref)
-    counter = _run_update(table, agent_id, run_id, 'ADD event_seq :one', {}, {':one': 1}, 'attribute_exists(pk)')
+    counter = _run_update(table, agent_id, run_id, 'ADD event_seq :one', {}, {':one': 1}, 'attribute_exists(pk)',
+                          workspace=workspace)
     if counter is None:
         raise NotFoundError('Run not found')
     seq = _int_attr(counter, 'event_seq')
-    item = {'pk': f'RUN#{run_id}', 'sk': f'EVT#{seq:08d}', 'run_id': run_id, 'seq': seq, 'at': iso(now), **fields}
+    item = {'pk': _events_partition(run_id, workspace), 'sk': f'EVT#{seq:08d}', 'run_id': run_id, 'seq': seq,
+            'at': iso(now), **fields}
     try:
-        table.put_item(Item=item)
+        _calls(table, workspace).put_item(Item=item)
     except (ClientError, BotoCoreError) as exc:
         raise _service_error('record the run event', exc) from exc
     return item
@@ -1625,15 +1707,18 @@ def execution_arn_for(run: Mapping[str, Any]) -> str:
     return f"{machine.replace(':stateMachine:', ':execution:', 1)}:{run['run_id']}"
 
 
-def start_execution(run: Mapping[str, Any], name: str | None = None) -> str:
-    """Start ``voc-agent-run`` for ``run``; its ARN.
+def start_execution(run: Mapping[str, Any], name: str | None = None, *, workspace: WorkspaceScope | None) -> str:
+    """Start ``voc-agent-run`` for ``run`` in ``workspace``, the scope its starter acts in; its ARN.
 
     The execution is named after the run id; a resumed run's later executions are
     named ``{run_id}-r{n}`` (Step Functions refuses a reused name).
     """
+    # A run in a workspace names it: the definition's first states set ``run_scope`` from it (3g3-r2a); the
+    # deployment's input is as before.
+    scope_field = {WORKSPACE_FIELD: workspace.ws} if workspace is not None else {}
     response = stepfunctions_client().start_execution(
         stateMachineArn=state_machine_arn(), name=name or run['run_id'],
-        input=json.dumps({'run_id': run['run_id'], 'agent_id': run['agent_id']}),
+        input=json.dumps({'run_id': run['run_id'], 'agent_id': run['agent_id'], **scope_field}),
     )
     return str(response['executionArn'])
 
@@ -1646,18 +1731,25 @@ def stop_execution(execution_arn: str) -> None:
         logger.warning('Could not stop the agent run execution')
 
 
+#: The scope a run row names (``workspace_id``, written by :func:`start_run` in a workspace); None for the
+#: deployment's (shared/ws_repo.py ``named_scope``).
+run_workspace: Final = named_scope
+
+
 def launch_run(table: Any, run: Mapping[str, Any], *, now: datetime) -> dict:
-    """Start the execution for a freshly queued run; on failure fail the run and free the lock."""
+    """Start the execution for a freshly queued run; on failure fail the run and free the lock (each in the run's
+    scope)."""
+    workspace = run_workspace(run)   # (a run start_run has just written names its workspace)
     try:
-        arn = start_execution(run)
+        arn = start_execution(run, workspace=workspace)
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Agent run execution failed to start', extra={'run_id': run['run_id']})
         finish_run(table, run['agent_id'], run['run_id'], RUN_FAILED, now=now,
-                   error='The run could not be started')
+                   error='The run could not be started', workspace=workspace)
         raise ServiceError('Could not start the agent run. Please retry.') from exc
-    attach_execution(table, run['agent_id'], run['run_id'], arn)
+    attach_execution(table, run['agent_id'], run['run_id'], arn, workspace=workspace)
     append_event(table, run['agent_id'], run['run_id'], 'decision',
-                 f"Run queued ({run['trigger']})", now=now, role='system')
+                 f"Run queued ({run['trigger']})", now=now, role='system', workspace=workspace)
     return {**run, 'execution_arn': arn}
 
 

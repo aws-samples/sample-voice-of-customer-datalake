@@ -54,7 +54,7 @@ from shared.participants_store import remember_token
 from shared.participants_tables import delete_many, rows_by_id_in, scoped_rows
 from shared.project_keys import NotPerWorkspaceError
 from shared.scoped_query import iter_partition
-from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message, ws_table
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, named_scope, ws_table
 
 ASK_PREFIX: Final = 'ask'
 MAX_ASKS_LISTED: Final = 200
@@ -374,7 +374,7 @@ def token_workspace(row: Mapping[str, Any]) -> WorkspaceScope | None:
     """The workspace a stored token row names in ``workspace_id`` (our own code writes it, from a scope), or None for
     the deployment's (no such field: every token today). ValueError for a field that names no workspace: such a token
     is never used, and never under the deployment instead."""
-    return scope_from_message(row) if WORKSPACE_FIELD in row else None
+    return named_scope(row)
 
 
 def mark_responded(table: Any, ask_id: str, person_id: str, *, workspace: WorkspaceScope | None) -> bool:

@@ -112,7 +112,7 @@ def heal(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], now: date
     if queued is not None and now - queued < START_GRACE:
         return True
     store.finish_run(table, agent_id, run_id, store.RUN_FAILED, now=now,
-                     error='The engineering run was never written: its start did not finish')
+                     error='The engineering run was never written: its start did not finish', workspace=None)
     logger.warning('Engineering agent run without its engineering run failed', extra={'agent_id': agent_id,
                                                                                        'run_id': run_id})
     return False

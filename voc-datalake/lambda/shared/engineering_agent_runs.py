@@ -568,12 +568,12 @@ def start_agent_run(table: Any, agent: Mapping[str, Any], workflow: Mapping[str,
     if answer.outcome in ('started', 'uncertain'):
         store.mark_engineering_running(table, agent['agent_id'], run_id)
         store.append_event(table, agent['agent_id'], run_id, 'decision',
-                           f'Engineering run {engineering_run_id} started ({start.trigger})', now=now, role='system')
+                           f'Engineering run {engineering_run_id} started ({start.trigger})', now=now, role='system', workspace=None)
     else:
         reason = answer.message or _FAILED_START.get(answer.outcome, 'The engineering run was refused.')
-        store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now, error=reason)
+        store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now, error=reason, workspace=None)
         store.append_event(table, agent['agent_id'], run_id, 'decision', f'Engineering run not started: {reason}',
-                           now=now, role='system')
+                           now=now, role='system', workspace=None)
     return AgentRunStarted(run, answer)
 
 
@@ -592,9 +592,9 @@ def end_agent_run(table: Any, agent_id: str, run_id: str, status: str, *, now: A
     if status not in AGENT_RUN_ENDS:
         raise ValueError(f'not an engineering run end: {status}')
     error = None if status == 'done' else f'The engineering run ended {status}'
-    if store.finish_run(table, agent_id, run_id, AGENT_RUN_ENDS[status], now=now, error=error) is None:
+    if store.finish_run(table, agent_id, run_id, AGENT_RUN_ENDS[status], now=now, error=error, workspace=None) is None:
         return False
-    store.append_event(table, agent_id, run_id, 'decision', f'Engineering run {status}', now=now, role='system')
+    store.append_event(table, agent_id, run_id, 'decision', f'Engineering run {status}', now=now, role='system', workspace=None)
     return True
 
 

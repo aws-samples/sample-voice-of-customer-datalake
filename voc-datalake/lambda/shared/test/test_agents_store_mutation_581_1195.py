@@ -106,11 +106,11 @@ FAILING_CALLS: Final = [
      'meta.client.transact_write_items', 'start the agent run'),
     (lambda t: store.get_run(t, AGENT_ID, RUN_ID, workspace=None), 'get_item', 'read the run'),
     (lambda t: store.list_runs(t, AGENT_ID, limit=5, workspace=None), 'query', 'list runs'),
-    (lambda t: store.attach_execution(t, AGENT_ID, RUN_ID, 'arn'), 'update_item', 'update the run'),
-    (lambda t: store.release_lock(t, AGENT_ID, RUN_ID, 'failed'), 'update_item', 'release the agent run lock'),
-    (lambda t: store.count_month_calls(t, {'agent_id': AGENT_ID}, 1, now=NOW), 'update_item',
+    (lambda t: store.attach_execution(t, AGENT_ID, RUN_ID, 'arn', workspace=None), 'update_item', 'update the run'),
+    (lambda t: store.release_lock(t, AGENT_ID, RUN_ID, 'failed', workspace=None), 'update_item', 'release the agent run lock'),
+    (lambda t: store.count_month_calls(t, {'agent_id': AGENT_ID}, 1, now=NOW, workspace=None), 'update_item',
      'count model calls'),
-    (lambda t: store.append_event(t, AGENT_ID, RUN_ID, 'message', 's', now=NOW), 'put_item',
+    (lambda t: store.append_event(t, AGENT_ID, RUN_ID, 'message', 's', now=NOW, workspace=None), 'put_item',
      'record the run event'),
     (lambda t: store.list_events(t, RUN_ID, after=0, limit=5, workspace=None), 'query', 'list run events'),
 ]
@@ -612,7 +612,7 @@ class TestRunRows:
     def test_a_run_update_sends_names_only_when_there_are_some(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'run_id': RUN_ID}}
-        assert store._run_update(table, AGENT_ID, RUN_ID, 'SET #a = :b', {'#a': 'a'}, {':b': 1}, 'c') == {
+        assert store._run_update(table, AGENT_ID, RUN_ID, 'SET #a = :b', {'#a': 'a'}, {':b': 1}, 'c', workspace=None) == {
             'run_id': RUN_ID}
         table.update_item.assert_called_once_with(
             Key=RUN_KEY, UpdateExpression='SET #a = :b', ConditionExpression='c', ExpressionAttributeValues={':b': 1},
@@ -620,7 +620,7 @@ class TestRunRows:
 
     def test_attach_execution(self) -> None:
         table = _table()
-        store.attach_execution(table, AGENT_ID, RUN_ID, 'arn:x')
+        store.attach_execution(table, AGENT_ID, RUN_ID, 'arn:x', workspace=None)
         table.update_item.assert_called_once_with(
             Key=RUN_KEY, UpdateExpression='SET execution_arn = :arn', ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeValues={':arn': 'arn:x'}, ReturnValues='ALL_NEW')
@@ -628,7 +628,7 @@ class TestRunRows:
     def test_a_refused_run_update_is_none(self) -> None:
         table = _table()
         table.update_item.side_effect = _condition_failed()
-        assert store._run_update(table, AGENT_ID, RUN_ID, 'u', {}, {}, 'c') is None
+        assert store._run_update(table, AGENT_ID, RUN_ID, 'u', {}, {}, 'c', workspace=None) is None
 
 
 def _finish_call(values: dict[str, Any]) -> Any:
@@ -644,13 +644,13 @@ class TestFinishRun:
     @pytest.mark.parametrize('status', ['queued', 'running', 'done'])
     def test_only_a_terminal_status_finishes(self, status: str) -> None:
         with pytest.raises(ValueError, match=f'^not a terminal run status: {status}$'):
-            store.finish_run(_table(), AGENT_ID, RUN_ID, status, now=NOW)
+            store.finish_run(_table(), AGENT_ID, RUN_ID, status, now=NOW, workspace=None)
 
     @pytest.mark.parametrize('status', ['needs_human', 'completed', 'failed', 'cancelled'])
     def test_finishing_ends_the_run_then_frees_the_lock(self, status: str) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {'run_id': RUN_ID}}
-        assert store.finish_run(table, AGENT_ID, RUN_ID, status, now=NOW) == {'run_id': RUN_ID}
+        assert store.finish_run(table, AGENT_ID, RUN_ID, status, now=NOW, workspace=None) == {'run_id': RUN_ID}
         assert table.update_item.call_args_list == [
             _finish_call({':v0': status, ':v1': STAMP}),
             call(Key=AGENT_KEY,
@@ -662,19 +662,19 @@ class TestFinishRun:
     def test_the_error_is_kept_to_500_characters(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {}}
-        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='e' * 501)
+        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='e' * 501, workspace=None)
         assert table.update_item.call_args_list[0] == _finish_call({':v0': 'failed', ':v1': STAMP, ':v2': 'e' * 500})
 
     def test_an_empty_error_is_not_written(self) -> None:
         table = _table()
         table.update_item.return_value = {'Attributes': {}}
-        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='')
+        store.finish_run(table, AGENT_ID, RUN_ID, 'failed', now=NOW, error='', workspace=None)
         assert table.update_item.call_args_list[0] == _finish_call({':v0': 'failed', ':v1': STAMP})
 
     def test_an_already_terminal_run_keeps_the_lock_alone(self) -> None:
         table = _table()
         table.update_item.side_effect = [_condition_failed()]
-        assert store.finish_run(table, AGENT_ID, RUN_ID, 'completed', now=NOW) is None
+        assert store.finish_run(table, AGENT_ID, RUN_ID, 'completed', now=NOW, workspace=None) is None
         assert table.update_item.call_count == 1
 
     def test_a_lock_held_by_another_run_is_logged_not_raised(self) -> None:
@@ -682,7 +682,7 @@ class TestFinishRun:
         table.update_item.side_effect = _condition_failed()
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.release_lock(table, AGENT_ID, RUN_ID, 'failed')
+            store.release_lock(table, AGENT_ID, RUN_ID, 'failed', workspace=None)
         logger.info.assert_called_once_with('Agent lock already held by another run',
                                             extra={'agent_id': AGENT_ID, 'run_id': RUN_ID})
         logger.exception.assert_not_called()
@@ -691,14 +691,14 @@ class TestFinishRun:
 class TestMonthCalls:
     def test_the_same_month_adds(self) -> None:
         table = _table()
-        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-10'}, 3, now=NOW)
+        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-10'}, 3, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(Key=AGENT_KEY, UpdateExpression='ADD month_calls :n',
                                                   ConditionExpression='month_key = :m',
                                                   ExpressionAttributeValues={':n': 3, ':m': '2026-10'})
 
     def test_a_new_month_resets(self) -> None:
         table = _table()
-        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-09'}, 3, now=NOW)
+        store.count_month_calls(table, {'agent_id': AGENT_ID, 'month_key': '2026-09'}, 3, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression='SET month_key = :m, month_calls = :n',
             ConditionExpression='(attribute_not_exists(month_key) OR month_key <> :m)',
@@ -709,7 +709,7 @@ class TestMonthCalls:
         table.update_item.side_effect = [_condition_failed(), {}]
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW)
+            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW, workspace=None)
         assert table.update_item.call_args_list[1] == call(
             Key=AGENT_KEY, UpdateExpression='ADD month_calls :n', ConditionExpression='month_key = :m',
             ExpressionAttributeValues={':n': 2, ':m': '2026-10'})
@@ -722,7 +722,7 @@ class TestMonthCalls:
         table.update_item.side_effect = [_condition_failed(), retry_error]
         logger = MagicMock()
         with patch.object(store, 'logger', logger):
-            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW)
+            store.count_month_calls(table, {'agent_id': AGENT_ID}, 2, now=NOW, workspace=None)
         logger.warning.assert_called_once_with('Model calls not counted against the month',
                                                extra={'agent_id': AGENT_ID})
 
@@ -732,7 +732,7 @@ class TestRunEvents:
         table = _table()
         table.update_item.return_value = {'Attributes': {'event_seq': Decimal('7')}}
         item = store.append_event(table, AGENT_ID, RUN_ID, 'message', 'hello', now=NOW, node_id='n1',
-                                  role='worker', ref={'project_id': 'p1'})
+                                  role='worker', ref={'project_id': 'p1'}, workspace=None)
         expected = {'pk': f'RUN#{RUN_ID}', 'sk': 'EVT#00000007', 'run_id': RUN_ID, 'seq': 7, 'at': STAMP,
                     'kind': 'message', 'summary': 'hello', 'node_id': 'n1', 'role': 'worker',
                     'ref': {'project_id': 'p1'}}
@@ -746,7 +746,7 @@ class TestRunEvents:
         table = _table()
         table.update_item.side_effect = _condition_failed()
         with pytest.raises(NotFoundError, match=r'^Run not found$'):
-            store.append_event(table, AGENT_ID, RUN_ID, 'message', 's', now=NOW)
+            store.append_event(table, AGENT_ID, RUN_ID, 'message', 's', now=NOW, workspace=None)
         table.put_item.assert_not_called()
 
     @pytest.mark.parametrize(('kind', 'role', 'message'), [
@@ -757,7 +757,7 @@ class TestRunEvents:
                                                                   message: str) -> None:
         table = _table()
         with pytest.raises(ValueError, match=f'^{message}$'):
-            store.append_event(table, AGENT_ID, RUN_ID, kind, 's', now=NOW, role=role)
+            store.append_event(table, AGENT_ID, RUN_ID, kind, 's', now=NOW, role=role, workspace=None)
         table.update_item.assert_not_called()
 
     def test_the_fields_drop_what_is_empty_and_cap_the_summary(self) -> None:
@@ -832,7 +832,7 @@ class TestStepFunctions:
         sfn = MagicMock()
         sfn.start_execution.return_value = {'executionArn': 'arn:exec'}
         with patch.object(store, 'stepfunctions_client', return_value=sfn):
-            assert store.start_execution({'run_id': RUN_ID, 'agent_id': AGENT_ID, 'x': 1}) == 'arn:exec'
+            assert store.start_execution({'run_id': RUN_ID, 'agent_id': AGENT_ID, 'x': 1}, workspace=None) == 'arn:exec'
         sfn.start_execution.assert_called_once_with(
             stateMachineArn=MACHINE, name=RUN_ID, input=f'{{"run_id": "{RUN_ID}", "agent_id": "{AGENT_ID}"}}')
 

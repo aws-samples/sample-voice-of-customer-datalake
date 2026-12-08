@@ -229,7 +229,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Its SOURCE_RUN# moved to shared/run_rows.py in 7.29.00 (source_run_partition, the workspace's too).
     'lambda/agents/plan_waits.py': (3, {'get_aggregates_table': 1, 'get_jobs_table': 1}),
     # S1c-b: +8 accessor calls, the conductor store's run keys.
-    'lambda/agents/store.py': (3, {'Table': 1, 'project accessor(workspace=None)': 8}),
+    'lambda/agents/store.py': (3, {'Table': 1}),  # 3g3-r2a: every key in the run's bound scope
     # Both paths since the aggregator's slice: a workspace's record writes through `ws_table` (its keys from
     # shared/metric_keys.py `metric_partition`); METRIC#urgent moved to metric_keys (URGENT_PK). Left: the
     # category+sentiment prefix and the module-level voc-aggregates / voc-idempotency tables.
@@ -409,7 +409,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/research/research_step_handler.py': (3, {'delete_object': 1, 'get_feedback_table': 1, 'get_projects_table': 1, 'put_object': 2}),
     # S1c-b: +5 accessor calls, a run's resume (its agent and run keys, the run read); -1 at the landing, the
     # last-run-status write's agent key now in shared/agents_store.py's write_last_run_status.
-    'lambda/shared/agent_run_resume.py': (3, {'meta.client': 1, 'project accessor(workspace=None)': 4, 'transact': 1}),
     # S1c-b: +4 accessor calls, the default agents' and workflows' seed.
     'lambda/shared/agent_seed.py': (3, {'project accessor(workspace=None)': 4}),
     # 3g3-c (c1): the engineering settings' transaction without a workspace (the hard cap's, engineering/settings.py,
@@ -432,7 +431,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (7.80.00, 3g3-a: the deployment's four transactions, an agent's pause with its history row among them, go through
     # one helper, ``_transact``; in a workspace every call goes through the layer)
     # S1c-b: +9 accessor calls, the store's own key builds where its function takes no workspace.
-    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'project accessor(workspace=None)': 9, 'transact': 1}),
+    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'project accessor(workspace=None)': 2, 'transact': 1}),
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),

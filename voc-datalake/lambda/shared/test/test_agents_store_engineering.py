@@ -117,7 +117,7 @@ def test_a_run_and_its_issue_claim_are_one_transaction() -> None:
         assert run['run_id'] == 'ar_0123456789ab0001'
         assert run['kind'] == 'engineering'
         assert store.issue_claimed(env.agents, 'example-org/shop', 7)
-        store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed')
+        store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed', workspace=None)
         # Claimed: refused before anything is written (no run, the lock free).
         with pytest.raises(store.IssueClaimed):
             store.start_run(env.agents, stored_agent(env.agents, agent['agent_id']), store.RunStart(

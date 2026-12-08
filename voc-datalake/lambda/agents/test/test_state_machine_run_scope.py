@@ -9,14 +9,16 @@ failure recorders, which mark the run's or the plan's own row failed when it is 
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 
 from agents import runtime, state_machine
 from agents.conductor import handler as conductor
+from agents.nodes.base import NodeFailure
+from shared import agent_runs_scope
 from shared.project_keys import NotPerWorkspaceError
-from shared.ws_repo import RUN_SCOPE_FIELD, WORKSPACE_FIELD
+from shared.ws_repo import RUN_SCOPE_FIELD, WORKSPACE_FIELD, WorkspaceScope
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -116,7 +118,7 @@ def _record(table: str, action: str, run_scope: object, row_workspace: str | Non
     recorder = MagicMock(return_value=RECORDED)
     row = {} if row_workspace is None else {WORKSPACE_FIELD: row_workspace}
     with patch.dict(getattr(conductor, table), {action: recorder}), \
-            patch.object(conductor.store, 'get_agent', return_value=row), \
+            patch.object(conductor.store, 'get_run', return_value=row), \
             patch.object(conductor.ps, 'get_meta', return_value=row), \
             patch.object(conductor.plan_state, 'table'):
         directive = conductor.handle(_event(action, run_scope))
@@ -133,7 +135,7 @@ def test_a_failure_in_the_rows_own_workspace_is_recorded(table, action):
 @pytest.mark.parametrize('row_workspace', [None, OTHER_WS])
 @pytest.mark.parametrize(('table', 'action'), RECORDERS)
 def test_a_failure_of_another_scope_is_logged_only(table, action, row_workspace):
-    """An agent's row names no workspace today, so an agent run's failure in a workspace is never written."""
+    """A run's row (or a plan's META) of another scope, or naming none, never has a failure of this one written."""
     directive, recorder = _record(table, action, {WORKSPACE_FIELD: WS}, row_workspace)
     assert directive == {'kind': 'finish', 'status': 'failed'}
     recorder.assert_not_called()
@@ -163,3 +165,41 @@ def test_a_node_step_refuses_a_workspace_or_malformed_scope_before_any_read(run_
             pytest.raises((NotPerWorkspaceError, ValueError), match='workspace'):
         runtime.build_context({'agent_id': 'agt_1', 'run_id': 'run_1', 'node_id': 'n1', RUN_SCOPE_FIELD: run_scope})
     assert store.mock_calls == []
+
+
+
+class TestTheEngineeringScopesWorkspace:
+    """3g3-r2a: with ``-c engineeringWorkspace`` naming WS (default's id after the cut-over), a run's state naming WS
+    passes both gates, which bind it for the runtime store before anything is read; any other workspace is refused as
+    before, and the deployment's run binds the deployment's scope."""
+
+    @pytest.fixture(autouse=True)
+    def scope_is_ws(self):
+        with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', WS):
+            yield
+
+    def test_the_conductor_binds_the_runs_workspace_first(self):
+        store = MagicMock()
+        with patch.object(conductor, 'store', store):
+            assert conductor._scope_gate(_event('advance', {WORKSPACE_FIELD: WS}), 'advance') is True
+        assert store.mock_calls == [call.bind_scope(WorkspaceScope(WS))]
+
+    def test_a_node_step_binds_the_runs_workspace_before_any_read(self):
+        store = MagicMock()
+        with patch.object(runtime, 'store', store), pytest.raises(NodeFailure):
+            runtime.build_context({'agent_id': 'agt_1', 'run_id': 'run_1', 'node_id': 'n1',
+                                   RUN_SCOPE_FIELD: {WORKSPACE_FIELD: WS}})
+        assert store.mock_calls[0] == call.bind_scope(WorkspaceScope(WS))
+
+    @pytest.mark.parametrize('action', REFUSED_ACTIONS)
+    def test_another_workspace_is_still_refused_before_any_read(self, action):
+        store = MagicMock()
+        with patch.object(conductor, 'store', store), pytest.raises(NotPerWorkspaceError):
+            conductor.handle(_event(action, {WORKSPACE_FIELD: OTHER_WS}))
+        assert store.mock_calls == []
+
+    def test_the_deployments_run_binds_the_deployments_scope(self):
+        store = MagicMock()
+        with patch.object(conductor, 'store', store):
+            assert conductor._scope_gate(_event('advance', {}), 'advance') is True
+        assert store.mock_calls == [call.bind_scope(None)]

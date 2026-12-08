@@ -142,10 +142,10 @@ class TestRunLock:
         with agents_env() as env:
             agent = _agent(env)
             run = _present(_start(env, agent))
-            finished = _present(store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW))
+            finished = _present(store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW, workspace=None))
             assert finished['status'] == 'completed'
             assert 'gsi1pk' not in finished
-            assert store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'failed', now=NOW) is None
+            assert store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'failed', now=NOW, workspace=None) is None
             stored = _stored(env, agent['agent_id'])
             assert 'active_run_id' not in stored
             assert stored['runs_completed'] == 1
@@ -157,7 +157,7 @@ class TestRunLock:
             agent = _agent(env)
             for minute in range(2):
                 run = _present(_start(env, agent, scheduled=True, now=NOW + timedelta(minutes=minute)))
-                store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW)
+                store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW, workspace=None)
             assert _start(env, agent, scheduled=True, now=NOW + timedelta(minutes=5)) is None
             assert _start(env, agent, now=NOW + timedelta(minutes=6)) is not None
 
@@ -165,7 +165,7 @@ class TestRunLock:
         with agents_env() as env:
             agent = _agent(env)
             run = _present(_start(env, agent, scheduled=True, cap=1))
-            store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW)
+            store.finish_run(env.agents, agent['agent_id'], run['run_id'], 'completed', now=NOW, workspace=None)
             assert _start(env, agent, scheduled=True, cap=1) is None
             assert _start(env, agent, scheduled=True, cap=1, now=NOW + timedelta(days=1)) is not None
 
@@ -219,7 +219,7 @@ class TestEventsAndCalls:
             run = _present(_start(env, agent))
             for i in range(3):
                 store.append_event(env.agents, agent['agent_id'], run['run_id'], 'message', f'step {i}',
-                                   now=NOW, role='worker', ref={'project_id': 'p1', 'bogus': 'x'})
+                                   now=NOW, role='worker', ref={'project_id': 'p1', 'bogus': 'x'}, workspace=None)
             events = store.list_events(env.agents, run['run_id'], after=1, limit=10, workspace=None)
             assert [e['seq'] for e in events] == [2, 3]
             assert events[0]['ref'] == {'project_id': 'p1'}
@@ -229,14 +229,14 @@ class TestEventsAndCalls:
             agent = _agent(env)
             run = _present(_start(env, agent))
             with pytest.raises(ValueError, match='unknown run event kind: gossip'):
-                store.append_event(env.agents, agent['agent_id'], run['run_id'], 'gossip', 's', now=NOW)
+                store.append_event(env.agents, agent['agent_id'], run['run_id'], 'gossip', 's', now=NOW, workspace=None)
 
     def test_model_calls_count_against_the_month_and_roll_over(self):
         with agents_env() as env:
             agent = _agent(env)
-            store.count_month_calls(env.agents, agent, 3, now=NOW)
+            store.count_month_calls(env.agents, agent, 3, now=NOW, workspace=None)
             # A stale in-memory agent (month_key not yet seen) still adds, never resets.
-            store.count_month_calls(env.agents, agent, 2, now=NOW)
+            store.count_month_calls(env.agents, agent, 2, now=NOW, workspace=None)
             stats = store.agent_stats(_stored(env, agent['agent_id']), NOW)
             assert stats['model_calls_this_month'] == 5
             assert store.agent_stats(_stored(env, agent['agent_id']),

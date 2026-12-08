@@ -90747,6 +90747,220 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.470.00",
+      "aliases": [
+        "7.470.0"
+      ],
+      "title": "3g3-r2a: a run of default's agent in default's workspace, started, cancelled and decided by a person (the Mac's 22:08: 3g3-r in the one-scope shape).",
+      "source": {
+        "changelog": "7.470.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agent_runs_scope.py::test_with_the_setting_only_the_scopes_own_workspace_is_allowed",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c18048f097fd04ca3e0b9137bfd62ba9c712b27141f0e845ea9745c68839524f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agent_runs_scope.py::test_without_the_setting_every_workspace_is_refused_as_before",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c18048f097fd04ca3e0b9137bfd62ba9c712b27141f0e845ea9745c68839524f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestARunInAWorkspace::test_its_start_writes_the_workspaces_keys_its_listing_and_its_registry_row",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "898f3d10a751fa0156b63d1335fda7ce1a3a089e06866623e89c04fc9a01d370",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestARunInAWorkspace::test_its_journal_counter_and_finish_stay_in_the_workspace",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "898f3d10a751fa0156b63d1335fda7ce1a3a089e06866623e89c04fc9a01d370",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestARunInAWorkspace::test_its_execution_input_names_the_workspace_and_the_deployments_does_not",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "898f3d10a751fa0156b63d1335fda7ce1a3a089e06866623e89c04fc9a01d370",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_agents_store_workspace_runs.py::TestTheEndsListingRemoval::test_a_key_outside_the_workspace_is_refused_before_anything_is_sent",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "898f3d10a751fa0156b63d1335fda7ce1a3a089e06866623e89c04fc9a01d370",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_run_now_starts_a_run_in_the_workspaces_own_keys",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_run_whose_owner_left_the_workspace_starts_nothing",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_its_run_is_cancelled_in_its_own_keys",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_another_workspace_keeps_its_refusal",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::TestTheEngineeringScopesWorkspace::test_the_conductor_binds_the_runs_workspace_first",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79e4fb4a3a43781a871d5638358510c14f15a2fd9bb7b93675eb77d872ac76c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_state_machine_run_scope.py::TestTheEngineeringScopesWorkspace::test_a_node_step_binds_the_runs_workspace_before_any_read",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79e4fb4a3a43781a871d5638358510c14f15a2fd9bb7b93675eb77d872ac76c0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_store_workspace_runs.py::test_a_workspace_runs_end_leaves_its_listing_and_frees_its_agent",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ac4158b483d0f1a6ee2049c09f3b762c9a9391e13cb73808aa5fd8617a9b396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_store_workspace_runs.py::test_a_cancelled_workspace_runs_end_leaves_its_listing",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6ac4158b483d0f1a6ee2049c09f3b762c9a9391e13cb73808aa5fd8617a9b396",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_engineering_agent_there_is_refused_its_run_and_enable_before_any_write",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_copied_run_is_decided_in_the_workspace_and_never_on_the_deployments_row[stop-completed]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_copied_run_is_cancelled_in_the_workspace",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_a_second_run_now_there_is_refused_as_busy_read_in_its_own_keys",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "863d493b74f8e917c1f7964f941bd4b3bcf06d95a431fb41f1978bc4c1c06818",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_conductor_run_claims_pin.py::test_the_conductors_claims_name_the_runs_bound_scope_and_both_gates_check_it",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a3e7a9fddd6c222fa71e8acd9c1ba2a03634ea029a3d5d6c106e1f668448f628",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page starts a run in a workspace before the cut-over sets the engineering scope (-c engineeringWorkspace, default's id): without the setting every workspace keeps its refusal, so no browser flow reaches the new path yet; its unit tests drive the store, the runtime's end, the API routes and the state machine's binding.",
+        "proposed_by": "voc-lead/t29",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

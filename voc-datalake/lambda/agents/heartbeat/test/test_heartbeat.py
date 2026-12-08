@@ -127,7 +127,7 @@ class TestTick:
                            budget={'max_scheduled_runs_per_day': 1})
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 1
             stored = _stored_agent(env, agent['agent_id'])
-            store.finish_run(env.agents, agent['agent_id'], stored['active_run_id'], 'completed', now=NOW)
+            store.finish_run(env.agents, agent['agent_id'], stored['active_run_id'], 'completed', now=NOW, workspace=None)
             later = NOW + timedelta(hours=12)
             assert hb.run_heartbeat(_context(), now=later)['outcomes'] == {'daily_cap': 1}
             assert _stored_agent(env, agent['agent_id'])['last_skip_reason'] == 'daily_cap'
@@ -150,7 +150,7 @@ class TestTick:
             stored = _stored_agent(env, agent['agent_id'])
             assert stored['threshold_baseline'] == {'shipping#late': 6}
             assert stored['threshold_since'] == day
-            store.finish_run(env.agents, agent['agent_id'], stored['active_run_id'], 'completed', now=NOW)
+            store.finish_run(env.agents, agent['agent_id'], stored['active_run_id'], 'completed', now=NOW, workspace=None)
             _counter(env, 'METRIC#daily_subcategory#shipping#late', day, 9)
             assert hb.run_heartbeat(_context(), now=NOW + timedelta(minutes=15))['started'] == 0
 

@@ -22,17 +22,23 @@ step.
 
 Nothing here logs row content: statements, prompts and documents stay out of
 CloudWatch.
+
+The run's scope (3g3-r2a): every key here is the deployment's, or, for a run in the one workspace a run may be in
+(shared/agent_runs_scope.py), that workspace's (``WS#{ws}#AGENT#…``, ``WS#{ws}#RUN#…``, ``WS#{ws}#WORKFLOW#…``), each
+call through the workspace's view (shared/ingest_tables.py ``scoped_calls``, which refuses a key outside it). The
+scope is bound once per invocation, before any read (``bind_scope``: the run interpreter's ``build_context`` and the
+conductor's ``handle``, from the state's ``run_scope``), and every key reads it, so no node can reach another scope's
+rows.
 """
 from __future__ import annotations
 
 import json
 import os
 from collections.abc import Mapping
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
-
-from boto3.dynamodb.conditions import Key
 
 from agents.failure_reason import reason_text
 from shared import agent_run_decisions, methodology
@@ -48,7 +54,10 @@ from shared.agents_store import (
 )
 from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.dynamo_values import plain
+from shared.ingest_tables import scoped_calls
+from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope, agent_run_pk, agents_index_pk, workflow_pk
 
 TERMINAL_STATUSES = frozenset({RUN_NEEDS_HUMAN, RUN_COMPLETED, RUN_FAILED, RUN_CANCELLED})
 
@@ -80,6 +89,22 @@ def dynamo_value(value: Any) -> Any:
     return value
 
 
+#: The run's scope for this invocation (``bind_scope``): None, the deployment's.
+_SCOPE: ContextVar[WorkspaceScope | None] = ContextVar('agent_run_scope', default=None)
+
+
+def bind_scope(workspace: WorkspaceScope | None) -> None:
+    """Key every read and write of this invocation in ``workspace`` (None: the deployment's), which the caller has
+    already checked a run may be in (shared/agent_runs_scope.py ``run_scope``). Set at the start of every invocation,
+    so a warm Lambda never keeps the last run's scope."""
+    _SCOPE.set(workspace)
+
+
+def bound_scope() -> WorkspaceScope | None:
+    """The run's scope this invocation keys its rows in."""
+    return _SCOPE.get()
+
+
 def _table():
     name = os.environ.get('AGENTS_TABLE', '')
     if not name:
@@ -87,14 +112,33 @@ def _table():
     return get_dynamodb_resource().Table(name)
 
 
+def _calls():
+    """voc-agents' single-item calls in the run's scope: the table itself for the deployment's (every request as
+    before), else the workspace's view, which refuses a key outside it."""
+    return scoped_calls(_table(), bound_scope())
+
+
+def _agent_key(agent_id: str) -> dict[str, str]:
+    return shared_store.agent_key(agent_id, workspace=bound_scope())
+
+
+def _run_key(agent_id: str, run_id: str) -> dict[str, str]:
+    return shared_store.run_key(agent_id, run_id, workspace=bound_scope())
+
+
+def _journal(run_id: str) -> str:
+    """The run's journal partition (its events and transcript), in the run's scope."""
+    scope = bound_scope()
+    return f'RUN#{run_id}' if scope is None else agent_run_pk(scope, run_id)
+
+
 def get_agent(agent_id: str) -> dict | None:
-    item = _table().get_item(Key={'pk': f'AGENT#{agent_id}', 'sk': 'META'}, ConsistentRead=True).get('Item')
+    item = _calls().get_item(Key=_agent_key(agent_id), ConsistentRead=True).get('Item')
     return plain(item) if isinstance(item, dict) else None
 
 
 def get_run(agent_id: str, run_id: str) -> dict | None:
-    item = _table().get_item(Key=shared_store.run_key(agent_id, run_id, workspace=None),
-                             ConsistentRead=True).get('Item')
+    item = _calls().get_item(Key=_run_key(agent_id, run_id), ConsistentRead=True).get('Item')
     return plain(item) if isinstance(item, dict) else None
 
 
@@ -110,8 +154,9 @@ def _definition_of(item: dict | None) -> dict | None:
 
 def load_workflow(workflow_id: str, revision: int | None = None) -> tuple[dict, int] | None:
     """``(definition, revision)`` — the pinned revision, else the CURRENT one."""
-    table = _table()
-    pk = f'WORKFLOW#{workflow_id}'
+    table = _calls()
+    scope = bound_scope()
+    pk = f'WORKFLOW#{workflow_id}' if scope is None else workflow_pk(scope, workflow_id)
     if revision is None:
         pointer = table.get_item(Key={'pk': pk, 'sk': 'CURRENT'}, ConsistentRead=True).get('Item')
         if not isinstance(pointer, dict):
@@ -128,8 +173,8 @@ def load_workflow(workflow_id: str, revision: int | None = None) -> tuple[dict, 
 def start_run(agent_id: str, run_id: str, workflow_revision: int) -> dict:
     """queued → running (idempotent for a redriven execution)."""
     try:
-        response = _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id, workspace=None),
+        response = _calls().update_item(
+            Key=_run_key(agent_id, run_id),
             UpdateExpression=(
                 'SET #status = :running, started_at = if_not_exists(started_at, :now), '
                 'gsi1pk = :active, gsi1sk = :now, workflow_revision = :rev, '
@@ -142,7 +187,7 @@ def start_run(agent_id: str, run_id: str, workflow_revision: int) -> dict:
             ExpressionAttributeNames={'#status': 'status', '#context': 'context'},
             ExpressionAttributeValues={
                 ':running': RUN_RUNNING, ':queued': RUN_QUEUED, ':now': now_iso(),
-                ':active': RUNS_ACTIVE_GSI_PK, ':rev': workflow_revision, ':empty': {}, ':zero': 0,
+                ':active': _active_listing(), ':rev': workflow_revision, ':empty': {}, ':zero': 0,
             },
             ReturnValues='ALL_NEW',
         )
@@ -150,8 +195,14 @@ def start_run(agent_id: str, run_id: str, workflow_revision: int) -> dict:
         if is_conditional_check_failure(exc):
             raise RunNotRunning('run is not queued') from exc
         raise
-    shared_store.record_last_run_running(_table(), agent_id, run_id)
+    shared_store.record_last_run_running(_table(), agent_id, run_id, workspace=bound_scope())
     return plain(response['Attributes'])
+
+
+def _active_listing() -> str:
+    """The active runs' listing partition (``gsi1pk``) in the run's scope."""
+    scope = bound_scope()
+    return RUNS_ACTIVE_GSI_PK if scope is None else agents_index_pk(scope, RUNS_ACTIVE_GSI_PK)
 
 
 def update_running(agent_id: str, run_id: str, sets: dict[str, Any], *, remove: tuple[str, ...] = ()) -> None:
@@ -171,8 +222,8 @@ def update_running(agent_id: str, run_id: str, sets: dict[str, Any], *, remove: 
     if remove:
         expression += (' ' if expression else '') + 'REMOVE ' + ', '.join(f'#r{i}' for i in range(len(remove)))
     try:
-        _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id, workspace=None),
+        _calls().update_item(
+            Key=_run_key(agent_id, run_id),
             UpdateExpression=expression,
             ConditionExpression='#status = :running',
             ExpressionAttributeNames=names,
@@ -207,35 +258,32 @@ def finish_run(agent_id: str, run_id: str, status: str, error: str | None = None
         values[':needs_human'] = dynamo_value(dict(needs_human))
         sets.append('needs_human = :needs_human')
         removes.append('decision')
+    request = {'Key': _run_key(agent_id, run_id),
+               'UpdateExpression': f"SET {', '.join(sets)} REMOVE {', '.join(removes)}",
+               'ConditionExpression': '#status = :running', 'ExpressionAttributeNames': names,
+               'ExpressionAttributeValues': values}
     try:
-        _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id, workspace=None),
-            UpdateExpression=f"SET {', '.join(sets)} REMOVE {', '.join(removes)}",
-            ConditionExpression='#status = :running',
-            ExpressionAttributeNames=names,
-            ExpressionAttributeValues=values,
-        )
+        # (the end removes the run's active listing: in a workspace the checked end, shared_store.run_end_calls)
+        shared_store.run_end_calls(_table(), request, workspace=bound_scope()).update_item(**request)
     except Exception as exc:
         if is_conditional_check_failure(exc):
             return False
         raise
     # The run lock and the per-status counters belong to the agents API's store;
     # without this release the agent's NEXT run (manual or scheduled) is refused.
-    shared_store.release_lock(_table(), agent_id, run_id, status)
+    shared_store.release_lock(_table(), agent_id, run_id, status, workspace=bound_scope())
     _record_last_run(agent_id, run_id, status)
     return True
 
 
 def mark_cancelled_finished(agent_id: str, run_id: str) -> None:
     """A cancelled run: stamp finished_at and leave the active index (status untouched)."""
+    request = {'Key': _run_key(agent_id, run_id),
+               'UpdateExpression': 'SET finished_at = if_not_exists(finished_at, :now) REMOVE gsi1pk, gsi1sk',
+               'ConditionExpression': '#status = :cancelled', 'ExpressionAttributeNames': {'#status': 'status'},
+               'ExpressionAttributeValues': {':now': now_iso(), ':cancelled': RUN_CANCELLED}}
     try:
-        _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id, workspace=None),
-            UpdateExpression='SET finished_at = if_not_exists(finished_at, :now) REMOVE gsi1pk, gsi1sk',
-            ConditionExpression='#status = :cancelled',
-            ExpressionAttributeNames={'#status': 'status'},
-            ExpressionAttributeValues={':now': now_iso(), ':cancelled': RUN_CANCELLED},
-        )
+        shared_store.run_end_calls(_table(), request, workspace=bound_scope()).update_item(**request)
     except Exception as exc:
         if not is_conditional_check_failure(exc):
             raise
@@ -243,8 +291,8 @@ def mark_cancelled_finished(agent_id: str, run_id: str) -> None:
 
 def _record_last_run(agent_id: str, run_id: str, status: str) -> None:
     try:
-        _table().update_item(
-            Key={'pk': f'AGENT#{agent_id}', 'sk': 'META'},
+        _calls().update_item(
+            Key=_agent_key(agent_id),
             UpdateExpression='SET last_run_id = :run, last_run_status = :status',
             ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeValues={':run': run_id, ':status': status},
@@ -262,8 +310,8 @@ def _counter_value(value: object) -> int:
 
 
 def _next_seq(agent_id: str, run_id: str, counter: str) -> int:
-    response = _table().update_item(
-        Key=shared_store.run_key(agent_id, run_id, workspace=None),
+    response = _calls().update_item(
+        Key=_run_key(agent_id, run_id),
         UpdateExpression='ADD #counter :one',
         ConditionExpression='attribute_exists(pk)',
         ExpressionAttributeNames={'#counter': counter},
@@ -286,7 +334,7 @@ def append_event(agent_id: str, run_id: str, kind: str, summary: str, *,
         raise ValueError(f'unknown event kind: {kind}')
     seq = _next_seq(agent_id, run_id, 'event_seq')
     item: dict[str, Any] = {
-        'pk': f'RUN#{run_id}', 'sk': f'EVT#{seq:08d}', 'seq': seq, 'at': now_iso(),
+        'pk': _journal(run_id), 'sk': f'EVT#{seq:08d}', 'seq': seq, 'at': now_iso(),
         'kind': kind, 'summary': (summary or '')[:MAX_EVENT_SUMMARY_CHARS],
     }
     if node_id:
@@ -302,24 +350,22 @@ def append_event(agent_id: str, run_id: str, kind: str, summary: str, *,
     block = methodology.compact(methodology_block)
     if block is not None:
         item['methodology'] = block
-    _table().put_item(Item=item)
+    _calls().put_item(Item=item)
     return seq
 
 
 def list_events(run_id: str, limit: int) -> list[dict]:
     """The run's journal, oldest first (at most ``limit`` events)."""
-    response = _table().query(
-        KeyConditionExpression=Key('pk').eq(f'RUN#{run_id}') & Key('sk').begins_with('EVT#'),
-        Limit=limit,
-    )
+    response = query_partition(bound_scope(), _table(), 'pk', _journal(run_id),
+                               sort=SortRange('sk', 'begins_with', 'EVT#'), Limit=limit)
     return [plain(item) for item in response.get('Items', [])]
 
 
 def append_mate(agent_id: str, run_id: str, role: str, node_id: str, direction: str, text: str) -> int:
     """One crewmate transcript row. ``direction`` is 'to_mate' or 'from_mate'."""
     seq = _next_seq(agent_id, run_id, 'mate_seq')
-    _table().put_item(Item={
-        'pk': f'RUN#{run_id}', 'sk': f'MATE#{role}#{seq:06d}', 'seq': seq, 'at': now_iso(),
+    _calls().put_item(Item={
+        'pk': _journal(run_id), 'sk': f'MATE#{role}#{seq:06d}', 'seq': seq, 'at': now_iso(),
         'role': role, 'node_id': node_id, 'direction': direction,
         'text': (text or '')[:MAX_MATE_TEXT_CHARS],
     })
@@ -327,7 +373,7 @@ def append_mate(agent_id: str, run_id: str, role: str, node_id: str, direction: 
 
 
 def get_mate(run_id: str, role: str, seq: int) -> dict | None:
-    item = _table().get_item(Key={'pk': f'RUN#{run_id}', 'sk': f'MATE#{role}#{seq:06d}'}).get('Item')
+    item = _calls().get_item(Key={'pk': _journal(run_id), 'sk': f'MATE#{role}#{seq:06d}'}).get('Item')
     return plain(item) if isinstance(item, dict) else None
 
 
@@ -340,10 +386,10 @@ def reserve_model_call(agent: dict, run_id: str, max_calls: int) -> int:
     ``call_ceiling`` (spent calls + a fresh budget, shared/agent_run_resume.py),
     which replaces ``max_calls`` while it is set.
     """
-    table = _table()
+    table = _calls()
     try:
         response = table.update_item(
-            Key=shared_store.run_key(agent['agent_id'], run_id, workspace=None),
+            Key=_run_key(agent['agent_id'], run_id),
             UpdateExpression='SET model_calls = if_not_exists(model_calls, :zero) + :one',
             ConditionExpression=(
                 '#status = :running AND (attribute_not_exists(model_calls) '
@@ -358,7 +404,7 @@ def reserve_model_call(agent: dict, run_id: str, max_calls: int) -> int:
         if is_conditional_check_failure(exc):
             raise BudgetExhausted('model-call budget exhausted or run not running') from exc
         raise
-    shared_store.count_month_calls(table, agent, 1, now=datetime.now(UTC))
+    shared_store.count_month_calls(_table(), agent, 1, now=datetime.now(UTC), workspace=bound_scope())
     return _counter_value(response['Attributes']['model_calls'])
 
 
@@ -385,8 +431,8 @@ def reserve_web_queries(agent: dict, run_id: str, wanted: int) -> int:
     if 'web_queries' in run:
         values[':used'] = used
     try:
-        _table().update_item(
-            Key=shared_store.run_key(agent['agent_id'], run_id, workspace=None),
+        _calls().update_item(
+            Key=_run_key(agent['agent_id'], run_id),
             UpdateExpression='SET web_queries = if_not_exists(web_queries, :zero) + :grant',
             ConditionExpression=f'#status = :running AND {unchanged}',
             ExpressionAttributeNames={'#status': 'status'},

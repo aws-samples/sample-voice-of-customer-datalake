@@ -50,7 +50,7 @@ def _decide(table, decision: str, note: str | None = None) -> dict:
     assert run is not None
     now = agents_store.utc_now()
     record = agent_run_resume.decision_record(decision, note, username='alice', sub='admin-sub', now=now)
-    return agent_run_resume.resume_run(table, agent, run, record, now=now)
+    return agent_run_resume.resume_run(table, agent, run, record, now=now, workspace=None)
 
 
 def _started(table, after_seq: int = 0) -> list[str]:

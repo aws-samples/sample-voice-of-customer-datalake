@@ -709,7 +709,8 @@ class TestReserveModelCall:
         assert count.call_args.args[0].name == 'test-agents'
         assert count.call_args.args[1:] == (agent, 1)
         now = count.call_args.kwargs['now']
-        assert set(count.call_args.kwargs) == {'now'}
+        assert set(count.call_args.kwargs) == {'now', 'workspace'}
+        assert count.call_args.kwargs['workspace'] is None  # the deployment's run
         assert now.tzinfo is UTC
         assert timedelta(0) <= datetime.now(UTC) - now < timedelta(seconds=5)
 

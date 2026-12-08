@@ -35,11 +35,12 @@ from agents.graph import FAILING_OUTCOMES, Node, WorkflowError, WorkflowGraph
 from agents.runtime import load_graph, resolve_workflow
 from shared import agent_run_decisions as decisions
 from shared import plans_store as ps
+from shared.agent_runs_scope import run_scope
 from shared.aws import get_dynamodb_resource
 from shared.invocation_cost import instrumented_handler
 from shared.logging import logger
 from shared.model_profile import model_profile_scope, profile_from_payload
-from shared.project_keys import AGENT_RUNS_STORE, require_deployment
+from shared.project_keys import NotPerWorkspaceError
 from shared.warm_init import warm_at_init
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, event_scope
 
@@ -298,7 +299,8 @@ def _resolve_reviewed_pins(agent: dict, run_id: str, node: Node, outcome: Any, c
     """
     if not pins.addressed_groups(context) or not pins.passed_prototype_review(node.type, outcome, context):
         return context
-    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent), context)
+    remaining, resolved = pins.resolve_addressed(principal.agent_claims(agent, workspace=store.bound_scope()),
+                                                 context)
     if resolved:
         store.append_event(agent['agent_id'], run_id, 'decision',
                            f'{node.title} passed: {resolved} tester pin(s) resolved.', node_id=node.id)
@@ -327,7 +329,7 @@ def _advance(agent: dict, run: dict, graph: WorkflowGraph, result: dict) -> dict
             raise _Finish(store.RUN_NEEDS_HUMAN, 'The run spent its model-call budget.',
                           resume.payload(decisions.REASON_BUDGET, node))
         raise _Finish(store.RUN_FAILED, failure_summary(node.title, result.get('summary')))
-    problem = verify(result, principal.agent_claims(agent))
+    problem = verify(result, principal.agent_claims(agent, workspace=store.bound_scope()))
     if problem:
         store.append_event(agent_id, run_id, 'node_failed', VERIFICATION_FAILURE,
                            node_id=node.id, role=node.role, detail=f'Verification failed: {problem}')
@@ -448,12 +450,12 @@ _NOT_RECORDED: Final = {'kind': 'finish', 'status': store.RUN_FAILED}
 
 
 def _row_workspace(event: dict, action: str) -> object:
-    """The workspace the failing row names: a plan's META ``workspace_id``, an agent's (none today: the agent rows
-    are the deployment's)."""
+    """The workspace the failing row names: a plan's META ``workspace_id``; an agent run's own row's (written by
+    shared/agents_store.py ``start_run`` in a workspace, 3g3-r2a), read in the bound scope."""
     if action == 'plan_fail':
         row = ps.get_meta(plan_state.table(), str(event.get('plan_id') or ''))
     else:
-        row = store.get_agent(str(event.get('agent_id') or ''))
+        row = store.get_run(str(event.get('agent_id') or ''), str(event.get('run_id') or ''))
     return (row or {}).get(WORKSPACE_FIELD)
 
 
@@ -465,21 +467,32 @@ def _recorder_scope(event: dict) -> tuple[bool, WorkspaceScope | None]:
         return False, None
 
 
+def _recorder_binding(workspace: WorkspaceScope | None) -> WorkspaceScope | None:
+    """The scope a failure recorder reads its run's row in: the run's, when a run may be there; else the deployment's
+    (a row of another workspace is never read: its ``workspace_id`` cannot match, so nothing is recorded)."""
+    try:
+        return run_scope(workspace)
+    except NotPerWorkspaceError:
+        return None
+
+
 def _scope_gate(event: dict, action: str) -> bool:
     """Whether ``handle`` may go on (since 7.29.00; the run's workspace is its state's ``run_scope``).
 
-    Every action but the failure recorders refuses a state that names a workspace (``NotPerWorkspaceError``) or one
-    whose ``run_scope`` names none (``ValueError``), before anything is read: the agent rows are the deployment's, and
-    a plan takes its workspace from its own META. A failure recorder records only on a row of the run's own scope: in
+    Every action but the failure recorders refuses a state that names a workspace a run may not be in
+    (``NotPerWorkspaceError``: any but the deployment's and shared/agent_runs_scope.py's one, 3g3-r2a) or one whose
+    ``run_scope`` names none (``ValueError``), before anything is read, and binds the run's scope for the runtime
+    store (``store.bind_scope``); a plan takes its workspace from its own META. A failure recorder records only on a row of the run's own scope: in
     a workspace, a row whose ``workspace_id`` is that workspace's; for the deployment, as before. Otherwise, and for a
     malformed ``run_scope`` (no scope to compare), it logs and records nothing, and the execution ends at ``Failed``:
     an agent run left ``running`` is failed by the heartbeat's stale-run rule (agents/heartbeat, ``STALE_RUN_HOURS``),
     and a plan's execution input never names a workspace (shared/plans_store.py ``launch_plan``), so its states
     always carry ``run_scope: {}``."""
     if action not in _FAILURE_RECORDERS:
-        require_deployment(event_scope(event), AGENT_RUNS_STORE)
+        store.bind_scope(run_scope(event_scope(event)))
         return True
     named, workspace = _recorder_scope(event)
+    store.bind_scope(_recorder_binding(workspace))
     if named and (workspace is None or _row_workspace(event, action) == workspace.ws):
         return True
     logger.error('A failure state of another or no scope is not recorded', extra={'action': action, 'named': named})

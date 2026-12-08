@@ -8,12 +8,12 @@ from agents import principal, store
 from agents.failure_reason import RERUN, WORKFLOW_FAILURE, plain_failure, plain_route_failure
 from agents.graph import WorkflowError, WorkflowGraph
 from agents.nodes.base import NodeContext, NodeFailure, failed
+from shared.agent_runs_scope import run_scope
 from shared.agents_store import BUILTIN_REVISION
 from shared.invocation_cost import measure_invocation_cost
 from shared.logging import logger, metrics, tracer
 from shared.mcp_delegate import DelegationUnavailable
 from shared.model_profile import model_profile_scope, profile_from_payload
-from shared.project_keys import AGENT_RUNS_STORE, require_deployment
 from shared.workflow_schema import DEFAULT_WORKFLOW_ID, default_template
 from shared.ws_repo import event_scope
 
@@ -46,12 +46,13 @@ def load_graph(agent: dict, run: dict) -> WorkflowGraph:
 def build_context(event: dict) -> NodeContext:
     """Agent + running run + node + the conductor's envelope for this step.
 
-    The run's workspace is its state's ``run_scope`` (shared/ws_repo.py ``event_scope``, since 7.29.00). The agent rows
-    are the deployment's, so a state that names a workspace is refused (``NotPerWorkspaceError``) before any is read;
-    the scope still reaches the context and the claims (``voc:workspace``) for when the agents move."""
+    The run's workspace is its state's ``run_scope`` (shared/ws_repo.py ``event_scope``, since 7.29.00): the
+    deployment's, or the one workspace a run may be in (shared/agent_runs_scope.py ``run_scope``, 3g3-r2a); any other
+    is refused (``NotPerWorkspaceError``) before anything is read. The runtime store keys every row in it
+    (``store.bind_scope``), and it reaches the context and the claims (``voc:workspace``)."""
     agent_id, run_id = str(event.get('agent_id') or ''), str(event.get('run_id') or '')
-    workspace = event_scope(event)
-    require_deployment(workspace, AGENT_RUNS_STORE)
+    workspace = run_scope(event_scope(event))
+    store.bind_scope(workspace)
     agent = store.get_agent(agent_id)
     run = store.get_run(agent_id, run_id)
     if not agent or not run:

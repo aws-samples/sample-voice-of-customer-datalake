@@ -21,8 +21,10 @@ Permissions:
 - inside a workspace (7.80.00, 3g3-a: ``X-Workspace-Id``, resolved first in each agents and workflows route) the
   agents, their history, the workflows and the runs' rows are that workspace's own: any member reads, its admins acting
   for themselves write (shared/agents_gate.py), no agent is seeded, an engineering agent or flow is refused, and no
-  run starts (enable, Run now, cancel and decision answer 409 ``runs_not_in_workspace``); the engineering routes and
-  the plans' reads and actions read no header;
+  run starts (enable, Run now, cancel and decision answer 409 ``runs_not_in_workspace``) but in the one workspace a run
+  may be in (shared/agent_runs_scope.py, 3g3-r2a), where Run now, cancel and decision act in its keys (the scope the
+  request resolved, never one read off a run row) and an agent is not turned on until the heartbeat wakes it (r2b);
+  the engineering routes and the plans' reads and actions read no header;
 - workflows hold no customer data, so every signed-in user may read and
   validate them; the default engineering flows (``GET /workflows/templates``) are listed for
   administrators only, where the engineering agents are on (404 elsewhere), as the library offers them;
@@ -142,6 +144,7 @@ from shared import (
 )
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
+from shared.agent_runs_scope import runs_in
 from shared.agents_gate import FAILED_WORKSPACE, require_agents_admin
 from shared.agents_store import require_agents_table as _agents_table
 from shared.api import api_handler, create_api_resolver, validate_int
@@ -175,7 +178,7 @@ from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import get_aggregates_table, get_projects_table
 from shared.warm_init import warm_at_init
 from shared.workspace import WorkspaceContext, is_workspace_admin
-from shared.ws_repo import WorkspaceScope, optional_scope
+from shared.ws_repo import WorkspaceScope, optional_scope, scope_of
 
 if TYPE_CHECKING:
     from engineering.connectors.connections import Kind
@@ -260,9 +263,39 @@ def _admin(caller: Caller, context: WorkspaceContext | None) -> bool:
 
 
 def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:
-    """409 in a workspace for anything that would turn an agent on or touch a run (before any write)."""
+    """409 in a workspace for anything that would turn an agent on or touch a run (before any write), but the one
+    workspace a run may be in (shared/agent_runs_scope.py ``runs_in``, 3g3-r2a: default's, the engineering scope)."""
+    if context is not None and not runs_in(scope_of(context)):
+        raise ConflictError(RUNS_NOT_IN_WORKSPACE, code=RUNS_NOT_IN_WORKSPACE_CODE)
+
+
+#: A run of a workspace's agent whose owner is no longer one of its members (3g3-r2a: a run acts as its owner).
+OWNER_LEFT: Final = ("this agent's runs act as its owner, who is no longer a member of this workspace: choose another "
+                     'owner on the agent first')
+def _refuse_turning_on_in_workspace(context: WorkspaceContext | None) -> None:
+    """409 in any workspace for turning an agent on (before any write): the heartbeat wakes only the deployment's
+    agents until 3g3-r2b, so an agent turned on in a workspace would show its schedule on and never run."""
     if context is not None:
         raise ConflictError(RUNS_NOT_IN_WORKSPACE, code=RUNS_NOT_IN_WORKSPACE_CODE)
+
+
+def _refuse_engineering_in_workspace(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
+    """400 before any write for an engineering agent in a workspace: the engineering agents are the deployment's
+    (their runs start on its keys, engineering_agent_runs.py), so one there is never started or turned on."""
+    if context is not None and store.is_engineering_agent(agent):
+        raise ValidationError(ENGINEERING_NOT_IN_WORKSPACE)
+
+
+def _start_checks(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
+    """What a run of a workspace's agent needs at its start (409, before anything is written; none for the
+    deployment's): its owner, whom its runs act as, a current member (shared/request_workspace.py
+    ``is_current_member``, strongly consistent). Its fixed personas are read through the workspace's own routes
+    (agents/nodes/select_personas.py, the claims' ``voc:workspace``), which never answer another scope's project."""
+    if context is None:
+        return
+    owner = agent.get('owner_sub')
+    if not isinstance(owner, str) or not owner or not is_current_member(context.ws, owner):
+        raise ConflictError(OWNER_LEFT)
 
 
 def _categories(context: WorkspaceContext | None) -> list[dict]:
@@ -480,12 +513,12 @@ def _refuse_ownerless_run(agent: Mapping[str, Any]) -> None:
         raise ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
 
 
-def _run_refused(agent_id: str, busy: str) -> ConflictError:
+def _run_refused(agent_id: str, busy: str, *, context: WorkspaceContext | None = None) -> ConflictError:
     """The 409 for a start or a resume its lock refused: ``OWNER_FIRST`` when the agent has lost its owner since the
     route read it (an erasure won the race: agents_store.start_run and agent_run_resume hold the lock to an owner),
     else ``busy``, read again strongly consistent (``_stored_agent``: 404 for one archived or gone meanwhile, as
-    update_agent answers)."""
-    if not _stored_agent(agent_id).get('owner_sub'):
+    update_agent answers), in the run's scope (3g3-r2a)."""
+    if not _stored_agent(agent_id, context=context).get('owner_sub'):
         return ConflictError(OWNER_FIRST, code=OWNER_FIRST_CODE)
     return ConflictError(busy)
 
@@ -493,7 +526,8 @@ def _run_refused(agent_id: str, busy: str) -> ConflictError:
 def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext | None,
                             body: Mapping[str, Any]) -> None:
     """What an agent of a workspace may not be (before anything is written): an engineering agent (400: the
-    deployment's until 3g3-c), turned on (409: no run starts in a workspace yet), or acting as anyone but one of the
+    deployment's until 3g3-c), turned on (409: the heartbeat wakes no workspace's agents yet, ``_refuse_turning_on_in_
+    workspace``), or acting as anyone but one of the
     workspace's current members (400: an ``owner_sub`` the request names, checked by shared/request_workspace.py
     ``is_current_member``, its ``MEMBER#`` row and the workspace's ``META``, each read strongly consistent; one it does
     not name is the stored one, or the creator's on a create)."""
@@ -505,7 +539,7 @@ def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext
     if 'owner_sub' in body and owner is not None and not is_current_member(context.ws, owner):
         raise ValidationError(OWNER_NOT_A_MEMBER)
     if fields.get('enabled') is True:
-        _refuse_runs_in_workspace(context)
+        _refuse_turning_on_in_workspace(context)
 
 
 @app.get('/agents')
@@ -633,14 +667,14 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
     required readiness checks pass (409 with the failing ones, 7.50.00: ``_not_ready``), and from then runs as the
     administrator who enabled it (``owner_sub``, ``owner_username``); any other agent with no owner takes the one
     enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then refused its enable (409:
-    no run starts there yet); its disable is a plain update. An enable that keeps the owner it read holds only while
-    the agent's owner is still that one (409 ``OWNER_MOVED``)."""
+    the heartbeat wakes no workspace's agents until 3g3-r2b); its disable is a plain update. An enable that keeps the
+    owner it read holds only while the agent's owner is still that one (409 ``OWNER_MOVED``)."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
     agent = _stored_agent(agent_id, context=context)
     if enabled:
-        _refuse_runs_in_workspace(context)
+        _refuse_turning_on_in_workspace(context)
     change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)
@@ -691,32 +725,34 @@ def disable_agent(agent_id: str):
 def run_agent(agent_id: str):
     """Run now (admin): unlimited — not counted against the scheduled daily cap.
 
-    409 while the agent already has a queued or running run. In a workspace the agent is found, then refused (409:
-    no run starts there yet), nothing written.
+    409 while the agent already has a queued or running run. In a workspace the agent is found, then refused (409),
+    nothing written, but in the one workspace a run may be in (shared/agent_runs_scope.py), where its run starts in
+    the workspace's keys once its owner is a current member (``_start_checks``), and an engineering agent's is
+    refused (400: the engineering agents are the deployment's).
     """
     context = _agents_workspace(write=True)
     caller = _caller()
     _require_run_permission(caller, context)
-    if context is not None:
-        _stored_agent(agent_id, context=context)
-        _refuse_runs_in_workspace(context)
+    agent = _stored_agent(agent_id, context=context)
+    _refuse_runs_in_workspace(context)
+    _refuse_engineering_in_workspace(agent, context)
     if not store.state_machine_arn():
         raise ConfigurationError('Agent runtime not configured')
     table = _agents_table()
-    agent = _stored_agent(agent_id)
     _refuse_ownerless_run(agent)
     if store.is_engineering_agent(agent):
         return _run_engineering_agent(table, agent, caller)
-    workflow = _find_workflow(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID)
+    _start_checks(agent, context)
+    workflow = _find_workflow(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID, context=context)
     if workflow is None:
         raise ConflictError("The agent's workflow no longer exists; choose another workflow")
     now = store.utc_now()
     run = store.start_run(table, agent, store.RunStart(
         trigger=store.TRIGGER_MANUAL, requested_by=caller.subject,
-        workflow_revision=store.plain(workflow.get('revision')) or 1,
+        workflow_revision=store.plain(workflow.get('revision')) or 1, workspace=_scope(context),
     ), now=now)
     if run is None:
-        raise _run_refused(agent_id, RUN_IN_PROGRESS)
+        raise _run_refused(agent_id, RUN_IN_PROGRESS, context=context)
     run = store.launch_run(table, run, now=now)
     logger.info('Agent run started', extra={'agent_id': agent_id, 'run_id': run['run_id'], 'trigger': 'manual'})
     return _json(202, {'run': store.run_view(run)})
@@ -868,48 +904,52 @@ def list_run_events(agent_id: str, run_id: str):
     return {'items': items, 'next_after': items[-1]['seq'] if items else after}
 
 
-def _run_to_act_on(agent_id: str, run_id: str) -> tuple[Caller, dict]:
-    """A cancel's or a decision's caller and run: the workspace resolved first (fresh), the scope's admin acting for
-    themselves, the run read in the scope (404 for another scope's), then refused in a workspace (409, nothing
-    written)."""
+def _run_to_act_on(agent_id: str, run_id: str) -> tuple[Caller, dict, WorkspaceContext | None]:
+    """A cancel's or a decision's caller, run and context: the workspace resolved first (fresh), the scope's admin
+    acting for themselves, the run read in the scope (404 for another scope's), then refused in a workspace a run may
+    not be in (409, nothing written). The action is taken in that scope (``_scope(context)``), never one read off the
+    run's row: M2's copies of the deployment's runs (7.433.00) name no ``workspace_id``."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
     run = _visible_run(agent_id, run_id, caller, context)
     _refuse_runs_in_workspace(context)
-    return caller, run
+    return caller, run, context
 
 
 @app.post('/agents/<agent_id>/runs/<run_id>/cancel')
 @tracer.capture_method
 def cancel_run(agent_id: str, run_id: str):
     """Cancel a queued or running run (admin); 409 once it has finished. In a workspace the run is found, then
-    refused (409: no run acts there yet), nothing written or stopped."""
-    _, run = _run_to_act_on(agent_id, run_id)
+    refused (409), nothing written or stopped, but in the one workspace a run may be in (shared/agent_runs_scope.py),
+    where it is cancelled in the workspace's keys."""
+    _, run, context = _run_to_act_on(agent_id, run_id)
     if run.get('kind') == store.RUN_KIND_ENGINEERING:
         # (its run monitor's Stop ends the engineering run; the heartbeat then ends this one)
         raise ConflictError(STOP_FROM_MONITOR)
-    table, now = _agents_table(), store.utc_now()
-    cancelled = store.finish_run(table, agent_id, run_id, store.RUN_CANCELLED, now=now)
+    table, now, workspace = _agents_table(), store.utc_now(), _scope(context)
+    cancelled = store.finish_run(table, agent_id, run_id, store.RUN_CANCELLED, now=now, workspace=workspace)
     if cancelled is None:
         raise ConflictError('This run has already finished')
     execution_arn = store.execution_arn_for(run)
     if execution_arn:
         store.stop_execution(execution_arn)
-    store.append_event(table, agent_id, run_id, 'decision', 'Run cancelled by an admin', now=now, role='system')
+    store.append_event(table, agent_id, run_id, 'decision', 'Run cancelled by an admin', now=now, role='system',
+                       workspace=workspace)
     logger.info('Agent run cancelled', extra={'agent_id': agent_id, 'run_id': run_id})
     return {'run': store.run_view(cancelled)}
 
 
-def _resume(table: Any, agent: dict, run: dict, record: dict) -> dict:
+def _resume(table: Any, agent: dict, run: dict, record: dict, context: WorkspaceContext | None) -> dict:
     if not store.state_machine_arn():
         raise ConfigurationError('Agent runtime not configured')
     _refuse_ownerless_run(agent)
     try:
-        return agent_run_resume.resume_run(table, agent, run, record, now=store.utc_now())
+        return agent_run_resume.resume_run(table, agent, run, record, now=store.utc_now(),
+                                           workspace=_scope(context))
     except agent_run_resume.ResumeRefused as refused:
         if refused.reason == agent_run_resume.AGENT_BUSY:
-            raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS) from refused
+            raise _run_refused(str(agent['agent_id']), RUN_IN_PROGRESS, context=context) from refused
         raise ConflictError(RUN_ALREADY_DECIDED) from refused
 
 
@@ -920,9 +960,10 @@ def decide_run(agent_id: str, run_id: str):
 
     ``stop`` closes it; ``accept`` / ``another_round`` resume it in a new execution
     (shared/agent_run_resume.py, docs/autonomous-agents.md "When a run needs a human"). In a workspace the run is
-    found, then refused (409: no run acts there yet), nothing written.
+    found, then refused (409), nothing written, but in the one workspace a run may be in (shared/agent_runs_scope.py),
+    where it is decided in the workspace's keys, its resume acting as an owner who is still a member.
     """
-    caller, run = _run_to_act_on(agent_id, run_id)
+    caller, run, context = _run_to_act_on(agent_id, run_id)
     decision, note = agent_run_decisions.parse_decision(json_object_body(app))
     view = store.run_view(run)
     if run.get('status') != store.RUN_NEEDS_HUMAN or view['decision'] is not None:
@@ -931,14 +972,17 @@ def decide_run(agent_id: str, run_id: str):
         raise ValidationError(f"decision must be one of {', '.join(view['actions'])} for this run")
     table, now = _agents_table(), store.utc_now()
     record = agent_run_resume.decision_record(decision, note, username=caller.username, sub=caller.subject, now=now)
+    workspace = _scope(context)
     if decision == agent_run_decisions.DECISION_STOP:
-        updated = agent_run_resume.close_run(table, agent_id, run_id, record)
+        updated = agent_run_resume.close_run(table, agent_id, run_id, record, workspace=workspace)
         if updated is None:
             raise ConflictError(RUN_ALREADY_DECIDED)
     else:
-        updated = _resume(table, _stored_agent(agent_id, include_archived=True), run, record)
+        agent = _stored_agent(agent_id, include_archived=True, context=context)
+        _start_checks(agent, context)
+        updated = _resume(table, agent, run, record, context)
     store.append_event(table, agent_id, run_id, 'decision', agent_run_resume.decided_summary(record),
-                       now=now, role='system')
+                       now=now, role='system', workspace=workspace)
     logger.info('Agent run decided', extra={'agent_id': agent_id, 'run_id': run_id, 'decision': decision})
     return {'run': store.run_view(updated)}
 

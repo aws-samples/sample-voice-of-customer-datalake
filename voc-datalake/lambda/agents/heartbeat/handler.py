@@ -410,7 +410,7 @@ def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime) -> bool:
     started = parse_iso(run.get('resumed_at')) or parse_iso(run.get('started_at'))
     if started and now - started > timedelta(hours=STALE_RUN_HOURS):
         store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now,
-                         error=f'No progress for {STALE_RUN_HOURS} hours')
+                         error=f'No progress for {STALE_RUN_HOURS} hours', workspace=None)
         logger.warning('Stale agent run failed', extra={'agent_id': agent['agent_id'], 'run_id': run_id})
     return True
 

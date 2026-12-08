@@ -141,7 +141,7 @@ class TestNoRunActsAsNoOne:
                                                       now=store.utc_now())
 
             with pytest.raises(agent_run_resume.ResumeRefused):
-                agent_run_resume.resume_run(env.agents, read, run, record, now=store.utc_now())
+                agent_run_resume.resume_run(env.agents, read, run, record, now=store.utc_now(), workspace=None)
 
             assert 'active_run_id' not in _stored(env, agent_id)
             env.sfn.start_execution.assert_not_called()
