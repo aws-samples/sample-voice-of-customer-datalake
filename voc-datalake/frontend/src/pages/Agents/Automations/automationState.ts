@@ -11,8 +11,9 @@
  * | 4 | engineering, on, not set up any more (its connection was removed) | Can't run | Fix |
  * | 5 | paused (the server's exact state, 7.52.00 `paused`: only an automation that is on is) | Paused | Resume |
  * | 6 | off | Ready ("N warnings" when any) | Enable |
+ * | 6b | on, the heartbeat skipped it for no owner (`no_owner`), and it still has none (7.468.00) | Can't run | Enable (its enabler becomes its owner) |
  * | 7 | on | Enabled (a cap's skip as its reason) | Run now |
- * | * | its last run waits for a person (`needs_human`) | unchanged | Review |
+ * | * | its last run waits for a person (`needs_human`) | unchanged | Review (6b keeps Enable: no resume without an owner) |
  *
  * Its engineering reads (the connections, its flow's budget; its readiness while off) decide rules 1 to 4: while they
  * load the state is `loading`; when they fail it comes from the `enabled` flag alone, `unchecked` (the row says
@@ -34,7 +35,10 @@ export type AutomationStateId = 'needs_setup' | 'cant_run' | 'paused' | 'ready' 
 export type AutomationPrimary = 'set_up' | 'fix' | 'resume' | 'enable' | 'run_now' | 'review'
 
 /** Why, in one line, when the state needs one. */
-type AutomationReason = 'connection_gone' | 'monthly_cap' | 'daily_cap'
+type AutomationReason = 'connection_gone' | 'monthly_cap' | 'daily_cap' | 'no_owner'
+
+/** The heartbeat's skip of an automation that is on with no owner to run as (heartbeat/handler.py `NO_OWNER`). */
+const NO_OWNER = 'no_owner'
 
 /**
  * What the engineering rules stand on: the deployment's connections and the flow's monthly budget (dollars; null for
@@ -84,6 +88,8 @@ function commonRule(agent: Agent): Rule {
   if (agent.enabled && agent.paused) return { state: 'paused', primary: 'resume' }
   if (!agent.enabled) return { state: 'ready', primary: 'enable' }
   const skip = agent.stats.last_skip_reason
+  // (7.468.00) rule 6b: on, the heartbeat found no owner to run as and it still has none: Enable owns it
+  if (skip === NO_OWNER && !agent.owner_sub) return { state: 'cant_run', primary: 'enable', reason: NO_OWNER }
   return { state: 'enabled', primary: 'run_now', reason: isCapReason(skip) ? skip : null }
 }
 
@@ -123,7 +129,8 @@ export function automationState(input: AutomationInput): AutomationState {
   const base = { ...counts, needsDecision, unchecked: false, reason: null }
   if (matched === null) return { ...base, state: 'loading', primary: null }
   const { rule, failed } = matched
-  const primary = needsDecision ? 'review' : rule.primary
+  // (rule 6b keeps Enable over Review: the waiting run's resume is refused until the automation has an owner)
+  const primary = needsDecision && rule.reason !== NO_OWNER ? 'review' : rule.primary
   return {
     ...base,
     state: rule.state,

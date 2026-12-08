@@ -55,7 +55,8 @@
     "reason": {
       "connection_gone": "Jej połączenie z repozytorium zostało usunięte.",
       "monthly_cap": "Osiągnięto limit miesięczny: przebiegi czekają do następnego miesiąca.",
-      "daily_cap": "Osiągnięto dzienny limit przebiegów."
+      "daily_cap": "Osiągnięto dzienny limit przebiegów.",
+      "no_owner": "Brak właściciela, w imieniu którego mogłaby działać. Administrator, który ją włączy, zostanie jej właścicielem."
     },
     "actions": {
       "set_up": "Skonfiguruj",

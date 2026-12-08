@@ -49,7 +49,8 @@
     "reason": {
       "connection_gone": "其代码仓库连接已被删除。",
       "monthly_cap": "已达到每月上限：运行将等到下个月。",
-      "daily_cap": "已达到每日运行上限。"
+      "daily_cap": "已达到每日运行上限。",
+      "no_owner": "没有可作为运行身份的所有者。启用它的管理员将成为其所有者。"
     },
     "actions": {
       "set_up": "配置",

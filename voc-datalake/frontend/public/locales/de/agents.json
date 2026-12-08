@@ -49,7 +49,8 @@
     "reason": {
       "connection_gone": "Seine Repository-Verbindung wurde entfernt.",
       "monthly_cap": "Monatslimit erreicht: Läufe warten bis zum nächsten Monat.",
-      "daily_cap": "Tageslimit für Läufe erreicht."
+      "daily_cap": "Tageslimit für Läufe erreicht.",
+      "no_owner": "Kein Eigentümer, in dessen Namen er läuft. Der Administrator, der ihn aktiviert, wird sein Eigentümer."
     },
     "actions": {
       "set_up": "Einrichten",

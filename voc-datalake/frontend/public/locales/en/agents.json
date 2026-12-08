@@ -49,7 +49,8 @@
     "reason": {
       "connection_gone": "Its repository connection was removed.",
       "monthly_cap": "Monthly cap reached: runs wait for next month.",
-      "daily_cap": "Daily run limit reached."
+      "daily_cap": "Daily run limit reached.",
+      "no_owner": "No owner to run as. The administrator who enables it becomes its owner."
     },
     "actions": {
       "set_up": "Set up",

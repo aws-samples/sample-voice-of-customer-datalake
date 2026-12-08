@@ -78,8 +78,10 @@ export function useAutomationActions(agent: Agent, { removal, connectionUsable, 
   const { name } = agent
   const engineering = isEngineeringAgent(agent)
   const openSetup = (focus: DrawerFocus) => { feedback.clear(); setDialog({ kind: 'setup', focus }) }
+  // (7.468.00: an automation with no owner takes the one enabling it, as an engineering one always does)
+  const runsAsYou = engineering || !agent.owner_sub
   const enable = () => setEnabled.mutate(true, {
-    onSuccess: () => feedback.say(engineering ? t('automations.notice.enabledRunsAsYou', { name }) : t('automations.notice.enabled', { name })),
+    onSuccess: () => feedback.say(runsAsYou ? t('automations.notice.enabledRunsAsYou', { name }) : t('automations.notice.enabled', { name })),
     onError: (error) => {
       if ((failingChecksOf(error)?.length ?? 0) > 0) openSetup('readiness')
       else feedback.refuse(refusalOf(error, t('engineeringAgent.enableFailed')))

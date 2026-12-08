@@ -52,7 +52,8 @@
     "reason": {
       "connection_gone": "Sa connexion au dépôt a été supprimée.",
       "monthly_cap": "Plafond mensuel atteint : les exécutions attendent le mois prochain.",
-      "daily_cap": "Limite quotidienne d'exécutions atteinte."
+      "daily_cap": "Limite quotidienne d'exécutions atteinte.",
+      "no_owner": "Aucun propriétaire au nom de qui s'exécuter. L'administrateur qui l'active en devient le propriétaire."
     },
     "actions": {
       "set_up": "Configurer",

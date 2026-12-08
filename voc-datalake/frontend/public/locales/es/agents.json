@@ -52,7 +52,8 @@
     "reason": {
       "connection_gone": "Se eliminó su conexión de repositorio.",
       "monthly_cap": "Límite mensual alcanzado: las ejecuciones esperan al mes siguiente.",
-      "daily_cap": "Límite diario de ejecuciones alcanzado."
+      "daily_cap": "Límite diario de ejecuciones alcanzado.",
+      "no_owner": "No tiene propietario en cuyo nombre ejecutarse. El administrador que la active será su propietario."
     },
     "actions": {
       "set_up": "Configurar",

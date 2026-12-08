@@ -73,7 +73,8 @@ export function StateReason({ state, onFix, id }: Readonly<{ state: AutomationSt
   }
   if (state.unchecked) return <span id={id} className="text-[12px] text-muted">{t('automations.unchecked')}</span>
   if (state.reason !== null) {
-    return <span id={id} className={clsx('text-[12px]', state.reason === 'connection_gone' ? 'text-danger' : 'text-muted')}>{t(`automations.reason.${state.reason}`)}</span>
+    const blocks = state.reason === 'connection_gone' || state.reason === 'no_owner'   // (it can't run: said in red)
+    return <span id={id} className={clsx('text-[12px]', blocks ? 'text-danger' : 'text-muted')}>{t(`automations.reason.${state.reason}`)}</span>
   }
   if (state.warnings > 0) {
     return onFix === undefined

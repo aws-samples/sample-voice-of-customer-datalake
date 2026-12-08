@@ -18,6 +18,24 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.468.00] - 2026-12-08
+
+The Agents page says when an automation that is on has no owner to run as, and offers Enable, which makes you its
+owner.
+
+### Fixed
+
+- **An automation on with no owner, on the Agents page** (`frontend/src/pages/Agents/Automations/automationState.ts`,
+  rule 6b; 7.467.01's follow-up row). Since 7.467.01 the heartbeat skips such an automation (`last_skip_reason`
+  `no_owner`), and no run of it can start (7.462.00), but its row still read Enabled with Run now, whose 409 said to
+  turn it on. Now, while the heartbeat recorded `no_owner` and it still has no `owner_sub`, its state is Can't run,
+  its reason "No owner to run as. The administrator who enables it becomes its owner." (in red, as a removed
+  connection's; 9 languages), and its primary is Enable: `POST /agents/{id}/enable` makes the administrator its owner
+  (7.462.00), and the notice says it now runs as you. Enable stays the primary when its last run waits for a person,
+  since that run resumes only once it has an owner. Once it has an owner it reads Enabled with Run now again, before
+  a run clears the skip. A paused automation stays Paused, and an engineering automation's own rules come first, as
+  before. A person who is not an administrator sees the state and no action.
+
 ## [7.467.01] - 2026-12-08
 
 The heartbeat skips an agent that is on with no owner, named, instead of reading its trigger again every tick; the

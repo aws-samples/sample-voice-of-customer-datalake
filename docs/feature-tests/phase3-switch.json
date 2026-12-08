@@ -90493,6 +90493,95 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.468.00",
+      "aliases": [
+        "7.468.0"
+      ],
+      "title": "The Agents page says when an automation that is on has no owner to run as, and offers Enable, which makes you its owner.",
+      "source": {
+        "changelog": "7.468.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/automationState.noOwner.test.ts",
+          "name": "an automation that is on with no owner > can't run, with Enable, its reason the missing owner",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74b725a8b015e1eb2b99953d888d38f2cdf2d807a575f62ae7cac0ad4f79eea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/automationState.noOwner.test.ts",
+          "name": "an automation that is on with no owner > is read the same for an engineering automation once its own rules pass",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74b725a8b015e1eb2b99953d888d38f2cdf2d807a575f62ae7cac0ad4f79eea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/automationState.noOwner.test.ts",
+          "name": "an automation that is on with no owner > keeps Enable when its last run waits for a person: that run resumes only once it has an owner",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74b725a8b015e1eb2b99953d888d38f2cdf2d807a575f62ae7cac0ad4f79eea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/automationState.noOwner.test.ts",
+          "name": "an automation that is on with no owner > offers a person who is not an administrator the state and no action",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "74b725a8b015e1eb2b99953d888d38f2cdf2d807a575f62ae7cac0ad4f79eea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/AutomationsNoOwner.test.tsx",
+          "name": "an automation on with no owner, on the list > says it can't run, its reason in red",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e25bc4eb2a42ec0fe32822e241aef8691ae278d8c3a3ffeab1ddeb4742144877",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/AutomationsNoOwner.test.tsx",
+          "name": "an automation on with no owner, on the list > is owned by Enable, its notice saying it now runs as you",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e25bc4eb2a42ec0fe32822e241aef8691ae278d8c3a3ffeab1ddeb4742144877",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
