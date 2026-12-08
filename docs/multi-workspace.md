@@ -3256,7 +3256,9 @@ could if the runner freed the lock while frozen.
    M3 reads and records them, 7.445.00), and the old webhook address its route to default. The deployment's link
    rows these overwrite are kept, for a rollback before writes open, in default's
    control partition (`WS#{d}` / `MIGRATION#docshare#{id}`): they hold a link's secret and a reviewer's address, so
-   the record is never printed or logged, an erasure by email reaches it, and the cleanup or the discard deletes it.
+   the record is never printed or logged, and no erasure runs while it exists (the migration lock is held from the
+   freeze on): M3-5's open-writes step deletes it before it releases the lock (`drop_saved_links`, the lead's (b),
+   2026-12-08), and the discard deletes it too.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
    each `PLUGIN#` row, the old webhook address's route) are recorded with their digests here, after step 5, not at
    Verify: the hold's rollback compares them against this record, and the cleanup never deletes one while it

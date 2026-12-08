@@ -65,6 +65,18 @@ Routes:
   stops the route (``plugin_not_enabled``), as do an id not shaped like a plugin's (``plugin_id_malformed``) and a
   deployment-only plugin (``plugin_deployment_only``: never a workspace's). The runner names M2's own list (its run
   record's ``enabled``), not today's ceiling; each row is recorded by its keys, ``enabled_by`` and ``enabled_at``.
+- ``review-links``: each link in default's registry (voc-projects ``WS#{d}#DOCSHARE_IDS`` / ``{id}``, M2's docshares
+  step's) whose deployment row (``DOCSHARE#{id}`` / ``META``) still names no workspace is saved whole to default's
+  control partition (voc-workspaces ``WS#{d}`` / ``MIGRATION#docshare#{id}``, ``link`` the row as it was) and then
+  overwritten with default's routing row (``workspace_id``, ``routed_at``, the link's ``ttl``: shared/ws_repo.py
+  ``route_share_id``'s row), conditionally, so a reviewer's request reads default's copy (``read_share_route``). A
+  link whose copy default lacks, or holds unlike it, stops the route (``link_not_copied``, ``link_copy_differs``),
+  as do one routed to another workspace
+  (``link_routed_elsewhere``), a ``ttl`` that is no epoch second, a saved row not equal to the link
+  (``saved_link_differs``) and one routed between the read and the write (``link_changed``); a link whose deployment
+  row has expired is counted ``missing``. The saved rows hold a link's secret and its reviewers' addresses: they are
+  never printed or logged, and who removes them (the erasure, or M3-5 before the lock is released) is the lead's
+  choice, open. Each routing row is recorded by its routing fields.
 """
 from __future__ import annotations
 
@@ -73,6 +85,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
@@ -88,9 +101,10 @@ from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token_sk
 from shared.onboarding import FEEDBACK_FORM_PK
 from shared.plugin_identity import is_valid_plugin_identifier
-from shared.project_keys import project_pk, project_registry_pk
+from shared.project_keys import project_pk, project_registry_pk, review_link_registry_pk
 from shared.project_walk import is_project_id
 from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
+from shared.review_share_audience import ROUTE_WORKSPACE_FIELD, is_share_id, share_key, workspace_link_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
 from shared.workspace_plugin_settings import DEPLOYMENT_ONLY_PLUGINS, plugin_key
@@ -102,6 +116,7 @@ ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
 ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 ROUTE_FORMS: Final = 'forms'
 ROUTE_PLUGINS: Final = 'plugins'
+ROUTE_REVIEW_LINKS: Final = 'review-links'
 #: voc-projects, the tokens', the sessions' and default's projects' table (M1's family table name, the stack's).
 PROJECTS_TABLE: Final = 'voc-projects'
 TOKENS_TABLE: Final = PROJECTS_TABLE
@@ -132,6 +147,11 @@ PIN_FORM_ID: Final = re.compile(r'pf_[0-9a-f]{16}')
 #: A plugin's row for default (shared/workspace_plugin_settings.py ``plugin_key``): its keys, which route the
 #: ingestors' fan-out and a webhook's delivery to default, and who enabled it; what the route reads and records.
 PLUGIN_ROUTING_FIELDS: Final = ('pk', 'sk', 'enabled_by', 'enabled_at')
+#: A review link's routing row's fields (shared/ws_repo.py ``route_share_id``'s row): what the route records.
+LINK_ROUTING_FIELDS: Final = ('pk', 'sk', ROUTE_WORKSPACE_FIELD, 'routed_at', 'ttl')
+#: Where the deployment's link row a routing row overwrites is kept, in default's control partition (the design's
+#: ``MIGRATION#docshare#{id}``): for the hold's rollback to write it back.
+SAVED_LINK_SK_PREFIX: Final = 'MIGRATION#docshare#'
 #: The serving record's sort key head in default's control partition, its closing record's tail, a digest's bytes.
 SERVING_SK_PREFIX: Final = 'MIGRATION#serving#'
 END_SK: Final = 'end'
@@ -154,6 +174,14 @@ LOOKUP_CHANGED: Final = 'lookup_changed'
 PLUGIN_ID_MALFORMED: Final = 'plugin_id_malformed'
 PLUGIN_NOT_ENABLED: Final = 'plugin_not_enabled'
 PLUGIN_DEPLOYMENT_ONLY: Final = 'plugin_deployment_only'
+LINK_ROUTED_ELSEWHERE: Final = 'link_routed_elsewhere'
+LINK_NOT_COPIED: Final = 'link_not_copied'
+LINK_TTL_MALFORMED: Final = 'link_ttl_malformed'
+SAVED_LINK_DIFFERS: Final = 'saved_link_differs'
+LINK_CHANGED: Final = 'link_changed'
+LINK_COPY_DIFFERS: Final = 'link_copy_differs'
+#: A link and default's copy differ in their key and the migration's own marks only (migration_copy.py).
+COPY_KEY_FIELDS: Final = frozenset({'pk', *copier.MIGRATION_ATTRIBUTES})
 PAGE_CAP_REACHED: Final = 'page_cap_reached'
 #: A project's session pointers past the cap (the registry's own pages stop by ``PAGE_CAP_REACHED``).
 POINTER_PAGE_CAP_REACHED: Final = 'pointer_page_cap_reached'
@@ -188,6 +216,12 @@ class Store:
     put_control: Callable[[Mapping[str, Any]], bool]
     #: A voc-workspaces row at ``key``, strongly consistent, projected to the fields named, or None.
     read_control: Callable[[dict[str, str], tuple[str, ...]], Row | None]
+    #: In a family table, ``item`` put over the row at its key only while that row exists and has no ``absent``
+    #: attribute (a deployment link overwritten by its routing row): False when the condition failed.
+    put_over: Callable[[str, Mapping[str, Any], str], bool]
+    #: A family table's whole row at ``key``, strongly consistent, or None: only for a row the route saves as it is
+    #: (a review link's, its secret and audience included, never printed or logged).
+    read_full: Callable[[str, dict[str, str]], Row | None]
 
 
 def _no_guard() -> None:
@@ -512,6 +546,86 @@ def _record_plugin_page(rows: Iterable[Row], counts: Counts, serving: list[Row])
         serving.append(row)
 
 
+def route_review_links(store: Store, ws: str, key: bytes, *, apply: bool, now: Callable[[], datetime],
+                       guard: Callable[[], None] = _no_guard, max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``review-links`` (the module docstring): default's link registry a page, each link's deployment row
+    saved to default's control partition and overwritten with default's routing row (``routed_at`` the run's time,
+    read once); a dry run counts and writes nothing."""
+    at = now().isoformat()
+    route = Route(
+        name=ROUTE_REVIEW_LINKS, counted=('read', 'routed', 'already', 'missing'),
+        read=lambda cursor: store.query_page(PROJECTS_TABLE, review_link_registry_pk(workspace=WorkspaceScope(ws)),
+                                             '', ('pk', 'sk'), cursor),
+        route=lambda rows, counts, serving: _route_link_page(store, ws, rows, counts, serving, apply=apply, at=at),
+        fields=LINK_ROUTING_FIELDS)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _route_link_page(store: Store, ws: str, rows: Iterable[Row], counts: Counts, serving: list[Row], *, apply: bool,
+                     at: str) -> None:
+    """One page of default's link registry: each link ``missing`` (no deployment row: it expired), ``already``
+    routed to default, or saved and routed (``_route_link``); RouteStopped for a registry row naming no link id."""
+    for registry_row in rows:
+        share = str(registry_row['sk'])
+        if not is_share_id(share):
+            raise RouteStopped(REGISTRY_ROW_MALFORMED)
+        counts['read'] += 1
+        link = store.read_full(PROJECTS_TABLE, share_key(share))
+        if link is None:
+            counts['missing'] += 1
+            continue
+        if ROUTE_WORKSPACE_FIELD in link:  # a route (routing_of): a null one routes nowhere
+            if link.get(ROUTE_WORKSPACE_FIELD) != ws:
+                raise RouteStopped(LINK_ROUTED_ELSEWHERE)
+            counts['already'] += 1
+            serving.append(link)
+            continue
+        _route_link(store, ws, share, link, counts, serving, apply=apply, at=at)
+
+
+def _route_link(store: Store, ws: str, share: str, link: Row, counts: Counts, serving: list[Row], *, apply: bool,
+                at: str) -> None:
+    """A deployment link default holds a copy of (else ``link_not_copied``: a reviewer routed to default would meet
+    a 404) equal to it but for its key and the migration's marks (else ``link_copy_differs``), its ``ttl`` a positive
+    whole epoch second (else ``link_ttl_malformed``): with ``apply``, saved whole to
+    ``WS#{d}`` / ``MIGRATION#docshare#{id}`` (a put if new; one there already must hold this very link, else
+    ``saved_link_differs``), then overwritten with the routing row, only while it names no workspace (else
+    ``link_changed``)."""
+    copy = store.read_full(PROJECTS_TABLE, workspace_link_key(share, ws))
+    if copy is None:
+        raise RouteStopped(LINK_NOT_COPIED)
+    if {name: value for name, value in copy.items() if name not in COPY_KEY_FIELDS} != \
+            {name: value for name, value in link.items() if name not in COPY_KEY_FIELDS}:
+        raise RouteStopped(LINK_COPY_DIFFERS)  # changed after M2 copied it: never served as it was
+    ttl = link.get('ttl')
+    if isinstance(ttl, bool) or not isinstance(ttl, int | Decimal) or ttl <= 0 or ttl != int(ttl):
+        raise RouteStopped(LINK_TTL_MALFORMED)
+    counts['routed'] += 1
+    if not apply:
+        return
+    saved_key = {'pk': f'WS#{ws}', 'sk': f'{SAVED_LINK_SK_PREFIX}{share}'}
+    if not store.put_control({**saved_key, 'link': link, 'saved_at': at}):
+        saved = store.read_control(saved_key, ('pk', 'sk', 'link'))
+        if saved is None or saved.get('link') != link:
+            raise RouteStopped(SAVED_LINK_DIFFERS)
+    routing = {**share_key(share), ROUTE_WORKSPACE_FIELD: ws, 'routed_at': at, 'ttl': ttl}
+    if not store.put_over(PROJECTS_TABLE, routing, ROUTE_WORKSPACE_FIELD):
+        raise RouteStopped(LINK_CHANGED)
+    serving.append(routing)
+
+
+def _written(write: Callable[[], Any]) -> bool:
+    """``write`` (a conditional one) sent: True when it was, False when its condition failed (any other error
+    raises)."""
+    try:
+        write()
+    except ClientError as error:
+        if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
+
+
 def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: str, *,
                    page_rows: int = PAGE_ROWS) -> Store:
     """The routes' store over boto3: ``tables`` maps a family table's logical name (``voc-projects``) to its
@@ -534,21 +648,15 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
 
     def set_if_absent(table: str, key: dict[str, str], attribute: str, value: str, **expect: str) -> bool:
         held = ''.join(f' AND #e{index} = :e{index}' for index in range(len(expect)))
-        try:
-            resource.Table(tables[table]).update_item(
-                Key=key, UpdateExpression='SET #attribute = :value',
-                ConditionExpression=('attribute_exists(#pk) AND (attribute_not_exists(#attribute) '
-                                     f'OR attribute_type(#attribute, :null)){held}'),
-                ExpressionAttributeNames={'#attribute': attribute, '#pk': 'pk',
-                                          **{f'#e{index}': name for index, name in enumerate(expect)}},
-                ExpressionAttributeValues={':value': value, ':null': 'NULL',
-                                           **{f':e{index}': held_value
-                                              for index, held_value in enumerate(expect.values())}})
-        except ClientError as error:
-            if is_conditional_check_failure(error):
-                return False
-            raise
-        return True
+        return _written(lambda: resource.Table(tables[table]).update_item(
+            Key=key, UpdateExpression='SET #attribute = :value',
+            ConditionExpression=('attribute_exists(#pk) AND (attribute_not_exists(#attribute) '
+                                 f'OR attribute_type(#attribute, :null)){held}'),
+            ExpressionAttributeNames={'#attribute': attribute, '#pk': 'pk',
+                                      **{f'#e{index}': name for index, name in enumerate(expect)}},
+            ExpressionAttributeValues={':value': value, ':null': 'NULL',
+                                       **{f':e{index}': held_value
+                                          for index, held_value in enumerate(expect.values())}}))
 
     def read_from(target: Any, key: dict[str, str], fields: tuple[str, ...]) -> Row | None:
         projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
@@ -557,15 +665,18 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
         return dict(item) if item is not None else None
 
     def put_control(item: Mapping[str, Any]) -> bool:
-        try:
-            workspaces.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(pk)')
-        except ClientError as error:
-            if is_conditional_check_failure(error):
-                return False
-            raise
-        return True
+        return _written(lambda: workspaces.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(pk)'))
 
-    return Store(query_page=query_page, set_if_absent=set_if_absent,
+    def put_over(table: str, item: Mapping[str, Any], absent: str) -> bool:
+        return _written(lambda: resource.Table(tables[table]).put_item(
+            Item=dict(item), ConditionExpression='attribute_exists(#pk) AND attribute_not_exists(#absent)',
+            ExpressionAttributeNames={'#pk': 'pk', '#absent': absent}))
+
+    def read_full(table: str, key: dict[str, str]) -> Row | None:
+        item = resource.Table(tables[table]).get_item(Key=key, ConsistentRead=True).get('Item')
+        return dict(item) if item is not None else None
+
+    return Store(query_page=query_page, set_if_absent=set_if_absent, put_over=put_over, read_full=read_full,
                  read_row=lambda table, key, fields: read_from(resource.Table(tables[table]), key, fields),
                  put_record=lambda record: workspaces.put_item(Item=dict(record)), put_control=put_control,
                  read_control=lambda key, fields: read_from(workspaces, key, fields))

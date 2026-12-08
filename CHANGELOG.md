@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.449.00] - 2026-12-08
+
+3h-M3-4's routes, the sixth: after M3's mark, each deployment review link default holds a copy of is saved to
+default's control partition and routed to default. Only the operator's migration scripts change (each Lambda's
+`APP_VERSION` moves with the version).
+
+### Added
+
+- **The route `review-links`** (`scripts/workspaces/migration_routes.py` `route_review_links`; the design's step 5,
+  "each `DOCSHARE#{id}` row becomes default's routing row", the rows it overwrites kept in `WS#{d}` /
+  `MIGRATION#docshare#{id}`): default's link registry a page (voc-projects `WS#{d}#DOCSHARE_IDS`, M2's docshares
+  step's), and for each link whose deployment row (`DOCSHARE#{id}` / `META`) names no workspace:
+  - its row saved whole to voc-workspaces `WS#{d}` / `MIGRATION#docshare#{id}` (`link` the row as it was,
+    `saved_at`), a put if new; one there already must hold this very link (`saved_link_differs` otherwise), so a run
+    cut short between the save and the overwrite finishes on the next;
+  - then overwritten with default's routing row (`workspace_id`, `routed_at` the run's time, the link's `ttl`:
+    shared/ws_repo.py `route_share_id`'s row), only while it names no workspace (`link_changed` otherwise), so a
+    reviewer's request reads default's copy (`read_share_route`).
+- **What stops it, by name:** a link default holds no copy of (`link_not_copied`: a reviewer would meet a 404), or
+  one whose copy differs from it but for its key and the migration's marks (`link_copy_differs`: revoked or
+  re-shared after M2 copied it, never served as it was), one routed to another workspace or whose `workspace_id` is
+  stored null (`link_routed_elsewhere`), a `ttl` that is no positive whole epoch second (`link_ttl_malformed`), a
+  registry row naming no link id. A link whose deployment row expired is counted
+  `missing`; one routed to default already is `already`. Each routing row is recorded by its routing fields
+  (`LINK_ROUTING_FIELDS`).
+- The routes' store: `put_over` (a put over an existing row only while it lacks an attribute) and `read_full` (the
+  one whole-row read, for the row the route saves); the conditional writes share `_written`.
+
+### Not changed, said
+
+- **The saved rows hold a link's secret and its reviewers' addresses** (never printed or logged; the report and the
+  serving record hold counts and digests only). The erasure by email does not reach them today: who removes them,
+  (a) the erasure, extended to `WS#{d}` / `MIGRATION#docshare#*`, or (b) M3-5's open-writes step before it releases
+  the lock (no erasure runs while M3 holds it, and no rollback needs them once writes open): the lead chose (b)
+  (2026-12-08 01:18, voc-mp-c's recommendation), so the design's step 5 line says so at the carry, and M3-5 deletes
+  them (`drop_saved_links`) before it releases the lock. Until M3-5 is built, M3 must not open writes.
+- **No rollback yet:** writing the saved rows back is M4's.
+
+### Changed
+
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `route_review_links` beside the other seams, until the runner lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_links.py` (new, against moto): a dry run counts and writes nothing; a
+  link is saved whole and routed, `read_share_route` answering default; another workspace's route stops it and is
+  kept; a link default holds no copy of stops it unrouted; a rerun routes nothing twice; a run cut short after its
+  save finishes on the next; a saved row unlike the link stops it; a link routed under the write is never
+  overwritten; the routing rows are recorded and the record closed; neither the report nor the record holds a
+  secret or an address; a copy unlike the link, a fractional `ttl` and a null `workspace_id` each stop it unrouted;
+  a lost lock stops it before any write. Each red before the route (the last three on review round 1's code).
+
 ## [7.448.00] - 2026-12-08
 
 The participants' engagement settings and the boards' audience get their workspace form, the store judges a new person

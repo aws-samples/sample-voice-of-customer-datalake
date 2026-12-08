@@ -66849,6 +66849,170 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.449.00",
+      "aliases": [
+        "7.449.0"
+      ],
+      "title": "3h-M3-4's routes, the sixth: after M3's mark, each deployment review link default holds a copy of is saved to default's control partition and routed to default.",
+      "source": {
+        "changelog": "7.449.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_dry_run_counts_what_it_would_route_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_deployment_link_is_saved_then_routed_to_defaults_copy",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_routed_to_another_workspace_stops_the_route_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_default_holds_no_copy_of_stops_the_route_unrouted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_rerun_routes_nothing_twice",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_run_cut_short_after_its_save_finishes_on_the_next",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_saved_row_that_differs_from_the_link_stops_the_route",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_routed_between_the_read_and_the_write_is_never_overwritten",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_copy_in_default_differs_stops_the_route_unrouted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_ttl_is_not_a_whole_epoch_second_stops_the_route",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_link_whose_workspace_is_stored_null_stops_as_routed_elsewhere",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_every_routing_row_that_serves_default_is_recorded",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_the_record_and_the_report_never_hold_a_links_secret_or_address",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_links.py::test_a_lost_lock_stops_the_route_before_any_write",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57bfc68789a3a9da392c2704e604cc62f54fe547d621067e681aeeddbb3dd04c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's step of M3 under the freeze (scripts/workspaces/migration_routes.py, the review links' route, called by M3's runner): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive it against moto.",
+        "proposed_by": "voc-lead/t27",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
