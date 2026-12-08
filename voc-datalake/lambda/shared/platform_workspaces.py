@@ -58,7 +58,7 @@ from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_k
 from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import mark_names
+from shared.migration_mark import MalformedMark, mark_names
 from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
@@ -202,6 +202,14 @@ DEFAULT_GUARD_KEY: Final[Mapping[str, str]] = {'pk': f'SLUG#{DEFAULT_WORKSPACE_S
 DEFAULT_GUARD_ATTRIBUTES: Final = ('pk', 'sk', 'workspace_id')
 
 
+def guard_default(table: Any) -> str | None:
+    """The workspace the ``default`` slug's guard names, or None (no guard, or one naming no workspace id): one
+    strongly consistent GetItem, ``DEFAULT_GUARD_ATTRIBUTES`` only (the retention worker's grant). A failed read
+    raises."""
+    ws = (consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES) or {}).get('workspace_id')
+    return ws if isinstance(ws, str) and is_workspace_id(ws) else None
+
+
 def migrating_default(table: Any) -> str | None:
     """The migration's ``default`` while its rows are copies of the deployment's (docs/multi-workspace.md, addition
     1): the workspace the ``default`` slug's guard names, while its ``META`` reads ``migrating`` (only
@@ -214,17 +222,34 @@ def migrating_default(table: Any) -> str | None:
     (D8): a deployment-scope erasure that runs after writes open, whenever it was queued (one queued under the freeze
     included), is refused, named, at its run (7.461.00: jobs/retention/handler.py ``DeploymentMoved``, through
     shared/migration_mark.py ``deployment_moved``), and default's own erasure reaches the deployment's old keys (the
-    design's other direction: jobs/retention/handler.py ``_as_the_deployment``, 7.469.00). A mark
-    naming another workspace than the guard's reaches nothing; a mark row naming no workspace id raises
-    (shared/migration_mark.py ``MalformedMark``: never read as no mark, which would miss default's copies). Two to
-    four strongly consistent GetItems; a failed read raises (never read as no default)."""
+    design's other direction: jobs/retention/handler.py ``_as_the_deployment``, 7.469.00). Under the freeze, a mark
+    row that names no workspace id, or names another workspace than the guard's, raises (shared/migration_mark.py
+    ``MalformedMark``, 7.476.00 and 7.483.00): M3 marks the guard's default only, so such a row is a fault, never
+    read as no mark, which would miss default's copies. Without the freeze the mark is not read, nor with no default
+    at all (no guard, or one naming no workspace: one read, as 7.345.00 pins; that case under a mark is 7.483.00's
+    Open). Two to four strongly consistent GetItems, one with no default; a failed read raises (never read as no
+    default)."""
     holder, status = _default_holder(table)
     if holder is None:
-        return None
+        return None   # no default at all: one read, as before the mark existed
     if status == MIGRATING:
         return holder
-    # under the freeze only, and through mark_names: a malformed mark raises (fails closed), never reaches nothing
-    return holder if deployment_frozen(table) and mark_names(table) == holder else None
+    # under the freeze only, and strictly: a faulty mark raises (fails closed), never reaches nothing
+    if not deployment_frozen(table):
+        return None
+    return holder if marks_the_default(table, holder) else None
+
+
+def marks_the_default(table: Any, default: str) -> bool:
+    """Whether M3's mark names ``default`` (the slug guard's): no mark, False; a malformed one, or one naming another
+    workspace, ``MalformedMark`` (7.476.00, 7.483.00: M3 marks the guard's default only, so either is a fault, never
+    read as no mark, which would let an erasure miss default's copies). The one home of that rule, for
+    ``migrating_default`` and the retention worker's reverse reach (jobs/retention/handler.py ``_as_the_deployment``).
+    One strongly consistent GetItem; a failed read raises."""
+    marked = mark_names(table)
+    if marked is not None and marked != default:
+        raise MalformedMark('the mark names no default the slug guard holds')
+    return marked == default
 
 
 def active_default(table: Any) -> str | None:
@@ -238,9 +263,8 @@ def active_default(table: Any) -> str | None:
 
 def _default_holder(table: Any) -> tuple[str | None, object]:
     """The ``default`` slug's guard's workspace and its ``META`` status, or ``(None, None)`` with no valid guard."""
-    guard = consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES)
-    ws = (guard or {}).get('workspace_id')
-    if not isinstance(ws, str) or not is_workspace_id(ws):
+    ws = guard_default(table)
+    if ws is None:
         return None, None
     meta = consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES))
     return ws, (meta or {}).get('status')

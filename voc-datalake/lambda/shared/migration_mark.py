@@ -12,7 +12,7 @@ A reader holds GetItem on this one key, these attributes only (lib/stacks/retent
 """
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 from shared.aws import consistent_item
 from shared.migration_freeze import deployment_frozen
@@ -34,9 +34,18 @@ def marked_workspace(workspaces: Any) -> str | None:
     return ws if isinstance(ws, str) and is_workspace_id(ws) else None
 
 
-class MalformedMark(Exception):
-    """A mark row is there but names no workspace id: never read as no mark by a reader whose "no mark" would let a
-    job miss data (``mark_names``)."""
+class MalformedMark(RuntimeError):
+    """A mark row a strict reader must stop on, never read as no mark (its "no mark" would let a job miss data): one
+    naming no workspace id (``mark_names``), or, under the freeze, one naming another workspace than the slug guard's
+    default (shared/platform_workspaces.py ``migrating_default``, 7.483.00). A RuntimeError with a fixed what-to-do,
+    so the retention worker ends the job failed and says it (jobs/retention/handler.py), never as an unexpected fault
+    that leaves the job row unfinished (7.483.00's review round 1, F-2)."""
+
+    what_to_do: ClassVar[str] = ("the deployment's cut-over mark is faulty (it names no workspace the default slug "
+                                 'guard holds): ask the operator running the cut-over to correct it (MIGRATION#mark in '
+                                 "voc-workspaces, to name the guard's workspace; no run of M3 rewrites a mark, and "
+                                 "removing it is M4's rollback, once built, which returns default to migrating in "
+                                 'the same write), then run the job again')
 
 
 def mark_names(workspaces: Any) -> str | None:

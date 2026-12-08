@@ -18,6 +18,90 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.483.00] - 2026-12-08
+
+3h-M3, the cut-over: under the freeze, a mark naming another workspace than the slug guard's default stops a
+deployment erasure, named, instead of letting it miss default's copies (7.476.00's review round 1, S-2; voc-lead agreed
+it fails closed). Nothing changes for anyone until a mark exists, and M3 marks the guard's default only.
+
+### Changed
+
+- **`shared/platform_workspaces.py` `migrating_default`.** Under the freeze, a mark that names a workspace other than
+  the one the `default` slug's guard holds raises `MalformedMark` ("the mark names no default the slug guard holds"),
+  whatever default's status past `migrating`. Before, it reached nothing: an erasure in that window then missed
+  default's copies with no error, which survived into the workspace once writes opened (D5, D8). The mark that names
+  the guard's default still reaches it, whatever default's status. Without the freeze the mark is not read, nor with no
+  default at all (no guard, or a guard naming no workspace: one read, as 7.345.00's accepted
+  `test_a_guard_naming_no_workspace_is_no_default` pins).
+- **An erasure that meets a faulty mark ends failed, named** (`shared/migration_mark.py` `MalformedMark` is now a
+  `RuntimeError` with a fixed `what_to_do`; `jobs/retention/handler.py` takes it as an admin's failure). The job row
+  reads `Run failed (MalformedMark): the deployment's cut-over mark is faulty (it names no workspace the default
+  slug guard holds): ask the operator running the cut-over to correct it (MIGRATION#mark in voc-workspaces, to name
+  the guard's workspace; no run of M3 rewrites a mark, and removing it is M4's rollback, once built, which returns
+  default to migrating in the same write), then run the job again` (a mark removed alone would leave a frozen, active
+  default no erasure reaches); its audit row is written and the migration lock released. The alarm still fires (the failure's name), as
+  for any failed run: only the re-raise and the unfinished row are gone. Before, it took the unexpected path (the
+  alarm, then the run re-raised), which left the job row unfinished and said nothing to the admin (7.476.00's
+  deferred F-7 and Q-6, this release's F-2 and S-2). This covers 7.476.00's malformed mark too.
+- **The reverse reach runs only for the guard's default, and reads the mark strictly there**
+  (`jobs/retention/handler.py` `_as_the_deployment`, 7.469.00; `shared/platform_workspaces.py` `guard_default`;
+  7.476.00's rebuild review R-1, this commit's review S-1 and F-1). Before, any workspace a well-formed mark named ran
+  its erasure by name as the deployment's scope, so a mark naming some workspace other than the guard's would let that
+  workspace's admin delete the deployment's own items. Now a job runs as the deployment only when its workspace is
+  the one the `default` slug's guard names and the mark names it. For that default a malformed mark, or one naming
+  another workspace, fails the job, named (`MalformedMark`), instead of reading as no mark, which ran default's own
+  walk and missed the deployment's originals of its copies. Every other workspace's erasure is not concerned by the
+  mark and walks as before, a faulty mark included. Reads: any other workspace's erasure by name reads the guard
+  instead of the mark (one GetItem, as before); default's reads the guard and then the mark (one more).
+- **A test retired, and its replacement.** 7.460.00's accepted
+  `lambda/shared/test/test_migration_mark.py::test_a_mark_naming_another_workspace_reaches_nothing` pinned the old
+  rule. It is replaced in place by `test_a_mark_naming_another_workspace_raises_under_the_freeze`, registered under
+  7.483.00, and its leaving goes through the retire path: `propose-change 7.460.00 --retire` (this commit's record),
+  reviewed by an evaluator, who also rejects the old entry (voc-lead and voc-eval agreed). The file's other 7.460.00
+  tests are unchanged; their accepted digests move with the file, for the evaluators to carry.
+
+### Tests
+
+- `lambda/shared/test/test_migration_mark_guard.py` (new, 5): a mark naming another workspace than default's raises
+  whatever default's status (here `deleting`); with no default at all only the guard is read; under the freeze with no
+  mark an active default is not reached; without the freeze a mark naming another workspace is not read; the guard's
+  own mark reaches default whatever its status.
+- `lambda/jobs/retention/test/test_mark_fault_erasure.py` (new, 6), through the handler against moto: a deployment
+  erasure by name meeting a mark for another workspace ends failed, its row naming `MalformedMark` and the fix, its
+  audit row failed, the lock released, default's copy untouched (nothing reported erased); default's own erasure by
+  name meeting a malformed mark ends failed, named in default's row, the lock released, nothing erased; a carried
+  default run meeting one ends failed, named (not the carried-scope error); another workspace's erasure by name is not
+  stopped by a malformed mark; a well-formed mark naming a workspace that is not the guard's never lets it reach the
+  deployment's items; an erasure by email ends failed too.
+- Red with each guard taken out: the raise (4 failed, the replacement among them), `MalformedMark` a `RuntimeError`
+  (4), the reverse reach's strict read (2), the guard check (2), its `what_to_do` in the row (1).
+  `lambda/shared/test/test_migration_mark*.py`, `test_platform_workspaces.py`, and
+  `jobs/retention/test/test_form_tests_past_the_mark.py`, `test_deployment_moved.py`,
+  `test_mark_fault_erasure.py`, `test_handler.py` and `test_reverse_reach*.py` pass (129).
+
+### Open
+
+- **The records this commit moves:** 7.460.00's nine accepted entries in `test_migration_mark.py` are moved for an
+  evaluator to replay (the file changes outside their functions, and 7.476.00 changed what they read), and the retired
+  entry reads "no test" until an evaluator rejects it and reviews its retire record.
+- **A guard row that names no workspace, under the freeze with a mark** (review round 1's F-1, S-1): it still reads as
+  no default, so a deployment erasure would miss default's copies. Nothing in the code removes or rewrites the guard
+  (the hard delete keeps `SLUG#default` with its `workspace_id`), so such a row can only be an out-of-band fault, of
+  the kind this release fails closed on. Raising there would read the freeze and the mark past the guard, which
+  7.345.00's accepted test pins to one read: put to voc-lead (change that test's cases, or keep it and accept this).
+- **M4's rollback** (round 1's S-3): it must clear the mark and return default to `migrating` in one transaction, or a
+  frozen default with no mark and not `migrating` reads as no default.
+- A frozen default whose `META` is missing reads as no default (S-4): low (a corrupt control row), with the above.
+
+### Tenet check
+
+- **Trust:** D5 and D8 advanced: a fault in the mark stops the erasure, named, with what to do, instead of a silent
+  miss or an unfinished job. T1-T6 otherwise untouched.
+- **Scale:** S1-S7 untouched: no new read where there is no default; under the freeze the mark is read as before.
+- **One suite:** O1-O4 untouched. The bet: the deployment's move, its erasure kept whole.
+- **What it is not:** no change while no mark exists; the webhook route's lenient reader (`marked_workspace`) is
+  unchanged.
+
 ## [7.482.00] - 2026-12-08
 
 M2 copies the deployment's asks into default: each ask's partition, its recipients and their mirrors land on default's
@@ -506,7 +590,7 @@ built, so no deployment can be marked.
   row) still lets it run. The freeze is read first, so once writes are open the mark is not read there
   (`DeploymentMoved` refuses such an erasure first). `marked_workspace`, the lenient reader, is unchanged: the
   webhook route refuses a malformed mark through `deployment_moved`; the reverse reach (7.469.00's
-  `_as_the_deployment`) still reads it leniently, which M3-4's next release makes strict (the Open below).
+  `_as_the_deployment`) still reads it leniently, which 7.483.00 makes strict (the Open below).
 - The refusals the mark's transaction and `run` share (`marked`, `freeze_foreign`, `lock_lost`) have one spelling, the
   writer's.
 
@@ -571,7 +655,7 @@ built, so no deployment can be marked.
   this one); `MalformedMark` ends a retention job through its unexpected-error path (the alarm metric, the run
   failed), not a named what-to-do (F-7, Q-6); the reverse reach (7.469.00's `_as_the_deployment`) reads a malformed
   mark as no mark, so a default erasure by name would walk default only (this rebuild's review, R-1). All three are
-  M3-4's next release's.
+  7.483.00's.
 
 ### Tenet check
 

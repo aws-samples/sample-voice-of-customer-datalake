@@ -209,8 +209,14 @@ from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import deployment_moved, marked_workspace
-from shared.platform_workspaces import active_default, is_migrations_default, migrating_default
+from shared.migration_mark import MalformedMark, deployment_moved
+from shared.platform_workspaces import (
+    active_default,
+    guard_default,
+    is_migrations_default,
+    marks_the_default,
+    migrating_default,
+)
 from shared.retention import (
     BOARD_COUNTER,
     SOURCE_FIELD,
@@ -450,8 +456,11 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
         # an erasure by email keeps its own walk (run as the deployment it would reach every workspace), and so does
         # default's own whole-source job (7.475.00: default's lock alone, its own folders alone)
         return False
-    as_deployment = marked_workspace(workspaces) == scope.ws   # read at each invocation: a carried flag alone
-    # selects nothing
+    # read at each invocation (a carried flag alone selects nothing). 7.483.00: only the slug guard's default can run
+    # as the deployment (a mark naming any other workspace never lets it reach the deployment's own items); for that
+    # default the mark is read strictly, so a malformed one, or one naming another workspace, fails the job, named
+    # (MalformedMark), never read as no mark, which would walk default only and miss the originals
+    as_deployment = guard_default(workspaces) == scope.ws and marks_the_default(workspaces, scope.ws)
     if carried and not as_deployment:
         raise ValueError('The run was carried as the deployment of a workspace no mark names')
     if as_deployment and not carried and run['generation'] > 0:
@@ -1469,7 +1478,7 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
     except (*_AWS_ERRORS, ValueError, RuntimeError) as e:
         failure = type(e).__name__
         # An admin's next steps (7.93.00): the class's own fixed text, never the exception's message.
-        what_to_do = type(e).what_to_do if isinstance(e, registries.NeedsAnAdmin) else None
+        what_to_do = type(e).what_to_do if isinstance(e, (registries.NeedsAnAdmin, MalformedMark)) else None
     except Exception as e:
         # Unexpected (round 2, R2-2): counted by the alarm too, its lineage owed, then raised as before.
         registries.emit(registries.FAILED_METRIC, type(e).__name__)

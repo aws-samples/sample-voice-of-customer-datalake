@@ -11,7 +11,7 @@ from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from shared.migration_freeze import FREEZE_KEY
-from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES, MIGRATED_TO, marked_workspace
+from shared.migration_mark import MARK_KEY, MARK_READ_ATTRIBUTES, MIGRATED_TO, MalformedMark, marked_workspace
 from shared.platform_workspaces import create_default, migrating_default, new_workspace_id
 from shared.test.moto_tables import create_pk_sk_table
 
@@ -59,12 +59,13 @@ def test_without_a_mark_the_active_default_is_a_workspace_of_its_own(workspaces)
     assert migrating_default(workspaces) is None
 
 
-def test_a_mark_naming_another_workspace_reaches_nothing(workspaces):
+def test_a_mark_naming_another_workspace_raises_under_the_freeze(workspaces):
     ws = create_default(workspaces, AT)
     _freeze(workspaces)
     _mark(workspaces, new_workspace_id())
     _activate(workspaces, ws)
-    assert migrating_default(workspaces) is None
+    with pytest.raises(MalformedMark, match='no default the slug guard holds'):
+        migrating_default(workspaces)   # 7.483.00: never reaches nothing, so no erasure misses default's copies
 
 
 def test_no_mark_names_no_workspace(workspaces):
