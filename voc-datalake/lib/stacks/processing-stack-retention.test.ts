@@ -394,13 +394,14 @@ describe('voc-retention worker', () => {
     expect([asks?.Action].flat()).toStrictEqual(['dynamodb:Query']);
     expect(JSON.stringify(asks?.Resource)).toContain('/index/gsi1');
     expect(asks?.Condition).toStrictEqual({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASKS'] },
+      // (7.481.00: a workspace's listing too, WS#{one id}#ASKS: the erasure clears a sender's address in each)
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASKS', `WS#ws_${'?'.repeat(26)}#ASKS`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'] },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     });
     // And its removal: an update of an ask's rows naming that address alone, nothing returned (no person or list row).
     expect(JSON.stringify(reads)).toContain(JSON.stringify({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASK#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASK#*', `WS#ws_${'?'.repeat(26)}#ASK#*`] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'created_by_email'] },
       StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
     }));

@@ -10,7 +10,7 @@ as one that never was; a board supporter erased is not made a participant again 
 normalised as the guard is; a carried state of the wrong shape fails the job; every call the job sends on
 voc-participants is one IAM allows (lib/stacks/retention-worker.ts). The deployment's erasure also removes the
 address from every ask its holder sent (``created_by_email``, the emails' Reply-To), each recorded first, a listing
-page a step; a workspace's own erasure leaves the asks alone.
+page a step; a workspace's own erasure leaves the deployment's asks alone.
 """
 from __future__ import annotations
 
@@ -1455,7 +1455,13 @@ def _participants_update(body: dict[str, Any], keys: dict[str, Any]) -> tuple[st
     names = _update_names(body)
     sender = 'created_by_email' in names
     if sender:
-        assert _value(keys['pk']).startswith('ASK#'), keys
+        # Held to the sender statement's partitions (the deployment's ``ASK#*`` and, since 7.481.00, one workspace id's).
+        found = re.search(r'const PARTICIPANT_ASK_SENDER_PARTITIONS = \[([^\]]*)\]', RETENTION_WORKER.read_text('utf-8'))
+        assert found is not None
+        partitions = [*re.findall(r"'([^']+)'", found.group(1)), *(
+            'WS#ws_' + '?' * 26 + '#' + part for part in re.findall(r'`WS#\$\{WORKSPACE_ID_PATTERN\}#([^`]+)`',
+                                                                     found.group(1)))]
+        assert any(_matches(pattern, _value(keys['pk'])) for pattern in partitions), keys
         assert str(body['UpdateExpression']).startswith('REMOVE '), body['UpdateExpression']
     return ('UpdateAskSender' if sender else 'UpdateAttributes', body['TableName'], names)
 
@@ -1546,10 +1552,11 @@ def _granted() -> tuple[dict[str, list[str]], list[str]]:
     assert index is not None
     assert "const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`]" in source
     access[f'Query:{index.group(1)}'] = ['PEOPLE', f'{one}PEOPLE']
-    # The asks' listing, on the same index (the deployment's ASKS).
+    # The asks' listings, on the same index (the deployment's ASKS and, since 7.481.00, one workspace id's).
     asks = re.search(r'const PARTICIPANT_ASKS_LISTING_PARTITIONS = \[([^\]]*)\]', source)
     assert asks is not None
-    access[f'Query:{index.group(1)}'].extend(re.findall(r"'([^']+)'", asks.group(1)))
+    access[f'Query:{index.group(1)}'].extend([*re.findall(r"'([^']+)'", asks.group(1)), *(
+        one + part for part in re.findall(r'`WS#\$\{WORKSPACE_ID_PATTERN\}#([^`]+)`', asks.group(1)))])
     return access, re.findall(r"'([^']+)'", attributes.group(1))
 
 

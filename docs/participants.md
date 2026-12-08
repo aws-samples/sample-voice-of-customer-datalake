@@ -210,8 +210,10 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 Every key above is built in `voc-datalake/lambda/shared/participants_keys.py` (the asks' and tokens' in
 `participants_asks.py`), except `SETTINGS` (`participants_settings.py`) and `AUDIT#delete` (`delete_audit.py`). The people and lists stores can also keep their rows inside a workspace (`WS#{ws}#PERSON#…`,
 `WS#{ws}#EMAIL#…`, `WS#{ws}#LIST#…`, `WS#{ws}#LISTS`, `WS#{ws}#PEOPLE`, `WS#{ws}#PROJECT#…`), listed in the
-workspace's index `WS#{ws}#PARTICIPANTS`; no route passes a workspace yet, and the asks, tokens, counters and settings
-stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3), 3d).
+workspace's index `WS#{ws}#PARTICIPANTS`; so can the engagement settings (`WS#{ws}#SETTINGS`, 7.448.00), the asks
+(`WS#{ws}#ASK#…`, `WS#{ws}#ASKS`, 7.454.00) and the tokens (deployment-wide `TOKEN#…` rows naming the workspace, listed
+in its index, 7.480.00). No route passes a workspace yet, and the daily send counters stay the deployment's
+([multi-workspace.md](multi-workspace.md#the-project-plan-phase-3), 3d).
 
 ## Privacy
 
@@ -252,7 +254,8 @@ stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-
   listing a page a step (`gsi1`, `ASKS`, the keys and that address only), each ask recorded first
   (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis, the field and `deidentified_at`,
   never the address, and no `deleted_at`: nothing is deleted), then the address removed while the ask still holds it;
-  counted as `ask_senders_cleared`. Nothing else of the ask changes. A workspace's own erasure has no asks step (the
-  asks are the deployment's). `asks` is therefore a reserved source id: no source profile or scraper takes it
+  counted as `ask_senders_cleared`. Nothing else of the ask changes. Every workspace's asks are reached too
+  (7.481.00): a workspace's own erasure walks its `WS#{ws}#ASKS` listing the same way, and the deployment's walks each
+  workspace it lists, a workspace ask's record naming its workspace. `asks` is therefore a reserved source id: no source profile or scraper takes it
   (`shared/source_profiles.py` `RECORD_SOURCE_IDS`), and so is `participant`, the partition of a participant's
   erasure tombstones ([source-policies.md](source-policies.md), the record sources).

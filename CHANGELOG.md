@@ -18,6 +18,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.481.00] - 2026-12-08
+
+The erasure by email reaches an ask sender's address in every workspace's asks listing, not only the deployment's (the
+Mac's 19:43 blocker families, participant_asks: A2a, the precondition of M2's copy of the asks into default, which
+would otherwise give default's `WS#{d}#ASKS` listing addresses no erasure reaches). It closes 7.454.00's Open.
+
+### Changed
+
+- **The walk** (`lambda/jobs/retention/participants.py`): a workspace's own erasure job walks its `WS#{ws}#ASKS`
+  listing as the deployment's job walks `ASKS` (it skipped the asks before), through the workspace's view; the
+  deployment's job, which reads every workspace's people, also walks each workspace it lists (`asks_todo`, the page's
+  ids queued once their people are resolved), a page a step, its position carried across hand-overs. Each ask whose
+  `created_by_email` is the erased address is recorded first (a workspace ask's record names its workspace,
+  `tombstone_record`'s scope), then its address removed while it still holds it, as before.
+- **IAM** (`lib/stacks/retention-participants.ts`, every build): the asks listing's Query reaches one workspace id's
+  `WS#{id}#ASKS` beside `ASKS` (keys and the address only), and the sender's update one workspace id's
+  `WS#{id}#ASK#*` beside `ASK#*` (that attribute alone, nothing returned). The one-workspace-id pattern matches any
+  id: the code names each listing from its job's scope or the workspaces it listed.
+- `TENETS.md` D5 (the gap closed), the retention docstring and this entry.
+
+### Upgrade notes
+
+- An erasure by email running when this deploys reaches no workspace's asks for the workspace pages it already
+  walked (its queue starts empty); none can hold an ask before M2's copy (A2b), so nothing is missed. A one-workspace
+  job resumed walks its own listing.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py` (new, 6 tests): a workspace's own erasure
+  clears its asks' senders only; the deployment's erasure clears every listed workspace's, each record naming its
+  workspace; a workspace's asks are walked a page a step across hand-overs and across pages of the workspaces'
+  listing; a malformed queue fails the step; a one-workspace job carrying a queue fails it. Every call is one the
+  grants allow.
+- Changed: `test_participant_erasure.py`'s grant reader reads the workspace patterns of the asks' listing and of the
+  sender's update (it read quoted patterns only, and held the update to the deployment's `ASK#`);
+  `processing-stack-retention.test.ts` pins the two widened statements.
+- Red first: each of 10 one-part breaks turns a test red (a workspace's own job skipping its asks again; the
+  deployment's job queueing no workspace, never walking the queued ones, or stopping after one page of one; a
+  workspace's ask walked in the deployment's listing; the clear not conditioned on the address; a one-workspace job's
+  queue accepted, or the queue uncapped; either grant lacking a workspace's partition).
+
+### Tenet check
+
+- **Trust:** D5 helped: an erased address is cleared in every workspace's asks, so default's copies (A2b) are
+  reached from the copy on; a workspace's own job clears its own asks only, through its view, and the deployment's
+  job each listed workspace's. The IAM widening is two statements' one-workspace-id pattern, in every build.
+- **Scale:** the walk reads each listing a page a step, `ceil(asks / ASK_PAGE)` steps a listing, one empty page for a
+  listing with none: proportional to the asks and the workspaces, as the people's walk already is.
+- **What it is not:** no ask is copied yet (A2b next); nothing else of an ask changes.
+- **Open (Scale, a follow-up):** the walk reads every ask of every listing, billed on whole items; once default holds
+  the deployment's asks (A2b) a sparse index of each ask by its sender's address hash would make the erasure's cost the
+  matches', not the asks'. Its write is one more attribute per ask.
+
 ## [7.480.00] - 2026-12-08
 
 The participants' tokens get their workspace form: a token row stays `TOKEN#{sha}` (deployment-wide by design: the

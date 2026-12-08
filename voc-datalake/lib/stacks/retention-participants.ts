@@ -41,9 +41,10 @@ const PARTICIPANT_ACCESS: readonly ParticipantAccess[] = [
  * list's count, an ask recipient's token hash and error code. */
 const PARTICIPANT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'list_ids', 'member_count', 'response_token_hash', 'error'];
 /** An erasure by email's removal of an ask's sender's address (lambda/jobs/retention/participants.py `_clear_sender`):
- * an update of an ask's rows (`ASK#*`) naming that attribute alone, nothing returned, in a statement of its own, so no
- * person or list row can be given one (IAM cannot tell a REMOVE from a SET). */
-const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*'];
+ * an update of an ask's rows (`ASK#*`, and since 7.481.00 a workspace's `WS#{one id}#ASK#*`) naming that attribute
+ * alone, nothing returned, in a statement of its own, so no person or list row can be given one (IAM cannot tell a
+ * REMOVE from a SET). */
+const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*', `WS#${WORKSPACE_ID_PATTERN}#ASK#*`];
 const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
 /** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
  * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
@@ -51,10 +52,12 @@ const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
 const PARTICIPANT_PEOPLE_INDEX = 'gsi1';
 const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`];
 const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'gsi1pk', 'gsi1sk'];
-/** The asks' listing on the same index (`ASKS`, lambda/shared/participants_asks.py `ASKS_PARTITION`): the deployment's
- * erasure by email reads each ask's key and its sender's address, and removes an erased sender's
- * (lambda/jobs/retention/participants.py `_asks_page`); the index's keys too (the listing's last key, its next start). */
-const PARTICIPANT_ASKS_LISTING_PARTITIONS = ['ASKS'];
+/** The asks' listings on the same index (`ASKS`, lambda/shared/participants_asks.py `ASKS_PARTITION`, and since
+ * 7.481.00 each workspace's `WS#{one id}#ASKS`): an erasure by email reads each ask's key and its sender's address, and
+ * removes an erased sender's (lambda/jobs/retention/participants.py `_scoped_asks_page`); the index's keys too (the
+ * listing's last key, its next start). The one-workspace-id pattern matches any workspace id: only the code, which
+ * names each listing from its job's scope or the workspaces it listed, holds a workspace job to its own. */
+const PARTICIPANT_ASKS_LISTING_PARTITIONS = ['ASKS', `WS#${WORKSPACE_ID_PATTERN}#ASKS`];
 const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'];
 
 /**

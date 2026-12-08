@@ -98027,6 +98027,90 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.481.00",
+      "aliases": [
+        "7.481.0"
+      ],
+      "title": "The erasure by email reaches an ask sender's address in every workspace's asks listing, not only the deployment's (the Mac's 19:43 blocker families, participant_asks: A2a, the precondition of M2's co…",
+      "source": {
+        "changelog": "7.481.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d84930d34231a7f047689c4afb5fae6bf174e3b59ec6553c044025afb9eee361",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_the_deployments_erasure_clears_every_listed_workspaces_asks_senders",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d84930d34231a7f047689c4afb5fae6bf174e3b59ec6553c044025afb9eee361",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_asks_are_walked_a_page_a_step_across_hand_overs",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d84930d34231a7f047689c4afb5fae6bf174e3b59ec6553c044025afb9eee361",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_the_queue_is_carried_across_pages_of_the_workspaces_listing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "06498320c2c2fb62596387e147eb462e0c3590e47c60f585b944afe6773eebed",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_one_workspace_job_carrying_a_queue_fails_the_step",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "06498320c2c2fb62596387e147eb462e0c3590e47c60f585b944afe6773eebed",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_malformed_queue_fails_the_step[past-a-page]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "06498320c2c2fb62596387e147eb462e0c3590e47c60f585b944afe6773eebed",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The erasure by email's background job (voc-retention) only: it now also clears an ask sender's address in each workspace's asks listing. No route, page or user flow changes; the job has no UI of its own beyond the erasure request it already serves.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
