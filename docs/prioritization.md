@@ -121,7 +121,9 @@ member" where they saved it (matched by the editor's sub the setup keeps, `updat
 erasure walks the deployment's board and every workspace's (a former member's ballots stay on a board they left); a
 workspace's own erasure, that workspace's board only. A room vote (`anon:`) is not reached: it holds no person key, and
 its optional `display_name` is the voter's own words; the device keeps the vote's `ballot_id`, so a fix needs an
-erasure path that accepts it (a gap, TENETS.md D5).
+erasure path that accepts it (a gap, TENETS.md D5, accepted as named for now by the owner's decision, 2026-12-08;
+default's copy of a room vote, from M2's `board` step, 7.429.00, is the same, and the fix is a follow-up after the
+flip).
 
 ## Routes
 

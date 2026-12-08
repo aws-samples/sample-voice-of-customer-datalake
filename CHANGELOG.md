@@ -18,6 +18,21 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.464.00] - 2026-12-08
+
+VBF-2 part c decided: a room vote's `display_name` stays out of the erasure's reach, accepted as named for now (the
+owner's decision, the Mac's 2026-12-08 05:38). Docs only; nothing deployed changes (each Lambda's
+`APP_VERSION` moves with the version).
+
+### Changed
+
+- **TENETS.md D5's not-reached list** (a room vote, `BALLOT#{row}#anon:{id}`): it says the gap is accepted as named
+  for now, that default's copy of a room vote (M2's `board` step, 7.429.00) holds the same name just as far out of
+  reach (default's hard delete sweeps it), and that reaching it by the voter's `ballot_id` is a follow-up after the
+  flip. `docs/prioritization.md`'s room-vote paragraph says the same. The vote holds no person key and its
+  `display_name` is the voter's own free text (60 characters, never read back): no identity an erasure by email can
+  match on.
+
 ## [7.463.00] - 2026-12-08
 
 3h-M3-4 R4's (b), as voc-lead chose it (2026-12-08 03:09): M3-5 deletes the review links' saved rows before it
