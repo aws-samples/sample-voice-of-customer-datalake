@@ -96852,6 +96852,471 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "5a86bab0ddc4cfd09c32b5a281c021b9e210b09d"
       }
+    },
+    {
+      "id": "7.476.00",
+      "aliases": [
+        "7.476.0"
+      ],
+      "title": "3h-M3, the cut-over, M3-4 part 2: the mark's writer (docs/multi-workspace.md, \"The cut-over mark\", step 4).",
+      "source": {
+        "changelog": "7.476.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verified_run_writes_the_mark_inside_its_hold_opens_and_keeps_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_opening_that_lifted_the_freeze_is_reported_lifted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_openings_word_over_a_standing_row_is_never_reported_lifted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_hold_lost_after_the_mark_still_says_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_seams_reason_that_is_no_code_is_kept_as_unnamed",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_delete_refused_by_a_mark_that_landed_after_the_read_is_kept_as_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_unfreeze_refused_by_a_mark_that_landed_after_its_read_says_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_with_no_opening_is_refused_before_anything_is_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_an_opening_that_stops_is_named_and_keeps_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_the_report_keeps_only_the_openings_codes",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_resumed_freeze_is_marked_under_its_own_holder",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_without_a_verify_the_run_writes_no_mark_and_lifts_as_before",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_refuses_writes_no_mark_and_lifts",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_verify_that_errs_is_the_runs_error_its_code_kept",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_the_verify_runs_in_the_hold_given_the_held_store",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_ready_verify_with_no_summary_writes_no_mark",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_mark_the_transaction_refuses_is_named_and_the_freeze_lifted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_store_with_no_mark_writer_refuses_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_default_no_longer_migrating_is_never_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_default_that_is_no_workspace_id_is_never_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_the_mark_step_reads_the_mark_again_and_never_writes_a_second",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_run_refused_on_a_mark_inside_its_hold_never_lifts_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_lift_after_a_mark_landed_mid_run_keeps_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_the_runs_record_keeps_when_it_marked_why_a_verify_refused_and_why_the_freeze_stayed",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark.py::test_a_read_that_fails_before_the_mark_is_sent_lifts_as_any_fault",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8aa9e6a158c1b335429a1aa03102976bd52004e4b8af1c71014fa357570092cd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_the_mark_names_default_and_default_turns_active_in_one_write",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_every_entry_of_the_transaction_has_its_named_refusal",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_another_run_holds_live_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_hold_renewed_exactly_at_the_stale_boundary_is_still_live",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_cancellation_for_another_cause_is_named_and_wrote_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_second_mark_is_refused_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_freeze_another_run_holds_is_refused_and_nothing_written",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_lock_that_is_not_this_runs_live_hold_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_default_no_longer_migrating_is_refused",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_mark_writer.py::test_a_mark_naming_no_workspace_id_is_never_written",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f863c2269a8ef25c95630aac7c5c1aefff4cfe38bcf3ccfd0c377ae71e362de1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_refuses_while_a_mark_exists_and_keeps_the_row",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4466888e064d8efbebf3e6452e7591c4c174cce49a8caa2228fd058754d42097",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4466888e064d8efbebf3e6452e7591c4c174cce49a8caa2228fd058754d42097",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_a_mark_write_that_raised_leaves_the_freeze",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4466888e064d8efbebf3e6452e7591c4c174cce49a8caa2228fd058754d42097",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_a_summary_of_anything_but_counts_and_digests_is_never_marked",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4466888e064d8efbebf3e6452e7591c4c174cce49a8caa2228fd058754d42097",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_under_the_freeze_a_mark_naming_no_workspace_id_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7827cffbd70db72b57e10a6dbbcee39701e742d465b704b650279924cf74ae2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_under_the_freeze_a_mark_with_no_name_at_all_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7827cffbd70db72b57e10a6dbbcee39701e742d465b704b650279924cf74ae2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_once_the_freeze_is_gone_a_malformed_mark_reaches_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7827cffbd70db72b57e10a6dbbcee39701e742d465b704b650279924cf74ae2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_mark_names_reads_no_row_as_no_mark_and_a_good_one_as_its_workspace",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7827cffbd70db72b57e10a6dbbcee39701e742d465b704b650279924cf74ae2a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_strict.py::test_the_lenient_reader_still_reads_a_malformed_mark_as_naming_no_workspace",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7827cffbd70db72b57e10a6dbbcee39701e742d465b704b650279924cf74ae2a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: an operator's script gains the cut-over mark's writer (one transaction), which run calls only after a verify that is ready (none is built yet, and run --apply still refuses), plus the rule that no run lifts the freeze once a mark exists and a malformed mark failing closed for the erasure's reach. Pinned at the unit layer: the run's engine against a recorded store, the transaction's every condition against moto, the strict reader against moto. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2), once the verify lets run mark.",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

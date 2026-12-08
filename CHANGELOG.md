@@ -18,6 +18,144 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.476.00] - 2026-12-08
+
+3h-M3, the cut-over, M3-4 part 2: the mark's writer (docs/multi-workspace.md, "The cut-over mark", step 4). Nothing
+changes for anyone yet: `run --apply` still refuses until M3-2, and `run` writes a mark only after a verify that is
+ready (M3-3b's) and only with the opening that follows it in the same hold (M3-4's routes, M3-5's open); neither is
+built, so no deployment can be marked.
+
+### Added
+
+- **The mark's one transaction** (`scripts/workspaces/migrate_mark.py`): the mark (voc-workspaces `MIGRATION#mark` /
+  `mark`: `migrated_to` default's id, the release, the verified digests' summary, `marked_at`, the operator, the run's
+  holder) put only if there is none; the freeze row checked to be the one this run holds (its `holder`; a resumed
+  freeze keeps its first holder); the migration lock checked to be this run's live hold (its `job_id`, not released,
+  renewed within `STALE_AFTER`, the boundary as `migration_lock.holder` reads it); default's `META` moved from
+  `migrating` to `active`, only while `migrating`, so its members can read it by its address (it joins their switcher
+  at step 7, when the opening clears `migration_pending`). Default's listing row stays `migrating` until
+  step 7 (M3-5's opening turns it `active`): the scheduled workers take every `active` listing row (Radar's fan-out,
+  memory retention, the adoption roll-up), and the design has them take default only once writes open. A cancelled
+  transaction names the first condition that failed (`marked`, `freeze_foreign`, `lock_lost`,
+  `default_not_migrating`); one cancelled for another cause (contention, throttling) wrote nothing and refuses
+  `mark_cancelled`, so the freeze is lifted as on any refusal; any other error is the run's error. Its token is the
+  run's holder. The
+  mark names a workspace id only, and its summary holds 1 to 64 counts or hex digests under short names
+  (`summary_of`): no key, id or address rides in a row no erasure reaches.
+- **The mark step in `run`** (`scripts/workspaces/migrate_cutover.py` `mark_held`, `run_step`'s `verify` and
+  `opening`). A verify given with no opening is refused before anything is read (`opening_not_built`): a mark with
+  nothing after it would leave the deployment frozen with no tool to go on or back. After a complete delta the verify
+  runs inside the hold, given the held store and the holder (a read-back of default renews the hold as the delta's
+  steps do), and answers ready with its summary or refuses (`verify_refused`, its own reason kept; an AWS error
+  stays the run's error, its code kept). Ready, the mark and default's `META` are read again and the transaction sent
+  (`mark_written`, `marked_at`); a ready verify with no summary or one the mark cannot keep writes nothing
+  (`summary_invalid`). Then the opening runs inside the same hold, given the held store, the holder, default's id and
+  the freeze's holder (steps 5 to 7). Its contract: M3-4's routes and the counters, voc-mp-k's `open_writes`, then
+  M3-5's close, which is the run's (step 7's last check, default's listing row to `active` and the freeze's lift, one
+  transaction conditional on the lock and on the mark naming default, since the ordinary delete refuses under any
+  mark). Its last write before the close is `open_writes`' `drop_saved_links`. It answers `freeze_lifted: true` once
+  it lifted, and the run reports the freeze lifted only when it also finds the row gone (an opening's word alone over a
+  standing row stays `freeze_kept: marked`). A stop there is `opening_stopped` (or the run's error for an AWS error),
+  with its reason and step in the run's record. Of the opening's answer the report keeps only its status, its reason
+  and step and whether it lifted, and a seam's reason or step is kept only as a code (else `unnamed`): no message text
+  reaches the report or the record. With no verify, as now, `run`
+  ends at `delta_unchanged` and writes no mark. A store with no writer refuses, named (`mark_not_wired`).
+
+### Changed
+
+- **No lift under a mark** (`migrate_cutover.py` `_lift`, `lifted`, `delete_freeze_row`). Once a mark exists the
+  freeze row stands until step 7 opens writes or M4's rollback lifts it: a run that wrote the mark, or found one
+  inside its hold, leaves it, and says why (`freeze_kept: marked`, in the report and the run's record). The delete
+  itself is one transaction with a check that the mark is absent, so a mark whose transaction is still landing (one
+  read before it cannot see) never ends up without its freeze, and a mark's write that raised (its outcome unknown)
+  leaves the freeze (`freeze_kept: mark_unanswered`; only while the transaction itself is out, so a read that fails
+  before it lifts as any fault). A delete or an `unfreeze` refused by a mark that landed after their read says so
+  (`freeze_kept: marked`, `marked`), not `freeze_foreign`, and so does a run that lost its hold after the mark.
+- **A malformed mark fails closed for the erasure's reach** (`shared/migration_mark.py` `mark_names`, `MalformedMark`;
+  `shared/platform_workspaces.py` `migrating_default`). Under the freeze, a mark row naming no workspace id raises,
+  never read as no mark, which would let a deployment erasure miss default's copies while `deployment_moved` (any
+  row) still lets it run. The freeze is read first, so once writes are open the mark is not read there
+  (`DeploymentMoved` refuses such an erasure first). `marked_workspace`, the lenient reader, is unchanged: the
+  webhook route refuses a malformed mark through `deployment_moved`; the reverse reach (7.469.00's
+  `_as_the_deployment`) still reads it leniently, which 7.477.00 makes strict (the Open below).
+- The refusals the mark's transaction and `run` share (`marked`, `freeze_foreign`, `lock_lost`) have one spelling, the
+  writer's.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_cutover_mark.py` (new, 25): a verified run marks inside its hold, runs the opening
+  after it (the same holder, default's id, the freeze's holder) and keeps the freeze; an opening that lifted it is
+  reported lifted, and its word over a standing row is not; a hold lost after the mark still says `marked`; the report
+  keeps only the opening's codes; a seam's reason that is no code is kept as `unnamed`; a delete, and an `unfreeze`,
+  refused by a mark that landed after their read say `marked`; a verify with no opening refused before anything is read; an
+  opening that stops, named, the freeze kept; a resumed freeze marked under its own holder; no verify, no mark, lifted
+  as before; a verify that refuses, no mark, lifted; a verify that errs is the run's error, its code kept; the
+  verify's own page renews the hold; a ready verify with no summary, no mark; a mark the transaction refuses, named,
+  lifted; an unwired store, named; a default no longer `migrating`, and one that is no workspace id, never marked;
+  the mark step reads the mark again; a mark found inside the hold, and one landed mid-run, never lifted; the run's
+  record keeps `marked_at`, `freeze_kept`, `verify_reason`, `opening_reason` and `opening_stopped_at`; a read that
+  fails before the mark is sent lifts as any fault.
+- `lambda/shared/test/test_migrate_mark_writer.py` (new, 10), the transaction against moto: written, the mark names
+  default, `META` reads `active` and the listing row still `migrating`; the entries' keys in `REASONS`' order; a second
+  run's mark, `marked`; another run's freeze row, `freeze_foreign`, nothing written; a stale or released lock, and
+  one another run holds live, `lock_lost`; a hold renewed exactly at the stale boundary still live; a default no
+  longer `migrating`; a cancellation for another cause, `mark_cancelled`; a mark naming no workspace id never built.
+- `lambda/shared/test/test_migrate_cutover_mark_lift.py` (new, 4): the freeze's delete refuses under a mark (moto) and
+  still lifts M3's own row with none; a mark's write that raised leaves the freeze; a summary of anything but counts
+  and digests (or empty, or not a mapping) is never marked, each refused by its own reason.
+- `lambda/shared/test/test_migration_mark_strict.py` (new, 5): under the freeze a malformed mark (a bad id, or none)
+  raises; without the freeze it reaches nothing; `mark_names` on no row and a good one; the lenient reader unchanged.
+- Red with each guard taken out: the lift's mark check and its re-read after a refused delete, `unfreeze`'s re-read,
+  the delete's mark check, the unanswered write's keep and its narrow window, the strict reader, each of the
+  transaction's conditions (the lock's holder, release, staleness and its boundary among them), the writer's id
+  check, the summary's allowlist, `mark_cancelled`, the opening's requirement, its call and its arguments, its lift
+  reported only over a row seen gone, the report's allowlist of the opening's answer, a lost hold after the mark named,
+  the seam's error kept an error, its reason kept a code, the step's re-read of the mark. The cut-over's, the mark's
+  and the platform's suites and the retention tests past the mark pass (196).
+
+### Open
+
+- **Before `run` may mark** (each needed before a verify and an opening are wired into `main`):
+  - step 3's full verify (M3-3b's), whose summary names the known families' counts and keyed digests only (round 2's
+    S2-3: `summary_of` checks the shape, not the names);
+  - the opening: M3-4's routes (voc-mp-c's `route_*`), step 5's record of the rows that now serve default with their
+    digests (the runner's: the rollback and the cleanup compare against it) and the counters' rebuild; voc-mp-k's
+    `open_writes` (it needs 3g3-r2; its last step is `drop_saved_links`, the last write before the close); then
+    M3-5's close (step 7's last check, the listing row `active`, the lift, one transaction conditional on the lock and
+    on the mark);
+  - the freeze's ordinary delete checking the lock too (round 3's S3-4: today `_lift` reads the hold and then deletes,
+    a narrow gap older than this change);
+  - **a resume from a mark** (round 2's F2-1): a mark that stands with no path forward (an opening that stopped, a
+    mark's write with no answer, a hold lost after the mark) needs `run` to take it up again (the mark names the
+    guard's default, the freeze row is M3's own, `META` active: the last check and the opening under a new hold);
+    until then `freeze`, `run` and `unfreeze` all refuse `marked`;
+  - default's management routes while the mark and the freeze stand (round 2's S2-1, F2-3): a workspace delete of
+    default starts on `META` `active` alone and its cancel sets the listing row `active`; member adds and plugin
+    settings check `META` only. These belong in M3-2's 503s (voc-mp-d's: the marked workspace's writes while the
+    freeze row stands), or the delete's listing update conditioned on `active`;
+  - the hold and its rollback (M4); the mark release's needs (docs/multi-workspace.md step 5: the deleted projects'
+    registry `deleted_at`, the copied pin widget's form ids, the library's routes outside a workspace); a whole-source
+    erasure's route past the move (voc-mp-k's 7.500.00; the reverse reach, landed as 7.469.00, covers author,
+    `source_id` and `csv_row_id` only); the freeze row's age alarm.
+- **Deferred from review:** a mark naming another workspace than the slug guard's, under the freeze, still reaches
+  nothing rather than raising (S-2: 7.460.00's pinned rule; voc-lead agreed it fails closed, in its own commit after
+  this one); `MalformedMark` ends a retention job through its unexpected-error path (the alarm metric, the run
+  failed), not a named what-to-do (F-7, Q-6); the reverse reach (7.469.00's `_as_the_deployment`) reads a malformed
+  mark as no mark, so a default erasure by name would walk default only (this rebuild's review, R-1). All three are
+  7.477.00's.
+
+### Tenet check
+
+- **Trust:** D5 and D8 advanced. The mark is written only by the run that holds the lock and its own freeze, never
+  twice, never malformed, never with a person's data. A freeze is never lifted under a mark, even one still landing.
+  A malformed mark stops the erasure's reach rather than missing default's copies. The schedules stay off default
+  until writes open. T1-T6 untouched: no route, data or session path changes for anyone yet.
+- **Scale:** S1-S7 untouched. One four-entry transaction per cut-over, and the freeze's lift one two-entry
+  transaction, in an operator's script. `migrating_default` reads the freeze row first, a GetItem it already made.
+- **One suite:** O1-O4 untouched. The bet moved: the deployment's move into its workspace, step 4.
+- **What it is not:** no mark written in any deployment (no verify, no opening, and `run --apply` still refused), no
+  route, no hold, no opening of writes.
+
 ## [7.475.00] - 2026-12-08
 
 Default's own whole-source erasure: a route past the move for erasing one of default's sources. It reaches default's

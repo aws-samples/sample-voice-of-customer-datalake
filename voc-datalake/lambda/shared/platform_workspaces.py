@@ -58,7 +58,7 @@ from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_k
 from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import marked_workspace
+from shared.migration_mark import mark_names
 from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
@@ -214,15 +214,17 @@ def migrating_default(table: Any) -> str | None:
     (D8): a deployment-scope erasure that runs after writes open, whenever it was queued (one queued under the freeze
     included), is refused, named, at its run (7.461.00: jobs/retention/handler.py ``DeploymentMoved``, through
     shared/migration_mark.py ``deployment_moved``), and default's own erasure reaches the deployment's old keys (the
-    design's other direction), still to build before M3 writes a mark. A mark
-    naming another workspace than the guard's reaches nothing. Two to four strongly consistent GetItems; a failed read
-    raises (never read as no default)."""
+    design's other direction: jobs/retention/handler.py ``_as_the_deployment``, 7.469.00). A mark
+    naming another workspace than the guard's reaches nothing; a mark row naming no workspace id raises
+    (shared/migration_mark.py ``MalformedMark``: never read as no mark, which would miss default's copies). Two to
+    four strongly consistent GetItems; a failed read raises (never read as no default)."""
     holder, status = _default_holder(table)
     if holder is None:
         return None
     if status == MIGRATING:
         return holder
-    return holder if marked_workspace(table) == holder and deployment_frozen(table) else None
+    # under the freeze only, and through mark_names: a malformed mark raises (fails closed), never reaches nothing
+    return holder if deployment_frozen(table) and mark_names(table) == holder else None
 
 
 def active_default(table: Any) -> str | None:

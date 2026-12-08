@@ -34,6 +34,26 @@ def marked_workspace(workspaces: Any) -> str | None:
     return ws if isinstance(ws, str) and is_workspace_id(ws) else None
 
 
+class MalformedMark(Exception):
+    """A mark row is there but names no workspace id: never read as no mark by a reader whose "no mark" would let a
+    job miss data (``mark_names``)."""
+
+
+def mark_names(workspaces: Any) -> str | None:
+    """The workspace the mark names, None when there is no mark row, and ``MalformedMark`` for a row naming no
+    workspace id (M3-4 part 2: M3 writes a well-formed mark only, so such a row is a fault to stop on). The strict
+    reader of ``marked_workspace``'s one GetItem, for a reader that must fail closed: ``migrating_default``, whose
+    "no mark" under the freeze would let a deployment erasure miss default's copies while ``deployment_moved`` (any
+    row) still lets it run. A failed read raises."""
+    row = consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES)
+    if row is None:
+        return None
+    ws = row.get(MIGRATED_TO)
+    if not isinstance(ws, str) or not is_workspace_id(ws):
+        raise MalformedMark
+    return ws
+
+
 def deployment_moved(workspaces: Any) -> bool:
     """Whether the deployment has moved and writes are open: a mark row is there (any mark, a malformed one too: only
     an absent row is "not moved", so a guard that reads it never fails open) and M3's freeze row is gone
