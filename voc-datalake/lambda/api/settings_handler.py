@@ -156,7 +156,7 @@ from shared.scope_names import (
     scoped_company_context,
     scoped_design_system,
 )
-from shared.scoped_keys import scoped_object_key, scoped_pk
+from shared.scoped_keys import scoped_pk
 from shared.source_erasure import (
     SourceLocked,
     acquire_source_lock,
@@ -1699,16 +1699,12 @@ LOGO_URL_TTL_SECONDS = 3600
 # The row attributes and key prefix live in shared/company_logo.py (the prototype build reads them too).
 LOGO_KEY_ATTR = company_logo.LOGO_KEY_ATTR
 LOGO_PENDING_KEY_ATTR = company_logo.LOGO_PENDING_KEY_ATTR
+# Read by this module's tests only since 7.439.00 (its check is company_logo.uploaded_logo_key); kept so their
+# accepted verdicts stand (scripts/audit/allowlists/py_reachability.json).
 LOGO_KEY_PREFIX = company_logo.LOGO_KEY_PREFIX
-# The logo "Use this logo" stores for the draft: what a PUT may name as ``logo_id``.
-DRAFT_LOGO_ID_RE = re.compile(r'logo_[0-9a-f]{12}\.(png|jpg|webp)')
-
-
-def _logo_key_or_none(value: object, workspace: WorkspaceScope | None) -> str | None:
-    """``value`` when it is an uploaded logo's key of ``workspace``'s scope (its own prefix), else None."""
-    if isinstance(value, str) and value.startswith(scoped_object_key(workspace, LOGO_KEY_PREFIX)):
-        return value
-    return None
+# A row's logo key is a logo here (signed, promoted, kept by a save, drafted) exactly when the prototype's reader
+# takes it (``company_logo.uploaded_logo_key``): its scope's own ``logo_<12 hex>.<png|jpg|webp>``, never a
+# reference's ``logo_preview_*`` or another scope's key.
 
 
 def _uploaded(key: str) -> bool:
@@ -1724,8 +1720,8 @@ def _current_logo_key(table, workspace: WorkspaceScope | None) -> str | None:
     if not RAW_DATA_BUCKET:
         return None
     item = company_context.get_design_system_row(table, workspace=workspace)
-    current = _logo_key_or_none(item.get(LOGO_KEY_ATTR), workspace)
-    pending = _logo_key_or_none(item.get(LOGO_PENDING_KEY_ATTR), workspace)
+    current = company_logo.uploaded_logo_key(item.get(LOGO_KEY_ATTR), workspace)
+    pending = company_logo.uploaded_logo_key(item.get(LOGO_PENDING_KEY_ATTR), workspace)
     if pending and _uploaded(pending):
         try:
             table_view(workspace, table).update_item(
@@ -1814,7 +1810,7 @@ def put_design_system_route():
     # tokens never drops the company logo — unless the draft carries a reference's logo.
     existing = company_context.get_design_system_row(table, workspace=scope.workspace)
     kept = {attr: existing[attr] for attr in (LOGO_KEY_ATTR, LOGO_PENDING_KEY_ATTR)
-            if _logo_key_or_none(existing.get(attr), scope.workspace)}
+            if company_logo.uploaded_logo_key(existing.get(attr), scope.workspace)}
     if drafted_logo:
         kept = {LOGO_KEY_ATTR: drafted_logo}
     company_context.put_design_system(table, {
@@ -1827,13 +1823,14 @@ def _drafted_logo_key(logo_id: object, workspace: WorkspaceScope | None) -> str 
     """The object key of a ``logo_id`` from "Use this logo" (``logo_<12 hex>.<png|jpg|webp>``) in ``workspace``'s
     scope, or None when absent. A logo another scope drafted is not found there, as one that exists nowhere.
 
-    400 when it is malformed or its object does not exist (only the logo route writes one).
+    400 when it is malformed (its key is no logo the prototype's reader takes) or its object does not exist (only the
+    logo route writes one).
     """
     if logo_id in (None, ''):
         return None
-    if not isinstance(logo_id, str) or not DRAFT_LOGO_ID_RE.fullmatch(logo_id):
+    key = f'{design_assets.design_prefix(workspace)}{logo_id}' if isinstance(logo_id, str) else None
+    if key is None or company_logo.uploaded_logo_key(key, workspace) is None:
         raise ValidationError('logo_id is not a logo from "Use this logo"')
-    key = f'{design_assets.design_prefix(workspace)}{logo_id}'
     if not RAW_DATA_BUCKET or not _uploaded(key):
         raise ValidationError('logo_id: that logo file was not found; use the logo again')
     return key

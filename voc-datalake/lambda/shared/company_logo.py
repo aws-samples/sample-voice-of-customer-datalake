@@ -37,7 +37,8 @@ LOGO_KEY_ATTR = 'logo_s3_key'
 #: A new upload's key until GET /settings/design-system sees its object and promotes it.
 LOGO_PENDING_KEY_ATTR = 'logo_pending_s3_key'
 #: Every logo object key starts with this after its scope's prefix (none for the deployment, ``ws/{ws}/`` for a
-#: workspace; company_context.new_id('logo') → logo_…).
+#: workspace; company_context.new_id('logo') → logo_…); a key that only starts with it is not yet a logo (a
+#: reference's ``logo_preview_…``): ``uploaded_logo_key`` is the rule.
 LOGO_KEY_PREFIX = DESIGN_PREFIX + 'logo_'
 #: An uploaded logo's exact key after its scope's prefix (``logo_<12 hex>.<ext>``): never a reference's
 #: ``logo_preview_*``. The IAM grant has the same shape (``logo_????????????.*``, lib/stacks/core-stack.ts).
@@ -76,9 +77,11 @@ LOGO_REMOVED_INSTRUCTION = (
 )
 
 
-def _logo_key(value: object, workspace: WorkspaceScope | None) -> str | None:
+def uploaded_logo_key(value: object, workspace: WorkspaceScope | None) -> str | None:
     """``value`` when it is an uploaded logo's key under ``workspace``'s own prefix (the deployment's bare
-    ``company-context/design/``, or ``ws/{ws}/`` before it), else None: never another scope's key."""
+    ``company-context/design/``, or ``ws/{ws}/`` before it), else None: never another scope's key, nor one that only
+    starts with the prefix (a reference's ``logo_preview_*``). The settings API signs, promotes, keeps and drafts by
+    it too (api/settings_handler.py), so a row it shows a logo for is one a prototype carries."""
     prefix = re.escape(scoped_object_key(workspace, LOGO_KEY_PREFIX))
     return value if isinstance(value, str) and re.fullmatch(prefix + _UPLOADED_LOGO_TAIL, value) else None
 
@@ -87,7 +90,8 @@ def logo_keys(row: dict | None, *, workspace: WorkspaceScope | None) -> list[str
     """The keys to try, newest first: a pending upload (it may have landed), then the current logo. Only keys of
     ``workspace``'s own logo objects: a row naming another workspace's or the deployment's key names none."""
     row = row or {}
-    keys = [_logo_key(row.get(LOGO_PENDING_KEY_ATTR), workspace), _logo_key(row.get(LOGO_KEY_ATTR), workspace)]
+    keys = [uploaded_logo_key(row.get(LOGO_PENDING_KEY_ATTR), workspace),
+            uploaded_logo_key(row.get(LOGO_KEY_ATTR), workspace)]
     return list(dict.fromkeys(key for key in keys if key))
 
 

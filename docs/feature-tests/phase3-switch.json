@@ -58595,6 +58595,63 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.439.00",
+      "aliases": [
+        "7.439.0"
+      ],
+      "title": "Company context: the settings API takes a company-logo key by the prototype reader's rule, so the two agree on every key a design-system row may hold (the item 3h-S7 left: voc-mp-g's \"the settings AP…",
+      "source": {
+        "changelog": "7.439.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e3c4b81e326ceba613225aededcac8dfcc45c3cc75560b6937a70d88bb904f2f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_promotes_no_pending_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e3c4b81e326ceba613225aededcac8dfcc45c3cc75560b6937a70d88bb904f2f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_a_save_carries_over_no_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e3c4b81e326ceba613225aededcac8dfcc45c3cc75560b6937a70d88bb904f2f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_a_save_carries_over_no_pending_key_that_is_not_an_uploaded_logos[logo_preview_ref_0000000000a1.png]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e3c4b81e326ceba613225aededcac8dfcc45c3cc75560b6937a70d88bb904f2f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

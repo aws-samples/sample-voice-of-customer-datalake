@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.439.00] - 2026-12-08
+
+Company context: the settings API takes a company-logo key by the prototype reader's rule, so the two agree on every
+key a design-system row may hold (the item 3h-S7 left: voc-mp-g's "the settings API's duplicate logo-key check").
+
+### Fixed
+
+- **One logo-key rule** (`shared/company_logo.py` `uploaded_logo_key`, before `_logo_key`): a key on the
+  design-system row (`logo_s3_key`, `logo_pending_s3_key`) is the company logo only when it is exactly its scope's
+  `company-context/design/logo_<12 hex>.<png|jpg|webp>` (the deployment's bare, a workspace's under `ws/{ws}/`), the
+  shape every write path mints. `api/settings_handler.py` calls that function where it used a `startswith` on the
+  prefix (`_logo_key_or_none`, gone): GET `/settings/design-system` signs no URL for, and promotes no pending upload
+  of, a key that only starts with it (a reference's `logo_preview_*`, another extension, more after it), and a save
+  carries no such key over (the row keeps its tokens and loses only the key that is no logo; its object is
+  untouched). The prototype's build already refused these. Another scope's key is refused by both, as before.
+  `PUT /settings/design-system`'s `logo_id` (from "Use this logo") is checked by the same function on the key it
+  makes (`DRAFT_LOGO_ID_RE`, gone, accepted the same ids), so a drafted logo is always one the build inlines. Every
+  key written today has the minted shape, so no stored logo changes; a copy that moves a design-system row to
+  another scope (3h-M2's design objects) must keep each key's `logo_<12 hex>.<ext>` byte for byte, or the copy shows
+  no logo. `settings_handler.LOGO_KEY_PREFIX` stays, read by its tests only (allowlisted in
+  `scripts/audit/allowlists/py_reachability.json`): moving them would change the digests of accepted verdicts.
+
+### Tests
+
+- `lambda/api/test/test_settings_logo_key_shape.py`, new: for five keys that only start with the logo prefix, GET
+  signs no logo and promotes no pending key (the row's pending key left as it is), a save carries over neither a
+  current nor a pending one (nor promotes it in the view it answers with), and a drafted `logo_id` of that shape is
+  a 400 with the row unchanged; the controls: the minted key is signed, kept by a save, and drafted; every key's
+  answer under `uploaded_logo_key` and `logo_keys` written out, in the deployment and in a workspace, another
+  workspace's and the other scope's included. 39 of its 49 cases red on 833b482ac (the drafted-id cases pin what
+  `DRAFT_LOGO_ID_RE` already refused).
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** held: a workspace's writer and reader still take only its own keys,
+  now by one rule, pinned in both scopes. **6 (build it as if it is already a service)** advanced, least privilege:
+  the settings API signs a URL only for an object of the shape the IAM grant (`logo_????????????.*`) and the
+  prototype's reader name, no longer for any object of its scope that only starts with `logo_`. **D1 and D2
+  (configuration is primary data, kept)** held: the save already replaces the whole row; what it no longer carries
+  over is a row attribute that names no logo, no key written today has that shape, and no object is deleted. 1-5, 7
+  and D3-D7 untouched. **What it is not:** no new route, row or object; the upload and "Use this logo" paths, the
+  IAM grant and the stored logos are unchanged.
+
 ## [7.438.00] - 2026-12-08
 
 3h-M3, slice M3-3b, part 2: M3's delta for objects. The object walks run again in each freeze's delta and copy what
@@ -104,9 +147,9 @@ with `If-Match` on the ETag of the copy compared.
   to measure in the staged rehearsal.
 - **A feedback item's own objects** copied inline by the feedback step (`_object_ready`) are compared by size,
   headers and tags only, as in M2; their bytes are the object walk's to compare.
-- **The S3 prefixes of 7.436.00** (`memory-imports/`, the import bucket's `processed/`; not on this branch yet) walk
-  in the delta as the other prefixes do: a changed copy there stops it until their plans say whether they change in
-  place, each checked against its bucket's policy.
+- **The S3 prefixes of 7.436.00** (`memory-imports/`, the import bucket's `processed/`) refuse `delta_not_built` in
+  a delta pass since the carry (above), until their plans say whether they change in place, each checked against
+  its bucket's policy (a `processed/` copy fires the import trigger).
 - **A source deleted since its copy** keeps it until part 3 (the tombstones), as for the rows.
 
 ### Tenet check
