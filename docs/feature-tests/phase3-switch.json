@@ -72776,6 +72776,151 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.461.00",
+      "aliases": [
+        "7.461.0"
+      ],
+      "title": "3h-M3, the cut-over, slice M3-4's refusal: after the deployment has moved and writes are open, an erasure that stays the deployment's (by author, source_id, csv_row_id or a whole source) fails, named; an erasure by email and the daily window run as before.",
+      "source": {
+        "changelog": "7.461.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_an_erasure_by_name_fails_named_deletes_nothing_and_frees_the_lock",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_a_whole_source_erasure_is_refused_saying_it_has_no_route_yet",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_an_erasure_that_started_under_the_freeze_is_refused_when_it_resumes_after_the_opening",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_under_the_freeze_a_deployment_erasure_still_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_an_erasure_by_email_runs_as_before",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_a_workspaces_own_erasure_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_the_daily_window_still_enforces_retention",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "dd9a3c0fc456493c3938b0a78e1d3f05112f9e321d419a1557a724d3b7cdaf94",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_no_mark_is_not_moved_and_reads_no_freeze_row",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "563762947f6f063d9bbc370fcca857e1ac54cf1952acb2d5550b80c4c951afa0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_a_mark_under_the_freeze_is_not_yet_moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "563762947f6f063d9bbc370fcca857e1ac54cf1952acb2d5550b80c4c951afa0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_a_mark_with_the_freeze_lifted_is_moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "563762947f6f063d9bbc370fcca857e1ac54cf1952acb2d5550b80c4c951afa0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_a_malformed_mark_with_the_freeze_lifted_is_moved_too",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "563762947f6f063d9bbc370fcca857e1ac54cf1952acb2d5550b80c4c951afa0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_moved.py::test_a_failed_read_of_the_freeze_row_raises_never_read_as_not_moved",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "563762947f6f063d9bbc370fcca857e1ac54cf1952acb2d5550b80c4c951afa0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: the retention worker refuses, named, an erasure that stays the deployment's once the deployment has moved and writes are open. Pinned at the unit layer against moto through the handler (an erasure by name or a whole source refused, deleting nothing and freeing the lock; one resumed after the opening refused; under the freeze still run; an erasure by email, a workspace's own erasure and the daily window run as before, the window still deleting an item past it) and deployment_moved's own cases. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2), once the mark is written.",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

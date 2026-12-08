@@ -111,7 +111,10 @@ Since 7.316.00 it holds the migration lock from its first step to its last (migr
 first phase of each invocation, renewed at each hand-over, released at the finish); while another holder has it, the
 run waits, bounded, and hands over unchanged (``waiting``), failing (named) only past ``MAX_LOCK_WAITS``; one that takes
 it too late in its invocation hands over holding it (``continued``); a daily window that cannot take it in its first
-invocation completes having run nothing (``skipped: migration_lock`` on its audit row).
+invocation completes having run nothing (``skipped: migration_lock`` on its audit row). Since 7.461.00, once it holds
+the lock, an erasure that names no workspace and stays the deployment's (by author, ``source_id``, ``csv_row_id``, a
+whole source) after M3's mark and the opening of writes fails, named (``DeploymentMoved``), at each invocation; an
+erasure by email and the daily window run as before.
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
 ``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
@@ -183,6 +186,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
+from shared.migration_mark import deployment_moved
 from shared.platform_workspaces import migrating_default
 from shared.retention import (
     BOARD_COUNTER,
@@ -193,6 +197,7 @@ from shared.retention import (
     WORKSPACE_ERASE_FIELDS,
     WORKSPACE_ITEM_COUNTER,
     WORKSPACE_RADAR_COUNTER,
+    reaches_workspaces,
 )
 from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, load_windows
 from shared.scheduled_runs import deployment_run
@@ -310,6 +315,34 @@ def _tables() -> dict[str, Any]:
 # ============================================
 # Run setup (one per mode)
 # ============================================
+
+class DeploymentMoved(registries.NeedsAnAdmin):
+    """An erasure that names no workspace and stays the deployment's (by author, ``source_id``, ``csv_row_id``, or a
+    whole source: shared/retention.py ``reaches_workspaces`` false), run after M3's mark and the opening of writes
+    (shared/migration_mark.py ``deployment_moved``): it fails, named, before that invocation reads or deletes
+    anything (a resume keeps what earlier invocations did). Run past that point it would miss default's copies of the deployment's data (the reach past the mark ends at the opening:
+    shared/platform_workspaces.py ``migrating_default``) and could reach default's own data (D8). Checked at each
+    invocation, so one queued under the freeze and run after the opening is refused too. An erasure by email (it
+    reaches every workspace, and alone walks the deployment-only phases) and a daily window (the platform's, over every
+    workspace) run as before."""
+
+    what_to_do: ClassVar[str] = ('the deployment has moved into its default workspace and writes are open: an erasure '
+                                 'that names no workspace by author, source_id, csv_row_id or a whole source has no '
+                                 'complete route past the move yet (docs/multi-workspace.md, the cut-over mark, Open); '
+                                 'an erasure by email still runs as before')
+
+
+def _refuse_past_the_move(tables: dict[str, Any], run: dict[str, Any]) -> None:
+    """``DeploymentMoved`` when the run is an erasure it refuses: of the deployment's scope (it holds the migration
+    lock), by a field that stays the deployment's, once ``deployment_moved`` holds on voc-workspaces (when the worker
+    names it: with none, no migration ever ran here). The cheap tests first, so a window or an erasure by email reads
+    nothing more."""
+    if run.get('mode') != MODE_ERASE or not migration_hold.holds(run) or reaches_workspaces(str(run.get('field'))):
+        return
+    listing = tables.get(members.STORE_MEMBERS)
+    if listing is not None and deployment_moved(listing):
+        raise DeploymentMoved
+
 
 class RetentionWindowsNotMoved(registries.NeedsAnAdmin):
     """The platform's retention defaults are absent or corrupt (7.133.00): the run fails by name before it reads or
@@ -1238,6 +1271,9 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
             logger.info('Erasure job finished while it waited for the migration lock',
                         extra={'job_id': state['job_id']})
             return {'status': 'nothing_to_do'}
+        # 7.461.00: past the opening of writes the deployment has moved into default, whose partitions hold its own
+        # data too (D8). Checked here, at each invocation (a run, each resume), whenever the job was queued.
+        _refuse_past_the_move(tables, state)
         # 7.93.00: a window that retains nothing still replays the lineage an earlier run owed (its registries and
         # lineage phases only; retention is opt-in, so a deployment may never run a window that deletes).
         handed_over = _walk_phases(Walk(tables, context, event, state, filters, get_s3_client(),

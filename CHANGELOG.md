@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.461.00] - 2026-12-08
+
+3h-M3, the cut-over, slice M3-4's refusal (the lead's 05:12 decision (a), a precondition of the mark): **after the
+deployment has moved and writes are open, an erasure that stays the deployment's no longer runs.** Nothing changes
+for anyone until a mark exists.
+
+### Added
+
+- **`shared/migration_mark.py` `deployment_moved`**: a mark row is there (any mark, a malformed one too: only an
+  absent row is "not moved", so the guard never fails open) and M3's freeze row is gone (M3 lifts it as default opens
+  to writes). One or two strongly consistent GetItems (the freeze row only when a mark exists), on the two keys the
+  retention worker already reads (7.460.00); a failed read raises, never read as not moved.
+- **jobs/retention/handler.py `DeploymentMoved`**: an erasure that names no workspace and stays the deployment's (by
+  author, `source_id`, `csv_row_id`, or a whole source: `shared/retention.py` `reaches_workspaces` false) fails,
+  named, before that invocation reads or deletes anything (a resume keeps what earlier invocations did), once it holds the migration lock and `deployment_moved` holds. Run
+  past the opening it would miss default's copies (the reach past the mark ends there, 7.460.00) and could reach
+  default's own data (D8). Checked at every invocation (its first, each resume and hand-over), so an erasure that
+  started under the freeze and resumes after the opening is refused too; the migration lock is released. Its row says
+  plainly that such an erasure has no complete route past the move yet (Open), and that an erasure by email still
+  runs: it offers no path that does not exist.
+- **Not refused, by design:** an erasure by email (one address is one person: it reaches every workspace, default's
+  included, and alone walks the deployment-only phases: the boards, the memberships, the agents' memory, the
+  deployment board's ballots); the daily retention window (the platform's windows, over every workspace's items, the
+  platform's only retention path); a workspace's own erasure (it does not take the migration lock).
+
+### Tests
+
+- `lambda/jobs/retention/test/test_deployment_moved.py` (new, 7), against moto through the handler: after writes
+  open, an erasure by name fails named, deletes nothing and frees the lock; a whole-source erasure is refused saying
+  it has no route yet; an erasure that started under the freeze and handed over is refused at its resume after the
+  opening, deleting nothing more; under the freeze a deployment erasure still runs; after the opening an erasure by
+  email, a workspace's own erasure and the daily window run as before (the window still deletes an item past it).
+  Red with the check taken out, and with an erasure by email refused.
+- `lambda/shared/test/test_migration_mark_moved.py` (new, 5): no mark is not moved and reads no freeze row; a mark
+  under the freeze is not yet moved; a mark with the freeze lifted is moved, and a malformed one too; a failed freeze
+  read raises. Red with a malformed mark read as no mark.
+
+### Open
+
+- **No complete route past the move yet for an erasure that stays the deployment's.** By author, `source_id` or
+  `csv_row_id`, a job naming default reaches default's data but not yet the deployment's old keys; a whole-source
+  erasure never names a workspace, and default has no whole-source erasure of its own. So both are refused, named,
+  rather than run with a miss. Before part 2 writes a mark: default's own erasure reaching the deployment's old keys
+  while they exist (the design's other direction), and a route for a whole-source erasure (a decision for the lead).
+
+### Upgrade notes
+
+- Deploy as usual: no grant, table or route changes (the retention worker reads the mark's and the freeze row's keys
+  since 7.460.00).
+
+### Tenet check
+
+Tenets touched: 1 (data first: an erasure never misses what it names, and never reaches what it doesn't). Data
+tenets: D5 (an erasure that would miss default's copies fails, named, rather than complete having missed them; the
+erasure by email and the platform's windows keep every workspace's retention and erasure as before); D8 (a
+deployment-scope erasure by name, id or source never reaches default's own data after the opening). D4: the refusal
+is on the job's and audit rows. Trust (T1-T6): no grant changes. Scale (S1-S7): up to two more strongly consistent
+GetItems per invocation of a refusable erasure only (a window or an erasure by email reads nothing more); no new
+route, hot key or partition read. One suite (O1-O4): untouched. The bet: not moved. What it is not: no mark is
+written; no erasure is redirected to default by itself.
+
 ## [7.460.00] - 2026-12-08
 
 3h-M3, the cut-over, slice M3-4 part 1: **an erasure still reaches default's copies past the mark, until writes

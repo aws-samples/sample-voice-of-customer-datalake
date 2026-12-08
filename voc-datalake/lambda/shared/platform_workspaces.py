@@ -210,8 +210,9 @@ def migrating_default(table: Any) -> str | None:
     extended past the mark to the opening of writes (7.460.00; the lead's 05:12 decision (a)). It ends there because
     from then on default's partitions also hold its own new data, which a deployment-scope erasure must never reach
     (D8): a deployment-scope erasure that runs after writes open, whenever it was queued (one queued under the freeze
-    included), is refused, named, at its run, and default's own erasure reaches the deployment's old keys (the design's
-    other direction), both still to build before M3 writes a mark. A mark
+    included), is refused, named, at its run (7.461.00: jobs/retention/handler.py ``DeploymentMoved``, through
+    shared/migration_mark.py ``deployment_moved``), and default's own erasure reaches the deployment's old keys (the
+    design's other direction), still to build before M3 writes a mark. A mark
     naming another workspace than the guard's reaches nothing. Two to four strongly consistent GetItems; a failed read
     raises (never read as no default)."""
     guard = consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES)

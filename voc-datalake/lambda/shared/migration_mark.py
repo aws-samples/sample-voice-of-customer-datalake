@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from shared.aws import consistent_item
+from shared.migration_freeze import deployment_frozen
 from shared.workspace_ids import is_workspace_id
 
 #: The mark's partition in voc-workspaces (a control-plane row, never a workspace's ``WS#…``).
@@ -31,3 +32,13 @@ def marked_workspace(workspaces: Any) -> str | None:
     consistent GetItem of its key, ``MARK_READ_ATTRIBUTES`` only. A failed read raises (never read as no mark)."""
     ws = (consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) or {}).get(MIGRATED_TO)
     return ws if isinstance(ws, str) and is_workspace_id(ws) else None
+
+
+def deployment_moved(workspaces: Any) -> bool:
+    """Whether the deployment has moved and writes are open: a mark row is there (any mark, a malformed one too: only
+    an absent row is "not moved", so a guard that reads it never fails open) and M3's freeze row is gone
+    (shared/migration_freeze.py; M3 lifts it as default opens to writes). From then on default's partitions hold its
+    own data too, so an erasure that stays the deployment's must not run (jobs/retention/handler.py
+    ``DeploymentMoved``). One or two strongly consistent GetItems (the freeze row only when a mark exists); a failed
+    read raises (never read as not moved)."""
+    return consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) is not None and not deployment_frozen(workspaces)
