@@ -128,5 +128,8 @@ class TestTheRule:
         row = {'pk': f'WS#{WS}#SOURCE#web', 'sk': 'FEEDBACK#a'}
         with pytest.raises(ValueError, match='Unknown erasure field'):
             retention.erase_matches(row, 'title', 'x', None)
-        with pytest.raises(ValueError, match='cannot erase by "source"'):
-            retention.erase_matches(row, 'source', 'web', 'web', WorkspaceScope(WS))
+        # 7.475.00: a named job erases by a whole source too (default's own: the worker lets no other name one), so
+        # the filter and its twin take it; an unknown field is still refused in a workspace.
+        assert retention.erase_matches({**row, 'source_platform': 'web'}, 'source', 'web', 'web', WorkspaceScope(WS))
+        with pytest.raises(ValueError, match='Unknown erasure field'):
+            retention.erase_matches(row, 'title', 'x', None, WorkspaceScope(WS))

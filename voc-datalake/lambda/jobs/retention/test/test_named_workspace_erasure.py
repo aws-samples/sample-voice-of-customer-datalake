@@ -479,10 +479,13 @@ class TestTheFilter:
         assert scope.prefix in values
         assert 'WS#' not in values
 
-    def test_a_named_workspace_cannot_erase_a_whole_source(self):
-        """Its own Radar reviews it reaches (R2: test_radar_workspace_erasure.py); a whole source never."""
+    def test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only(self):
+        """7.475.00: default's own whole-source job (the worker lets no other workspace name one: ``_named_workspace``)
+        matches its own items of the source, never the deployment's, another workspace's or another source's."""
         scope = WorkspaceScope(WS)
-        with pytest.raises(ValueError, match='cannot erase by "source"'):
-            retention.erase_filter('source', 'web', 'web', scope=scope)
-        with pytest.raises(ValueError, match='cannot erase by "source"'):
-            retention.erase_filter('source', 'web', 'web', retention.STORE_RADAR, scope)
+        row = {'sk': 'FEEDBACK#1', 'source_platform': 'web'}
+        assert retention.erase_matches({**row, 'pk': f'WS#{WS}#SOURCE#web'}, 'source', 'web', 'web', scope)
+        for pk in ('SOURCE#web', f'WS#{WS_TWO}#SOURCE#web'):
+            assert not retention.erase_matches({**row, 'pk': pk}, 'source', 'web', 'web', scope)
+        assert not retention.erase_matches({**row, 'pk': f'WS#{WS}#SOURCE#web', 'source_platform': 'tickets'},
+                                           'source', 'web', 'web', scope)

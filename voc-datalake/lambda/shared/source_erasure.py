@@ -29,6 +29,10 @@ lock was taken over never frees its successor's. A job's ``sk`` starts with
 ``known_sources`` reads the counted sources once per ``KNOWN_SOURCES_TTL_SECONDS``
 per warm container (keys only, deduped while paging): GET and POST of
 ``/settings/erasure`` both need it.
+
+These are the deployment's whole-source job's: default's own (7.475.00) takes default's one-live-erasure lock
+instead (shared/erasure_scope.py ``put_job_row``), never the source lock, and names one of default's own sources
+(``known_sources``' ``scope``).
 """
 
 from __future__ import annotations
@@ -47,7 +51,7 @@ from shared.indexes import AGGREGATES_BY_METRIC_TYPE_INDEX
 from shared.logging import logger
 from shared.metric_keys import SOURCE_PREFIX
 from shared.retention import ERASURE_JOB_PK, ERASURE_JOB_PREFIX
-from shared.ws_repo import WORKSPACE_FIELD
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, metric_type
 
 __all__ = [
     'SourceLocked',
@@ -75,9 +79,12 @@ class SourceLocked(Exception):
     """Another erasure of the source holds its lock (the API answers 409)."""
 
 
-def _counted_sources(table: Any) -> frozenset[str]:
-    """Every source with a ``METRIC#daily_source#<id>`` row: keys only, deduped while paging, memoised."""
-    name = str(getattr(table, 'name', '') or id(table))
+def _counted_sources(table: Any, scope: WorkspaceScope | None = None) -> frozenset[str]:
+    """Every source with a ``METRIC#daily_source#<id>`` row (``scope``'s own, ``WS#{ws}#METRIC#…`` under its
+    ``WS#{ws}#source`` metric type, when given): keys only, deduped while paging, memoised."""
+    name = f"{getattr(table, 'name', '') or id(table)}#{scope.ws if scope else ''}"
+    prefix = SOURCE_PREFIX if scope is None else f'{scope.prefix}{SOURCE_PREFIX}'
+    kind = SOURCE_METRIC_TYPE if scope is None else metric_type(scope, SOURCE_METRIC_TYPE)
     now = time.monotonic()
     cached = counted_sources_cache.get(name)
     if cached is not None and now < cached[0]:
@@ -85,26 +92,27 @@ def _counted_sources(table: Any) -> frozenset[str]:
     counted: set[str] = set()
     rows = iter_query(table, {
         'IndexName': AGGREGATES_BY_METRIC_TYPE_INDEX,
-        'KeyConditionExpression': Key('metric_type').eq(SOURCE_METRIC_TYPE),
+        'KeyConditionExpression': Key('metric_type').eq(kind),
         'ProjectionExpression': 'pk',
     })
     for row in rows:
         pk = row.get('pk')
-        if isinstance(pk, str) and pk.startswith(SOURCE_PREFIX) and len(pk) > len(SOURCE_PREFIX):
-            counted.add(pk.removeprefix(SOURCE_PREFIX))
+        if isinstance(pk, str) and pk.startswith(prefix) and len(pk) > len(prefix):
+            counted.add(pk.removeprefix(prefix))
     result = frozenset(counted)
     counted_sources_cache[name] = (now + KNOWN_SOURCES_TTL_SECONDS, result)
     return result
 
 
-def known_sources(table: Any, profile_ids: Iterable[str]) -> list[str]:
-    """Sorted source ids a whole-source erasure may name: the profiles plus every counted source.
+def known_sources(table: Any, profile_ids: Iterable[str], scope: WorkspaceScope | None = None) -> list[str]:
+    """Sorted source ids a whole-source erasure may name: the profiles plus every counted source (``scope``'s own,
+    default's for its own erasure, when given; the caller reads ``scope``'s profiles).
 
     The profiles are the caller's fresh read; the counted sources come from a
     ``KNOWN_SOURCES_TTL_SECONDS`` warm-container memo (one source per day row,
     so the index holds many rows per source).
     """
-    return sorted(set(profile_ids) | _counted_sources(table))
+    return sorted(set(profile_ids) | _counted_sources(table, scope))
 
 
 def source_lock_key(source: str) -> dict[str, str]:

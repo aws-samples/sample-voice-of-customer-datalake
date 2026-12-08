@@ -20,7 +20,9 @@ The erasure routes (``POST`` / ``GET /settings/erasure``, lambda/api/settings_ha
   objects under ``ws/{ws}/``, each tombstoned first) by author, source id, CSV row or email
   (``WORKSPACE_ERASE_FIELDS``), and never the deployment's nor another workspace's; its job list is its own
   partition's. A whole-source erasure is refused there (``refuse_field_in_workspace``): the sources it may name, its
-  lock and its sweep of ``raw/{source}/`` are the deployment's.
+  lock and its sweep of ``raw/{source}/`` are the deployment's; inside the migration's own default alone
+  (``whole_source_in``, 7.475.00) its admins erase one of default's own sources, under default's one-live-erasure
+  lock, never the deployment's source lock.
 
 The workspace on a job row and on the worker's invoke event comes only from the request's resolved membership,
 through shared/workspace_routing.py ``workspace_payload`` (it drops any ``workspace_id`` the row or event carried and
@@ -47,9 +49,12 @@ from shared.erasure_jobs import (
 from shared.exceptions import AuthorizationError, ConflictError, ValidationError
 from shared.ingest_tables import table_view
 from shared.logging import logger
+from shared.migration_freeze import deployment_frozen
+from shared.platform_workspaces import is_migrations_default
 from shared.project_gate import caller_from_event
 from shared.retention import ERASURE_JOB_PREFIX, SOURCE_FIELD
 from shared.workspace import WorkspaceContext, require_workspace_admin
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import WorkspaceScope, scope_of
@@ -63,12 +68,13 @@ __all__ = [
     'refuse_field_in_workspace',
     'require_erasure_admin',
     'scoped_job_row',
+    'whole_source_in',
 ]
 
 #: The 400 of a whole-source erasure asked for in a workspace.
 WHOLE_SOURCE_NOT_IN_WORKSPACES: Final = (
     "An erasure in a workspace is by author, source_id, csv_row_id or email: a whole-source erasure is the "
-    "deployment's. Send it without X-Workspace-Id as a deployment admin.")
+    "deployment's, or default's own inside default. Send it without X-Workspace-Id as a deployment admin.")
 #: The 409 of a second erasure started in a workspace while one is live there.
 WORKSPACE_ERASURE_RUNNING: Final = 'An erasure is already running in this workspace; wait for it to finish'
 
@@ -105,19 +111,35 @@ def _scope(context: WorkspaceContext | None) -> WorkspaceScope | None:
     return scope_of(context) if context is not None else None
 
 
-def refuse_field_in_workspace(field: object, context: WorkspaceContext | None) -> None:
-    """400 for a whole-source erasure asked for in a workspace, checked before the deployment's source list or lock is
-    read. Any other field, an unknown or missing one included, goes on to the deployment path's own checks (the same
-    "field must be one of" answer). Deployment-wide nothing is refused here."""
-    if context is not None and field == SOURCE_FIELD:
+def whole_source_in(context: WorkspaceContext | None, aggregates: Any = None, workspaces: Any = None) -> bool:
+    """Whether a whole-source erasure may be asked for where ``context`` acts: deployment-wide, or inside the
+    migration's own ``default`` (7.475.00: its own sources), told apart from a workspace that took the slug before
+    7.110.00 by its create-default run record in ``aggregates`` (``is_migrations_default``; no table: never). A context
+    resolves only for an ``active`` workspace, so never while default migrates, when the deployment's job reaches its
+    copies; nor while M3's freeze row stands in ``workspaces`` (the mark to the lift: the deployment's job and M3's
+    delta still reach default's copies under locks this job never takes; no table: never). The worker checks it again
+    (jobs/retention/handler.py ``_named_workspace``)."""
+    if context is None:
+        return True
+    return (context.slug == DEFAULT_WORKSPACE_SLUG and aggregates is not None and workspaces is not None
+            and is_migrations_default(aggregates, context.ws) and not deployment_frozen(workspaces))
+
+
+def refuse_field_in_workspace(field: object, context: WorkspaceContext | None, aggregates: Any = None,
+                              workspaces: Any = None) -> None:
+    """400 for a whole-source erasure asked for in a workspace other than default (``whole_source_in``), checked
+    before any source list or lock is read. Any other field, an unknown or missing one included, goes on to the
+    path's own checks (the same "field must be one of" answer). Deployment-wide nothing is refused here."""
+    if field == SOURCE_FIELD and not whole_source_in(context, aggregates, workspaces):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
 
 
-def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None) -> dict[str, Any]:
+def scoped_job_row(row: Mapping[str, Any], context: WorkspaceContext | None, aggregates: Any = None,
+                   workspaces: Any = None) -> dict[str, Any]:
     """The erasure job row to store: deployment-wide (``context`` None) in ``JOB#erasure`` without any
     ``workspace_id``; in a workspace in its own partition with the resolved workspace set after every other field
-    (``workspace_payload``: never a value the row carried). A whole-source row never names a workspace."""
-    if context is not None and row.get('field') == SOURCE_FIELD:
+    (``workspace_payload``: never a value the row carried). A whole-source row names no workspace but default."""
+    if row.get('field') == SOURCE_FIELD and not whole_source_in(context, aggregates, workspaces):
         raise ValidationError(WHOLE_SOURCE_NOT_IN_WORKSPACES)
     return workspace_payload({**row, 'pk': job_partition(_scope(context))}, context)
 

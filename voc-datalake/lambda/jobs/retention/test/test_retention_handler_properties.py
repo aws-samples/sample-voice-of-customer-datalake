@@ -35,8 +35,8 @@ def _walk(run: dict[str, Any], event: dict[str, Any] | None = None, **tables: An
 
 
 # A workspace job's lock is renewed or released only for a run that has its job id and its workspace, with the
-# workspace, the job and an aware UTC time; a whole-source job's source lock only for a whole-source run with its
-# source. A failure of either is logged with the action and the error type only, and never fails the invocation.
+# workspace, the job and an aware UTC time; a whole-source job's source lock only for the deployment's whole-source
+# run with its source (default's own, 7.475.00, holds default's lock alone). A failure of either is logged with the action and the error type only, and never fails the invocation.
 @PROPERTY
 @given(st.booleans(), st.one_of(st.none(), workspace_ids()), st.sampled_from(['source', 'email']),
        st.sampled_from(['', 'webscraper']), st.booleans(), st.sampled_from(['renew', 'release']))
@@ -46,7 +46,8 @@ def test_a_lock_call_names_its_own_lock_and_never_fails_the_run(has_job, ws, fie
     for call, applies, args in (
             (handler._workspace_lock_call, has_job and ws is not None,
              lambda: (WorkspaceScope(ws) if ws else None, JOB)),
-            (handler._whole_source_lock_call, has_job and field == 'source' and bool(source), lambda: (source, JOB))):
+            (handler._whole_source_lock_call, has_job and field == 'source' and bool(source) and ws is None,
+             lambda: (source, JOB))):
         operation = MagicMock(side_effect=FAULT if fails else None)
         table = MagicMock()
         with patch.object(handler, 'logger') as logger:
@@ -66,14 +67,15 @@ def test_a_lock_call_names_its_own_lock_and_never_fails_the_run(has_job, ws, fie
             assert not logger.warning.called
 
 
-# A hand-over renews the run's source lock, its workspace lock and its pending exports' locks (each failure only
-# logged, as "renew"), then re-invokes the worker with the event, the mode, the phase, the cursor and the carried run.
+# A hand-over renews the run's lock (the deployment's whole-source job its source lock, default's own job, 7.475.00,
+# its workspace lock) and its pending exports' locks (each failure only logged, as "renew"), then re-invokes the
+# worker with the event, the mode, the phase, the cursor and the carried run.
 @PROPERTY
-@given(workspace_ids(), st.sampled_from(['items', 'boards', 'exports']), st.one_of(st.none(), st.just({'pk': 'x'})),
-       st.booleans())
+@given(st.one_of(st.none(), workspace_ids()), st.sampled_from(['items', 'boards', 'exports']),
+       st.one_of(st.none(), st.just({'pk': 'x'})), st.booleans())
 def test_a_hand_over_renews_every_lock_and_carries_the_run(ws, phase, cursor, fails):
-    run = {'job_id': JOB, 'field': 'source', 'source': 'webscraper', 'workspace_id': ws, 'mode': MODE_ERASE,
-           'run_id': 'r1'}
+    run = {'job_id': JOB, 'field': 'source', 'source': 'webscraper', 'mode': MODE_ERASE, 'run_id': 'r1',
+           **({'workspace_id': ws} if ws else {})}
     walk = _walk(run, {'job_id': JOB, 'value': 'v'})
     side = FAULT if fails else None
     with patch.object(handler, 'refresh_source_lock', side_effect=side) as source_lock, \
@@ -82,13 +84,15 @@ def test_a_hand_over_renews_every_lock_and_carries_the_run(ws, phase, cursor, fa
             patch.object(handler, 'carried_state', return_value={'carried': True}), \
             patch.object(handler, 'invoke_lambda_async') as invoke, patch.object(handler, 'logger') as logger:
         assert handler._hand_over(walk, phase, cursor) == {'status': 'continued', 'run_id': 'r1'}
-    assert source_lock.call_args.args[1:3] == ('webscraper', JOB)
-    assert workspace_lock.call_args.args[1:3] == (WorkspaceScope(ws), JOB)
+    if ws is None:
+        assert (source_lock.call_args.args[1:3], workspace_lock.called) == (('webscraper', JOB), False)
+    else:
+        assert (source_lock.called, workspace_lock.call_args.args[1:3]) == (False, (WorkspaceScope(ws), JOB))
     renew.assert_called_once_with(run, walk.aggregates)
     invoke.assert_called_once_with('voc-retention', {'job_id': JOB, 'value': 'v', 'mode': MODE_ERASE, 'phase': phase,
                                                      'cursor': cursor, 'run': {'carried': True}})
-    expected = [('Could not update the source erasure lock', {'action': 'renew', 'error_type': 'ClientError'}),
-                ('Could not update the workspace erasure lock', {'action': 'renew', 'error_type': 'ClientError'}),
+    held = 'workspace erasure' if ws else 'source erasure'
+    expected = [(f'Could not update the {held} lock', {'action': 'renew', 'error_type': 'ClientError'}),
                 ('Could not renew the workspace export locks', {'error_type': 'ClientError'})] if fails else []
     assert [(call.args[0], call.kwargs['extra']) for call in logger.warning.call_args_list] == expected
 

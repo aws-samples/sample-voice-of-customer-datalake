@@ -24,7 +24,8 @@ Which rows a run reaches (``row_matcher``):
 
 Which partitions (``scopes``), exactly as the same run reaches feedback items (shared/retention.py
 ``reaches_workspaces``, ``erase_filter``'s ``scope``): a job that names one workspace walks that workspace's test
-partition only (by email or by name); every other run walks the deployment's ``FEEDBACK_FORM_TEST`` first, then, for a
+partition only (by email or by name, and default's own whole-source job of ``feedback_form``, 7.475.00, all of it);
+every other run walks the deployment's ``FEEDBACK_FORM_TEST`` first, then, for a
 retention window (the windows are the deployment's, for every workspace) or an erasure by email (one address is one
 person), every listed workspace's (workspaces.py: the platform's listing, with its re-walk passes), when voc-workspaces
 is configured. An erasure by name or a whole-source erasure stays the deployment's, as for feedback items, and since
@@ -124,8 +125,9 @@ def row_matcher(run: Mapping[str, Any], value: str) -> RowMatch | None:
         return _older_than(cutoff) if isinstance(cutoff, str) and cutoff else None
     field, source = run.get('field'), run.get('source')
     if field == SOURCE_FIELD:
-        # A whole-source erasure is the deployment's (a job that names a workspace never is one).
-        return (lambda _row: True) if source == FEEDBACK_FORM_SOURCE and workspaces.named(run) is None else None
+        # A whole-source erasure of the forms' source: every test row it walks (the deployment's job its own
+        # partition; default's own job, 7.475.00, default's own partition only).
+        return (lambda _row: True) if source == FEEDBACK_FORM_SOURCE else None
     if source not in (None, '', FEEDBACK_FORM_SOURCE) or not isinstance(field, str) or not value:
         return None
     contact = _PERSON_FIELDS.get(field)

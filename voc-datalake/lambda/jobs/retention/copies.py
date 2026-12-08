@@ -34,6 +34,7 @@ from typing import Any, Final
 from jobs.retention import exports, workspaces
 from jobs.retention.runs import (
     MODE_ERASE,
+    job_scope,
     note_erased_source,
     note_lineage_workspace,
     note_radar_workspace,
@@ -270,14 +271,18 @@ class ItemDeleter:
     def _one_upload(self, item: Mapping[str, Any], key: str) -> None:
         source = item_source(item)
         whole_source = self._run.get('field') == SOURCE_FIELD and source == self._run.get('source')
-        if whole_source and not retention.is_deletable_upload(key):
+        # Default's own whole-source job (7.475.00): its own uploads and its own folder of the source (``ws/{d}/…``).
+        named = job_scope(self._run) if whole_source else None
+        if whole_source and not retention.is_deletable_upload(key, named):
             swept = retention.raw_source_prefix(source)
+            if swept is not None and named is not None:
+                swept = retention.migration_copy_key(swept, named)
             if swept is None or not key.startswith(swept):
                 note_review_file(self._run, key)
         elif not whole_source:
             note_review_file(self._run, key)
         elif key not in self._uploads_done:
-            self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key)
+            self._run['deleted_objects'] += retention.delete_whole_upload(self._s3, self._bucket, key, named)
             self._uploads_done.add(key)
         self._copied_upload(item, key, whole_source)
 

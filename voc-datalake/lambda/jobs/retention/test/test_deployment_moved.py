@@ -47,7 +47,7 @@ def test_after_writes_open_a_whole_source_erasure_is_refused_saying_it_has_no_ro
     result = handler.handle_event(_job(aws, 'source', 'feedback_form', source='feedback_form'), worker_context)
     assert (result['status'], _left(aws, default)) == ('failed', {'jane', 'john'})
     job, _audit = erasure_rows(aws, JOB_ID)
-    assert 'no complete route past the move yet' in job['error']
+    assert 'a whole-source erasure past the move names the default workspace' in job['error']   # 7.475.00
 
 
 def test_an_erasure_that_started_under_the_freeze_is_refused_when_it_resumes_after_the_opening(

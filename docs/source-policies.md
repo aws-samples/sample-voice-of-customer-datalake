@@ -509,9 +509,22 @@ How it works:
   retention window does not run it: a window's deleted items stay in an export until it expires (10 days). A job that already finished keeps its
   outcome: a repeated invocation that fails never turns a completed workspace job into failed. A **whole-source erasure** in a
   workspace is refused (400) before anything is read (an unknown field gets the usual "field must be one of"
-  answer): the sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's (a
-  workspace's own whole-source erasure, over its counters, its own lock and `ws/{ws}/raw/<source>/`, is a
-  follow-up). A workspace's job never blocks the deployment's whole-source erasure of the same source. **A
+  answer): the sources it may name, its lock and its sweep of `raw/<source>/` are the deployment's. **The
+  migration's own default has its own** (7.475.00), once the cut-over is over (default `active` and M3's freeze row
+  lifted; its slug `default` and M2's create-default run record naming it, so a workspace that took the slug before
+  7.110.00 is refused): its admins name one of its own
+  sources (its profiles and its counted sources), the job row is default's (`WS#{d}#JOB#erasure`, under its
+  one-live-erasure lock, never the deployment's source lock), and the worker erases default's items of the source
+  (their objects with them, default's own CSV / JSON uploads of the source deleted; its counters through the
+  aggregator's REMOVE path), default's form test rows for `feedback_form`, then sweeps `ws/{d}/raw/<source>/` and
+  `ws/{d}/silver/<source>/` (for `s3_import` the raw folder is listed, never deleted). The worker checks again that
+  the job names the migration's active default (`_named_workspace`). While default migrates the deployment's job
+  reaches its copies instead. **After the move, until the cleanup removes the deployment's originals of default's
+  items, erasing a whole source of default takes two jobs:** default's own (this one) and the deployment's
+  whole-source job of the source, run before the cut-over's freeze (the reverse reach, 7.469.00, never covers a whole
+  source). The web
+  app's whole-source panel stays deployment-wide: default's own job is the API's until a web follow-up. Any other
+  workspace's own whole-source erasure is still a follow-up. A workspace's job never blocks the deployment's whole-source erasure of the same source. **A
   workspace's job reads no Scan except in two fallbacks** (since 7.96.00, `lambda/jobs/retention/item_walk.py`): it
   reads its own workspace's index partitions of `voc-feedback`, filtered there by the Scan's own filter
   (`shared/retention.py` `erase_filter` in the workspace: both indexes project every attribute) and returning their

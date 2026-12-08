@@ -550,9 +550,11 @@ function startErasure(body, shared, workspace) {
   return queueErasure({ field, value, source, legalBasis, workspace });
 }
 
-/** The real route's words (shared/erasure_scope.py WHOLE_SOURCE_NOT_IN_WORKSPACES). */
+/** The real route's words (shared/erasure_scope.py WHOLE_SOURCE_NOT_IN_WORKSPACES). The real route accepts one inside
+ *  the migration's own default (7.475.00); the mock's workspaces are acme and juniper, none of them default, so here
+ *  every workspace refuses it. */
 const WHOLE_SOURCE_NOT_IN_WORKSPACES = "An erasure in a workspace is by author, source_id, csv_row_id or email: a whole-source "
-  + "erasure is the deployment's. Send it without X-Workspace-Id as a deployment admin.";
+  + "erasure is the deployment's, or default's own inside default. Send it without X-Workspace-Id as a deployment admin.";
 
 function queueErasure({ field, value, source, legalBasis, workspace }) {
   const job = {

@@ -18,6 +18,114 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.475.00] - 2026-12-08
+
+Default's own whole-source erasure: a route past the move for erasing one of default's sources. It reaches default's
+own keys only: 7.469.00's reverse reach to the deployment's old keys covers author, `source_id` and `csv_row_id`, never
+a whole source.
+
+### Added
+
+- **`POST /settings/erasure {field: 'source'}` inside the migration's own default**, by its admins, once the cut-over
+  is over: default `active`, and M3's freeze row gone (the mark to the lift is refused: the deployment's whole-source
+  job and M3's delta still reach default's copies then, under locks this job never takes).
+  - The migration's own default is recognised by its slug `default` and M2's create-default run record naming it
+    (`MIGRATION#runs`, step `create-default`, outcome `created`: `platform_workspaces.is_migrations_default`). So a
+    workspace that took the slug before 7.110.00 is refused, and a context resolves only for an active workspace.
+  - It names one of default's own sources: its profiles and its counted sources (`known_sources(…, scope)`).
+    `GET /settings/erasure` lists them inside default.
+  - The job row is default's own (`WS#{d}#JOB#erasure`, naming default), under its one-live-erasure lock. It never
+    takes the deployment's source lock.
+  - Any other workspace still gets the 400 (`whole_source_in`; its text now names default's exception, the dev mock's
+    copy too).
+  - **IAM:** the settings role may read M3's freeze row, its keys alone on its one partition
+    (`migrationFreezeReadStatement`, the scheduled jobs' statement, in a customer-managed policy of its own,
+    `SettingsLambdaMigrationFreezeRead`: the role's inline policy keeps no voc-workspaces statement and its size is
+    unchanged). Two GetItems per whole-source start in default (the field's check and the job row's, each with its
+    `MIGRATION#runs` Query), one per `GET /settings/erasure` there.
+- **The worker runs it** (`jobs/retention/handler.py`):
+  - `_named_workspace` lets a whole-source job name the migration's default alone, once the cut-over is over: the
+    slug's active holder (`platform_workspaces.active_default`), its create-default record, and `migrating_default`
+    answering none (not migrating, and not from the mark to the freeze's lift) with no freeze row standing (as the
+    route asks, so the two agree in every state), all read again. Any other job fails before anything is read.
+  - Nothing it holds excludes M3: the two never overlap because the cut-over only moves forward (M3 freezes only
+    while default migrates and no mark is set). A later slice that freezes again after the mark must take the
+    migration lock in this job.
+  - It erases default's items of the source and their objects. Default's own CSV / JSON uploads of the source are
+    deleted, as the deployment's job deletes its own (`retention.is_deletable_upload`'s `scope`). It also erases
+    default's `feedback_form` test rows.
+  - Its raw phase then sweeps `ws/{d}/raw/{s}/` and `ws/{d}/silver/{s}/` (`whole_source_targets`). For `s3_import`
+    the raw folder is listed for review, never deleted, as before.
+  - It holds none of the deployment's locks and reaches none of the deployment's keys; it never runs beside the
+    deployment's whole-source job or M3's delta, which hold them.
+  - `shared/retention.py` `NAMED_ERASE_FIELDS`: a named job's filters take `source`.
+  - **The reverse reach flips an explicit set** (`handler.REVERSE_REACH_FIELDS`: author, `source_id`, `csv_row_id`)
+    instead of every field that stays the deployment's (`reaches_workspaces` false), so default's own whole-source job
+    keeps its own walk (default's lock alone, `ws/{d}/` alone) and is never run as the deployment's scope.
+  - `DeploymentMoved`'s text names default's own route for a whole source.
+
+### Tests
+
+Each new one red before:
+- `jobs/retention/test/test_default_whole_source_erasure.py`:
+  - default's job erases its items of the source and its own folders only;
+  - default's own CSV upload of the source is deleted, not listed;
+  - default's `feedback_form` test rows go, and no other scope's do;
+  - a workspace that took the slug without a create-default record fails;
+  - the sweep's targets (the `s3_import` listing included);
+  - the record's keys are M2's (lockstep);
+  - default's job fails while a freeze row stands with no mark (the route's own state);
+  - default's job fails inside the cut-over (the mark and the freeze row both there), and runs past it (the mark,
+    no freeze).
+  - A job named for another workspace, default's while it migrates and default's once it is no longer active
+    (being deleted) fail (guards, green before).
+- `api/test/test_default_whole_source_erasure_route.py`:
+  - default's admin starts one, under default's lock and never the source lock, and the worker's event names default;
+  - default lists its own sources, another workspace none;
+  - a workspace that took the slug is refused, and so is a start while M3's freeze row stands;
+  - another workspace (also one a create-default record names: its slug alone refuses it), an unknown or
+    unconfirmed source and an editor are refused (guards, green before).
+- Changed to the new rule: `test_retention_properties.py` (a named whole-source run sweeps raw before its exports;
+  a named whole-source job without the tables to check default with fails) and `test_named_workspace_erasure.py` (a
+  named whole-source filter reaches that workspace's own items only), `test_retention_handler_properties.py` (a named
+  whole-source run holds and renews default's lock alone, the deployment's its source lock) and
+  `shared/test/test_erase_matches.py` (a named filter erases by a whole source; an unknown field is still refused).
+- `jobs/retention/test/test_default_whole_source_erasure.py` also: default's whole-source job past the mark keeps its
+  `workspace_id`, holds default's lock alone and takes no migration lock (red with 7.469.00's flip).
+- `test_deployment_moved.py`: the deployment's whole-source job past the move is refused naming default's own route.
+- `lib/stacks/api-settings-freeze-read.test.ts`: the settings role reads the freeze row's keys alone, by GetItem (red
+  without the grant), attached to the role (its `ManagedPolicyArns`).
+
+### Upgrade notes
+
+- The job needs the cut-over over (default `active`, the freeze row lifted), so it is useful only after M3.
+- **After the move, until the cleanup removes the deployment's originals of default's items, erasing a whole source
+  of default takes two jobs:** this one (default's own keys) and the deployment's whole-source job of the same source
+  (the deployment's old keys), run before the cut-over's freeze: from the freeze it waits for M3's lock, and 7.461.00's
+  refusal stops it after the opening. The reverse reach (7.469.00) does not cover a whole source. Default's own job
+  runs past the move: it names default, so 7.461.00's refusal lets it (tested).
+
+### Tenet check
+
+- **D5 (Customer data is never removed. A legal obligation is the only exception):** advanced for default's own keys
+  after the move: its items, objects, uploads, test rows and folders of the source. Not yet for the deployment's
+  originals of default's items, which stay at the deployment's keys until the cleanup (the upgrade notes' two jobs).
+- **D8:** the job is default's own: its admins, its sources, its lock, its keys. No other workspace and nothing of the
+  deployment is reached by it, and a workspace that took the slug is not default.
+- **D4:** tombstones and the job's audit row, as for every erasure.
+- **Tenet 4 (Headless by design):** the rule lives in the API and the worker, the same for every client.
+- **Tenet 6 (Build it as if it is already a service), least privilege:** one new read, the freeze row's keys alone;
+  the job holds default's lock alone, and runs only when nothing holding the deployment's locks can reach the same
+  keys.
+- **What it is not:**
+  - no other workspace's whole-source erasure;
+  - no web app change: Administration's whole-source panel stays deployment-wide (it lists and starts without
+    `X-Workspace-Id`), so default's own is the API's until a web follow-up;
+  - not the deployment's old keys of a whole source (extending the reverse reach to one would take the source lock
+    and sweep both targets: a design of its own);
+  - not the engineering lineage marks: a named job skips that phase, as every named job does (the engineering runs
+    cite the deployment's own feedback).
+
 ## [7.474.00] - 2026-12-08
 
 The Agents page says an automation that is on has no owner to run as from the moment it has none, not only once the

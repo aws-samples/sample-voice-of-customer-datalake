@@ -106,6 +106,7 @@ from shared.erasure_scope import (
     refuse_field_in_workspace,
     require_erasure_admin,
     scoped_job_row,
+    whole_source_in,
 )
 from shared.exceptions import (
     ConfigurationError,
@@ -198,7 +199,7 @@ from shared.workspace_plugin_store import WORKSPACE_PARAMETER_KEY_ENV, WORKSPACE
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import CLAIMED, claim_inbox, claimed_by, release_inbox, workspace_payload
 from shared.workspace_settings import settings_key
-from shared.ws_repo import WorkspaceScope, optional_scope, ws_table
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, optional_scope, scope_of, ws_table
 
 dynamodb = get_dynamodb_resource()
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
@@ -2748,17 +2749,17 @@ class ErasureRequest:
     legal_basis: str
 
 
-def _erasure_request(body: dict) -> ErasureRequest:
+def _erasure_request(body: dict, context: WorkspaceContext | None) -> ErasureRequest:
     """The request from a POST body, or 400. ``legal_basis`` is required (shared/legal_basis.py)."""
     try:
         legal_basis = required_legal_basis(body.get('legal_basis'))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    field, value, source = _erasure_target(body)
+    field, value, source = _erasure_target(body, context)
     return ErasureRequest(field, value, source, legal_basis)
 
 
-def _erasure_target(body: dict) -> tuple[str, str, str | None]:
+def _erasure_target(body: dict, context: WorkspaceContext | None) -> tuple[str, str, str | None]:
     """``(field, value, source)`` from a POST body, or 400."""
     field = body.get('field')
     if field not in ERASE_FIELDS:
@@ -2774,32 +2775,37 @@ def _erasure_target(body: dict) -> tuple[str, str, str | None]:
     if field in SOURCE_SCOPED_ERASURE_FIELDS and not source:
         raise ValidationError(f'source is required when field is {field}')
     if field == SOURCE_FIELD:
-        source_value, source_id = _whole_source_request(body, value.strip(), source)
+        source_value, source_id = _whole_source_request(body, value.strip(), source, context)
         return field, source_value, source_id
     return field, value.strip(), source
 
 
-def _erasable_sources() -> list[str]:
-    """The source ids a whole-source erasure may name (shared/source_erasure.py)."""
+def _erasable_sources(context: WorkspaceContext | None = None) -> list[str]:
+    """The source ids a whole-source erasure may name (shared/source_erasure.py): the deployment's, or, inside
+    default (7.475.00), default's own profiles and counted sources."""
+    scope = scope_of(context) if context is not None else None
     try:
-        profile_ids = [profile['id'] for profile in load_source_profiles(_configured_table())]
+        profile_ids = [profile['id'] for profile in load_source_profiles(_configured_table(), scope)]
     except ValueError:
         logger.warning('Stored source profiles are invalid; listing counted sources only')
         profile_ids = []
-    return known_sources(_configured_table(), profile_ids)
+    return known_sources(_configured_table(), profile_ids, scope)
 
 
-def _whole_source_request(body: dict, value: str, source: str | None) -> tuple[str, str]:
-    """``(value, source)`` of a whole-source erasure: confirmed, known, and not already being erased."""
+def _whole_source_request(body: dict, value: str, source: str | None,
+                          context: WorkspaceContext | None) -> tuple[str, str]:
+    """``(value, source)`` of a whole-source erasure: confirmed, known where it is asked (the deployment's sources,
+    or default's own), and, deployment-wide, not already being erased (default's own job takes default's
+    one-live-erasure lock instead: shared/erasure_scope.py ``put_job_row``)."""
     if not SOURCE_ID_RE.match(value):
         raise ValidationError('value must be a source id when field is source')
     if source is not None and source != value:
         raise ValidationError('source must equal value when field is source')
     if body.get('confirm') != value:
         raise ValidationError('confirm must repeat the source id')
-    if value not in _erasable_sources():
+    if value not in _erasable_sources(context):
         raise ValidationError('Unknown source')
-    if blocking_job(_configured_table(), value, datetime.now(UTC)) is not None:
+    if context is None and blocking_job(_configured_table(), value, datetime.now(UTC)) is not None:
         raise ConflictError('An erasure of this source is already running')
     return value, value
 
@@ -2848,9 +2854,10 @@ def _new_erasure_job(request: ErasureRequest, event: dict, context: WorkspaceCon
     if request.source:
         item['source'] = request.source
     # The workspace the job erases in: the request's resolved membership only, never the body (shared/erasure_scope.py).
-    item = scoped_job_row(item, context)
-    if request.field == SOURCE_FIELD:
-        # Closes the race the live-job check leaves open (shared/source_erasure.py).
+    item = scoped_job_row(item, context, _configured_table(), get_workspaces_table())
+    if request.field == SOURCE_FIELD and context is None:
+        # Closes the race the live-job check leaves open (shared/source_erasure.py). Default's own job holds default's
+        # one-live-erasure lock instead (``put_job_row``).
         try:
             acquire_source_lock(_configured_table(), request.value, job_id, now)
         except SourceLocked as exc:
@@ -2872,7 +2879,7 @@ def _release_erasure_lock(job: dict) -> None:
     Best effort on an error path: a failed release must not hide the original
     error, and an unreleased lock goes stale after ``STALE_AFTER`` anyway.
     """
-    if job.get('field') != SOURCE_FIELD:
+    if job.get('field') != SOURCE_FIELD or job.get(WORKSPACE_FIELD):
         return
     try:
         release_source_lock(_configured_table(), str(job.get('source')), job['job_id'], datetime.now(UTC))
@@ -2893,15 +2900,16 @@ def start_erasure_route():
     nothing here logs it.
 
     With ``X-Workspace-Id`` (shared/erasure_scope.py): the workspace's member admins, by author, source_id,
-    csv_row_id or email; the job erases that workspace's items only. Without it the deployment's admins, as before.
+    csv_row_id or email, and inside the migration's own default by a whole source too (7.475.00); the job erases that
+    workspace's items only. Without it the deployment's admins, as before.
     """
     event = app.current_event.raw_event
     context = require_erasure_admin(_erasure_workspace, event, write=True)
     if not RETENTION_FUNCTION:
         raise ConfigurationError('Retention worker not configured')
     body = json_object_body(app)
-    refuse_field_in_workspace(body.get('field'), context)
-    request = _erasure_request(body)
+    refuse_field_in_workspace(body.get('field'), context, _configured_table(), get_workspaces_table())
+    request = _erasure_request(body, context)
     job = _new_erasure_job(request, event, context)
     try:
         invoke_lambda_async(RETENTION_FUNCTION, job_event(job['job_id'], request.value, context))
@@ -2924,11 +2932,13 @@ def list_erasure_route():
     """The newest erasure jobs (admin), at most 20, and the sources a whole-source erasure may name.
 
     With ``X-Workspace-Id`` the workspace's admins see that workspace's jobs only, and no source (a whole-source
-    erasure is the deployment's); without it the deployment's admins see the jobs that name no workspace."""
+    erasure is the deployment's) but inside default its own (7.475.00); without it the deployment's admins see the
+    jobs that name no workspace."""
     context = require_erasure_admin(_erasure_workspace, app.current_event.raw_event)
     jobs = listed_jobs(_configured_table(), context, MAX_LISTED_ERASURE_JOBS)
     return {'jobs': [erasure_job_view(item) for item in jobs],
-            'sources': _erasable_sources() if context is None else []}
+            'sources': _erasable_sources(context) if whole_source_in(context, _configured_table(),
+                                                                     get_workspaces_table()) else []}
 
 
 @api_handler

@@ -37,7 +37,8 @@ import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
 import {
-  grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
+  grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, migrationFreezeReadStatement,
+  PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
 } from '../utils/workspace-resolution-grants';
 import { briefingApiWiring } from './briefing-worker';
 import { grantImageModelProbe, grantWebSearchModelProbe } from './api-marketplace';
@@ -526,6 +527,14 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // policy for a member admin only (no platform-admin entry); the job's deletes stay voc-retention's.
   ctx.props.userPool.grant(settingsRole, 'cognito-idp:AdminListGroupsForUser', 'cognito-idp:AdminGetUser');
   const workspaceResolutionEnv = grantWorkspaceResolution(ctx.props.workspacesTable, settingsRole);
+  // 7.475.00: default's own whole-source erasure is refused while M3's freeze row stands (shared/erasure_scope.py
+  // `whole_source_in`): the row's keys alone, its one partition, never a write. In a customer-managed policy of its
+  // own, as the role's other voc-workspaces reads are (the resolution policy): its inline policy keeps no
+  // voc-workspaces statement, and its size is unchanged.
+  settingsRole.addManagedPolicy(new iam.ManagedPolicy(stack, 'SettingsLambdaMigrationFreezeRead', {
+    description: "The settings API's read of M3's freeze row: its keys, its one partition",
+    statements: [migrationFreezeReadStatement(ctx.props.workspacesTable)],
+  }));
 
   const settingsProps: lambda.FunctionProps = {
     functionName: settingsFunctionName,

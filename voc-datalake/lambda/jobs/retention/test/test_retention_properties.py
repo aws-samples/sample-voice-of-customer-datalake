@@ -144,7 +144,8 @@ def test_retention_skips_and_counts_rows_that_name_no_workspace(data, pair, befo
 
 
 # A run walks the documented phases in order: a job that names a workspace walks its items, (by email) its projects,
-# (an erasure) its exports and its projects' lineage marks only; otherwise items, Radar when its table is there, the
+# (a whole source: default's own job, 7.475.00) its own raw sweep, (an erasure) its exports and its projects' lineage
+# marks only; otherwise items, Radar when its table is there, the
 # boards and memberships for an erasure by email (the boards also for their own source), the workspaces' projects for
 # an erasure by email without a source, the raw sweep for a whole-source erasure, the exports (an erasure), then the
 # deployment's and the workspaces' lineage when the projects table is there.
@@ -173,6 +174,7 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
         # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests.
         expected = ['items', 'form_tests', *(['radar'] if STORE_RADAR in stores else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
+                    *(['raw'] if field == 'source' else []),
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
@@ -189,7 +191,8 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
 
 
 # A job row names a workspace only for an erasure that may run in one: no workspace field runs deployment-wide; a
-# field that is no workspace id, or a whole-source job that names one, fails the job, never running deployment-wide.
+# field that is no workspace id fails the job, never running deployment-wide; a whole-source job that names one fails
+# unless that workspace is the active default (7.475.00: with no voc-workspaces to read it from, always).
 @PROPERTY
 @given(FIELDS, st.one_of(st.none(), st.sampled_from(['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'acme', '', 7])))
 def test_a_job_row_names_a_workspace_only_where_one_may_run(field, workspace):
@@ -198,6 +201,9 @@ def test_a_job_row_names_a_workspace_only_where_one_may_run(field, workspace):
         assert handler._named_workspace(job) is None
     elif workspace != 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8':
         with pytest.raises(ValueError, match=r'^(not a workspace id|the message names no workspace)$'):
+            handler._named_workspace(job)
+    elif field == 'source':
+        with pytest.raises(ValueError, match=exactly('A whole-source erasure names default alone, once it is active')):
             handler._named_workspace(job)
     elif field not in WORKSPACE_ERASE_FIELDS:
         with pytest.raises(ValueError, match=exactly('This erasure cannot name a workspace')):

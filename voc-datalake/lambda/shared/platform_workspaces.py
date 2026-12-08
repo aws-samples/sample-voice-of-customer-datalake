@@ -48,9 +48,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from shared.aws import consistent_item
+from shared.dynamo_paging import iter_query
 from shared.exceptions import ConflictError, ValidationError
 from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_key_cursor
 from shared.ids import is_key_collision
@@ -215,14 +217,53 @@ def migrating_default(table: Any) -> str | None:
     design's other direction), still to build before M3 writes a mark. A mark
     naming another workspace than the guard's reaches nothing. Two to four strongly consistent GetItems; a failed read
     raises (never read as no default)."""
+    holder, status = _default_holder(table)
+    if holder is None:
+        return None
+    if status == MIGRATING:
+        return holder
+    return holder if marked_workspace(table) == holder and deployment_frozen(table) else None
+
+
+def active_default(table: Any) -> str | None:
+    """The workspace holding the ``default`` slug once it is ``active`` (7.475.00), else None (no such workspace, or
+    one still migrating: the deployment's jobs reach its copies then). The holder may be a workspace made before
+    7.110.00 that took the slug, not the migration's (``is_migrations_default`` tells them apart). The same two
+    strongly consistent GetItems as ``migrating_default``'s first two; a failed read raises."""
+    holder, status = _default_holder(table)
+    return holder if status == ACTIVE else None
+
+
+def _default_holder(table: Any) -> tuple[str | None, object]:
+    """The ``default`` slug's guard's workspace and its ``META`` status, or ``(None, None)`` with no valid guard."""
     guard = consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES)
     ws = (guard or {}).get('workspace_id')
     if not isinstance(ws, str) or not is_workspace_id(ws):
-        return None
+        return None, None
     meta = consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES))
-    if (meta or {}).get('status') == MIGRATING:
-        return ws
-    return ws if marked_workspace(table) == ws and deployment_frozen(table) else None
+    return ws, (meta or {}).get('status')
+
+
+#: M2's run records in voc-aggregates, and the create-default step's (LOCKSTEP with scripts/workspaces/migrate_copy.py
+#: ``MIGRATION_RUNS_PARTITION``, ``CREATE_DEFAULT`` and ``CREATED``: test_default_whole_source_erasure.py).
+MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
+CREATE_DEFAULT_STEP: Final = 'create-default'
+CREATED_OUTCOME: Final = 'created'
+
+
+def is_migrations_default(aggregates: Any, ws: str) -> bool:
+    """Whether ``ws`` is the workspace M2's create-default step made (7.475.00): its run record in voc-aggregates
+    (``MIGRATION#runs``, step ``create-default``, outcome ``created``, ``workspace_id``) names it. A workspace an admin
+    made, one that took the ``default`` slug before 7.110.00 included, never has one. The partition holds one row per
+    applied M2 step; read strongly consistent, every page, the rows filtered (a failed read raises). A create whose
+    record could not be written (its report says ``run_recorded: false``) reads as not the migration's: fail closed."""
+    rows = iter_query(aggregates, {
+        'KeyConditionExpression': Key('pk').eq(MIGRATION_RUNS_PARTITION),
+        'FilterExpression': Attr('step').eq(CREATE_DEFAULT_STEP) & Attr('outcome').eq(CREATED_OUTCOME),
+        'ProjectionExpression': 'workspace_id',
+        'ConsistentRead': True,
+    })
+    return any(row.get('workspace_id') == ws for row in rows)
 
 
 def _write_creation(table: Any, ws: str, items: list[dict[str, Any]]) -> None:

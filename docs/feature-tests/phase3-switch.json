@@ -94158,6 +94158,220 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.475.00",
+      "aliases": [
+        "7.475.0"
+      ],
+      "title": "Default's own whole-source erasure: a route past the move for erasing one of default's sources.",
+      "source": {
+        "changelog": "7.475.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_defaults_admin_starts_an_erasure_of_one_of_its_own_sources",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d761108272f3714cc31d974c39c38e5632910f27fb6f23a4c36e8f406fa85908",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_default_lists_its_own_sources_only",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d761108272f3714cc31d974c39c38e5632910f27fb6f23a4c36e8f406fa85908",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_the_whole_source_targets_are_defaults_own_folders",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py::TestTheFilter::test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c5095369b7a7e6f6ceea66aaf85a94bf0c1c1cd4c2e0cc380e6f673565ad59cb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_a_whole_source_job_named_for_another_workspace_fails_before_anything_is_read",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_default_migrates",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_a_workspace_that_took_the_default_slug_is_not_the_migrations_default",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_own_csv_upload_of_the_source_is_deleted_not_listed",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_feedback_form_job_deletes_its_own_test_rows_only",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_m2s_record_keys_are_the_ones_the_check_reads",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_a_workspace_that_took_the_default_slug_is_refused",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d761108272f3714cc31d974c39c38e5632910f27fb6f23a4c36e8f406fa85908",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_runs_past_the_move",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_inside_the_cut_over",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_refused_while_the_cut_over_holds_the_freeze",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d761108272f3714cc31d974c39c38e5632910f27fb6f23a4c36e8f406fa85908",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_while_a_freeze_row_stands_with_no_mark",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_past_the_mark_defaults_whole_source_job_keeps_its_own_walk",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_fails_once_default_is_no_longer_active",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c0a1a602d0955978aa65dafc6db971a0ce16c3027086ab9a6c457f8543a95ad",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_default_whole_source_erasure_route.py::test_another_workspace_m2_named_is_refused_by_its_slug",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d761108272f3714cc31d974c39c38e5632910f27fb6f23a4c36e8f406fa85908",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Default's own whole-source erasure starts from Settings in the migration's default only, which exists only once M2 has made it on a staged deployment; no mock or live flow has that default yet. Its unit tests drive the route, the retention job and their refusals against moto.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

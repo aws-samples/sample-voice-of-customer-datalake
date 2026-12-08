@@ -1,0 +1,164 @@
+"""POST and GET /settings/erasure for default's own whole-source erasure (7.475.00). Inside the migration's own default (``X-Workspace-Id``, its slug ``default``, and M2's create-default run
+record naming it: a context resolves only for an ``active`` workspace) its admins start an erasure of one of its own sources (its profiles and its counted sources); the job row
+is default's own (``WS#{d}#JOB#erasure``, naming default) under default's one-live-erasure lock, never the
+deployment's source lock, and the worker's event names default. Any other workspace keeps the 400; an unknown
+source, a missing confirmation and an editor are refused as on the deployment's path, and so is a workspace that took
+the ``default`` slug before 7.110.00 (no create-default record)."""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import ExitStack
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+from handler_events_fixtures import call_route
+from moto import mock_aws
+from moto_helpers import pk_sk_table
+
+import settings_handler
+from settings_handler import lambda_handler
+from shared import erasure_scope
+from shared.test.moto_tables import create_aggregates_table_with_metric_index
+from shared.workspace_request import RequestWorkspace
+
+DEFAULT = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+ACME = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
+BASIS = 'GDPR art. 17 request #123'
+SOURCE = 'web_trustpilot_example_air'
+ADMIN = {'sub': 'sub-ad', 'cognito:groups': 'users', 'cognito:username': 'ad'}  # default's and acme's admin
+EDITOR = {'sub': 'sub-ed', 'cognito:groups': 'users', 'cognito:username': 'ed'}  # default's editor
+
+
+def _whole_source(value: str = SOURCE, **extra: Any) -> dict[str, Any]:
+    return {'field': 'source', 'value': value, 'confirm': value, 'legal_basis': BASIS, **extra}
+
+
+def _migrations_default(aggregates: Any) -> None:
+    """M2's create-default run record naming DEFAULT (scripts/workspaces/migrate_copy.py ``record_run``)."""
+    aggregates.put_item(Item={'pk': 'MIGRATION#runs', 'sk': '2026-12-01T00:00:00+00:00#m2-holder',
+                              'step': 'create-default', 'status': 'ready', 'outcome': 'created', 'workspace_id': DEFAULT})
+
+
+@pytest.fixture
+def world() -> Iterator[tuple[Any, MagicMock]]:
+    """Default (slug ``default``) and acme, both active; default counts SOURCE, the deployment counts ``tickets``."""
+    with mock_aws():
+        aggregates = create_aggregates_table_with_metric_index('test-aggregates-default-source-erasure')
+        workspaces = pk_sk_table('workspaces')
+        for ws, slug in ((DEFAULT, 'default'), (ACME, 'acme')):
+            workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'status': 'active', 'name': slug, 'slug': slug})
+            workspaces.put_item(Item={'pk': f'WS#{ws}', 'sk': 'MEMBER#sub-ad', 'role': 'admin'})
+        workspaces.put_item(Item={'pk': f'WS#{DEFAULT}', 'sk': 'MEMBER#sub-ed', 'role': 'editor'})
+        for pk, kind in ((f'WS#{DEFAULT}#METRIC#daily_source#{SOURCE}', f'WS#{DEFAULT}#source'),
+                         ('METRIC#daily_source#tickets', 'source')):
+            aggregates.put_item(Item={'pk': pk, 'sk': '2026-12-01', 'metric_type': kind, 'count': 3})
+        # Default's own source profile (the deployment's another), listed with its counted source.
+        aggregates.put_item(Item={'pk': f'WS#{DEFAULT}#SETTINGS#sources', 'sk': 'config',
+                                  'sources': [{'id': 'web_returns_portal', 'label': 'Returns portal'}]})
+        aggregates.put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
+                                  'sources': [{'id': 'deployment_only', 'label': 'Deployment only'}]})
+        _migrations_default(aggregates)
+        invoke = MagicMock()
+        _tables['workspaces'] = workspaces
+        patched = {
+            'aggregates_table': aggregates, 'RETENTION_FUNCTION': 'voc-retention', 'invoke_lambda_async': invoke,
+            # The erasure routes' own resolver (never elevates); only its table is the test's.
+            'get_workspaces_table': lambda: workspaces,
+            '_erasure_workspace': RequestWorkspace(confirm_platform_admin=erasure_scope.no_platform_admin_entry,
+                                                   table=lambda: workspaces),
+        }
+        with ExitStack() as stack:
+            for name, value in patched.items():
+                stack.enter_context(patch.object(settings_handler, name, value))
+            yield aggregates, invoke
+
+
+_tables: dict[str, Any] = {}
+
+
+@pytest.fixture
+def freeze() -> Any:
+    """Put M3's freeze row in the world's voc-workspaces (call inside the ``world`` fixture)."""
+    return lambda: _tables['workspaces'].put_item(Item={'pk': 'MIGRATION#freeze', 'sk': 'freeze'})
+
+
+@pytest.fixture
+def route(api_gateway_event, lambda_context):
+    """``route(method, claims=ADMIN, ws=DEFAULT, body=None)`` -> ``(status, answer)``, in ``ws`` (None: none)."""
+    def call(method: str, *, claims: dict = ADMIN, ws: str | None = DEFAULT, body: dict | None = None):
+        response, answer = call_route(lambda_handler, api_gateway_event, lambda_context, path='/settings/erasure',
+                                      method=method, claims=claims, body=body,
+                                      headers={} if ws is None else {'X-Workspace-Id': ws})
+        return response['statusCode'], answer
+    return call
+
+
+def test_defaults_admin_starts_an_erasure_of_one_of_its_own_sources(world, route):
+    aggregates, invoke = world
+    status, body = route('POST', body=_whole_source())
+    assert status == 202, body
+    job_id = body['job']['job_id']
+    row = aggregates.get_item(Key={'pk': f'WS#{DEFAULT}#JOB#erasure', 'sk': job_id})['Item']
+    assert (row['field'], row['source'], row['workspace_id']) == ('source', SOURCE, DEFAULT)
+    # Default's one-live-erasure lock, never the deployment's source lock.
+    assert aggregates.get_item(Key={'pk': f'WS#{DEFAULT}#JOB#erasure', 'sk': 'LOCK'}).get('Item') is not None
+    assert aggregates.get_item(Key={'pk': 'JOB#erasure', 'sk': f'SRCLOCK#{SOURCE}'}).get('Item') is None
+    event = invoke.call_args.args[1]
+    assert (event['workspace_id'], event['value'], event['mode']) == (DEFAULT, SOURCE, 'erase')
+
+
+@pytest.mark.usefixtures('world')
+def test_default_lists_its_own_sources_only(route):
+    """Its counted source and its own profile; another workspace lists none."""
+    status, body = route('GET')
+    assert (status, body['sources']) == (200, sorted([SOURCE, 'web_returns_portal']))
+    assert route('GET', ws=ACME)[1]['sources'] == []
+
+
+@pytest.mark.usefixtures('world')
+def test_another_workspace_is_still_refused(route):
+    status, body = route('POST', ws=ACME, body=_whole_source())
+    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
+
+
+@pytest.mark.parametrize('body', [_whole_source('tickets'), {**_whole_source(), 'confirm': 'nope'}])
+def test_a_source_default_does_not_hold_or_an_unconfirmed_one_is_refused(world, route, body):
+    """``tickets`` is the deployment's, never default's to erase."""
+    status, _answer = route('POST', body=body)
+    assert status == 400
+    world[1].assert_not_called()
+
+
+def test_a_workspace_that_took_the_default_slug_is_refused(world, route):
+    """Made before 7.110.00, it holds the slug but no create-default record: the 400, nothing read or started."""
+    aggregates, invoke = world
+    aggregates.delete_item(Key={'pk': 'MIGRATION#runs', 'sk': '2026-12-01T00:00:00+00:00#m2-holder'})
+    status, body = route('POST', body=_whole_source())
+    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
+    invoke.assert_not_called()
+
+
+def test_another_workspace_m2_named_is_refused_by_its_slug(world, route):
+    """The create-default record naming acme, slug ``acme``: refused by the slug alone, nothing started."""
+    aggregates, invoke = world
+    aggregates.put_item(Item={'pk': 'MIGRATION#runs', 'sk': '2026-12-02T00:00:00+00:00#m2-holder',
+                              'step': 'create-default', 'status': 'ready', 'outcome': 'created', 'workspace_id': ACME})
+    status, body = route('POST', ws=ACME, body=_whole_source())
+    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
+    invoke.assert_not_called()
+
+
+def test_refused_while_the_cut_over_holds_the_freeze(world, route, freeze):
+    """M3's freeze row stands (the mark to the lift): default's own job would run beside the deployment's and M3's."""
+    _aggregates, invoke = world
+    freeze()
+    status, body = route('POST', body=_whole_source())
+    assert (status, body['error']) == (400, erasure_scope.WHOLE_SOURCE_NOT_IN_WORKSPACES)
+    invoke.assert_not_called()
+
+
+@pytest.mark.usefixtures('world')
+def test_an_editor_of_default_cannot_start_one(route):
+    status, _answer = route('POST', claims=EDITOR, body=_whole_source())
+    assert status == 403

@@ -21,7 +21,8 @@ what and how), and only for a legal obligation (TENETS.md D5). Two modes:
   resolved membership, shared/erasure_scope.py) and the row naming the same
   one: the run then reaches that workspace's feedback items and their copies
   only (``_named_workspace``), by author, source id, CSV row or email (by email also
-  the addresses in its projects), and frees the workspace's one-erasure lock when it ends.
+  the addresses in its projects), and, in the migration's own default alone (7.475.00), by a whole source; and frees
+  the workspace's one-erasure lock when it ends.
 
 A run walks its PHASES in order, each paged and time-budgeted:
 
@@ -31,7 +32,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    upload) and a whole-source erasure leave them (``shared/retention.reaches_workspaces``), but for the migrating
    default's, which are the deployment's items copied (``_migration_copy``, since 7.388.00); a job that names a
    workspace reaches that workspace's items only, and walks no other phase but its projects, its participants and its
-   board's ballots (by email), its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
+   board's ballots (by email), (default's own whole-source job) its ``raw`` sweep, its exports and its projects'
+   lineage marks. Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
    keys only, each hit read again from the table (strongly consistent) and erased only if that row still matches
    (``item_walk.py``: by source id one Query of gsi4-by-feedback-id, else the gsi1-by-date day walk from the
@@ -80,10 +82,11 @@ A run walks its PHASES in order, each paged and time-budgeted:
    the agents' and workflows' rows that record who created, saved, paused, archived or started them
    (``agent_people_fields_cleared``; voc-agents, ``AGENTS_TABLE``, in every build), and (since 7.462.00) an agent
    that ran as them turned off and left without an owner (``agents_turned_off``);
-3. ``raw`` — whole-source erasure only: every object version left under
-   ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the migration
-   copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
-   (``_migration_copy``; the copy of ``raw/s3_import/`` is listed for review, never deleted: IAM refuses it);
+3. ``raw`` — whole-source erasure only (``whole_source_targets``): the deployment's job, every object version left
+   under ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``), and, while the
+   migration copies into default, under their copies ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/`` too
+   (``_migration_copy``); default's own job (7.475.00), under ``ws/{d}/raw/{source}/`` and ``ws/{d}/silver/{source}/``
+   only. For ``s3_import`` the raw folder (or its copy) is listed for review, never deleted: IAM refuses it;
 4. ``lineage`` — when the run deleted anything of the deployment's and ``PROJECTS_TABLE`` is set:
    the deployment's artifacts that cited a deleted item are marked, its projects found through its project registry
    (``PROJECT_IDS``, since 7.48.00; ``lineage.py``), which the review registries' backfill must have completed (its
@@ -140,7 +143,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -205,8 +208,9 @@ from shared.invocation_cost import instrumented_handler
 from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
+from shared.migration_freeze import deployment_frozen
 from shared.migration_mark import deployment_moved, marked_workspace
-from shared.platform_workspaces import migrating_default
+from shared.platform_workspaces import active_default, is_migrations_default, migrating_default
 from shared.retention import (
     BOARD_COUNTER,
     SOURCE_FIELD,
@@ -350,9 +354,10 @@ class DeploymentMoved(registries.NeedsAnAdmin):
 
     what_to_do: ClassVar[str] = ('the deployment has moved into its default workspace and writes are open: start an '
                                  "erasure by author, source_id or csv_row_id again naming the default workspace (it "
-                                 "reaches the deployment's originals too); a whole-source erasure has no complete route "
-                                 'past the move yet (docs/multi-workspace.md, the cut-over mark, Open); an erasure by '
-                                 'email still runs as before')
+                                 "reaches the deployment's originals too); a whole-source erasure past the move "
+                                 "names the default workspace and reaches default's own keys (the deployment's "
+                                 'originals stay until the cleanup: docs/source-policies.md); an erasure by email '
+                                 'still runs as before')
 
 
 def _refuse_past_the_move(tables: dict[str, Any], run: dict[str, Any]) -> None:
@@ -408,10 +413,16 @@ class DefaultJobBegunBeforeTheMark(registries.NeedsAnAdmin):
                                  "again; it then reaches the deployment's originals of default's copies too")
 
 
+#: The fields whose job naming the marked default runs as the deployment's scope (``_as_the_deployment``). Not a
+#: whole source (``SOURCE_FIELD``), though it stays the deployment's too: default's own whole-source job (7.475.00)
+#: keeps its own walk, default's lock alone and its own folders alone; nor an erasure by email.
+REVERSE_REACH_FIELDS: Final = frozenset({'author', 'source_id', 'csv_row_id'})
+
+
 def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: Any) -> bool:
     """7.469.00 (the reverse reach, the Mac's 08:51 (A)): past M3's mark, a job naming the marked default by author,
-    ``source_id`` or ``csv_row_id`` (the fields that stay the deployment's: shared/retention.py ``reaches_workspaces``
-    false) runs as the deployment's scope, with default as its copy, so it reaches the deployment's old keys (the
+    ``source_id`` or ``csv_row_id`` (``REVERSE_REACH_FIELDS``: fields that stay the deployment's, shared/retention.py
+    ``reaches_workspaces`` false, a whole source excepted) runs as the deployment's scope, with default as its copy, so it reaches the deployment's old keys (the
     originals of default's copies, until M4's cleanup) as well as default's own items, under the migration lock,
     exempt from the refusal past the move (``DeploymentMoved``: it names default). An erasure by email keeps its own
     walk: as the deployment it would reach every workspace, and the deployment's own erasure by email already reaches
@@ -422,10 +433,12 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
     carried = run.get(AS_DEPLOYMENT_OF)
     if carried is not None and carried != scope.ws:
         raise ValueError("The run's carried scope names another workspace than its job")
-    if reaches_workspaces(str(run.get('field'))) or workspaces is None:
+    if str(run.get('field')) not in REVERSE_REACH_FIELDS or workspaces is None:
         if carried is not None:
             raise ValueError('The run was carried as the deployment for a field that never runs so')
-        return False   # an erasure by email keeps its own walk: run as the deployment it would reach every workspace
+        # an erasure by email keeps its own walk (run as the deployment it would reach every workspace), and so does
+        # default's own whole-source job (7.475.00: default's lock alone, its own folders alone)
+        return False
     as_deployment = marked_workspace(workspaces) == scope.ws   # read at each invocation: a carried flag alone
     # selects nothing
     if carried and not as_deployment:
@@ -462,7 +475,7 @@ def _erase_setup(aggregates_table: Any, event: dict[str, Any], run: dict[str, An
                started_by_sub=job.get('started_by_sub'))
     if job.get('value_hash') != sha256_hex(value):
         raise ValueError('The erasure value does not match the job')
-    scope = _named_workspace(job)
+    scope = _named_workspace(job, workspaces, aggregates_table)
     if (scope.ws if scope else None) != (partition.ws if partition else None):
         raise ValueError('The job row names another workspace than its partition')
     if scope is None and run.get(AS_DEPLOYMENT_OF):
@@ -495,20 +508,36 @@ def _workspace_job(event: dict[str, Any], run: dict[str, Any]) -> None:
     run[WORKSPACE_FIELD] = partition.ws
 
 
-def _named_workspace(job: dict[str, Any]) -> WorkspaceScope | None:
+def _named_workspace(job: dict[str, Any], listing: Any = None, aggregates: Any = None) -> WorkspaceScope | None:
     """The one workspace the job ROW names (``workspace_id``), or None for a job of the deployment.
 
     The settings API writes it from the request's resolved membership (shared/erasure_scope.py ``scoped_job_row``),
     never from a body, in that workspace's own job partition, and names the same workspace on the invoke event
     (``workspace_payload``) so the worker finds the row; the event alone never makes a job (the row must exist in
     that partition) and the row must name the same workspace (``_erase_setup``). A field that is there but not a
-    workspace id, or a whole-source job that names one, fails the job (ValueError) before anything is read: never
-    run deployment-wide instead.
+    workspace id fails the job (ValueError) before anything is read: never run deployment-wide instead. A whole-source
+    job may name the migration's own ``default`` alone, once it is its own (7.475.00): the slug's holder while
+    ``active`` (``active_default`` of ``listing``, voc-workspaces) and the workspace M2's create-default made
+    (``is_migrations_default`` of ``aggregates``), each read again here, and only once the cut-over is over
+    (``migrating_default`` answers none and no freeze row stands, as the route asks: while default migrates, and
+    from M3's mark to the freeze's lift, the deployment's whole-source job and M3's delta still reach default's
+    copies, holding the source and migration locks this job never takes). The two never run side by side because the
+    cut-over only moves forward: M3 freezes only while default migrates and no mark is set
+    (scripts/workspaces/migrate_cutover.py, ``test_a_mark_already_set_refuses_the_freeze``), so a slice that freezes
+    again after the mark must take the migration lock here. Any other, or a table missing to check it with, fails the
+    job the same way.
     """
     if WORKSPACE_FIELD not in job:
         return None
     scope = scope_from_message(job)
-    if job.get('field') not in WORKSPACE_ERASE_FIELDS:
+    field = job.get('field')
+    if field == SOURCE_FIELD:
+        if (listing is None or aggregates is None or active_default(listing) != scope.ws
+                or not is_migrations_default(aggregates, scope.ws) or migrating_default(listing) is not None
+                or deployment_frozen(listing)):
+            raise ValueError('A whole-source erasure names default alone, once it is active')
+        return scope
+    if field not in WORKSPACE_ERASE_FIELDS:
         raise ValueError('This erasure cannot name a workspace')
     return scope
 
@@ -598,8 +627,9 @@ def _whole_source_lock_call(aggregates_table: Any, run: dict[str, Any],
     ``progress_at``. At the finish (``release_source_lock``) a failed release
     must not fail the invocation: the job already reads completed, the audit
     row would be lost, and the lock goes stale after ``STALE_AFTER`` anyway.
+    Default's own whole-source job (7.475.00) holds default's one-live-erasure lock, never the source lock.
     """
-    if not (run.get('job_id') and run.get('field') == SOURCE_FIELD and run.get('source')):
+    if not (run.get('job_id') and run.get('field') == SOURCE_FIELD and run.get('source')) or job_scope(run):
         return
     try:
         operation(aggregates_table, str(run['source']), str(run['job_id']), datetime.now(UTC))
@@ -822,10 +852,55 @@ def _migration_copy(walk: Walk) -> WorkspaceScope | None:
     return None if ws is None else scope_from_message({WORKSPACE_FIELD: ws})
 
 
+@dataclass(frozen=True)
+class WholeSourceTarget:
+    """One place a whole-source erasure's raw phase empties: ``scope`` (None: the deployment's keys), the object
+    ``prefixes`` it deletes under, and the ``listed`` ones it may never delete (IAM keeps them: each listed for review
+    when it holds a file)."""
+
+    scope: WorkspaceScope | None
+    prefixes: tuple[str, ...]
+    listed: tuple[str, ...] = ()
+
+
+def whole_source_targets(run: Mapping[str, Any], copy: WorkspaceScope | None) -> tuple[WholeSourceTarget, ...]:
+    """Where a whole-source job's raw phase sweeps (7.475.00's seam). The deployment's job: ``raw/{s}/`` and
+    ``silver/{s}/``, and, while the migration copies into default (``copy``), their copies there (for the source
+    ``s3_import``, the copy of ``raw/s3_import/`` listed, never deleted). A job named for default
+    (``_named_workspace``): default's own ``ws/{d}/raw/{s}/`` and ``ws/{d}/silver/{s}/`` only (for ``s3_import``,
+    ``ws/{d}/raw/s3_import/`` listed). A job named for default holds default's lock alone, no deployment lock (the
+    source lock, the migration lock): it runs only once the cut-over is over (``_named_workspace``), so it never runs
+    beside the deployment's whole-source job or M3's delta, which hold them; a reach to the deployment's keys (the
+    reverse reach) must take those locks first. Empty for a source that is no source id."""
+    source = str(run.get('source') or '')
+    raw_prefix, silver_prefix = retention.raw_source_prefix(source), retention.silver_source_prefix(source)
+    if raw_prefix is None or silver_prefix is None:
+        return ()
+    named = job_scope(run)
+    if named is not None:
+        return (_copies_target(named, (raw_prefix, silver_prefix)),)
+    targets = [WholeSourceTarget(None, (raw_prefix, silver_prefix))]
+    if copy is not None:
+        targets.append(_copies_target(copy, (raw_prefix, silver_prefix)))
+    return tuple(targets)
+
+
+def _copies_target(scope: WorkspaceScope, prefixes: tuple[str, ...]) -> WholeSourceTarget:
+    """``prefixes`` (the deployment's ``raw/``/``silver/`` folders) at their keys under ``scope``'s own root
+    (``migration_copy_key``: the same key below ``ws/{ws}/``), the ones IAM keeps listed instead."""
+    deleted: list[str] = []
+    listed: list[str] = []
+    for prefix in prefixes:
+        copied = retention.migration_copy_key(prefix, scope)
+        if copied is None:
+            continue
+        (listed if retention.copy_kept_by_iam(copied, scope) else deleted).append(copied)
+    return WholeSourceTarget(scope, tuple(deleted), tuple(listed))
+
+
 def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:
-    """A whole-source erasure's raw phase: every object left under ``raw/{source}/`` and ``silver/{source}/``, and,
-    while the migration copies into default, under their copies there (``_migration_copy``; the copy of
-    ``raw/s3_import/`` listed for review, never deleted).
+    """A whole-source erasure's raw phase: every object left under each of its targets' prefixes
+    (``whole_source_targets``), each prefix IAM keeps listed for review, never deleted.
 
     The per-item archives and kept Silver versions went with their items; this
     removes what no item points at any more (an archive whose item failed
@@ -833,25 +908,19 @@ def _sweep_raw(walk: Walk, _cursor: dict | None) -> dict | None:
     (what was listed is gone), so a hand-over carries no cursor. At most ``MAX_PAGES`` pages a prefix, then a
     hand-over.
     """
-    source = str(walk.run.get('source') or '')
-    raw_prefix, silver_prefix = retention.raw_source_prefix(source), retention.silver_source_prefix(source)
-    if raw_prefix is None or silver_prefix is None or not RAW_DATA_BUCKET:
+    if not RAW_DATA_BUCKET:
         return None
-    prefixes = [raw_prefix, silver_prefix]
-    copy = _migration_copy(walk)
-    if copy is not None:  # the migration's copies of both folders, in the migrating default
-        for copied in (retention.migration_copy_key(raw_prefix, copy),
-                       retention.migration_copy_key(silver_prefix, copy)):
-            if copied is not None and retention.copy_kept_by_iam(copied, copy):
-                # Default's S3 import originals' copy: the worker may never delete it (IAM), so it is listed.
-                if retention.holds_files(walk.s3, RAW_DATA_BUCKET, copied):
-                    note_review_file(walk.run, copied)
-            elif copied is not None:
-                prefixes.append(copied)
-    for prefix in prefixes:
-        handed_over = _sweep_prefix(walk, prefix)
-        if handed_over is not None:
-            return handed_over
+    targets = whole_source_targets(walk.run, _migration_copy(walk))
+    for target in targets:
+        for kept in target.listed:
+            # An S3 import's originals' folder: the worker may never delete under it (IAM), so it is listed.
+            if retention.holds_files(walk.s3, RAW_DATA_BUCKET, kept):
+                note_review_file(walk.run, kept)
+    for target in targets:
+        for prefix in target.prefixes:
+            handed_over = _sweep_prefix(walk, prefix)
+            if handed_over is not None:
+                return handed_over
     return None
 
 
@@ -1074,7 +1143,8 @@ def _phases(walk: Walk) -> list[str]:
     ``email_senders`` right after the participants, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards and the workspace
-    memberships are the deployment's (not keyed by workspace), and there is no whole-source sweep. A form's test
+    memberships are the deployment's (not keyed by workspace); its whole-source sweep is default's own job's alone
+    (7.475.00), after its people phases, before its exports. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only)."""
     if walk.owed_only:
@@ -1108,7 +1178,10 @@ def _phases(walk: Walk) -> list[str]:
     # person's erasure or a window (``shared/retention.py`` ``_store_items``).
     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
     if walk.run.get('workspace_id'):
-        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
+        # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
+        raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
+        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
+                *workspace_lineage]
     phases.extend(radar_phase)
     if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
         phases.append(PHASE_BOARDS)

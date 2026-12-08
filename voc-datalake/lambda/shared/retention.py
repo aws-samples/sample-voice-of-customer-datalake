@@ -75,8 +75,8 @@ resolved membership, shared/erasure_scope.py) reaches that workspace's items onl
 under ``ws/{ws}/``), by any field of ``WORKSPACE_ERASE_FIELDS``: inside one workspace an author, a source id and a CSV
 row are that team's own values. Never the deployment's items nor another workspace's, an email included: the
 workspace's admin answers for their workspace's data only (the deployment's erasure by email still reaches every
-workspace). A whole-source erasure never names a workspace (its source list, lock and prefix sweep are the
-deployment's).
+workspace). A whole-source erasure names no workspace (its source list, lock and prefix sweep are the deployment's)
+but the migration's own default (7.475.00, ``NAMED_ERASE_FIELDS``): default's own sources, lock and folders.
 
 An S3 import's original file (``{raw root}s3_import/…``, ``plugins/_shared/raw_original.py``, in either scope) is
 linked from no row, so no run can tell which file an item came from: a run that deletes an S3 import's item
@@ -149,6 +149,10 @@ PERSON_FIELDS: Final = ('email',)
 # The fields an erasure job that names one workspace may erase by (shared/erasure_scope.py): every field but the
 # whole source. Inside one workspace an author, a source id and a CSV row are that workspace's own values.
 WORKSPACE_ERASE_FIELDS: Final = ('author', 'source_id', 'csv_row_id', 'email')
+# The fields a job that names one workspace erases by: those, and (7.475.00) the whole source for ``default`` alone,
+# once it is its own (the settings API and the worker each check that it is default: shared/erasure_scope.py,
+# jobs/retention/handler.py ``_named_workspace``). Inside default a source's items are default's own.
+NAMED_ERASE_FIELDS: Final = (*WORKSPACE_ERASE_FIELDS, SOURCE_FIELD)
 # The partition of erasure job rows in voc-aggregates (Settings starts them, voc-retention runs them).
 ERASURE_JOB_PK: Final = 'JOB#erasure'
 # Every job row's ``sk`` (and ``job_id``) starts with this; the partition's lock rows do not.
@@ -333,8 +337,8 @@ def reaches_workspaces(field: str) -> bool:
     source, so the deployment's Jane Doe is not every workspace's Jane Doe. Nor by ``source_id`` or ``csv_row_id``:
     such an id is unique only within one source account or upload, and each workspace has its own. Those stay the
     deployment's on a job that names no workspace (a job that names one reaches that workspace only, by any
-    ``WORKSPACE_ERASE_FIELDS`` field: ``erase_filter``'s ``scope``). Nor does a whole-source erasure
-    (``SOURCE_FIELD``), a request about the deployment's own source."""
+    ``NAMED_ERASE_FIELDS`` field: ``erase_filter``'s ``scope``). Nor does a whole-source erasure (``SOURCE_FIELD``):
+    the deployment's job is about the deployment's own source, default's own job (7.475.00) about default's."""
     return field in PERSON_FIELDS
 
 
@@ -360,7 +364,7 @@ def _workspace_items(scope: WorkspaceScope, field: str, store: str) -> Condition
     ``is_workspace_review_partition`` (jobs/retention/radar_walk.py), never a Scan's."""
     if store not in (STORE_FEEDBACK, STORE_RADAR):
         raise ValueError(f'Unknown item store "{store}"')
-    if field not in WORKSPACE_ERASE_FIELDS:
+    if field not in NAMED_ERASE_FIELDS:
         raise ValueError(f'An erasure in a workspace cannot erase by "{field}"')
     if store == STORE_RADAR:
         return _radar_review()
@@ -375,7 +379,7 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
     (``reaches_workspaces``), else the deployment's items only, and the migrating default's (``copy``:
     shared/platform_workspaces.py ``migrating_default``) feedback items and Radar reviews, which are the deployment's,
     copied (M2's feedback and radar-reviews copies). A ``scope`` (a job that names one workspace): that workspace's feedback items or its own Radar
-    reviews (a Query's filter: ``_workspace_items``), by any ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another
+    reviews (a Query's filter: ``_workspace_items``), by any ``NAMED_ERASE_FIELDS`` field (ValueError for another
     field or an unknown store); ``copy`` is never read then.
     """
     if field not in ERASE_FIELDS:
@@ -418,7 +422,7 @@ def erase_matches(item: Mapping[str, Any], field: str, value: str, source: str |
     moto. ValueError where ``erase_filter`` raises one."""
     if field not in ERASE_FIELDS:
         raise ValueError(f'Unknown erasure field "{field}"')
-    if scope is not None and field not in WORKSPACE_ERASE_FIELDS:
+    if scope is not None and field not in NAMED_ERASE_FIELDS:
         raise ValueError(f'An erasure in a workspace cannot erase by "{field}"')
     if not _starts(item.get('sk'), FEEDBACK_SK_PREFIX):
         return False
@@ -754,9 +758,17 @@ def upload_folders(item: Mapping[str, Any]) -> list[str]:
     return [root + folder for folder in _WHOLE_UPLOAD_FOLDERS]
 
 
-def is_deletable_upload(key: str) -> bool:
-    """Whether ``key`` is a whole file a whole-source erasure deletes itself: the deployment's CSV / JSON upload."""
-    return key.startswith(_WHOLE_UPLOAD_PREFIXES)
+def _whole_upload_prefixes(scope: WorkspaceScope | None) -> tuple[str, ...]:
+    """The CSV / JSON upload folders of ``scope``'s raw root (the deployment's ``raw/…`` when None)."""
+    if scope is None:
+        return _WHOLE_UPLOAD_PREFIXES
+    return tuple(raw_root(scope) + prefix.removeprefix(RAW_PREFIX) for prefix in _WHOLE_UPLOAD_PREFIXES)
+
+
+def is_deletable_upload(key: str, scope: WorkspaceScope | None = None) -> bool:
+    """Whether ``key`` is a whole file a whole-source erasure deletes itself: the CSV / JSON upload of ``scope`` (the
+    deployment's when None; default's own, 7.475.00, for its own whole-source job)."""
+    return key.startswith(_whole_upload_prefixes(scope))
 
 
 def _raw_uri_key(item: Mapping[str, Any], bucket: str) -> str | None:
@@ -794,9 +806,10 @@ def holds_files(s3: Any, bucket: str, prefix: str) -> bool:
     return False
 
 
-def delete_whole_upload(s3: Any, bucket: str, key: str) -> int:
-    """Every version of the whole-file upload at exactly ``key``; the files deleted (0 or 1)."""
-    if not key.startswith(_WHOLE_UPLOAD_PREFIXES):
+def delete_whole_upload(s3: Any, bucket: str, key: str, scope: WorkspaceScope | None = None) -> int:
+    """Every version of the whole-file upload at exactly ``key`` (``scope``'s, as ``is_deletable_upload``); the files
+    deleted (0 or 1)."""
+    if not is_deletable_upload(key, scope):
         raise ValueError('Not a whole-file upload archive')
     return _delete_versions(s3, bucket, key, lambda listed: listed == key)
 
