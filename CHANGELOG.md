@@ -18,6 +18,41 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.459.01] - 2026-12-08
+
+3h-M3, the cut-over, M3-3's order of the delta's steps: M3-3b's `delta-gone` runs last, whatever its place in M2's
+steps (an operator's script; nothing changes for anyone until it runs).
+
+### Changed
+
+- **`delta_steps` (scripts/workspaces/migrate_cutover.py) puts `delta-gone` last** (`DELTA_GONE`, M2's own
+  constant, 7.440.00's step), whatever its place in M2's `STEP_RUNS`. It reads every copy the migration made again and judges a
+  source gone since M2. No delta step removes a copy, so its verdict would be the same anywhere after
+  create-default: running it last is a choice, pinned here, so it also sees a late write that landed during the
+  delta and judges a gone source after the re-copy. Until now that held only by M2's own step order. It runs when
+  the delta reaches it: a stop that means an item moved ends the delta before it, as before. `objects` still runs
+  just before `feedback`. M2's `STEP_RUNS` lists it last today, so the order is unchanged; the pin keeps it so.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_cutover_order.py` (new, its own file so test_migrate_cutover_run.py's accepted
+  verdicts keep their digests): `test_delta_gone_runs_last_in_the_delta_whatever_its_place_in_m2s_steps`, a
+  `delta-gone` placed first in M2's steps runs last, once, with `objects` still just before `feedback`. Red with the
+  move taken out (`delta-gone` listed twice, or in its own place). And
+  `test_the_deltas_real_order_runs_objects_before_both_gated_steps_and_delta_gone_last`: in M2's own steps the
+  delta runs objects before feedback and radar-reviews (the two steps whose gate reads the objects walk) and
+  `delta-gone` last.
+
+### Upgrade notes
+
+- None: an operator's script, and `run --apply` is still refused until M3-2.
+
+### Tenet check
+
+Tenets touched: 1 (data first: the delta's last read sees every copy the delta made). Data tenets: D8 untouched; D5
+untouched. Trust (T1-T6): untouched. Scale (S1-S7): untouched (the same steps, in an order). One suite (O1-O4):
+untouched. The bet: not moved. What it is not: no new step, no change to any step's own work.
+
 ## [7.459.00] - 2026-12-08
 
 3h-M3, the cut-over, slice M3-3, part 1: the cut-over's one process, `scripts/workspaces/migrate_cutover.py run`,

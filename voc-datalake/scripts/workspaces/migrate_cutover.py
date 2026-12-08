@@ -62,6 +62,7 @@ M1's: 0 done (or would be), 1 refused (named), 2 an AWS error or a setup it cann
 
 ``run`` (``run_step``): ``freeze_opening``; then, applied, one take of the lock, kept and renewed to the run's end:
 ``freeze_held``, the delta (each M2 step after create-default in M2's order, the objects walk just before feedback,
+delta-gone last,
 ``delta_steps``, inside the hold through ``held_store``: a fresh walk under the run's own walk name, a step's per-page
 take only renewing M3's hold, its release letting nothing go, an erasure waiting still yielded to; M1's answer
 under the freeze, asked once with this run's own holder, given to every step, ``answered_once``; ``more_pages`` run
@@ -341,16 +342,22 @@ STEP_NOT_RECORDED: Final = 'step_not_recorded'
 DELTA_ERROR: Final = 'delta_error'
 #: A step reporting ``more_pages`` is run again, at most this many times in one run (then it refuses, named).
 MAX_STEP_RUNS: Final = 1000
+#: M3-3b's ``delta-gone`` (``migrate_copy.py``'s, voc-mp-h's part 3a): it reads every copy the migration made again
+#: and judges a source gone since M2. No delta step removes a copy, so its verdict is the same wherever it runs after
+#: create-default; it runs last, when the delta reaches it, by choice: it then also sees a late write that landed
+#: during the delta, and a gone source is judged after the re-copy. M2's own constant, so both share one spelling.
+DELTA_GONE: Final = m2.DELTA_GONE
 
 
 def delta_steps() -> list[str]:
     """The delta's steps: every M2 step after ``create-default``, in M2's own order (``STEP_RUNS``), so a step M2
-    gains is in the delta too, but for one move: ``objects`` runs just before ``feedback``, whose gate reads the
+    gains is in the delta too, but for two moves: ``objects`` runs just before ``feedback``, whose gate reads the
     objects walk's end (``_objects_walk_done``) under the delta's own walk name, which only the delta's objects walk
-    writes. ``members`` adds the accounts added to the groups since M2's pass."""
-    names = [name for name in m2.STEP_RUNS if name not in (m2.CREATE_DEFAULT, m2.OBJECTS)]
+    writes; and ``delta-gone`` (``DELTA_GONE``) last (when the delta reaches it: a refusal ends the delta before it).
+    ``members`` adds the accounts added to the groups since M2's pass."""
+    names = [name for name in m2.STEP_RUNS if name not in (m2.CREATE_DEFAULT, m2.OBJECTS, DELTA_GONE)]
     names.insert(names.index(m2.FEEDBACK_STEP), m2.OBJECTS)
-    return names
+    return [*names, DELTA_GONE]
 
 
 #: A family's counts that, in a delta pass, still mean a difference since M2 the pass does not repair: a row object
@@ -417,7 +424,7 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
              steps: Mapping[str, Callable[..., dict[str, Any]]] | None = None) -> dict[str, Any]:
     """The cut-over's one process, so far (M3-3): ``freeze_opening``; then, applied, one take of the lock as
     ``holder``, kept, renewed, until the run's end: ``freeze_held``, the delta (each M2 step after create-default in
-    M2's order but the objects walk just before feedback, inside the hold: ``held_store``; M1 asked once, under the
+    M2's order but the objects walk just before feedback and delta-gone last, inside the hold: ``held_store``; M1 asked once, under the
     freeze, with this run's own holder, and every step and rerun given that one answer: ``answered_once``; a step's
     refusal ends it, ``delta_refused``, its step and reason named; a step whose own record failed, ``step_not_recorded``),
     the counts' check (a row object removed since M2, ``CHANGED_COUNTS``: ``delta_changed``, named). Until the mark exists (M3-4), every run ends the same way, whatever it found: the

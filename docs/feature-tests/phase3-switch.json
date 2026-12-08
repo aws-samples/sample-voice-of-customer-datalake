@@ -72574,6 +72574,51 @@
         "reviewed_at": "833b482ac"
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.459.01",
+      "aliases": [
+        "7.459.1"
+      ],
+      "title": "3h-M3, the cut-over, M3-3's order of the delta's steps: M3-3b's delta-gone runs last, whatever its place in M2's steps (an operator's script; nothing changes for anyone until it runs).",
+      "source": {
+        "changelog": "7.459.01",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_order.py::test_delta_gone_runs_last_in_the_delta_whatever_its_place_in_m2s_steps",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0058cf9c9383df4794ee1c2ba50045a697a3bef6e3416ad9fc2c04bed8f610f1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_order.py::test_the_deltas_real_order_runs_objects_before_both_gated_steps_and_delta_gone_last",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0058cf9c9383df4794ee1c2ba50045a697a3bef6e3416ad9fc2c04bed8f610f1",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's script, run from a checkout (scripts/workspaces/migrate_cutover.py run's delta order): no route, page or flow a person uses changes. Its rule is pinned at the unit layer (delta-gone last in the delta, objects still just before feedback). run --apply is refused until M3-2, whose rehearsal on a staged stack is the live check (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }
