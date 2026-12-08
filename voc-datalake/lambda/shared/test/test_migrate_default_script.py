@@ -2240,6 +2240,27 @@ def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(sc
     assert (family in forms.detail) is not passed
 
 
+@pytest.mark.parametrize(('row', 'pair'), [
+    (('voc-agents', 'AGENT#a1', 'META'), ('voc-agents', 'agents')),
+    (('voc-aggregates', 'PRIORITIZATION', 'ROW#r1'), ('voc-aggregates', 'board')),
+    (('voc-radar', 'RADARSCAN', 'LAST'), ('voc-radar', 'radar')),
+], ids=['agents', 'board', 'radar'])
+def test_a_family_whose_step_is_taken_out_refuses_precondition_2_named(script, monkeypatch, row, pair):
+    """Every family placed ``moves`` has its step now (7.430.00's board the last), so the cases above all pass: the
+    refusal itself is held here, ``STEPPED`` with one family's step taken out, the shape a family placed later has
+    until its step lands. Precondition 2 refuses, naming the family; with the step back it passes."""
+    counts = script.families.count(_rows(script, row))
+    family = script.families.classify(*row).family
+    assert script.family_checks(counts, '')[1].passed is True
+    monkeypatch.setattr(script.families, 'STEPPED', script.families.STEPPED - {pair})
+    forms = script.family_checks(counts, '')[1]
+    assert forms.passed is False
+    assert family in forms.detail
+    assert forms.detail.startswith('rows of families with no workspace form or no M2 step yet: ')
+    monkeypatch.undo()
+    assert script.family_checks(counts, '')[1].passed is True  # the step back: it passes again
+
+
 def test_every_family_m1_counts_as_waiting_or_stepped_is_one_m1_places_moves(script):
     """The two lists name only families the forms place: a typo would pass a family silently. A stepped family is
     placed ``moves``, or a ``blocker`` M1 still refuses although its step exists (3g3-c's ``engineering``, until default's

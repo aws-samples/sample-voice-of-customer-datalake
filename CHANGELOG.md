@@ -18,6 +18,29 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.440.01] - 2026-12-08
+
+Train 26's item 6 (voc-lead, 2026-12-08 00:27): M1's precondition-2 refusal of a family with no M2 step is held by
+a test again. Tests only; nothing deployed changes (each Lambda's `APP_VERSION` moves with the version).
+
+### Tests
+
+- **`test_a_family_whose_step_is_taken_out_refuses_precondition_2_named`** (`lambda/shared/test/
+  test_migrate_default_script.py`, new): since 7.430.00's board step every family M1 places `moves` has its step,
+  so each case of 7.394.00's `test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named` passes and
+  none held the refusal (a break making the family check pass on every family survived it). The new test takes one
+  family's step out of `STEPPED` (agents, board, radar; monkeypatched, as 7.430.00's report test does) and holds
+  that precondition 2 passes with the step, refuses with it taken out, naming the family, and passes again with it
+  back. With the check's
+  `awaiting_step` clause removed (scripts/workspaces/migrate_default.py), its three cases are red and the older
+  test's ten still pass. Follow-up (review round 1): the older test, whose cases all pass now, keeps its place as
+  the each-placed-family-has-its-step check; renaming it moves its registry entry, so it waits for the evaluators.
+- **`test_the_families_the_copy_steps_gained_are_judged_by_their_place`** (`lambda/shared/test/
+  test_migrate_copy_delta_gone.py`, new, voc-lead at the carry; the commit review's should-fix on 7.440.00):
+  7.440.00's placements held by a test. A gone Radar review or release stops M3 (`delta_source_gone`), a gone
+  agent or run waits for 3b's delete (`delta_not_built`), a gone board row is unplaced. Red with the Radar
+  families placed `delete`.
+
 ## [7.440.00] - 2026-12-08
 
 3h-M3, slice M3-3b, part 3a: M3's delta checks every copy's source again. A copy whose source is gone since M2 is

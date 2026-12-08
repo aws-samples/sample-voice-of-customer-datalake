@@ -143,6 +143,23 @@ def test_every_copied_family_is_placed_or_named_unplaced_and_never_both(script):
     assert set(script.GONE_POLICY.values()) <= {'delete', 'stop'}
 
 
+@pytest.mark.parametrize(('table', 'key', 'reason', 'family'), [
+    ('voc-radar', {'pk': 'RADAR#acme#ITEMS#2026-11', 'sk': '2026-11-30#r1'}, 'delta_source_gone', 'radar_reviews'),
+    ('voc-radar', {'pk': 'RELEASE#acme', 'sk': '2026-11-30#rel_1'}, 'delta_source_gone', 'radar'),
+    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'META'}, 'delta_not_built', 'agents'),
+    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'delta_not_built', 'agent_runs'),
+    ('voc-aggregates', {'pk': 'PRIORITIZATION', 'sk': 'ROW#p1'}, 'delta_gone_unplaced', 'board'),
+], ids=['radar-review', 'radar-release', 'agent', 'agent-run', 'board'])
+def test_the_families_the_copy_steps_gained_are_judged_by_their_place(script, deployment, table, key, reason,
+                                                                      family):
+    """The Radar's rows are kept (a gone source stops M3), an agent and its runs wait for 3b's delete, the board waits
+    to be placed (7.440.00's carry, the lead's 01:18 table)."""
+    _with_copy(deployment, table, key)
+    _gone(deployment, table, key)
+    report = _run(script, deployment.store)
+    assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', reason, {family: 1}), report
+
+
 def test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head(script, deployment):
     """voc-agents' engineering rows are copied under ``CONNECTIONS#{d}``, not ``WS#{d}#``: the walk reads them too."""
     rows = deployment.tables['voc-agents']

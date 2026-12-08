@@ -43138,6 +43138,16 @@
           "digest": "4f691d573d4a34863c6d5ef5552107415f56cfd6dec46b11ccf2288d2c2775d8",
           "verdict": "docs/test-verdicts/7.394.00/pytest-225a38a54129.md",
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_whose_step_is_taken_out_refuses_precondition_2_named[board]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "99d2f9e6ccfc7e5cfa10d5c6bfa60d9b6710b8d6b8ae324e6ce4cf4483e1e3a4",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -58745,6 +58755,16 @@
           "digest": "442da9a67061149b1fa21a6ed2b147ccc11c0951670821e1fc40da0842173044",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_families_the_copy_steps_gained_are_judged_by_their_place[radar-review]",
+          "written_by": "voc-lead/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ccbf1182b633b4995f0e8e0b8e12a2d3997f3cba96421a5b210ccdfb62d5cae4",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -58756,6 +58776,23 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.440.01",
+      "aliases": [
+        "7.440.1"
+      ],
+      "title": "Train 26's item 6 (voc-lead, 2026-12-08 00:27): M1's precondition-2 refusal of a family with no M2 step is held by a test again.",
+      "source": {
+        "changelog": "7.440.01",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
