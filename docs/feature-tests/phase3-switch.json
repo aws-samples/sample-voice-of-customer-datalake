@@ -58003,6 +58003,70 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.434.00",
+      "aliases": [
+        "7.434.0"
+      ],
+      "title": "A bug in 7.427.00's M2 step radar (found by voc-mp-g's radar-reviews review): a brand keyed in any script but ASCII refused the step for good.",
+      "source": {
+        "changelog": "7.434.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_keyed_in_any_script_moves_as_the_scan_keys_it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_cut_tail_the_fold_makes_with_an_underscore_between_moves",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar.py::test_a_brand_key_that_is_not_its_own_brand_key_refuses[RELEASE#Nestl\\xe9]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c82325b6c707230ce9e2e9383d2385b6963b32dca12e9b9b0f59d160057f1f1d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The fix is in an operator's migration script (scripts/workspaces/migration_radar.py, M2's radar step): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive the script against a moto deployment.",
+        "proposed_by": "voc-lead/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

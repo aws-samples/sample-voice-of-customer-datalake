@@ -228,3 +228,56 @@ def test_every_form_of_the_family_is_personal_to_m1(script, pk, sk):
     every Radar form as personal, the mark the D5 check reads (migration_families.py)."""
     form = script.m1.families.classify(TABLE, pk, sk, {})
     assert (form.family, form.kind, form.personal) == ('radar', script.m1.families.MOVES, True)
+
+
+def test_a_brand_keyed_in_any_script_moves_as_the_scan_keys_it(script, deployment):
+    """The scan and the processor key a brand by ``brand_key`` of its label, which keeps letters of any script
+    (shared/radar_brands.py): such a brand's partitions move, never refused as malformed (voc-mp-g's 23:40)."""
+    from shared.radar_brands import brand_key
+
+    brand = brand_key('Nestlé Café')
+    assert brand == 'nestlé-café'
+    deployment.tables[TABLE].put_item(Item={'pk': f'RADARSCAN#{brand}', 'sk': 'STATE', 'cursor': 'c1'})
+    deployment.tables[TABLE].put_item(Item={'pk': f'RELEASE#{brand}', 'sk': '2026-12-03#rel_7', 'feature': 'x'})
+    report = _run(script, deployment.store)
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'copied'), report
+    copies = _copies(deployment)
+    assert (f'WS#{deployment.ws}#RADARSCAN#{brand}', 'STATE') in copies
+    assert (f'WS#{deployment.ws}#RELEASE#{brand}', '2026-12-03#rel_7') in copies
+
+
+def test_a_cut_tail_the_fold_makes_with_an_underscore_between_moves(script, deployment):
+    """'_' is a word character, so ' _ ' folds to '-_-': a key cut at the cap in it ends so, a writer's key too."""
+    from shared.radar_brands import brand_key
+
+    brand = brand_key('a' * 60 + 'İ _ ' + 'b' * 5)
+    assert (len(brand), brand[-3:], brand_key(brand) == brand) == (64, '-_-', False)
+    deployment.tables[TABLE].put_item(Item={'pk': f'RELEASE#{brand}', 'sk': '2026-12-03#rel_9', 'feature': 'z'})
+    report = _run(script, deployment.store, apply=False)
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'would_copy'), report
+
+
+def test_a_brand_key_cut_at_the_cap_after_a_separator_moves_too(script, deployment):
+    """``brand_key`` cuts at 64 characters after it strips the separators, and lower-casing can grow a label ('İ' is
+    'i' and a combining dot, which folds to '-'): a long legacy label's key can end in '-'. It is a writer's key."""
+    from shared.radar_brands import brand_key
+
+    brand = brand_key('a' * 62 + 'İ' + 'b' * 5)
+    assert (len(brand), brand.endswith('-'), brand_key(brand) == brand) == (64, True, False)
+    deployment.tables[TABLE].put_item(Item={'pk': f'RELEASE#{brand}', 'sk': '2026-12-03#rel_8', 'feature': 'y'})
+    report = _run(script, deployment.store)
+    assert (report.get('status'), report.get('outcome')) == ('ready', 'copied'), report
+    assert (f'WS#{deployment.ws}#RELEASE#{brand}', '2026-12-03#rel_8') in _copies(deployment)
+
+
+@pytest.mark.parametrize('pk', [
+    'RELEASE#Nestlé', 'RELEASE#nestlé--café', 'RELEASE#-nestlé', 'RELEASE#',
+    'RELEASE#' + 'a' * 40 + '-',  # a short key ending in a separator: no cut made it
+    'RELEASE#' + 'a' * 62 + '--',  # a cut tail of two '-': the fold makes one of any run
+])
+def test_a_brand_key_that_is_not_its_own_brand_key_refuses(script, deployment, pk):
+    """A key the writers never make (upper case, a doubled or leading separator, a short key ending in one, a cut tail
+    of two '-', none) stays malformed."""
+    deployment.tables[TABLE].put_item(Item={'pk': pk, 'sk': '2026-12-01#rel_9'})
+    report = _run(script, deployment.store, apply=False)
+    assert (report.get('status'), report.get('reason')) == ('refused', 'radar_brand_malformed'), report

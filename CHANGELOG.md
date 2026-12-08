@@ -18,6 +18,36 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.434.00] - 2026-12-08
+
+A bug in 7.427.00's M2 step `radar` (found by voc-mp-g's radar-reviews review): a brand keyed in any script but
+ASCII refused the step for good. Only the operator's migration scripts change (each Lambda's `APP_VERSION`
+moves with the version, as every release's does).
+
+### Fixed
+
+- **A brand keyed with letters of any script moves** (`scripts/workspaces/migration_radar.py` `is_brand`): the scan,
+  which writes the `RADARSCAN#` and `RELEASE#` rows, keys a brand by `brand_key` of its label
+  (shared/radar_brands.py), which keeps every script's letters (`brand_key('Nestlé Café')` is `nestlé-café`), while
+  the step checked `is_brand_key`'s ASCII pattern (the queue's and config's), so a deployment holding such a brand's
+  rows met `radar_brand_malformed` on every run. A brand is now valid when it is a non-empty key that is its own
+  `brand_key`, the rule voc-mp-g's radar-reviews step holds, or one `brand_key` cut at its 64-character cap right
+  after a separator, its tail never two '-' side by side (lower-casing can grow a long legacy label: 'İ' is 'i' and a
+  combining dot); a key the writers never make (upper case, a doubled or leading separator, a short one ending in
+  one, a cut tail of two '-', none) still refuses.
+
+### Follow-up
+
+- **A retention gap from before** (review round 1, not this change's): jobs/retention/radar_walk.py's upper bound
+  assumes brand keys of `[a-z0-9_-]`, so a legacy label holding a letter past U+FFFF keys a brand that sorts past it
+  and its `RADAR#` reviews are missed by the erasure. voc-lead hands it to voc-mp-j beside VBF-2, as a VBF row of its own.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_radar.py`: a non-ASCII brand's scan state and release move, as does a key cut
+  at the cap after a separator, one with '_' between its tail's '-' too (each red on the code before it); six keys
+  no writer makes refuse.
+
 ## [7.433.00] - 2026-12-08
 
 3g3-r1, the agents' runs copied into default (the Mac's 19:43: M1's precondition 2 refused on them). Only the

@@ -12,7 +12,8 @@ the decisions, every store injected.
   only through the owner list, ``WS#{d}#RADAR_OWNED`` / ``{partition}`` (jobs/workspace_delete/sweeps.py
   ``_radar_partitions``), so each is listed before any of its rows is written, as the scan lists one before it writes.
 - **Refused before any write** (``radar_item``, in the dry run too): a brand partition whose key is not a brand key
-  (``radar_brand_malformed``: shared/radar_brands.py ``is_brand_key``), a row form the family does not have
+  (``radar_brand_malformed``: not a key shared/radar_brands.py ``brand_key`` makes, letters of any script kept:
+  ``is_brand``), a row form the family does not have
   (``unknown_radar_row``: a ``RADARSCAN`` row other than ``LOCK`` / ``LAST``, a brand's scan row other than
   ``STATE``), and settings over a workspace's limits (``radar_settings_over_limits``: a ``config`` its routes'
   ``validate_settings`` refuses, a ``brands`` list of more than ``MAX_LIST_BRANDS``).
@@ -34,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 
 import migration_copy as copier
 
-from shared.radar_brands import MAX_LIST_BRANDS, is_brand_key
+from shared.radar_brands import MAX_BRAND_CHARS, MAX_LIST_BRANDS, brand_key
 from shared.radar_settings import validate_settings
 
 FAMILY: Final = 'radar'
@@ -59,6 +60,21 @@ class Refused(copier.FamilyRefused):
     of = FAMILY
 
 
+def is_brand(value: str) -> bool:
+    """A brand key as the writers make it (shared/radar_brands.py ``brand_key``, which keeps letters of any script:
+    ``nestlé-café``): a non-empty key that is its own ``brand_key``, or one cut at the cap (``MAX_BRAND_CHARS``) right
+    after a separator, which ``brand_key`` makes when lower-casing grew a long label (it cuts after it strips).
+    ``is_brand_key``'s ASCII pattern, the queue's and config's check, would refuse such a deployment's brands for
+    good."""
+    if not value:
+        return False
+    if brand_key(value) == value:
+        return True
+    stem = value.rstrip('-_')
+    # the fold makes one '-' of a run of non-word characters, so no two '-' side by side ('_' is a word character)
+    return len(value) == MAX_BRAND_CHARS and brand_key(value) == stem and '--' not in value[len(stem):]
+
+
 def radar_item(item: dict[str, Any]) -> dict[str, Any]:
     """A copied Radar row as it is; ItemRefused for a brand key not shaped like one (``radar_brand_malformed``) or a row
     form the family does not have (``unknown_radar_row``). The source row's keys are in ``migrated_from``."""
@@ -70,7 +86,7 @@ def radar_item(item: dict[str, Any]) -> dict[str, Any]:
         return item
     for head in (SCAN_BRAND_PREFIX, RELEASE_PREFIX):
         if pk.startswith(head):
-            if not is_brand_key(pk.removeprefix(head)):
+            if not is_brand(pk.removeprefix(head)):
                 raise Refused(RADAR_BRAND_MALFORMED)
             if head == SCAN_BRAND_PREFIX and sk != BRAND_STATE_SK:
                 raise Refused(UNKNOWN_RADAR_ROW)
