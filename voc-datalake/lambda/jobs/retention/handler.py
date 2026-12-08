@@ -692,11 +692,13 @@ def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWal
 
 
 def _migration_copy(walk: Walk) -> WorkspaceScope | None:
-    """The migrating default whose object copy holds the deployment's ``raw/`` and ``silver/`` objects at the same
-    keys (shared/retention.py ``migration_copy_key``; shared/platform_workspaces.py ``migrating_default``: two strongly
-    consistent reads, a failed one raises), so a run of the deployment's scope deletes those copies with the
-    deployment's own; None for a job that names a workspace (it never reaches the deployment's objects), with no
-    voc-workspaces named, or while no default is migrating. A read that fails raises, a missing table's too
+    """The migration's default whose object copy holds the deployment's ``raw/`` and ``silver/`` objects at the same
+    keys (shared/retention.py ``migration_copy_key``; shared/platform_workspaces.py ``migrating_default``: while
+    default is migrating, or once M3's mark names it while the freeze row stands, up to the opening of writes; up to
+    four strongly consistent reads, a failed one raises), so a run of the deployment's scope deletes those copies with
+    the deployment's own; None for a job that names a workspace (it never reaches the deployment's objects), with no
+    voc-workspaces named, or when no default is migrating or marked under the freeze (from the opening of writes the
+    same prefixes in default hold its own objects too, which a deployment-scope erasure never reaches: D8). A read that fails raises, a missing table's too
     (never read as no default: an erasure that left default's copies would end completed). Read once a phase's
     invocation: a deployment run holds the migration lock from its first step to its last, so default cannot be
     created meanwhile."""

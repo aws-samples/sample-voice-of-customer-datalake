@@ -294,6 +294,8 @@ FORMS: Final[tuple[Form, ...]] = (
     # checks the preconditions again under it, so it is placed, never unplaced)
     *_forms('voc-workspaces', KEPT, 'control', 'WORKSPACES', 'SLUG#', 'FORM#', 'PLUGIN#', 'WSDELETE'),
     *_forms('voc-workspaces', KEPT, 'control', 'MIGRATION#freeze', sk='freeze'),
+    # and M3's mark (shared/migration_mark.py, 7.460.00: where the deployment moved; M3's own, never copied)
+    *_forms('voc-workspaces', KEPT, 'control', 'MIGRATION#mark'),
     *_forms('voc-workspaces', KEPT, 'audit', 'AUDIT#', personal=True),
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
     *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',

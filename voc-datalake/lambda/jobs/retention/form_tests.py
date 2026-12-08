@@ -29,9 +29,11 @@ retention window (the windows are the deployment's, for every workspace) or an e
 person), every listed workspace's (workspaces.py: the platform's listing, with its re-walk passes), when voc-workspaces
 is configured. An erasure by name or a whole-source erasure stays the deployment's, as for feedback items, and since
 7.345.00 also reaches the migration's copy of the deployment: default's test partition while default is ``migrating``
+or, since 7.460.00, once M3's mark names it while the freeze row stands, up to the opening of writes
 (shared/platform_workspaces.py ``migrating_default``, read once, when the deployment's partition is done;
-docs/multi-workspace.md, addition 1), the forms copy (M2f) having put the deployment's test responses there. Addition 1
-asks the reach until the cleanup ends: M3, which first writes default ``active``, extends it to the time after the mark.
+docs/multi-workspace.md, addition 1), the forms copy (M2f) having put the deployment's test responses there. From the
+opening of writes that partition holds default's own test responses too, which a deployment-scope erasure never
+reaches (D8): the reach ends there.
 
 The rows are read with a paged Query of each test partition (test responses and nothing else, a workspace's through
 its ``ws_table``), never a table scan, and matched in code: the contact answer sits under a question id that differs
@@ -200,7 +202,8 @@ class FormTestEraser:
         if walks_workspaces(self._run):
             return {**workspaces.listing_start(self._clock()), DEPLOYMENT_DONE: True}
         # A run that stays the deployment's (by name, a whole source) also reaches the migration's copy of it while
-        # both exist (addition 1): default's test partition, while default is migrating, and no other workspace.
+        # both exist (addition 1): default's test partition, while default is migrating or the mark names it under the
+        # freeze, and no other workspace.
         copy = migrating_default(self._workspaces)
         if copy is None:
             return None

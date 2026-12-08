@@ -183,6 +183,12 @@ export function grantMigrationFreezeRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
 }
 
+/** {@link grantMigrationFreezeRead}'s statement, for a customer-managed policy to hold (the retention worker's migration
+ *  policy, 7.460.00: its reach past the mark lasts only while the freeze row stands). */
+export function migrationFreezeReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
+}
+
 /** {@link grantWorkspaceAttributeRead}'s statement, for a customer-managed policy to hold instead of a role's own one
  *  (the retention worker's `created_at` read, 7.96.00: lib/stacks/retention-worker.ts `grantFeedbackIndexReads`). */
 export function workspaceAttributeReadStatement(

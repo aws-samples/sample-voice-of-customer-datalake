@@ -72619,6 +72619,163 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.460.00",
+      "aliases": [
+        "7.460.0"
+      ],
+      "title": "3h-M3, the cut-over, slice M3-4 part 1: an erasure still reaches default's copies past the mark.",
+      "source": {
+        "changelog": "7.460.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_after_the_mark_an_erasure_still_reaches_the_active_default",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_once_writes_open_the_freeze_lifted_the_reach_ends",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_without_a_mark_the_active_default_is_a_workspace_of_its_own",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_mark_naming_another_workspace_reaches_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_no_mark_names_no_workspace",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_mark_naming_no_workspace_id_is_no_mark[not-a-workspace]",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_the_mark_is_read_strongly_consistent_projected_to_what_the_grant_allows",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_a_failed_read_of_the_mark_raises_never_read_as_no_mark",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark.py::test_while_default_is_migrating_the_mark_is_never_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8c856db017d6b76aaabc823577f51f94d84c8264956e41f9dc26fc355a99a030",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3094822d6c99b060779f8e78e06125e042456e41d17604395d3a10e7b6240c21",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_a_whole_source_erasure_still_reaches_defaults_copy",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3094822d6c99b060779f8e78e06125e042456e41d17604395d3a10e7b6240c21",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_an_active_default_no_mark_names_is_a_workspace_of_its_own",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3094822d6c99b060779f8e78e06125e042456e41d17604395d3a10e7b6240c21",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/processing-stack-retention-mark.test.ts",
+          "name": "the retention worker past the mark > reads the mark's one key for where the deployment moved only, and the freeze row's keys, in its migration policy",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c18e64c8bc07bdfda13564b0aa3d43e71975661d079a62d19b06891975dfd3be",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: a scheduled worker's reach (the retention worker finds default's copies past the mark) and its IAM grant. Pinned at the unit layer against moto (the reach after the mark, none without it or for another workspace, the read's consistency and projection, a failed read raising) and at the CDK layer (the grant's one key and three attributes). The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2), once the mark is written (M3-4 part 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

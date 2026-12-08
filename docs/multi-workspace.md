@@ -176,6 +176,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.458.00 | category_access's workspace editor (the owner's (i), 2026-12-08): **a workspace's admins set a member's category and source access on its Members page** ([Category access per workspace](#category-access-per-workspace-746500)). Each member row's Category access opens the access dialog for that workspace's row (`GET`/`PUT /users/{sub}/category-access` with `X-Workspace-Id`; inside a workspace a member's sub names that member, no user pool lookup), listing that workspace's categories and source profiles. Administration's dialog now lists the deployment's categories and sources, the ones its save is checked against. With it, 7.456.00's deploy hold is met. **IAM**, **Load**: none new (7.456.00's routes; one read and one write per save). Tests: `frontend/src/pages/Members/MemberAccess.test.tsx`, `frontend/src/api/categoryAccessApi.scope.test.ts`, `frontend/src/components/UserAdmin/CategoryAccessModal.test.tsx`, `lambda/api/test/test_users_category_access_member_sub.py`, `frontend/scripts/mock-category-access.test.mjs`, `frontend/e2e/tests/workspace-category-access.spec.ts` (dev mock only). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.458.00. |
 | 7.459.00 | 3h-M3, the cut-over, slice M3-3, part 1 (an operator's script; nothing changes for anyone until it runs): the cut-over's one process, `scripts/workspaces/migrate_cutover.py run`, under one hold of the migration lock: [the cut-over mark](#the-cut-over-mark)'s steps 1 and 2 and a first check of step 3: the freeze, the delta (every M2 step after create-default, in M2's order but the objects walk before feedback, inside the hold, each a fresh walk under the run's own checkpoint name: a step's per-page take only renews M3's hold) and the delta's counts (a row object removed since M2 refuses `delta_changed`; items changed since M2 are put again by 3h-M3-3b's steps themselves; a complete run is `delta_unchanged`). Not yet step 3's full verify, every count and digest compared with M2's own records, which also sees an item deleted since M2: M3-3b's. Every run ends with its freeze row lifted before the lock is released (and so does the applied freeze, since this release): no freeze row outlives a run that kept its hold (one whose hold went stale, or whose lift failed, leaves it, said, for the run that resumes it or for `unfreeze`), because the erasure and the retention window's lock never read the row, while the scheduled jobs' skips read it and defer the window's run. The command line runs `run`'s dry run; `run --apply` refuses until M3-2's 503s. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.459.00. |
 | 7.459.01 | 3h-M3, the cut-over, M3-3's delta order (an operator's script; nothing changes for anyone until it runs): `delta_steps` puts M3-3b's `delta-gone` (7.440.00) last, after every copy step it reads again, whatever its place in M2's `STEP_RUNS`; `objects` still runs just before `feedback` (and so before `radar-reviews`, the other step its gate guards). M2's steps list `delta-gone` last today, so the order is unchanged; the pin keeps it so. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.459.01. |
+| 7.460.00 | 3h-M3, the cut-over, slice M3-4 part 1 (nothing changes for anyone until a mark exists): an erasure still reaches default's copies past [the cut-over mark](#the-cut-over-mark), until writes open. `shared/migration_mark.py` holds the mark's one key and `marked_workspace`; `platform_workspaces.migrating_default` answers default while it is `migrating`, or once the mark names it while M3's freeze row stands (a mark naming another workspace reaches nothing), so the retention worker's deployment erasures keep reaching default's copies from the mark to the opening of writes: the item and object copies (`_migration_copy`) and the form test responses (`form_tests.py`); from then on default holds its own data too, which they never reach (D8). The worker's migration policy reads the mark's one key and the freeze row's keys. Before a mark is written: a deployment-scope erasure after writes open is refused, named, and default's own erasure reaches the old keys. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.460.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -2044,6 +2045,14 @@ builds them, which says so.
   reach of the migration's copy (built for M2's window, default `migrating`, in 7.345.00:
   `shared/platform_workspaces.py` `migrating_default`) to the time after the mark, until the cleanup or the discard
   has ended (addition 1), and the other way too: an erasure named for default reaches the old keys while they exist.
+  (Built in 7.460.00, decided (a) by the lead: `migrating_default` answers default once the mark names it while
+  the freeze row stands, so both callers, the item and object copies and the form test responses, keep their
+  reach from the mark to the opening of writes, and no further: from then on default's partitions hold its own
+  data too, which a deployment-scope erasure never reaches (D8). A deployment erasure holds the migration lock for
+  its whole run, and M3 holds it from the freeze to the opening of writes, so the window is reached only by a run
+  whose hold M3 lost (stale); the case that will happen is an erasure that waited for the lock and runs after the
+  opening. So, before M3 writes a mark, still to build: a deployment-scope erasure that runs after writes open is
+  refused, named, checked at its run and each resume (whenever it was queued), and the other direction above.)
   **Built so far.** M3-1 (7.431.00), the freeze's engine (`scripts/workspaces/migrate_cutover.py` `freeze_step`,
   step 1 below) and `unfreeze`, its lift before any mark; M1's precondition 7 passes M3's own lock holder alone.
   The cut-over runs as one process under one hold of the lock from the freeze to the opening of writes, so the
@@ -2325,7 +2334,8 @@ M1b-4, 7.314.00).
 deployment's changes of its default PII policy, 7.122.00), `MCPAUDIT#…`: TENETS.md D4,
 and the audit-row guard denies any change to them), the erasure and reprocess jobs' records (`JOB#erasure`,
 `JOB#category_reprocess`), the deployment's cost history, the review registries' marker and the switch row, and the
-control rows of voc-workspaces that are not the deployment's data, and **the platform's retention defaults**
+control rows of voc-workspaces that are not the deployment's data (M3's freeze row and its mark, `MIGRATION#mark`,
+7.460.00, among them), and **the platform's retention defaults**
 (`PLATFORM#retention`, M0c): the platform's setting, not the deployment's data, and the windows voc-retention
 enforces over default and over the old keys, so it is never moved or cleaned up. Default's own audit and history
 start at the copy. A workspace inbox's claim of its address (`EMAIL_INBOX#{local}` / `META` in voc-aggregates,
@@ -2779,7 +2789,7 @@ link's id.
     and it walks default's pin forms. Every later copy of a person's data (the feedback items first) needs the same
     reach before its step lands. This is M2's window: addition 1 asks the reach until the cleanup (or the discard)
     has ended, so M3, which first writes default `active`, extends it to the time after the mark before it does (its
-    precondition below).
+    precondition below; built in 7.460.00).
   - **A person's objectives and the participants (#5 and #6, 7.346.00):** `migrate_copy.py objectives` copies
     `USERCTX#{sub}` / `config` only (the families' `user_contexts`, now `sk` `config`; the onboarding and briefing
     rows are the KEPT `person_preferences`), and `migrate_copy.py participants` copies voc-participants' people,
@@ -2918,7 +2928,8 @@ link's id.
     `migration_copy_key`, `jobs/retention/handler.py` `_migration_copy`). The copy of the S3 import originals
     (`raw/s3_import/`) is only ever listed, never deleted: the worker may not delete under any workspace's
     `ws/{ws}/raw/s3_import/` (`DenyWorkspaceImportOriginalDeletes`). Like 7.345.00's reach, this is M2's window: M3
-    extends it to the time after the mark before it writes default `active`. The copy step itself is M2g2.
+    extends it to the time after the mark before it writes default `active` (built in 7.460.00). The copy step
+    itself is M2g2.
   - **The object copy (M2g2, 7.387.00):** `migrate_copy.py objects` copies the raw data bucket's current `raw/` and
     `silver/` objects to the same keys below `ws/{d}/` (`scripts/workspaces/migration_objects.py`), as addition 3 and
     [the S3 prefixes](#what-moves-the-s3-prefixes) ask:
@@ -2942,7 +2953,7 @@ link's id.
     included; an erasure by author, `source_id` or `csv_row_id`, or of a whole source, stays the deployment's, so
     while default is `migrating` it also reaches default's items (`shared/retention.py` `erase_filter` and
     `erase_matches`, their `copy`), each going as a workspace's item does, and a copied item's whole file goes as its
-    source's (`jobs/retention/copies.py` `_copied_from`). M3 extends it past the mark before it writes `active`.
+    source's (`jobs/retention/copies.py` `_copied_from`). M3 extends it past the mark before it writes `active` (built in 7.460.00).
     While both exist a person's review is stored twice, so a run counts both (`deleted_items`, and default's in
     `deleted_workspace_items`). M2h2 must rewrite every object key a copied item names (`s3_raw_uri` and
     `also_in_files`) to its copy under `ws/{d}/`.

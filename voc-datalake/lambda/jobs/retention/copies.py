@@ -16,8 +16,9 @@ review. An S3 import's
 original file is linked from no row, so a run that deletes an S3 import's item lists the
 originals folder of the item's scope for review instead (``shared/retention.py``).
 
-While the migration copies into ``default`` (the deleter's ``copy``: shared/platform_workspaces.py
-``migrating_default``, read by the handler), a deployment item's copies there go or are listed with its own: its
+While ``default`` holds the migration's copies (the deleter's ``copy``: shared/platform_workspaces.py
+``migrating_default``, read by the handler: while default is migrating, or once M3's mark names it, up to the
+opening of writes), a deployment item's copies there go or are listed with its own: its
 archive's and Silver versions' copies before the item (``retention.delete_copied_objects``), a whole file's copy deleted
 or listed as the file itself is (``_copied_upload``), and the copy of each folder listed for review listed too. A
 default item (the migration's copy of a deployment item) has its whole file handled as its source's

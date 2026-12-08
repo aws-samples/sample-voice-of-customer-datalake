@@ -95,7 +95,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_copy and mig
 import migrate_copy as m2  # this folder: M2's steps (own_default, the lock's run wrapper, the run record)
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import migration_lock
+from shared import migration_lock, migration_mark
 from shared.aws import is_conditional_check_failure
 from shared.migration_freeze import FREEZE_KEY
 
@@ -114,9 +114,9 @@ RENEW_SECONDS: Final = 300
 UNDER_FREEZE_MAX_WAIT: Final = 1800
 #: The command line's refusal of ``freeze --apply`` until the cut-over runs as one process (the module docstring).
 FREEZE_RUNS_WITH_THE_CUT_OVER: Final = 'freeze_runs_with_the_cut_over'
-#: The mark M3-4 writes in voc-workspaces (``migrated_to``); read here only, so a freeze never starts, and an
-#: unfreeze never lifts, once the deployment has moved.
-MARK_KEY: Final = {'pk': 'MIGRATION#mark', 'sk': 'mark'}
+#: The mark M3-4 writes in voc-workspaces (``migrated_to``; shared/migration_mark.py, the one key every reader
+#: shares); read here so a freeze never starts, and an unfreeze never lifts, once the deployment has moved.
+MARK_KEY: Final = migration_mark.MARK_KEY
 
 FROZEN: Final = 'frozen'
 WOULD_FREEZE: Final = 'would_freeze'

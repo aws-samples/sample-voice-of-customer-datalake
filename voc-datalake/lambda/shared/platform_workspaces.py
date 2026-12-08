@@ -55,6 +55,8 @@ from shared.exceptions import ConflictError, ValidationError
 from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_key_cursor
 from shared.ids import is_key_collision
 from shared.logging import logger
+from shared.migration_freeze import deployment_frozen
+from shared.migration_mark import marked_workspace
 from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
@@ -199,18 +201,27 @@ DEFAULT_GUARD_ATTRIBUTES: Final = ('pk', 'sk', 'workspace_id')
 
 
 def migrating_default(table: Any) -> str | None:
-    """The migration's ``default`` while it copies into it (docs/multi-workspace.md, addition 1): the workspace the
-    ``default`` slug's guard names, while its ``META`` reads ``migrating`` (only ``create_default`` writes that status),
-    else None. Its rows are copies of the deployment's, so a deployment erasure that stays the deployment's (by name,
-    a whole source) reaches them too: M2's window, built in 7.345.00 (addition 1 asks it until the cleanup ends; M3,
-    which first writes default ``active``, extends it to the time after the mark). Two strongly consistent GetItems;
-    a failed read raises (never read as no default)."""
+    """The migration's ``default`` while its rows are copies of the deployment's (docs/multi-workspace.md, addition
+    1): the workspace the ``default`` slug's guard names, while its ``META`` reads ``migrating`` (only
+    ``create_default`` writes that status), or, once M3's mark names it as where the deployment moved
+    (shared/migration_mark.py, M3-4: default is ``active`` from then on), still that workspace while M3's freeze row
+    stands (shared/migration_freeze.py), from the mark to the opening of writes; else None. A deployment erasure that
+    stays the deployment's (by name, a whole source) reaches those copies too: M2's window, built in 7.345.00,
+    extended past the mark to the opening of writes (7.460.00; the lead's 05:12 decision (a)). It ends there because
+    from then on default's partitions also hold its own new data, which a deployment-scope erasure must never reach
+    (D8): a deployment-scope erasure that runs after writes open, whenever it was queued (one queued under the freeze
+    included), is refused, named, at its run, and default's own erasure reaches the deployment's old keys (the design's
+    other direction), both still to build before M3 writes a mark. A mark
+    naming another workspace than the guard's reaches nothing. Two to four strongly consistent GetItems; a failed read
+    raises (never read as no default)."""
     guard = consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES)
     ws = (guard or {}).get('workspace_id')
     if not isinstance(ws, str) or not is_workspace_id(ws):
         return None
     meta = consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES))
-    return ws if (meta or {}).get('status') == MIGRATING else None
+    if (meta or {}).get('status') == MIGRATING:
+        return ws
+    return ws if marked_workspace(table) == ws and deployment_frozen(table) else None
 
 
 def _write_creation(table: Any, ws: str, items: list[dict[str, Any]]) -> None:

@@ -18,6 +18,87 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.460.00] - 2026-12-08
+
+3h-M3, the cut-over, slice M3-4 part 1: **an erasure still reaches default's copies past the mark, until writes
+open.** Until now the retention worker found the migration's default (its rows are copies of the deployment's) only
+while default's `META` reads `migrating`; M3's mark turns default `active`, so a deployment erasure (by name, a whole
+source) would have stopped reaching those copies the moment the deployment moved, while writes are still frozen and
+the copies are still only the deployment's data. Nothing changes for anyone until a mark exists (M3-4 part 2 writes
+it).
+
+### Added
+
+- **`shared/migration_mark.py`**: the mark's one key in voc-workspaces (`MIGRATION#mark` / `mark`, M3's), the
+  attribute naming where the deployment moved (`migrated_to`), and `marked_workspace`, one strongly consistent GetItem
+  projected to `pk`, `sk` and `migrated_to`: the workspace the mark names, else None (no mark, or one naming no
+  workspace id); a failed read raises, never read as no mark. The cut-over script takes the key from here
+  (`migrate_cutover.MARK_KEY`), and so can M3-2's freeze middleware, which refuses writes naming the marked workspace
+  while the freeze row stands. M2's families place it as a kept control row (`migration_families.py`).
+
+### Changed
+
+- **`platform_workspaces.migrating_default`** answers default while its `META` reads `migrating` (as before, two
+  reads), or, once the mark names that same workspace, still default **while M3's freeze row stands**, from the mark
+  to the opening of writes (the lead's decision (a), 05:12 UTC 12-08; reads three and four, made only when default is
+  not migrating); a mark naming another workspace than the `default` slug's guard reaches nothing. Once writes open,
+  default's partitions also hold its own new data, which a deployment-scope erasure must never reach (D8), so the
+  reach ends there. Its two callers keep their reach in that window: the retention worker's `_migration_copy`
+  (jobs/retention/handler.py: the copies of the deployment's `raw/` and `silver/` objects and of its items in default)
+  and the form test responses' erasure (jobs/retention/form_tests.py `_deployment_step`: default's test partition, for
+  an erasure by name or of a whole `feedback_form` source). Their docstrings, jobs/retention/copies.py's and the
+  design doc's promises say so.
+- **The retention worker's migration policy** (lib/stacks/retention-worker.ts `RetentionMigrationPolicy`) gains two
+  statements, both GetItem on voc-workspaces: `MIGRATION#mark` only, attributes `pk`, `sk`, `migrated_to` only
+  (LOCKSTEP with `MARK_KEY` and `MARK_READ_ATTRIBUTES`), and the freeze row's keys only (`migrationFreezeReadStatement`,
+  the statement `grantMigrationFreezeRead` grants the scheduled jobs), in the same policy as the guard's read.
+
+### Tests
+
+- `lambda/shared/test/test_migration_mark.py` (new, 10): past the mark, with the freeze row, the active default is
+  still reached; once the freeze is lifted (writes open) it is not; without a mark it is not; a mark naming another
+  workspace, or no workspace id, reaches nothing; the read is strongly consistent and projected to the grant's
+  attributes; a failed read raises; while default is migrating the mark is never read. Red with the reach, or its
+  freeze bound, taken out.
+- `lambda/jobs/retention/test/test_form_tests_past_the_mark.py` (new, 3), at the job: past the mark an erasure by
+  name still reaches default's copied test responses and no other workspace's, and a whole-source erasure of
+  `feedback_form` all of them; an active default no mark names is a workspace of its own. Red with the reach taken
+  out.
+- `lib/stacks/processing-stack-retention-mark.test.ts` (new, 1): the worker's migration policy reads the mark's one
+  key for those three attributes, and the freeze row's keys, only. Red with the mark's statement taken out.
+
+### Open
+
+- **The window is narrow, and the refusal is the real guard.** A deployment erasure holds the migration lock for its
+  whole run (jobs/retention/migration_hold.py), and M3 holds it from the freeze to the opening of writes, so this
+  reach serves a run whose M3 hold went stale; the case that will happen is an erasure that waited for the lock and
+  runs after the opening, which this reach does not serve.
+- **Before part 2 writes a mark** (the lead's 05:12), so required, not optional: a deployment-scope erasure that runs
+  after writes open is refused, named, checked at its run and each resume, not only at its creation (one queued
+  under the freeze and run after the opening would otherwise miss default's copies); and default's own erasure
+  reaches the deployment's old keys while they exist (the design's other direction).
+- The accepted test `test_platform_workspaces.py::test_the_migrations_default_is_found_only_while_it_is_migrating`
+  keeps its comment "after the mark it is a workspace of its own" (its digest would move): it writes no mark, and
+  test_migration_mark.py's "without a mark" case is the rule's true statement. The evaluators may reword it at a
+  train that moves that file anyway.
+
+### Upgrade notes
+
+- Deploy as usual: the retention worker's managed `RetentionMigrationPolicy` gains the two reads above; no table,
+  route or data changes.
+
+### Tenet check
+
+Tenets touched: 1 (data first: an erasure reaches every copy of the data it names). Data tenets: D5 advanced (an
+erasure of the deployment's scope reaches default's copies from the mark to the opening of writes as before the mark);
+D8 holds (a mark naming another workspace than the guard's reaches nothing, and the reach ends when writes open, so a
+deployment-scope erasure never reaches default's own data). Trust (T1-T6): the grant is two reads, one key each and
+their attributes only, in the worker's own migration policy, pinned exactly; no write. Scale (S1-S7): up to two more
+strongly consistent GetItems per deployment-scope erasure phase, made only when a `default` exists and is not
+migrating; no new route, hot key or partition read. One suite (O1-O4): untouched. The bet: not moved. What it is not:
+no mark is written here (part 2); no change to how an erasure matches, only to whether it still finds default in the
+mark-to-open window.
+
 ## [7.459.01] - 2026-12-08
 
 3h-M3, the cut-over, M3-3's order of the delta's steps: M3-3b's `delta-gone` runs last, whatever its place in M2's

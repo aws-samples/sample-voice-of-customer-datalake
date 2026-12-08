@@ -1,0 +1,33 @@
+"""The migration's mark (docs/multi-workspace.md, "The cut-over mark", step 4).
+
+M3 writes one row in voc-workspaces, ``MIGRATION#mark`` / ``mark``, naming default's id as where the deployment
+moved (``migrated_to``), with the release, the verified digests' summary, when and the operator; conditioned on no
+mark and on the freeze row being M3's own (scripts/workspaces/migrate_cutover.py, M3-4). From then on the deployment
+has moved for good (the migration is forward-only once writes open; before that only M4's rollback removes the
+mark): a freeze never starts again (``marked``), and an erasure of the deployment's scope still reaches default's
+copies (shared/platform_workspaces.py ``migrating_default``), though default is no longer ``migrating``.
+
+A reader holds GetItem on this one key, these attributes only (lib/stacks/retention-worker.ts, LOCKSTEP with
+``MARK_KEY`` and ``MARK_READ_ATTRIBUTES``).
+"""
+from __future__ import annotations
+
+from typing import Any, Final
+
+from shared.aws import consistent_item
+from shared.workspace_ids import is_workspace_id
+
+#: The mark's partition in voc-workspaces (a control-plane row, never a workspace's ``WS#…``).
+MARK_PARTITION: Final = 'MIGRATION#mark'
+MARK_KEY: Final = {'pk': MARK_PARTITION, 'sk': 'mark'}
+#: The attribute naming the workspace the deployment moved into.
+MIGRATED_TO: Final = 'migrated_to'
+#: What a reader reads of the row: its keys and where the deployment moved.
+MARK_READ_ATTRIBUTES: Final = ('pk', 'sk', MIGRATED_TO)
+
+
+def marked_workspace(workspaces: Any) -> str | None:
+    """The workspace the mark names (``migrated_to``), else None (no mark, or one naming no workspace id): one strongly
+    consistent GetItem of its key, ``MARK_READ_ATTRIBUTES`` only. A failed read raises (never read as no mark)."""
+    ws = (consistent_item(workspaces, MARK_KEY, MARK_READ_ATTRIBUTES) or {}).get(MIGRATED_TO)
+    return ws if isinstance(ws, str) and is_workspace_id(ws) else None

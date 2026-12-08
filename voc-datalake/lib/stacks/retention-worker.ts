@@ -158,7 +158,7 @@ import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-l
 import { grantParticipantsAccess } from './retention-participants';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import {
-  grantWorkspaceStatusRead, WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
+  grantWorkspaceStatusRead, migrationFreezeReadStatement, WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
 } from '../utils/workspace-resolution-grants';
 
 /** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
@@ -166,6 +166,11 @@ import {
  *  default while it is migrating, which an erasure that stays the deployment's reaches too (`migrating_default`). */
 const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
+/** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (LOCKSTEP with
+ *  lambda/shared/migration_mark.py `MARK_KEY` and `MARK_READ_ATTRIBUTES`): 7.460.00, past the mark an erasure that stays
+ *  the deployment's still reaches default's copies (`migrating_default`), though default is `active` then. */
+const MIGRATION_MARK_PARTITION = 'MIGRATION#mark';
+const MIGRATION_MARK_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as const;
 /** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
 const FEATURE_REQUEST_PARTITIONS = 'FR#*';
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
@@ -705,10 +710,16 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // inline policy keeps its margin under CDK's split, and the walks' and reads' policies are at their quota with the
   // engineering agents. The migration's later reaches (default's copies of other families) join it.
   const migration = new iam.ManagedPolicy(worker, 'RetentionMigrationPolicy', {
-    description: 'The retention worker\'s reads of the migration into default while it copies: the default slug\'s '
-      + 'guard, its workspace id only',
+    description: 'The retention worker\'s reads of the migration into default: the default slug\'s guard, its '
+      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys only',
     roles: [role],
-    statements: [workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION])],
+    statements: [
+      workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]),
+      // 7.460.00: and past the mark, once M3's mark names that workspace (one key, three attributes), only while the
+      // freeze row stands (its keys only): from the mark to the opening of writes.
+      workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
+      migrationFreezeReadStatement(workspacesTable),
+    ],
   });
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
   // its own (the walks' and reads' policies are at their quota): lib/stacks/retention-people-fields.ts.
