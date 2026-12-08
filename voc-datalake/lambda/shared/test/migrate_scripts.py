@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -17,7 +18,7 @@ from shared.test.repo_paths import load_module_from_path, repo_root
 LOADED_BY_MIGRATE_COPY: tuple[str, ...] = (
     'migrate_copy', 'migrate_default', 'switch_projects', 'backfill_review_registries', 'projects_handler',
     'migration_copy', 'migration_projects', 'migration_objects', 'migration_row_objects', 'migration_radar',
-    'migration_agents', 'migration_board')
+    'migration_agents', 'migration_board', 'migration_agent_runs')
 
 
 def loaded_script(name: str, path: Path, brings: tuple[str, ...]) -> Iterator[ModuleType]:
@@ -198,6 +199,44 @@ def _held(ok: bool, what: object) -> None:
 def defaults_rows_to_m1(script: ModuleType, table: str, keys: Iterable[tuple[str, str]]) -> bool:
     """Whether M1 reads every one of ``keys`` (``table``'s) as default's own row (no family it would place)."""
     return all(script.m1.families.classify(table, pk, sk) is None for pk, sk in keys)
+
+
+#: voc-agents rows no copy step takes: a default agents' seed marker (kept) and a plan (kept).
+VOC_AGENTS_KEPT_ROWS: tuple[dict[str, Any], ...] = (
+    {'pk': 'AGENTSEED', 'sk': 'v1', 'seeded_at': '2026-01-01T00:00:00+00:00'},
+    {'pk': 'PLAN#p1', 'sk': 'META', 'title': 'a plan'},
+)
+
+
+@dataclass(frozen=True)
+class CopyStep:
+    """One copy step as its tests call it: the loaded script, the family table, the step and its checkpoint holder."""
+
+    script: ModuleType
+    table: str
+    step: str
+    holder: str
+
+    def run(self, deployment: SimpleNamespace, *, apply: bool = True) -> dict[str, Any]:
+        """The step's run on ``deployment``'s store (``run_copy_step``)."""
+        return run_copy_step(self.script, self.step, deployment.store, self.holder, apply=apply)
+
+    def copies(self, deployment: SimpleNamespace) -> dict[tuple[str, str], dict[str, Any]]:
+        """The rows it wrote under default's keys in its table."""
+        return copies_of(deployment, deployment.tables[self.table])
+
+    def dry_run(self, deployment: SimpleNamespace) -> tuple[dict[str, Any], bool]:
+        """Its dry run, and whether its table is unchanged (``dry_run_on``)."""
+        return dry_run_on(self.script, deployment, self.table, self.step, self.holder)
+
+    def copied_from(self, deployment: SimpleNamespace) -> set[tuple[str, str]]:
+        """The source keys (``migrated_from``) of the rows it wrote under default's keys."""
+        return {(row['migrated_from']['pk'], row['migrated_from']['sk']) for row in self.copies(deployment).values()
+                if 'sk' in row.get('migrated_from', {})}
+
+    def redone(self, deployment: SimpleNamespace) -> Any:
+        """A second run's families after the first's checkpoint is gone (``redone_families``)."""
+        return redone_families(self.script, deployment, self.table, self.step, self.holder)
 
 
 def wired_store(script: ModuleType, s3: Any) -> Any:

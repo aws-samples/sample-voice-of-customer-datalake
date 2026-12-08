@@ -57899,6 +57899,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.433.00",
+      "aliases": [
+        "7.433.0"
+      ],
+      "title": "3g3-r1, the agents' runs copied into default (the Mac's 19:43: M1's precondition 2 refused on them).",
+      "source": {
+        "changelog": "7.433.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agent_runs.py::test_every_finished_run_and_its_journal_move_under_defaults_prefix_as_they_are",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "01f75b9bbf432e4e7df7b63d31f37aabd092bbac614b5568c162ef7df3bd5727",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agent_runs.py::test_each_journal_is_registered_where_defaults_delete_finds_it",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "01f75b9bbf432e4e7df7b63d31f37aabd092bbac614b5568c162ef7df3bd5727",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agent_runs.py::test_a_run_under_way_refuses_the_step_before_any_write[running]",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "01f75b9bbf432e4e7df7b63d31f37aabd092bbac614b5568c162ef7df3bd5727",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agent_runs.py::test_a_row_of_neither_form_is_refused_by_the_rule_itself",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "01f75b9bbf432e4e7df7b63d31f37aabd092bbac614b5568c162ef7df3bd5727",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_agent_runs.py::test_a_dry_run_writes_nothing_and_a_second_run_copies_nothing_again",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "01f75b9bbf432e4e7df7b63d31f37aabd092bbac614b5568c162ef7df3bd5727",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_export/test/test_agents.py::test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fields_only",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f0286969797fa6574d02f6d773470757c451ac49bc8b45633e60a8bd78a4abc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b83aeea9cf675269ca2cbcf1261646b5e84115a96b6d3938eaa42f7dc21002b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6b83aeea9cf675269ca2cbcf1261646b5e84115a96b6d3938eaa42f7dc21002b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The migration copy is an operator script run from a checkout against a deployment (no route, no page, no user flow); the agents' runs' copy step and its refusals are covered by unit tests against moto DynamoDB.",
+        "proposed_by": "voc-lead/t26",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

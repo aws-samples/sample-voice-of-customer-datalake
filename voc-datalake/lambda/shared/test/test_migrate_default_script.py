@@ -1919,7 +1919,7 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: ``project_pk``, the ``projects`` family's builder (jobs/workspace_delete/test/families.py), and swept with the
 #: projects as a fixed container (jobs/workspace_delete/sweeps.py ``_library_page``). No builder of its own exists, so
 #: the delete's registry cannot name it apart (its test_registry.py refuses an entry no code builds).
-SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects'}
+SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents'}
 
 
 def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
@@ -1932,13 +1932,28 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.test.repo_paths import repo_root
     from shared.ws_repo import WorkspaceScope
 
-    assert SWEPT_AS == {'company_personas': 'projects'}
+    assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents'}
     assert registry.FAMILIES['project_pk'] == SWEPT_AS['company_personas']
     assert COMPANY_PERSONAS_CONTAINER == 'company_personas'
     assert project_pk(COMPANY_PERSONAS_CONTAINER, workspace=WorkspaceScope(WS)) == f'WS#{WS}#PROJECT#company_personas'
     sweeps = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
     library = sweeps[sweeps.index('def _library_page('):]
     assert 'project_partitions(COMPANY_PERSONAS_CONTAINER' in library[:library.index('\ndef ', 1)]
+
+
+def test_the_agents_runs_are_swept_by_the_agents_sweep():
+    """``SWEPT_AS``' ``agent_runs`` (3g3-r1), held by code: a run's journal (``agent_run_pk``) and its own row, in its
+    agent's partition (``agent_pk``), are partitions the delete's registry places under ``agents``, and the agents
+    sweep builds a journal's partition from the run's ``RUN#{run}`` registry row (sweeps.py ``_AGENT_REGISTRY_KINDS``),
+    so default's delete reaches each run the copy registers."""
+    from jobs.workspace_delete import sweeps
+    from jobs.workspace_delete.test import families as registry
+    from shared.ws_repo import WorkspaceScope
+
+    assert {registry.FAMILIES['agent_run_pk'], registry.FAMILIES['agent_pk']} == {SWEPT_AS['agent_runs']}
+    scope = WorkspaceScope(WS)
+    run = 'ar_0123456789abcdef'  # shared/agent_ids.py RUN_ID_RE
+    assert sweeps._agent_partitions(scope, {'sk': f'RUN#{run}'}) == [f'WS#{WS}#RUN#{run}']
 
 
 def test_the_families_are_the_workspace_deletes_both_ways(script):
@@ -2012,11 +2027,13 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
 
 @pytest.mark.parametrize(('table', 'pk', 'sk', 'family', 'kind'), [
     ('voc-agents', 'AGENT#a1', 'META', 'agents', 'moves'),
-    ('voc-agents', 'AGENT#a1', 'RUN#r1', 'agent_runs', 'blocker'),  # a run's own row, in its agent's partition
+    ('voc-agents', 'AGENT#a1', 'RUN#r1', 'agent_runs', 'moves'),  # a run's own row, in its agent's partition
+    ('voc-agents', 'RUN#r1', 'EVT#00000001', 'agent_runs', 'moves'),  # its journal
     ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'engineering', 'blocker'),  # the engineering agents' claims
     ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1#triage', 'engineering', 'blocker'),
     ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'engineering', 'blocker'),
-    ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'agent_runs', 'blocker'),  # any other scope: the agents' runs'
+    ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'engineering', 'blocker'),  # any other scope: an engineering
+    ('voc-agents', 'ISSUE_TRIAGE#other', 'owner/name#1', 'engineering', 'blocker'),  # claim's, never a run's
     ('voc-aggregates', 'ADOPTION#ROLLUP', 'latest', 'adoption_rollup', 'rebuilt'),
     ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'blocker'),  # an ask's mirror
     ('voc-participants', 'PERSON#p1', 'META', 'participants', 'moves'),
@@ -2173,14 +2190,14 @@ def test_radars_settings_rows_beyond_its_three_are_a_blocker(script):
     assert script.family_checks(counts, '')[1].passed is False
 
 
-def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
-    """A run queued and never started has its row in its agent's partition and no RUN# partition at all."""
+def test_a_run_alone_passes_precondition_2s_forms_once_its_step_copies_it(script):
+    """A run queued and never started has its row in its agent's partition and no RUN# partition at all: since
+    3g3-r1 the family moves with its step (``agent-runs``), so its rows no longer refuse precondition 2's forms (the
+    declared ``family_forms`` still names the agents' runs until 3g3-r2 lets a run start in default)."""
     counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
                                          ('voc-agents', 'AGENT#a1', 'RUN#r1')))
     forms = script.family_checks(counts, '')[1]
-    assert not forms.passed
-    assert forms.detail == ("rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may "
-                            "hold a person's data)")  # the agent's META its step copies (agents)
+    assert forms.passed, forms.detail
 
 
 @pytest.mark.parametrize(('row', 'passed'), [
@@ -2189,6 +2206,8 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     (('voc-projects', 'PROJECT#proj_1', 'META'), True),  # projects: the projects' wave's P1 copies it
     (('voc-projects', 'DOCSHARE#share_1', 'META'), True),  # docshares: the projects' wave's P3 copies them
     (('voc-agents', 'AGENT#a1', 'META'), True),  # agents: its step copies it
+    (('voc-agents', 'AGENT#a1', 'RUN#r1'), True),  # agent_runs: its step copies a run's row (3g3-r1)
+    (('voc-agents', 'RUN#r1', 'EVT#00000001'), True),  # and its journal
     (('voc-radar', 'RADARSCAN', 'LAST'), True),  # radar: its step copies it
     (('voc-aggregates', 'PRIORITIZATION', 'ROW#r1'), True),  # board: its step copies it
     (('voc-projects', 'LIBRARY', 'ITEM#i1'), True),  # library: the projects' wave's P4 copies it

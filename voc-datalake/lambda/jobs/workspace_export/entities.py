@@ -48,6 +48,7 @@ from datetime import date, timedelta
 from typing import Any, Final
 
 from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
+from jobs.workspace_export.agents import RUNS_NOT_EXPORTED as AGENT_RUNS_NOT_EXPORTED
 from jobs.workspace_export.agents import SKIPPED as AGENT_REGISTRY_SKIPPED
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.engineering import ENTITIES as ENGINEERING_ENTITIES
@@ -133,8 +134,10 @@ NOT_EXPORTED: Final = {
                         'panel does not show either); its other jobs are in project_jobs.'),
     'library_bookkeeping': ("Routing: the Documents Library's slug guards and item count (SLUG#, META in LIBRARY); "
                             'the items they name are in library.'),
-    'agent_runs': ("The agents' runs and their journals (an agent's RUN# rows, RUN#<run> partitions): none is written "
-                   'in a workspace by this release, which starts no run there.'),
+    'agent_runs': ("The agents' runs and their journals (an agent's RUN# rows, RUN#<run> partitions): not in this "
+                   "export yet. No run starts in a workspace by this release; the runs it holds are default's copies "
+                   "of the deployment's (the migration, 3g3-r1), each counted by its registry row "
+                   '(agents.runs_not_exported).'),
     'agent_bookkeeping': ("Routing: the registry of the agents', workflows' and engineering settings' partitions "
                           '(AGENT_REGISTRY); what it lists is in agents_workflows.'),
     'project_bookkeeping': ("Routing: the project and review link registries (PROJECT_IDS, DOCSHARE_IDS), each "
@@ -245,7 +248,8 @@ AGENTS_NOTE: Final = (
     "with the engineering agents' hard cap and setup guide progress, each with its history. "
     "A member's id (an agent's owner, who created, changed or paused it) is exported as the workspace's own "
     'collaboration data. A registry row of a kind this release does not list is skipped and counted '
-    '(registry_rows_skipped). No agent run is in a workspace yet: what every agents row leaves out is in excluded.')
+    '(registry_rows_skipped). The runs it lists are counted, not exported (runs_not_exported, not_exported.agent_runs); '
+    'what every agents row leaves out is in excluded.')
 #: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
 PINS_NOTE: Final = (
     "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
@@ -574,7 +578,8 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         },
         'conversations': _conversations_section(conversations),
         'projects': _projects_section(counts, exported=projects_exported),
-        'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0))},
+        'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0)),
+                   'runs_not_exported': int(counts.get(AGENT_RUNS_NOT_EXPORTED, 0))},
         'prototype_pins': {'note': PINS_NOTE if pins_exported else PINS_NOT_RUN},
         'engineering': dict(engineering) if engineering is not None else {'exported': False,
                                                                            'note': ENGINEERING_NOT_DEPLOYED},

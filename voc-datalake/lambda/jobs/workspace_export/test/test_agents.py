@@ -46,6 +46,9 @@ def _seed_agents(world: World) -> dict[str, dict[str, str]]:
                                     'run_id': 'ar_019a2b3c4d5e0123', 'status': 'running', 'summary': f'{name} run'})
         made[ws] = {'agent_id': agent['agent_id'], 'workflow_id': workflow['workflow_id']}
     world.agents.put_item(Item={'pk': agent_registry_pk(WorkspaceScope(WS)), 'sk': 'LATER#thing'})
+    # Two copied runs' registry rows (3g3-r1: the agent-runs copy puts one per journal), and one of another workspace.
+    for ws, run in ((WS, 'ar_019a2b3c4d5e0124'), (WS, 'ar_019a2b3c4d5e0125'), (OTHER, 'ar_019a2b3c4d5e0126')):
+        world.agents.put_item(Item={'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': f'RUN#{run}', 'run_id': run})
     return made
 
 
@@ -86,7 +89,8 @@ def test_the_workspaces_agents_and_workflows_are_exported_with_their_listed_fiel
     assert manifest['entities']['agents_workflows']['count'] == len(rows) == 5
     assert 'agents_workflows' not in manifest['not_per_workspace']
     assert manifest['agents']['registry_rows_skipped'] == 1
-    assert 'agent_runs' in manifest['not_exported']
+    assert manifest['agents']['runs_not_exported'] == 2  # the workspace's two runs, counted and named, never dropped
+    assert 'runs_not_exported' in manifest['not_exported']['agent_runs']
     assert 'agent_fields' in manifest['excluded']
 
 
@@ -101,6 +105,7 @@ def test_a_hand_over_anywhere_exports_the_same_rows_once(world, checks):
         (agent_pk, 'META'), (agent_pk, 'LOG'), (workflow_pk, 'CURRENT'), (workflow_pk, 'REV'), (workflow_pk, 'REV')])
     assert manifest['entities']['agents_workflows']['count'] == 5
     assert manifest['agents']['registry_rows_skipped'] == 1
+    assert manifest['agents']['runs_not_exported'] == 2
 
 
 @pytest.mark.parametrize('cursor', [

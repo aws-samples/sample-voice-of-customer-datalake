@@ -37,7 +37,7 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from jobs.workspace_export.pages import TABLE_KEY, Page, Row, items, key, last_key, only, sort_key, start
-from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
+from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.ws_repo import (
     ENGINEERING_SETTINGS,
     WorkspaceScope,
@@ -48,13 +48,17 @@ from shared.ws_repo import (
     workflow_pk,
 )
 
-__all__ = ['ENTITIES', 'SKIPPED', 'AgentsSource', 'check_cursor']
+__all__ = ['ENTITIES', 'RUNS_NOT_EXPORTED', 'SKIPPED', 'AgentsSource', 'check_cursor']
 
 ENTITIES: Final = ('agents_workflows',)
 #: The registry rows one page reads at most (the cursor carries them).
 REGISTRY_PAGE: Final = 100
 #: The count of the registry rows of a shape this release does not list.
 SKIPPED: Final = 'agents_registry_skipped'
+#: The runs the registry lists (``RUN#{run}``, 3g3-r1: default's copies of the deployment's runs), not exported yet:
+#: counted, the manifest's ``agents.runs_not_exported``.
+RUNS_NOT_EXPORTED: Final = 'agent_runs_not_exported'
+_RUN_LISTED: Final = re.compile(f'RUN#{RUN_ID_RE.pattern}')
 #: An agent: the agents API's view of it (shared/agents_store.py ``agent_view``, without its derived ``stats``) and
 #: its key.
 AGENT_FIELDS: Final = (
@@ -169,7 +173,9 @@ class AgentsSource:
         page = self._agents.query('pk', agent_registry_pk(self.scope), Limit=REGISTRY_PAGE, ConsistentRead=True,
                                   **start(cursor.get('reg')))
         listed = [str(item['sk']) for item in items(page) if _LISTED.fullmatch(str(item.get('sk', '')))]
-        skipped = len(items(page)) - len(listed)
+        runs = sum(1 for item in items(page) if _RUN_LISTED.fullmatch(str(item.get('sk', ''))))
+        skipped = len(items(page)) - len(listed) - runs
         following = last_key(page)
+        tally = {name: count for name, count in ((SKIPPED, skipped), (RUNS_NOT_EXPORTED, runs)) if count}
         return Page([], {'reg': following, 'reg_done': following is None, 'todo': listed, 'part': 0, 'start': None},
-                    {SKIPPED: skipped} if skipped else {})
+                    tally)

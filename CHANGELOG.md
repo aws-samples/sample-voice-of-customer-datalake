@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.433.00] - 2026-12-08
+
+3g3-r1, the agents' runs copied into default (the Mac's 19:43: M1's precondition 2 refused on them). Only the
+operator's migration scripts and the workspace export's manifest change: no run starts in a workspace yet (3g3-r2).
+It extends 7.428.00's registry pass (the agents' copy step).
+
+### Added
+
+- **The copy step `agent-runs`** (scripts/workspaces/migrate_copy.py `COPY_STEPS`; its rules in
+  migration_agent_runs.py, new): each finished run's own row in its agent's partition (`AGENT#{agent}` / `RUN#{run}`)
+  and its journal (`RUN#{run}` / `EVT#…`), under default's prefix, every attribute as it is.
+- **Registered before the rows** (migration_copy.py `_runs_listing`): each journal as `WS#{d}#AGENT_REGISTRY` /
+  `RUN#{run}` with its `run_id`, the row default's hard delete builds the journal's partition from
+  (jobs/workspace_delete/sweeps.py `_AGENT_REGISTRY_KINDS`); a run's own row's partition as its agent's, put only if
+  new, so the two steps' rows are one.
+- **Refused before any write**, in the dry run too: a run queued or running, or one still in the active listing
+  (`active_run`; M1's quiet check waits for the runs, and this is the step's own check), an id not shaped like one
+  (`malformed_id`), a row form the family does not have (`unknown_run_row`), a journal row with a listing index
+  (`unknown_listing_index`), a status the store never writes (`unknown_run_status`).
+
+### Changed
+
+- **M1** (migration_families.py): `agent_runs` moves (its workspace forms exist: ws_repo.py `agent_pk`,
+  `agent_run_pk`, `agents_index_pk`) and is stepped, so its rows no longer refuse precondition 2's forms. The
+  engineering issue run and triage claims under any scope but `default` are the `engineering` family's (a blocker),
+  never a general run's. The declared `family_forms` still names the agents' runs until 3g3-r2 lets a run start in
+  default.
+- **Default's export names the runs it does not carry yet (D8):** the agents entity counts each `RUN#{run}` registry
+  row (`agents.runs_not_exported`), and `not_exported.agent_runs` says why (jobs/workspace_export/agents.py,
+  entities.py), never a silent omission. Their export is a follow-up before the cut-over.
+- **Test helpers** (lambda/shared/test/migrate_scripts.py): `CopyStep`, one copy step as its tests call it, and
+  `VOC_AGENTS_KEPT_ROWS`.
+
+### Tests
+
+- `test_migrate_copy_agent_runs.py` (new, 14, against moto): the copy as it is, the registry rows default's delete
+  reads (built by the delete's own builder), a rerun copying nothing, each refusal before any write, a running
+  status with no listing, and a row of neither form refused by the rule itself. Red first: the first 12 failed on
+  7.429.00 (voc-mp-c's board step, the base it was written on).
+- `test_agents.py` (export): two copied runs counted, another workspace's not, once across hand-overs (red first:
+  5 failed on the base). `test_migrate_default_script.py`: the runs' forms and the engineering claims placed, a run
+  alone passing the forms, `agent_runs` swept as `agents` (held by code).
+- The export, delete and migration suites (1162), ruff, pyright on the changed files, jscpd (no clone involves this
+  slice's files), py_env_contract, py_reachability, py_shared_constants, py_doc_refs and clones_struct (0 findings).
+
+**What it is not:** no run starts in default (3g3-r2: the runtime's scope, the heartbeat's one scope, the start's
+checks), and the runs are not in default's export yet.
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.432.00] - 2026-12-07
 
 M1's refusal on Radar's settings rows other than its own names their sort keys. The family stays a blocker by design.

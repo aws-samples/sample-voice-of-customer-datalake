@@ -240,10 +240,16 @@ FORMS: Final[tuple[Form, ...]] = (
     # names its workspace on its META only, not on its steps or events), so every plan row is counted here, kept where
     # it is: an approver's run records (a known gap: a workspace's plans are outside its export and hard delete)
     *_forms('voc-agents', KEPT, 'plans', 'PLAN#', 'PLANCAP#', personal=True),
-    *_forms('voc-agents', BLOCKER, 'agent_runs', 'RUN#', 'ISSUE_RUN#', 'ISSUE_TRIAGE#',
-            personal=True),
-    # a run's own row sits in its agent's partition (agents_store.py run_key: AGENT#{id} / RUN#{run})
-    *_forms('voc-agents', BLOCKER, 'agent_runs', 'AGENT#', sk='RUN#', personal=True),
+    # an agent's runs (3g3-r): each run's journal (agents_store.py ``RUN#{run}`` / ``EVT#…``) and its own row, in its
+    # agent's partition (``run_key``: ``AGENT#{id}`` / ``RUN#{run}``). Their workspace forms exist (ws_repo.py
+    # ``agent_run_pk``, ``agent_pk``, the active listing ``agents_index_pk``), so they move; refused until their M2
+    # step copies them (``awaiting_step``), as every family that moves with no step yet is
+    *_forms('voc-agents', MOVES, 'agent_runs', 'RUN#', personal=True),
+    *_forms('voc-agents', MOVES, 'agent_runs', 'AGENT#', sk='RUN#', personal=True),
+    # the engineering agents' issue run and triage claims under any scope but the two the module writes (``default``,
+    # below; default's id, a workspace's row): none is ever written, so none is a general run's; counted as the
+    # engineering family's, a blocker
+    *_forms('voc-agents', BLOCKER, 'engineering', 'ISSUE_RUN#', 'ISSUE_TRIAGE#', personal=True),
     # the engineering agents' rows in voc-agents under their literal scope (3g3-c Option A; engineering/connectors/,
     # shared/agents_store.py): the connections, the deployment's Apps, the issue switches and their audit rows
     # (``CONNECTIONS#default``), the CI attestations (``CONNECTIONS#default#CI#{connection}``), and the issue run and
@@ -312,8 +318,11 @@ STEPPED: Final = frozenset({
     # owner list before its rows, so default's hard delete reaches them)
     ('voc-radar', 'radar'),
     # the agents and workflows (each partition registered in default's AGENT_REGISTRY before its rows, so default's
-    # hard delete and export reach them); their runs stay agent_runs', a blocker until 3g3-r
-    ('voc-agents', 'agents')})
+    # hard delete and export reach them)
+    ('voc-agents', 'agents'),
+    # the agents' runs (3g3-r1): each run's row and journal, each journal registered in default's AGENT_REGISTRY
+    # before its rows, so default's hard delete reaches it
+    ('voc-agents', 'agent_runs')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
 MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})

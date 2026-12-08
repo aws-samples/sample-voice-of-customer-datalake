@@ -90,7 +90,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,agents,board,plugins,design-tools} [--apply]
+         company-personas,radar,agents,agent-runs,board,plugins,design-tools} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -112,6 +112,7 @@ from typing import Any, Final
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, beside this script
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
+import migration_agent_runs as run_rules  # this folder too: the agents' runs' checks (3g3-r1)
 import migration_agents as agent_rules  # this folder too: the agents' and workflows' checks
 import migration_board as board_rules  # this folder too: the prioritization board's checks
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
@@ -930,6 +931,10 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
     # export read. An agent turned on is copied off (``migration_enabled`` kept for 3g3-r); its runs are agent_runs'.
     AGENTS_STEP: ('voc-agents', ('agents',)),
+    # The agents' runs (3g3-r1, migration_agent_runs.py): each finished run's row in its agent's partition and its
+    # journal under default's prefix; each journal registered first in default's ``WS#{d}#AGENT_REGISTRY``
+    # (migration_copy.py ``_runs_listing``), which default's hard delete reads. A run still under way refuses the step.
+    'agent-runs': ('voc-agents', ('agent_runs',)),
     # The prioritization board (migration_board.py): its rows, ballots (a room's too), scoring setup and legacy
     # scores, one partition moved to ``WS#{d}#PRIORITIZATION`` as it is, which default's hard delete sweeps whole
     # and the erasure walks: nothing listed.
@@ -1213,7 +1218,8 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           PERSONA_LIBRARY: row_objects.rewritten,
                                                           'radar': radar_rules.radar_item,
                                                           'agents': agent_rules.agents_item,
-                                                          'board': board_rules.board_item}
+                                                          'board': board_rules.board_item,
+                                                          'agent_runs': run_rules.runs_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
 #: the members step has not added): their copy would be theirs in a workspace they cannot open. The step refuses

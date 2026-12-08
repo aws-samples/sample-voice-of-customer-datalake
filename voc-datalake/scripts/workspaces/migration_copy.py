@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # migration_fami
 
 import migration_families  # each table's key attributes, the one map M1 reads them from
 
-from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
+from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
 from shared.migration_writes import MIGRATED_AT
 from shared.participants_keys import participants_index_key
@@ -487,6 +487,24 @@ def _agents_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any]
     return None
 
 
+#: A run's journal partition head in voc-agents (shared/agents_store.py ``_events_partition``).
+RUN_JOURNAL_HEAD: Final = 'RUN#'
+
+
+def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """An agent run's partitions in default's ``WS#{d}#AGENT_REGISTRY`` (3g3-r1): its journal ``RUN#{run}`` as
+    ``RUN#{run}`` with its ``run_id`` and ``created_at``, the row default's hard delete builds the journal's partition
+    from (jobs/workspace_delete/sweeps.py ``_AGENT_REGISTRY_KINDS``); a run's own row, in its agent's partition, as
+    that agent's (``_agents_listing``: put only if new, so the ``agents`` step's and this one's are one row). An id not
+    shaped like one lists nothing: the family's rule refuses it before anything is written."""
+    pk = str(item['pk'])
+    run_id = pk.removeprefix(RUN_JOURNAL_HEAD)
+    if pk.startswith(RUN_JOURNAL_HEAD) and RUN_ID_RE.fullmatch(run_id):
+        key = {'pk': agent_registry_pk(WorkspaceScope(ws)), 'sk': pk}
+        return {**_listing_row(key, item, at), 'run_id': run_id, 'created_at': at}
+    return _agents_listing(item, ws, at)
+
+
 #: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
@@ -494,7 +512,8 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
                                                       ('voc-conversations', 'conversations'): _conversants_listing,
                                                       ('voc-radar', 'radar'): _radar_listing,
-                                                      ('voc-agents', 'agents'): _agents_listing}
+                                                      ('voc-agents', 'agents'): _agents_listing,
+                                                      ('voc-agents', 'agent_runs'): _runs_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
 #: project's links in voc-participants), and a listing goes into its own store's table, the walked one unless named
 #: here (``listing_table``): the watermarks' directory is in voc-aggregates.
