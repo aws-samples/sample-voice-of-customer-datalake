@@ -359,8 +359,8 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
 
     ``scope`` None (a job that names no workspace): in every workspace too only for an erasure by email
     (``reaches_workspaces``), else the deployment's items only, and the migrating default's (``copy``:
-    shared/platform_workspaces.py ``migrating_default``) feedback items, which are the deployment's, copied (M2's
-    feedback copy). A ``scope`` (a job that names one workspace): that workspace's feedback items or its own Radar
+    shared/platform_workspaces.py ``migrating_default``) feedback items and Radar reviews, which are the deployment's,
+    copied (M2's feedback and radar-reviews copies). A ``scope`` (a job that names one workspace): that workspace's feedback items or its own Radar
     reviews (a Query's filter: ``_workspace_items``), by any ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another
     field or an unknown store); ``copy`` is never read then.
     """
@@ -382,6 +382,12 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
         items = _store_items(store, workspaces=reached)
         if copy is not None and not reached and store == STORE_FEEDBACK:
             items = items | (Attr('sk').begins_with(FEEDBACK_SK_PREFIX) & Attr('pk').begins_with(copy.prefix))
+        elif copy is not None and not reached and store == STORE_RADAR:
+            # M2's radar-reviews copy (scripts/workspaces/migration_radar_reviews.py): the migrating default's Radar
+            # reviews are the deployment's, copied, so they go with the deployment's (its marker with each,
+            # ``delete_radar_item``; its raw copy, the review's rewritten links).
+            items = items | (Attr('pk').begins_with(f'{copy.prefix}{_RADAR_PK_PREFIX}')
+                             & Attr('pk').contains(_RADAR_ITEMS_MARK) & _radar_review())
     condition = items & match
     return condition & Attr('source_platform').eq(source) if source and field != SOURCE_FIELD else condition
 

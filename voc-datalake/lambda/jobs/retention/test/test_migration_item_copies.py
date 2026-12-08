@@ -277,10 +277,44 @@ def test_a_named_jobs_filter_never_reads_the_copy():
     assert named == retention.erase_filter('author', 'Jane', None, retention.STORE_FEEDBACK, WorkspaceScope(WS))
 
 
-def test_radars_filter_ignores_the_copy():
-    """M2 copies no Radar review: the deployment's Radar filter is as it was."""
-    assert retention.erase_filter('author', 'Jane', None, retention.STORE_RADAR, None, COPY) == (
-        retention.erase_filter('author', 'Jane', None, retention.STORE_RADAR))
+def test_radars_filter_takes_defaults_copied_reviews_with_a_copy():
+    """M2's radar-reviews step copies the deployment's Radar reviews into the migrating default: an erasure that stays
+    the deployment's reaches them as it reaches the feedback items' copies; by email it walks every workspace already."""
+    radar = retention.STORE_RADAR
+    assert retention.erase_filter('author', 'Jane', None, radar, None, COPY) != (
+        retention.erase_filter('author', 'Jane', None, radar))
+    assert retention.erase_filter('email', JANE, None, radar, None, COPY) == (
+        retention.erase_filter('email', JANE, None, radar))
+
+
+def _radar_review(aws: dict[str, Any], ws: str | None, feedback_id: str, author: str = 'Jane') -> dict[str, str]:
+    """A Radar review by ``author`` and its dedupe marker, the deployment's (``ws`` None) or default's copy of it."""
+    prefix = '' if ws is None else f'WS#{ws}#'
+    review = {'pk': f'{prefix}RADAR#rival#ITEMS#2026-01', 'sk': f'2026-01-01#{feedback_id}',
+              'feedback_id': feedback_id, 'source_id': feedback_id, 'source_platform': 'web_rival',
+              'radar_brand': 'rival', 'date': days_ago(1), 'author': author}
+    aws['radar'].put_item(Item=review)
+    aws['radar'].put_item(Item={'pk': f'{prefix}RADARID#rival', 'sk': feedback_id,
+                                'item_pk': review['pk'], 'item_sk': review['sk']})
+    return {'pk': review['pk'], 'sk': review['sk']}
+
+
+def test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews(aws, worker_context):
+    """TENETS.md D5: with default migrating, an erasure by author removes the deployment's Radar review and default's
+    copy of it, each with its own marker; another person's review and another workspace's stay."""
+    default = _default(aws)
+    erased = [_radar_review(aws, None, 'r1'), _radar_review(aws, default, 'r1')]
+    kept = [_radar_review(aws, None, 'r2', author='John'), _radar_review(aws, WS, 'r1')]
+
+    result = handler.handle_event(_job(aws, 'author', 'Jane'), worker_context)
+
+    assert result['status'] == 'completed'
+    left = {(row['pk'], row['sk']) for row in aws['radar'].scan()['Items']}
+    assert not {(key['pk'], key['sk']) for key in erased} & left
+    assert {(key['pk'], key['sk']) for key in kept} <= left
+    assert ('RADARID#rival', 'r1') not in left
+    assert (f'WS#{default}#RADARID#rival', 'r1') not in left
+    assert (f'WS#{WS}#RADARID#rival', 'r1') in left
 
 
 def test_the_filter_takes_defaults_items_only_with_a_copy():

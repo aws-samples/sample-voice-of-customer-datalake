@@ -271,9 +271,9 @@ FORMS: Final[tuple[Form, ...]] = (
                                                                         sk=sk, personal=True)),
     *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar', names_sort_key=True),
     # a brand's reviews, markers and counters: their workspace form exists since R1 (radar_store.py names each
-    # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; a blocker until M2
-    # moves them, naming each copied partition in default's owner list as it goes
-    *_forms('voc-radar', BLOCKER, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
+    # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; M2's radar-reviews
+    # step moves them, naming each copied partition in default's owner list as it goes (migration_radar_reviews.py)
+    *_forms('voc-radar', MOVES, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
     *_forms('voc-watermarks', BLOCKER, 'email_intake', 'email_intake#', personal=True),
     # the control rows, the migration's freeze row among them (shared/migration_freeze.py, 7.373.00, M3's own: M3
     # checks the preconditions again under it, so it is placed, never unplaced)
@@ -317,6 +317,8 @@ STEPPED: Final = frozenset({
     # the Radar (its scan, each brand's state and releases, its settings; each brand's partitions listed in default's
     # owner list before its rows, so default's hard delete reaches them)
     ('voc-radar', 'radar'),
+    # the Radar's reviews, their daily counters and dedupe markers (each partition listed the same way first)
+    ('voc-radar', 'radar_reviews'),
     # the agents and workflows (each partition registered in default's AGENT_REGISTRY before its rows, so default's
     # hard delete and export reach them)
     ('voc-agents', 'agents'),

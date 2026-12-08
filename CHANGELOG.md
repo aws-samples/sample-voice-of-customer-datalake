@@ -18,6 +18,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.435.00] - 2026-12-08
+
+3h-M2, a blocker family's step: **the Radar's reviews move into default** (the Mac's 19:43; on voc-mp-c's 7.427.00,
+the `radar` step, which the lead carries first). A deployment's Radar reviews, their daily counters and their dedupe
+markers (voc-radar `RADAR#{brand}#ITEMS#{month}`, `RADAR#{brand}#{metric}`, `RADARID#{brand}`) were a blocker family,
+`radar_reviews`: their workspace form came with R1 (7.336.00) and voc-retention's reach with R2, but no step copied
+them, so M1 refused while a deployment held any. The family now moves by its own step, M1 places it `moves`, stepped,
+and it is no longer a blocker. No behaviour change for a deployment that is not migrating: only the operator's script
+changes. The number is a working one, mapped at the carry.
+
+### Added
+
+- **`migrate_copy.py radar-reviews`** (scripts/workspaces/migration_radar_reviews.py): each review, counter and marker
+  under default's prefix, its own walk of voc-radar beside the `radar` step's (whose tests hold it to its own rows).
+  - **Listed before its rows:** each partition named in default's owner list `WS#{d}#RADAR_OWNED` (migration_copy.py
+    `_radar_listing`, its heads widened to `RADAR#` and `RADARID#`), which default's hard delete and voc-retention's
+    Radar walk read.
+  - **Rewritten:** a marker's `item_pk` names default's partition of its review; a review's `s3_raw_uri` and
+    `also_in_files` name default's copies of its objects, by the feedback items' own rule (`_copied_uri`: each copy
+    made first when missing), since the erasure follows them; a review written before the writer dropped them loses
+    the feedback item's old index keys (`gsi4pk`, `gsi5pk`: the deployment's, voc-radar has no index). Counters are
+    copied as they are. Deterministic, so a rerun compares equal.
+  - **Refused before any write, the dry run too:** a brand key not shaped as the processor keys one
+    (`radar_brand_malformed`: shared/radar_brands.py `brand_key` of a label, letters of any script), a row form the
+    family does not have (`unknown_radar_review_row`: a review's month not its day's, a day that is not one, a metric
+    the store does not write; a label is the model's own words and a category any name, `#` included), a marker naming
+    another
+    brand's or no review (`radar_marker_malformed`) or one the deployment does not hold (`radar_marker_orphan`), an
+    object link the feedback rule refuses (`object_outside_bucket` and the rest), and a running scan
+    (`radar_scan_running`, the `radar` step's lock rule).
+  - **Runs after `objects`** (`objects_not_done` until the object copy's walk ends), as `feedback` does.
+
+### Changed
+
+- **The erasure reaches default's copies of the Radar reviews** (shared/retention.py `erase_filter`, TENETS.md D5):
+  while default is `migrating`, an erasure that stays the deployment's (by author, `source_id`, `csv_row_id`, or a
+  whole source) reached default's copies of the feedback items only, so it would have deleted the deployment's Radar
+  review and left its copy in default. It now takes `WS#{d}#RADAR#…#ITEMS#…` reviews too, each deleted with its own
+  marker (`delete_radar_item`, through default's view) and its raw copy (the review's rewritten links); an erasure
+  by email walked every workspace already. Found by the tenets review; with the reviews still a blocker before this
+  release, no deployment held such a copy.
+- `migration_families.py`: `radar_reviews` is `moves` (was `blocker`) and stepped.
+- `docs/multi-workspace.md`: Radar's reviews leave the "no workspace form yet" blockers, and M3's delta note no
+  longer says retention's Radar window misses a workspace's rows (R2 reached them).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_radar_reviews.py` (11 test functions, 21 collected with the carry's two): the step and M1's placing; a dry run writing nothing
+  and a redone walk writing nothing twice; every row under default's prefix, a marker naming default's own review, the
+  counters as they were, the deployment's left; a review naming its object's copy, without the old index keys; each
+  partition listed before its rows; the step refused before `objects`; nine forms refused before any write; **the
+  writer's own rows** (`radar_item`, `store_item`) for a brand in another script, a label in the model's words and a
+  category holding `#`, every one copied; a running scan refused. Red with the family's rule off (3 of 15 then: the
+  marker, the link and the link's refusal); the writer's test red on the round's first forms (an ASCII-only brand, a
+  lower-case label).
+- `jobs/retention/test/test_migration_item_copies.py`: an erasure by author removes the deployment's Radar review and
+  default's copy, each with its marker, and leaves another person's and another workspace's
+  (`test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews`); the Radar filter takes
+  the copies with a copy and is unchanged by email (`test_radars_filter_takes_defaults_copied_reviews_with_a_copy`).
+  Both red with the filter's clause off. They replace `test_radars_filter_ignores_the_copy` (7.388.00's, which
+  pinned the gap), its retirement proposed for review.
+- `test_migrate_default_script.py`: `SWEPT_AS` maps the family to the delete's `radar` sweep, held by code
+  (`test_the_radar_reviews_are_swept_with_the_radar`). The migration and workspace-delete tests: 1770 pass.
+- At the carry onto 7.434.00 (voc-lead): the step takes a brand by the radar step's one rule (`migration_radar.py`
+  `is_brand`), so a brand key cut at the cap after a separator, whose scan state moves since 7.434.00, never refuses
+  its reviews; `test_a_brand_key_cut_at_the_cap_moves_with_its_reviews` writes such a brand's rows by the writer and
+  copies them (red on the own-`brand_key`-only rule). `test_a_reviews_other_files_name_defaults_copies` (a list and a set) holds the `also_in_files` rewrite (red with it dropped). `test_migration_radar_settings_other.py`'s
+  `test_only_this_family_shows_its_sort_keys` takes `email_intake` as its blocker family, the Radar's reviews moving.
+
 ## [7.434.00] - 2026-12-08
 
 A bug in 7.427.00's M2 step `radar` (found by voc-mp-g's radar-reviews review): a brand keyed in any script but

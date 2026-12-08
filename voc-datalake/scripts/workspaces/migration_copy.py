@@ -451,13 +451,16 @@ def _conversants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str,
     return {**_listing_row(conversant_key(WorkspaceScope(ws), sub), item, at), CONVERSANT_FIRST_AT: at}
 
 
-#: The Radar partitions each brand has (a release timeline, a brand's scan state), which a workspace's owner list
-#: names (shared/radar_keys.py ``owned_row``); the scan's and the settings' partitions are fixed, swept whole.
-RADAR_BRAND_HEADS: Final = ('RELEASE#', 'RADARSCAN#')
+#: The Radar partitions each brand has (a release timeline, a brand's scan state; its reviews' months, daily
+#: counters and dedupe markers, the ``radar_reviews`` family's), which a workspace's owner list names
+#: (shared/radar_keys.py ``owned_row``, shared/radar_store.py ``_name_partitions``); the scan's and the settings'
+#: partitions are fixed, swept whole.
+RADAR_BRAND_HEADS: Final = ('RELEASE#', 'RADARSCAN#', 'RADAR#', 'RADARID#')
 
 
 def _radar_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
-    """A brand's Radar partition (``RELEASE#{brand}``, ``RADARSCAN#{brand}``) is listed in default's owner list,
+    """A brand's Radar partition (``RELEASE#{brand}``, ``RADARSCAN#{brand}``, its reviews' ``RADAR#{brand}…`` and
+    ``RADARID#{brand}``: ``RADAR_BRAND_HEADS``) is listed in default's owner list,
     ``WS#{d}#RADAR_OWNED`` / ``WS#{d}#{partition}``, the row the scan puts before it writes in one (shared/radar_keys.py
     ``owned_row``), which default's hard delete reads (jobs/workspace_delete/sweeps.py ``_radar_partitions``); the
     fixed partitions (``RADARSCAN``, ``SETTINGS#radar``) list nothing: the delete sweeps them whole."""
@@ -512,6 +515,7 @@ LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_c
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
                                                       ('voc-conversations', 'conversations'): _conversants_listing,
                                                       ('voc-radar', 'radar'): _radar_listing,
+                                                      ('voc-radar', 'radar_reviews'): _radar_listing,
                                                       ('voc-agents', 'agents'): _agents_listing,
                                                       ('voc-agents', 'agent_runs'): _runs_listing}
 #: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a

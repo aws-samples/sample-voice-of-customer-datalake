@@ -90,7 +90,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,memory,conversations,
          watermarks,engineering,engineering-agents,engineering-objects,projects,project_links,docshares,library,
-         company-personas,radar,agents,agent-runs,board,plugins,design-tools} [--apply]
+         company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,design-tools} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -122,6 +122,7 @@ import migration_links as link_rules  # this folder too: the review links' regis
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
 import migration_projects as project_rules  # this folder too: the projects' registries and checks (P1)
 import migration_radar as radar_rules  # this folder too: the Radar's checks
+import migration_radar_reviews as radar_review_rules  # this folder too: the Radar reviews' rules
 import migration_row_objects as row_objects  # this folder too: the objects the projects' rows name (P2)
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -853,6 +854,10 @@ PERSONA_LIBRARY_STEP: Final = 'company-personas'
 PERSONA_LIBRARY: Final = 'company_personas'
 #: The Radar's step (migration_radar.py), whose page guard refuses while a scan holds its lock.
 RADAR_STEP: Final = 'radar'
+#: The Radar reviews' step (migration_radar_reviews.py): its links' objects copied as the feedback items' are, so it
+#: runs after ``objects`` too, and its page guard refuses a running scan and a marker whose review is gone.
+RADAR_REVIEWS_STEP: Final = 'radar-reviews'
+RADAR_REVIEWS: Final = radar_review_rules.FAMILY
 #: The agents' step (migration_agents.py), whose page guard holds each agent's owner to default's members.
 AGENTS_STEP: Final = 'agents'
 BOARD_STEP: Final = 'board'
@@ -926,6 +931,11 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # (``WS#{d}#RADAR_OWNED``, migration_copy.py ``_radar_listing``), which default's hard delete reads. A running
     # scan refuses the step (``radar_scan_running``).
     'radar': ('voc-radar', ('radar',)),
+    # The Radar's reviews (migration_radar_reviews.py): each review, its daily counters and its dedupe marker under
+    # default's prefix, each partition listed first in ``WS#{d}#RADAR_OWNED`` (default's delete and retention's Radar
+    # walk read it); a marker names default's review, a review its objects' copies (the feedback items' rule). Run
+    # after ``objects``.
+    RADAR_REVIEWS_STEP: ('voc-radar', (RADAR_REVIEWS,)),
     # The agents and workflows (migration_agents.py): each agent's META and LOG# rows, each workflow's CURRENT and
     # REV# rows under default's prefix, their listing index's partition too; each partition registered first in
     # default's ``WS#{d}#AGENT_REGISTRY`` (migration_copy.py ``_agents_listing``), which default's hard delete and
@@ -954,7 +964,8 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: engine's ``ItemRefused``, named here too so a step stops on it by name even when the two modules were loaded apart
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
-                   library_rules.Refused, radar_rules.Refused, agent_rules.Refused, board_rules.Refused)
+                   library_rules.Refused, radar_rules.Refused, radar_review_rules.Refused,
+                   agent_rules.Refused, board_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -1282,9 +1293,20 @@ STEP_GUARDS: Final[Mapping[str, Callable[[Store, str, Callable[[], datetime]], P
     **{step: (lambda store, ws, _now: PersonaLibraryObjects(store, ws)) for step in PERSONA_LIBRARY_STEPS},
     AGENTS_STEP: lambda store, ws, _now: partial(agent_rules.owners_are_members, store.is_member, ws),
     BOARD_STEP: lambda store, ws, _now: partial(board_rules.projects_held, store.project_claim, ws),
-    RADAR_STEP: lambda store, _ws, now: partial(radar_rules.scan_running, now,
-                                                lambda: store.read_source('voc-radar', radar_rules.LOCK_KEY)),
+    RADAR_STEP: lambda store, _ws, now: _radar_guard(store, RADAR_STEP, now),
+    RADAR_REVIEWS_STEP: lambda store, _ws, now: _radar_guard(store, RADAR_REVIEWS_STEP, now),
 }
+
+
+def _radar_guard(store: Store, step: str, now: Callable[[], datetime]) -> PageGuard:
+    """The Radar steps' page guards: no running scan (migration_radar.py ``scan_running``), and for the reviews every
+    marker's review held by the deployment too (migration_radar_reviews.py ``page_guard``)."""
+    def read_lock() -> Mapping[str, Any] | None:
+        return store.read_source('voc-radar', radar_rules.LOCK_KEY)
+
+    if step == RADAR_STEP:
+        return partial(radar_rules.scan_running, now, read_lock)
+    return partial(radar_review_rules.page_guard, now, read_lock, lambda key: store.read_source('voc-radar', key))
 
 
 #: The library's one listing-index partition: its personas' (shared/project_keys.py ``persona_keys``). Its META has
@@ -1732,19 +1754,33 @@ def _not_held() -> None:
 def _transforms(store: Store, ws: str, *, apply: bool = False, renew: Callable[[], None] = _not_held,
                 inline: list[str] | None = None) -> dict[str, copier.Transform]:
     """Each family's rule for a walk (or a page, with ``apply``) into ``ws``: ``COPY_TRANSFORMS``, and the feedback
-    family's with what it reads (``FeedbackCopy``), read when its first item comes, each link's object looked at once;
-    the objects it copies now are noted in ``inline``."""
+    family's and the Radar reviews' with what they read (``FeedbackCopy``), read when the first item comes, each link's
+    object looked at once; the objects they copy now are noted in ``inline``."""
     read: list[FeedbackCopy] = []
     seen: set[str] = set()
     noted = inline if inline is not None else []
 
-    def feedback(item: dict[str, Any]) -> dict[str, Any]:
+    def context() -> FeedbackCopy:
         if not read:
             read.append(_feedback_copy(store, ws, partial(_object_ready, store, ws, apply=apply, renew=renew,
                                                           seen=seen, inline=noted)))
-        return feedback_item(item, context=read[0])
+        return read[0]
 
-    return {**COPY_TRANSFORMS, 'feedback': feedback}
+    def feedback(item: dict[str, Any]) -> dict[str, Any]:
+        return feedback_item(item, context=context())
+
+    def copied_review_uri(uri: object) -> str:
+        # A review's links follow the feedback items' rule (``_copied_uri``: default's copy, made first when missing),
+        # its refusal named the reviews' family (caught here, by this module's own engine class).
+        try:
+            return _copied_uri(uri, WorkspaceScope(ws), context())
+        except copier.ItemRefused as refused:
+            raise radar_review_rules.Refused(refused.reason) from refused
+
+    def reviews(item: dict[str, Any]) -> dict[str, Any]:
+        return radar_review_rules.review_row(item, copied_uri=copied_review_uri)
+
+    return {**COPY_TRANSFORMS, 'feedback': feedback, RADAR_REVIEWS: reviews}
 
 
 def _feedback_copy(store: Store, ws: str, ready: Callable[[str, str], None]) -> FeedbackCopy:
@@ -1781,7 +1817,7 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
         if not store.has_table(table):
             # Nothing walked and no checkpoint written: a deploy that adds the table later is copied by a rerun.
             return report(m1.READY, outcome=TABLE_NOT_DEPLOYED, workspace_id=found)
-        if step == FEEDBACK_STEP and not _objects_walk_done(store, found):
+        if step in (FEEDBACK_STEP, RADAR_REVIEWS_STEP) and not _objects_walk_done(store, found):
             # The items' objects are the object copy's to copy: this step copies only those written since its walk, so
             # a page never holds the lock while it copies a whole bucket (the dry run refuses too, as --apply would).
             return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)

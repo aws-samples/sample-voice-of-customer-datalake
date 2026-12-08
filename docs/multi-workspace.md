@@ -2282,11 +2282,12 @@ since 7.123.00, and move by M2's `board` step since 7.429.00: rows, ballots, a r
 legacy scores, as they are, into the one partition default's delete sweeps whole, after the projects step: a row
 whose project default does not hold refuses it, since 7.430.00); the feedback boards
 (voc-feature-requests); the category
-access rows (`CATEGORY_ACCESS` / `USER#{sub}`); the agents' runs (3g3-r); Radar's reviews in a workspace (no
-producer may name a Radar brand there yet, TENETS.md D8's gap) and the `SETTINGS#radar` sort keys other than
-`config`, `brands` and `version`, which a workspace refuses (`shared/radar_keys.py`); the slice that gives Radar's
-reviews a workspace form also moves voc-retention's Radar window, whose filter matches only the deployment's
-`RADAR#…ITEMS` partitions today, so that a window reaches a workspace's Radar rows too; and, with
+access rows (`CATEGORY_ACCESS` / `USER#{sub}`); the agents' runs (3g3-r); the `SETTINGS#radar` sort keys other
+than `config`, `brands` and `version`, which a workspace refuses (`shared/radar_keys.py`) (Radar's reviews are no
+longer one: their workspace form came with R1, 7.336.00, and voc-retention's reach with R2, and M2's
+`radar-reviews` step moves each review, its daily counters and its dedupe marker into default, each partition named
+in default's `WS#{d}#RADAR_OWNED` first, a marker naming default's review and a review its objects' copies,
+scripts/workspaces/migration_radar_reviews.py); and, with
 `-c engineeringAgents=true`, the engineering agents' data, which is 3g3-c's.
 
 **The engineering agents' rows, a named blocker (3g3-c).** voc-engineering keeps the deployment's engineering data
@@ -3171,8 +3172,8 @@ could if the runner freed the lock while frozen.
    (a project and its children, a document, a conversation, a memory, a library item, an agent, a form), with a
    contentless tombstone in default's scope (`AUDIT#tombstone#…`). In the feedback items, Radar's rows and
    `ws/{d}/raw/` the delta never deletes: only `voc-retention` removes those, and an erasure or a retention window
-   is meant to have removed both copies (addition 1; for Radar's rows a window does not yet, since its filter
-   matches only the deployment's partitions, a blocker above), so a source item gone there with its copy still in
+   is meant to have removed both copies (addition 1; for Radar's rows since R2: the window's Scan takes a workspace's
+   `WS#…#RADAR#…ITEMS` rows too, default's copies among them), so a source item gone there with its copy still in
    default is a difference the delta names, stopping M3. Each change only while default's item is still the
    migration's own
    ([whose item it is](#counts-digests-and-checkpoints)). Accounts and tokens added since M2 are added.

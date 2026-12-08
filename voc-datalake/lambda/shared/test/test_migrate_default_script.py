@@ -1919,7 +1919,9 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: ``project_pk``, the ``projects`` family's builder (jobs/workspace_delete/test/families.py), and swept with the
 #: projects as a fixed container (jobs/workspace_delete/sweeps.py ``_library_page``). No builder of its own exists, so
 #: the delete's registry cannot name it apart (its test_registry.py refuses an entry no code builds).
-SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents'}
+#: The Radar's reviews, counters and markers in a workspace are written by shared/radar_store.py's builders, which
+#: the delete registers under its ``radar`` sweep (they are named in the owner list it walks, ``_radar_partitions``).
+SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar'}
 
 
 def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
@@ -1932,7 +1934,7 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.test.repo_paths import repo_root
     from shared.ws_repo import WorkspaceScope
 
-    assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents'}
+    assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar'}
     assert registry.FAMILIES['project_pk'] == SWEPT_AS['company_personas']
     assert COMPANY_PERSONAS_CONTAINER == 'company_personas'
     assert project_pk(COMPANY_PERSONAS_CONTAINER, workspace=WorkspaceScope(WS)) == f'WS#{WS}#PROJECT#company_personas'
@@ -1954,6 +1956,20 @@ def test_the_agents_runs_are_swept_by_the_agents_sweep():
     scope = WorkspaceScope(WS)
     run = 'ar_0123456789abcdef'  # shared/agent_ids.py RUN_ID_RE
     assert sweeps._agent_partitions(scope, {'sk': f'RUN#{run}'}) == [f'WS#{WS}#RUN#{run}']
+
+
+def test_the_radar_reviews_are_swept_with_the_radar():
+    """``SWEPT_AS``'s Radar reviews, held by code: every builder of a workspace's review, counter and marker
+    (shared/radar_store.py) is the delete registry's ``radar`` family, and the sweep reads the owner list the writer
+    names each partition in (sweeps.py ``_radar_partitions``)."""
+    from jobs.workspace_delete.test import families as registry
+    from shared.test.repo_paths import repo_root
+
+    for builder in ('radar_item', '_scoped_marker', '_transaction'):
+        assert registry.FAMILIES[builder] == SWEPT_AS['radar_reviews']
+    sweeps = (repo_root() / 'lambda' / 'jobs' / 'workspace_delete' / 'sweeps.py').read_text(encoding='utf-8')
+    radar = sweeps[sweeps.index('def _radar_partitions('):]
+    assert 'radar_owned_pk(ctx.scope)' in radar[:radar.index('\ndef ', 1)]
 
 
 def test_the_families_are_the_workspace_deletes_both_ways(script):

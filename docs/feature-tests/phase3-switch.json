@@ -58067,6 +58067,170 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.435.00",
+      "aliases": [
+        "7.435.0"
+      ],
+      "title": "3h-M2, a blocker family's step: the Radar's reviews move into default (the Mac's 19:43; on voc-mp-c's 7.427.00, the radar step, which the lead carries first).",
+      "source": {
+        "changelog": "7.435.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_step_walks_voc_radar_for_the_family_and_m1_places_it_moves_and_stepped",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_dry_run_counts_the_family_and_writes_nothing_and_a_rerun_writes_nothing_twice",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_every_row_moves_under_defaults_prefix_a_marker_naming_defaults_review",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_review_names_defaults_copy_of_its_object",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_each_partition_is_listed_in_defaults_owner_list_before_its_rows",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_step_refuses_before_the_objects_walk_ends",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_row_the_family_does_not_have_refuses_before_any_write[marker-orphan]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_running_scan_refuses_the_step",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_radar_reviews_are_swept_with_the_radar",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67ebc8be3507eb312c851d75e89cd0759139366f9af8984cb58649bfe6228b04",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_the_rows_the_writer_stores_are_copied_whatever_their_brand_label_and_category",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6bdf49939e214eaebeceb2f851431942ab8ddf107ca5c7ca19aefb45c3367bfa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_an_erasure_that_stays_the_deployments_reaches_defaults_copy_of_its_radar_reviews",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_radars_filter_takes_defaults_copied_reviews_with_a_copy",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_brand_key_cut_at_the_cap_moves_with_its_reviews",
+          "written_by": "voc-lead/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a5faa4e72efbd404ad2832b07aa0e1de9d552e507190c2a5b4a6cb82cf0f840a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_reviews.py::test_a_reviews_other_files_name_defaults_copies[set]",
+          "written_by": "voc-lead/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "162bfbb2ff0ae5acfc2602896451bb378d98c322210808ba6388ddb4cce0c123",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M2's radar-reviews step is an operator's migration script (scripts/workspaces/migrate_copy.py radar-reviews): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive the script against a moto deployment, and the erasure and retention tests read its copies.",
+        "proposed_by": "voc-lead/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
