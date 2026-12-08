@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.445.01] - 2026-12-08
+
+Tooling only: validate.sh's load wait (`scripts/lib/load-wait.sh`, CodeQL's step) reads macOS's load and holds the
+machine's load to the machine's CPUs.
+
+### Changed
+
+- **macOS's load is read:** with no `/proc/loadavg`, the script reads `sysctl -n vm.loadavg` on macOS. Its answer is
+  `{ 1-min 5-min 15-min }`, and the 5-minute field is taken, as on Linux. Before, it never waited on a Mac.
+  - A stand-in file the tests name still comes first, and one that is missing still means no wait.
+  - `VALIDATE_LOADAVG_FILE` set but empty now means no file (before: /proc/loadavg).
+- **Its numbers are read under one locale, a guard:** every awk call runs under `LC_ALL=C`, so an awk that honoured a
+  comma decimal mark would still read `0.05` and `0.001` as numbers. No awk the gate runs on is known to do so (this
+  machine's reads a `.` either way), so this changes nothing today. The command run after `--` keeps the caller's
+  locale.
+
+### Fixed
+
+- **The default limit is the machine's:** it was 0.85 x the CPUs the run may use (`nproc`), while the load average it
+  compares is the whole machine's.
+  - On a shared host that pins a VoC run to 64 of 192 CPUs, CodeQL waited for a 5-minute load under 54 on a machine
+    kept at 80-130, so it sat out its whole 60-minute cap. validate.sh's own node-0 pin halves the count in the same
+    way.
+  - The default is now 0.85 x the machine's online CPUs: `getconf _NPROCESSORS_ONLN`, which counts every CPU whatever
+    the run's affinity, else macOS's `sysctl -n hw.ncpu`.
+  - Its stand-in for tests is now `VALIDATE_MACHINE_CPUS`. validate.sh's `VALIDATE_CPUS` (the run's own count) is no
+    longer read. A limit set by hand (`VOC_CODEQL_MAX_LOAD`) still wins.
+- validate.sh's header and its comment on the step, and CONTRIBUTING.md's CodeQL paragraph, say so.
+
+### Tests
+
+- `scripts/load-wait.test.mjs` passes 16 here, with one skipped (below). These cases were red before the change:
+  - macOS's sysctl answer is read and waited on, through a stand-in `sysctl` and system name (`VALIDATE_SYSCTL`,
+    `VALIDATE_UNAME`);
+  - a missing named stand-in still means no wait, now held as macOS with a loaded sysctl (red without its rule);
+  - the machine's count, not validate.sh's: 192 CPUs at a load of 100, with `VALIDATE_CPUS=64`, starts at once;
+  - with no count named, a run narrowed to one CPU by the real `taskset` (skipped without taskset or two CPUs), at a
+    load of half the machine's CPUs, starts at once;
+  - the default limit's line names the machine's CPUs.
+- Also: a machine with neither source does not wait. A run under a comma-decimal locale reads the same; that case
+  runs only where `es_CL.UTF-8` is installed (a Mac), and skips here, saying so, since without it awk falls back to C
+  and the case could not fail.
+- Not fixed here: the port-0 case of the scheduling step. This machine passes it, and the Mac's output names no reason.
+  The Mac reruns the step on this release.
+
+### Tenet check
+
+- **Build it as if it is already a service (tenet 6):** the gate behaves the same on every machine that runs it, and
+  it measures the machine's load against the machine's size, however the run is pinned.
+- **What it is not:** no change to the product, the stacks or CI, and no change to a limit set by hand.
+
 ## [7.445.00] - 2026-12-08
 
 3h-M3-4's routes, the fifth: after M3's mark, default's plugin rows (M2's) are read and recorded as serving default.

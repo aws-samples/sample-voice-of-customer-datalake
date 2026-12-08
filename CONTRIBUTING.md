@@ -245,10 +245,10 @@ threads (`VALIDATE_ESLINT_CONCURRENCY`, not `--concurrency auto`, which took hal
 16 threads a language (`CODEQL_THREADS` overrides); the frontend's and the stream Lambda's vitest cap themselves at 32
 workers, and jscpd runs on one. The CodeQL step runs under `scripts/suite-lock.sh codeql` (one CodeQL run at a time on
 the machine; the waiters start in turn) and, before it starts, waits while the machine's 5-minute load average (the
-second field of `/proc/loadavg`) is at or over `VOC_CODEQL_MAX_LOAD` (default 0.85 x the CPUs of the node the run is
-pinned to): it prints one line saying so, checks every 30 s, and after `VOC_CODEQL_MAX_WAIT` minutes (60) starts
-anyway with a warning (`scripts/lib/load-wait.sh`; since 7.105.00). Without `/proc/loadavg` (macOS) and in CI it does
-not wait. On a machine of more than one NUMA node (`/sys/devices/system/node/node1` exists) a run not already pinned re-runs
+second field of `/proc/loadavg`, or `sysctl -n vm.loadavg` on macOS) is at or over `VOC_CODEQL_MAX_LOAD` (default
+0.85 x the machine's online CPUs, `getconf _NPROCESSORS_ONLN`: the load is the whole machine's, so never the CPUs the
+run is pinned to): it prints one line saying so, checks every 30 s, and after `VOC_CODEQL_MAX_WAIT` minutes (60) starts
+anyway with a warning (`scripts/lib/load-wait.sh`; since 7.105.00). In CI it does not wait. On a machine of more than one NUMA node (`/sys/devices/system/node/node1` exists) a run not already pinned re-runs
 itself under `taskset -c <node 0's cpulist>` (`VALIDATE_PINNED=1` marks the re-run; a caller's own `taskset` that
 leaves fewer CPUs than the machine has counts as pinned), so the gate shares node 0's CPUs and leaves the other nodes'
 to the machine's other work (its memory is not bound to node 0); CI (`GITHUB_ACTIONS`) and a machine without `taskset` never re-run. A laptop and CI (one node, fewer than 32 CPUs) keep their worker counts but for small differences

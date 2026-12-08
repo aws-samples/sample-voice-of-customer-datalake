@@ -32,7 +32,7 @@
 #      VALIDATE_ESLINT_CONCURRENCY (eslint's worker threads; default half the CPUs, 1-8), VALIDATE_CPUS (the CPU count; default
 #      `nproc`, the CPUs this run may use: taskset's affinity counts, `getconf` would count every core),
 #      VALIDATE_LOG_DIR (default $VALIDATE_LOG_ROOT/<timestamp>), PYTHON_BIN (default: voc-datalake/.venv, else the main checkout's, else python3),
-#      VALIDATE_SKIP_CODEQL=1 (skip the CodeQL step), CODEQL_THREADS (default: half the CPUs, at most 16), VOC_CODEQL_MAX_LOAD / VOC_CODEQL_MAX_WAIT (CodeQL waits while the 5-minute load is at or over it, default 0.85 x CPUs, at most that many minutes, default 60),
+#      VALIDATE_SKIP_CODEQL=1 (skip the CodeQL step), CODEQL_THREADS (default: half the CPUs, at most 16), VOC_CODEQL_MAX_LOAD / VOC_CODEQL_MAX_WAIT (CodeQL waits while the 5-minute load is at or over it, default 0.85 x the machine's online CPUs, never VALIDATE_CPUS, at most that many minutes, default 60),
 #      AI_REVIEW=auto|kiro|claude|off (the AI reviews; scripts/ai-review/review.mjs),
 #      VALIDATE_LOG_ROOT (where runs are logged and --failed looks for the newest one; default .cache/validate/logs),
 #      VALIDATE_SAMPLE=1 (off by default: a read-only sampler of memory, swap, vitest workers and load into the run's
@@ -221,9 +221,9 @@ def lint repo                               "gitleaks: working tree"            
 # GitHub Actions, where the repository's CodeQL code scanning runs the same analysis on every PR;
 # locally a missing CLI fails (brew install codeql). VALIDATE_SKIP_CODEQL=1 skips it on purpose.
 # On a shared machine it runs under `suite-lock.sh codeql` (one CodeQL run at a time, the waiters in turn), and first
-# waits while the 5-minute load average is at or over VOC_CODEQL_MAX_LOAD (default 0.85 x the CPUs of the node it is
-# pinned to), checking every 30 s, at most VOC_CODEQL_MAX_WAIT minutes (60), then starts with a warning
-# (scripts/lib/load-wait.sh; no wait without /proc/loadavg, as on macOS, nor in CI).
+# waits while the machine's 5-minute load average is at or over VOC_CODEQL_MAX_LOAD (default 0.85 x the machine's online
+# CPUs, never the node it is pinned to), checking every 30 s, at most VOC_CODEQL_MAX_WAIT minutes (60), then starts
+# with a warning (scripts/lib/load-wait.sh: /proc/loadavg, or sysctl vm.loadavg on macOS; no wait in CI).
 def sec  codeql                             "codeql: security and quality"       'cd "$ROOT" && if [ -n "${GITHUB_ACTIONS:-}" ] || [ "${VALIDATE_SKIP_CODEQL:-0}" = 1 ]; then echo "codeql: skipped (GitHub code scanning / VALIDATE_SKIP_CODEQL)"; else CODEQL_STRICT=1 CODEQL_THREADS="${CODEQL_THREADS:-$(( CPUS / 2 > 16 ? 16 : (CPUS / 2 > 1 ? CPUS / 2 : 1) ))}" bash scripts/suite-lock.sh codeql -- bash scripts/lib/load-wait.sh codeql "${VOC_CODEQL_MAX_LOAD:-}" "${VOC_CODEQL_MAX_WAIT:-60}" -- bash scripts/codeql.sh; fi'
 # TypeScript. `tsc -b` gets --force: its up-to-date check trusts the shared node_modules/.tmp buildinfo.
 def tsc  frontend,frontend-static           "tsc: frontend app + node configs"   'cd "$FRONTEND" && npx tsc -b --noEmit --force'
