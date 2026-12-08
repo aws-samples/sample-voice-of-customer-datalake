@@ -2429,7 +2429,8 @@ def _object_stop(stopped: Exception) -> dict[str, Any]:
     if isinstance(stopped, objects.ObjectRefused):
         return {'reason': stopped.reason or OBJECT_REFUSED, 'family': stopped.family}
     reasons = {objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED}
-    return {'reason': reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
+    known = getattr(stopped, 'reason', None)  # a difference the copy named (``copy_unstamped``, 7.477.00)
+    return {'reason': known or reasons[type(stopped)], 'family': getattr(stopped, 'family', None)}
 
 
 def _placed(plan: ObjectPlan, ws: str, family: str, key: str) -> str:

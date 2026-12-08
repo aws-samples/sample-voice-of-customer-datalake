@@ -18,6 +18,89 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.477.00] - 2026-12-08
+
+3h-M2, option C part 1 (the owner's 12-08 decision on the `processed/` copies' 90-day clock): each copy of an archived
+import file carries its source's upload date, so the cleanup can delete it on the source's own date. A copy is a new
+object, so the import bucket's 90-day expiration restarts from it; with the date on the copy, the documented 90 days
+can hold (part 2, the cleanup, follows).
+
+### Added
+
+- **The stamp** (`scripts/workspaces/migration_objects.py` `source_stamp`, `SOURCE_UPLOADED`, `STAMPED_FAMILIES`):
+  `copy_object` adds to the source's kept headers, for the `processed` family only, the user metadata
+  `voc-source-uploaded`: the source's `LastModified` from the GET of the version listed, in UTC, the date the
+  source's own 90-day expiration counts from, whoever archived it there (`_kept_headers`: the source's headers plus
+  exactly that stamp).
+- The stamp is part of what is put, digested (`headers_digest`), compared with a copy already there and read back:
+  a copy there with another date, or other bytes, is not the migration's copy of this source and stops the family
+  (`object_differs`), never overwritten; one with the source's date is `already`.
+- **A copy made before this release** (its source's bytes and headers, no stamp) stops the family by a name of its own,
+  `copy_unstamped` (`ObjectDiffers` gains a fixed `reason`; the object step's report names it), kept, so the operator
+  can tell it from another object; part 2 gives it a way out.
+- The source's read is closed when the stamp refuses it (before its body is read), never left open.
+- A `processed` source naming no date is refused (`ObjectRefused`, `source_undated`), never copied unstamped.
+- `copy_matches` (a copy already there checked against its source) digests the stamp as the copy puts it.
+
+### Changed
+
+- No other family is stamped: `raw/`, `silver/`, `memory-imports/`, the engineering objects and the rows' objects are
+  copied with exactly their source's headers, as before.
+- docs/multi-workspace.md: the import-processed paragraph's Open is decided (option C).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_processed_stamp.py` (10), against moto's buckets through the script's own
+  copy: a processed file's copy carries its source's date (and its content type), beside the source's own metadata;
+  a copy there with that date is `already`, and `copy_matches` takes it for its source's; one unstamped stops the
+  family as `copy_unstamped`, one with another date or other bytes as `object_differs`, each kept; a refused source's
+  read is closed; a memory-imports copy carries no stamp;
+  the rule alone (the date in UTC, nothing for another family, a source with no date refused `source_undated`).
+- Every object copy suite passes unchanged (208: delta objects, engineering objects, objects, project objects,
+  s3 prefixes and the engineering objects' rules).
+
+  Each rule broken in a scratch copy turned a test red (14 breaks): the stamp not added to the copy, nor to `copy_matches`'
+  digest, the source's own metadata replaced by the stamp, the refused source's read left open, `copy_unstamped` not
+  raised, not computed, raised for other bytes or not reported, every family stamped, none stamped, the date not in UTC, a
+  source with no date copied unstamped or refused without its reason, the metadata's name.
+
+### Upgrade notes
+
+- None: M2 runs by hand from a checkout. A deployment whose `import-processed` step already ran before this release
+  holds unstamped copies, which now stop a rerun of the step as `copy_unstamped` (named by the family), kept; part 2
+  gives them a way out (below).
+
+### Open questions and follow-ups
+
+- **Part 2 (next):** the cleanup step deleting each copy once its stamp is 90 days past (`If-Match` on the ETag read,
+  each delete recorded contentless in `WS#{d}`, rerun until every stamped copy is past its date; one HEAD per
+  copy, as listing names no metadata; the date rounded as S3 rounds an expiration, to the next midnight UTC).
+- **Part 2 too, the unstamped copies' way out:** while the source is there, the copy is stamped as the migration's
+  own copy put again (`If-Match` on its ETag, as M3's delta puts a row's object again: D1's rule for the migration's
+  own copy), keeping its tags and encryption, a multipart copy past 5 GB, and the copy's digest records written again;
+  a copy whose source is gone (expired) has no date to stamp and is deleted at once, recorded, never stamped with its
+  own date.
+- **Part 2's authority and records:** its deletes rest on the import bucket's documented 90-day retention of
+  `processed/` (an import archive, not Bronze: the items an import makes live under `raw/`), and each delete's record
+  names who, when, why (the source's date) and the version deleted, with its contentless tombstone (D4, D5). A copy
+  written after the cut-over (no stamp, default's own) is skipped, never stopped on. A source near S3's 2 KB metadata
+  limit fails the put with S3's own error (the stamp adds about 50 bytes; files archived by hand), accepted.
+  Where it lives is voc-lead's call (voc-lead.md, 15:14): a step of migrate_copy.py, or M4's cleanup script.
+
+### Tenet check
+
+- **Data first (tenet 1) and D1:** the copy keeps its source's bytes and headers and gains one fact about its
+  source; a copy that is not the migration's stops the step, never overwritten.
+- **D2:** `processed/` is the import bucket's archive of files already imported (their items live under `raw/`),
+  staging, not Bronze; the copy is staged as its source is.
+- **D5:** part 2's deletes rest on that archive's documented 90-day retention, and the stamp is what lets them fall on
+  the source's own date; each with its tombstone.
+- **D4:** no delete in this part; part 2 records each (who, when, why, the version).
+- **Scale:** no extra request per object (the date comes from the GET the copy already makes); one more metadata
+  pair on each `processed/` copy.
+- **What it is not:** the cleanup (part 2); any change to the bucket's lifecycle rules, to the import handler, or to
+  any other family's copy.
+
 ## [7.476.00] - 2026-12-08
 
 3h-M3, the cut-over, M3-4 part 2: the mark's writer (docs/multi-workspace.md, "The cut-over mark", step 4). Nothing
@@ -77,7 +160,7 @@ built, so no deployment can be marked.
   row) still lets it run. The freeze is read first, so once writes are open the mark is not read there
   (`DeploymentMoved` refuses such an erasure first). `marked_workspace`, the lenient reader, is unchanged: the
   webhook route refuses a malformed mark through `deployment_moved`; the reverse reach (7.469.00's
-  `_as_the_deployment`) still reads it leniently, which 7.477.00 makes strict (the Open below).
+  `_as_the_deployment`) still reads it leniently, which M3-4's next release makes strict (the Open below).
 - The refusals the mark's transaction and `run` share (`marked`, `freeze_foreign`, `lock_lost`) have one spelling, the
   writer's.
 
@@ -142,7 +225,7 @@ built, so no deployment can be marked.
   this one); `MalformedMark` ends a retention job through its unexpected-error path (the alarm metric, the run
   failed), not a named what-to-do (F-7, Q-6); the reverse reach (7.469.00's `_as_the_deployment`) reads a malformed
   mark as no mark, so a default erasure by name would walk default only (this rebuild's review, R-1). All three are
-  7.477.00's.
+  M3-4's next release's.
 
 ### Tenet check
 

@@ -21,7 +21,8 @@ decisions, the S3 client injected.
   already there is compared, never uploaded again.
 - **As it was** (addition 3): its content type, cache control, encoding, disposition and language, its user metadata
   (``connector``, ``connector-version`` and the rest), its tags, and its encryption (the same customer-managed key:
-  ``SSEKMSKeyId``, and the bucket key setting). In the raw bucket the copy wakes no ingestion and no extraction: its
+  ``SSEKMSKeyId``, and the bucket key setting); a ``processed/`` copy also carries its source's date,
+  ``voc-source-uploaded`` (``source_stamp``, 7.477.00), compared and read back with the rest. In the raw bucket the copy wakes no ingestion and no extraction: its
   one notification target is the product-doc extractor, on ``projects/`` and on ``ws/`` by upload suffix, and its
   handler takes only ``ws/{ws}/projects/{id}/product_docs/raw/…`` (a full match), so a copied ``.txt`` or ``.md`` under
   ``ws/{d}/raw/`` or ``ws/{d}/silver/`` invokes it and is dropped there. In the S3 import bucket (7.436.00's
@@ -55,6 +56,7 @@ import json
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlencode
@@ -88,11 +90,13 @@ KEPT_ENCRYPTION: Final = ('ServerSideEncryption', 'SSEKMSKeyId', 'BucketKeyEnabl
 
 class ObjectDiffers(Exception):
     """The key a copy writes holds another object (other bytes, headers or tags): the step stops, named by prefix,
-    the object there never overwritten."""
+    the object there never overwritten. ``reason``: a fixed code when the difference is known (``copy_unstamped``: a
+    copy made before 7.477.00, its source's bytes and headers without the stamp)."""
 
-    def __init__(self, family: str) -> None:
+    def __init__(self, family: str, reason: str | None = None) -> None:
         super().__init__(f'an object under {family}/ differs from the copy already at its key in default: stopped')
         self.family = family
+        self.reason = reason
 
 
 class ObjectChanged(Exception):
@@ -154,6 +158,30 @@ def memory_import_key(ws: str, key: str) -> str:
     """An import page's copy in default: ``ws/{d}/memory-imports/{id}.json``, the key default's reader builds from the
     import's id; ValueError for any other key, or one with a ``//``, ``.`` or ``..`` segment."""
     return _under_default(ws, key, tuple(MEMORY_IMPORTS_PREFIXES.values()))
+
+
+#: Option C (the owner, 12-08 ~14:25): the user metadata each ``processed/`` copy carries, its source's date (the GET's
+#: ``LastModified``, ISO 8601 in UTC: the date the source's own 90-day expiration counts from, whoever archived it
+#: there), so the cleanup deletes the copy on the source's own date, not the copy's.
+SOURCE_UPLOADED: Final = 'voc-source-uploaded'
+#: A ``processed`` source whose GET names no date: refused, never copied unstamped.
+SOURCE_UNDATED: Final = 'source_undated'
+#: A copy there that is its source's bytes and headers without the stamp (made before 7.477.00): stopped by this name,
+#: kept, for option C's part 2 to stamp or for the operator, never taken for another object.
+COPY_UNSTAMPED: Final = 'copy_unstamped'
+#: The families whose copies carry it: only the import bucket's archived files, which the bucket's 90-day rule expires.
+STAMPED_FAMILIES: Final = frozenset(PROCESSED_PREFIXES)
+
+
+def source_stamp(family: str, source: Mapping[str, Any]) -> dict[str, str]:
+    """The metadata a copy of ``family`` adds to its source's (``STAMPED_FAMILIES``: its source's upload date, from the
+    GET ``source``); nothing for any other family. ObjectRefused when a stamped family's source names no date."""
+    if family not in STAMPED_FAMILIES:
+        return {}
+    uploaded = source.get('LastModified')
+    if not isinstance(uploaded, datetime):
+        raise ObjectRefused(family, SOURCE_UNDATED)
+    return {SOURCE_UPLOADED: uploaded.astimezone(UTC).isoformat()}
 
 
 def processed_key(ws: str, key: str) -> str:
@@ -349,6 +377,14 @@ def read_listed(s3: Any, bucket: str, family: str, listed: Listed) -> bytes:
         body.close()
 
 
+def _kept_headers(family: str, source: Mapping[str, Any]) -> dict[str, Any]:
+    """The headers a copy of ``family`` holds: its source's (``_headers``) plus exactly the family's stamp
+    (``source_stamp``), what is put, digested, compared with a copy there and read back, so a copy without the stamp
+    (or with another date) is never the migration's."""
+    headers = _headers(source)
+    return {**headers, 'Metadata': {**headers['Metadata'], **source_stamp(family, source)}}
+
+
 def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
                 renew: Callable[[], None] = _no_renewal, *, target: str | None = None,
                 placed: Callable[[str, str], str] | None = None, changed_ok: bool = False,
@@ -383,7 +419,11 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
     if rewrite is not None and listed.size > SINGLE_PUT_MAX:
         raise ObjectRefused(family, TOO_LARGE_TO_REWRITE)
     source = _listed_version(s3, bucket, family, listed)
-    headers, tags = _headers(source), _tags(s3, bucket, listed.key)
+    try:
+        headers, tags = _kept_headers(family, source), _tags(s3, bucket, listed.key)
+    except BaseException:
+        source['Body'].close()  # a refusal (``source_undated``) or a fault before the body is read: no open GET
+        raise
     header_sha = headers_digest(headers, tags)
     body, size = source['Body'], int(source.get('ContentLength', listed.size))
     etag: str | None = None  # the differing copy's, when it is put again (``recopy``)
@@ -395,8 +435,9 @@ def copy_object(s3: Any, bucket: str, ws: str, family: str, listed: Listed,
             size = len(data)
         if object_exists(s3, bucket, target):
             source_sha = hashlib.sha256(data).hexdigest() if data is not None else _read_digest(body).hexdigest()
+            unstamped = headers_digest(_headers(source), tags) if family in STAMPED_FAMILIES else None
             found, etag = _compare_there(s3, bucket, target, family, source_sha, header_sha,
-                                         changed_ok=changed_ok or recopy)
+                                         changed_ok=changed_ok or recopy, unstamped_sha=unstamped)
             if not (recopy and found.outcome == CHANGED):
                 return found
         else:
@@ -510,7 +551,7 @@ def copy_matches(s3: Any, bucket: str, family: str, key: str, target: str) -> No
         if _error_code(error) in ('404', 'NoSuchKey', 'NotFound'):
             raise ObjectChanged(family) from error
         raise
-    header_sha = headers_digest(_headers(source), _tags(s3, bucket, key))
+    header_sha = headers_digest(_kept_headers(family, source), _tags(s3, bucket, key))
     _read_back(s3, bucket, target, family, header_sha, int(source.get('ContentLength', -1)))
 
 
@@ -590,8 +631,10 @@ def _compared(s3: Any, bucket: str, target: str, family: str, source_sha: str, h
 
 
 def _compare_there(s3: Any, bucket: str, target: str, family: str, source_sha: str, header_sha: str, *,
-                   changed_ok: bool = False) -> tuple[Copied, str]:
-    """``_compared``, and the ETag of the copy it read (what a put again over it names in ``If-Match``)."""
+                   changed_ok: bool = False, unstamped_sha: str | None = None) -> tuple[Copied, str]:
+    """``_compared``, and the ETag of the copy it read (what a put again over it names in ``If-Match``). A stamped
+    family's copy that is its source's bytes and ``unstamped_sha`` headers (the source's without the stamp) differs as
+    ``copy_unstamped``."""
     there = s3.get_object(Bucket=bucket, Key=target)
     try:
         there_sha = _read_digest(there['Body']).hexdigest()
@@ -601,7 +644,8 @@ def _compare_there(s3: Any, bucket: str, target: str, family: str, source_sha: s
     there_headers = headers_digest(_headers(there), _tags(s3, bucket, target))
     if there_sha != source_sha or there_headers != header_sha:
         if not changed_ok:
-            raise ObjectDiffers(family)
+            unstamped = there_sha == source_sha and unstamped_sha is not None and there_headers == unstamped_sha
+            raise ObjectDiffers(family, COPY_UNSTAMPED if unstamped else None)
         return Copied(CHANGED, there_sha, there_headers), etag
     return Copied(ALREADY, there_sha, header_sha), etag
 

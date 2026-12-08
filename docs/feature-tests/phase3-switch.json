@@ -97317,6 +97317,103 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.477.00",
+      "aliases": [
+        "7.477.0"
+      ],
+      "title": "3h-M2, option C part 1 (the owner's 12-08 decision on the processed/ copies' 90-day clock): each copy of an archived import file carries its source's upload date, so the cleanup can delete it on the…",
+      "source": {
+        "changelog": "7.477.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_processed_files_copy_carries_its_sources_upload_date",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7331be193ba241945355d22fdb2eb37581acbd9170c94560505939baeb4f1f8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7331be193ba241945355d22fdb2eb37581acbd9170c94560505939baeb4f1f8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_without_the_sources_date_stops_the_family_and_is_kept[unstamped]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7331be193ba241945355d22fdb2eb37581acbd9170c94560505939baeb4f1f8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_no_other_familys_copy_is_stamped",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7331be193ba241945355d22fdb2eb37581acbd9170c94560505939baeb4f1f8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_the_stamp_is_the_sources_date_as_the_copy_reads_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7331be193ba241945355d22fdb2eb37581acbd9170c94560505939baeb4f1f8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_sources_own_metadata_is_kept_beside_the_stamp",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "50170452d9264e79bcfbd4f5c5cc176c2dca23454df4c9fe5a9dc255a156e50c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_stamped_copy_matches_its_source_as_the_copy_checks_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "50170452d9264e79bcfbd4f5c5cc176c2dca23454df4c9fe5a9dc255a156e50c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_source_refused_for_its_date_has_its_read_closed",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe900a0e941b219e0bbe5933905be188d93086d58c2a8b6cc1edd17437f0083",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
