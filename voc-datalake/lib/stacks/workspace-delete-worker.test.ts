@@ -201,6 +201,7 @@ describe('the voc-workspace-delete job', () => {
     // In the docs' order (REQUIRED_DELETE_SWEEPS, which test_registry.py holds to the Python registry's SWEEPS).
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toStrictEqual([...REQUIRED_DELETE_SWEEPS]);
     expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('participant_settings');
+    expect(Object.keys(WORKSPACE_DELETE_GRANTS)).toContain('category_access');
     expect([...deleteGrants()].sort(byCodeUnit)).toStrictEqual(['agents', 'aggregates', 'controlRows', 'conversations',
       'credentials', 'docshares', 'engineering', 'exportJobs', 'featureRequests', 'feedback', 'importObjects', 'memory',
       'metricTypeIndex', 'objects', 'participants', 'projects', 'radar', 'tombstones', 'watermarks']);

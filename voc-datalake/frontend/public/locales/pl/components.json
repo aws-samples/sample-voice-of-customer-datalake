@@ -489,6 +489,7 @@
       "title": "Dostęp do kategorii",
       "noCategories": "Nie skonfigurowano jeszcze żadnych kategorii.",
       "adminNote": "Ten użytkownik jest administratorem i zawsze widzi wszystkie kategorie, niezależnie od zapisanych tutaj ustawień.",
+      "deploymentNote": "Ten dostęp dotyczy danych wdrożenia, poza obszarami roboczymi. W obszarze roboczym dostęp każdego członka ustalają jego własni administratorzy.",
       "all": "Wszystkie kategorie",
       "selected": "Tylko wybrane kategorie",
       "ownersNote": "Właściciele produktów zawsze widzą swoje kategorie, nawet jeśli nie zostały tutaj zaznaczone.",

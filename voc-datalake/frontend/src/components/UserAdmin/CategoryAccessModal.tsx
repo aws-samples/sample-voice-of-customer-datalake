@@ -136,6 +136,8 @@ function AccessForm({ user, grant, onClose, onSaved }: Readonly<{
     <>
       <div className="dialog-body space-y-3">
         {isAdmin && <p className="text-sm text-text bg-info-subtle border border-info/30 rounded-md px-3 py-2">{t('userAdmin.categoryAccess.adminNote')}</p>}
+        {/* 7.456.00: this editor sets the deployment's access; a workspace's own admins set theirs. */}
+        <p className="text-xs text-muted">{t('userAdmin.categoryAccess.deploymentNote')}</p>
         <AccessSummary grant={grant} />
         <div>
           <button type="button" onClick={giveFullAccess} disabled={save.isPending || isFull} className="btn btn-ghost btn-sm">

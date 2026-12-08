@@ -70731,6 +70731,194 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.456.00",
+      "aliases": [
+        "7.456.0"
+      ],
+      "title": "A person's category access is each workspace's own.",
+      "source": {
+        "changelog": "7.456.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_category_access_workspace.py::test_the_deployments_restriction_does_not_reach_a_workspace",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2aaa980a51d2f99210dd8ecfc82289f171e242dc4b2ee90612114810d58e314b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_category_access_workspace.py::test_a_workspaces_row_applies_there_and_never_in_another",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2aaa980a51d2f99210dd8ecfc82289f171e242dc4b2ee90612114810d58e314b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_a_workspace_admin_sets_a_members_access_in_that_workspace_only",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cc2398fa1cf84b196d557aceb2ede0d50070e58692d6d5d11af70e8b15fb23a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_only_the_workspaces_admins_read_or_write_its_rows[claims2-PUT]",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cc2398fa1cf84b196d557aceb2ede0d50070e58692d6d5d11af70e8b15fb23a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_a_person_who_is_not_a_member_of_the_workspace_is_the_one_404",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cc2398fa1cf84b196d557aceb2ede0d50070e58692d6d5d11af70e8b15fb23a1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_extractor_category_workspace.py::test_the_deployments_restriction_does_not_restrict_a_workspaces_session",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f0080139d725e583a9f23236d2083006d2502fda152b071a9c99e457efabdf25",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/memory/test/test_extractor_category_workspace.py::test_the_workspaces_own_restriction_restricts_its_session",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f0080139d725e583a9f23236d2083006d2502fda152b071a9c99e457efabdf25",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_delete_category_access.py::test_a_users_delete_keeps_their_category_access_rows",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e270aab2b2fad749aaf0f9f0ca993e9ecb3d8236acd52a0761c7ab3214666386",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_member_category_access.py::test_removing_a_member_keeps_their_access_row",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c86de8a8385a5368b56b109fa1d8b4b302530a56ca1674c6a7c11a60d41af8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_users_category_access_workspace.py::test_a_save_in_a_workspace_bumps_that_workspaces_config_version_only",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "9121297b22d47e89ef2a7f879153598cfe7cd9607a06cfbf98d9bc4280e3624d",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page reaches the new behaviour yet: the web app's only category-access editor, Administration -> Users (and the assistant's user-access tools and approvals), keeps acting on the deployment's rows as before (deployment-wide requests: frontend/src/api/categoryAccessApi.scope.test.ts, lambda/stream/src/assistant/tools/internal-api.test.ts); a workspace's editor is a later web slice. The workspace routes, the gate and the extractor are driven by their unit and two-workspace tests.",
+        "proposed_by": "voc-mp-k",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.457.00",
+      "aliases": [
+        "7.457.0"
+      ],
+      "title": "category_access's M2 step: default takes a copy of the deployment's category restrictions (the owner's choice (a)).",
+      "source": {
+        "changelog": "7.457.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_category_access.py::test_the_step_is_registered_and_m1_places_the_family_as_moving",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e9b97381547620ba7fc27337b6c3cbc7ed8d6edd576ee32cec02d2acc86a434",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_category_access.py::test_a_dry_run_counts_the_rows_and_writes_nothing",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e9b97381547620ba7fc27337b6c3cbc7ed8d6edd576ee32cec02d2acc86a434",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_category_access.py::test_each_persons_restriction_is_copied_into_defaults_own_row",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e9b97381547620ba7fc27337b6c3cbc7ed8d6edd576ee32cec02d2acc86a434",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_category_access.py::test_a_rerun_of_a_finished_copy_writes_nothing",
+          "written_by": "voc-mp-k/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4e9b97381547620ba7fc27337b6c3cbc7ed8d6edd576ee32cec02d2acc86a434",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M2's category-access step is an operator's migration script (scripts/workspaces/migrate_copy.py category-access): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive the script against moto.",
+        "proposed_by": "voc-mp-k/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

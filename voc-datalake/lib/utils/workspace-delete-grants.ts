@@ -106,6 +106,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   radar: ['radar', 'aggregates'],
   feedback_boards: ['featureRequests', 'aggregates'],
   settings: ['aggregates'],
+  category_access: ['aggregates'],
   user_contexts: ['aggregates'],
   docshares: ['docshares'],
   projects: ['projects'],
@@ -128,8 +129,8 @@ export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
   'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
   'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'feedback_boards', 'settings',
-  'user_contexts', 'docshares', 'projects', 'participants', 'participant_settings', 'library', 'agents',
-  'engineering', 'conversations',
+  'category_access', 'user_contexts', 'docshares', 'projects', 'participants', 'participant_settings', 'library',
+  'agents', 'engineering', 'conversations',
   'control_rows',
 ];
 

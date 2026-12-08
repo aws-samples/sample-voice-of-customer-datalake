@@ -332,6 +332,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # The design system's partition also holds its references' rows (shared/company_context.py ``reference_key``).
     'SETTINGS#design_system': _design_reference,
     'COST': lambda w: _aggregate(w, cost_partition(SCOPE), '2026-11-01', schema=1, totals={'calls': 1}),
+    # A member's category access (7.456.00).
+    'access_key': lambda w: _aggregate(w, f'WS#{WS}#CATEGORY_ACCESS', 'USER#sub-fam', categories=['delivery']),
     'ADOPTION': lambda w: _aggregate(w, rollup_partition(SCOPE), '2026-11-21', schema=1,
                                      months={'2026-11': {'projects_started': 1}}),
     # A member's own objectives, saved as the settings API saves them (its owner row first), and a former

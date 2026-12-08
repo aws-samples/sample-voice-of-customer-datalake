@@ -61,12 +61,13 @@ def read_categories_config(aggregates_table: Any, *, workspace: WorkspaceScope |
     return [c for c in raw if isinstance(c, dict) and c.get('name')] if isinstance(raw, list) else []
 
 
-def read_access_row(aggregates_table: Any, subject: str) -> dict | None:
-    """``subject``'s access row, or None when there is none."""
+def read_access_row(aggregates_table: Any, subject: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """``subject``'s access row in ``workspace`` (the deployment's when None), or None when there is none. A
+    workspace's request reads only its own row, never the deployment's (shared/category_access.py ``access_key``)."""
     return read_gate_item(
         aggregates_table, log_message='Category access read failed',
         error_message='Could not verify category access. Please retry.',
-        Key=category_access.access_key(subject),
+        Key=category_access.access_key(subject, workspace=workspace),
     )
 
 
@@ -93,9 +94,9 @@ def read_restricted_sources(aggregates_table: Any, *, workspace: WorkspaceScope 
 
 
 def scope_for_caller(caller: Caller, aggregates_table: Any, *, workspace: WorkspaceScope | None) -> CategoryScope:
-    """The scope ``caller`` sees (see ``category_access.resolve_scope``), against ``workspace``'s categories and
-    restricted sources (the deployment's when None). The caller's access row is still the deployment's (the users
-    API's category access moves with its own area)."""
+    """The scope ``caller`` sees (see ``category_access.resolve_scope``), from their access row, categories and
+    restricted sources in ``workspace`` (the deployment's when None): no row in the workspace means every category
+    there, whatever the deployment's row says."""
     if caller.is_admin and not caller.delegated:
         return category_access.UNRESTRICTED
     if not caller.subject:
@@ -103,7 +104,7 @@ def scope_for_caller(caller: Caller, aggregates_table: Any, *, workspace: Worksp
     if aggregates_table is None:
         # Fail closed: an unconfigured deployment cannot prove the row is absent.
         raise ServiceError('Could not verify category access. Please retry.')
-    row = read_access_row(aggregates_table, caller.subject)
+    row = read_access_row(aggregates_table, caller.subject, workspace=workspace)
     # The categories config (cached up to 5 min by shared.api) is read only when
     # owner grants can matter, so an owner change reaches readers within that TTL.
     config = (

@@ -21,6 +21,7 @@ from shared.category_gate import CATEGORIES_PK, CATEGORIES_SK
 from shared.company_context import COMPANY_CONTEXT_PK, CONFIG_SK, DESIGN_SYSTEM_PK
 from shared.test.moto_tables import create_pk_sk_table
 from shared.workspace_settings import settings_key
+from shared.ws_repo import WorkspaceScope
 
 
 @pytest.fixture(autouse=True)
@@ -66,6 +67,9 @@ def table():
             'colors': [{'name': 'primary', 'value': '#8e48ff'}, {'name': 'hardware-quality', 'value': 'red'}]},
             'components': COMPONENTS})
         table.put_item(Item={**access_key(VIEWER['sub']), 'categories': ['technical_support']})
+        # And the workspace's own (a workspace never reads the deployment's row, 7.456.00).
+        table.put_item(Item={**access_key(VIEWER['sub'], workspace=WorkspaceScope(WS)),
+                             'categories': ['technical_support']})
         with patch.object(settings_handler, 'aggregates_table', table):
             yield table
 

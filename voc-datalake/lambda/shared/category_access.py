@@ -9,7 +9,9 @@ Model:
 
 - An access row in the aggregates table, ``pk='CATEGORY_ACCESS'``,
   ``sk='USER#{sub}'``, ``{categories: ['*'] | [names...], updated_by,
-  updated_at}``.
+  updated_at}``; inside a workspace its own, ``WS#{ws}#CATEGORY_ACCESS``
+  (``access_key``), set by that workspace's admins. A workspace never reads the
+  deployment's row.
 - **No row means every category.** Deploying this module therefore hides
   nothing from anyone until an admin restricts a user.
 - Workspace admins always see every category.
@@ -28,9 +30,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from shared.project_access import Caller
+from shared.scoped_keys import scoped_pk
+
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
 
 ACCESS_PK: Final = 'CATEGORY_ACCESS'
 ACCESS_SK_PREFIX: Final = 'USER#'
@@ -39,9 +45,12 @@ FALLBACK_CATEGORY: Final = 'other'
 MAX_ACCESS_CATEGORIES: Final = 50
 
 
-def access_key(subject: str) -> dict[str, str]:
-    """The aggregates-table key of ``subject``'s access row."""
-    return {'pk': ACCESS_PK, 'sk': f'{ACCESS_SK_PREFIX}{subject}'}
+def access_key(subject: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    """The aggregates-table key of ``subject``'s access row: the deployment's (``CATEGORY_ACCESS``), or, inside a
+    workspace, that workspace's own (``WS#{ws}#CATEGORY_ACCESS``, shared/scoped_keys.py ``scoped_pk``). A workspace
+    reads only its own row, never the deployment's: no row there means every category (the owner's 2026-12-07
+    choice (a), docs/multi-workspace.md "Category access per workspace")."""
+    return {'pk': scoped_pk(workspace, ACCESS_PK), 'sk': f'{ACCESS_SK_PREFIX}{subject}'}
 
 
 @dataclass(frozen=True)

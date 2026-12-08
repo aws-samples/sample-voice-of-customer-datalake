@@ -411,16 +411,15 @@ PHASE_3: dict[str, frozenset[str]] = {
         'PUT /settings/my-briefing/cards',
         'PUT /settings/my-context',
     }),
-    # The deployment's accounts stay the users API's, a person's category access and flags become per workspace.
+    # The deployment's accounts stay the users API's; a person's flags become per workspace (their category access
+    # is since 7.456.00: cross_workspace_worlds.py CASES).
     'users_handler.py': frozenset({
         'DELETE /users/<username>',
         'GET /users',
-        'GET /users/<username>/category-access',
         'GET /users/me/ai-mode',
         'POST /users',
         'POST /users/<username>/reset-password',
         'PUT /users/<username>',
-        'PUT /users/<username>/category-access',
         'PUT /users/<username>/disable',
         'PUT /users/<username>/enable',
         'PUT /users/<username>/flags',

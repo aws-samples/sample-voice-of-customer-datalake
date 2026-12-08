@@ -164,7 +164,10 @@ FORMS: Final[tuple[Form, ...]] = (
     # the design system's config and REF# references hold object keys under company-context/design/ that M2 must
     # copy and rewrite (7.300.00, and company context's part 2a, the workspace's design objects): no step does yet
     *_forms(_AGG, BLOCKER, 'design_system', 'SETTINGS#design_system', personal=True),  # its editor's username
-    *_forms(_AGG, BLOCKER, 'category_access', 'CATEGORY_ACCESS', personal=True),
+    # each person's category access: its workspace form since 7.456.00 (WS#{ws}#CATEGORY_ACCESS, set by the
+    # workspace's admins, never read from the deployment's); M2's ``category-access`` step copies it into default
+    # (7.457.00), which default's hard delete sweeps
+    *_forms(_AGG, MOVES, 'category_access', 'CATEGORY_ACCESS', personal=True),
     # a manual import's job: short-lived (its ttl); a workspace's keeps this partition and names itself
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
     *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
@@ -308,7 +311,8 @@ FORMS: Final[tuple[Form, ...]] = (
 #: and a step walks one. M1 cannot read that table (migrate_copy.py imports migrate_default.py), so a test on M2's
 #: side (test_migrate_copy_script.py) holds the two equal. A step's own commit adds its pair here.
 _AGG_STEPPED: Final = ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods', 'settings',
-                       'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake')
+                       'feedback_forms', 'prototype_pins', 'user_contexts', 'board', 'email_intake',
+                       'category_access')
 STEPPED: Final = frozenset({
     *(('voc-aggregates', family) for family in _AGG_STEPPED), ('voc-participants', 'participants'),
     ('voc-memory', 'memory'), ('voc-conversations', 'conversations'), ('voc-watermarks', 'watermarks'),

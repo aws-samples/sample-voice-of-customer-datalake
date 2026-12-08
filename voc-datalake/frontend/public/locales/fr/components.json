@@ -473,6 +473,7 @@
       "title": "Accès par catégorie",
       "noCategories": "Aucune catégorie n'est encore configurée.",
       "adminNote": "Cet utilisateur est administrateur et voit toujours toutes les catégories, quel que soit le réglage enregistré ici.",
+      "deploymentNote": "Cet accès s'applique aux données du déploiement, hors des espaces de travail. Dans un espace de travail, ses propres administrateurs définissent l'accès de chaque membre.",
       "all": "Toutes les catégories",
       "selected": "Uniquement les catégories sélectionnées",
       "ownersNote": "Les responsables produit voient toujours leurs propres catégories, même si elles ne sont pas sélectionnées ici.",

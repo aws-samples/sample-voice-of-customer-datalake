@@ -51,6 +51,8 @@ FAMILIES: Final = {
     'COST': 'settings',
     # The workspace's leadership view rollup items (WS#{ws}#ADOPTION#ROLLUP, shared/adoption.py, 7.70.00), the same.
     'ADOPTION': 'settings',
+    # A member's category access in the workspace (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, 7.456.00).
+    'access_key': 'category_access',
     # A member's own objectives in the workspace (WS#{ws}#USERCTX#{sub}) and the list of who saved some.
     'my_context_key': 'user_contexts', 'user_context_owners_pk': 'user_contexts',
     'workspace_tombstone_key': 'KEPT: a tombstone of each deleted item and memory, for good (TENETS.md D4, D5)',

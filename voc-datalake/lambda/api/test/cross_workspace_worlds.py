@@ -388,6 +388,50 @@ def settings_world(lambda_context: Any) -> Generator[World]:
                     doubles={'cognito': cognito, 'lambda': invoke, 'assist': assist})
 
 
+#: A member of each workspace whose category access its admins set, and a user who exists nowhere (7.456.00).
+_ACCESS_USER_IDS = {'A': {'username': 'vic'}, 'B': {'username': f'{B_MARK}-bea'}, UNKNOWN: {'username': 'nobody'}}
+
+
+def _users_cognito() -> MagicMock:
+    """The users API's own Cognito double: each seeded member's username to its sub; anyone else is not found."""
+    known = {'ada': 'sub-ada', 'vic': 'sub-vic', f'{B_MARK}-bea': BEA['sub']}
+    cognito = MagicMock()
+    cognito.exceptions.UserNotFoundException = type('UserNotFoundException', (Exception,), {})
+
+    def user_of(Username: str = '', **_pool: str) -> dict[str, Any]:
+        if Username not in known:
+            raise cognito.exceptions.UserNotFoundException
+        return {'Username': Username, 'Enabled': True, 'UserAttributes': [{'Name': 'sub', 'Value': known[Username]}]}
+
+    cognito.admin_get_user.side_effect = user_of
+    return cognito
+
+
+@contextmanager
+def users_world(lambda_context: Any) -> Generator[World]:
+    """The users API's category access (7.456.00): each place's categories and its members' access rows (the
+    deployment's, A's and B's, each holding its own words)."""
+    import users_handler
+    from shared.category_access import access_key
+    from shared.ws_repo import WorkspaceScope
+
+    with ExitStack() as stack:
+        resolution = _domain_resolution(stack)
+        aggregates = pk_sk_table('aggregates')
+        stack.enter_context(patch.object(users_handler, 'aggregates_table', aggregates))
+        cognito = _users_cognito()
+        stack.enter_context(patch.object(users_handler, 'cognito', cognito))
+        for pk, mark in (('SETTINGS#categories', 'before_workspaces'), (f'WS#{WS_A}#SETTINGS#categories', A_MARK),
+                         (f'WS#{WS_B}#SETTINGS#categories', B_MARK)):
+            aggregates.put_item(Item={'pk': pk, 'sk': 'config', 'categories': [{'name': f'{mark}_gear'}]})
+        for key, mark in ((access_key('sub-vic'), 'before_workspaces'),
+                          (access_key('sub-vic', workspace=WorkspaceScope(WS_A)), A_MARK),
+                          (access_key(BEA['sub'], workspace=WorkspaceScope(WS_B)), B_MARK)):
+            aggregates.put_item(Item={**key, 'categories': [f'{mark}_gear']})
+        yield World(call=_caller(users_handler, lambda_context), doubles={'cognito': resolution, 'users': cognito},
+                    deployment_mark='before_workspaces')
+
+
 #: A form draft's job id of each workspace, and one in none (shared/assist_jobs.py ``job_`` + 16 hex).
 DRAFT_JOB_A = 'job_00000000000000a1'
 DRAFT_JOB_B = 'job_00000000000000b1'
@@ -1678,6 +1722,7 @@ WORLDS: dict[str, Callable[[Any], Any]] = {
     'metrics_handler.py': metrics_reads_world,
     'workspaces_handler.py': workspaces_world,
     'settings_handler.py': settings_world,
+    'users_handler.py': users_world,
     'mcp_tokens_handler.py': tokens_world,
     'chat_handler.py': chat_world,
     'memory_handler.py': memory_world,
@@ -1890,6 +1935,15 @@ CASES: dict[tuple[str, str], RouteCase] = {
         deployment_admins_without_a_workspace=True),
     ('memory_handler.py', 'GET /memory/imports/<import_id>'): RouteCase(
         ids=_IMPORT_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    # A member's category access (7.456.00): each workspace's own rows, set by its admins for its members only; the
+    # deployment's without the header, for its admins as before.
+    ('users_handler.py', 'GET /users/<username>/category-access'): RouteCase(
+        ids=_ACCESS_USER_IDS, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
+    ('users_handler.py', 'PUT /users/<username>/category-access'): RouteCase(
+        ids=_ACCESS_USER_IDS, body={'categories': ['other']},
+        literals={'other': ('the fallback category every place may grant (shared/category_access.py '
+                            'FALLBACK_CATEGORY), not a row of a workspace')},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('settings_handler.py', 'GET /settings/brand'): RouteCase(
         no_ids='the header is its only id: check 1 (each workspace has its own brand)',
         without_a_workspace=_AS_BEFORE),

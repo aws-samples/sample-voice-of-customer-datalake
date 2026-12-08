@@ -129,6 +129,7 @@ def test_a_memory_is_tagged_and_hidden_against_the_workspaces_own_categories(lam
     """D8: the workspace's categories decide inside it, never the deployment's (a workspace saves its own, 7.08.00)."""
     from shared.category_access import access_key
     from shared.workspace_settings import settings_key
+    from shared.ws_repo import WorkspaceScope
 
     with memory_world(lambda_context) as world:
         aggregates = boto3.resource('dynamodb', region_name='us-east-1').Table('aggregates')
@@ -144,7 +145,8 @@ def test_a_memory_is_tagged_and_hidden_against_the_workspaces_own_categories(lam
         # The workspace's category is kept; the deployment's, unknown in the workspace, is dropped.
         assert body['memory']['categories'] == ['warranty']
         # A member restricted to warranty: a memory naming the workspace's other category is withheld from them.
-        aggregates.put_item(Item={**access_key('sub-vic'), 'categories': ['warranty']})
+        # A's own restriction row (a workspace never reads the deployment's, 7.456.00).
+        aggregates.put_item(Item={**access_key('sub-vic', workspace=WorkspaceScope(WS_A)), 'categories': ['warranty']})
         world.call('POST', '/memory', ws=WS_A, caller=ADA_MEMBER_ONLY,
                    body={'scope': 'company', 'statement': 'Recalls spike after each launch'})
         _, everything = world.call('GET', '/memory', ws=WS_A, caller=ADA_MEMBER_ONLY)

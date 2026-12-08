@@ -127,6 +127,8 @@ NOT_EXPORTED: Final = {
     'idempotency': 'Operational: the processing claims (voc-idempotency).',
     'form_lookups': "Routing: each form's FORM# lookup row (the forms themselves are in feedback_forms).",
     'user_rows': "Routing: each member's USER# row behind their workspace list (the members are in members).",
+    'category_access': ("Configuration: each member's category access (CATEGORY_ACCESS, a sub and category and "
+                        'source names), not exported, as the settings are not.'),
     'participants': ("The workspace's participant lists, people and address guards (voc-participants' LIST#, "
                      'PERSON# and EMAIL# rows) and its engagement settings and boards\' audience (SETTINGS) are not '
                      'in this release\'s export; a project\'s links to them are (project_lists).'),

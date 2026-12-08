@@ -426,10 +426,11 @@ describe('category access wiring', () => {
       .toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
 
-  it('gives the users Lambda exactly GetItem/PutItem/BatchGetItem (+ the version bump) on aggregates, and its name', () => {
+  it('gives the users Lambda exactly GetItem/PutItem/BatchGetItem (+ the version bumps) on aggregates, and its name', () => {
     // GET/PUT /users/{username}/category-access read and write ONE row per user;
     // GET /users batch-reads every listed user's USERFLAGS row (shared/user_flags.py).
     // UpdateItem: the config_version bump, pinned to METRIC#meta (api-stack-cache-versions.test.ts).
+    // UpdateItem also: a workspace's own version bump after a save inside it (7.456.00). No delete.
     expect(allowedActions(apiTemplate(), 'UsersLambdaRole', 'dynamodb:', 'Aggregates'))
       .toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']);
     expect(allowedActions(apiTemplate(), 'UsersLambdaRole', 'dynamodb:', 'Feedback')).toStrictEqual([]);

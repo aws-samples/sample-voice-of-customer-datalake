@@ -45,9 +45,10 @@ beforeAll(() => {
 }, SYNTH_TIMEOUT_MS);
 
 describe('cache version bumps are the only aggregates write of read-mostly API roles', () => {
-  it('UsersLambdaRole may UpdateItem only the METRIC#meta partition', () => {
+  // 7.456.00: a category access save inside a workspace bumps that workspace's own row.
+  it('UsersLambdaRole may UpdateItem only the METRIC#meta partition and one workspace\'s', () => {
     expect(updatePartitions(policyStatementsOf(apiTemplate(), 'UsersLambdaRole'), 'Aggregates'))
-      .toStrictEqual([['METRIC#meta']]);
+      .toStrictEqual([['METRIC#meta'], [WORKSPACE_VERSION_PARTITION]]);
   });
 
   // The feedback edits and the Data Explorer's (both paths): a workspace's edit bumps the workspace's own row.

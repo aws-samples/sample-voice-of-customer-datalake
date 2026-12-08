@@ -276,8 +276,10 @@ def has_user_turn(messages: list[Any]) -> bool:
     return any(isinstance(m, dict) and m.get('role') == 'user' and _message_text(m).strip() for m in messages)
 
 
-def is_restricted(owner_sub: str) -> bool:
-    """True when the owner's category access is restricted (no row = all categories).
+def is_restricted(owner_sub: str, *, workspace: WorkspaceScope | None) -> bool:
+    """True when the owner's category access is restricted (no row = all categories), read in ``workspace`` (the
+    deployment's when None: a text source, which never names one): a workspace's session by that workspace's row
+    only, never the deployment's (shared/category_access.py ``access_key``).
 
     Unknown (no table, failed read) counts as restricted: statements then stay
     general, which costs detail, never confidentiality.
@@ -286,7 +288,7 @@ def is_restricted(owner_sub: str) -> bool:
     if aggregates is None:
         return True
     try:
-        row = aggregates.get_item(Key=access_key(owner_sub)).get('Item')
+        row = aggregates.get_item(Key=access_key(owner_sub, workspace=workspace)).get('Item')
     except Exception:  # noqa: BLE001 - see fail-safe above
         logger.warning('Category access read failed; treating the source as restricted')
         return True
@@ -352,7 +354,7 @@ def process_session(message: Mapping[str, Any], now: datetime, *, workspace: Wor
             block='transcript', source_kind=policy.SOURCE_EXTRACTED,
             source={'type': 'session', 'ref': session_id, 'at': now_iso(now)},
             supporter=store.supporter_hash(owner_sub), owner_sub=owner_sub, allow_personal=True,
-            restricted=is_restricted(owner_sub), workspace=workspace,
+            restricted=is_restricted(owner_sub, workspace=workspace), workspace=workspace,
         ), now)
         fields.update(last_outcome=outcome.to_dict(), **_tier_fields(reply))
     store.save_cursor(memory_table, session_id, fields, now=now, workspace=workspace)
@@ -389,7 +391,7 @@ def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace:
         supporter=store.supporter_hash(supporter_subject), owner_sub=owner,
         # An agent run produces company knowledge; its owner's personal memory is not its to write.
         allow_personal=not is_agent and owner is not None,
-        restricted=True if owner is None else is_restricted(owner),
+        restricted=True if owner is None else is_restricted(owner, workspace=workspace),
         workspace=workspace,  # always None here: a workspace was refused above
     ), now)
 

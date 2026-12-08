@@ -9,7 +9,7 @@ responses and the prototypes' pins, without the short-lived rows: a visit's dedu
 erasure reaches those copies since 7.386.00), ``feedback`` (M2h2: the feedback items, after ``objects``:
 their partitions under default's prefix, their object links rewritten to the copies, default's earliest-date
 watermark lowered before each page; ``feedback_item``; an erasure reaches them since 7.388.00), ``objectives``,
-``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
+``category-access`` (7.457.00: each person's category restriction into default's own row), ``participants``, ``memory``, ``conversations`` and ``watermarks`` (M2 #3 to #6 and the plugins' watermarks:
 ``COPY_STEPS``' notes), ``engineering`` (3g3-c E1: the engineering agents' rows),
 ``engineering-agents`` (E3: their rows in voc-agents, default's id in the scope's place after each head),
 ``engineering-objects`` (E2: the engineering workspace bucket's ``ws/default/…`` objects into ``ws/{d}/…``, by the
@@ -88,7 +88,8 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
-        {create-default,members,runs,settings,forms,objects,feedback,objectives,participants,participant-settings,
+        {create-default,members,runs,settings,forms,objects,feedback,objectives,category-access,participants,
+         participant-settings,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
@@ -907,6 +908,9 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # M2 #5: a person's own objectives (``USERCTX#{sub}`` / ``config`` only: the onboarding and briefing rows stay the
     # person's, deployment-wide), each listed in ``WS#{d}#USERCTX_SUBS`` (migration_copy.py ``LISTINGS``).
     'objectives': ('voc-aggregates', ('user_contexts',)),
+    # Each person's category restriction into default's ``WS#{d}#CATEGORY_ACCESS`` (7.457.00, the key the gate reads);
+    # default's delete sweeps that one partition, so no listing row.
+    'category-access': ('voc-aggregates', ('category_access',)),
     # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
     # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
     # (``project_links``, the family ``projects``, as the workspace delete names them); the asks are a blocker (M1).
@@ -2631,7 +2635,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
                                   'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
                                   'web_review_methods', 'board', 'email_intake',
-                                  'participant_settings'})
+                                  'participant_settings', 'category_access'})
 
 
 def gone_tables() -> list[str]:

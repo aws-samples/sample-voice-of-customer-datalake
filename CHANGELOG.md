@@ -18,6 +18,171 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.457.00] - 2026-12-08
+
+category_access's M2 step: default takes a copy of the deployment's category restrictions (the owner's choice (a)).
+
+### Changed
+
+- **`migrate_copy.py category-access`** (M2) copies each person's restriction, `CATEGORY_ACCESS` / `USER#{sub}`,
+  into default's own row, `WS#{d}#CATEGORY_ACCESS`: the key 7.456.00's workspace form reads
+  (`shared/category_access.py` `access_key`).
+  - Every attribute is kept as it is (its categories, its sources, `updated_by`, `updated_at`), with the copy's
+    origin marks (`migrated_from`, `migrated_at`).
+  - Every row is copied, a former member's too (a user's delete keeps it, D2); the gate reads a row only for a
+    member, so it restricts no one else.
+  - Default's hard delete sweeps the partition (7.456.00's `category_access` sweep), so no listing row is needed.
+- **M1** (`scripts/workspaces/migration_families.py`) places `category_access` as `moves` (it was a blocker) and
+  counts it as stepped (`STEPPED`), so precondition 2 no longer refuses on it.
+- **Docs:** docs/multi-workspace.md's families table, its M2 steps and its blockers list say so.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_category_access.py` (each red before):
+  - the step is registered, and M1 places the family as moving and stepped;
+  - a dry run counts the rows and writes nothing;
+  - exactly the two restrictions are copied, every attribute and the origin marks as they should be, and the
+    gate's own read finds default's copy; another workspace's restriction and another family's row are not copied
+    (red with a second family in the step);
+  - a rerun of a finished copy writes nothing.
+- M2's, M1's and the delete's suites (1,723 with the step's) pass, with the steps' and families' equality tests.
+- 7.456.00's stream test of a user's category-access calls (`internal-api.test.ts`) types its methods (`as const`):
+  the stream's `tsc` refused a plain string where a method was expected.
+- Fixes to 7.456.00 that `test_project_workspace_keyword.py` asked for:
+  - the memory extractor's `is_restricted` takes `workspace` with no default, as every scoped call does;
+  - the text-source call now passes its scope (always the deployment's there);
+  - the ratchet drops `users_handler.py`'s one literal `workspace=None`, which 7.456.00 removed.
+
+### Upgrade notes
+
+- None: M2 runs by hand from a checkout. It rests on 7.456.00, whose deploy hold applies.
+
+### Tenet check
+
+- **Tenet 6 (least privilege):** the restrictions the deployment set keep applying to its data in default. For
+  default, this closes the loosening 7.456.00 admitted.
+- **D2 and D5:** access rules are kept, and nothing is deleted. The source rows stay, as for every M2 step.
+- **D4:** each copy keeps who set it (`updated_by`, `updated_at`) and is marked with where it came from.
+- **D8:** default's copy is its own and is read only inside default.
+- **What it is not:**
+  - no change to the gate or the routes;
+  - no copy into any workspace other than default (choice (a));
+  - a restriction changed on the deployment after the copy reaches default only with M3's delta (a `changed`
+    row), which is not built yet. Default stays `migrating` until then, so no one can enter it.
+
+## [7.456.00] - 2026-12-07
+
+A person's category access is each workspace's own. **A person restricted on the deployment is not restricted in any
+other workspace until that workspace's admins restrict them** (the owner's choice (a), 2026-12-07). default will take a
+copy of the deployment's restrictions when the migration copies it (the next slice).
+
+### Changed
+
+- **The row:** a workspace's restriction is its own row, `WS#{ws}#CATEGORY_ACCESS` / `USER#{sub}`
+  (`shared/category_access.py` `access_key`, with `workspace=`). A request that names no workspace keeps the
+  deployment's `CATEGORY_ACCESS` row, as before.
+- **The gate** (`shared/category_gate.py` `read_access_row`, `scope_for_caller`) reads the request's workspace's row
+  only, never the deployment's. No row in a workspace means every category there.
+- **The memory extractor** (`lambda/memory/extractor/handler.py` `is_restricted`) reads the restriction of a session's
+  owner in the session's own workspace.
+- **`GET` and `PUT /users/{username}/category-access` with `X-Workspace-Id`** (`lambda/api/users_handler.py`) read
+  and write that workspace's row:
+  - only for its admins acting as themselves (`require_settings_admin`: the deployment's `admins` group grants nothing
+    there, and a delegated caller is refused);
+  - only for one of its members (anyone else gets the one 404, as an unknown user does);
+  - against its own categories and source profiles;
+  - the PUT bumps the workspace's own config version.
+
+  Without the header they act on the deployment's row, for the deployment's admins, as before. Both routes leave
+  cross_workspace_pending.py, with their two-workspace cases.
+- **A user's delete and a member's removal keep the person's rows** (TENETS.md D2: access rules are kept, never
+  thrown away), as the deployment's row always was. A row holds a sub, category and source names and `updated_by`,
+  but no email or name, so an erasure by email has nothing to erase in it.
+  - A removed person can't reach the workspace, and a token issued before their removal stays restricted.
+  - A member added back finds the restriction their admins set.
+  - Pinned: `test_users_delete_category_access.py`, `test_workspaces_member_category_access.py`.
+- **A workspace's hard delete sweeps its rows** (the `category_access` sweep, after `settings`;
+  lib/utils/workspace-delete-grants.ts). **The export leaves them out**, as it does the settings (`NOT_EXPORTED`).
+- **The web app and the assistant keep editing the deployment's rows:** Administration → Users and the assistant's
+  user-access approvals (`frontend/src/api/categoryAccessApi.ts`), and the assistant's own `get_user_access` and
+  `set_user_access` tools (`lambda/stream/src/assistant/tools/internal-api.ts` `deploymentScoped`), call these
+  routes as deployment-wide requests, with no `X-Workspace-Id`. So a read and the write checked against it always
+  name one row. Before, the header was sent and ignored. Without this, they would now act inside the workspace the
+  app is in. A workspace's own editor is a later web slice; the API is ready. The
+  Category access dialog now says its access is the deployment's, set outside workspaces, and that inside a workspace
+  its own admins set each member's (`userAdmin.categoryAccess.deploymentNote`, in all nine languages).
+- **docs/multi-workspace.md** gains "Category access per workspace". M1 still refuses on `category_access` until
+  M2's step copies the deployment's rows into default (the next slice).
+
+### IAM
+
+- The users Lambda resolves a request's workspace (`grantWorkspaceResolution`). The live platform-admin check's
+  Cognito actions were already its own.
+- It gains the workspace config-version bump (`grantWorkspaceCacheVersionBump`, `WS#{ws}#METRIC#meta`), so a save
+  inside a workspace invalidates that workspace's cached reads.
+- The row's put is the role's existing table-wide PutItem, with no new delete.
+
+### Tests
+
+- `lambda/shared/test/test_category_access_workspace.py`, each red before:
+  - the workspace's key;
+  - the twin row (the deployment restricts, A has no row: unrestricted in A, still restricted on the deployment);
+  - A's row applies in A and never in B nor on the deployment.
+- `lambda/memory/test/test_extractor_category_workspace.py` (red before): through the real handler, a workspace's
+  session is not restricted by the deployment's row, and is by its workspace's.
+- `lambda/api/test/test_users_category_access_workspace.py`:
+  - A's admin sets a member's access in A only, against A's categories (the deployment's category refused);
+  - the deployment's row is not what A reads;
+  - an editor of A and a deployment admin who isn't A's admin are refused (403 or the one 404), and so is a
+    delegated caller;
+  - a person who isn't A's member is the one 404;
+  - without the header, the deployment's admins set the deployment's row.
+
+  Six were red before; the editor's and the delegated caller's refusals held before too.
+- `lambda/api/test/test_users_delete_category_access.py` and
+  `lambda/api/test/test_workspaces_member_category_access.py`: a user's delete keeps their rows, the deployment's and
+  the workspace's, and a member's removal keeps theirs.
+- `lambda/stream/src/assistant/tools/internal-api.test.ts` (red before): a user's category-access GET and PUT go
+  without the workspace header; the users list keeps it.
+- `frontend/src/api/categoryAccessApi.scope.test.ts` (red before): both calls are deployment-wide;
+  `CategoryAccessModal.sources.test.tsx`'s save check expects the same.
+- The cross-workspace suite's two new cases (26 checks), and its inventory.
+- The delete's families and sweeps; the CDK's users-role actions, version-bump partitions and sweep grants.
+- Changed to match:
+  - the workspace-scoped restriction cases of `test_category_gate.py`, `test_company_context_workspace.py`,
+    `test_memory_workspace.py` and `test_settings_scope_names.py` give the workspace its own restriction row;
+  - the gate's and the extractor's mutation tests pass the workspace;
+  - the CDK's users-role actions and version-bump partitions.
+
+### Load
+
+- The gate's one GetItem per request moves to the workspace's key. No new read or write on a hot key.
+
+### Upgrade notes
+
+- Deploy VocApiStack (the users Lambda's grants) and VocProcessingStack (the workspace delete's sweep).
+- **Behaviour:** a person restricted on the deployment is unrestricted inside every workspace until its admins set
+  their access there. A deployment that relies on a restriction inside a workspace should set it there after
+  deploying.
+- **Hold:** don't deploy this release before a workspace's admins can set access from the web app (a later web
+  slice). Until then the only way to set it is the API, so a deployment restriction lifted inside an existing
+  workspace couldn't be put back from the product.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary):** a workspace's restriction is its own, set by its own admins, and never
+  read from another place. This is the owner's choice (a), which accepts that a deployment restriction doesn't follow
+  a person into other workspaces.
+- **D2 and D5:** access rules are kept (a user's delete and a member's removal leave them). A row names a sub and no
+  email or name, so an erasure has nothing to erase in it, and a workspace's rows go with its hard delete.
+- **D4, a follow-up:** a grant's save overwrites the row (keeping `updated_by` and `updated_at`) and writes no audit
+  row, before and after this release. An access audit is a follow-up.
+- **Tenet 6:** a delegated caller never changes access, and no removal loosens it. The deploy itself does loosen it
+  inside existing workspaces (choice (a)), which is why this release is held until a workspace's admins can set access
+  from the web app (Upgrade notes).
+- **What it is not:** no M2 step yet (the next slice); no change to the restriction's rules; no workspace editor in
+  the web app yet (Administration keeps the deployment's).
+
 ## [7.455.00] - 2026-12-08
 
 3h, the feedback boards' workspace form, B2a (voc-mp-g's design, voc-lead.md 21:15 and 00:09): **the boards' and

@@ -32,7 +32,8 @@ function renderModal() {
 
 async function saveAndReadBody(user: ReturnType<typeof userEvent.setup>): Promise<unknown> {
   await user.click(screen.getByRole('button', { name: 'Save Changes' }))
-  await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/users/viewer-demo/category-access', expect.objectContaining({ method: 'PUT' })))
+  // A deployment-wide request (7.456.00: Administration edits the deployment's rows).
+  await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/users/viewer-demo/category-access', expect.objectContaining({ method: 'PUT' }), 'deployment'))
   return parsedJson(fetchApi.mock.calls.at(-1)?.[1]?.body)
 }
 

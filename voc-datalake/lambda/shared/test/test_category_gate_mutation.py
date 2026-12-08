@@ -76,7 +76,7 @@ class TestEveryFailedReadIsA500NamingItsCause:
     @pytest.mark.parametrize(('read', 'message', 'log_line'), [
         (lambda table: category_gate.read_categories_config(table, workspace=None),
          'Could not read categories. Please retry.', 'Categories config read failed'),
-        (lambda table: category_gate.read_access_row(table, 'u1'),
+        (lambda table: category_gate.read_access_row(table, 'u1', workspace=None),
          'Could not verify category access. Please retry.', 'Category access read failed'),
     ])
     def test_failed_read(
@@ -95,12 +95,12 @@ class TestAccessRowRead:
     def test_reads_the_subjects_row(self) -> None:
         row = {**ca.access_key('u1'), 'categories': ['app']}
         table = _table({'Item': row})
-        assert category_gate.read_access_row(table, 'u1') == row
+        assert category_gate.read_access_row(table, 'u1', workspace=None) == row
         table.get_item.assert_called_once_with(Key={'pk': 'CATEGORY_ACCESS', 'sk': 'USER#u1'})
 
     @pytest.mark.parametrize('response', [None, ['Item'], {}, {'Item': None}, {'Item': ['x']}])
     def test_malformed_response_reads_as_no_row(self, response: object) -> None:
-        assert category_gate.read_access_row(_table(response), 'u1') is None
+        assert category_gate.read_access_row(_table(response), 'u1', workspace=None) is None
 
 
 class TestScopeForCaller:

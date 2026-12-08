@@ -379,12 +379,12 @@ class TestUnknownCategoryAccessIsRestricted:
 
     def test_without_an_aggregates_table_everything_is_restricted(self, monkeypatch):
         monkeypatch.setattr(extractor, 'get_aggregates_table', lambda: None)
-        assert extractor.is_restricted(OWNER) is True
+        assert extractor.is_restricted(OWNER, workspace=None) is True
 
     def test_a_failed_read_is_restricted_and_logged(self, monkeypatch):
         self._aggregates(monkeypatch, RuntimeError('dynamo down'))
         with patch.object(logger, 'warning') as warning:
-            assert extractor.is_restricted(OWNER) is True
+            assert extractor.is_restricted(OWNER, workspace=None) is True
         warning.assert_called_once_with('Category access read failed; treating the source as restricted')
 
     @pytest.mark.parametrize(('row', 'restricted'), [
@@ -400,7 +400,7 @@ class TestUnknownCategoryAccessIsRestricted:
     def test_only_a_wildcard_row_or_no_row_is_open(self, monkeypatch, row, restricted):
         table = self._aggregates(monkeypatch, row)
         with patch.object(logger, 'warning') as warning:
-            assert extractor.is_restricted(OWNER) is restricted
+            assert extractor.is_restricted(OWNER, workspace=None) is restricted
         table.get_item.assert_called_once_with(Key=access_key(OWNER))
         warning.assert_not_called()
 
@@ -465,7 +465,7 @@ class TestProcessSession:
         monkeypatch.setattr(store, 'get_cursors',
                             _deployment_only(lambda _table, ids: {ids[0]: state.cursor} if state.cursor else {}))
         monkeypatch.setattr(store, 'save_cursor', state.save)
-        monkeypatch.setattr(extractor, 'is_restricted', lambda _owner: False)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda _owner, **_where: False)
         return state
 
     @pytest.mark.parametrize('message', [
@@ -501,7 +501,7 @@ class TestProcessSession:
     @pytest.mark.usefixtures('session')
     def test_the_owners_restriction_decides_the_origin(self, captured, monkeypatch):
         asked: list[str] = []
-        monkeypatch.setattr(extractor, 'is_restricted', lambda owner: asked.append(owner) or True)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda owner, **_where: asked.append(owner) or True)
         extractor.process_session({'session_id': 'conv1', 'owner_sub': OWNER}, NOW, workspace=None)
         assert asked == [OWNER]
         assert captured.call_args.args[1].restricted is True
@@ -551,7 +551,7 @@ class TestADirectTextSourceGetsItsOrigin:
     @pytest.fixture
     def restricted_for(self, monkeypatch) -> list[str]:
         asked: list[str] = []
-        monkeypatch.setattr(extractor, 'is_restricted', lambda owner: asked.append(owner) or False)
+        monkeypatch.setattr(extractor, 'is_restricted', lambda owner, **_where: asked.append(owner) or False)
         return asked
 
     @pytest.mark.parametrize('message', [

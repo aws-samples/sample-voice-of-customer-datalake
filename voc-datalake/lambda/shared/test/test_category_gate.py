@@ -105,6 +105,8 @@ def test_a_member_s_category_scope_is_resolved_against_the_workspace_s_categorie
     table.put_item(Item={'pk': f'WS#{WS}#SETTINGS#categories', 'sk': 'config',
                          'categories': [{'name': 'returns', 'owners': [owner]}]})
     _grant(table, 'owner-sub', [])   # restricted: only what owning a category grants
+    # Inside the workspace, its own row restricts (the deployment's never reaches it: 7.456.00, choice (a)).
+    table.put_item(Item={**ca.access_key('owner-sub', workspace=WorkspaceScope(WS)), 'categories': []})
     caller = Caller(subject='owner-sub', username='olga', email='olga@example.com')
     in_workspace = category_gate.scope_for_caller(caller, table, workspace=WorkspaceScope(WS))
     deployment = category_gate.scope_for_caller(caller, table, workspace=None)

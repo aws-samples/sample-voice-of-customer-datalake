@@ -132,7 +132,9 @@ def test_a_restricted_members_hidden_categories_are_the_workspaces(world: World)
     """Vic may see none of A's categories: the vision paragraph naming A's own category is left out, judged against
     A's categories config (the deployment's names another category)."""
     table = _table()
-    table.put_item(Item={**category_access.access_key('sub-vic'), 'categories': ['cat_nothing_here']})
+    # A's own restriction row (a workspace never reads the deployment's, 7.456.00).
+    table.put_item(Item={**category_access.access_key('sub-vic', workspace=WorkspaceScope(WS_A)),
+                         'categories': ['cat_nothing_here']})
     table.put_item(Item={'pk': f'WS#{WS_A}#SETTINGS#company_context', 'sk': 'config',
                          'vision': f'Open paragraph.\n\nThe {A_MARK}_parcels plan.', 'objectives': []})
     status, body = world.call('GET', '/settings/company-context', ws=WS_A, caller=VIC)

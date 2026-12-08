@@ -12,10 +12,10 @@ import { getEnabledPlugins, loadPlugins } from '../plugin-loader';
 import { snapStartFunctionProps } from '../utils/snapstart';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { FEEDBACK_FORM_API_FUNCTION_BASE_NAME, USERS_API_FUNCTION_BASE_NAME } from '../utils/function-names';
-import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump } from '../utils/cache-version-grants';
+import { AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump } from '../utils/cache-version-grants';
 import { appVersion } from '../utils/connector-version';
 import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites, grantWrites } from '../utils/table-write-grants';
-import { grantRequestWorkspace, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import type { ApiStackContext } from './api-context';
 import { OPS_ALERTS_NAG_REASON, opsAlertsWiring } from './dlq-alarms';
@@ -184,6 +184,11 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // The config_version bump after a category-access save (docs/caching.md).
   grantCacheVersionBump(aggregatesTable, usersRole, AGGREGATES_VERSION_PARTITION);
   grantDeletedUserMemberships(ctx, usersRole);
+  // Category access inside a workspace (7.456.00): the routes resolve X-Workspace-Id for that workspace's admins
+  // (lambda/shared/request_workspace.py; the live platform-admin check's Cognito actions are in the statement above),
+  // and a save bumps that workspace's own config version. The row's put is the table-wide PutItem above.
+  grantWorkspaceResolution(ctx.props.workspacesTable, usersRole);
+  grantWorkspaceCacheVersionBump(aggregatesTable, usersRole);
   kmsKey.grantEncryptDecrypt(usersRole);
 
   const usersLambda = new lambda.Function(stack, 'UsersApi', {

@@ -189,9 +189,11 @@ export const categoryAccessApi = {
 
   getCallerAccess: async (): Promise<CallerAccess> => normalizeCallerAccess(await fetchCallerAccessBody()),
 
+  // Administration → Users edits the deployment's rows: deployment-wide requests (no `X-Workspace-Id`), since a
+  // workspace's own access is its admins' (7.456.00, docs/multi-workspace.md "Category access per workspace").
   getUserGrant: async (username: string): Promise<UserCategoryGrant> =>
-    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`)),
+    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, { method: 'GET' }, 'deployment')),
 
   saveUserGrant: async (username: string, grant: CategoryScope, sourceGrant?: SourceGrant): Promise<UserCategoryGrant> =>
-    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, put(grantBody(grant, sourceGrant)))),
+    normalizeUserGrant(await fetchApi<unknown>(`/users/${encodeURIComponent(username)}/category-access`, put(grantBody(grant, sourceGrant)), 'deployment')),
 }

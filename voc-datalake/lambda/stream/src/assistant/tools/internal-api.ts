@@ -196,6 +196,10 @@ function proxyHeaders(call: ApiCall, claims: CallerClaims): Record<string, strin
   };
 }
 
+/** A user's category access (`/users/{username}/category-access`): the assistant's tools, like Administration, act on
+ *  the deployment's row (7.456.00), so its read and the write checked against it name one row. */
+const USER_ACCESS_PATH = /^\/users\/[^/]+\/category-access$/;
+
 /**
  * Whether a call goes without the workspace header (7.80.00, docs/multi-workspace.md 3g3-a): the agents API's calls
  * but a plan's. Since 7.80.00 its agents and workflows routes act in the workspace a request names, while the web
@@ -203,6 +207,7 @@ function proxyHeaders(call: ApiCall, claims: CallerClaims): Record<string, strin
  * engineering routes read no header anyway, and a plan (the approver's own) keeps its workspace.
  */
 function deploymentScoped(call: ApiCall): boolean {
+  if (call.fn === 'users') return USER_ACCESS_PATH.test(call.path);
   return call.fn === 'agents' && !call.path.startsWith('/agents/plans');
 }
 

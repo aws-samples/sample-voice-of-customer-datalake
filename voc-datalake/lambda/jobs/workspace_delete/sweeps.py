@@ -56,6 +56,7 @@ from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
 from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.categorization import allowed_category_names, load_categories_config
+from shared.category_access import ACCESS_PK
 from shared.company_context import my_context_key
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.conversations import conversation_partition
@@ -1475,6 +1476,9 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     # board_audience; shared/participants_settings.py, 7.448.00), one fixed partition: after the people and
     # lists (whom the settings decided), so nothing that reads them is left.
     'participant_settings': lambda ctx: [participant_settings_partition(workspace=ctx.scope)],
+    # Its members' category access rows (WS#{ws}#CATEGORY_ACCESS / USER#{sub}, shared/category_access.py
+    # ``access_key``, 7.456.00): each names a person (D5).
+    'category_access': lambda ctx: [ctx.scope.key(ACCESS_PK)],
 }
 #: The table each partition family is in, when not voc-aggregates (a Context view's name).
 PARTITION_FAMILY_TABLES: Final = {'radar': 'radar', 'feedback_boards': 'feature_requests',
@@ -1522,6 +1526,7 @@ SWEEPS: Final = (
     _family('radar'),
     _family('feedback_boards'),
     _family('settings'),
+    _family('category_access'),
     owner_list_sweep('user_contexts', OWNER_LISTS['user_contexts']),
     # The workspace's review links first, so every project's links go dark before its rows: for each link its
     # registry names, the deployment-wide routing row is released only while it names this workspace, then the

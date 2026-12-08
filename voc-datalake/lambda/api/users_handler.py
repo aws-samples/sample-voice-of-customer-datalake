@@ -62,8 +62,11 @@ from shared.platform_admin import PLATFORM_ADMIN_GROUP, is_live_platform_admin, 
 from shared.project_access import ADMIN_GROUP
 from shared.project_gate import caller_from_event, require_admin_caller
 from shared.request_body import json_body_value, json_object_body
+from shared.request_workspace import is_current_member, request_workspace, require_settings_admin
 from shared.source_profiles import load_source_profiles
 from shared.timestamps import now_iso
+from shared.workspace import WORKSPACE_FAULT
+from shared.ws_repo import WorkspaceScope, scope_of
 
 # AWS Clients
 cognito = boto3.client('cognito-idp')
@@ -85,6 +88,8 @@ USER_GROUP: Final = 'users'
 # The two Cognito groups a user's role is: exactly one of them at a time.
 ROLE_GROUPS: Final = (ADMIN_GROUP, USER_GROUP)
 
+#: The one answer for no such user, and for a person a workspace's admin may not set access for (not a member).
+USER_NOT_FOUND: Final = 'User not found'
 FAILED_LIST_USERS = 'Failed to list users'
 FAILED_CREATE_USER = 'Failed to create user'
 FAILED_UPDATE_USER = 'Failed to update user'
@@ -332,7 +337,7 @@ def update_user(username: str):
         )
 
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     # Load-bearing, not precautionary: this `try` raises its own ValidationError
     # ('...must be non-empty') after the AWS call, which the catch-all below would
     # otherwise rewrap as a 500 (#263).
@@ -401,7 +406,7 @@ def update_user_group(username: str):
             _clear_fallback_owner_on_demotion(username)
 
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except ApiError:
         raise
     except Exception as e:
@@ -424,7 +429,7 @@ def _run_user_action(
     try:
         action(UserPoolId=USER_POOL_ID, Username=username)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except ApiError:
         raise
     except Exception as e:
@@ -444,7 +449,7 @@ def _refuse_unsafe_admin_change(username: str, action: str, public_error: str) -
         target = cognito.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
         admins = _paged(cognito.list_users_in_group, 'Users', UserPoolId=USER_POOL_ID, GroupName=ADMIN_GROUP, Limit=60)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except Exception as e:
         logger.exception('Error checking the administrators')
         raise ServiceError(public_error) from e
@@ -466,7 +471,7 @@ def _groups_or_fail(username: str, logged: str, public_error: str) -> list[str]:
     try:
         return _user_groups(username)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except ApiError:
         raise
     except Exception as e:
@@ -482,7 +487,7 @@ def _refuse_last_platform_admin(username: str, public_error: str) -> None:
         members = _paged(cognito.list_users_in_group, 'Users', UserPoolId=USER_POOL_ID,
                          GroupName=PLATFORM_ADMIN_GROUP, Limit=60)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except Exception as e:
         logger.exception('Error checking the platform admins')
         raise ServiceError(public_error) from e
@@ -619,6 +624,8 @@ def delete_user(username: str):
     if platform_admin_target:
         _audit_platform_admin(username, PLATFORM_ADMIN_REVOKE, 'delete', FAILED_DELETE_USER)
     _remove_workspace_memberships(removal)
+    # The person's category access rows are kept (TENETS.md D2: access rules are kept; a row holds a sub and names, no
+    # email): a workspace's go with its hard delete.
     return _run_user_action(cognito.admin_delete_user, username, failure, FAILED_DELETE_USER, 'User deleted')
 
 
@@ -659,7 +666,7 @@ def put_user_platform_admin(username: str):
     try:
         change(UserPoolId=USER_POOL_ID, Username=username, GroupName=PLATFORM_ADMIN_GROUP)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except Exception as e:
         logger.exception('Error updating platform admin membership')
         raise ServiceError(FAILED_UPDATE_PLATFORM_ADMIN) from e
@@ -676,7 +683,7 @@ def _user_sub(username: str) -> str:
     try:
         response = cognito.admin_get_user(UserPoolId=USER_POOL_ID, Username=username)
     except cognito.exceptions.UserNotFoundException as exc:
-        raise NotFoundError('User not found') from exc
+        raise NotFoundError(USER_NOT_FOUND) from exc
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error resolving user')
         raise ServiceError('Failed to look up user') from exc
@@ -692,9 +699,27 @@ def _access_table():
     return aggregates_table
 
 
-def _categories_config() -> list[dict]:
-    """The categories config, read fresh (a just-added category is grantable at once)."""
-    return read_categories_config(_access_table(), workspace=None)
+def _categories_config(workspace: WorkspaceScope | None) -> list[dict]:
+    """``workspace``'s categories config (the deployment's when None), read fresh (a just-added category is
+    grantable at once)."""
+    return read_categories_config(_access_table(), workspace=workspace)
+
+
+
+
+def _access_workspace(event: dict, *, fresh: bool) -> WorkspaceScope | None:
+    """Where a category-access route acts: the workspace ``X-Workspace-Id`` names, for one of its admins acting as
+    themselves (``require_settings_admin``: the deployment's ``admins`` group grants nothing there, and a delegated
+    caller is refused), or, for a request that names none, the deployment, for its ``admins`` as before."""
+    context = request_workspace(event, WORKSPACE_FAULT, fresh=fresh)
+    require_settings_admin(event, context)
+    return None if context is None else scope_of(context)
+
+
+def _require_member(workspace: WorkspaceScope | None, sub: str) -> None:
+    """A workspace's admin sets access only for one of its members (the one 404 for anyone else)."""
+    if workspace is not None and not is_current_member(workspace.ws, sub):
+        raise NotFoundError(USER_NOT_FOUND)
 
 
 def _access_response(username: str, sub: str, row: dict | None, config: list) -> dict:
@@ -714,26 +739,26 @@ def _access_response(username: str, sub: str, row: dict | None, config: list) ->
     }
 
 
-def _read_access_row(sub: str) -> dict | None:
+def _read_access_row(sub: str, workspace: WorkspaceScope | None) -> dict | None:
     try:
         return _access_table().get_item(
-            Key=category_access.access_key(sub), ConsistentRead=True).get('Item')
+            Key=category_access.access_key(sub, workspace=workspace), ConsistentRead=True).get('Item')
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error reading category access')
         raise ServiceError('Failed to read category access') from exc
 
 
-def _granted_sources(body: dict, sub: str) -> list[str] | None:
-    """The ``sources`` the row will store: the body's (validated against the configured
+def _granted_sources(body: dict, sub: str, workspace: WorkspaceScope | None) -> list[str] | None:
+    """The ``sources`` the row will store: the body's (validated against ``workspace``'s configured
     profile ids), or — when the body omits it — the row's current value. None = the
     default rule (every source that is not restricted); an explicit ``sources: null``
     clears a stored list back to it."""
     if 'sources' not in body:
-        return category_access.stored_sources(_read_access_row(sub))
+        return category_access.stored_sources(_read_access_row(sub, workspace))
     if body['sources'] is None:
         return None
     try:
-        known = [profile['id'] for profile in load_source_profiles(_access_table())]
+        known = [profile['id'] for profile in load_source_profiles(_access_table(), workspace)]
     except (ClientError, BotoCoreError, ValueError) as exc:
         logger.exception('Error reading source profiles')
         raise ServiceError('Failed to read source settings') from exc
@@ -746,23 +771,26 @@ def _granted_sources(body: dict, sub: str) -> list[str] | None:
 @app.get('/users/<username>/category-access')
 @tracer.capture_method
 def get_user_category_access(username: str):
-    """The categories and sources ``username`` may see (admin only)."""
-    require_admin(app.current_event.raw_event)
+    """The categories and sources ``username`` may see: in the workspace ``X-Workspace-Id`` names (its admins only,
+    one of its members only), else on the deployment (its admins)."""
+    workspace = _access_workspace(app.current_event.raw_event, fresh=False)
     sub = _user_sub(username)
-    return _access_response(username, sub, _read_access_row(sub), _categories_config())
+    _require_member(workspace, sub)
+    return _access_response(username, sub, _read_access_row(sub, workspace), _categories_config(workspace))
 
 
 @app.put('/users/<username>/category-access')
 @tracer.capture_method
 def put_user_category_access(username: str):
     """Set what ``username`` may see: ``{categories: ['*'] | [names], sources?: ['*'] | [ids] | null}``
-    (admin only; ``sources`` omitted = unchanged, null = back to the default rule)."""
+    (``sources`` omitted = unchanged, null = back to the default rule): in the workspace ``X-Workspace-Id`` names
+    (its admins only, one of its members only, against its own categories and sources), else on the deployment."""
     event = app.current_event.raw_event
-    require_admin(event)
+    workspace = _access_workspace(event, fresh=True)
     body = json_body_value(app)
     if not isinstance(body, dict):
         raise ValidationError('Request body must be a JSON object')
-    config = _categories_config()
+    config = _categories_config(workspace)
     # With nothing configured, reviews are classified into the built-in
     # DEFAULT_CATEGORIES, so those are the names an admin can grant.
     known = [c['name'] for c in config] if config else DEFAULT_CATEGORIES
@@ -771,9 +799,10 @@ def put_user_category_access(username: str):
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     sub = _user_sub(username)
-    sources = _granted_sources(body, sub)
+    _require_member(workspace, sub)
+    sources = _granted_sources(body, sub, workspace)
     row = {
-        **category_access.access_key(sub),
+        **category_access.access_key(sub, workspace=workspace),
         'categories': categories,
         **({'sources': sources} if sources is not None else {}),
         'updated_by': get_caller_subject(event),
@@ -784,8 +813,8 @@ def put_user_category_access(username: str):
     except (ClientError, BotoCoreError) as exc:
         logger.exception('Error saving category access')
         raise ServiceError('Failed to save category access') from exc
-    # What this user's cached reads return depends on the grant (docs/caching.md).
-    bump_config_version(_access_table())
+    # What this user's cached reads return depends on the grant (docs/caching.md): the workspace's own counter there.
+    bump_config_version(_access_table(), workspace)
     return _access_response(username, sub, row, config)
 
 

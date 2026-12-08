@@ -288,8 +288,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # request's scope (the logo, the references' create, refresh, archive, apply and "Use this logo", the worker's
     # read). What stays: the categories' generate assist and its job's read (its start, `owner_pk` and `get`).
     'lambda/api/settings_handler.py': 3,
-    # +1 (S1c-c): a category grant is checked against the deployment's categories (`_categories_config`).
-    'lambda/api/users_handler.py': 1,
+    # lambda/api/users_handler.py: -1, to none (category access per workspace, 7.456.00): a grant is checked against
+    # the categories of the workspace it is set in (`_access_workspace`), so none names the deployment by a literal.
     'lambda/api/verification_fixture_provider.py': 7,
     # -1 each, to none (company context per workspace, part 2b): the capture worker's and the logo render's reference
     # read take the event's workspace (`event_scope`), so neither names the deployment by a literal any more.

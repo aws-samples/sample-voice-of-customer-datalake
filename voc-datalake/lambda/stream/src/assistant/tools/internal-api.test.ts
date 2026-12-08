@@ -108,6 +108,20 @@ describe('buildProxyEvent', () => {
     expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
   });
 
+  // A user's category access (7.456.00): the assistant's tools, like Administration, read and write the deployment's
+  // row, so a read and the write it checks against always name the same row (a workspace's is its admins', by API).
+  it.each([['GET'], ['PUT']] as const)("sends a user's category-access %s without the workspace header", (method) => {
+    const event = buildProxyEvent({ fn: 'users', method, path: '/users/rita/category-access',
+      resource: '/users/{proxy+}' }, { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json' });
+  });
+
+  it('keeps the workspace header on the users list', () => {
+    const event = buildProxyEvent({ fn: 'users', method: 'GET', path: '/users', resource: '/users' },
+      { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+    expect(event.headers).toStrictEqual({ 'Content-Type': 'application/json', 'X-Workspace-Id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });
+  });
+
   it("keeps the workspace header on a plan's call", () => {
     const event = buildProxyEvent({ fn: 'agents', method: 'GET', path: '/agents/plans/pl_0123456789ab', resource: '/agents/{proxy+}' },
       { ...CLAIMS, 'voc:workspace': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' });

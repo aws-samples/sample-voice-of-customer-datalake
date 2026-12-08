@@ -473,6 +473,7 @@
       "title": "Acesso por categoria",
       "noCategories": "Ainda não há categorias configuradas.",
       "adminNote": "Este usuário é administrador e sempre vê todas as categorias, independentemente do que for salvo aqui.",
+      "deploymentNote": "Este acesso se aplica aos dados da implantação, fora dos espaços de trabalho. Dentro de um espaço de trabalho, seus próprios administradores definem o acesso de cada membro.",
       "all": "Todas as categorias",
       "selected": "Somente as categorias selecionadas",
       "ownersNote": "Os responsáveis de produto sempre veem as próprias categorias, mesmo que não estejam selecionadas aqui.",
