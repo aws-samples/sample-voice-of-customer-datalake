@@ -73,6 +73,7 @@ class FakeStore:
                                                                   or report.get('reason'))), True)[1],
             freeze_row=lambda: self.freeze, mark_row=lambda: self.mark, put_freeze=self.put_freeze,
             delete_freeze=self.delete_freeze, longest_timeout=lambda: self.timeout,
+            still_held=lambda _holder: not self.lock_held,
             sleep=lambda seconds: self.calls.append(('sleep', seconds)))
 
     def writes(self) -> list[tuple[Any, ...]]:
@@ -178,7 +179,9 @@ def test_apply_takes_the_lock_writes_the_row_waits_and_checks_again_under_its_ow
     put = next(call[1] for call in store.calls if call[0] == 'put_freeze')
     assert {key: put[key] for key in ('pk', 'sk', 'holder', 'frozen_at')} == {
         **FREEZE_KEY, 'holder': HOLDER, 'frozen_at': NOW.isoformat()}
-    assert ('delete_freeze', script.HOLDER_PREFIX) not in store.calls   # the row stays: the deployment stays frozen
+    # the row lifted before the release: no freeze row outlives the hold that keeps the erasure out
+    kinds = [call[0] for call in store.calls]
+    assert kinds.index('delete_freeze') < kinds.index('release')
     assert ('record', HOLDER, 'frozen') in store.calls
 
 
@@ -195,7 +198,8 @@ def test_a_renewal_that_finds_its_hold_lost_stops_frozen_named(script):
     store = FakeStore(renew=False)
     report = _freeze(script, store, DryRuns())
     assert (report['status'], report['reason']) == ('refused', 'lock_lost')
-    assert not [call for call in store.calls if call[0] == 'delete_freeze']   # the freeze is kept, for the operator
+    kinds = [call[0] for call in store.calls]
+    assert kinds.index('delete_freeze') < kinds.index('release')   # lifted before the release
 
 
 def test_m1_refusing_under_the_freeze_keeps_the_freeze_and_names_the_checks(script):
@@ -203,7 +207,9 @@ def test_m1_refusing_under_the_freeze_keeps_the_freeze_and_names_the_checks(scri
     report = _freeze(script, store, DryRuns(READY, REFUSED_UNDER))
     assert (report['status'], report['reason']) == ('refused', 'refused_under_freeze')
     assert report['under_freeze'] == {'status': 'refused', 'refused': ['queues_empty']}
-    assert not [call for call in store.calls if call[0] == 'delete_freeze']
+    # (its registered name is 7.431.00's: since M3-3 the freeze is lifted before the release, never kept unheld)
+    kinds = [call[0] for call in store.calls]
+    assert kinds.index('delete_freeze') < kinds.index('release')
     assert store.calls[-1][0] == 'release'
 
 

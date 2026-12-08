@@ -18,6 +18,82 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.459.00] - 2026-12-08
+
+3h-M3, the cut-over, slice M3-3, part 1: the cut-over's one process, `scripts/workspaces/migrate_cutover.py run`,
+the freeze, the delta and a check of the delta's counts under one hold of the migration lock. Its command line runs
+`run`'s dry run only for now. Nothing changes for anyone until an operator runs it.
+
+### Added
+
+- **M2's steps inside M3's one hold** (`held_store`): an M2 step's store gets M3's lock callables, so its per-page
+  take only renews M3's hold (refusing, `migration_lock`, once the hold is lost or the take names another holder)
+  and its release lets nothing go. It still yields to an erasure waiting for the lock (`erasure_waiting`): the run
+  then stops by name. **The delta walks every page again:** `held_store` sets M2's delta pass (`Store.delta`,
+  3h-M3-3b's), named for the freeze the run holds (the freeze row's holder: a run that resumes an earlier run's freeze
+  resumes that pass), so each walk is keyed on the pass's own checkpoint (`migration_copy.py` `walk_step`) and never
+  reads M2's finished one (which reports `copied` without walking). Each pass's records stay in default's control
+  partition as its evidence, and go with the migration's records at the reviewed cleanup or the discard (M4). In a
+  delta pass M2's plugins and design tools steps still refuse `delta_not_built` (M3-3b's), so a run stops there,
+  named, until they are built.
+- **Feedback's gate in a delta pass** (`migrate_copy.py` `_objects_walk_done`, a fix to 7.437.00/7.438.00's
+  gate) reads the pass's own objects walk
+  (`walk_step`), not M2's finished one: before, a delta's feedback step would pass its gate on M2's walk and copy
+  feedback items before the objects added since M2 were copied. The delta runs objects just before feedback for it.
+- **`run_step`**: `freeze_opening`; then, applied, one take of the lock, kept and renewed to the run's end:
+  `freeze_held` (M3-1), the **delta** (every M2 step after `create-default`, in M2's own order but the objects walk
+  just before feedback, whose gate reads the delta's own objects walk, `delta_steps`, so a step M2 gains is in it; M1
+  asked once, under the freeze, with this run's own holder, and every step and rerun given that answer,
+  `answered_once`, so M1's drain and scans never run again per page without a renewal; a step saying `more_pages` run
+  again, at most 1,000 times; the first refusal stops the run, `delta_refused`, its step and reason named (an AWS
+  error in a step: the run's error, `delta_error`, exit 2); an item changed since M2 is put again over the
+  migration's own copy by the step itself (3h-M3-3b's `recopied`, `objects_recopied`), and a step's own stop, such
+  as `object_differs` (in a delta a foreign write), refuses by its own name; a step whose own run record failed
+  stops it, `step_not_recorded`) and **the counts' check** (a row object removed since M2, `objects_removed`, the
+  one count a delta pass does not repair: `delta_changed`, by step and family). A complete run is
+  `delta_unchanged`: the pass walked every step without a refusal.
+- **Not yet the design's verify** (step 3: every count and digest compared with M2's own records, which also finds an
+  item or a member deleted since M2, and the feedback, Radar and `raw/` sources gone that the delta must name): that
+  is M3-3b's, with its tombstones and the `If-Match` puts.
+- **Every run ends the same way until the mark exists (M3-4):** the freeze row lifted (`lifted`, M3's own row only,
+  and only while this run still holds the lock: a run whose hold went stale leaves the row to the run that resumed
+  it, or to `unfreeze`; the report says whether, `freeze_lifted`; a lift that fails, whatever the fault, never hides
+  the run's own), the run recorded (the delta's stop, its step and reason, and the changed families with it), then
+  the lock released. No freeze row outlives a run that kept its hold; one whose hold went stale, or whose lift
+  failed, leaves the row (said, `freeze_lifted: false`) for the run that resumes it, or for `unfreeze`.
+- **The command line:** `run` (dry run: `would_run`, with the delta's steps and the freeze's wait); `run --apply`
+  refused before any read (`runs_after_m3_2`) until the deployment's writes answer 503 under the freeze (M3-2).
+
+### Changed
+
+- **The applied freeze (`freeze_step`) lifts its row before it releases the lock**, whatever it found (M3-1 kept the
+  row on its refusals; nothing could reach that path from the command line). Its tests now pin "lifted before the
+  release".
+- **Which guard holds what under the freeze, said plainly:** the scheduled jobs' skips (3h-M3s-1 to -6) read the
+  freeze row's presence, and that is what defers the retention window's run and stops the other jobs' deployment
+  branch; the erasure (and the window's own lock) never read the row: only the migration lock keeps them out, which
+  is why the row never stands without M3's hold.
+- `own_default` is M2's alone (`migrate_copy.py`, typed with a `DefaultReads` protocol both stores satisfy); M3's
+  store's `still_held` is required (a store that cannot say never reads as held).
+
+**What it is not:** no `--apply` of a freeze or a run from the command line yet; not the rest of M3-3b (the
+tombstones and deletes, the `If-Match` puts, the full verify); no mark, routes, hold or opening of writes (M3-4,
+M3-5).
+No route, stack, grant or Lambda changes.
+
+### Tenet check
+
+Tenets touched: 1 (data first: the delta and the counts' check read the deployment while nothing else may take the
+lock) and 6 (the migration runs only through the operator's script). Data tenets: D5 (the lock keeps the erasure and
+the retention window out for the whole hold, and the freeze row is lifted before the hold ends, so the window's
+deferral lasts one run only); D4 (each run recorded with its operator, and a delta step whose own record failed
+stops the run). Trust (T1-T6): no grant changes; inside the hold a step can renew only M3's own holder's lock.
+Scale (S1-S7): the delta reads what M2's steps read, once per run, and M1 once under the freeze (its drain capped at
+`UNDER_FREEZE_MAX_WAIT`), never per step; no new read path; each freeze's delta pass writes one set of checkpoint and
+digest records of its own (`#delta#<freeze holder>`, `walk_step`) in default's control partition, never reset, kept
+until M4's discard sweeps them. One suite (O1-O4): untouched. The bet: not moved yet (the applied run is pinned in
+unit tests; `run --apply` is refused until M3-2, whose rehearsal on a staged stack is the live check).
+
 ## [7.458.00] - 2026-12-08
 
 category_access's workspace editor: a workspace's admins set what each member sees there, from its Members page (the

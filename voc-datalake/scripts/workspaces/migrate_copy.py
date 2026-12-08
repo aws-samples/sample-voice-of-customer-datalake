@@ -111,7 +111,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, beside this script
 
@@ -239,12 +239,12 @@ class Store:
     #: Default's table for a copy: a conditional put (False: the key is taken) and a strongly consistent read.
     put_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _item: True
     read_copy: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _item: None
-    #: M3's delta pass (3h-M3-3b), named for the freeze it runs under (the cut-over's one process is to set it, M3-3's
-    #: ``held_store``, not on this branch yet): each walk keyed on that pass's own checkpoint (migration_copy.py
-    #: ``walk_step``), so each freeze's delta walks again from its first page and a rerun under the same freeze
-    #: resumes it, and the migration's own copy of a source changed since put again over itself (``replace_copy``).
-    #: A delta walk is not yet the whole delta: a source deleted since keeps its copy until part 3, so no verify may
-    #: take its ``copied`` for complete. A dry run in a delta pass counts as M2's does (every row, no ``recopied``).
+    #: M3's delta pass (3h-M3-3b), named for the freeze it runs under (scripts/workspaces/migrate_cutover.py
+    #: ``held_store`` sets it to the freeze row's holder): each walk keyed on that pass's own checkpoint
+    #: (migration_copy.py ``walk_step``), so each freeze's delta walks again from its first page and a rerun under the
+    #: same freeze resumes it, and the migration's own copy of a source changed since put again over itself
+    #: (``replace_copy``). A delta walk is not yet the whole delta: a source deleted since is judged by ``delta-gone``
+    #: (part 3a) and its copy removed only by part 3b, so no verify may take its ``copied`` for complete. A dry run in a delta pass counts as M2's does (every row, no ``recopied``).
     #: Empty: M2.
     delta: str = ''
     #: Default's table: ``copied`` put over ``there``, the migration's own copy read at the same key, only if that copy
@@ -348,7 +348,17 @@ class Store:
         lambda _ws, _move, _key, _renew: (row_objects.RECOPIED, ''))
 
 
-def own_default(store: Store) -> tuple[str | None, bool]:
+class DefaultReads(Protocol):
+    """What ``own_default`` reads of a store: M2's ``Store`` and M3's (scripts/workspaces/migrate_cutover.py)."""
+
+    @property
+    def default_holder(self) -> Callable[[], str | None]: ...
+
+    @property
+    def meta(self) -> Callable[[str], Mapping[str, Any] | None]: ...
+
+
+def own_default(store: DefaultReads) -> tuple[str | None, bool]:
     """The slug's holder, and whether it is the migration's own default (True with no holder: the slug is free)."""
     holder = store.default_holder()
     return holder, holder is None or m1.is_migrations_default(store.meta(holder))
@@ -1939,8 +1949,10 @@ OBJECTS_NOT_DONE: Final = 'objects_not_done'
 
 
 def _objects_walk_done(store: Store, ws: str) -> bool:
-    """Whether the object copy's checkpoint in default says its walk ended (``_copy_objects``)."""
-    row = store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, OBJECTS))
+    """Whether the object copy's checkpoint in default says its walk ended (``_copy_objects``): in M3's delta pass the
+    pass's own objects walk (``walk_step``, 7.459.00), so feedback's gate waits for the objects added since M2 to be
+    copied, never passing on M2's finished walk."""
+    row = store.checkpoint(copier.checkpoint_key(ws, OBJECTS_STORE, copier.walk_step(OBJECTS, store.delta)))
     return copier.resumed(row, tuple(objects.COPY_PREFIXES)).done
 
 

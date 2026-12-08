@@ -28,7 +28,9 @@ def test_a_hold_lost_during_m1s_check_under_the_freeze_stops_frozen_named(script
     store = replace(fake.store(script), still_held=lambda holder: holder != HOLDER)
     report = script.freeze_step(store, DryRuns(READY, READY), apply=True, holder=HOLDER, now=lambda: NOW)
     assert (report['status'], report['reason'], report['under_freeze']['status']) == ('refused', 'lock_lost', 'ready')
-    assert not [call for call in fake.calls if call[0] == 'delete_freeze']   # the freeze kept, for the operator
+    # its hold lost, the run leaves the row for the run that holds the lock now, or for unfreeze (7.459.00)
+    assert ('delete_freeze', script.HOLDER_PREFIX) not in fake.calls
+    assert report['freeze_lifted'] is False
     assert fake.calls[-1][0] == 'release'
 
 

@@ -71073,6 +71073,1507 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.459.00",
+      "aliases": [
+        "7.459.0"
+      ],
+      "title": "3h-M3, the cut-over, slice M3-3, part 1: the cut-over's one process, scripts/workspaces/migrate_cutover.py run, the freeze, the delta and its counts' check under one hold of the migration lock.",
+      "source": {
+        "changelog": "7.459.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-b9e846d341b6.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "0b0d5cc6a0629bb1cd0f100af310901337fdb4ccf2e174c630274a3ade7b9ef6",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_take_refuses_once_m3s_hold_is_lost",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-b51535267442.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "4d0c8e4e99fb91a25b38fdd29bc2cdc9c8f7db48adf19c22e726fb8ecee76b39",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_erasure_waiting_is_still_yielded_to_inside_the_hold",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-54c593785d7c.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "bdb71c221425666195788a3ba8ec9636e48a5c284932a9b99b7a6ac831a4035b",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_run_freezes_runs_every_step_inside_one_hold_verifies_then_lifts_and_releases",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-281a5871f4d8.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "15585d70012b054755920f0c640dd925198d13e343f3844aeba52bbd4b871756",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_that_refuses_stops_the_run_named_and_the_freeze_is_lifted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-14de42095390.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "a25529728721f38e336adf1f99b94f8987fe58a90c45a743b3011bf7448d7387",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_family_that_changed_since_m2_refuses_the_verify_by_name",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-0f59b6dacb64.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "4f3e11b527395b1b52e7e3bcee7cdd7ece167787b812a0c35ef17cf2455b2f3c",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_delta_runs_m2s_steps_after_create_default_in_m2s_order",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-6da14086036f.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "633c51f6b2b54dac4458bf1b082b1fd8ae80fd6d97dce347c6741a95bd947593",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-132d58fddbfc.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "00efbbcc0e8db712a297a4ffcab023593710103b07e180ff12c0cb3c14442804",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_delta_walks_under_a_checkpoint_of_its_own_not_m2s_finished_one",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-04263c75f011.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "5a235bb8560b11d2226eca0bc6e35eb5bddbdafc7227e65023561e94c58268c7",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_fails_is_said_in_the_report",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-fc76f377aa26.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "b9ee5e7e51ce14532266d1e12fc1f0aa4d1d748b63760ce332014f361e64df71",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_deployments_run_record_keeps_why_the_delta_stopped",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-720cef0819d3.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_copy.py": "0452e300e8f8e391e84bb6362afafc7548775c151fb637a7dc2c61285ab69902",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "4736aa1d4fa3b594bf23dd438579f4692339937d8ed96633b2f6e040fc13524f",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_feedbacks_gate_passes_once_the_deltas_own_objects_walk_ended",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-219f6056f889.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "5c472e06660eb9c2c1b8e5a9d81b84c0430041c6d1418df7f022d5f0b8c58387",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_run_that_lost_its_hold_to_another_m3_run_never_lifts_the_row_it_resumed",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-200e8f5558cd.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "7f27b9ca4f9b4e626b5a73b05e9d1f6e429325e96b3dae65ee0d83c4ecbee3c7",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refusal_after_a_change_keeps_the_change_in_the_report",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-6c1d271ba39d.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "6a5a62a4cc04c0ea7aaf9db653abf50ad93e360525eea62070cb09fe345bd235",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_whose_own_run_record_failed_stops_the_delta_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-0023f793d399.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "28faf4b91e28925c950bbf23978f7e3e05017f21ef8ace385b31f901398a70c8",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_whose_fault_is_no_aws_error_still_never_masks_the_works_own",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-da5c2f5b7f54.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "c58ca8fb666febe521045ffc314fb1fd378facda699642a582f5464cb3a7f7e0",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_table_familys_foreign_item_refuses_named_never_read_as_a_change",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-5e1f8806314f.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "cf95de4697ccffc109913b6ef2f6fc7a2f6a6af5aee4c3ba8a872e5bf8060a7b",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_object_missing_already_at_m2_is_no_change_since",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-5d4925a76ec5.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "9ef61554a3578f2bcad0a8617c023b74ef6f13c58368ba3b39765966fc44f59f",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_aws_error_in_a_delta_step_is_the_runs_error_not_a_refusal",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-21e96f7a6877.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "ee35404caab62f29d126533c27dbb05145090e7560f60f6294eee1bfe88724af",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_take_under_another_holder_refuses",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-d6d0d3761539.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "6f485648eb08f7c5c51c389d8cfff6bd61e008ad28fbd6912c9e23bb256cc43f",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_with_more_pages_is_run_again_until_copied",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-13e8bd4b0477.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "1e1ecf7727a912637cbf5f7c1a6be703cec928cb6baadef7710647c94a91169c",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_freeze_that_refuses_runs_no_step_and_lifts_its_row",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-7c8a7ef4da7c.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "a535c8c74f425bb8e223a9f2fed15c42903d5d3d81c6835cc9094278e7b03cc3",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_without_apply_the_run_says_its_plan_and_writes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-1460533a739f.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "459bac914926d3ca2fa80c6f38e12cb841cda72a0c65521020b1a12f8afff77e",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_m1_is_asked_once_under_the_freeze_and_every_delta_step_takes_that_answer",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-925537d269f2.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "02071766ac9f2b199477bb2f856a9626c9dfdf382657034ec38407e6c1547baf",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_real_copy_step_inside_the_hold_walks_again_under_the_deltas_own_name",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-01fb9696dfe4.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "834cf78d898c5b742cdbecd1b9f149692ce5ae1fd68b5b1b4dfb3059150798ce",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_m2_page_inside_the_hold_runs_and_the_hold_stays",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-713d8e510504.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "4b96ddd2465ba4faf64cd921d950d14686add14bab09edbe58b721f493af27a3",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_m2_page_inside_a_lost_hold_stops_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-0f76b7da2269.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "dac856b19f962cd98aed428ccc972c926482af6739eb306fddfdd6ebec6b4a36",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_runs_held_lock_is_refused_to_another_and_takes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-21438c5939c2.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "abe46cb094b0793c1b4f26a83adb70d3b02ba3c0379f39a37a26dda842562080",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_that_never_ends_its_walk_stops_at_the_cap_named_and_lifts",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-6ab781be5257.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "1a2ec50fdbb1b462e142c95f96178a8f691ea78c0d3ebb6669bfb837bd74f634",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_step_that_raises_still_lifts_the_row_records_the_error_and_releases",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-87587615c278.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "de85cb2fe0f412ea831468396629274a7820623ac4185ac09e939e4231ccbac8",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_lift_that_raises_is_said_and_never_masks_the_works_own_outcome",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": "voc-eval/248",
+          "accepted_at": "833b482ac",
+          "digest": "fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805",
+          "verdict": "docs/test-verdicts/7.459.00/pytest-eaf41887bcac.md",
+          "rejections": [],
+          "judged": {
+            "files_checked": {
+              "voc-datalake/conftest.py": "c172f369683254188200aa621edabd1fe72dd7b61196cbcb79ed94797061db6d",
+              "voc-datalake/lambda/conftest.py": "04eb51f1c76b6f536ba73dd006b40f1841602cb99f1e4750af17a9828fceeaf2",
+              "voc-datalake/lambda/shared/__init__.py": "5097096c47b5f38eb86d9a94157f4cb791aa00298e95ad945087afc1e05f2892",
+              "voc-datalake/lambda/shared/avatar.py": "6805800d5039130bdcd6286ef10da937c6a04c977f33f08df967b9a21a8c5a6d",
+              "voc-datalake/lambda/shared/aws.py": "953b2e310dd7e4563e6ced5c26ff8fac56f414cf622d39396a5e3cd6ce7b1a31",
+              "voc-datalake/lambda/shared/cloudfront_signing.py": "6d5e7602afa60ca5d0e370d2fcda80d610aec275c5f0f1e77b905d53c5f7f5e1",
+              "voc-datalake/lambda/shared/migration_freeze.py": "b9506403cb9ce5ef5f7b6541c9150c72814066597db9229d691ccb23fbfab4f9",
+              "voc-datalake/lambda/shared/migration_lock.py": "dc15c60d950742baa7b0a25ca5567dd0e2517325203c497233a4a9cb8b50f314",
+              "voc-datalake/lambda/shared/platform_workspaces.py": "d45399194952e1f71d58746656fc9caebb1f2eb26604833b92524f71407391b7",
+              "voc-datalake/lambda/shared/tables.py": "9510edbed1e70f9ee4a9fa7de2cc39b1803c5e4d956a99a09db30f46c07aa466",
+              "voc-datalake/lambda/shared/test/__init__.py": "b0d40f42f26fca5b38bc5336d19714185eb6daeebcdc54ea4d641df3d563494e",
+              "voc-datalake/lambda/shared/test/conftest.py": "fc4a1eb18ec60712b75511ba034f5b1fc4fdcb75b8b0d443a912906123ddd838",
+              "voc-datalake/lambda/shared/test/migrate_scripts.py": "a81af409e8c0ba3ec92aadeefb8443f53db1b2ecc3e1a58ee4120f123c10994f",
+              "voc-datalake/lambda/shared/test/moto_tables.py": "9fca4dde8f798b0d2fdffa1838b612c23e2a8055527290335fbd1b07dfd07a11",
+              "voc-datalake/lambda/shared/test/repo_paths.py": "20b2135fea32e9ed1d8aa45b30692b81cbc1e570b388d8bdb83e2841b63ffa20",
+              "voc-datalake/lambda/shared/test/strict_dynamodb.py": "c2776184a8a3423da9d20736d21844062c6ca08632d32081ec92ef37183a15a1",
+              "voc-datalake/lambda/shared/test/strict_iam.py": "2103a9b87044ef31cb88fb13f444673eeed9626bf6bbb9ee1461c9bdeeff2b11",
+              "voc-datalake/lambda/shared/test/test_migrate_cutover_script.py": "ce8c1f2190551bb5c25f4869fd60bd311234540dd133ddb36427c94686e49c7f",
+              "voc-datalake/scripts/workspaces/migrate_cutover.py": "2c176b3f8058d3f3d7228638dec08979f30ffd3d3588bdab6e6f808b06e523a6",
+              "voc-datalake/suite_clock.py": "5a4985441bc2c2eb86b68440bd4362e72290c4d458924cbd2b627cf31587a956",
+              "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
+            },
+            "test": {
+              "own": "24e566d3e532e0e0a86411c7941e24cafe5c8d0144dda749c6b68cedacb2d29e",
+              "module": "ce0d76f411be0056b11abc8d9c68875eb897b44dacf33acd21b2cc3bd32752e6"
+            },
+            "records": {
+              "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
+              "item.title": "f7d6ebdb1fa171498e1adb5d5431f39699e5b9cc50767dbb4ee77b5f42d3bc62",
+              "item.exemption": "355dc9a4e30d1f380e8c0d7e4e0ea7456f1ff6f1b68654a7233444ca128c5b23",
+              "docs/test-verdicts/7.480.00/decision.md": null,
+              "docs/test-verdicts/7.480.00/exemption.md": "da9a69570d9e493649c0cc16fc5e4a94959dd4dc9a5b2acec8a30c93f04d42df"
+            }
+          }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_the_delta_pass_is_named_for_the_freeze_the_run_holds_a_resumed_one_too",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "03450e52588827c3d27a8b1f3c763e4b6a6f15b8e45720b704091baa49a6ab13",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_steps_own_differs_stop_refuses_by_its_own_name",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1b3b0149c8550db0d8ac0fdb81512fbe99ae52c539a1a70104297545328d1da1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_row_object_removed_since_m2_refuses_the_counts_check_a_recopied_one_does_not",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1b3b0149c8550db0d8ac0fdb81512fbe99ae52c539a1a70104297545328d1da1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_a_refused_objects_walk_ends_the_delta_before_feedback",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1b3b0149c8550db0d8ac0fdb81512fbe99ae52c539a1a70104297545328d1da1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_unrecorded_step_keeps_its_removed_objects_in_the_report",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1b3b0149c8550db0d8ac0fdb81512fbe99ae52c539a1a70104297545328d1da1",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's script, run from a checkout (scripts/workspaces/migrate_cutover.py run): no route, page or flow a person uses changes. Its behaviour is pinned at the unit layer (M2's steps inside M3's one hold, the run's freeze, delta, counts' check and lift, its refusals by name, the command line's refusal of run --apply until M3-2). The applied run is reachable only from these tests until M3-2; the live check is then M3-2's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": "voc-eval/248",
+        "reviewed_at": "833b482ac"
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

@@ -80,7 +80,8 @@ def test_m1_answering_an_error_under_the_freeze_is_the_steps_error_the_freeze_ke
     report = _freeze(script, fake.store(script), DryRuns(READY, {'status': 'error', 'error_code': 'ThrottlingException'}))
     assert (report['status'], report['error_code'], report['under_freeze']['status']) == (
         'error', 'ThrottlingException', 'error')
-    assert _calls(fake, 'delete_freeze') == []
+    kinds = [call[0] for call in fake.calls]
+    assert kinds.index('delete_freeze') < kinds.index('release')   # (the name's "kept" is 7.431.00's: now lifted)
     assert fake.calls[-1][0] == 'release'
 
 
