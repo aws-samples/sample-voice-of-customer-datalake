@@ -18,6 +18,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.441.00] - 2026-12-08
+
+3h-M3-4's routes, the first: after M3's mark, each API token and MCP grant minted in the deployment acts in default.
+The routes' module and its record are new; M3's runner (migrate_cutover.py) will call them after the mark,
+once it lands (M3-4's runner slice; until then only the tests call them). Only the
+operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **`scripts/workspaces/migration_routes.py`** (new): the routes of the design's step 5, each a page walk of the rows
+  that route a request to its workspace, each write conditional on the row still being the deployment's, under the
+  run's guard (the lock, the freeze) before each page, a dry run counting what it would route and writing nothing.
+  A route stops by name (`RouteStopped`: the guard's reason, a row changed between its read and its write, the page
+  cap); run again, what it routed before counts `already`.
+- **The serving record:** every row that serves default after a page (routed by the run, or default's already) is
+  recorded with its keyed digest in default's control partition, `WS#{d}` / `MIGRATION#serving#{route}#{page}`, and
+  a closing record (`…#end`: the pages, `done`), put not done when a walk starts and done when it ends; digests
+  only. A digest (`serving_digest`) is the migration key's HMAC of the row's routing fields alone, never one a read
+  rewrites (a token's `last_used_at` and rate counters, which every MCP request writes, and reads go on during the
+  hold): the hold's rollback compares the serving rows against the pages a done closing record names, and the
+  cleanup never deletes one while it serves. A page holds a fixed number of rows (100), so a rerun of the frozen
+  partition pages it alike; a page stopped partway records what it routed before.
+- **The route `tokens`** (`route_tokens`): each `MCPGTOKEN` / `TOKEN#{id}` row in voc-projects with no `workspace`
+  (an API token or MCP grant minted in the deployment) gets default's id (`SET workspace`, only while the row exists
+  and names none, or names it null), so it acts in default from its next request (shared/mcp_global_tokens.py
+  `token_scope`). A token minted in another workspace, or one holding a value that names none (which fails
+  closed), is left and counted `elsewhere`. Only the `TOKEN#` rows are queried, projected to their routing fields
+  (`TOKEN_ROUTING_FIELDS`): a secret's hash is never read.
+
+### Changed
+
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: the routes' three seams (`route_tokens`, `dynamodb_store`,
+  `unpacked_digests`), which M3's runner calls once it lands; until then only their tests do (the entries go when
+  it lands).
+
+### Not changed, said
+
+- **A deployment admin's token no longer runs agents once routed** (`can_run_agents` holds only for a token naming no
+  workspace): runs in a workspace wait for 3g3-r, as default's agents are copied off (7.428.00).
+- **A token whose creator will not be default's member stops acting once routed**: default's membership check
+  refuses it (M1 counts these, `owner_not_member`).
+- **No rollback yet:** clearing a routed token's `workspace` is M4's (the design's rollback), from this record.
+- **The page cap** (100 pages of 100 rows) is the runner's to raise: revoked and expired tokens are kept for good,
+  so M3's runner passes `max_pages` from M1's count of the partition, plus one (DynamoDB may answer an empty last
+  page), rather than meet the cap under the freeze.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_tokens.py` (new, against moto): a dry run counts and writes nothing; a
+  deployment token, a grant and a null-workspace one act in default, nothing else of the row changed; another
+  workspace's and a blank value's are left, the pointer rows and other rows untouched; a rerun routes nothing
+  twice; the record holds every serving row's routing-fields digest and is closed done; a token used during the
+  hold (its `last_used_at` and counters rewritten) still matches, a changed scope does not; the reads never return
+  a secret's hash; three pages are each recorded and closed by their count; past the page cap the route stops, its
+  record not closed; a lost lock stops the route before any write; a row given another workspace between the read
+  and the write keeps it and stops the route (`token_changed`), the page's earlier route recorded. Each red before
+  the module (the routing fields', pages' and null's on review round 1's).
+
 ## [7.440.01] - 2026-12-08
 
 Train 26's item 6 (voc-lead, 2026-12-08 00:27): M1's precondition-2 refusal of a family with no M2 step is held by
