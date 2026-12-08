@@ -18,6 +18,28 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.474.00] - 2026-12-08
+
+The Agents page says an automation that is on has no owner to run as from the moment it has none, not only once the
+heartbeat has skipped it.
+
+### Fixed
+
+- **Rule 6b keyed on the owner alone** (`frontend/src/pages/Agents/Automations/automationState.ts`; deferred to
+  voc-mp-j from train 29's review). 7.468.00 read Can't run only while the heartbeat had recorded `no_owner` *and*
+  the automation still had no `owner_sub`, so until the next tick (up to 15 minutes) such a row still read Enabled with
+  Run now, whose 409 says to turn it on. No run of an automation without an owner can start (7.462.00), so the owner
+  alone now decides: one that is on with an empty `owner_sub` reads Can't run with Enable, at once. The rest of 6b is
+  as before: Enable owns it, it is kept over Review, a paused one stays Paused, an engineering one's own rules come
+  first.
+- The Agents tests' fixtures (automationState.test.ts, AutomationsView.test.tsx, AgentDetail.test.tsx and
+  `src/test/agentFixtures.ts`'s `scoutAgent`) gain the owner every agent the server makes has
+  (`agents_store.create_agent`: the named owner or its creator); their tests are otherwise unchanged.
+- The dev mock (`frontend/mock-server.js`) gives agents their owners as the server does: a created agent takes the
+  owner named or its creator, and turning on an agent with no owner makes the mock's administrator its owner (an
+  engineering one too when it is on with none), so no mock agent is left reading Can't run with an Enable that fixes
+  nothing.
+
 ## [7.473.00] - 2026-12-08
 
 The D5 bug rows, part 1: an erasure by email now reaches the email inbox's per-sender counters, the row 7.447.00

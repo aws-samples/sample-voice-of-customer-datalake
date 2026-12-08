@@ -1,8 +1,9 @@
 /**
- * @fileoverview Rule 6b (7.468.00): an automation that is on but has no owner to run as. The heartbeat skips it, named
- * `no_owner` (7.467.01), and no run of it can start (7.462.00), so its row says it can't run and offers Enable, which
- * makes the administrator its owner (api/agents_handler.py `_owner_when_turned_on`). Only while it still has no owner:
- * once owned, it is Enabled with Run now again, even before a run clears the skip.
+ * @fileoverview Rule 6b (7.468.00; keyed on the owner alone since 7.474.00): an automation that is on but has no owner
+ * to run as. No run of it can start (7.462.00) and the heartbeat skips it, named `no_owner` (7.467.01), so its row says
+ * it can't run and offers Enable, which makes the administrator its owner (api/agents_handler.py
+ * `_owner_when_turned_on`), from the moment it has none, before any heartbeat tick. Once owned, it is Enabled with Run
+ * now again, even before a run clears the skip.
  */
 import { describe, expect, it } from 'vitest'
 import { normalizeAgent } from '../../../api/agentsApi'
@@ -33,6 +34,11 @@ const stateOf = (input: Partial<AutomationInput> & { agent: Agent }) =>
 describe('an automation that is on with no owner', () => {
   it("can't run, with Enable, its reason the missing owner", () => {
     const state = stateOf({ agent: agentOf(NO_OWNER) })
+    expect([state.state, state.primary, state.reason]).toStrictEqual(['cant_run', 'enable', 'no_owner'])
+  })
+
+  it("can't run before the heartbeat has skipped it too: the owner alone decides (7.474.00)", () => {
+    const state = stateOf({ agent: agentOf({ owner_sub: null }) })
     expect([state.state, state.primary, state.reason]).toStrictEqual(['cant_run', 'enable', 'no_owner'])
   })
 

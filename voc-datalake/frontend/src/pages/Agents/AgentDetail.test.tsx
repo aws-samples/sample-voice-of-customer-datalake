@@ -31,7 +31,7 @@ const AGENT_DETAIL_PATH = '/agents/:id/*'
 
 const AGENT = {
   agent_id: 'ag_1', name: 'Scout', description: 'Watches checkout', enabled: false, status: 'active',
-  scope: { all: true, categories: [], subcategories: [] },
+  owner_sub: 'admin-sub', scope: { all: true, categories: [], subcategories: [] },
   instructions: 'Be brief', personas: { fixed: [], allow_generate: true },
   triggers: [{ kind: 'new_reviews', min_new: 20, cooldown_hours: 12 }],
   models: { orchestrator: null, worker: null, reviewer: null, persona: null },

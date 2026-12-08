@@ -28,13 +28,13 @@ const { engineeringModule } = await import('@test/engineeringModule')
 
 const product = (extra: Record<string, unknown> = {}) => ({
   agent_id: 'ag_p', name: 'Autonomous Product', description: 'Watches every review', enabled: false, workflow_id: 'wf_default',
-  scope: { all: true, categories: [], subcategories: [] },
+  owner_sub: 'admin-sub', scope: { all: true, categories: [], subcategories: [] },
   stats: { runs_total: 0, scheduled_runs_today: 0, model_calls_this_month: 214 }, ...extra,
 })
 const ENGINEERING = { connection: 'storefront', language: 'python', feedback_type: 'bug' }
 const fixer = (extra: Record<string, unknown> = {}) => ({
   agent_id: 'ag_b', name: 'Bug fixer', description: 'Fixes a triaged bug.', enabled: false, workflow_id: 'wf_fix',
-  scope: { all: true, categories: [], subcategories: [] }, engineering: ENGINEERING,
+  owner_sub: 'admin-sub', scope: { all: true, categories: [], subcategories: [] }, engineering: ENGINEERING,
   triggers: [{ kind: 'github_issue', label: 'voc-agent', trusted_authors: false, lookback_days: 7, stage: 'act' }],
   stats: { runs_total: 0, scheduled_runs_today: 0, model_calls_this_month: 0 }, ...extra,
 })

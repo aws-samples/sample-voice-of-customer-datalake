@@ -3909,6 +3909,8 @@ function createMockAgent(body) {
   const agent = {
     ...defaultAgentFields(), ...body, enabled: false, workflow_id: body.workflow_id ?? 'wf_default',
     agent_id: `ag_${mockHex(12)}`, name: body.name.trim(), status: 'active',
+    // (as agents_store.create_agent: the owner named, else its creator)
+    owner_sub: body.owner_sub ?? MOCK_CALLER.sub,
     created_by: MOCK_CALLER.sub, created_at: stamp, updated_at: stamp, stats: emptyAgentStats(),
   };
   mockAgents.set(agent.agent_id, agent);
@@ -3955,8 +3957,12 @@ function routeAgentItem(req, agent, action, body) {
     // (7.50.00: an engineering agent's Enable waits for the readiness checks a run needs: 409 with the failing ones)
     const refused = enabling && agent.engineering && !agent.enabled ? readinessRefusal(agent) : null;
     if (refused) return refused;
-    // An engineering agent runs as the administrator who enabled it.
-    const runsAs = enabling && agent.engineering && !agent.enabled ? { owner_sub: MOCK_CALLER.sub, owner_username: 'admin-demo' } : {};
+    // An engineering agent runs as the administrator who enabled it (or who enables it while it has no owner); any
+    // other agent with no owner takes them too (agents_handler.py _owner_when_turned_on, 7.462.00).
+    const engineeringRunsAs = enabling && agent.engineering && (!agent.enabled || !agent.owner_sub)
+      ? { owner_sub: MOCK_CALLER.sub, owner_username: 'admin-demo' } : {};
+    const adopted = enabling && !agent.engineering && !agent.owner_sub ? { owner_sub: MOCK_CALLER.sub } : {};
+    const runsAs = { ...engineeringRunsAs, ...adopted };
     // (turning it off ends a pause)
     const unpaused = enabling ? {} : { paused: false, paused_at: null, paused_by: null };
     Object.assign(agent, { enabled: enabling, updated_at: stamp, ...runsAs, ...unpaused });

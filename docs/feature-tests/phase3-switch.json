@@ -94129,6 +94129,35 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.474.00",
+      "aliases": [
+        "7.474.0"
+      ],
+      "title": "The Agents page says an automation that is on has no owner to run as from the moment it has none, not only once the heartbeat has skipped it.",
+      "source": {
+        "changelog": "7.474.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Automations/automationState.noOwner.test.ts",
+          "name": "an automation that is on with no owner > can't run before the heartbeat has skipped it too: the owner alone decides (7.474.00)",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b25e64d4893b8004b1ea58473b9ecc3491b57b242266af06be726fef543bc67a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

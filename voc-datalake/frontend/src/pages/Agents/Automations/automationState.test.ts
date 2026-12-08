@@ -13,7 +13,8 @@ import type { ReadinessCheck } from '../../../api/engineeringReadinessApi'
 import type { AutomationInput } from './automationState'
 
 function agentOf(extra: Record<string, unknown> = {}): Agent {
-  const agent = normalizeAgent({ agent_id: 'ag_1', name: 'Bug fixer', enabled: false, workflow_id: 'wf_1', ...extra })
+  // (an owner, as every agent the server makes has: rule 6b reads one without, automationState.noOwner.test.ts)
+  const agent = normalizeAgent({ agent_id: 'ag_1', name: 'Bug fixer', enabled: false, workflow_id: 'wf_1', owner_sub: 'admin-sub', ...extra })
   if (agent === null) throw new Error('fixture agent did not normalise')
   return agent
 }
