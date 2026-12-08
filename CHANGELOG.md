@@ -18,6 +18,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.465.00] - 2026-12-08
+
+3h-M3-4's old webhook address's route (the Mac's 2026-12-08 05:38 (b)): once M3's mark names default and writes are
+open, a delivery on the deployment's `POST /webhooks/{plugin}` is default's. A deployed change to the webhook
+Lambdas and their role; nothing changes before a cut-over writes a mark.
+
+### Changed
+
+- **`plugins/_shared/base_webhook.py` `delivery_workspace`:** a delivery on the deployment's address reads M3's mark
+  (shared/migration_mark.py `marked_workspace`, 7.460.00). When it names a workspace and the freeze row is gone
+  (shared/migration_freeze.py `deployment_frozen`), the delivery is that workspace's, through the same checks as
+  `/webhooks/{plugin}/{ws}` (`_routed_delivery`: the workspace `active`, the plugin enabled), its secret read from
+  that workspace's own parameter, its items archived under `ws/{d}/raw/` and queued with `workspace_id`. M2's
+  plugins step copied the deployment's settings into default's parameter, so an old sender's signature verifies. A
+  marked workspace that fails the checks gets the plugin's 401, never a deployment-wide delivery. With no mark, or
+  while the freeze row stands, the address is the deployment's exactly as before (M3-2's 503 answers the
+  deployment's writes under the freeze). Both reads are strongly consistent and uncached, so a rollback's cleared
+  mark (the design's rollback removes the route by clearing it) takes effect at the next delivery; a failed read
+  fails the delivery (the plugin's 500), never read as no mark.
+- **The source's GitHub App** (`plugins/github_issues/webhook/handler.py` `_app_delivery`): whether a delivery can be
+  the App's is decided by its path (`base_webhook.on_workspace_path`), no longer by how it was routed, so once the
+  mark routes the old address into default the App's deliveries there are still checked against the App's own
+  secret, and on `/webhooks/github_issues/{ws}` never (7.45's rule).
+- **IAM** (`lib/stacks/api-stack.ts` `grantWebhookWorkspaces`; `lib/utils/workspace-resolution-grants.ts`
+  `grantMigrationMarkRead`, new, its partition and attributes exported once and read by the retention worker
+  too): the webhook role reads the mark's one partition (`MIGRATION#mark`, its keys and `migrated_to`) and the
+  freeze row's (its keys), GetItem only, attribute-limited.
+- `docs/multi-workspace.md`, "The cut-over mark": step 5's route and the rollback's removal of it are a read of the
+  mark, not a row.
+
+### Not changed, said
+
+- **Under the freeze** the old address is the deployment's still and takes a delivery as today: M3-2's 503 for the
+  deployment's writes (voc-mp-d) answers it instead, and migrate_cutover.py refuses `run --apply` until M3-2 is in,
+  so a marked and frozen deployment never meets this code without it. The test that pins today's 200 says M3-2
+  flips it.
+- **Open, for voc-mp-e and voc-lead:** the engineering GitHub App's deliveries on the old address land in default
+  after the cut-over (as every delivery there does), while the engineering agents stay the deployment's (7.428.00's
+  `agents` step refuses them). Which scope they belong to after the flip is the engineering cut-over's to decide.
+- The CDK baseline's template hashes move: each stack's `APP_VERSION`, and the API stack's webhook role.
+
+### Load (S1)
+
+- One more strongly consistent GetItem of voc-workspaces per delivery on a deployment's webhook address (the mark's
+  one key), and a second (the freeze row's) only while a mark exists; a workspace's own address reads nothing more.
+  No hot key beyond the mark's own row, read at webhook rates (a provider's deliveries), well inside on-demand.
+
+### Tests
+
+- `plugins/github_issues/test/test_github_issues_webhook_workspace.py`: its voc-workspaces fake answers the mark and
+  the freeze row (none by default, so its earlier cases are as they were); new cases: with no mark the address is
+  the deployment's and the mark is read; once writes open a delivery signed with default's secret lands in default
+  (archived under its prefix, never the shared secret read); the shared secret then no longer opens it; while the
+  freeze stands it is the deployment's still; a mark naming a deleting, an unknown or a not-enabled workspace gets
+  the 401; a failed read of the mark is the 500, nothing queued. Each red before the change but the freeze's (which
+  held already).
+- `lib/stacks/api-stack-webhook-env.test.ts`: the webhook role's voc-workspaces reads include the mark's and the
+  freeze row's, each attribute-limited (red before the grant); the grants' attributes match the Python reads'.
+- The App's delivery on the old address once writes open is checked against the App's own secret and lands in
+  default (red on review round 1's code); the App's headers on a workspace's own address open nothing.
+  `test_github_issues_webhook_app.py`'s `test_on_a_workspaces_route_the_app_path_is_never_taken` now sends the
+  `{ws}` path (the path decides; its accepted entry moves).
+- `plugins/_shared/test/test_base_webhook_marked.py` (new): with no workspaces table the address is the deployment's;
+  a failed read of the freeze row raises, never read as open.
+- `plugins/github_issues/test/conftest.py` (new): an autouse stand-in for the mark's read (no mark: the
+  deployment's address as before), as plugins/conftest.py stands in for the freeze's; the workspace webhook test
+  restores the real one behind its fake. Its folder's accepted entries move (the conftest chain), for the
+  evaluators to record again.
+
 ## [7.464.00] - 2026-12-08
 
 VBF-2 part c decided: a room vote's `display_name` stays out of the erasure's reach, accepted as named for now (the

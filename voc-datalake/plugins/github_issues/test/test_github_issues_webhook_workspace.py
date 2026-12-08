@@ -27,6 +27,9 @@ from _shared.test.scoped_secret import scoped_secret
 from _shared.test.sqs_response_fixtures import echo_batch_success
 from _shared.test.webhook_fixtures import webhook_event
 
+#: The real read of the mark, taken before this folder's conftest.py stands in for it in each test.
+REAL_MARKED_DELIVERY = base_webhook._marked_delivery
+
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 #: A workspace whose META still carries an old ``secret_status: pending``: nothing reads it any more.
@@ -76,9 +79,17 @@ class _Workspaces:
     def __init__(self) -> None:
         self.reads: list[dict] = []
         self.enabled = set(META) - {WS_NOT_ENABLED}
+        #: M3's mark (``migrated_to``) and freeze row (shared/migration_mark.py, migration_freeze.py): none by default.
+        self.marked: str | None = None
+        self.frozen = False
 
     def get_item(self, Key: dict, **kwargs: Any) -> dict:
         self.reads.append(Key)
+        if Key == {'pk': 'MIGRATION#mark', 'sk': 'mark'}:
+            assert kwargs.get('ConsistentRead') is True  # strongly consistent, a stale "no mark" never read
+            return {'Item': {**Key, 'migrated_to': self.marked}} if self.marked else {}
+        if Key == {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}:
+            return {'Item': dict(Key)} if self.frozen else {}
         if Key['pk'] == f'PLUGIN#{base_webhook.SOURCE_PLATFORM}':
             # The webhook role reads the key alone (IAM: dynamodb:Attributes pk, a projection required).
             assert kwargs.get('ProjectionExpression') == 'pk'
@@ -90,7 +101,10 @@ class _Workspaces:
 
 
 @pytest.fixture
-def workspaces() -> _Workspaces:
+def workspaces(monkeypatch) -> _Workspaces:
+    """The fake voc-workspaces, behind the real read of M3's mark (conftest.py's stand-in undone): this file's old
+    address's cases need it, and the earlier ones read no mark from it."""
+    monkeypatch.setattr(base_webhook, '_marked_delivery', REAL_MARKED_DELIVERY)
     return _Workspaces()
 
 
@@ -421,3 +435,114 @@ def test_the_plugin_row_read_is_the_routed_workspaces_key_only(hook, workspaces)
     _call(handler, _delivery(WS_A, SECRET_A))
 
     assert {'pk': f'PLUGIN#{base_webhook.SOURCE_PLATFORM}', 'sk': f'WS#{WS_A}'} in workspaces.reads
+
+
+# The old address's route (docs/multi-workspace.md, "The cut-over mark", step 5: "the old webhook address its route to
+# default"): once M3's mark names default and writes are open (no freeze row), a delivery on the deployment's
+# /webhooks/github_issues is default's, through the same checks as default's own route.
+
+
+def test_with_no_mark_the_deployments_address_is_the_deployments_as_before(hook, workspaces):
+    handler, sqs, _secrets, archive = hook
+
+    assert _call(handler, _delivery(None, SHARED))[0] == 200
+    assert 'workspace_id' not in _queued(sqs)[0]
+    assert archive.call_args.kwargs.get('scope') is None  # raw/github_issues/…
+    assert {'pk': 'MIGRATION#mark', 'sk': 'mark'} in workspaces.reads
+
+
+def test_once_writes_open_the_old_address_delivers_into_the_marked_default(hook, workspaces):
+    """M2's plugins step copied the deployment's settings into default's parameter, so the old sender signs with
+    default's secret; the delivery is default's, archived under its prefix, never the deployment's."""
+    handler, sqs, secrets, archive = hook
+    workspaces.marked = WS_A
+
+    status, body = _call(handler, _delivery(None, SECRET_A))
+
+    assert (status, body.get('items_processed')) == (200, 1)
+    assert _queued(sqs)[0].get('workspace_id') == WS_A
+    assert archive.call_args.kwargs['scope'].ws == WS_A
+    assert [call.args[0] for call in secrets.call_args_list] == [_parameter(WS_A)]  # never the shared secret
+
+
+def test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address(hook, workspaces):
+    handler, sqs, _secrets, archive = hook
+    workspaces.marked = WS_A
+
+    assert _call(handler, _delivery(None, SHARED)) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()
+    archive.assert_not_called()
+
+
+def test_while_the_freeze_stands_the_old_address_is_still_the_deployments(hook, workspaces):
+    """Between the mark and the opening of writes default is read-only: the delivery is never routed into it. The 200
+    here is the deployment's address as it is today; M3-2's 503 for the deployment's writes under the freeze (voc-mp-d)
+    turns it into that 503, and flips this case with it (migrate_cutover.py refuses ``run --apply`` until then)."""
+    handler, sqs, _secrets, _archive = hook
+    workspaces.marked, workspaces.frozen = WS_A, True
+
+    assert _call(handler, _delivery(None, SHARED))[0] == 200
+    assert 'workspace_id' not in _queued(sqs)[0]
+
+
+@pytest.mark.parametrize('marked', [WS_GONE, WS_UNKNOWN, WS_NOT_ENABLED])
+def test_a_mark_naming_a_workspace_that_routes_nowhere_gets_the_bad_signatures_answer(hook, workspaces, marked):
+    """The marked workspace meets default's own route's checks (active, the plugin enabled): one that fails them is
+    refused like a bad signature, never served deployment-wide."""
+    handler, sqs, secrets, _archive = hook
+    workspaces.marked = marked
+
+    assert _call(handler, _delivery(None, SHARED)) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()
+    secrets.assert_not_called()
+
+
+def test_a_failed_read_of_the_mark_fails_the_delivery_never_served_deployment_wide(hook, workspaces):
+    handler, sqs, _secrets, _archive = hook
+
+    def failing(Key: dict, **_read: Any) -> dict:
+        if Key.get('pk') == 'MIGRATION#mark':
+            raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+        return {}
+
+    workspaces.get_item = failing
+    status, _body = _call(handler, _delivery(None, SHARED))
+    assert status == 500
+    sqs.send_message_batch.assert_not_called()
+
+
+def test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_apps_own_secret(hook, workspaces,
+                                                                                               monkeypatch):
+    """The source's GitHub App signs with its own secret (handler.py ``_app_delivery``): routed into default by the
+    mark, its delivery on the old address is still checked against that App's secret (the path, not the routing,
+    decides whether it can be the App's: never on ``/webhooks/github_issues/{ws}``) and lands in default."""
+    from github_issues.webhook import handler as webhook_handler
+
+    handler, sqs, _secrets, _archive = hook
+    monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': '4242'})
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: 'the-apps-secret' if app_id == '4242' else '')
+    workspaces.marked = WS_A
+    event = _delivery(None, 'the-apps-secret')
+    event['headers'].update({'X-GitHub-Hook-Installation-Target-Type': 'integration',
+                             'X-GitHub-Hook-Installation-Target-ID': '4242'})
+
+    status, _body = _call(handler, event)
+
+    assert status == 200
+    assert _queued(sqs)[0].get('workspace_id') == WS_A
+
+
+def test_the_apps_headers_on_a_workspaces_own_address_are_never_the_apps(hook, monkeypatch):
+    """The App path stays the deployment's address's only (7.45): on ``/webhooks/github_issues/{ws}`` the App's secret
+    opens nothing."""
+    from github_issues.webhook import handler as webhook_handler
+
+    handler, sqs, _secrets, _archive = hook
+    monkeypatch.setitem(SECRETS, _parameter(WS_A), {**SECRETS[_parameter(WS_A)], 'github_app_id': '4242'})
+    monkeypatch.setattr(webhook_handler, 'app_webhook_secret', lambda app_id: 'the-apps-secret' if app_id == '4242' else '')
+    event = _delivery(WS_A, 'the-apps-secret')
+    event['headers'].update({'X-GitHub-Hook-Installation-Target-Type': 'integration',
+                             'X-GitHub-Hook-Installation-Target-ID': '4242'})
+
+    assert _call(handler, event) == BAD_SIGNATURE
+    sqs.send_message_batch.assert_not_called()

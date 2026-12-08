@@ -47,7 +47,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from botocore.exceptions import BotoCoreError, ClientError
 
 from _shared.audit import emit_audit_event
-from _shared.base_webhook import BaseWebhook, delivery_workspace, logger, metrics, tracer
+from _shared.base_webhook import BaseWebhook, delivery_workspace, logger, metrics, on_workspace_path, tracer
 from _shared.github_config import GitHubSourceConfig
 from _shared.github_mapping import (
     comment_item,
@@ -132,10 +132,12 @@ class GitHubIssuesWebhook(BaseWebhook):
         self.config = GitHubSourceConfig.from_secrets(self.secrets)
 
     def _app_delivery(self, event: dict) -> str | None:
-        """The source's GitHub App id when the delivery's headers say it is that App's (deployment-wide only), else
-        None. Only which secret checks it: the signature must still match that App's secret."""
+        """The source's GitHub App id when the delivery's headers say it is that App's (on the deployment's address
+        only, whatever routed it: once M3's mark routes that address into default, the App's deliveries there still
+        are; never on ``/webhooks/github_issues/{ws}``), else None. Only which secret checks it: the signature must
+        still match that App's secret."""
         app_id = self.config.github_app_id
-        if self.on_workspace_route or not app_id:
+        if on_workspace_path(event) or not app_id:
             return None
         headers = event.get("headers")
         if (_header(headers, _TARGET_TYPE) or "").strip().lower() != "integration":

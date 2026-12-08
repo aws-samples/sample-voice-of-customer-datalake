@@ -126,7 +126,10 @@ def test_the_apps_secret_is_kept_for_a_while_and_never_logged(ssm, caplog):
 
 
 def test_on_a_workspaces_route_the_app_path_is_never_taken():
+    """The path decides (``/webhooks/github_issues/{ws}``), not how the delivery was routed (7.465.00: the
+    deployment's address routed into default by M3's mark keeps the App path)."""
     webhook = handler.GitHubIssuesWebhook.__new__(handler.GitHubIssuesWebhook)
-    webhook.on_workspace_route = True
     webhook.config = MagicMock(github_app_id=APP_ID)
-    assert webhook._app_delivery(app_delivery()) is None
+    event = app_delivery()
+    event["pathParameters"] = {"ws": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+    assert webhook._app_delivery(event) is None

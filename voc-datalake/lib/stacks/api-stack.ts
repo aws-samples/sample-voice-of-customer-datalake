@@ -8,6 +8,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { LOG_RETENTION } from '../utils/log-retention';
 import {
+  grantMigrationFreezeRead, grantMigrationMarkRead,
   grantWorkspaceAttributeRead, grantWorkspaceStatusRead, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
 } from '../utils/workspace-resolution-grants';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
@@ -543,6 +544,9 @@ export class VocApiStack extends VocStack {
     grantWorkspaceStatusRead(role, workspacesTable);
     // Since 7.14.00 a delivery is taken in only for a workspace that enabled the plugin: its PLUGIN# row's key.
     grantWorkspaceAttributeRead(role, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
+    // The old address's route (7.465.00): a delivery on /webhooks/{plugin} reads M3's mark and freeze row.
+    grantMigrationMarkRead(role, workspacesTable);
+    grantMigrationFreezeRead(role, workspacesTable);
     return grantWorkspaceParameterRead(this, role, this.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey, pluginIds);
   }
 

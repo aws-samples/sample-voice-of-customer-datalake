@@ -338,9 +338,11 @@ describe("a workspace's webhook endpoint", () => {
     expect(JSON.stringify(workspace.Integration.Uri)).toBe(JSON.stringify(deployment.Integration.Uri));
   });
 
-  it('reads only the routing attributes of WS#* rows and the key of PLUGIN#* rows of voc-workspaces, and writes none', () => {
+  it('reads only the routing attributes of WS#* rows, the key of PLUGIN#* rows, the mark and the freeze row, and writes none', () => {
     // IAM, not only the code, keeps a MEMBER# row's email and name out of the webhook's reach; a read naming no
     // attributes is refused (Null), and of a PLUGIN# row (the workspace enabled the plugin, 7.14.00) only its key.
+    // The old address's route (7.465.00): M3's mark (its keys and where the deployment moved) and the freeze row
+    // (its keys), each on its one partition.
     const onWorkspaces = roleStatements().filter((s) => JSON.stringify(s.Resource).includes('Workspaces'));
     const attributeRead = (partition: string, attributes: string[]) => ({ actions: ['dynamodb:GetItem'], condition: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [partition] },
@@ -349,7 +351,17 @@ describe("a workspace's webhook endpoint", () => {
       Null: { 'dynamodb:Attributes': 'false' },
     } })
     expect(onWorkspaces.map((s) => ({ actions: actionsOf(s), condition: s.Condition })))
-      .toStrictEqual([attributeRead('WS#*', ['pk', 'sk', 'status']), attributeRead('PLUGIN#*', ['pk', 'sk'])]);
+      .toStrictEqual([attributeRead('WS#*', ['pk', 'sk', 'status']), attributeRead('PLUGIN#*', ['pk', 'sk']),
+        attributeRead('MIGRATION#mark', ['pk', 'sk', 'migrated_to']), attributeRead('MIGRATION#freeze', ['pk', 'sk'])]);
+  });
+
+  it("grants the mark's and the freeze row's reads exactly the attributes their Python reads project", () => {
+    const shared = join(__dirname, '..', '..', 'lambda', 'shared');
+    const attributes = (file: string, name: string) => [...(new RegExp(`^${name}: Final = \\(([^)]*)\\)`, 'm')
+      .exec(readFileSync(join(shared, file), 'utf-8'))?.[1] ?? '').matchAll(/'(\w+)'|(MIGRATED_TO)/g)]
+      .map((match) => match[1] ?? 'migrated_to');
+    expect(attributes('migration_mark.py', 'MARK_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk', 'migrated_to']);
+    expect(attributes('migration_freeze.py', 'FREEZE_READ_ATTRIBUTES')).toStrictEqual(['pk', 'sk']);
   });
 
   it('grants exactly the attributes the routing read projects', () => {

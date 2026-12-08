@@ -159,7 +159,8 @@ import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-l
 import { grantParticipantsAccess } from './retention-participants';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import {
-  grantWorkspaceStatusRead, migrationFreezeReadStatement, WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
+  grantWorkspaceStatusRead, MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationFreezeReadStatement,
+  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
 } from '../utils/workspace-resolution-grants';
 
 /** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
@@ -168,11 +169,10 @@ import {
  *  erasure that stays the deployment's reaches too (`migrating_default`). */
 const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
-/** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (LOCKSTEP with
- *  lambda/shared/migration_mark.py `MARK_KEY` and `MARK_READ_ATTRIBUTES`): 7.460.00, past the mark an erasure that stays
- *  the deployment's still reaches default's copies (`migrating_default`), though default is `active` then. */
-const MIGRATION_MARK_PARTITION = 'MIGRATION#mark';
-const MIGRATION_MARK_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as const;
+/** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-
+ * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
+ * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
+ * though default is `active` then. */
 /** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
 const FEATURE_REQUEST_PARTITIONS = 'FR#*';
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
@@ -719,7 +719,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]),
       // 7.460.00: and past the mark, once M3's mark names that workspace (one key, three attributes), only while the
       // freeze row stands (its keys only): from the mark to the opening of writes.
-      workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
+      workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
       migrationFreezeReadStatement(workspacesTable),
     ],
   });

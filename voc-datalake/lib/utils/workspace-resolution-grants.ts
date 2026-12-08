@@ -183,6 +183,17 @@ export function grantMigrationFreezeRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_FREEZE_READ_ATTRIBUTES, [MIGRATION_FREEZE_PARTITION]);
 }
 
+/** The migration's mark (lambda/shared/migration_mark.py `MARK_KEY`, LOCKSTEP with `MARK_READ_ATTRIBUTES`): its keys
+ *  and where the deployment moved (`migrated_to`), on its one partition. */
+export const MIGRATION_MARK_PARTITION = 'MIGRATION#mark';
+export const MIGRATION_MARK_READ_ATTRIBUTES = ['pk', 'sk', 'migrated_to'] as const;
+
+/** GetItem on the mark's one partition, its keys and `migrated_to` only: the old webhook address delivers into the
+ *  workspace the mark names once writes open (plugins/_shared/base_webhook.py, 7.465.00). Never a write. */
+export function grantMigrationMarkRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  grantWorkspaceAttributeRead(role, workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]);
+}
+
 /** {@link grantMigrationFreezeRead}'s statement, for a customer-managed policy to hold (the retention worker's migration
  *  policy, 7.460.00: its reach past the mark lasts only while the freeze row stands). */
 export function migrationFreezeReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {

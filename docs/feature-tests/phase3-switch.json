@@ -73276,6 +73276,140 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"docs only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.465.00",
+      "aliases": [
+        "7.465.0"
+      ],
+      "title": "3h-M3-4's old webhook address's route (the Mac's 2026-12-08 05:38 (b)): once M3's mark names default and writes are open, a delivery on the deployment's POST /webhooks/{plugin} is default's.",
+      "source": {
+        "changelog": "7.465.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_with_no_mark_the_deployments_address_is_the_deployments_as_before",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_old_address_delivers_into_the_marked_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_shared_secret_no_longer_opens_the_old_address",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_while_the_freeze_stands_the_old_address_is_still_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_a_mark_naming_a_workspace_that_routes_nowhere_gets_the_bad_signatures_answer[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DB]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_a_failed_read_of_the_mark_fails_the_delivery_never_served_deployment_wide",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_once_writes_open_the_apps_delivery_on_the_old_address_still_checks_the_apps_own_secret",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/github_issues/test/test_github_issues_webhook_workspace.py::test_the_apps_headers_on_a_workspaces_own_address_are_never_the_apps",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa643a7ff636d038b88635a12606b440194b3ec1d1a0c0ab5e058cc53a429fb6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_with_no_workspaces_table_the_address_is_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "91697880e9205b4001b0a3db2927fbac4deb1249a4a5c0a1c03992168c299965",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_a_failed_read_of_the_freeze_row_raises_never_read_as_open",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "91697880e9205b4001b0a3db2927fbac4deb1249a4a5c0a1c03992168c299965",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/_shared/test/test_base_webhook_marked.py::test_a_mark_naming_no_workspace_refuses_once_writes_open_never_the_deployments",
+          "written_by": "voc-lead/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "91697880e9205b4001b0a3db2927fbac4deb1249a4a5c0a1c03992168c299965",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A delivery on the deployment's /webhooks/{plugin} address once M3's mark names a workspace: a provider's webhook, not a page; no mark is written before the cut-over, so no browser flow reaches it. Its unit tests drive the webhook handlers with the mark and freeze rows.",
+        "proposed_by": "voc-lead/t28",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

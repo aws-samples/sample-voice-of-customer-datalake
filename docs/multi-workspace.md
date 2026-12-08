@@ -3331,7 +3331,7 @@ could if the runner freed the lock while frozen.
    in it answers the same retryable 503 until step 7.
 5. **Routes.** In pages: each `DOCSHARE#{id}` row becomes default's routing row, each form gets its lookup row, each
    token and grant its `workspace`, default's plugins' `PLUGIN#` rows (M2's plugins step wrote them, settings first;
-   M3 reads and records them, 7.445.00), and the old webhook address its route to default. The deployment's link
+   M3 reads and records them, 7.445.00), and the old webhook address its route to default (a read of the mark, not a row: a delivery on `/webhooks/{plugin}` is the marked workspace's once the freeze row is gone, through the same checks as its own route, plugins/_shared/base_webhook.py, 7.465.00). The deployment's link
    rows these overwrite are kept, for a rollback before writes open, in default's control partition (`WS#{d}` /
    `MIGRATION#docshare#{id}`, 7.449.00): they hold a link's secret and a reviewer's address, so the record is never
    printed or logged, and no erasure by email reaches it: it is deleted under M3's lock, which an erasure of the
