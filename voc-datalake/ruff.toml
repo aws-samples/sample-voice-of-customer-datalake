@@ -96,6 +96,9 @@ max-returns = 8
 # Reviewed security findings (wave 4), each scoped to the one file and code it concerns:
 "lambda/shared/cloudfront_signing.py" = ["S303"]          # CloudFront signed URLs are RSA-SHA1 by AWS's spec
 "lambda/shared/test/test_cloudfront_signing.py" = ["S303"]  # verifies that SHA1 signature
+# M3-4's routes' tests import their fixtures from routes_fixtures.py and take them by name (pytest's own way of
+# sharing them without a conftest, whose change would touch every test in the folder): F811 is that name as a parameter.
+"lambda/shared/test/test_migration_routes_*.py" = ["F811"]
 "lambda/shared/mcp_tokens.py" = ["S105"]                  # token-format prefixes, not secrets
 "lambda/shared/mcp_global_tokens.py" = ["S105"]           # partition keys, not secrets
 "lambda/api/mcp_tokens_handler.py" = ["S105"]             # a "Token not found" message, not a secret

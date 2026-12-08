@@ -9,18 +9,20 @@ serves default is recorded with its keyed digest in default's control partition,
 cleanup. The module is loaded by path."""
 from __future__ import annotations
 
-from typing import Any
+from shared.test.migrate_scripts import rows_by_key
+from shared.test.routes_fixtures import DEFAULT_WS as WS
+from shared.test.routes_fixtures import MIGRATION_KEY as KEY
+from shared.test.routes_fixtures import (  # noqa: F401  (fixtures, taken by name)
+    OTHER_WS,
+    PROJECTS,
+    lost_lock_run,
+    routes,
+    routes_store,
+    serving_records,
+    store,
+    tables,
+)
 
-import pytest
-
-from shared.test.migrate_scripts import loaded_script, rows_by_key
-from shared.test.repo_paths import repo_root
-
-ROUTES = repo_root() / 'scripts' / 'workspaces' / 'migration_routes.py'
-WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
-KEY = b'k' * 32
-PROJECTS = 'voc-projects'
 TOKEN, GRANT, ELSEWHERE, BLANK, ROUTED, NULLED = 'mt_a1', 'mt_g2', 'mt_o3', 'mt_b4', 'mt_r5', 'mt_n6'
 ROWS = [
     {'pk': 'MCPGTOKEN', 'sk': f'TOKEN#{TOKEN}', 'secret_hash': 'h1', 'created_by': 'sub-ada', 'scope': 'read',
@@ -33,41 +35,6 @@ ROWS = [
     {'pk': 'MCPGTOKEN', 'sk': f'CREATOR#sub-ada#{TOKEN}'},
     {'pk': 'PROJECT#p1', 'sk': 'META', 'name': 'not a token'},
 ]
-
-
-@pytest.fixture(scope='module')
-def routes():
-    yield from loaded_script('migration_routes', ROUTES, ('migration_routes', 'migration_copy'))
-
-
-@pytest.fixture
-def tables():
-    from moto import mock_aws
-
-    from shared.test.moto_tables import create_pk_sk_table
-
-    with mock_aws():
-        projects, workspaces = create_pk_sk_table(PROJECTS), create_pk_sk_table('voc-workspaces')
-        for row in ROWS:
-            projects.put_item(Item=dict(row))
-        yield projects, workspaces
-
-
-@pytest.fixture
-def store(routes, tables):
-    return _store(routes, tables)
-
-
-def _store(routes, tables, page_rows: int = 100):
-    import boto3
-
-    projects, workspaces = tables
-    return routes.dynamodb_store(boto3.resource('dynamodb', region_name='us-east-1'),
-                                 {PROJECTS: projects.name}, workspaces.name, page_rows=page_rows)
-
-
-def _records(workspaces) -> dict[str, dict[str, Any]]:
-    return {sk: row for (pk, sk), row in rows_by_key(workspaces).items() if pk == f'WS#{WS}'}
 
 
 def test_a_dry_run_counts_what_it_would_route_and_writes_nothing(routes, tables, store):
@@ -116,7 +83,7 @@ def test_every_row_that_serves_default_is_recorded_by_its_routing_fields_digest(
     (``TOKEN_ROUTING_FIELDS``), and a closing record naming the pages, done."""
     projects, workspaces = tables
     routes.route_tokens(store, WS, KEY, apply=True)
-    records = _records(workspaces)
+    records = serving_records(workspaces, 'tokens')
     assert set(records) == {'MIGRATION#serving#tokens#000000', 'MIGRATION#serving#tokens#end'}
     assert (records['MIGRATION#serving#tokens#end']['done'], int(records['MIGRATION#serving#tokens#end']['pages'])) \
         == (True, 1)
@@ -136,7 +103,7 @@ def test_a_token_used_during_the_hold_still_matches_its_record(routes, tables, s
                          UpdateExpression='SET last_used_at = :at, rate_count = :n, rate_window = :w',
                          ExpressionAttributeValues={':at': '2026-12-08T01:00:00+00:00', ':n': 9, ':w': 'w2'})
     used = rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{TOKEN}']
-    record = _records(workspaces)['MIGRATION#serving#tokens#000000']
+    record = serving_records(workspaces, 'tokens')['MIGRATION#serving#tokens#000000']
     assert routes.serving_digest(KEY, used) in routes.unpacked_digests(record)
     assert routes.serving_digest(KEY, {**used, 'scope': 'write'}) not in routes.unpacked_digests(record)
 
@@ -152,9 +119,9 @@ def test_pages_are_routed_and_recorded_each_and_closed_by_their_count(routes, ta
     """Two rows a page: three pages, each recorded, the closing record naming three; their digests are every serving
     row's once."""
     projects, workspaces = tables
-    report = routes.route_tokens(_store(routes, tables, page_rows=2), WS, KEY, apply=True)
+    report = routes.route_tokens(routes_store(routes, tables, page_rows=2), WS, KEY, apply=True)
     assert (report['status'], report['routed'], report['already']) == ('ready', 3, 1), report
-    records = _records(workspaces)
+    records = serving_records(workspaces, 'tokens')
     pages = sorted(sk for sk in records if not sk.endswith('#end'))
     assert pages == [f'MIGRATION#serving#tokens#{page:06d}' for page in range(3)]
     assert int(records['MIGRATION#serving#tokens#end']['pages']) == 3
@@ -166,22 +133,15 @@ def test_pages_are_routed_and_recorded_each_and_closed_by_their_count(routes, ta
 
 def test_more_pages_than_the_cap_stop_the_route_its_record_not_closed(routes, tables):
     _projects, workspaces = tables
-    report = routes.route_tokens(_store(routes, tables, page_rows=2), WS, KEY, apply=True, max_pages=2)
+    report = routes.route_tokens(routes_store(routes, tables, page_rows=2), WS, KEY, apply=True, max_pages=2)
     assert (report['status'], report['reason']) == ('stopped', 'page_cap_reached'), report
-    assert _records(workspaces)['MIGRATION#serving#tokens#end']['done'] is False
+    assert serving_records(workspaces, 'tokens')['MIGRATION#serving#tokens#end']['done'] is False
 
 
 def test_a_lost_lock_stops_the_route_before_any_write(routes, tables, store):
-    projects, workspaces = tables
-    before = rows_by_key(projects)
-
-    def lost() -> None:
-        raise routes.RouteStopped('lock_lost')
-
-    report = routes.route_tokens(store, WS, KEY, apply=True, guard=lost)
+    report, unchanged = lost_lock_run(routes, routes.route_tokens, store, tables)
     assert (report['status'], report['reason']) == ('stopped', 'lock_lost'), report
-    assert rows_by_key(projects) == before
-    assert rows_by_key(workspaces) == {}
+    assert unchanged
 
 
 def test_a_token_routed_elsewhere_between_the_read_and_the_write_is_never_overwritten(routes, tables, store):
@@ -202,7 +162,7 @@ def test_a_token_routed_elsewhere_between_the_read_and_the_write_is_never_overwr
     report = routes.route_tokens(replace(store, set_if_absent=racing), WS, KEY, apply=True)
     assert (report['status'], report['reason']) == ('stopped', 'token_changed'), report
     assert rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{GRANT}']['workspace'] == OTHER_WS
-    records = _records(workspaces)
+    records = serving_records(workspaces, 'tokens')
     first = rows_by_key(projects)['MCPGTOKEN', f'TOKEN#{TOKEN}']
     assert routes.unpacked_digests(records['MIGRATION#serving#tokens#000000']) == [routes.serving_digest(KEY, first)]
     assert records['MIGRATION#serving#tokens#end']['done'] is False

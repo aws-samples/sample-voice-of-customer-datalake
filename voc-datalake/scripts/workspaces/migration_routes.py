@@ -28,12 +28,21 @@ Routes:
   creator is not default's member stops acting once routed, refused by default's membership check (M1 counts these:
   ``owner_not_member``); a deployment admin's stops being one that runs agents (``can_run_agents``: a workspace's
   token runs none until the runs move, 3g3-r), as default's agents are copied off.
+- ``voice-sessions``: each voice session row (voc-projects ``VOICE#{s}`` / ``SESSION``, the relay's partition, kept in
+  place) that a session pointer of default's names (``WS#{d}#PROJECT#{id}`` / ``VOICE#{s}``, moved by M2's projects
+  step, for each project in default's registry ``WS#{d}#PROJECT_IDS``) gets default's id in ``workspace_id``, only
+  while it names none and its ``project_id`` is the pointer's (docs/multi-workspace.md, "The voice sessions"): then
+  default's hard delete releases it (shared/voice_sessions.py ``release_workspace_session``). One naming another
+  workspace is left (``elsewhere``); a pointer whose row is gone (saved as a document when it ended) is counted
+  ``missing``; a row naming another project than its pointer stops the route (``session_project_differs``), for the
+  operator to look at. A session no pointer of default's names is never read. Only its routing fields are read,
+  never its transcript.
 """
 from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
@@ -45,16 +54,25 @@ from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token_sk
+from shared.project_keys import project_pk, project_registry_pk
+from shared.voice_sessions import SESSION_PREFIX, session_key
+from shared.workspace_ids import WORKSPACE_FIELD
+from shared.ws_repo import WorkspaceScope
 
 ROUTE_TOKENS: Final = 'tokens'
-#: voc-projects, the tokens' table (M1's family table name: the stack's, by its logical name).
-TOKENS_TABLE: Final = 'voc-projects'
+ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
+#: voc-projects, the tokens', the sessions' and default's projects' table (M1's family table name, the stack's).
+PROJECTS_TABLE: Final = 'voc-projects'
+TOKENS_TABLE: Final = PROJECTS_TABLE
 TOKEN_SK_PREFIX: Final = token_sk('')
 #: A token's or grant's fields that route it and decide what it may do (shared/mcp_global_tokens.py,
 #: mcp_oauth_grants.py ``grant_item``): what the route reads and its record digests. A request's own writes
 #: (``last_used_at``, the rate counters, a grant's ``origin_jtis`` and ``chain_open_until``) are not among them.
 TOKEN_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_ATTRIBUTE, 'created_by', 'created_by_username', 'kind', 'scope',
                                'minted_by_admin', 'project_id', 'expires_at', 'revoked_at', 'client_id')
+#: A voice session row's fields that route it (shared/voice_sessions.py: its workspace and project, which default's
+#: hard delete keys its release on): what the route reads and its record digests, never the talk's transcript.
+SESSION_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD, 'project_id')
 #: The serving record's sort key head in default's control partition, its closing record's tail, a digest's bytes.
 SERVING_SK_PREFIX: Final = 'MIGRATION#serving#'
 END_SK: Final = 'end'
@@ -67,7 +85,11 @@ PAGE_ROWS: Final = 100
 MAX_PAGES: Final = 100
 #: The reasons a route stops (besides the guard's own).
 CHANGED_SINCE_READ: Final = 'token_changed'
+SESSION_CHANGED: Final = 'session_changed'
+SESSION_PROJECT_DIFFERS: Final = 'session_project_differs'
 PAGE_CAP_REACHED: Final = 'page_cap_reached'
+#: A project's session pointers past the cap (the registry's own pages stop by ``PAGE_CAP_REACHED``).
+POINTER_PAGE_CAP_REACHED: Final = 'pointer_page_cap_reached'
 
 Row = dict[str, Any]
 Cursor = Mapping[str, Any] | None
@@ -88,9 +110,11 @@ class Store:
     #: One strongly consistent page of a family table's partition, of the rows whose sort key starts with a prefix,
     #: projected to the fields named: its rows and the next page's start (None: the end).
     query_page: Callable[[str, str, str, tuple[str, ...], Cursor], tuple[list[Row], Cursor]]
-    #: In a family table, ``attribute`` set to ``value`` on the row at ``key`` only while the row exists and has
-    #: none (absent, or stored null): False when the condition failed.
-    set_if_absent: Callable[[str, dict[str, str], str, str], bool]
+    #: In a family table, ``attribute`` set to ``value`` on the row at ``key`` only while the row exists, has none
+    #: (absent, or stored null) and holds each keyword's value (``project_id=…``): False when the condition failed.
+    set_if_absent: Callable[..., bool]
+    #: A family table's row at ``key``, strongly consistent, projected to the fields named, or None.
+    read_row: Callable[[str, dict[str, str], tuple[str, ...]], Row | None]
     #: A serving record put into voc-workspaces (the run's lock holder is its one writer: a plain put).
     put_record: Callable[[Mapping[str, Any]], None]
 
@@ -104,9 +128,10 @@ def serving_digest(key: bytes, row: Mapping[str, Any], fields: tuple[str, ...] =
     return copier.keyed_digest(key, copier.canonical({name: row[name] for name in fields if name in row}))
 
 
-def serving_record(ws: str, route: str, page: int, serving: Iterable[Mapping[str, Any]], key: bytes) -> Row:
-    """One page's record of the rows that serve default: their keyed digests, sorted, packed."""
-    digests = sorted(serving_digest(key, row) for row in serving)
+def serving_record(ws: str, route: str, page: int, serving: Iterable[Mapping[str, Any]], key: bytes,
+                   fields: tuple[str, ...] = TOKEN_ROUTING_FIELDS) -> Row:
+    """One page's record of the rows that serve default: their keyed digests (of ``fields``), sorted, packed."""
+    digests = sorted(serving_digest(key, row, fields) for row in serving)
     return {'pk': f'WS#{ws}', 'sk': f'{SERVING_SK_PREFIX}{route}#{page:06d}', 'route': route, 'page': page,
             'count': len(digests), 'digests': b''.join(bytes.fromhex(digest) for digest in digests)}
 
@@ -124,38 +149,72 @@ def unpacked_digests(record: Mapping[str, Any]) -> list[str]:
     return [packed[start:start + DIGEST_BYTES].hex() for start in range(0, len(packed), DIGEST_BYTES)]
 
 
-def route_tokens(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
-                 max_pages: int = MAX_PAGES) -> dict[str, Any]:
-    """The route ``tokens`` (the module docstring): a dry run (``apply`` False) counts what it would route and writes
-    nothing; ``--apply`` routes and records each page, ``guard`` called before each."""
-    counts = {'read': 0, 'routed': 0, 'already': 0, 'elsewhere': 0}
+Counts = dict[str, int]
+#: A route's page reader: the page after ``cursor`` (its rows and the next start, None at the end).
+PageReader = Callable[[Cursor], tuple[list[Row], Cursor]]
+#: A route's page router: one page's rows counted and, when applying, routed, each row that serves default after it
+#: added to the list it is given as it goes (so a page stopped partway records what it routed).
+PageRouter = Callable[[list[Row], Counts, list[Row]], None]
+
+
+@dataclass(frozen=True)
+class Route:
+    """One route's walk: its name, its counts' names, how it reads a page and routes it, and the fields its record
+    digests."""
+
+    name: str
+    counted: tuple[str, ...]
+    read: PageReader
+    route: PageRouter
+    fields: tuple[str, ...]
+
+
+def run_route(store: Store, ws: str, key: bytes, route: Route, *, apply: bool, guard: Callable[[], None],
+              max_pages: int) -> dict[str, Any]:
+    """``route`` walked (``_walk``) into its report: ``ready`` (``routed``, or ``would_route`` for a dry run) or
+    ``stopped`` with its reason, and its counts either way."""
+    counts = dict.fromkeys(route.counted, 0)
     try:
-        _walk_tokens(store, ws, key, counts, apply=apply, guard=guard, max_pages=max_pages)
+        _walk(store, ws, key, route, counts, apply=apply, guard=guard, max_pages=max_pages)
     except RouteStopped as stopped:
-        return {'route': ROUTE_TOKENS, 'status': 'stopped', 'reason': stopped.reason, **counts}
-    return {'route': ROUTE_TOKENS, 'status': 'ready', 'outcome': 'routed' if apply else 'would_route', **counts}
+        return {'route': route.name, 'status': 'stopped', 'reason': stopped.reason, **counts}
+    return {'route': route.name, 'status': 'ready', 'outcome': 'routed' if apply else 'would_route', **counts}
 
 
-def _walk_tokens(store: Store, ws: str, key: bytes, counts: dict[str, int], *, apply: bool,
-                 guard: Callable[[], None], max_pages: int) -> None:
-    """The tokens' partition page by page, ``guard`` before each; RouteStopped past ``max_pages``, or by a page."""
+def _walk(store: Store, ws: str, key: bytes, route: Route, counts: Counts, *, apply: bool, guard: Callable[[], None],
+          max_pages: int) -> None:
+    """``route``'s pages, ``guard`` before each, each recorded and the closing record put (the module docstring);
+    RouteStopped past ``max_pages``, or by a page."""
     cursor: Cursor = None
     for page in range(max_pages):
         guard()
         if apply and not page:
-            store.put_record(closing_record(ws, ROUTE_TOKENS, pages=0, done=False))
-        rows, cursor = store.query_page(TOKENS_TABLE, GLOBAL_TOKEN_PK, TOKEN_SK_PREFIX, TOKEN_ROUTING_FIELDS, cursor)
+            store.put_record(closing_record(ws, route.name, pages=0, done=False))
+        rows, cursor = route.read(cursor)
         serving: list[Row] = []
         try:
-            _route_token_page(store, ws, rows, counts, serving, apply=apply)
+            route.route(rows, counts, serving)
         finally:
             if apply:
-                store.put_record(serving_record(ws, ROUTE_TOKENS, page, serving, key))
+                store.put_record(serving_record(ws, route.name, page, serving, key, route.fields))
         if cursor is None:
             if apply:
-                store.put_record(closing_record(ws, ROUTE_TOKENS, pages=page + 1, done=True))
+                store.put_record(closing_record(ws, route.name, pages=page + 1, done=True))
             return
     raise RouteStopped(PAGE_CAP_REACHED)
+
+
+def route_tokens(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
+                 max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``tokens`` (the module docstring): a dry run (``apply`` False) counts what it would route and writes
+    nothing; ``--apply`` routes and records each page, ``guard`` called before each."""
+    route = Route(
+        name=ROUTE_TOKENS, counted=('read', 'routed', 'already', 'elsewhere'),
+        read=lambda cursor: store.query_page(TOKENS_TABLE, GLOBAL_TOKEN_PK, TOKEN_SK_PREFIX, TOKEN_ROUTING_FIELDS,
+                                             cursor),
+        route=lambda rows, counts, serving: _route_token_page(store, ws, rows, counts, serving, apply=apply),
+        fields=TOKEN_ROUTING_FIELDS)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
 
 
 def _route_token_page(store: Store, ws: str, rows: Iterable[Row], counts: dict[str, int], serving: list[Row], *,
@@ -164,19 +223,97 @@ def _route_token_page(store: Store, ws: str, rows: Iterable[Row], counts: dict[s
     ``serving`` as it goes (so a page stopped partway records what it routed)."""
     for row in rows:
         counts['read'] += 1
-        current = row.get(WORKSPACE_ATTRIBUTE)
-        if current == ws:
-            counts['already'] += 1
-            serving.append(row)
-        elif current is not None:
-            counts['elsewhere'] += 1
-        else:
-            counts['routed'] += 1
-            if apply:
-                if not store.set_if_absent(TOKENS_TABLE, {'pk': str(row['pk']), 'sk': str(row['sk'])},
-                                           WORKSPACE_ATTRIBUTE, ws):
-                    raise RouteStopped(CHANGED_SINCE_READ)
-                serving.append({**row, WORKSPACE_ATTRIBUTE: ws})
+        _route_row(store, Target(TOKENS_TABLE, WORKSPACE_ATTRIBUTE, CHANGED_SINCE_READ), ws, row, counts, serving,
+                   apply=apply)
+
+
+@dataclass(frozen=True)
+class Target:
+    """Where a route writes default's id: its table, the attribute naming a row's workspace, the reason it stops
+    when a row changed since its read, and what else the row must still hold (``expect``)."""
+
+    table: str
+    attribute: str
+    changed: str
+    expect: Mapping[str, str] = field(default_factory=dict)
+
+
+def _route_row(store: Store, target: Target, ws: str, row: Row, counts: Counts, serving: list[Row], *,
+               apply: bool) -> None:
+    """One row: ``already`` default's, ``elsewhere`` (another workspace's, or a value naming none), or routed (with
+    ``apply``, conditionally: RouteStopped by ``target.changed`` when the row changed since its read); a row that
+    serves default after it added to ``serving``."""
+    current = row.get(target.attribute)
+    if current == ws:
+        counts['already'] += 1
+        serving.append(row)
+    elif current is not None:
+        counts['elsewhere'] += 1
+    else:
+        counts['routed'] += 1
+        if apply:
+            key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
+            if not store.set_if_absent(target.table, key, target.attribute, ws, **target.expect):
+                raise RouteStopped(target.changed)
+            serving.append({**row, target.attribute: ws})
+
+
+def route_voice_sessions(store: Store, ws: str, key: bytes, *, apply: bool, guard: Callable[[], None] = _no_guard,
+                         max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``voice-sessions`` (the module docstring): default's projects a page (its registry), each one's
+    session pointers, each pointed-to session stamped; a dry run counts and writes nothing."""
+    route = Route(
+        name=ROUTE_VOICE_SESSIONS, counted=('read', 'routed', 'already', 'elsewhere', 'missing'),
+        read=lambda cursor: store.query_page(PROJECTS_TABLE, project_registry_pk(workspace=WorkspaceScope(ws)), '',
+                                             ('pk', 'sk'), cursor),
+        route=lambda rows, counts, serving: _route_session_page(store, ws, rows, counts, serving, apply=apply,
+                                                                guard=guard, max_pages=max_pages),
+        fields=SESSION_ROUTING_FIELDS)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _route_session_page(store: Store, ws: str, projects: Iterable[Row], counts: Counts, serving: list[Row], *,
+                        apply: bool, guard: Callable[[], None], max_pages: int) -> None:
+    """One page of default's projects: each project's session pointers, each session counted and, with ``apply``,
+    stamped; ``guard`` before each project too (a project may point to many sessions)."""
+    for registry_row in projects:
+        guard()
+        project = str(registry_row['sk'])
+        for session in _pointed_sessions(store, ws, project, max_pages):
+            counts['read'] += 1
+            _route_session(store, ws, project, session, counts, serving, apply=apply)
+
+
+def _pointed_sessions(store: Store, ws: str, project: str, max_pages: int) -> list[str]:
+    """The session ids ``project``'s partition in default points to (its ``VOICE#{s}`` rows), every page of them."""
+    pk = project_pk(project, workspace=WorkspaceScope(ws))
+    sessions: list[str] = []
+    cursor: Cursor = None
+    for _page in range(max_pages):
+        rows, cursor = store.query_page(PROJECTS_TABLE, pk, SESSION_PREFIX, ('pk', 'sk'), cursor)
+        sessions.extend(str(row['sk']).removeprefix(SESSION_PREFIX) for row in rows)
+        if cursor is None:
+            return sessions
+    raise RouteStopped(POINTER_PAGE_CAP_REACHED)
+
+
+def _route_session(store: Store, ws: str, project: str, session: str, counts: Counts, serving: list[Row], *,
+                   apply: bool) -> None:
+    """One pointed-to session: ``missing`` (no row), ``already`` default's, ``elsewhere`` (another workspace's), or
+    stamped; RouteStopped for a row naming another project than its pointer's."""
+    key = session_key(session)
+    row = store.read_row(PROJECTS_TABLE, key, SESSION_ROUTING_FIELDS)
+    if row is None:
+        counts['missing'] += 1
+        return
+    current = row.get(WORKSPACE_FIELD)
+    if current is not None and current != ws:
+        counts['elsewhere'] += 1  # another workspace's (or a value naming none), whatever its project: never read on
+        return
+    if row.get('project_id') != project:
+        raise RouteStopped(SESSION_PROJECT_DIFFERS)
+    _route_row(store, Target(PROJECTS_TABLE, WORKSPACE_FIELD, SESSION_CHANGED, {'project_id': project}), ws, row,
+               counts, serving, apply=apply)
 
 
 def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: str, *,
@@ -188,29 +325,41 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
     def query_page(table: str, pk: str, sk_prefix: str, fields: tuple[str, ...],
                    cursor: Cursor) -> tuple[list[Row], Cursor]:
         projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
+        by_prefix = bool(sk_prefix)  # DynamoDB refuses an empty prefix: none reads the whole partition
         request: dict[str, Any] = {
-            'KeyConditionExpression': '#pk = :pk AND begins_with(#sk, :prefix)',
-            'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', **projected},
-            'ExpressionAttributeValues': {':pk': pk, ':prefix': sk_prefix}, 'ConsistentRead': True,
-            'ProjectionExpression': ', '.join(projected), 'Limit': page_rows}
+            'KeyConditionExpression': '#pk = :pk' + (' AND begins_with(#sk, :prefix)' if by_prefix else ''),
+            'ExpressionAttributeNames': {'#pk': 'pk', **({'#sk': 'sk'} if by_prefix else {}), **projected},
+            'ExpressionAttributeValues': {':pk': pk, **({':prefix': sk_prefix} if by_prefix else {})},
+            'ConsistentRead': True, 'ProjectionExpression': ', '.join(projected), 'Limit': page_rows}
         if cursor:
             request['ExclusiveStartKey'] = dict(cursor)
         response = resource.Table(tables[table]).query(**request)
         return list(response.get('Items', [])), response.get('LastEvaluatedKey')
 
-    def set_if_absent(table: str, key: dict[str, str], attribute: str, value: str) -> bool:
+    def set_if_absent(table: str, key: dict[str, str], attribute: str, value: str, **expect: str) -> bool:
+        held = ''.join(f' AND #e{index} = :e{index}' for index in range(len(expect)))
         try:
             resource.Table(tables[table]).update_item(
                 Key=key, UpdateExpression='SET #attribute = :value',
                 ConditionExpression=('attribute_exists(#pk) AND (attribute_not_exists(#attribute) '
-                                     'OR attribute_type(#attribute, :null))'),
-                ExpressionAttributeNames={'#attribute': attribute, '#pk': 'pk'},
-                ExpressionAttributeValues={':value': value, ':null': 'NULL'})
+                                     f'OR attribute_type(#attribute, :null)){held}'),
+                ExpressionAttributeNames={'#attribute': attribute, '#pk': 'pk',
+                                          **{f'#e{index}': name for index, name in enumerate(expect)}},
+                ExpressionAttributeValues={':value': value, ':null': 'NULL',
+                                           **{f':e{index}': held_value
+                                              for index, held_value in enumerate(expect.values())}})
         except ClientError as error:
             if is_conditional_check_failure(error):
                 return False
             raise
         return True
 
-    return Store(query_page=query_page, set_if_absent=set_if_absent,
+    def read_row(table: str, key: dict[str, str], fields: tuple[str, ...]) -> Row | None:
+        projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
+        item = resource.Table(tables[table]).get_item(Key=key, ConsistentRead=True,
+                                                      ProjectionExpression=', '.join(projected),
+                                                      ExpressionAttributeNames=projected).get('Item')
+        return dict(item) if item is not None else None
+
+    return Store(query_page=query_page, set_if_absent=set_if_absent, read_row=read_row,
                  put_record=lambda record: workspaces.put_item(Item=dict(record)))

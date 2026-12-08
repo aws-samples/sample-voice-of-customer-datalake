@@ -18,6 +18,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.442.00] - 2026-12-08
+
+3h-M3-4's routes, the second: after M3's mark, each voice session default points to is stamped default's, so
+default's hard delete releases it. Only the operator's migration scripts change; nothing deployed changes.
+
+### Added
+
+- **The route `voice-sessions`** (`scripts/workspaces/migration_routes.py` `route_voice_sessions`; the design's "The
+  voice sessions"): default's projects a page (its registry, `WS#{d}#PROJECT_IDS`), each project's session pointers
+  (`WS#{d}#PROJECT#{id}` / `VOICE#{s}`, moved by M2's projects step), and each pointed-to session row (voc-projects
+  `VOICE#{s}` / `SESSION`, kept in place) given default's id in `workspace_id`, only while it names none and its
+  `project_id` is the pointer's (shared/voice_sessions.py `release_workspace_session` keys default's release on
+  both), the run's guard before each page and each project. A session of another workspace is left
+  (`elsewhere`, whatever its project); a pointer whose row is gone (saved as a document when
+  it ended) is counted `missing`; a row naming another project than its pointer stops the route
+  (`session_project_differs`) for the operator to look at; one changed between its read and its stamp stops it
+  (`session_changed`); a project's pointers past the page cap stop it by their own reason
+  (`pointer_page_cap_reached`). A session no pointer of default's names is never read. Each serving session is
+  recorded by its routing fields (`SESSION_ROUTING_FIELDS`: its keys, workspace and project; never its
+  transcript), as the tokens are.
+
+### Changed
+
+- `migration_routes.py`: one page walk for every route (`Route`, `run_route`: the guard before each page, each page
+  recorded, the closing record), one row's decision for both routes (`_route_row`, `Target`), the store's
+  `read_row` and `set_if_absent`'s conditions on what else a row holds; an empty sort key prefix reads the whole
+  partition (DynamoDB refuses an empty `begins_with`). The tokens' route is the same.
+- `lambda/shared/test/routes_fixtures.py` (new): the routes' tests' moto tables, store and lost-lock check, their
+  fixtures taken by name (`ruff.toml`: F811 for the routes' test files only, that name as a parameter).
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `route_voice_sessions` beside the other seams, until the runner
+  lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_voice.py` (new, against moto): a dry run counts and writes nothing; a
+  pointed-to session is stamped and only then released by default's hard delete, its transcript kept; another
+  workspace's session and one no pointer names are left, a gone row stamps nothing; a rerun stamps nothing twice;
+  the serving sessions are recorded and the record closed; one project a page records two pages; a session naming
+  another project stops the route unstamped; one given another workspace or another project under the stamp keeps
+  it, unstamped, and stops it; more pointers than the cap stop it by their own reason (`pointer_page_cap_reached`);
+  a lost lock stops it before any write, and one lost after a project before the next project's sessions are
+  read; the session read never returns the transcript. Each red before the route (the project's race, the cap's
+  reason and the guard before each project on the reviews' code).
+- `test_migration_routes_tokens.py`: on the shared fixtures, unchanged otherwise.
+
 ## [7.441.00] - 2026-12-08
 
 3h-M3-4's routes, the first: after M3's mark, each API token and MCP grant minted in the deployment acts in default.

@@ -58927,6 +58927,150 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.442.00",
+      "aliases": [
+        "7.442.0"
+      ],
+      "title": "3h-M3-4's routes, the second: after M3's mark, each voice session default points to is stamped default's, so default's hard delete releases it.",
+      "source": {
+        "changelog": "7.442.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_dry_run_counts_what_it_would_stamp_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_session_default_points_to_is_stamped_with_its_id_and_default_releases_it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_another_workspaces_session_and_one_no_pointer_names_are_left",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_rerun_stamps_nothing_twice",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_every_session_that_serves_default_is_recorded_and_the_record_closed",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_one_project_a_page_records_each_page_and_closes_by_their_count",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_session_naming_another_project_stops_the_route_by_name",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_session_changed_between_the_read_and_the_stamp_is_never_stamped[another-workspace]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_more_pointers_in_a_project_than_the_cap_stop_the_route_by_their_own_reason",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_lost_lock_stops_the_route_before_any_write",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_the_session_read_never_returns_the_talk",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_routes_voice.py::test_a_lost_lock_mid_page_stops_before_the_next_project",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c7df25be7881b81add02cc7b081bb1081c36ee1b746a171719b64ce192eeb741",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's step of M3 under the freeze (scripts/workspaces/migration_routes.py, the voice sessions' route, called by M3's runner): no page, route or Lambda runs it, so no browser flow reaches it; its unit tests drive it against moto.",
+        "proposed_by": "voc-lead/t26",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
