@@ -98111,6 +98111,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.482.00",
+      "aliases": [
+        "7.482.0"
+      ],
+      "title": "M2 copies the deployment's asks into default: each ask's partition, its recipients and their mirrors land on default's workspace form (7.482.00), each partition listed in default's index first, and p…",
+      "source": {
+        "changelog": "7.482.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_step_is_the_familys_own_and_the_tokens_move_in_place",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_dry_run_counts_the_asks_rows_and_writes_nothing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_defaults_stores_read_the_copied_ask",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_meta_naming_another_listing_refuses_the_step_named_and_writes_nothing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_rerun_copies_nothing_twice",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0ac5dda35759865667908f075749ea3e60dfb87fb1cd5839961d78a2bcfe056b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_workspaces_own_token_is_never_the_deployments",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "76def5026b303449c217c61c7d346a6382bc3b13f692e1104d686c7325abc9a0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_meta_naming_no_listing_refuses_the_step",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "76def5026b303449c217c61c7d346a6382bc3b13f692e1104d686c7325abc9a0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration step (scripts/workspaces/migrate_copy.py participant-asks), run from a checkout before the switch: no route, page or user flow changes.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

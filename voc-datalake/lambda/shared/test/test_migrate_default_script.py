@@ -1927,7 +1927,10 @@ WORKSPACE_ONLY: Mapping[str, str] = {
 #: The email inbox's caps and counters are the delete's ``settings`` (sweeps.py ``WORKSPACE_SETTINGS_KINDS`` and its
 #: stats partition); its dedupe rows are ``watermarks``, which the both-ways test adds for every listed watermark.
 SWEPT_AS: Mapping[str, str] = {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
-                                'email_intake': 'settings'}
+                                'email_intake': 'settings',
+                                # the asks (7.482.00): each ask's partition listed in the participants' index, which
+                                # the participants' owner-list sweep reads
+                                'participant_asks': 'participants'}
 
 
 def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
@@ -1941,7 +1944,13 @@ def test_each_family_swept_as_another_is_swept_by_that_familys_builder():
     from shared.ws_repo import WorkspaceScope
 
     assert SWEPT_AS == {'company_personas': 'projects', 'agent_runs': 'agents', 'radar_reviews': 'radar',
-                        'email_intake': 'settings'}
+                        'email_intake': 'settings', 'participant_asks': 'participants'}
+    # The asks: the participants' index names an ask's partition (an ASK# row), and that index is the participants'.
+    from shared.participants_keys import indexed_partitions
+
+    assert indexed_partitions({'sk': 'ASK#ask_0123456789abcdef'}, workspace=WorkspaceScope(WS)) == [
+        f'WS#{WS}#ASK#ask_0123456789abcdef']
+    assert registry.FAMILIES['PARTICIPANTS'] == SWEPT_AS['participant_asks']
     assert registry.FAMILIES['project_pk'] == SWEPT_AS['company_personas']
     assert COMPANY_PERSONAS_CONTAINER == 'company_personas'
     assert project_pk(COMPANY_PERSONAS_CONTAINER, workspace=WorkspaceScope(WS)) == f'WS#{WS}#PROJECT#company_personas'
@@ -1982,7 +1991,9 @@ def test_the_radar_reviews_are_swept_with_the_radar():
 def test_the_families_are_the_workspace_deletes_both_ways(script):
     """Every family the workspace delete registers (jobs/workspace_delete/test/families.py) is one the deployment's
     forms move, or named with why it has no deployment row here; and every family that moves is one it registers, but
-    the tokens (a token's own row gains its workspace at M3: no WS# form)."""
+    the tokens (a token's own row gains its workspace at M3: no WS# form; the MCP tokens and, since 7.482.00, the
+    participants', whose index rows are the participants' WS#{ws}#PARTICIPANTS and whose rows the delete's own
+    participant_tokens entry releases)."""
     from jobs.workspace_delete.test import families as registry
 
     registered = {value for value in registry.FAMILIES.values()
@@ -1991,7 +2002,7 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
              if form.kind == 'moves'} | {'watermarks'}
     # not moved; the feedback boards a blocker until their M2 step (their delete is in before it)
     assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'feedback_boards'}
-    assert moved - registered == {'mcp_tokens'}
+    assert moved - registered == {'mcp_tokens', 'participant_tokens'}
 
 
 def test_each_table_is_read_by_key_only_in_pages_with_its_cap(script):
@@ -2059,7 +2070,7 @@ def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, ba
     ('voc-agents', 'ISSUE_RUN#other', 'owner/name#1', 'engineering', 'blocker'),  # any other scope: an engineering
     ('voc-agents', 'ISSUE_TRIAGE#other', 'owner/name#1', 'engineering', 'blocker'),  # claim's, never a run's
     ('voc-aggregates', 'ADOPTION#ROLLUP', 'latest', 'adoption_rollup', 'rebuilt'),
-    ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'blocker'),  # an ask's mirror
+    ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'moves'),  # an ask's mirror (M2's step, 7.482.00)
     ('voc-participants', 'PERSON#p1', 'META', 'participants', 'moves'),
     ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering', 'blocker'),
     ('voc-agents', 'CONNECTIONS#default', 'GITHUB_APP#1', 'engineering', 'blocker'),

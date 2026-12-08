@@ -229,9 +229,24 @@ FORMS: Final[tuple[Form, ...]] = (
     # they move with the projects (migrate_copy.py ``project_links``, each link's project registered in default first),
     # never with the participants'.
     *_forms('voc-participants', MOVES, 'projects', 'PROJECT#', personal=True),
-    # an ask's mirror in its person's partition (participants_asks.py): the ask's, not the person's
-    *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
-    *_forms('voc-participants', BLOCKER, 'participant_asks', 'ASK#', 'TOKEN#', 'SENDCOUNT#', personal=True),
+    # The asks (shared/participants_asks.py; their workspace form since 7.454.00, working): an ask's partition
+    # (``ASK#{id}``: ``META``, ``RCPT#{person}``) and its mirror in its person's partition (the ask's, not the
+    # person's); the asks' listing ``ASKS`` is the index's partition only (a ``gsi1pk`` value, no row keyed so, as
+    # test_migration_families_sweep.py's INDEX_ONLY holds). M2's ``participant-asks`` step copies them into default,
+    # each partition listed in ``WS#{d}#PARTICIPANTS`` first; an ask's sender address there is reached by the erasure
+    # by email (7.481.00).
+    *_forms('voc-participants', MOVES, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
+    *_forms('voc-participants', MOVES, 'participant_asks', 'ASK#', personal=True),
+    # A token's rows (``TOKEN#{sha}`` / ``RESPONSE``, ``UNSUB``): deployment-wide by design (the emailed link carries the
+    # token alone), so never copied: moved in place by M3, which stamps each one ``workspace_id`` = default and lists
+    # it in ``WS#{d}#PARTICIPANTS`` / ``TOKEN#{sha}`` first (shared/participants_keys.py ``token_index_key``, 7.480.00),
+    # as the MCP tokens are stamped (``MOVED_IN_PLACE``); personal: a row names its person. A workspace's own token
+    # (7.480.00) names its workspace in ``workspace_id`` under the same key: that owner attribute makes it the
+    # workspace's, never counted, copied or stamped as the deployment's (M3 stamps a row naming no workspace only).
+    *_forms('voc-participants', MOVES, 'participant_tokens', 'TOKEN#', personal=True, owner='workspace_id'),
+    # The daily send counts (``SENDCOUNT#{day}``: ``COUNT`` and ``SENDER#{sub}``, a three-day ttl): the deployment's
+    # whatever the ask's scope (one sending account, one quota: 7.454.00), never copied, expiring where they are.
+    *_forms('voc-participants', TTL, 'participant_send_counts', 'SENDCOUNT#', personal=True),
     *_forms('voc-participants', KEPT, 'audit', 'AUDIT#', personal=True),
     # the engagement settings (shared/participants_settings.py): their workspace form since 7.448.00 (working),
     # ``WS#{ws}#SETTINGS`` / ``engagement``, swept by default's delete; M2's ``participant-settings`` step copies them.
@@ -323,6 +338,8 @@ STEPPED: Final = frozenset({
     # the engagement settings (the boards' audience beside them is rebuilt, never copied): one fixed partition
     # default's delete sweeps by its keys
     ('voc-participants', 'participant_settings'),
+    # the asks (each ask's partition and each mirror's person partition listed in default's index first)
+    ('voc-participants', 'participant_asks'),
     ('voc-feedback', 'feedback'),
     # 3g3-c E1's and E3's steps: their family stays a blocker (M1 refuses it) until default's delete and the erasure
     # reach it
@@ -349,8 +366,10 @@ STEPPED: Final = frozenset({
     # before its rows, so default's hard delete reaches it
     ('voc-agents', 'agent_runs')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
-#: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``).
-MOVED_IN_PLACE: Final = frozenset({'mcp_tokens'})
+#: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``);
+#: and (7.482.00) the participants' tokens, which M3 stamps ``workspace_id`` = default, each listed in default's index
+#: first (``participant_tokens``, above).
+MOVED_IN_PLACE: Final = frozenset({'mcp_tokens', 'participant_tokens'})
 
 
 def awaiting_step(family: str, kind: str, tables: Iterable[str]) -> bool:

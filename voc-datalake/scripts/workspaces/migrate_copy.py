@@ -89,7 +89,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 Usage (from voc-datalake/, a clean checkout of the deployed release):
     .venv/bin/python scripts/workspaces/migrate_copy.py
         {create-default,members,runs,settings,forms,objects,feedback,objectives,category-access,participants,
-         participant-settings,
+         participant-settings,participant-asks,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
@@ -942,6 +942,13 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # default is judged by (participants_store.py ``upsert_person``) and default's delete sweeps (one fixed partition:
     # no listing). The boards' audience beside it is rebuilt, never copied (migration_families.py ``board_audience``).
     'participant-settings': ('voc-participants', ('participant_settings',)),
+    # The asks (shared/participants_asks.py, 7.454.00 working): each ask's partition (``META``, its recipients) as
+    # default's ``WS#{d}#ASK#{id}`` and each recipient's mirror in default's ``WS#{d}#PERSON#{p}`` / ``ASK#{id}``, the
+    # listing's ``gsi1pk`` as default's ``WS#{d}#ASKS``; each partition listed in ``WS#{d}#PARTICIPANTS`` first, so
+    # default's hard delete reaches it. Their tokens stay where they are (M3 stamps them); the send counts expire.
+    # Best run after ``participants`` (a recommendation, not enforced: both steps list the person partition, so either
+    # order leaves every copy reachable).
+    'participant-asks': ('voc-participants', ('participant_asks',)),
     # M2 #3: the company's and each person's memories, their events, the memory scanner's extraction cursors
     # (``MEMCURSOR`` / ``SESSION#{id}``, so a copied session is not mined again after the switch) and the imports'
     # records; an event whose memory the deployment does not hold refuses (``EventMemories``). An
@@ -1122,6 +1129,25 @@ def participants_item(item: dict[str, Any]) -> dict[str, Any]:
     if index is not None and str(index).split('#', 2)[-1] not in PARTICIPANT_LISTING_INDEXES:
         raise copier.ItemRefused('participants', UNKNOWN_LISTING_INDEX)
     _listed_or_refused('voc-participants', 'participants', item)
+    return item
+
+
+#: The asks' listing partition a copied ask's ``META`` may name (``gsi1pk``: shared/participants_keys.py
+#: ``asks_index_pk``); any other is refused, never rewritten silently.
+ASKS_LISTING_INDEX: Final = 'ASKS'
+
+
+def participant_asks_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The asks' rule: each row as the keys' rewrite left it, but a ``gsi1pk`` naming anything but the asks' listing
+    (``ASKS``, under default's prefix) refuses (``unknown_listing_index``), as does a ``META`` naming none, and so does
+    a row whose partition default's index cannot name (``unlisted_partition``: an ``ASK#`` with no id)."""
+    index = item.get('gsi1pk')
+    # (an ask's META always names its listing: one that names none would be an ask the erasure by email never reads)
+    if item.get('sk') == 'META' and index is None:
+        raise copier.ItemRefused('participant_asks', UNKNOWN_LISTING_INDEX)
+    if index is not None and str(index).split('#', 2)[-1] != ASKS_LISTING_INDEX:
+        raise copier.ItemRefused('participant_asks', UNKNOWN_LISTING_INDEX)
+    _listed_or_refused('voc-participants', 'participant_asks', item)
     return item
 
 
@@ -1338,6 +1364,7 @@ def engineering_item(item: dict[str, Any]) -> dict[str, Any]:
 
 
 COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
+                                                          'participant_asks': participant_asks_item,
                                                           'user_contexts': objectives_item,
                                                           'watermarks': watermarks_item, 'memory': memory_item,
                                                           'email_intake': email_intake_item,

@@ -562,6 +562,8 @@ def _runs_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] |
 #: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
 LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
                                                       ('voc-participants', 'participants'): _participants_listing,
+                                                      # an ask's partition and a mirror's person partition (7.482.00)
+                                                      ('voc-participants', 'participant_asks'): _participants_listing,
                                                       ('voc-watermarks', 'watermarks'): _watermarks_listing,
                                                       ('voc-watermarks', 'email_intake'): _email_intake_listing,
                                                       ('voc-conversations', 'conversations'): _conversants_listing,

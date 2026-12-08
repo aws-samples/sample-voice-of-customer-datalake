@@ -18,6 +18,62 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.482.00] - 2026-12-08
+
+M2 copies the deployment's asks into default: each ask's partition, its recipients and their mirrors land on default's
+workspace form (7.454.00), each partition listed in default's index first, and `participant_asks` is no longer a
+blocker family (the Mac's 19:43, the third blocker family, participant_asks: A2b, its last slice). The tokens stay
+where they are, M3 stamping them in place; the daily send counts stay the deployment's.
+
+### Changed
+
+- **The families** (`scripts/workspaces/migration_families.py`): `participant_asks` moves (`ASK#` and the mirror
+  `PERSON#` / `ASK#`); the asks' listing `ASKS` stays an index value only. `TOKEN#` is its own family,
+  `participant_tokens`, moved in place (`MOVED_IN_PLACE`, as the MCP tokens: M3 stamps `workspace_id` = default on
+  each naming no workspace and lists it in `WS#{d}#PARTICIPANTS` / `TOKEN#{sha}` first, 7.480.00's
+  `token_index_key`); its owner attribute (`workspace_id`) makes a workspace's own token that workspace's, never
+  counted or stamped as the deployment's. `SENDCOUNT#` expires where it is (`TTL`, `participant_send_counts`: one
+  sending account, one quota). The stepped pair
+  `('voc-participants', 'participant_asks')`.
+- **M2's `participant-asks` step** (`scripts/workspaces/migrate_copy.py`): each ask's `META` and recipients as
+  `WS#{d}#ASK#{id}`, the listing's `gsi1pk` as `WS#{d}#ASKS`, each mirror as `WS#{d}#PERSON#{p}` / `ASK#{id}`; each
+  ask's partition and each mirror's person partition listed in `WS#{d}#PARTICIPANTS` first
+  (`scripts/workspaces/migration_copy.py` `LISTINGS`), so default's hard delete reaches them. A `META` naming any
+  other listing, or a `META` naming none, refuses the step, named (`unknown_listing_index`), and so does a row
+  default's index cannot name. Best run after `participants` (not enforced: both list the person partition).
+- The delete's family check names the participants' tokens beside the MCP tokens (no `WS#` form: their rows gain the
+  workspace at M3); the asks are swept as the participants (`SWEPT_AS`).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_participant_asks.py` (new, 8 tests): the step and its families' places; a
+  dry run counts and writes nothing; the asks land on default's form, listed first, nothing else copied; default's
+  stores read the copy; a `META` naming another listing refuses the step; a rerun copies nothing twice.
+- Changed to the new rule: `test_migrate_default_script.py` (an ask's mirror moves; the swept-as and the moved
+  families' checks).
+- Red first: each of 10 one-part breaks turns a test red (an ask's mirror still a blocker; the asks not stepped;
+  the tokens not moved in place, copied with the asks, or a workspace's own token claimed for default; the send counts
+  moved; the asks' partitions not listed in default's index; no copy step; another listing, or a `META` naming none,
+  copied).
+- Two of those 8 came from the review's round 1: a workspace's own token is never the deployment's; a `META` naming
+  no listing refuses the step.
+
+### Tenet check
+
+- **Trust:** D5 holds: every copied ask is listed in default's index before it is written, so default's hard delete
+  reaches it, and its sender's address is reached by the erasure by email (7.481.00). D2: nothing of the deployment's
+  is moved or changed (the copy reads). The tokens' and send counts' rows stay the deployment's.
+- **Scale:** one more put per copied partition (its index row); the step walks voc-participants once, a page a step,
+  as the participants' step does.
+- **What it is not:** no route, job or page serves default's asks before the switch; M3 stamps the tokens and
+  (7.480.00's Open) changes the deployment form's check in the same slice.
+- **For M3's owner (the round-1 review):** stamp `workspace_id` = default only on a `TOKEN#` row naming no workspace
+  (`attribute_not_exists(workspace_id)`: a workspace's own token is its own, 7.480.00), each listed in
+  `WS#{d}#PARTICIPANTS` / `TOKEN#{sha}` first; count and verify the tokens it stamps (nothing in M1 counts the
+  participants' tokens, as `tokens_and_grants` counts the MCP tokens); and its delta deletes default's copy of an
+  ask deleted in the deployment since M2 (its META, recipients and mirrors, with a contentless tombstone), as it
+  does for the other families an owner may delete (`docs/multi-workspace.md`, the delta's list).
+
 ## [7.481.00] - 2026-12-08
 
 The erasure by email reaches an ask sender's address in every workspace's asks listing, not only the deployment's (the
