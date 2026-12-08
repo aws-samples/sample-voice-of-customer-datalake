@@ -94,7 +94,8 @@
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
  *     pin the sort key, so `META` is in reach of IAM and kept out by the code) — no Put, no Delete, no other
  *     attribute; the audit-row guard denies it any write of an `AUDIT#` row there; GetItem of a `META`'s status
- *     only (`grantWorkspaceStatusRead`: an erasure creates no export lock for a workspace that is not active); and
+ *     only (`workspaceStatusReadStatement`, in `RetentionMigrationPolicy` since the D5 row of 7.447.00's fix: an erasure
+ *     creates no export lock for a workspace that is not active); and
  *     (7.43.00) Query of the `WORKSPACES` listing partition only (an erasure by email walks every listed workspace);
  *   - participants (7.72.00, projects 3g2): an erasure by email without a source looks the address up in the
  *     deployment's and each listed workspace's address guard and people index, and erases each person found
@@ -123,6 +124,14 @@
  *     `enabled` only (`SPECIFIC_ATTRIBUTES` required), and an UpdateItem there touching those and `paused` /
  *     `paused_at` only, no returned values (IAM cannot hold it to clearing the erased person's or turning their agent
  *     off: the code's conditioned writes do, TENETS.md tenet 6);
+ *   - watermarks (the fix of TENETS.md D5's row of 7.447.00; partitions in retention-email-senders.ts): DeleteItem
+ *     alone, pinned by `dynamodb:LeadingKeys` to the email inbox's sender rows (`EMAIL_SENDER_PARTITIONS`: the
+ *     deployment's and one workspace id's), where an erasure by email deletes the address's per-sender counters of the
+ *     last days by key (lambda/jobs/retention/email_senders.py), and in voc-aggregates the same DeleteItem statement as
+ *     the test responses' and the boards' names one workspace id's `WS#{ws}#WATERMARK_KEYS` (each row's directory row;
+ *     the sort key cannot be pinned, the code deletes `email_intake#sender#…` sort keys only; both are tenet 6's
+ *     gaps in TENETS.md); no GetItem, Query or Scan of voc-watermarks (the DeleteItem returns the deleted row only to
+ *     count it); `EMAIL_SENDERS_TABLE`;
  *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
  *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
  *     the reads policy, and `USER_POOL_ID`;
@@ -157,10 +166,11 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { grantParticipantsAccess } from './retention-participants';
+import { EMAIL_SENDER_PARTITIONS, WATERMARK_DIRECTORY_PARTITIONS } from './retention-email-senders';
 import { peopleFieldsPolicy } from './retention-people-fields';
 import {
-  grantWorkspaceStatusRead, MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationFreezeReadStatement,
-  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
+  MIGRATION_MARK_PARTITION, MIGRATION_MARK_READ_ATTRIBUTES, migrationFreezeReadStatement,
+  WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement, workspaceStatusReadStatement,
 } from '../utils/workspace-resolution-grants';
 
 /** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
@@ -432,6 +442,9 @@ export interface RetentionWorkerProps {
   /** voc-agents, in every build (VBF-2 part b): an erasure by email takes the person off the agents' and workflows'
    *  rows that record who created, saved, paused, archived or started them (lambda/jobs/retention/person_fields.py). */
   agentsTable: dynamodb.ITable;
+  /** voc-watermarks: an erasure by email deletes the email inbox's per-sender counter rows of the address
+   *  (lambda/jobs/retention/email_senders.py), by key only (`EMAIL_SENDER_PARTITIONS`). */
+  watermarksTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
   /** The user pool an erasure by email resolves its address in (AdminGetUser, at most two calls: as typed, then
    *  lower-cased): since 7.170.00 in every build, for
@@ -642,8 +655,14 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // nothing else (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's
   // definition). The Query above reads them.
   // 7.170.00: and the prioritization boards' partitions, where an erasure by email deletes the person's ballots
-  // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size).
-  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...FORM_TEST_RESPONSES_PARTITIONS, ...BOARD_PARTITIONS]);
+  // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size); and (the D5 row of 7.447.00's fix) a
+  // workspace's watermark directory, where an erasure by email deletes each of its sender rows' directory rows
+  // (`WATERMARK_DIRECTORY_PARTITIONS`: IAM cannot pin the sort key, the code deletes `email_intake#sender#…` only).
+  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...FORM_TEST_RESPONSES_PARTITIONS,
+    ...WATERMARK_DIRECTORY_PARTITIONS, ...BOARD_PARTITIONS]);
+  // The email inbox's sender rows themselves (voc-watermarks): DeleteItem alone, by key, on their partitions only
+  // (lib/stacks/retention-email-senders.ts). Every delete stays in this inline policy.
+  grantKeyScopedWrites(props.watermarksTable, role, ['DeleteItem'], EMAIL_SENDER_PARTITIONS);
   radarTable.grant(role, 'dynamodb:Scan', 'dynamodb:DeleteItem');
   grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
   // The erasure walks' reads and updates (voc-projects, the product documents, the participants' reads), none a delete
@@ -703,17 +722,19 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     resources: [workspacesTable.tableArn],
     conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [WORKSPACE_LISTING_PARTITION] } },
   }));
-  // A workspace's META status before its export lock is taken (lambda/jobs/retention/exports.py: no lock row is
-  // created for a workspace that is deleting or deleted).
-  grantWorkspaceStatusRead(role, workspacesTable);
   // 7.345.00: an erasure by name or of a whole source also reaches the migration's default while it is migrating
-  // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read above says
+  // (lambda/jobs/retention/form_tests.py): the `default` slug's guard names it, then the status read below says
   // `migrating`. One key, its workspace id only, in a policy of its own, attached to this role alone: the role's
   // inline policy keeps its margin under CDK's split, and the walks' and reads' policies are at their quota with the
   // engineering agents. The migration's later reaches (default's copies of other families) join it.
+  // The status read itself (a workspace's META status, before its export lock is taken, lambda/jobs/retention/
+  // exports.py: no lock row for a workspace that is deleting or deleted; and the default's `migrating` above) is a
+  // read only, held here since the D5 row of 7.447.00's fix, whose delete on voc-watermarks took the inline policy
+  // past its size margin (the reads policy is at its quota).
   const migration = new iam.ManagedPolicy(worker, 'RetentionMigrationPolicy', {
     description: 'The retention worker\'s reads of the migration into default: the default slug\'s guard, its '
-      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys only',
+      + 'workspace id only, and M3\'s mark, where the deployment moved only, and the freeze row, its keys only; '
+      + 'and of a workspace\'s status',
     roles: [role],
     statements: [
       workspaceAttributeReadStatement(workspacesTable, DEFAULT_GUARD_ATTRIBUTES, [DEFAULT_GUARD_PARTITION]),
@@ -721,6 +742,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       // freeze row stands (its keys only): from the mark to the opening of writes.
       workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
       migrationFreezeReadStatement(workspacesTable),
+      workspaceStatusReadStatement(workspacesTable),
     ],
   });
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of
@@ -814,6 +836,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       USER_POOL_ID: props.userPool.userPoolId,
       // VBF-2 part b: in every build (the engineering phases still need ENGINEERING_TABLE too).
       AGENTS_TABLE: props.agentsTable.tableName,
+      // The email inbox's sender rows an erasure by email deletes (lambda/jobs/retention/email_senders.py).
+      EMAIL_SENDERS_TABLE: props.watermarksTable.tableName,
       ...(props.engineering ? { ENGINEERING_TABLE: props.engineering.engineeringTable.tableName } : {}),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,

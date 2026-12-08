@@ -825,6 +825,7 @@
       "radarPeopleFields": "저장하거나 시작한 사람 기록을 삭제한 Radar 설정 및 스캔: {{n, number}}",
       "agentPeopleFields": "이 사람의 기록을 삭제한 에이전트 및 워크플로 정보: {{n, number}}",
       "agentsTurnedOff": "이 사람으로 실행되던 에이전트(관리자가 다시 켤 때까지 꺼짐): {{n, number}}",
+      "emailSenderRows": "삭제한 이메일 수신함 발신자 집계: {{n, number}}",
       "engineeringRows": "업데이트된 엔지니어링 실행 행: {{n, number}}",
       "unscopedRows": "워크스페이스가 없어 건너뛴 행: {{n, number}}"
     },

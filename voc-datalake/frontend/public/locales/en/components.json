@@ -825,6 +825,7 @@
       "radarPeopleFields": "Radar settings and scans no longer naming who saved or started them: {{n, number}}",
       "agentPeopleFields": "Agent and workflow details that no longer name the person: {{n, number}}",
       "agentsTurnedOff": "Agents that ran as the person, turned off until an admin turns them on again: {{n, number}}",
+      "emailSenderRows": "Email inbox sender counts deleted: {{n, number}}",
       "engineeringRows": "Engineering run rows updated: {{n, number}}",
       "unscopedRows": "Rows skipped that name no workspace: {{n, number}}"
     },

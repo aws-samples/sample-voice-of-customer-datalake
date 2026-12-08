@@ -2845,11 +2845,33 @@ link's id.
     - Default's hard delete reaches every copy: the caps and counters are its `settings` partitions
       (`WORKSPACE_SETTINGS_KINDS`, the stats partition beside them), the dedupe rows its watermark directory's.
     - The dedupe rows hold pseudonymous personal data: a sender's count is keyed on an unsalted, truncated sha256 of
-      the address (`state.py` `_hash`), which anyone who knows the address can recompute, and a forward row names its
-      forwarders' domains, which can identify a person. No erasure by email reaches them, in the deployment or in a
-      workspace; D5 rests on their expiry: each has its `ttl` (a sender's count two days, a thread 90, a forward
-      180), and the copy keeps it, so none lives longer than it would have (each directory row, which names its
-      row's key, outlives it by `DIRECTORY_MARGIN`, three days, exactly as the worker writes one in a workspace).
+      the address (lambda/shared/email_intake_keys.py `key_hash`), which anyone who knows the address can recompute,
+      and a forward row names its forwarders' domains, which can identify a person. Since 7.473.00 (the fix of
+      TENETS.md D5's row of 7.447.00) an erasure by email without a source reaches the sender counts: voc-retention's
+      `email_senders` phase (lambda/jobs/retention/email_senders.py, after the participants) builds the address's
+      keys with the intake's own function (`sender_row_key`: the address read by `parseaddr`, trimmed and
+      lower-cased, as the worker's `sender_address`; a value with no `@` or naming a `domain:` bucket reaches nothing)
+      and deletes its counter rows of today and the 5 days before (the day, the two-day `ttl` set at its first count,
+      then `TTL_SWEEP_ALLOWANCE`, three days, for DynamoDB's TTL sweep), each by its exact key, no GetItem, Query or Scan
+      of voc-watermarks (the DeleteItem returns the deleted row only to count it), in the deployment's scope and every
+      listed workspace's, default's copies among them while it migrates (it is listed), or a workspace's own erasure
+      in its own; in a workspace the directory rows go too (voc-aggregates, `WS#{ws}#WATERMARK_KEYS`, each by its
+      exact key) over a window of their own, today and the 8 days before (a directory row is put again at every count,
+      its `ttl` two days plus `DIRECTORY_MARGIN` after that count, then the same sweep allowance, so it can outlive its
+      counter row's window), and the job and audit rows count the rows that existed (`email_sender_rows_deleted`; no tombstone: a
+      counter is no item and its only name is the hash). DynamoDB documents no bound on its TTL sweep ("typically
+      within a few days"): a row it has not removed past its window stays until it does. IAM holds both deletes to
+      partitions, not to the person (`email_intake#sender#*` reaches every sender's row, `WS#{ws}#WATERMARK_KEYS` every
+      plugin's directory rows of the workspace: TENETS.md tenet 6's gaps); the code holds them to the address's keys.
+      The other dedupe rows are reached only by their expiry: a forward is keyed on the original's content hash (180
+      days), a subject row is the subject and the sender's domain (14 days), threads and messages are ids (90 and 30
+      days), and the `domain:<domain>` sender bucket is shared by everyone at the domain; no address leads to them
+      without a Scan of voc-watermarks. A content row hashes the address with the email's content hash (14 days): its
+      key could be built from an erased item's `metadata.message_hash`, but only for an item the erasure matches by
+      address (`pii: allow`), never for a forward (the row is the forwarder's), and only while the items phase holds
+      the item, so it is left to its `ttl` by choice, a follow-up. The copy keeps each `ttl`, so none lives longer
+      than it would have (each directory row, which names its row's key, outlives it by `DIRECTORY_MARGIN`, three
+      days, exactly as the worker writes one in a workspace).
     - **For M3's delta:** a copied dedupe row whose `ttl` grows afterwards (a thread bumped before the cut-over)
       needs its directory row's `ttl` refreshed with it, or the directory row expires first and default's hard delete
       no longer finds that copy; the copy's listing is put-if-new, never rewritten (`_email_intake_listing`).

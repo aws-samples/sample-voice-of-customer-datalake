@@ -59,7 +59,16 @@ A run walks its PHASES in order, each paged and time-budgeted:
    the product documents that hold it are listed for review (``project_people.py``, since 7.43.00); then
    ``participants`` — the same erasures, when ``PARTICIPANTS_TABLE`` is set (since 7.72.00): the address is looked up
    in the deployment's participant guard and each listed workspace's (a workspace's own job: its own guard), and each
-   person found is erased in voc-participants, their ids saved first (``participants.py``); then ``agent_memory`` —
+   person found is erased in voc-participants, their ids saved first (``participants.py``); then ``email_senders`` —
+   the same erasures, when ``EMAIL_SENDERS_TABLE`` is set (the fix of TENETS.md D5's row of 7.447.00): the email inbox's
+   per-sender counter rows of the address (voc-watermarks, keyed on the address's hash and the day by
+   shared/email_intake_keys.py, the intake's own key), of today and the 5 days before, each deleted by its exact key,
+   in the deployment's scope then each listed workspace's, the migrating default's copies among them (a workspace's own
+   job: its own), with each workspace's directory rows in voc-aggregates of today and the 8 days before; counted in ``email_sender_rows_deleted``,
+   no tombstone (a counter is no item, its only name the hash), and the inbox's other rows left to their ttl
+   (``email_senders.py``): after the participants, with the other people phases, before the exports and the lineage
+   passes, which it changes nothing for (an export never carries voc-watermarks, nothing cites a counter); then
+   ``agent_memory`` —
    the deployment's erasure by email without a source, with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (-c
    engineeringAgents=true, since 7.84.00): the address's verified account in the user pool, its ``sub`` saved first,
    erased from the engineering agents' memory (``agent_memory.py``); then ``board_ballots`` — every erasure by email
@@ -121,7 +130,10 @@ default by those fields runs as the deployment's scope with default as its copy
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
 ``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
-7.170.00), ``AGENTS_TABLE`` (every build since 7.451.00); with -c engineeringAgents=true also ``ENGINEERING_TABLE``.
+7.170.00), ``AGENTS_TABLE`` (every build since 7.451.00), ``EMAIL_SENDERS_TABLE`` (every build since 7.473.00:
+voc-watermarks, where the email inbox's sender rows are, named for the one use this worker has of it rather than
+``WATERMARKS_TABLE``, which the ingestors and their tests set for their watermarks; without it the ``email_senders``
+phase does not apply); with -c engineeringAgents=true also ``ENGINEERING_TABLE``.
 """
 
 from __future__ import annotations
@@ -141,6 +153,7 @@ from jobs.retention import (
     agent_memory,
     board_ballots,
     boards,
+    email_senders,
     engineering_lineage,
     exports,
     form_tests,
@@ -214,11 +227,11 @@ from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope
 
 # Bundled beside `shared/` (no sys.path shim); tests import `jobs.retention.handler`.
 (FEEDBACK_TABLE, AGGREGATES_TABLE, RAW_DATA_BUCKET, RADAR_TABLE, PROJECTS_TABLE, FEATURE_REQUESTS_TABLE,
- WORKSPACES_TABLE, PARTICIPANTS_TABLE, ENGINEERING_TABLE, AGENTS_TABLE, USER_POOL_ID) = (
+ WORKSPACES_TABLE, PARTICIPANTS_TABLE, ENGINEERING_TABLE, AGENTS_TABLE, USER_POOL_ID, EMAIL_SENDERS_TABLE) = (
     os.environ.get(name, '')
     for name in ('FEEDBACK_TABLE', 'AGGREGATES_TABLE', 'RAW_DATA_BUCKET', 'RADAR_TABLE', 'PROJECTS_TABLE',
                  'FEATURE_REQUESTS_TABLE', 'WORKSPACES_TABLE', 'PARTICIPANTS_TABLE', 'ENGINEERING_TABLE',
-                 'AGENTS_TABLE', 'USER_POOL_ID'))
+                 'AGENTS_TABLE', 'USER_POOL_ID', 'EMAIL_SENDERS_TABLE'))
 
 JOB_ID_RE: Final = re.compile(r'^er_[0-9a-f]{12}\Z')
 STATUS_COMPLETED: Final = 'completed'
@@ -235,6 +248,7 @@ PHASE_LINEAGE: Final = 'lineage'
 PHASE_WORKSPACE_PROJECTS: Final = project_people.STORE_PROJECTS
 PHASE_WORKSPACE_LINEAGE: Final = 'workspace_lineage'
 PHASE_PARTICIPANTS: Final = participants.STORE_PARTICIPANTS
+PHASE_EMAIL_SENDERS: Final = 'email_senders'
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
 PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
@@ -309,6 +323,8 @@ def _tables() -> dict[str, Any]:
                              (boards.STORE_BOARDS, FEATURE_REQUESTS_TABLE),
                              (members.STORE_MEMBERS, WORKSPACES_TABLE),
                              (participants.STORE_PARTICIPANTS, PARTICIPANTS_TABLE),
+                             # The email inbox's per-sender rows (an erasure by email, email_senders.py).
+                             (email_senders.STORE_WATERMARKS, EMAIL_SENDERS_TABLE),
                              # voc-engineering only with -c engineeringAgents=true (7.84.00); voc-agents in every
                              # build (7.451.00: the people fields; the engineering phases need both).
                              (engineering_lineage.STORE_ENGINEERING, ENGINEERING_TABLE),
@@ -1015,6 +1031,13 @@ def _erase_participants(walk: Walk, cursor: dict | None) -> dict | None:
     return _step_walk(walk, PHASE_PARTICIPANTS, cursor, eraser.step)
 
 
+def _erase_email_senders(walk: Walk, cursor: dict | None) -> dict | None:
+    """Delete, by key, the email inbox's per-sender rows of the erased address (``email_senders.py``), a scope a step."""
+    eraser = email_senders.SenderRowEraser(walk.run, walk.tables, str(walk.event.get('value') or ''),
+                                           clock=walk.clock)
+    return _step_walk(walk, PHASE_EMAIL_SENDERS, cursor, eraser.step)
+
+
 def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, from the engineering agents' memory, the person the address's account names (``agent_memory.py``)."""
     directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
@@ -1045,8 +1068,10 @@ def _phases(walk: Walk) -> list[str]:
 
     A retention window that retains nothing and replays owed lineage (``owed_only``) walks the registries and the
     lineage pass only. A job that names a workspace walks the item scan, its own Radar reviews (7.336.00's R1), (an
-    erasure by email) that workspace's projects, its participants and (7.170.00, with the user pool) its prioritization
+    erasure by email) that workspace's projects, its participants, its inbox's sender rows (``email_senders``, with
+    ``EMAIL_SENDERS_TABLE``) and (7.170.00, with the user pool) its prioritization
     board's ballots, its exports and its projects' lineage marks only; the deployment's erasure by email walks
+    ``email_senders`` right after the participants, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
     and the lineage passes. The feedback boards and the workspace
     memberships are the deployment's (not keyed by workspace), and there is no whole-source sweep. A form's test
@@ -1068,6 +1093,11 @@ def _phases(walk: Walk) -> list[str]:
     # still reaches them.
     if participants.applies(walk.run, walk.tables):
         projects_phase.append(PHASE_PARTICIPANTS)
+    # Then the email inbox's per-sender rows of the address (email_senders.py), the last of the people phases that
+    # walk the deployment's scope and the listed workspaces' (a workspace job's own): deleted by key, nothing any later
+    # phase reads or cites.
+    if email_senders.applies(walk.run, walk.tables):
+        projects_phase.append(PHASE_EMAIL_SENDERS)
     # Then (7.170.00) the prioritization boards' ballots of the address's person, after the people phases and before
     # the exports and the lineage passes: the deployment's board and every listed workspace's, or a workspace job's own.
     ballots_phase = [PHASE_BOARD_BALLOTS] if board_ballots.applies(walk.run, bool(USER_POOL_ID)) else []
@@ -1164,6 +1194,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_WORKSPACE_PROJECTS: _erase_from_projects,
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
+    PHASE_EMAIL_SENDERS: _erase_email_senders,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
     PHASE_BOARD_BALLOTS: _erase_board_ballots,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,

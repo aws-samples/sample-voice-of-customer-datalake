@@ -115,8 +115,13 @@ Feedback items are written once. A reply with new text is a **separate item shar
 `thread_id`**; the root item never changes.
 
 State lives in `voc-watermarks` (no new table), rows `email_intake#thread#…`, `#subject#…`,
-`#message#…`, `#forward#…` and `#sender#…`, each with a `ttl` (thread 90 days, subject 14, message
-30, forward 180, sender 2). Daily counters and caps live in `voc-aggregates`
+`#content#…`, `#message#…`, `#forward#…` and `#sender#…`, each with a `ttl` (thread 90 days, subject 14,
+content 14, message 30, forward 180, sender 2). The content row is the sender's address and the email's content
+hash, hashed together, naming the thread a re-sent copy joins; the sender row is the per-sender daily count,
+`email_intake#sender#<hash>#<day>` (the first 32 hex characters of the address's unsalted SHA-256 when SPF or DKIM
+passed, else of `domain:<sender domain>`; the UTC day), its key built by `lambda/shared/email_intake_keys.py`, the
+one source the erasure reads too. A workspace's rows are the same under `WS#{ws}#email_intake#…`, each listed in
+voc-aggregates' `WS#{ws}#WATERMARK_KEYS`. Daily counters and caps live in `voc-aggregates`
 (`EMAIL_INTAKE#stats` / day, `SETTINGS#email_intake` / `config`).
 
 ## Attachments
@@ -173,6 +178,26 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   the same key (its content hash), so it writes nothing new.
 - Customer data under `pii: redact` keeps no sender address, so an erasure by email cannot match it
   (there is nothing to match); under `allow` the lower-cased address is kept and erasure finds it.
+- <a id="erasure-of-the-state-rows"></a>**The state rows.** An erasure by email without a source (the deployment's,
+  or a workspace's own) also deletes the address's sender rows: voc-retention's `email_senders` phase
+  (`lambda/jobs/retention/email_senders.py`) reads the address as the intake reads a `From` header (`parseaddr`,
+  trimmed, lower-cased, through `lambda/shared/email_intake_keys.py`; a value with no `@`, or naming a `domain:`
+  bucket, reaches nothing) and deletes its counter rows of today and the 5 days before (the day, the 2-day `ttl` set
+  at its first count, then a 3-day allowance for DynamoDB's TTL sweep) by their exact keys, with no GetItem, Query or Scan of voc-watermarks (each DeleteItem
+  returns the deleted row only to count it), in the deployment's scope and every listed workspace's (the migrating
+  default's copies among them; a workspace's own erasure: its own), and in a workspace the directory rows of today
+  and the 8 days before (put again at every count, each one's `ttl` 2 days plus a 3-day margin after that count, then
+  the same sweep allowance, so one can outlive its counter row's window), counted on the job and audit rows
+  (`email_sender_rows_deleted`, the counter rows that existed). DynamoDB documents no bound on its TTL sweep
+  ("typically within a few days"): a sender or directory row it has not removed past its window stays until it does. IAM pins
+  these deletes to partitions only, every sender's rows and every plugin's directory rows of a workspace (TENETS.md
+  tenet 6's gaps); the code holds them to the erased address's keys. The other state rows are reached only by their
+  `ttl`: a forward is keyed on the original's content hash and keeps forwarder domains only, a subject row is the
+  subject and the sender's domain, threads and messages are ids, and the `domain:<domain>` sender bucket is
+  everyone's at the domain; no address leads to them without a Scan of voc-watermarks. A content row (the address
+  hashed with the email's content hash) is left to its 14-day `ttl` by choice: its key could be built from an erased
+  item's `metadata.message_hash`, but only for an item the erasure matches by address (`pii: allow`), never for a
+  forward (the row is the forwarder's), and only while the items phase holds the item; a follow-up.
 
 ## Costs
 

@@ -825,6 +825,7 @@
       "radarPeopleFields": "保存者または開始者の記録を削除した Radar の設定とスキャン: {{n, number}}",
       "agentPeopleFields": "この人物の記録を削除したエージェントとワークフローの情報: {{n, number}}",
       "agentsTurnedOff": "この人物として実行されていたエージェント (管理者が再びオンにするまでオフ): {{n, number}}",
+      "emailSenderRows": "削除したメール受信箱の送信者カウント: {{n, number}}",
       "engineeringRows": "更新したエンジニアリング実行の行: {{n, number}}",
       "unscopedRows": "ワークスペースを示さないためスキップした行: {{n, number}}"
     },

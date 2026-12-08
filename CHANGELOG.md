@@ -18,6 +18,103 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.473.00] - 2026-12-08
+
+The D5 bug rows, part 1: an erasure by email now reaches the email inbox's per-sender counters, the row 7.447.00
+named and left unfixed (TENETS.md D5).
+Rebuilt on train 29's f13219d23 (from 3e1716d64, built on c658ce88b): it sits beside 7.462.00's `agents_turned_off`
+and M3-4 part 1's mark and freeze reads in `RetentionMigrationPolicy`.
+
+### Fixed
+
+- **The inbox's sender counters erased by address** (`jobs/retention/email_senders.py`, new phase `email_senders`,
+  after the participants): the intake counts each authenticated sender's mail per day in voc-watermarks under
+  `email_intake#sender#<sha256(address)[:32]>#<day>` (a workspace's under `WS#{ws}#…`, with a directory row in
+  voc-aggregates' `WS#{ws}#WATERMARK_KEYS`), pseudonymous personal data no erasure reached. An erasure by email
+  without a source now reads the address as the intake reads a From header (`parseaddr`, trimmed, lower-cased:
+  `Name <a@x>` and `<a@x>` both name `a@x`) and hashes it exactly as the intake does, through one shared key
+  (`shared/email_intake_keys.py`, which `email_intake/state.py` `admit_sender` now uses too: the same bytes), and
+  deletes, by exact key, never a GetItem, Scan or Query, the address's counter rows of today and the 5 days before
+  (1 day + the 2-day `ttl` set at the day's first count + a 3-day `TTL_SWEEP_ALLOWANCE` for DynamoDB's TTL sweep),
+  and in a workspace their directory rows of today and the 8 days before (a directory row is put again at every
+  count, its `ttl` 2 days + the 3-day `DIRECTORY_MARGIN` after that count, then the same allowance, so it can
+  outlive its counter row's window); DynamoDB documents no bound on its sweep, so a row it has not removed past its
+  window stays until it does. At most 15 DeleteItems per scope. The scopes: the deployment's, then every listed
+  workspace's one step at a time (resumable after a hand-over; M2's `email-intake-dedupe` copies in the migrating
+  default among them), each workspace row's directory row with it; a workspace's own erasure reaches its own only.
+  The count goes on the job and audit rows (`email_sender_rows_deleted`). A counter is no item, so it leaves no
+  tombstone (one would keep its only name, the hash).
+- **What no address leads to stays reached only by its `ttl`**, now said in TENETS.md, docs/email-intake.md and
+  docs/source-policies.md: a forward row (keyed on the original's content hash; `forwarded_by` holds domains), a
+  subject row, and the shared `domain:<domain>` bucket of unauthenticated senders, which is never one person's: an
+  erased value with no `@` names no sender row (`sender_address_of`; a `domain:` bucket has none).
+- **Named, not fixed (7.473.00), in TENETS.md D5 as its own entry:** a content row (the sender's address hashed with
+  the email's `message_hash`) is left to its 14-day `ttl`: its key could be built from an erased item's
+  `message_hash` only for a `pii: allow` source (under the default `redact` the item keeps no address), never for a
+  forward (the row is the forwarder's, the item the original author's), and only while the items phase still holds
+  the item; the follow-up is an items-phase delete for a matched, non-forwarded email item.
+- **The erasure panel** (Settings, a source's erasure job): the job's `email_senders` phase is read, and the
+  "Email inbox sender counts deleted" counter shown, in all nine locales (`sourceProfilesApi.ts`, `erasureParts.tsx`,
+  `components.json`).
+
+### Changed
+
+- **voc-retention's role:** DeleteItem on voc-watermarks, pinned by `dynamodb:LeadingKeys` to `email_intake#sender#*`
+  and one workspace id's `WS#…#email_intake#sender#*` (its only grant on that table), and the aggregates'
+  key-pinned DeleteItem gains one workspace id's `WS#…#WATERMARK_KEYS` (IAM cannot pin the sort key; the code
+  deletes `email_intake#sender#…` sort keys only); `EMAIL_SENDERS_TABLE` in its environment. Every delete stays in the
+  role's inline policy; to keep that policy under its margin below CDK's split, the workspace status read (a read
+  only) moves from it into `RetentionMigrationPolicy` (`workspaceStatusReadStatement`, lib/utils/
+  workspace-resolution-grants.ts), the same statement as before. IAM cannot hold either delete to one sender: the
+  watermarks pattern reaches every sender's row, `domain:` buckets included, and the directory partition every
+  plugin's directory rows (a wrong delete would hide a live watermark from the workspace's hard delete); the code
+  holds both to the erased address's keys, named in TENETS.md tenet 6's gaps and docs/source-policies.md's grants
+  table.
+
+### Upgrade notes
+
+- **Deploy:** VocProcessingStack's voc-retention role gains the DeleteItem grants above and `EMAIL_SENDERS_TABLE`; the
+  workspace status read moves between two of its policies. The next `cdk deploy` updates them in place. No stored
+  data changes until an erasure by email runs.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_email_sender_erasure.py`, new (23): the deployment's rows of the window deleted for
+  the address, its case and spaces normalised; another address's, a `domain:` bucket's, a row older than the window
+  and the rows no address leads to (forward, content, subject, thread, message) untouched; a listed workspace's rows
+  and directory rows, and the migrating default's copies, deleted; a workspace's own erasure reaches only its own;
+  the phase does not apply without `EMAIL_SENDERS_TABLE`, for an erasure by author or of one source; the counts on the
+  job and audit rows; a hand-over mid-listing resumes at the next workspace; the grants name the keys the phase
+  deletes (a lockstep with lib/stacks/retention-email-senders.ts). 11 red on c658ce88b (the others guard what must
+  stay). Since review round 1 it also pins (no red possible: the guards were already there): a value with no `@` or
+  a `domain:` value deletes nothing end to end; a delete that fails mid-step fails the job with only the rows
+  deleted so far counted, and a rerun finishes; a workspace's directory row 6 to 8 days old is deleted (its counter row's window is unchanged) and
+  one 9 days old left (red on the one-window code).
+- `lambda/shared/test/test_email_intake_keys.py`, new (15), and `lambda/email_intake/test/test_sender_row_key.py`, new
+  (4): the one key, the window, the address's form (as a From header: a display name or angle brackets; a `domain:`
+  value and one without `@` name no sender), and the row the intake writes through `admit_sender` is the one the
+  erasure deletes.
+- `frontend/src/components/SourcesManager/erasureEmailSenders.test.tsx`, new (4): the phase read, the counter read and
+  shown, and none shown for a job that deleted no sender row. 3 red on c658ce88b.
+- `lib/stacks/retention-email-senders.test.ts`, new (3): the role is handed voc-watermarks and holds one DeleteItem
+  statement there, on the sender rows' partitions only; the directory partition in the aggregates' delete.
+- `lib/stacks/processing-stack-retention.test.ts` and `lib/customer-data-deletes.test.ts`: the pinned aggregates
+  delete names the directory partition (one entry each).
+
+### Tenet check
+
+- **D5 (customer data is never removed; a legal obligation is the only exception)** advanced: an erasure by email,
+  that obligation, now reaches the inbox's per-sender counters of the address in every scope and in M2's copies, by
+  exact key, and the rows it cannot reach from an address are named with the time their `ttl` removes them. A counter
+  is plumbing, not a Bronze or Silver item, so D5's tombstone (one per deleted item) does not apply: one would keep
+  the row's only name, the hash. **D8 (each workspace is its own boundary)** held: a workspace's own erasure reaches
+  its own rows only. **6 (build it as if it is already a service)**: a gap named, not held: DeleteItem alone on
+  voc-watermarks, pinned to the sender rows' partitions, every delete in the role's inline policy as before, but IAM
+  cannot hold either new delete to one sender's keys (the sort key and the hash cannot be pinned), so only the code
+  does: added to tenet 6's gaps. **D4 (full audit and lineage)** held: the count is on the job and audit rows. 1-5,
+  7, D1-D3, D6 and D7 untouched. **What it is not:** no new route; the content rows
+  (named, not fixed), the other names TENETS.md D5 lists (part 2) and the saved link rows (M3-5's) are not in it.
+
 ## [7.472.00] - 2026-12-08
 
 3g3-r2c: a plan proposed and approved in default's workspace keeps its agent steps and waits on its agent's run

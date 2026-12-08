@@ -856,6 +856,7 @@
       "radarPeopleFields": "Ajustes y análisis de Radar que ya no indican quién los guardó o inició: {{n, number}}",
       "agentPeopleFields": "Datos de agentes y flujos de trabajo que ya no nombran a la persona: {{n, number}}",
       "agentsTurnedOff": "Agentes que se ejecutaban como la persona, desactivados hasta que un administrador los vuelva a activar: {{n, number}}",
+      "emailSenderRows": "Recuentos de remitentes del buzón de correo eliminados: {{n, number}}",
       "engineeringRows": "Filas de ejecuciones de ingeniería actualizadas: {{n, number}}",
       "unscopedRows": "Filas omitidas que no indican un espacio de trabajo: {{n, number}}"
     },

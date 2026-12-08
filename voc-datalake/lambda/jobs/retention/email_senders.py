@@ -1,0 +1,140 @@
+"""voc-retention: an erasure by email reaches the email inbox's per-sender counters (TENETS.md D5, the D5 row of
+7.447.00, fixed in 7.473.00; docs/email-intake.md#erasure-of-the-state-rows, docs/multi-workspace.md "Email intake per
+workspace").
+
+What the inbox keeps about a sender (voc-watermarks, keyed on ``source`` alone; email_intake/state.py): its per-sender
+daily count, ``email_intake#sender#<hash>#<day>`` (a workspace's ``WS#{ws}#email_intake#sender#…``, listed in
+voc-aggregates' ``WS#{ws}#WATERMARK_KEYS`` / ``email_intake#sender#…``), where ``<hash>`` is the unsalted SHA-256 of
+the sender's address (its first 32 hex characters) when SPF or DKIM passed: pseudonymous personal data, a count and a
+``ttl`` (``SENDER_TTL``, 2 days). The key is built by shared/email_intake_keys.py, the one source the intake writes it
+with, so the address leads to it: the address read as the intake reads a ``From`` header (``sender_address_of``:
+``parseaddr``, trimmed, lower-cased, as email_intake/guards.py ``sender_address``; a value with no ``@``, or naming a
+``domain:`` bucket, which has no ``@``, reaches nothing), each day of the counter rows' window
+(``SENDER_ERASURE_DAYS``: today and the 5 days before, the row's ``ttl`` then ``TTL_SWEEP_ALLOWANCE``, 3 days, for
+DynamoDB's TTL sweep, the arithmetic beside the constant) deleted by its exact key, one DeleteItem each (``ReturnValues`` ``ALL_OLD``: the deleted row comes back only to be counted, so only a row that
+existed is, ``email_sender_rows_deleted``); no GetItem, Query or Scan of voc-watermarks. DynamoDB documents no bound
+on its TTL sweep ("typically within a few days"): a row it has not removed past its window is left, until it does.
+A DeleteItem that fails raises: the step, and the job, fail with it (nothing counted for that row), and the next
+erasure of the address deletes what is left (every delete is idempotent). In a workspace each day's directory row
+goes too (its exact key, after that day's row: the hard delete's way to a row stays while the row does), counted with
+nothing (it holds the same hash), over a window of its own (``DIRECTORY_ERASURE_DAYS``: today and the 8 days before):
+it is put again at every count of its day, its ``ttl`` ``SENDER_TTL`` plus ``DIRECTORY_MARGIN`` after that count, so a
+directory row of a day older than the counter rows' window can still be there after its row is gone, and is deleted
+whether or not the row still exists. Every day of each window is tried, whether or not an earlier day had a row.
+
+Which scopes: the deployment's erasure by email without a source deletes the deployment's rows, then every listed
+workspace's (workspaces.py ``listing_page``, its re-walk too: every one, as a former sender's rows stay in a workspace's
+inbox): the migrating default is listed, so M2's ``email-intake-dedupe`` copies (``WS#{d}#email_intake#sender#…``,
+each listed in default's directory) go as a workspace's. A workspace's own erasure by email deletes its own rows only
+(its cursor may name no other, ``workspaces.checked_page``). Without voc-workspaces the deployment's job deletes its own
+scope's only. Every other erasure (by author, source id, CSV row, or of one source) and a retention window do not
+apply; nor does a build without ``EMAIL_SENDERS_TABLE``.
+
+Not reached, left to their ``ttl`` (TENETS.md D5): the rows no address leads to, because their key is a hash of
+something else, so finding them would need a Scan of voc-watermarks: a forward (``forward#<content hash>``, its
+``forwarded_by`` the forwarders' domains, 180 days), a subject row (subject and domain, 14 days), a thread and a
+message (ids; 90 and 30 days). Nor the ``domain:<domain>`` bucket an unauthenticated sender is counted in: shared by
+everyone at the domain, no one person's. And, by choice, a content row (``content#<hash of address|content hash>``,
+14 days): its key could be built from an erased item's ``metadata.message_hash`` (email_intake/compose.py
+``build_message``), but only for an item the erasure matches by its address (a source under ``pii: allow``; the
+default ``redact`` keeps no address), never for a forward (its content row is the forwarder's address, the item's the
+original author's), and only in the items phase, while the item exists: a follow-up, not this phase.
+
+IAM (lib/stacks/retention-email-senders.ts): the DeleteItem on ``email_intake#sender#*`` reaches every sender's row,
+``domain:`` buckets included, and the one on voc-aggregates' ``WS#{ws}#WATERMARK_KEYS`` every plugin's directory rows
+of that workspace (a wrong delete would hide a live watermark from its hard delete): tenet 6's gap, held by this code
+to the erased address's keys only.
+
+No tombstone (as the asks' senders, participants.py, record each ask but not the address): a counter row is no item,
+it holds a count and a ``ttl``, and its only name is the address's hash, which a record of it would keep; the job and
+audit rows carry the count (runs.py, as ``board_ballots_erased``). A workspace's exports are not touched: an export
+never carries voc-watermarks (jobs/workspace_export/entities.py ``NOT_EXPORTED``).
+
+The cursor: the workspace walk's own state (workspaces.py) and, the deployment's, ``deployment_done``. One step deletes
+one scope's rows (at most ``SENDER_ERASURE_DAYS + DIRECTORY_ERASURE_DAYS`` DeleteItems: 15) or reads one page of the listing; a hand-over
+resumes at the next workspace (every delete is idempotent).
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from jobs.retention import workspaces
+from jobs.retention.members import STORE_MEMBERS
+from jobs.retention.runs import email_without_source
+from shared.email_intake_keys import (
+    DIRECTORY_ERASURE_DAYS,
+    erasure_days,
+    sender_address_of,
+    sender_directory_key,
+    sender_row_key,
+)
+from shared.ingest_tables import table_view
+from shared.retention import EMAIL_SENDER_ROW_COUNTER
+from shared.ws_repo import WATERMARK_PARTITION, WORKSPACE_FIELD, WorkspaceScope, scope_from_message
+
+__all__ = ['STORE_WATERMARKS', 'SenderRowEraser', 'applies']
+
+#: The phase's name (handler.py) and voc-watermarks' key in the walk's tables.
+STORE_WATERMARKS: Final = 'watermarks'
+DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
+
+
+def applies(run: Mapping[str, Any], tables: Mapping[str, Any]) -> bool:
+    """An erasure by email that is not limited to a source, the deployment's or a workspace's own, with voc-watermarks
+    configured (``EMAIL_SENDERS_TABLE``)."""
+    return email_without_source(run) and STORE_WATERMARKS in tables
+
+
+class SenderRowEraser:
+    """One erasure's walk of the inbox's sender rows (the module docstring), one step at a time."""
+
+    def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], value: str, *,
+                 clock: Callable[[], datetime] = workspaces.utc_now) -> None:
+        # The address first: None (no '@') makes every step a no-op.
+        self._address = sender_address_of(value)
+        self._run, self._clock = run, clock
+        self._watermarks, self._aggregates = tables[STORE_WATERMARKS], tables['aggregates']
+        self._workspaces = tables.get(STORE_MEMBERS)
+
+    def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        """One step from ``cursor`` (None: the start), and the cursor of the next; None once done: the deployment's
+        rows (its job's first step), else the next carried workspace's, else the listing's next page, else the end."""
+        if self._address is None:
+            return None
+        only = workspaces.named(self._run)
+        if not cursor:
+            here = workspaces.start(self._run, self._clock)
+            if only is None:
+                self._erase_in(None)
+                here[DEPLOYMENT_DONE] = True
+            return here
+        here = dict(cursor)
+        if only is None and here.get(DEPLOYMENT_DONE) is not True:
+            # A deployment's cursor that does not say its own rows went: walking on would skip them.
+            raise ValueError("a deployment's cursor does not say the deployment's sender rows were erased")
+        page = workspaces.checked_page(self._run, here)
+        if page:
+            scope = scope_from_message({WORKSPACE_FIELD: page[0]})
+            with workspaces.inside(scope):
+                self._erase_in(scope)
+            return {**here, 'ws': page[1:]}
+        if here.get('listing_done') or self._workspaces is None:
+            return None
+        return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
+
+    def _erase_in(self, scope: WorkspaceScope | None) -> None:
+        """Each day's counter row of the address in ``scope`` deleted by its key over the counter rows' window (counted
+        when it existed), and in a workspace each day's directory row after it, over the directory rows' longer window."""
+        rows = table_view(scope, self._watermarks, WATERMARK_PARTITION)
+        address = str(self._address)
+        today = self._clock().astimezone(UTC).date()
+        counted = set(erasure_days(today))
+        for day in erasure_days(today, DIRECTORY_ERASURE_DAYS):
+            if day in counted:
+                gone = rows.delete_item(sender_row_key(address, day, scope), ReturnValues='ALL_OLD').get('Attributes')
+                if gone:
+                    workspaces.count(self._run, EMAIL_SENDER_ROW_COUNTER)
+            if scope is not None:
+                table_view(scope, self._aggregates).delete_item(sender_directory_key(address, day, scope))

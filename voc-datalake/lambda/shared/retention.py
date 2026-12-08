@@ -224,6 +224,9 @@ AGENT_PEOPLE_FIELDS_COUNTER: Final = 'agent_people_fields_cleared'
 # (VBF-2 part b2) The agents an erasure by email turned off because they ran as the person: off and ownerless until
 # an administrator turns one on again and becomes its owner (jobs/retention/person_fields.py ``_turned_off``).
 AGENTS_TURNED_OFF_COUNTER: Final = 'agents_turned_off'
+# The email inbox's per-sender counter rows an erasure by email deleted (voc-watermarks, the address's rows of the
+# last days in the deployment's scope and the workspaces': jobs/retention/email_senders.py); only rows that existed.
+EMAIL_SENDER_ROW_COUNTER: Final = 'email_sender_rows_deleted'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -233,7 +236,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
                                     BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER,
                                     RADAR_PEOPLE_FIELDS_COUNTER, AGENT_PEOPLE_FIELDS_COUNTER,
-                                    AGENTS_TURNED_OFF_COUNTER)
+                                    AGENTS_TURNED_OFF_COUNTER, EMAIL_SENDER_ROW_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

@@ -215,7 +215,7 @@ export type ErasureJobField = typeof JOB_FIELDS[number]
 /** The worker's phases in order (lambda/jobs/retention/handler.py). */
 const ERASURE_PHASES = [
   'registries', 'items', 'form_tests', 'exports', 'radar', 'boards', 'members', 'raw', 'lineage', 'workspace_projects',
-  'workspace_lineage', 'participants', 'agent_memory', 'board_ballots', 'engineering_lineage',
+  'workspace_lineage', 'participants', 'email_senders', 'agent_memory', 'board_ballots', 'engineering_lineage',
 ] as const
 
 const ERASURE_STATUSES = ['queued', 'running', 'completed', 'failed'] as const
@@ -271,6 +271,9 @@ const OutcomeCountersSchema = z.object({
   agent_people_fields_cleared: count,
   /** VBF-2 part b2: the agents that ran as the person, turned off and left without an owner. */
   agents_turned_off: count,
+  /** 7.473.00: the email inbox's per-sender counter rows of the address an erasure by email deleted (the rows that
+   *  existed; lambda/jobs/retention/email_senders.py). */
+  email_sender_rows_deleted: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

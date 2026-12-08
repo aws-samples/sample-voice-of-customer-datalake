@@ -86,10 +86,12 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       // Their own partitions only: never a form's definition, revision or funnel row (the forms partitions).
       // 7.170.00: and the prioritization boards', the deployment's and one workspace's (an erased ballot's old key).
       scope: ['FEEDBACK_FORM_TEST', 'WS#ws_??????????????????????????#FEEDBACK_FORM_TEST',
+        'WS#ws_??????????????????????????#WATERMARK_KEYS',
         'PRIORITIZATION', 'WS#ws_??????????????????????????#PRIORITIZATION'],
       why: 'erasure requests and the feedback_form retention window reach the forms\' test responses (the '
         + 'deployment\'s or one workspace\'s); an erasure by email deletes the person\'s prioritization ballots '
-        + '(lambda/jobs/retention/board_ballots.py)',
+        + '(lambda/jobs/retention/board_ballots.py) and a workspace\'s directory rows of its email inbox\'s sender '
+        + 'rows (lambda/jobs/retention/email_senders.py)',
     },
     [PROJECTS_API]: {
       scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW', `WS#${ONE_WORKSPACE}#PRIORITIZATION`,

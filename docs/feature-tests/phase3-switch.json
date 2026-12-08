@@ -94072,6 +94072,63 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "e1b8b385074cb7dcba9d781425eedd348c981d4d"
       }
+    },
+    {
+      "id": "7.473.00",
+      "aliases": [
+        "7.473.0"
+      ],
+      "title": "The D5 bug rows, part 1: an erasure by email now reaches the email inbox's per-sender counters, the row 7.447.00 named and left unfixed (TENETS.md D5).",
+      "source": {
+        "changelog": "7.473.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheDeploymentsSenderRows::test_the_addresss_rows_of_the_window_are_deleted",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e4299c5fff741aa2cc3ffbeba085d5bb3d49b26f86d1ab4beac20a882ba3b52b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheWorkspacesSenderRows::test_a_listed_workspaces_rows_are_deleted",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e4299c5fff741aa2cc3ffbeba085d5bb3d49b26f86d1ab4beac20a882ba3b52b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheWorkspacesSenderRows::test_the_migrating_defaults_copy_is_deleted",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e4299c5fff741aa2cc3ffbeba085d5bb3d49b26f86d1ab4beac20a882ba3b52b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_email_sender_erasure.py::TestTheCounts::test_the_job_and_audit_rows_count_the_rows_that_existed",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e4299c5fff741aa2cc3ffbeba085d5bb3d49b26f86d1ab4beac20a882ba3b52b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

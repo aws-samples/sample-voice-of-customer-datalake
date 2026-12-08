@@ -13,7 +13,9 @@ Two tables, no new one (plan, "Dedupe and threading"):
   - ``email_intake#forward#<content hash>``: the item made from a forwarded original,
     ``forwarded_by`` (a set of forwarder DOMAINS, never addresses) and ``forwards``.
   - ``email_intake#sender#<sender hash>#<day>``: the per-sender daily count, keyed on the
-    address when SPF or DKIM passed, else on ``domain:<sender domain>`` (``intake._sender_bucket``).
+    address when SPF or DKIM passed, else on ``domain:<sender domain>`` (``intake._sender_bucket``). Its key is
+    built by shared/email_intake_keys.py (``sender_tail``), the one source voc-retention's erasure by email reads
+    too (jobs/retention/email_senders.py), so an erased address's rows of the last days are found by their key.
 - ``voc-aggregates``: the caps row and the day's counters (``shared.email_intake_settings``).
 
 Every counter is an atomic ``ADD``; a cap is a conditional ``ADD``, so concurrent workers
@@ -29,7 +31,6 @@ the rows that can still exist.
 """
 from __future__ import annotations
 
-import hashlib
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -38,6 +39,8 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.email_intake_keys import DIRECTORY_MARGIN, SENDER_TTL, sender_tail
+from shared.email_intake_keys import key_hash as _hash
 from shared.email_intake_settings import (
     ADDRESS_ENABLED,
     CONFIG_KEY,
@@ -58,14 +61,9 @@ THREAD_TTL: Final = timedelta(days=90)
 SUBJECT_WINDOW: Final = timedelta(days=14)
 MESSAGE_TTL: Final = timedelta(days=30)
 FORWARD_TTL: Final = timedelta(days=180)
-SENDER_TTL: Final = timedelta(days=2)
 STATS_TTL: Final = timedelta(days=90)
-#: How long a workspace's directory row outlives its dedupe row (DynamoDB's TTL deletes within about two days).
-DIRECTORY_MARGIN: Final = timedelta(days=3)
-
-
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode('utf-8')).hexdigest()[:32]
+# SENDER_TTL and DIRECTORY_MARGIN are shared/email_intake_keys.py's: the erasure's window of sender rows is built on
+# them; ``_hash`` is its ``key_hash``.
 
 
 def _tail(kind: str, *parts: str) -> str:
@@ -215,7 +213,7 @@ class IntakeState:
     def admit_sender(self, sender_bucket: str) -> bool:
         """Count one more email for ``sender_bucket`` (an address or ``domain:<d>``) today; False past the cap."""
         ttl = _epoch(SENDER_TTL)
-        key = self._listed(_tail('sender', _hash(sender_bucket), self.day), ttl)
+        key = self._listed(sender_tail(sender_bucket, self.day), ttl)
         return self._capped_add(self._watermarks, key, 'count', self.caps()['sender_daily_cap'], ttl)
 
     def spend_model_call(self) -> bool:

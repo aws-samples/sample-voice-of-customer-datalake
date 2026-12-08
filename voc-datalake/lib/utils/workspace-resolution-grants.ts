@@ -111,6 +111,12 @@ export function grantWorkspaceStatusRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_STATUS_ATTRIBUTES);
 }
 
+/** {@link grantWorkspaceStatusRead}'s statement, for a customer-managed policy to hold instead of a role's own one
+ *  (the retention worker's, whose inline policy is at its size margin: lib/stacks/retention-worker.ts). */
+export function workspaceStatusReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {
+  return workspaceAttributeReadStatement(workspacesTable, WORKSPACE_STATUS_ATTRIBUTES);
+}
+
 /** What the category reprocess reads of a workspace's `META` to know the first day its data can hold: the keys and
  *  `created_at` (LOCKSTEP with lambda/shared/ws_repo.py `CREATED_AT_READ_ATTRIBUTES`, which
  *  lib/stacks/processing-stack-consolidated.test.ts holds equal). */

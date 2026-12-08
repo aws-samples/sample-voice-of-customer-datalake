@@ -37,6 +37,7 @@ from email_intake import compose, guards, mime, model_calls, text_cleanup
 from email_intake.raw_keep import FILTERED_REASONS, keep_raw
 from email_intake.state import IntakeState
 from shared.converse import BedrockThrottlingError
+from shared.email_intake_keys import DOMAIN_BUCKET_PREFIX
 from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
@@ -266,7 +267,7 @@ def _sender_bucket(message: EmailMessage, sender: str) -> str:
     verdicts = _auth_verdicts(message)
     if 'PASS' in (verdicts.get('spf'), verdicts.get('dkim')):
         return sender
-    return f'domain:{_domain(sender)}'
+    return f'{DOMAIN_BUCKET_PREFIX}{_domain(sender)}'
 
 
 def _admitted(ctx: IntakeContext, prepared: _Prepared) -> bool:

@@ -887,6 +887,7 @@
       "radarPeopleFields": "Ustawienia i skany Radaru, które nie wskazują już, kto je zapisał lub uruchomił: {{n, number}}",
       "agentPeopleFields": "Dane agentów i przepływów pracy, które nie wskazują już tej osoby: {{n, number}}",
       "agentsTurnedOff": "Agenci działający jako ta osoba, wyłączeni, dopóki administrator ich ponownie nie włączy: {{n, number}}",
+      "emailSenderRows": "Usunięte liczniki nadawców skrzynki e-mail: {{n, number}}",
       "engineeringRows": "Zaktualizowane wiersze uruchomień inżynieryjnych: {{n, number}}",
       "unscopedRows": "Pominięte wiersze bez obszaru roboczego: {{n, number}}"
     },

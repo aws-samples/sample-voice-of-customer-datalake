@@ -329,7 +329,8 @@ export class VocProcessingStack extends VocStack {
       kmsKey, feedbackTable, aggregatesTable,
       radarTable: props.radarTable,
       projectsTable,
-      featureRequestsTable: props.featureRequestsTable,
+      // voc-watermarks: an erasure by email deletes the email inbox's sender rows of the address (email_senders.py).
+      featureRequestsTable: props.featureRequestsTable, watermarksTable: props.watermarksTable,
       // voc-agents in every build (7.451.00, VBF-2 part b1: the people fields); engineering: 3g3-b, 7.84.00.
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, agentsTable: props.agentsTable,
       // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).

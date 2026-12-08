@@ -856,6 +856,7 @@
       "radarPeopleFields": "Configurações e varreduras do Radar que já não indicam quem as salvou ou iniciou: {{n, number}}",
       "agentPeopleFields": "Dados de agentes e fluxos de trabalho que já não indicam a pessoa: {{n, number}}",
       "agentsTurnedOff": "Agentes que eram executados como a pessoa, desativados até que um administrador os volte a ativar: {{n, number}}",
+      "emailSenderRows": "Contagens de remetentes da caixa de entrada eliminadas: {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
       "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}"
     },
