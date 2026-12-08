@@ -75,8 +75,9 @@ Routes:
   (``link_routed_elsewhere``), a ``ttl`` that is no epoch second, a saved row not equal to the link
   (``saved_link_differs``) and one routed between the read and the write (``link_changed``); a link whose deployment
   row has expired is counted ``missing``. The saved rows hold a link's secret and its reviewers' addresses: they are
-  never printed or logged, and M3-5's open-writes step deletes them before the lock is released (the lead's (b),
-  2026-12-08; no erasure runs while M3 holds it). Each routing row is recorded by its routing fields.
+  never printed or logged, and M3-5 deletes them before it releases the lock, or the rollback after it writes the
+  links back (``drop_saved_links``, voc-lead's 2026-12-08 03:09 (b)). Each routing row is recorded by its routing
+  fields.
 """
 from __future__ import annotations
 
@@ -117,6 +118,8 @@ ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 ROUTE_FORMS: Final = 'forms'
 ROUTE_PLUGINS: Final = 'plugins'
 ROUTE_REVIEW_LINKS: Final = 'review-links'
+#: M3-5's deletion of the review links' saved rows (not a route: it serves nothing and records nothing).
+DROP_SAVED_LINKS: Final = 'drop-saved-links'
 #: voc-projects, the tokens', the sessions' and default's projects' table (M1's family table name, the stack's).
 PROJECTS_TABLE: Final = 'voc-projects'
 TOKENS_TABLE: Final = PROJECTS_TABLE
@@ -152,6 +155,8 @@ LINK_ROUTING_FIELDS: Final = ('pk', 'sk', ROUTE_WORKSPACE_FIELD, 'routed_at', 't
 #: Where the deployment's link row a routing row overwrites is kept, in default's control partition (the design's
 #: ``MIGRATION#docshare#{id}``): for the hold's rollback to write it back.
 SAVED_LINK_SK_PREFIX: Final = 'MIGRATION#docshare#'
+#: The saved row's copy of the link (what ``drop_saved_links`` deletes only a row holding).
+SAVED_LINK_ATTRIBUTE: Final = 'link'
 #: The serving record's sort key head in default's control partition, its closing record's tail, a digest's bytes.
 SERVING_SK_PREFIX: Final = 'MIGRATION#serving#'
 END_SK: Final = 'end'
@@ -222,6 +227,12 @@ class Store:
     #: A family table's whole row at ``key``, strongly consistent, or None: only for a row the route saves as it is
     #: (a review link's, its secret and audience included, never printed or logged).
     read_full: Callable[[str, dict[str, str]], Row | None]
+    #: One strongly consistent page of a voc-workspaces partition's rows whose sort key starts with a prefix,
+    #: projected to the fields named (``query_page``'s, in the control table).
+    query_control: Callable[[str, str, tuple[str, ...], Cursor], tuple[list[Row], Cursor]]
+    #: A voc-workspaces row deleted only while it holds the attribute named (a saved link row its ``link``): False
+    #: when it is gone, or not such a row.
+    delete_control: Callable[[dict[str, str], str], bool]
 
 
 def _no_guard() -> None:
@@ -614,6 +625,40 @@ def _route_link(store: Store, ws: str, share: str, link: Row, counts: Counts, se
     serving.append(routing)
 
 
+def drop_saved_links(store: Store, ws: str, *, apply: bool, guard: Callable[[], None] = _no_guard,
+                     max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The review links' saved rows (``route_review_links``: voc-workspaces ``WS#{d}`` / ``MIGRATION#docshare#{id}``)
+    deleted, M3-5's open-writes step's last write before it releases the lock (voc-lead, 2026-12-08 03:09, R4's (b)):
+    they hold a link's secret and its reviewers' addresses, no erasure by email reaches them, no rollback can use them
+    once writes open, and no erasure of the deployment's scope runs while M3 holds the lock (a drop that stops leaves
+    the rest for a rerun: the design's named gap). A page at a time, ``guard`` before each; a dry run
+    counts them and deletes nothing. Only default's own saved link rows are read: no other control row, no other
+    workspace's; each is deleted only while it holds its ``link``. The rollback (M4) calls it too, after it writes the
+    links back. The report holds counts only."""
+    counts = {'read': 0, 'dropped': 0}
+    try:
+        _drop_pages(store, ws, counts, apply=apply, guard=guard, max_pages=max_pages)
+    except RouteStopped as stopped:
+        return {'route': DROP_SAVED_LINKS, 'status': 'stopped', 'reason': stopped.reason, **counts}
+    return {'route': DROP_SAVED_LINKS, 'status': 'ready', 'outcome': 'dropped' if apply else 'would_drop', **counts}
+
+
+def _drop_pages(store: Store, ws: str, counts: Counts, *, apply: bool, guard: Callable[[], None],
+                max_pages: int) -> None:
+    """Default's saved link rows page by page; RouteStopped past ``max_pages`` (what it did not reach is kept)."""
+    cursor: Cursor = None
+    for _page in range(max_pages):
+        guard()
+        rows, cursor = store.query_control(f'WS#{ws}', SAVED_LINK_SK_PREFIX, ('pk', 'sk'), cursor)
+        for row in rows:
+            counts['read'] += 1
+            if apply and store.delete_control({'pk': str(row['pk']), 'sk': str(row['sk'])}, SAVED_LINK_ATTRIBUTE):
+                counts['dropped'] += 1
+        if cursor is None:
+            return
+    raise RouteStopped(PAGE_CAP_REACHED)
+
+
 def _written(write: Callable[[], Any]) -> bool:
     """``write`` (a conditional one) sent: True when it was, False when its condition failed (any other error
     raises)."""
@@ -634,6 +679,10 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
 
     def query_page(table: str, pk: str, sk_prefix: str, fields: tuple[str, ...],
                    cursor: Cursor) -> tuple[list[Row], Cursor]:
+        return query_from(resource.Table(tables[table]), pk, sk_prefix, fields, cursor)
+
+    def query_from(target: Any, pk: str, sk_prefix: str, fields: tuple[str, ...],
+                   cursor: Cursor) -> tuple[list[Row], Cursor]:
         projected = {f'#f{index}': name for index, name in enumerate(dict.fromkeys(('pk', 'sk', *fields)))}
         by_prefix = bool(sk_prefix)  # DynamoDB refuses an empty prefix: none reads the whole partition
         request: dict[str, Any] = {
@@ -643,7 +692,7 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
             'ConsistentRead': True, 'ProjectionExpression': ', '.join(projected), 'Limit': page_rows}
         if cursor:
             request['ExclusiveStartKey'] = dict(cursor)
-        response = resource.Table(tables[table]).query(**request)
+        response = target.query(**request)
         return list(response.get('Items', [])), response.get('LastEvaluatedKey')
 
     def set_if_absent(table: str, key: dict[str, str], attribute: str, value: str, **expect: str) -> bool:
@@ -679,4 +728,7 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
     return Store(query_page=query_page, set_if_absent=set_if_absent, put_over=put_over, read_full=read_full,
                  read_row=lambda table, key, fields: read_from(resource.Table(tables[table]), key, fields),
                  put_record=lambda record: workspaces.put_item(Item=dict(record)), put_control=put_control,
-                 read_control=lambda key, fields: read_from(workspaces, key, fields))
+                 read_control=lambda key, fields: read_from(workspaces, key, fields),
+                 query_control=lambda pk, prefix, fields, cursor: query_from(workspaces, pk, prefix, fields, cursor),
+                 delete_control=lambda key, held: _written(lambda: workspaces.delete_item(
+                     Key=key, ConditionExpression='attribute_exists(#held)', ExpressionAttributeNames={'#held': held})))

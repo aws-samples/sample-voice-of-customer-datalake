@@ -18,6 +18,50 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.463.00] - 2026-12-08
+
+3h-M3-4 R4's (b), as voc-lead chose it (2026-12-08 03:09): M3-5 deletes the review links' saved rows before it
+releases the lock. Only the operator's migration scripts and the design change (each Lambda's `APP_VERSION` moves
+with the version).
+
+### Added
+
+- **`drop_saved_links`** (`scripts/workspaces/migration_routes.py`): default's saved link rows (voc-workspaces
+  `WS#{d}` / `MIGRATION#docshare#{id}`, 7.449.00's `route_review_links`), each holding a link's secret and its
+  reviewers' addresses, deleted a page at a time (each only while it holds its `link`), the run's guard before each
+  page; a dry run counts them and deletes nothing. It reads no other control row and no other workspace's, and its
+  report holds counts only. Nothing calls it yet: M3-5's open-writes step will call it last, before it releases the
+  lock (no rollback can use the rows once writes open), and M4's rollback after it writes the links back, once those
+  land; until then M3 must not open writes (TENETS.md D5, 7.449.00): both under the lock, which
+  an erasure of the deployment's scope waits for (a workspace's own erasure never reaches these rows).
+- The routes' store: `query_control` and `delete_control` (voc-workspaces).
+
+### Not changed, said
+
+- **A gap, named in the design:** if M3 dies after the mark and before step 7 or a rollback (its lock goes stale
+  while the freeze keeps the saved rows), or the drop stops (the lock lost, its page cap) and the lock is released
+  with rows left, an erasure that then takes the lock does not reach them. The operator
+  resumes M3 or rolls back by hand (the freeze row's age alarm and the resume path are the design's follow-ups); the
+  cleanup deletes them last as the backstop.
+
+### Changed
+
+- `docs/multi-workspace.md`, "The cut-over mark": step 5's saved link rows are deleted under M3's lock, at step 7
+  before the lock is released or by the rollback after it writes the links back (was: reached by an erasure by
+  email and deleted by the cleanup); step 7 and the rollback say so, step 7 what a stopped drop leaves; the older
+  lines (the records' secrecy, P3's line for M3) agree; "no rollback after writes open" no longer keeps them.
+- `migration_routes.py`'s module docstring: the saved rows' removal named (was: the lead's open choice).
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `drop_saved_links` beside the routes' seams, until the runner lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_drop_links.py` (new, against moto): a dry run counts and deletes nothing;
+  each of default's saved link rows is deleted and nothing else (its META, its serving records, its migration key,
+  another workspace's saved row); a rerun deletes nothing more; one row a page deletes every page; a lost lock stops
+  it before any delete; past the page cap it stops and keeps what it did not reach; a row under the prefix holding
+  no `link` is kept; its report holds no secret or address. Each red before the function (the `link` hold on review
+  round 1's).
+
 ## [7.462.00] - 2026-12-08
 
 An erasure by email turns off every agent that ran as the person and clears its owner; the administrator who turns

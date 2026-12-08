@@ -2677,9 +2677,10 @@ link's id.
     would hold the same cursor in several writes, which a stop between them would leave out of step, and the redo
     would count rows twice. One row is one write, atomic.
 - **The records are secret.** A Scan cursor and a digest record are keyed by the item's keys, and those hold a
-  review link's id (`DOCSHARE#{id}`, a secret), a person's sub (`USER#{sub}`) and more. Like `MIGRATION#docshare#…`,
-  the checkpoint and digest records are never printed or logged (a report names a partition by its family and a
-  keyed hash), an erasure by email reaches those that name the person, and the cleanup or the discard deletes them.
+  review link's id (`DOCSHARE#{id}`, a secret), a person's sub (`USER#{sub}`) and more. Like `MIGRATION#docshare#…`
+  (which step 7 or the rollback deletes under the lock, the Routes step's line), the checkpoint and digest records
+  are never printed or logged (a report names a partition by its family and a keyed hash), an erasure by email
+  reaches those that name the person, and the cleanup or the discard deletes them.
 - **Stored digests are keyed.** Every digest the migration stores (per item, per partition, per prefix, and those
   in its reports) is an HMAC-SHA-256 under a key that exists only for this migration: a data key KMS generates
   under the customer-managed key at M1, kept only wrapped beside the records and destroyed with them by the cleanup
@@ -3127,11 +3128,11 @@ link's id.
     deployment's links serve their reviewers until M3 makes each `DOCSHARE#{id}` default's routing row at the mark.
     The copied threads' `SHARE` pointers (P1) name links default holds from here on, so M3's verify can follow it.
     For M3: the Routes step's `MIGRATION#docshare#{id}` records (each a link's secret and reviewers' addresses) are
-    removed by the 30 days' mirrored deletes with their project and reached by default's hard delete with its control
-    rows; the verify compares links one way (every link has a registry row; the registries' ids equal, the backfill's
-    rows left out), a link past its `ttl` no mismatch; and, under the freeze before Routes, it refuses a link of a
-    project the deployment deleted since its page's `META` read (the deployment's delete takes no migration lock), so
-    a deleted project's link is never routed.
+    deleted under M3's lock, at step 7 or by the rollback (the Routes step's own line), and reached by default's hard
+    delete with its control rows until then; the verify compares links one way (every link has a registry row; the
+    registries' ids equal, the backfill's rows left out), a link past its `ttl` no mismatch; and, under the freeze
+    before Routes, it refuses a link of a project the deployment deleted since its page's `META` read (the
+    deployment's delete takes no migration lock), so a deleted project's link is never routed.
   - **The documents library (P4, 7.411.00):** `migrate_copy.py library` copies the `LIBRARY` partition (items, slug
     guards, the count) and each item's passages, the embeddings as they are, under default's prefix
     (`scripts/workspaces/migration_library.py`; the step's page guard is `LibraryRegistries`, the run's clock its
@@ -3331,11 +3332,16 @@ could if the runner freed the lock while frozen.
 5. **Routes.** In pages: each `DOCSHARE#{id}` row becomes default's routing row, each form gets its lookup row, each
    token and grant its `workspace`, default's plugins' `PLUGIN#` rows (M2's plugins step wrote them, settings first;
    M3 reads and records them, 7.445.00), and the old webhook address its route to default. The deployment's link
-   rows these overwrite are kept, for a rollback before writes open, in default's
-   control partition (`WS#{d}` / `MIGRATION#docshare#{id}`): they hold a link's secret and a reviewer's address, so
-   the record is never printed or logged, and no erasure runs while it exists (the migration lock is held from the
-   freeze on): M3-5's open-writes step deletes it before it releases the lock (`drop_saved_links`, the lead's (b),
-   2026-12-08), and the discard deletes it too.
+   rows these overwrite are kept, for a rollback before writes open, in default's control partition (`WS#{d}` /
+   `MIGRATION#docshare#{id}`, 7.449.00): they hold a link's secret and a reviewer's address, so the record is never
+   printed or logged, and no erasure by email reaches it: it is deleted under M3's lock, which an erasure of the
+   deployment's scope waits for (jobs/retention/migration_hold.py; a workspace's own erasure never reaches these),
+   by step 7 before it releases the lock (`drop_saved_links`, 7.463.00: no rollback can use it once writes open), or
+   by the rollback after it writes the links back (before it lifts the freeze). **A gap, named:** if M3 dies after
+   the mark and before either, or the drop stops (the lock lost, its page cap) and the lock is released with rows
+   left, an erasure that then takes the lock does not reach them; the operator resumes M3, reruns the drop or rolls
+   back by hand (the freeze row's age alarm and the resume path, follow-ups below), and the cleanup deletes them
+   last as the backstop.
    **The rows that now serve default** (each `DOCSHARE#{id}` route, each `FORM#{id}` lookup, each token and grant,
    each `PLUGIN#` row, the old webhook address's route) are recorded with their digests here, after step 5, not at
    Verify: the hold's rollback compares them against this record, and the cleanup never deletes one while it
@@ -3367,8 +3373,10 @@ could if the runner freed the lock while frozen.
 7. **Open writes.** First, one last check: the deployment-side digests are read again and compared with M3's
    record; any difference (a late write after step 3) stops step 7, everything stays frozen and alarms, as in step 6.
    Then default takes writes, the schedules take default as one of their workspaces, the public routes, forms,
-   tokens and the old webhook address deliver into it, and a retention run the freeze deferred runs now. From here
-   the migration is forward-only.
+   tokens and the old webhook address deliver into it, and a retention run the freeze deferred runs now. The saved
+   link rows of step 5 are deleted before the lock is released (`drop_saved_links`), the last write under it; a drop
+   that stops (the lock lost, its page cap) leaves the rest until it is run again or the cleanup deletes them. From
+   here the migration is forward-only.
 
 A deployment's freeze lasts the wait, one full read of its tables (the delta), the verify's read-back of default,
 the routes' writes, the counters' rebuild, the hold, and step 7's second read of the deployment's side; M1
@@ -3396,11 +3404,13 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   hash>"), exit 1, and everything stays frozen and alarms, as in step 6. With none, it writes back each review
   link's deployment row from M3's record, removes the forms' lookup rows and the old webhook address's route (it
   keeps default's plugin rows: M2's, part of the copy default keeps), clears the tokens' `workspace`, clears the mark
-  (conditioned on its being M3's), waits as M3 does
-  and lifts the deployment's freeze; default goes back to `migrating`, its copy kept for a later M3.
+  (conditioned on its being M3's), deletes the saved link rows it wrote back from (`drop_saved_links`, its last write
+  before it lifts the freeze; a drop that stops leaves the rest for a rerun, default's hard delete of its control
+  rows the backstop), waits as M3 does and lifts the deployment's freeze; default goes back to `migrating`, its copy
+  kept for a later M3.
 - **No rollback after writes open.** Once step 7 opens writes the migration is forward-only: a problem found then
   is fixed forward in default, by a reviewed change, never by writing the deployment's rows back (M3's record of the
-  link rows is then kept only until the cleanup deletes it). A rollback after writes open is not designed (a
+  link rows is deleted as writes open, step 5). A rollback after writes open is not designed (a
   follow-up below).
 - **The 30 days.** From the mark, the deployment's old keys and objects are read-only: every reader refuses them,
   but the erasure and the retention windows (addition 1), the cleanup, the mirrored deletes (below) and the
@@ -3512,7 +3522,8 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   quiescence.
 - A late write found after writes open: reported by the cleanup's comparison; its handling is a reviewed design
   decision for M4.
-- M3's script dies during the hold: a resume path, and an alarm on the freeze row's age.
+- M3's script dies after the mark and before step 7 (the hold included): a resume path, and an alarm on the freeze
+  row's age.
 - The families an owner may delete beyond the delta's list, deleted between M2's copy and the freeze.
 - The migration lock's lease renewed at each hand-over, and never taken over a live job row.
 - Addition 1's interleaving test for each kind of erasure (by email, author, source id, CSV row, window).
