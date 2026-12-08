@@ -566,7 +566,7 @@ describe('voc-retention worker', () => {
       ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(template.toJSON());
     const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
-      + '"updated_by_username","archived_by","saved_by","saved_by_username","decision"]';
+      + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused"]';
     const partitions = '["AGENT#*","WORKFLOW#*","WS#ws_??????????????????????????#AGENT#*",'
       + '"WS#ws_??????????????????????????#WORKFLOW#*"]';
     expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`

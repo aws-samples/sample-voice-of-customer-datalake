@@ -34,7 +34,8 @@ A scope's Radar rows are read by their keys, strongly consistent: three GetItems
 Then (7.451.00, VBF-2 part b1) the scope's agents and workflows (voc-agents, in every build), one page a step
 (``agents_start`` / ``agents_step``, the walk's cursor carrying the part): the scope's agents listing and each listed
 agent's own partition (META, LOG#, RUN#), then its workflows listing and each workflow's (CURRENT, REV#), every row read
-for its keys, its people fields (``_AGENT_FIELDS``) and a run's ``decision`` only. Each path that names the person is
+for its keys, its people fields (``_AGENT_FIELDS``) and the person keys of its nested maps (``_NESTED``: a run's
+``decision``, a migration copy's ``migration_paused``) only. Each path that names the person is
 cleared in its own update while it still holds the value read (``_cleared``), so one that moved meanwhile is left and
 the others still go: an id is REMOVEd; a name a view shows (``_LABEL_PATHS``) becomes "Team member", so no view reads
 a missing name as another state (a revision without a saver reads as the built-in template's). Not reached here: an
@@ -104,20 +105,26 @@ _AGENT_FIELDS: Final = ('created_by', 'updated_by', 'paused_by', 'by', 'username
 #: A run's ``requested_by`` is a ``sub`` or the heartbeat's literal ``heartbeat`` (agents/notices.py), never a
 #: username: it is matched against the subs alone, so an account named ``heartbeat`` never takes the scheduled runs.
 _SUB_ONLY: Final = frozenset({('requested_by',)})
-#: A run's human decision (shared/agent_run_resume.py ``decision_record``, a map on the RUN# row): who decided.
+#: The maps whose keys name a person, and those keys: a run's human decision (shared/agent_run_resume.py
+#: ``decision_record``, on the RUN# row): who decided; and (7.452.00) a migration copy's ``migration_paused``
+#: (scripts/workspaces/migration_agents.py ``_copied_off``, on default's copy of an agent that was on and paused): its
+#: pauser, the ``paused_by`` it moved off, kept for 3g3-r to restore with the agent (not built yet).
 _DECISION: Final = 'decision'
-_DECISION_FIELDS: Final = ('by_sub', 'by_username')
+_MIGRATION_PAUSED: Final = 'migration_paused'
+_NESTED: Final = ((_DECISION, ('by_sub', 'by_username')), (_MIGRATION_PAUSED, ('by',)))
 #: The paths the views show as a name (the agent's pauser, its history's, a workflow's and a revision's saver, a
 #: decision's maker): set to "Team member" (shared/document_comments.py ``TEAM_MEMBER_NAME``, as the prioritization
 #: setup's editor), so a view never reads a missing name as something else (a revision without a saver is the
 #: built-in template's, frontend WorkflowHistory.tsx). A workflow's ``archived_by`` too, though never served: the
 #: archive writes it ``if_not_exists`` (shared/agents_store.py ``archive_workflow``), so a removed one would let a
-#: repeat archive record another archiver against the first one's time. Every other path is an id, REMOVEd.
+#: repeat archive record another archiver against the first one's time. A copy's ``migration_paused.by`` too: the
+#: pauser's name, kept to be restored as ``paused_by``. Every other path is an id, REMOVEd.
 _LABEL_PATHS: Final = frozenset({('paused_by',), ('username',), ('updated_by_username',), ('saved_by_username',),
-                                 ('archived_by',), (_DECISION, 'by_username')})
-#: Every path a partition's rows are read for (the projection), beside the keys: of a run's decision only who decided,
-#: never its note.
-_PROJECTED: Final = (*((field,) for field in _AGENT_FIELDS), *((_DECISION, field) for field in _DECISION_FIELDS))
+                                 ('archived_by',), (_DECISION, 'by_username'), (_MIGRATION_PAUSED, 'by')})
+#: Every path a partition's rows are read for (the projection), beside the keys: of a nested map only the keys that
+#: name a person, never a decision's note.
+_PROJECTED: Final = (*((field,) for field in _AGENT_FIELDS),
+                     *((name, key) for name, keys in _NESTED for key in keys))
 #: The listings walked in each scope, in order: (the gsi1 listing, the id attribute, the id's pattern, its key).
 _LISTINGS: Final = (
     (AGENTS_GSI_PK, 'agent_id', AGENT_ID_RE, lambda row_id, scope: agent_key(row_id, workspace=scope)),
@@ -173,17 +180,18 @@ def _listing_partition(listing: str, scope: WorkspaceScope | None) -> str:
 
 
 def _projection() -> tuple[str, dict[str, str]]:
-    """The partition Query's ``ProjectionExpression`` and its names: the keys, every people field, and of a run's
-    decision its two names only (nested paths, so its note is never read)."""
-    names = {'#pk': 'pk', '#sk': 'sk', '#d': _DECISION}
+    """The partition Query's ``ProjectionExpression`` and its names: the keys, every people field, and of each nested
+    map its person keys only (nested paths, so a decision's note is never read)."""
+    names = {'#pk': 'pk', '#sk': 'sk'}
     paths = ['#pk', '#sk']
+    maps = {name: f'#m{n}' for n, (name, _) in enumerate(_NESTED)}
     for n, path in enumerate(_PROJECTED):
+        names[f'#f{n}'] = path[-1]
         if len(path) == 1:
-            names[f'#f{n}'] = path[0]
             paths.append(f'#f{n}')
         else:
-            names[f'#f{n}'] = path[1]
-            paths.append(f'#d.#f{n}')
+            names[maps[path[0]]] = path[0]
+            paths.append(f'{maps[path[0]]}.#f{n}')
     return ', '.join(paths), names
 
 
@@ -195,9 +203,10 @@ def _matched_paths(row: Mapping[str, Any], people: Collection[str],
                    usernames: Collection[str]) -> dict[tuple[str, ...], str]:
     """The row's attribute paths that name the person, and the value read at each (a sub-only path by the subs)."""
     found: dict[tuple[str, ...], object] = {(field,): row.get(field) for field in _AGENT_FIELDS}
-    decision = row.get(_DECISION)
-    if isinstance(decision, Mapping):
-        found.update({(_DECISION, field): decision.get(field) for field in _DECISION_FIELDS})
+    for name, keys in _NESTED:
+        nested = row.get(name)
+        if isinstance(nested, Mapping):
+            found.update({(name, key): nested.get(key) for key in keys})
     return {path: str(value) for path, value in found.items()
             if _names_the_person(value, people, () if path in _SUB_ONLY else usernames)}
 

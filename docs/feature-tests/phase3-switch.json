@@ -67212,6 +67212,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.452.00",
+      "aliases": [
+        "7.452.0"
+      ],
+      "title": "An erasure by email takes the pauser off a migration copy's migration_paused, the field 7.485.00 named as not reached yet.",
+      "source": {
+        "changelog": "7.452.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_migration_paused.py::test_the_erasure_takes_the_pauser_off_a_copy_s_migration_paused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a646482cf68cebf0fc0514a246e86df1278e6fda8611f382559fd9885589b1ad",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

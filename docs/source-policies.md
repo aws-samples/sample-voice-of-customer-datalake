@@ -791,14 +791,14 @@ How it works:
   `agents_step`). Then, in the same scope, the walk pages its agents and workflows (voc-agents' listing index; archived
   ones too) and each one's own partition, and clears what names the person (an id REMOVEd; a name a view shows,
   `paused_by`, a LOG row's `username`, `updated_by_username`, `saved_by_username` and a decision's `by_username`, and
-  a workflow's `archived_by`, set to "Team member", so the history never reads a revision as the built-in
+  a workflow's `archived_by` and, since 7.452.00, a migration copy's `migration_paused.by`, set to "Team member", so the history never reads a revision as the built-in
   template's): an agent's `created_by`, `updated_by`,
   `paused_by`; its LOG rows' `by` and `username`; its runs' `requested_by` and a decision's `by_sub` / `by_username`; a
   workflow's `created_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`; its revisions'
   `saved_by` and `saved_by_username`. Each field is cleared in its own update, only while it still names the person (a
   run's `requested_by` by the person's `sub` alone). The job counts `agent_people_fields_cleared`. Run again every
   erasure by email finished or under way before 7.451.00. Not reached yet: an agent's `owner_sub` / `owner_username` (part b2: the agent
-  runs as its owner), a migration copy's `migration_paused`, plan mode's `approver_sub` / `approver_username` and its
+  runs as its owner), plan mode's `approver_sub` / `approver_username` and its
   `PLANS#{sub}` / `PLANCAP#{sub}` rows, and the run journal's free text ("Closed by <username>"). Cost: one paged Query
   of each agent's and workflow's partition per listed scope, billed on each row's whole size (a run's row carries its
   context).

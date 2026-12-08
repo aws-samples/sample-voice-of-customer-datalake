@@ -191,10 +191,11 @@ const AGENT_LISTING_ATTRIBUTES = ['agent_id', 'workflow_id', 'pk', 'sk', 'gsi1pk
  *  workspace id's: never the `RUN#{run}` event partitions or a connection. */
 const AGENT_PEOPLE_PARTITIONS = ['AGENT#*', 'WORKFLOW#*', `WS#${WORKSPACE_ID_PATTERN}#AGENT#*`,
   `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`];
-/** The people fields there (lambda/jobs/retention/person_fields.py `_AGENT_FIELDS`, and a run's `decision` map, of
- *  which it reads `by_sub` / `by_username` only), and the keys: it REMOVEs an id and sets a shown name to "Team member". */
+/** The people fields there (lambda/jobs/retention/person_fields.py `_AGENT_FIELDS`, and `_NESTED`'s maps: a run's
+ *  `decision`, of which it reads `by_sub` / `by_username` only, and since 7.452.00 a migration copy's
+ *  `migration_paused`, its `by` only), and the keys: it REMOVEs an id and sets a shown name to "Team member". */
 const AGENT_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'created_by', 'updated_by', 'paused_by', 'by', 'username', 'requested_by',
-  'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username', 'decision'];
+  'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username', 'decision', 'migration_paused'];
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
  *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];

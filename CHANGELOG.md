@@ -18,6 +18,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.452.00] - 2026-12-08
+
+An erasure by email takes the pauser off a migration copy's `migration_paused`, the field 7.451.00 named as not
+reached yet.
+
+### Fixed
+
+- **A copy's `migration_paused.by` (TENETS.md D5).** 7.428.00's agents copy (`scripts/workspaces/migration_agents.py`
+  `_copied_off`) copies an agent that was on and paused into default turned off, its pause ended: the top-level
+  `paused`, `paused_at` and `paused_by` give way to `migration_paused` (`{at, by}`), kept for 3g3-r to restore with
+  the agent (not built yet). Its `by` is the pauser's username, and the erasure's walk (`lambda/jobs/retention/person_fields.py`)
+  read neither that map nor its grant.
+- **Now:** `_NESTED` holds the maps whose keys name a person: a run's `decision` (`by_sub`, `by_username`) and a
+  copy's `migration_paused` (`by`). The partition Query reads only those keys (nested paths); `migration_paused.by`
+  is set to "Team member", as `paused_by` is, while it still names the person; its `at` stays. The grant's attribute
+  list gains `migration_paused` (`lib/stacks/retention-worker.ts`, pinned).
+
+### Tests
+
+- New `lambda/jobs/retention/test/test_agent_migration_paused.py`, through the real handler against moto, default's
+  copy written in `_copied_off`'s shape:
+  - the deployment's erasure sets `migration_paused.by` to "Team member" and keeps `at` (counted 1): red on 7.451.00
+    (46dca6ce1) at its own assertion;
+  - another person's is left (a guard).
+- `processing-stack-retention.test.ts`: the people fields' attribute list gains `migration_paused`.
+
+### Upgrade notes
+
+- **Run again an erasure by email that finished, or was under way, before 7.452.00** while default held copies of
+  paused agents (M2's agents step since 7.428.00).
+
+### Tenet check
+
+- **D5:** the last copy field 7.451.00 named is reached; TENETS.md D5's list of names not stripped drops it.
+- **D8:** default's copy is reached through default's own listing, as every workspace's.
+- **Build it as if it is already a service (tenet 6):** the read stays keys-and-people-fields only (the map's `by`,
+  not the map); the update is limited to the listed attributes, the gap IAM cannot close named in TENETS.md.
+- **What it is not:** no change to the copy, 3g3-r's restore or the agents API.
+
 ## [7.451.00] - 2026-12-08
 
 VBF-2 part b1: an erasure by email now takes the person off the agents' and workflows' rows that record who created,
