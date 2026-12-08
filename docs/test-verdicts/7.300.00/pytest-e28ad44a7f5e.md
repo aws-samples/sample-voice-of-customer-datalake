@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-digest: 866974b1e83cfa8a7f7c1df93c01a1e3a881d4156593696d7e36219471a7f62c
+digest: 1f515c21dfdac3b73d8bf447d512bcad45fb4376c735846e2512ad6345f0aec4
 verdict: ACCEPT
-evaluator: voc-eval/242
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 93eddc019
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -62,14 +62,14 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_company_context_workspace.py:234: in test_a_member_saves_their_own_objectives_in_the_workspace_only
-E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-06T12:00:00.679623+00:00'} is None
-E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-06T12:00:00.679623+00:00'} = <built-in method get of dict object at 0xf4c6096cac40>('Item')
-E    +    where <built-in method get of dict object at 0xf4c6096cac40> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic ...n, 06 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_022ba3eaa912', 'title': 'alderbrook vic ...n, 06 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
+voc-datalake/lambda/api/test/test_company_context_workspace.py:236: in test_a_member_saves_their_own_objectives_in_the_workspace_only
+E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_ef3ec9297eee', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-08T12:00:00.873183+00:00'} is None
+E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_ef3ec9297eee', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-08T12:00:00.873183+00:00'} = <built-in method get of dict object at 0xfd0570af4500>('Item')
+E    +    where <built-in method get of dict object at 0xfd0570af4500> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_ef3ec9297eee', 'title': 'alderbrook vic ...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_ef3ec9297eee', 'title': 'alderbrook vic ...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
 E    +        where get_item = dynamodb.Table(name='aggregates').get_item
 FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.99s =========================
 ```
 
 ## Green
@@ -79,19 +79,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -107,3 +107,4 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.300.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

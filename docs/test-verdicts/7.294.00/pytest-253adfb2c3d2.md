@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_shared_until_switched.py::TestTheRefusal::test_the_projects_switch_alone_still_refuses_a_shared_stores_write
-digest: a87c3948c19fd9434020e033c5594638f8a4751b013dc5309a6c5dd46f447e4d
+digest: 1289295fe7da5b6dea601c4f5b5d8fb91552665db3c548c13f5d91790b52c00e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The projects' switch alone ends every shared store's refusal (people, a Promote,
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -133,7 +133,7 @@
+@@ -137,7 +137,7 @@
      the switch on default is refused too, its projects being its own; once those stores are split nothing is refused
      or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
      not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
@@ -55,12 +55,18 @@ voc-datalake/lambda/api/test/test_shared_until_switched.py F             [100%]
 voc-datalake/lambda/api/test/test_shared_until_switched.py:73: in test_the_projects_switch_alone_still_refuses_a_shared_stores_write
 E   Failed: DID NOT RAISE ValidationError
 FAILED voc-datalake/lambda/api/test/test_shared_until_switched.py::TestTheRefusal::test_the_projects_switch_alone_still_refuses_a_shared_stores_write
-========================= 1 failed, 1 warning in 0.43s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
 
 After `project_request_scope.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
 
 ```
 collected 1 item
@@ -71,13 +77,7 @@ voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.40s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
-========================= 1 passed, 1 warning in 0.39s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_shared_until_switched.py .             [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.294.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

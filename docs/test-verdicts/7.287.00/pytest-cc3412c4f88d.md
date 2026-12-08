@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_tombstone
-digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
+digest: 05221bb29a0d028c2f1917f00823a1ca13f5f27e720c19fd45b2704d8ec792d6
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ The job's status write overwrites a cancel.
 diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lambda/shared/participants_asks.py
 --- a/voc-datalake/lambda/shared/participants_asks.py
 +++ b/voc-datalake/lambda/shared/participants_asks.py
-@@ -213,7 +213,7 @@
-     """Set the ask's ``status`` (the job's ``sending``, or a sent ask's final one) unless it was cancelled meanwhile (a
+@@ -262,7 +262,7 @@
      cancel between the job's read and this write, or after its last send, always stands) or deleted; False then."""
-     return conditional_write(table.update_item, Key=ask_key(ask_id), UpdateExpression='SET #s = :s, updated_at = :now',
+     return conditional_write(scoped_calls(table, workspace).update_item, Key=ask_key(ask_id, workspace=workspace),
+                              UpdateExpression='SET #s = :s, updated_at = :now',
 -                             ConditionExpression='attribute_exists(pk) AND #s <> :c',
 +                             ConditionExpression='attribute_exists(pk) OR #s <> :c',
                               ExpressionAttributeNames={'#s': 'status'},
@@ -54,10 +54,10 @@ collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py:279: in test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_tombstone
 E   AssertionError: assert True is False
-E    +  where True = <function finish_ask at 0xefb875151dd0>(dynamodb.Table(name='participants'), 'ask_3fe9cdc0f0658047', 'sent')
-E    +    where dynamodb.Table(name='participants') = World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='263575520457936'>, invoke=<MagicMock id='263575520459616'>, enrich_invoke=<MagicMock id='263575520460288'>).participants
+E    +  where True = <function finish_ask at 0xef5ce916a350>(dynamodb.Table(name='participants'), 'ask_f132ca4035ad4395', 'sent', workspace=None)
+E    +    where dynamodb.Table(name='participants') = World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='263182329887920'>, invoke=<MagicMock id='263182328235072'>, enrich_invoke=<MagicMock id='263182328235744'>).participants
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_tombstone
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.93s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

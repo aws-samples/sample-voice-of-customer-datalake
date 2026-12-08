@@ -1,12 +1,12 @@
 ---
 item: 7.219.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: 10ba05956416eb46e09869518a4cccf1470e8a7ea895256feb175231ef2342ec
+digest: facb15d8d2d4de070e73fdbc3c7fbe3c7e60ff592a400871474ab209dad28de2
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/shared/onboarding.py b/voc-datalake/lambda/shar
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:767: in test_every_call_passes_its_workspace
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:791: in test_every_call_passes_its_workspace
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
 E     lambda/shared/onboarding.py:264: shared.company_context.get_my_context is called without workspace=
 E   assert not ['lambda/shared/onboarding.py:264: shared.company_context.get_my_context is called without workspace=']
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-======================== 1 failed, 1 warning in 22.60s =========================
+========================= 1 failed, 1 warning in 8.47s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `onboarding.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-======================== 1 passed, 1 warning in 25.41s =========================
+========================= 1 passed, 1 warning in 8.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-======================== 1 passed, 1 warning in 20.03s =========================
+========================= 1 passed, 1 warning in 8.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-======================== 1 passed, 1 warning in 14.16s =========================
+========================= 1 passed, 1 warning in 8.54s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -114,3 +114,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.219.00, for its own evaluator (voc-eval3), at our split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 19 (at c9289346d) as 7.219.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.219.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.219.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_address_enabled_must_be_a_boolean
-digest: 79552c5d1196fec750fde3e4154286625f5855d4bd06ad379abf77626f0eb2c1
+digest: 9a139ffeccbb7e1bd3e482650add47850b95981b16d533e7948cbc08dd8cf33f
 verdict: ACCEPT
-evaluator: voc-eval/242
+evaluator: voc-eval/248
 author: voc-mp-b/author
-sha: 93eddc019
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2569,7 +2569,7 @@
+@@ -2566,7 +2566,7 @@
  def _wanted_address(body: dict, current: bool) -> bool:
      """``address_enabled`` as asked (``current`` when left out); a 400 for anything but a boolean."""
      wanted = body.get(inbox.ADDRESS_ENABLED, current)
@@ -73,7 +73,7 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py F             [100%]
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py:253: in test_address_enabled_must_be_a_boolean
 E   assert 200 == 400
 FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_address_enabled_must_be_a_boolean
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 2.12s =========================
 ```
 
 ## Green
@@ -83,19 +83,19 @@ After `settings_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -111,3 +111,4 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.319.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

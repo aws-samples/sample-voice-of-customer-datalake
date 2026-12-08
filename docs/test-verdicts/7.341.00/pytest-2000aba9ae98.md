@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_refresh_never_waits_on_its_tokens
-digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
+digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index d103004dd..eb71a795b 100644
 
 ## Red
 
-The three test files run on this break (1 of 131 red, this one); its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __________ test_a_workspaces_upload_refresh_never_waits_on_its_tokens __________
@@ -59,14 +59,20 @@ E
 E     Differing items:
 E     {'status': 'error'} != {'status': 'ready'}
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_workspace_tokens:1540","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-08 12:00:00,686+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-08 12:00:00,690+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc-api:settings_handler.py:1540 A workspace's design-tool tokens are unreadable: ClientError
+WARNING  test-voc-api:design_references.py:728 Design reference refresh not started: a collaborator is unavailable
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_refresh_never_waits_on_its_tokens
-======================== 1 failed, 130 passed in 16.40s ========================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -91,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -104,9 +110,10 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ## Reasons
 
 A workspace's uploaded reference is refreshed by the real settings worker path (moto's tables, the token store faked unreadable at its edge): the refresh completes and reads no token. Red when tokens are read strictly for every kind: the upload's refresh fails on the unreadable store, as before this release.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

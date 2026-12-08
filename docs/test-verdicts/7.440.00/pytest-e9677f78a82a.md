@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
+digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b3d007bca77a5eb8e10cae561cc1e0e0a8354ced
 checks:
   tests_item: true
   real_path: true
@@ -40,60 +40,87 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A resumed walk keeps its cursor but drops the count it had read, so the step's read total is short.
+(Refitted at train 28 to the code as it is now, the same rule: A resumed walk keeps its cursor but drops the count it had read, so the step's read total is short.) A resumed walk keeps its cursor but drops the count it had read, so the step's read total is short.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 4d07d6366..7962e7c9d 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2718,7 +2718,7 @@
-             continue
-         row = store.checkpoint(_gone_checkpoint(ws, table, store.delta)) or {}
-         found = {str(family): int(count) for family, count in (row.get('gone') or {}).items()}
--        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), int(row.get('read', 0))
-+        cursor, done, read_here = row.get('cursor'), bool(row.get('done')), 0  # voc-eval break
-         while not done:
-             if pages >= max_pages:
-                 return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, pages=pages, **lock.shown())
+@@ -2838,7 +2838,7 @@ def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[st
+ 
+     walked = _walk_tables(store, ws, holder, report, lock, (DELTA_GONE, max_pages, 0), lambda row: {
+         'gone': {str(family): int(count) for family, count in (row.get('gone') or {}).items()},
+-        'read': int(row.get('read', 0))}, judge)
++        'read': 0}, judge)  # voc-eval break
+     if isinstance(walked, dict):
+         return walked
+     pages, states = walked
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:125: in test_the_walk_resumes_from_the_passs_own_checkpoints
+_____________ test_the_walk_resumes_from_the_passs_own_checkpoints _____________
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:137: in test_the_walk_resumes_from_the_passs_own_checkpoints
+    assert (last.get('reason'), last.get('gone'), last['read']) == ('delta_source_gone', {'feedback': 2}, 4)
 E   AssertionError: assert ('delta_sourc...dback': 2}, 0) == ('delta_sourc...dback': 2}, 4)
 E     
 E     At index 2 diff: 0 != 4
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:193","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,644+0000","service":"test-shared","workspace_id":"ws_01M9ARCS40NV6PZDBRM09ZMGEQ"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:193 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-========================= 1 failed, 1 warning in 1.18s =========================
+============================== 1 failed in 0.94s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
+
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.21s =========================
+
+============================== 1 passed in 0.93s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 1.24s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+
+============================== 1 passed in 0.93s ===============================
+```
 
 ## Reasons
 
@@ -104,3 +131,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator (voc-eval2, whose session has finished: voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The earlier break (each run walking from the first page) now ends in a KeyError on the test's own assert line, so this Break is a new one that keeps the report's shape. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.

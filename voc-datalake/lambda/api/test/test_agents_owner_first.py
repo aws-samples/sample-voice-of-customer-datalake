@@ -135,6 +135,7 @@ class TestNoRunActsAsNoOne:
         with _api() as env:
             agent_id, run_id = _needs_human_run(env, lambda_context)
             read, run = _stored(env, agent_id), store.get_run(env.agents, agent_id, run_id, workspace=None)
+            assert run is not None
             _ownerless(env, agent_id)
             record = agent_run_resume.decision_record('accept', None, username='admin', sub=ADMIN,
                                                       now=store.utc_now())

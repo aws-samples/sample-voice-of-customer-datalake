@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_the_sender_deletes_their_own_cancelled_ask
-digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
+digest: 05221bb29a0d028c2f1917f00823a1ca13f5f27e720c19fd45b2704d8ec792d6
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ Only an administrator may cancel or delete an ask (its sender refused as not fou
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -356,7 +356,7 @@
+@@ -358,7 +358,7 @@
      existence is the participants', the read gate's rule), never a 403."""
      event = _event()
-     ask = get_ask(_table(), ask_id) if is_id(ask_id, 'ask') else None
+     ask = get_ask(_table(), ask_id, workspace=None) if is_id(ask_id, 'ask') else None
 -    if ask is None or not (may_read_participants(event) or ask.get('created_by') == get_caller_subject(event)):
 +    if ask is None or not may_read_participants(event):
          raise NotFoundError(ASK_NOT_FOUND)
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py:138: in test_the_sender_deletes_their_own_cancelled_ask
 voc-datalake/lambda/api/test/engagement_fixtures.py:155: in ok
-E   AssertionError: POST /participants/asks/ask_0e9a66de0a0e1c71/cancel answered 404: {'success': False, 'error': 'Ask not found'}
+E   AssertionError: POST /participants/asks/ask_b2b078c22581d1aa/cancel answered 404: {'success': False, 'error': 'Ask not found'}
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_the_sender_deletes_their_own_cancelled_ask
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.89s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

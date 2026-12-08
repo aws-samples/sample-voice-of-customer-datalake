@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_reference_is_its_own_row_and_object
-digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
+digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -67,16 +67,16 @@ _________ test_a_workspaces_upload_reference_is_its_own_row_and_object _________
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:143: in test_a_workspaces_upload_reference_is_its_own_row_and_object
     assert row['s3_key'].startswith(A_PREFIX)
 E   AssertionError: assert False
-E    +  where False = <built-in method startswith of str object at 0xf3aa125c31b0>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/')
-E    +    where <built-in method startswith of str object at 0xf3aa125c31b0> = 'company-context/design/ref_fbe40112c4f0.png'.startswith
+E    +  where False = <built-in method startswith of str object at 0xe2483a3acb10>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/')
+E    +    where <built-in method startswith of str object at 0xe2483a3acb10> = 'company-context/design/ref_3a4e15e3a4e6.png'.startswith
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,691+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267911785723424'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='267911785724096'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='267911785724432'>","cpu_ms":10.8,"wall_ms":10.8,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000691,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='267911785723424'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,721+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248799846502080'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248799846502752'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248799846503088'>","cpu_ms":11.5,"wall_ms":11.5,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796731200722,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248799846502080'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_reference_is_its_own_row_and_object
-============================== 1 failed in 0.78s ===============================
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -119,7 +119,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -133,3 +133,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

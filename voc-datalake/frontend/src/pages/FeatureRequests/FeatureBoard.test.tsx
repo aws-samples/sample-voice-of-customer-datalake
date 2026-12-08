@@ -53,10 +53,12 @@ async function openPromotePanel() {
   return { user, board, panel }
 }
 
-/** The panel says `note`, and Promote stays off even for a New project: no project made, no Promote sent. */
+/** The panel says `note`, and Promote stays off even for a New project with its name typed (so only the refusal can
+ *  hold it off, never a missing name): no project made, no Promote sent. */
 async function expectPromoteOffUpFront({ user, board, panel }: Awaited<ReturnType<typeof openPromotePanel>>, note: RegExp) {
   expect(await panel.findByRole('note')).toHaveTextContent(note)
   await user.selectOptions(panel.getByLabelText('Project'), '__new__')
+  await user.type(panel.getByLabelText('New project name'), 'Single sign-on')
   expect(panel.getByRole('button', { name: 'Promote' })).toBeDisabled()
   expect(projectsApi.createProject).not.toHaveBeenCalled()
   expect(board.api.promote).not.toHaveBeenCalled()

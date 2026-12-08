@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
+digest: 05221bb29a0d028c2f1917f00823a1ca13f5f27e720c19fd45b2704d8ec792d6
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,13 +36,14 @@ A delete keeps the recipients' RESPONSE tokens (a later answer still attributed)
 diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lambda/shared/participants_asks.py
 --- a/voc-datalake/lambda/shared/participants_asks.py
 +++ b/voc-datalake/lambda/shared/participants_asks.py
-@@ -239,8 +239,6 @@
+@@ -300,8 +300,7 @@
              person_id = str(row['person_id'])
-             batch.delete_item(Key=recipient_key(ask_id, person_id))
-             batch.delete_item(Key={'pk': person_partition(person_id, workspace=None), 'sk': f'ASK#{ask_id}'})
+             batch.delete_item(Key=recipient_key(ask_id, person_id, workspace=workspace))
+             batch.delete_item(Key=_mirror_key(ask_id, person_id, workspace=workspace))
 -            if isinstance(row.get('response_token_hash'), str):
 -                batch.delete_item(Key=hashed_token_key(row['response_token_hash'], RESPONSE_SK))
-         batch.delete_item(Key=ask_key(ask_id))
++
+         batch.delete_item(Key=ask_key(ask_id, workspace=workspace))
      return len(rows)
  
 ```
@@ -53,10 +54,10 @@ diff --git a/voc-datalake/lambda/shared/participants_asks.py b/voc-datalake/lamb
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py:235: in test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-E   AssertionError: assert {'pk': 'TOKEN#060ddaf6beea3253e68d9700ebc8b3a36a1eb80e2e3b2c60cb0756cf8ebbf22e', 'sk': 'RESPONSE', 'ask_id': 'ask_d06d74eb1e7aa5ae', 'person_id': 'per_b83847293a472844'} is None
-E    +  where {'pk': 'TOKEN#060ddaf6beea3253e68d9700ebc8b3a36a1eb80e2e3b2c60cb0756cf8ebbf22e', 'sk': 'RESPONSE', 'ask_id': 'ask_d06d74eb1e7aa5ae', 'person_id': 'per_b83847293a472844'} = _token(World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='261688702268624'>, invoke=<MagicMock id='261688702270304'>, enrich_invoke=
+E   AssertionError: assert {'pk': 'TOKEN#a76d21ec6fc6213a60515de9b3540912ea80f069bdff68bbd7cdb73c6c4db0cd', 'sk': 'RESPONSE', 'ask_id': 'ask_7fe948c8ed77a1e8', 'person_id': 'per_5c8b5c8ee5c8b118'} is None
+E    +  where {'pk': 'TOKEN#a76d21ec6fc6213a60515de9b3540912ea80f069bdff68bbd7cdb73c6c4db0cd', 'sk': 'RESPONSE', 'ask_id': 'ask_7fe948c8ed77a1e8', 'person_id': 'per_5c8b5c8ee5c8b118'} = _token(World(participants=dynamodb.Table(name='participants'), requests=dynamodb.Table(name='requests'), projects=dynamodb.Ta...gicMock id='252482197978288'>, invoke=<MagicMock id='252482196325440'>, enrich_invoke=
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link
-========================= 1 failed, 1 warning in 0.81s =========================
+========================= 1 failed, 1 warning in 1.45s =========================
 ```
 
 ## Green
@@ -66,19 +67,19 @@ After `participants_asks.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +96,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.287.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

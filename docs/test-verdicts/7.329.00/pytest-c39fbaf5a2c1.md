@@ -1,12 +1,12 @@
 ---
 item: 7.329.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_caller_with_no_subject_owns_no_list[empty]
-digest: 3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa
+digest: 30ec360656d208c74c306677cc39e1a9e9eb8969a8d979dbce6b3e91c84b6389
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -48,7 +48,7 @@ index 8c3985d2f..24ca8d31c 100644
 
 ## Red
 
-The test file run on this break (1 of 21 red, this one); this test's section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_a_caller_with_no_subject_owns_no_list[empty] _______________
@@ -56,14 +56,14 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py:342: in test_a_ca
     pytest.raises(NotFoundError):
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE NotFoundError
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_caller_with_no_subject_owns_no_list[empty]
-========================= 1 failed, 20 passed in 3.19s =========================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
@@ -107,3 +107,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 ## Reasons
 
 A caller whose subject is empty owns no list, even a legacy one with no maker (whose `None` would otherwise match). Red when the empty subject is no longer refused.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

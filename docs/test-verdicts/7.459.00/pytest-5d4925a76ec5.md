@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_object_missing_already_at_m2_is_no_change_since
-digest: fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805
+digest: 574a163ffb850ce87041e73a2a4aba7cef42dc64126dde3255a6eaba90a82b3e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 833b482ac
-tree: 74956a9505ef09d690ff541b794b99cc9bfc11df
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b3d007bca77a5eb8e10cae561cc1e0e0a8354ced
 checks:
   tests_item: true
   real_path: true
@@ -30,62 +30,87 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An object missing already at M2 counts as changed since M2.
+(Refitted at train 28 to the code as it is now, the same rule: An object missing already at M2 counts as changed since M2.) An object missing already at M2 counts as changed since M2.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
+index 614d22a28..0f7a2b5a3 100644
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -361,7 +361,7 @@
- #: changed or removed since its copy, which M2 leaves for M3's delta). Not ``objects_missing``: an object missing
- #: already when M2 ran is counted again by the delta's fresh walk; whether it went missing since is M3-3b's verify
- #: (this run's missing digests against M2's own).
--CHANGED_COUNTS: Final = ('changed', 'objects_changed', 'objects_removed')
-+CHANGED_COUNTS: Final = ('changed', 'objects_changed', 'objects_removed', 'objects_missing')
- #: A delta step's stops that, inside the delta, mean the deployment's item moved since M2's copy (default's copy no
- #: longer equals its source), not another's item at default's key: reported as ``delta_changed`` until M3-3b copies
- #: them again. Not ``family_differs``: a table family's copy counts the migration's own changed copy as ``changed``
+@@ -366,7 +366,7 @@ def delta_steps() -> list[str]:
+ #: ``objects_missing``: an object missing already when M2 ran is counted again by the fresh walk (M3-3b's verify).
+ #: A step's own stop (``object_differs`` in a delta: a copy changed between its compare and its put, or unlike its
+ #: source in an append-only prefix, a foreign write) refuses by its own name, ``delta_refused``.
+-CHANGED_COUNTS: Final = ('objects_removed',)
++CHANGED_COUNTS: Final = ('objects_removed', 'objects_missing')  # voc-eval break
+ 
+ 
+ def _changed_families(report: Mapping[str, Any]) -> list[str]:
 ```
+
+Refitted at train 28 (f8fa1920e) by voc-eval2: the same rule's break on the rebuilt code (M3-3 on 3b's delta pass), as the earlier break's lines moved.
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:403: in test_an_object_missing_already_at_m2_is_no_change_since
+___________ test_an_object_missing_already_at_m2_is_no_change_since ____________
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:418: in test_an_object_missing_already_at_m2_is_no_change_since
+    assert _run(script, FakeStore(timeout=30), Steps(projects=[missing])).get('outcome') == 'delta_unchanged'
 E   AssertionError: assert None == 'delta_unchanged'
-E    +  where None = <built-in method get of dict object at 0xe5e247793140>('outcome')
-E    +    where <built-in method get of dict object at 0xe5e247793140> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
-E    +      where {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xe5e2478cecf0>, <shared.test.test_migrate_cutover_run.Steps object at 0xe5e2478cee40>)
-E    +        where <shared.test.test_migrate_cutover_script.FakeStore object at 0xe5e2478cecf0> = FakeStore(timeout=30)
-E    +        and   <shared.test.test_migrate_cutover_run.Steps object at 0xe5e2478cee40> = Steps(projects=[{'status': 'ready', 'outcome': 'copied', 'families': {'projects': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0, ...}}}])
+E    +  where None = <built-in method get of dict object at 0xe0e2393134c0>('outcome')
+E    +    where <built-in method get of dict object at 0xe0e2393134c0> = {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...}.get
+E    +      where {'status': 'refused', 'step': 'run', 'applied': True, 'checked_at': '2026-12-07T22:00:00+00:00', ...} = _run(<module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>, <shared.test.test_migrate_cutover_script.FakeStore object at 0xe0e239304590>, <shared.test.test_migrate_cutover_run.Steps object at 0xe0e2393046e0>)
+E    +        where <shared.test.test_migrate_cutover_script.FakeStore object at 0xe0e239304590> = FakeStore(timeout=30)
+E    +        and   <shared.test.test_migrate_cutover_run.Steps object at 0xe0e2393046e0> = Steps(projects=[{'status': 'ready', 'outcome': 'copied', 'families': {'projects': {'read': 1, 'copied': 0, 'already': 1, 'changed': 0, ...}}}])
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_an_object_missing_already_at_m2_is_no_change_since
-========================= 1 failed, 1 warning in 1.41s =========================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.84s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
+
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +121,5 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.

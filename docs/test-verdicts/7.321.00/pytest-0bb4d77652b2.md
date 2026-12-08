@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
+digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -71,10 +71,10 @@ _____ test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments ______
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:440: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
     deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:2162: in _reference_deps
+voc-datalake/lambda/api/settings_handler.py:2161: in _reference_deps
     secrets = _design_tokens(workspace)
               ^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1547: in _design_tokens
+voc-datalake/lambda/api/settings_handler.py:1549: in _design_tokens
     return _read_integration_secret() if workspace is None or strict is not None else _workspace_tokens(workspace, strict=strict)
            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:552: in <lambda>
@@ -83,7 +83,7 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py:552: in <lambda>
 E   Failed: a workspace read the deployment's tokens
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-============================== 1 failed in 1.14s ===============================
+============================== 1 failed in 1.16s ===============================
 ```
 
 ## Green
@@ -100,7 +100,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.05s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
@@ -113,7 +113,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
@@ -126,7 +126,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ## Reasons
@@ -138,3 +138,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

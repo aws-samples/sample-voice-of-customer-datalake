@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_every_copied_family_is_placed_or_named_unplaced_and_never_both
-digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
+digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b3d007bca77a5eb8e10cae561cc1e0e0a8354ced
 checks:
   tests_item: true
   real_path: true
@@ -40,61 +40,84 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A copied family (`circuits`) is neither placed nor named unplaced.
+(Refitted at train 28 to the code as it is now, the same rule: A copied family (`board`) is neither placed nor named unplaced.) A copied family (`circuits`) is neither placed nor named unplaced.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
+index 4d07d6366..671635429 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2629,7 +2629,7 @@
+@@ -2697,7 +2697,7 @@ GONE_POLICY: Final[Mapping[str, str]] = {
  #: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
  #: two (a test holds it), so a family a copy step gains is refused until it is placed.
  GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
--                                  'engineering', 'source_runs', 'scraper_runs', 'import_runs', 'circuits',
-+                                  'engineering', 'source_runs', 'scraper_runs', 'import_runs',
-                                   'web_review_methods', 'board', 'email_intake',
-                                   'participant_settings'})
+-                                  'board', 'email_intake', 'participant_settings', 'category_access'})
++                                  'email_intake', 'participant_settings', 'category_access'})  # voc-eval break
  
+ 
+ def gone_tables() -> list[str]:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:141: in test_every_copied_family_is_placed_or_named_unplaced_and_never_both
-E   AssertionError: assert {'agent_runs'...cshares', ...} == {'agent_runs'...sations', ...}
+_____ test_every_copied_family_is_placed_or_named_unplaced_and_never_both ______
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:153: in test_every_copied_family_is_placed_or_named_unplaced_and_never_both
+    assert set(script.GONE_POLICY) | script.GONE_UNPLACED == copied
+E   AssertionError: assert {'agent_runs'...sations', ...} == {'agent_runs'...ersonas', ...}
 E     
 E     Extra items in the right set:
-E     'circuits'
+E     'board'
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_every_copied_family_is_placed_or_named_unplaced_and_never_both
-========================= 1 failed, 1 warning in 0.48s =========================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+
+============================== 1 passed in 0.41s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
+
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -105,3 +128,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.

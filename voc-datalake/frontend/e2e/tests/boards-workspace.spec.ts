@@ -113,6 +113,7 @@ test.describe('feedback boards in a workspace', () => {
     expect(listed.some((row) => isRecord(row) && row['board_id'] === boardId)).toBe(false)
     const sales = listed.find((row) => isRecord(row) && row['board_id'] === 'brd_sales')
     expect(isRecord(sales) ? sales['share_url'] : '').toMatch(/\/board\/sales-feature-requests$/)
-    expect((await apiCall('admin', 'GET', `/feature-requests/boards/${BOARD.slug}`)).status).toBe(404)
+    const theirs = await apiCall('admin', 'GET', `/feature-requests/boards/${BOARD.slug}`, undefined, { expect: [404] })
+    expect(theirs.status).toBe(404)
   })
 })

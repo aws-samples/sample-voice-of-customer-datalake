@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
-digest: 866974b1e83cfa8a7f7c1df93c01a1e3a881d4156593696d7e36219471a7f62c
+digest: 1f515c21dfdac3b73d8bf447d512bcad45fb4376c735846e2512ad6345f0aec4
 verdict: ACCEPT
-evaluator: voc-eval/242
+evaluator: voc-eval/248
 author: voc-mp-i/author
-sha: 93eddc019
-tree: 1bc27940d7beb3d6dd85c7f3e75e6fc4b8fba003
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -63,14 +63,14 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_company_context_workspace.py:326: in test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere
+voc-datalake/lambda/api/test/test_company_context_workspace.py:328: in test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere
 E   AssertionError: assert {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} == None
-E    +  where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} = <function get_reference at 0xf2b5c8b38460>(dynamodb.Table(name='aggregates'), 'ref_0000000000b1', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function get_reference at 0xf2b5c8b38460> = company_context.get_reference
-E    +  and   None = <function get_reference at 0xf2b5c8b38460>(dynamodb.Table(name='aggregates'), 'ref_0000000000ff', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function get_reference at 0xf2b5c8b38460> = company_context.get_reference
+E    +  where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} = <function get_reference at 0xf7f119b50040>(dynamodb.Table(name='aggregates'), 'ref_0000000000b1', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xf7f119b50040> = company_context.get_reference
+E    +  and   None = <function get_reference at 0xf7f119b50040>(dynamodb.Table(name='aggregates'), 'ref_0000000000ff', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xf7f119b50040> = company_context.get_reference
 FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -80,19 +80,19 @@ After `company_context.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -108,3 +108,4 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.300.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

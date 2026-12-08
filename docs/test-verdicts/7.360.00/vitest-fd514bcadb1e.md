@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: d245f636809a6efe24d528ae5c06a8bb84d6ca0fd4268d6bf8bccd993ee92e4f
+digest: 28439d3383577140a89c18f97d82cc83b3589639b2b6b26dc4ba5e03971cc38e
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ AssertionError: expected { …(9) } to strictly equal { …(9) }
 + Received
 -     "FORM#pf_????????????????",
 +     "FORM#*",
- ❯ lib/customer-data-deletes.test.ts:481:21
+ ❯ lib/customer-data-deletes.test.ts:483:21
 ```
 
 ## Green
@@ -68,7 +68,7 @@ AssertionError: expected { …(9) } to strictly equal { …(9) }
 After the file was copied back and compared byte-identical:
 
 ```
-✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 4ms
+✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 44 skipped (45)
 ```
@@ -93,3 +93,4 @@ Over every synthesized stack, the test lists each role and policy that writes vo
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d): a later carry edited this test's file or its chain, which moved its digest, and the verdict carry (7.423.00) moved it for an evaluator. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b769940a), for its own evaluator where that is another (voc-lead's split of train 28's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

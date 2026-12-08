@@ -1,12 +1,12 @@
 ---
 item: 7.433.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
+digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -59,12 +59,12 @@ E
 E     Right contains one more item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RUN#ar_0123456789abcdef'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_agent_partitions:805","message":"agents registry row naming a malformed id left to the registry's own delete","timestamp":"2026-12-08 12:00:00,354+0000","service":"test-shared","workspace_id":"UNATTRIBUTED"}
+{"level":"WARNING","location":"_agent_partitions:806","message":"agents registry row naming a malformed id left to the registry's own delete","timestamp":"2026-12-08 12:00:00,326+0000","service":"test-shared","workspace_id":"UNATTRIBUTED"}
 ------------------------------ Captured log call -------------------------------
-WARNING  test-shared:sweeps.py:805 agents registry row naming a malformed id left to the registry's own delete
+WARNING  test-shared:sweeps.py:806 agents registry row naming a malformed id left to the registry's own delete
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_agents_runs_are_swept_by_the_agents_sweep
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -81,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -107,10 +107,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
 
 ``SWEPT_AS``' ``agent_runs`` (3g3-r1), held by code: a run's journal (``agent_run_pk``) and its own row, in its agent's partition (``agent_pk``), are partitions the delete's registry places under ``agents``, and the agents sweep builds a journal's partition from the run's ``RUN#{run}`` registry row (sweeps.py ``_AGENT_REGISTRY_KINDS``), so default's delete reaches each run the copy registers. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

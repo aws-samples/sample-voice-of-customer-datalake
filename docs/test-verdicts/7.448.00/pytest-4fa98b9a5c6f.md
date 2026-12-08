@@ -1,12 +1,12 @@
 ---
 item: 7.448.00
 test: voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none
-digest: f32f4599315c1b97e053a4e28b08e1ca5f5ec103fef9eb46cd6e5bd4cb512ed5
+digest: 746bc78c154a574379a1f8210958095ad25de2932eb68f629a05b78a04342656
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/participants_settings.py`, `return from_item(table.get_item(Key=settings_key(workspace)).get('Item'), brand_name)` became `return from_item(table.get_item(Key=settings_key()).get('Item'), brand_name)  # voc-eval3 break`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+In `voc-datalake/lambda/shared/participants_settings.py`, `return from_item(table.get_item(Key=settings_key(workspace=workspace)).get('Item'), brand_name)` became `return from_item(table.get_item(Key=settings_key(workspace=None)).get('Item'), brand_name)  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_settings.py b/voc-datalake/lambda/shared/participants_settings.py
-index c1f50edbe..ba45acc93 100644
+index ada5f8b98..4d918f9ff 100644
 --- a/voc-datalake/lambda/shared/participants_settings.py
 +++ b/voc-datalake/lambda/shared/participants_settings.py
-@@ -90,7 +90,7 @@ def settings_key(workspace: WorkspaceScope | None = None) -> dict[str, str]:
- 
- def load_settings(table: Any, brand_name: str = '', workspace: WorkspaceScope | None = None) -> dict[str, Any]:
-     """The effective settings of the deployment, or of ``workspace`` (its own row; the defaults while it has none)."""
--    return from_item(table.get_item(Key=settings_key(workspace)).get('Item'), brand_name)
-+    return from_item(table.get_item(Key=settings_key()).get('Item'), brand_name)  # voc-eval3 break
+@@ -94,7 +94,7 @@ def load_settings(table: Any, brand_name: str = '', *, workspace: WorkspaceScope
+     In a workspace ``table`` is the participants' layer's view of it (``scoped_calls(table, workspace)``), which
+     refuses a key outside the workspace: this module cannot import the layer (the PreSignUp trigger's bundle ships it
+     alone, lib/stacks/core-board-auth.ts), so its callers pass the view (7.454.01)."""
+-    return from_item(table.get_item(Key=settings_key(workspace=workspace)).get('Item'), brand_name)
++    return from_item(table.get_item(Key=settings_key(workspace=None)).get('Item'), brand_name)  # voc-eval3 break
  
  
  def validated_domains(value: object, field: str = 'company_domains', max_items: int = MAX_DOMAINS) -> list[str]:
@@ -60,7 +60,7 @@ E     At index 0 diff: ['deployment.example'] != ['example.com']
 E     Use -v to get more diff
 
 FAILED voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none
-========================= 5 failed, 9 passed in 2.06s ==========================
+========================= 7 failed, 7 passed in 1.56s ==========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.68s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -103,9 +103,9 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
 
-`test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none`: as its name says. Real path: the participants' stores and intake (shared/participants_store.py, participants_intake.py, participants_settings.py), the settings route through the API's handler and M2's own script, over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+`test_a_workspaces_settings_are_its_own_row_and_its_defaults_while_it_has_none`: as its name says. Real path: the participants' stores and intake (shared/participants_store.py, participants_intake.py, participants_settings.py), the settings route through the API's handler and M2's own script, over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (7 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.

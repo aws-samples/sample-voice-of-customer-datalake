@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/frontend/src/workspace/DeploymentDataNotice.test.tsx::DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's
-digest: 0bff93ab7f802c33db8189f51bb510aad14ac1d5d2cb749c0f75ac8775794d3d
+digest: 38b8ffd1b4b828382953e735ac91031ce56053b8b21b21d09e61d8f2dd9daf4a
 verdict: ACCEPT
-evaluator: voc-eval/148
+evaluator: voc-eval/248
 author: voc-mp-c/author
-sha: f1e2cd199
-tree: 77271b248a11eae52f46bc89aa0f008b4bc77760
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/frontend/src/workspace/DeploymentDataNotice.tsx b/voc-
 ## Red
 
 ```
-     × says, by the workspace's name, that what is seen and created here is the deployment's 98ms
+     × says, by the workspace's name, that what is seen and created here is the deployment's 90ms
  Test Files  1 failed (1)
-      Tests  1 failed | 14 skipped (15)
+      Tests  1 failed | 12 skipped (13)
  FAIL  src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's
 Error: expect(element).toHaveTextContent()
 Expected element to have text content:
@@ -60,28 +60,26 @@ Received:
  ❯ src/workspace/DeploymentDataNotice.test.tsx:40:18
 ```
 
-The failure is the test's own expectation, shown above.
-
 ## Green
 
-After `DeploymentDataNotice.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 90ms
+✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 87ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
-```
-
-```
- ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 131ms
- Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 12 skipped (13)
 ```
 
 ```
- ✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 91ms
+✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 97ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 12 skipped (13)
+```
+
+```
+✓ src/workspace/DeploymentDataNotice.test.tsx > DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's 88ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
 ```
 
 ## Reasons
@@ -93,3 +91,4 @@ After `DeploymentDataNotice.tsx` was copied back and compared byte-identical to 
 - **Fails on the break.** With the break (the note does not name the workspace), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b769940a), for its own evaluator where that is another (voc-lead's split of train 28's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

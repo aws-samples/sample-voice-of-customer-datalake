@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
-digest: fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805
+digest: 574a163ffb850ce87041e73a2a4aba7cef42dc64126dde3255a6eaba90a82b3e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 833b482ac
-tree: 74956a9505ef09d690ff541b794b99cc9bfc11df
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The command line reads the stacks before refusing `run --apply`.
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -607,8 +607,6 @@
+@@ -602,8 +602,6 @@
      def run(aws: Any) -> dict[str, Any]:
          if options.step == FREEZE and options.apply:  # refused before any read: no AWS error can stand in its place
              return freeze_apply_refused(m1.utc_now)
@@ -50,39 +50,32 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:224: in test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
+_______ test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2 _______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:227: in test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
+    assert script.main(['run', '--apply', '--region', 'us-west-2', '--report', str(path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xf6e781589590>(['run', '--apply', '--region', 'us-west-2', '--report', '<tmp_path>/report.json'])
-E    +    where <function main at 0xf6e781589590> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
-========================= 1 failed, 1 warning in 1.24s =========================
+E    +  where 2 = <function main at 0xe5f2cc914f60>(['run', '--apply', '--region', 'us-west-2', '--report', '<tmp>'])
+E    +    where <function main at 0xe5f2cc914f60> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.main
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 1.25s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_main_refuses_run_apply_before_reading_the_stacks_until_m3_2
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 1.72s =========================
+============================== 1 passed in 0.44s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +86,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

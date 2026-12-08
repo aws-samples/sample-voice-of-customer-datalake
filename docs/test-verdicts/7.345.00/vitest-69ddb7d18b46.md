@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: 9fe30e9f7a32d2e5661e6f74d19875ae2316e8efe86abb10360faac63a38a976
+digest: 53c798c8ba3bbf9ed32d8490001a8c9428bab94b3fabdcd049975a30cfe7bedd
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 605ae7140e74d9c89ba9cd85af09c48d987d4b60
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -26,73 +26,61 @@ Slice 3h-M2f of the migration into default (docs/multi-workspace.md, the row fam
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/processing-stack-retention.test.ts -t '^voc-retention worker > reads the default slug'"'"'s guard for its workspace id only \(7\.345\.00: the migration'"'"'s default while it copies\)$'
 ```
 
-Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run
+changes), from the root of my scratch tree at f8fa1920e (the same code as voc-mp-work's HEAD).
 
 ## Break
 
-The worker's grant on the default slug's guard names one more attribute than the workspace id it reads.
+In `voc-datalake/lib/stacks/retention-worker.ts`, the default slug's guard is read with `status` too (`DEFAULT_GUARD_ATTRIBUTES` gains it): the recorded break, refitted on its line at train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a); restored and checked.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stacks/retention-worker.ts
+index a96e374b2..891c4c06a 100644
 --- a/voc-datalake/lib/stacks/retention-worker.ts
 +++ b/voc-datalake/lib/stacks/retention-worker.ts
-@@ -162,7 +162,7 @@
-  *  lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY` and `DEFAULT_GUARD_ATTRIBUTES`): 7.345.00, the migration's
-  *  default while it is migrating, which an erasure that stays the deployment's reaches too (`migrating_default`). */
+@@ -168,7 +168,7 @@ import {
+  *  default while it is migrating, and since 7.460.00 once M3's mark names it while the freeze row stands, which an
+  *  erasure that stays the deployment's reaches too (`migrating_default`). */
  const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 -const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
-+const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'] as const;
- /** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
- const FEATURE_REQUEST_PARTITIONS = 'FR#*';
- /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
++const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'] as const;  // voc-eval3 break
+ /** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-
+  * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
+  * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
 ```
 
 ## Red
 
-The recorded break replayed on this tree:
-
 ```
- × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 21ms
+ × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
 AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equal [ [ 'dynamodb:GetItem', { …(4) } ] ]
-- Expected
-+ Received
 ```
 
 ## Green
 
-Three runs after restoring (byte-equal), one at a time.
+Three runs after restoring the file (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 29ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 18ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 10ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
 
 ## Reasons
 
-- **Tests the item.** Reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies).
-- **Real path.** The real retention worker's stack (`lib/stacks/retention-worker.ts`) synthesised in the suite's test app; nothing of the rule under test mocked.
-- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
-  answer, not values the code under test computed.
-- **Fails on the break.** With the break (the worker's grant on the default slug's guard names one more attribute than the workspace id it reads), the test fails at its own assertion.
-- **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
-- **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
-- **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
-- **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split of its moved entries: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714), taken for voc-eval (its session gone; voc-lead's ask): the entry moved with the landing fix's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+The worker's reads policy names the guard's three attributes only: CDK's own synth of the stack, nothing mocked. Red on the break at its own assertion; green 3/3. Re-recorded at train 28 (its line moved with 7.462.00's retention policy), first judged for voc-eval at train 27.

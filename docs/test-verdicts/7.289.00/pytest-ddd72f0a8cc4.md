@@ -1,12 +1,12 @@
 ---
 item: 7.289.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
-digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
+digest: 05221bb29a0d028c2f1917f00823a1ca13f5f27e720c19fd45b2704d8ec792d6
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/248
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A sending ask may be deleted (only a queued one refused).
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -389,7 +389,7 @@
+@@ -391,7 +391,7 @@
      is logged (the job's warning: in no recipient row). See
      ``participants_asks.delete_ask``: the unsubscribe links stay working."""
      ask = _own_ask(ask_id)
@@ -44,7 +44,7 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 +    if ask.get('status') == 'queued':
          raise ConflictError('ask_sending')
      table = _table()
-     rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
+     rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1, workspace=None)
 ```
 
 ## Red
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Judged** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. Its refusals now read `.get('error')`, so its break is its main rule's, a sending ask made deletable, red at its assertion (before, that break crashed it). The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.289.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

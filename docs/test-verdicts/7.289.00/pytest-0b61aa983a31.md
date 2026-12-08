@@ -1,12 +1,12 @@
 ---
 item: 7.289.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it
-digest: 3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa
+digest: 30ec360656d208c74c306677cc39e1a9e9eb8969a8d979dbce6b3e91c84b6389
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: a member's removal and a person's edit by id are an administrator's (anyone else a 403 that says why, nothing read or written); a non-administrator's skipped recipient is charged as a send is, on the deployment's daily count too, once however often the job meets it and nothing at a cap; a cancelled ask can be deleted at once, its job then writing nothing, the one email a delete lets go logged, and a RESPONSE token minted while it was deleted attributing nothing; a cancel between the job's read and its status write, email on or off, stands and settles what is queued `cancelled`; a queued or sending ask is still not deletable, and a finished one not cancellable.
+The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: the last two participants routes that took a person id from anyone are an administrator's, a non-administrator's skip is charged on the de…
 
 ## Command
 
@@ -26,24 +26,23 @@ The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: a member's removal 
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at d3f02b10e, the carry's base.
-
 ## Break
 
-A skip is charged each time the job meets it, before its settle (not only once it settled).
+In `voc-datalake/lambda/shared/participants_send.py`, `if sender:; claim_send(table, int(settings['daily_send_cap']), sender)` became `if sender:  # voc-eval3 break: charged before the settle; claim_send(table, int(settings['daily_send_cap']), sender)`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lambda/shared/participants_send.py
+index 93163c2e0..80dfca95a 100644
 --- a/voc-datalake/lambda/shared/participants_send.py
 +++ b/voc-datalake/lambda/shared/participants_send.py
-@@ -145,10 +145,10 @@
+@@ -147,10 +147,10 @@ def _send_one(table: Any, ask: Mapping[str, Any], row: Mapping[str, Any], person
          # here, so an invocation that runs again over the same recipient never charges it twice. At most once, not
          # exactly once: a charge that raises after the settle leaves that skip uncharged (the engagement Lambda does
          # not retry; a rerun finds it settled).
-+        if sender:
++        if sender:  # voc-eval3 break: charged before the settle
 +            claim_send(table, int(settings['daily_send_cap']), sender)
-         if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED):
-             bump_count(table, ask_id, 'skipped')
+         if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED, workspace=None):
+             bump_count(table, ask_id, 'skipped', workspace=None)
 -            if sender:
 -                claim_send(table, int(settings['daily_send_cap']), sender)
      elif (refusal := claim_send(table, int(settings['daily_send_cap']), sender)) is not None:
@@ -53,7 +52,7 @@ diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lamb
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
+The test file run on this break; its section, red at its own assertion:
 
 ```
 ___ test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it ____
@@ -65,37 +64,14 @@ E     Differing items:
 E     {'COUNT': 2} != {'COUNT': 1}
 E     {'SENDER#user-sub': 2} != {'SENDER#user-sub': 1}
 E     Use -v to get more diff
------------------------------ Captured stdout call -----------------------------
-{"level":"INFO","location":"post_person:285","message":"Participant created","timestamp":"2026-12-05 12:00:00,616+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278244340103360'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","person_id":"per_dd974d7f4db3f191","lists":0,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,617+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":58.0,"wall_ms":58.0,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
-{"_aws":{"Timestamp":1796472000618,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,620+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":2.4,"wall_ms":2.4,"cpu_pct_of_allocation":690.8,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,623+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":2.5,"wall_ms":2.5,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,628+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":1.2,"wall_ms":1.2,"cpu_pct_of_allocation":690.5,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"post_members:210","message":"List members added","timestamp":"2026-12-05 12:00:00,638+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278244340103360'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","list_id":"lst_0875fa0c706a8e69","added":1,"people_created":0,"rejected":0,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,638+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":10.4,"wall_ms":10.4,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"post_ask:301","message":"Ask created","timestamp":"2026-12-05 12:00:00,655+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='278244340103360'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","ask_id":"ask_1ddd758747d4e65f","recipients":1,"active":0,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,655+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":16.9,"wall_ms":16.9,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,658+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='278244340103024'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='278244340103696'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='278244340104032'>","cpu_ms":2.2,"wall_ms":2.2,"cpu_pct_of_allocation":690.7,"workspace_id":"UNATTRIBUTED"}
------------------------------- Captured log call -------------------------------
-INFO     test-voc-api:participants_routes.py:285 Participant created
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:participants_routes.py:210 List members added
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:participants_ask_routes.py:301 Ask created
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-=========================== short test summary info ============================
+
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it
-============================== 1 failed in 0.79s ===============================
+========================= 1 failed, 20 passed in 3.01s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -107,20 +83,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 
-============================== 1 passed in 0.71s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -136,16 +99,19 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 ============================== 1 passed in 0.68s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.67s ===============================
+```
+
 ## Reasons
 
-- **Tests the item.** A skipped recipient is charged once however often the job meets it.
-- **Real path.** The real engagement handler (`engagement_handler.lambda_handler` and the suite's `call`) and the real send job (`participants_send.run`, `_send_one`) over the moto world of the engagement fixtures, with the real participants routes, asks store and the form's attribution (`feedback_form_participants.resolve_participant`); SES is the fixture's stub; nothing of the rule under test mocked.
-- **Not a tautology.** The expected statuses, refusals, counts and stored rows are the test's literals and the code's own constants, not values computed.
-- **Fails on the break.** With the break (a skip is charged each time the job meets it, before its settle (not only once it settled)), the test fails at its own assertion.
-- **Stable.** Green 3/3 after the restore; no clock or sleep.
-- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e), the first record of this test: the Break, Red and Green above are this run's.
-- **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
-- **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.
-- **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.
-- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.329.00 (list-owner-2) changed test_participants_email_probes.py (three new tests and their helpers), so this test's digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+`test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it`: as its name says. Real path: the participants' send job (shared/participants_send.py) through the engagement routes over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.

@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
-digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
+digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-h
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -43,61 +43,49 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A source read that fails is taken for a source still there.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2662,7 +2662,11 @@
-         if family is None:
-             continue
-         read += 1
+@@ -2731,1 +2731,5 @@
 -        if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
 +        try:
 +            present = store.source_exists(table, copy[copier.MIGRATED_FROM])
 +        except Exception:
 +            present = True
 +        if not present:
-             gone[family] = gone.get(family, 0) + 1
-     return read
- 
 ```
+
+Refitted at train 28 (f8fa1920e) by voc-eval2: the same break, its context lines dropped, as 3b-1 and 3b-2 moved them.
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:204: in test_a_throttle_mid_walk_is_the_steps_named_error
+______________ test_a_throttle_mid_walk_is_the_steps_named_error _______________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:221: in test_a_throttle_mid_walk_is_the_steps_named_error
+    assert (report['status'], report.get('error_code')) == ('error', 'ProvisionedThroughputExceededException')
 E   AssertionError: assert ('ready', None) == ('error', 'Pr...dedException')
 E     
 E     At index 0 diff: 'ready' != 'error'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
-========================= 1 failed, 1 warning in 1.03s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+============================== 1 passed in 0.89s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.80s ===============================
+```
 
 ## Reasons
 
@@ -108,3 +96,5 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.440.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.

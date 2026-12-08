@@ -1,12 +1,12 @@
 ---
 item: 7.459.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
-digest: fca317f90a59f3c2195f9db5fe8e073ca6164e2416c5239467d22847a6f38805
+digest: 574a163ffb850ce87041e73a2a4aba7cef42dc64126dde3255a6eaba90a82b3e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 833b482ac
-tree: 74956a9505ef09d690ff541b794b99cc9bfc11df
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -33,57 +33,48 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 Inside the hold, a step's release lets M3's lock go.
 
 ```diff
-diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -317,7 +317,7 @@
-         if asked != holder or not renew(holder):
-             raise migration_lock.MigrationLockHeld
- 
+@@ -327,2 +327,2 @@
 -    return replace(store, take_lock=take, release_lock=lambda _asked: None,
+-                   renew_lock=lambda asked: asked == holder and renew(holder), delta=delta)
 +    return replace(store, take_lock=take,
-                    renew_lock=lambda asked: asked == holder and renew(holder), walk_suffix=delta_walk(holder))
- 
- 
++                   renew_lock=lambda asked: asked == holder and renew(holder), delta=delta)
 ```
+
+Refitted at train 28 (f8fa1920e) by voc-eval2: the same rule's break on the rebuilt code (M3-3 on 3b's delta pass), as the earlier break's lines moved.
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py F            [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:56: in test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
+_ test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py:56: in test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
+    assert calls == []   # M2's own take and release are never called
+    ^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert [('m2-release...n-m3-run123')] == []
 E     
 E     Left contains one more item: ('m2-release', 'migration-m3-run123')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
-========================= 1 failed, 1 warning in 0.89s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.83s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_run.py::test_inside_the_hold_a_steps_take_renews_m3s_hold_and_its_release_lets_nothing_go
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+============================== 1 passed in 0.44s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +85,4 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_run.py .            [100%]
 - **Stable.** Green 3/3 after the restore; the clock and the sleep injected.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on M3-3 part 1 rebased onto origin (833b482ac plus its staged files, tree 67ef1d8f): re-recorded on the new base: its earlier record's sha is no longer an ancestor. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

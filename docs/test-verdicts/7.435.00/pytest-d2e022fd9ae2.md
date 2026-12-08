@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_radar_reviews_are_swept_with_the_radar
-digest: 40324e4cefa628c6253c1116ad7baf2dc655a52ebca2c06f4d2ed6e6a66933ac
+digest: 88bd702a242807ef3d23bed586617bdaffed2b89d571cce92a128160f7b07ade
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py:1978: in test_the
 E   assert 'radar_owned_pk(ctx.scope)' in 'def _radar_partitions(ctx: Context) -> list[str]:\n    """The workspace\'s Radar partitions: the fixed ones, each one...r read).\nPARTITION_FAMILY_QUERIES: Final[Mapping[str, Mapping[str, Any]]] = {\'participant_settings\': KEYS_ONLY}\n\n'
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_radar_reviews_are_swept_with_the_radar
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
@@ -74,7 +74,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
@@ -87,7 +87,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -100,10 +100,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
 
 ``SWEPT_AS``'s Radar reviews, held by code: every builder of a workspace's review, counter and marker (shared/radar_store.py) is the delete registry's ``radar`` family, and the sweep reads the owner list the writer names each partition in (sweeps.py ``_radar_partitions``). Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

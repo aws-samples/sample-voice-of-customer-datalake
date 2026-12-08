@@ -1,0 +1,93 @@
+---
+item: 7.467.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply
+digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-h
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h-M3-4, the routes, R1: the deployment's API tokens and MCP grants are routed to default after M3's mark.
+- `migration_routes.route_tokens`: each `MCPGTOKEN` / `TOKEN#{id}` row whose `workspace` is absent or null gets
+  default's id by a conditional write (the row exists, its `workspace` still absent or null); one of another workspace,
+  or holding a value that names none, is left as it is (`elsewhere`). Only the routing fields are read, never a
+  secret's hash. A dry run writes nothing; a rerun routes nothing twice.
+- The serving record: one page (a fixed count of rows) a record in `WS#{d}` / `MIGRATION#serving#tokens#{page}`, the
+  migration key's HMAC of each serving row's routing fields only, and a closing `#end` record (its pages, `done`).
+- It stops by name: the run's guard before each page (no write before it), a row changed between its read and its
+  write, more pages than the cap; what a stopped page routed is recorded, the closing record left not done.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at f8fa1920e (the train's committed
+tree, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+A completed apply leaves the pending tombstones as they are. In the scratch tree:
+
+```diff
+--- a/voc-datalake/scripts/workspaces/migrate_copy.py
++++ b/voc-datalake/scripts/workspaces/migrate_copy.py
+@@ -2963,2 +2963,2 @@
+-        store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+-    return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
++        pass
++    return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
+```
+
+## Red
+
+```
+_ test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply __
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:583: in test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply
+    assert [row['state'] for row in _tombstones_of(deployment).values()] == ['deleted']
+E   AssertionError: assert ['pending'] == ['deleted']
+E     
+E     At index 0 diff: 'pending' != 'deleted'
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply
+============================== 1 failed in 1.20s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_pending_tombstone_left_by_a_stop_is_confirmed_by_the_completed_apply
+============================== 1 passed in 1.37s ===============================
+```
+
+```
+============================== 1 passed in 0.98s ===============================
+```
+
+```
+============================== 1 passed in 1.16s ===============================
+```
+
+## Reasons
+
+- **tests_item**: a tombstone left pending by a stop after its delete is confirmed by the next, completed apply.
+- **real_path**: the migration copy's own `delta-gone` step and its apply (`scripts/workspaces/migrate_copy.py`, through the script's own wiring and `store_for` on moto) in a delta pass, over default's copies, their listings and voc-workspaces' tombstones.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.

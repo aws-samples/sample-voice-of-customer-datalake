@@ -1,12 +1,12 @@
 ---
 item: 7.431.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
-digest: affcabae2c1babecb507f9e281e54285e8e976712664a6ebb9c8d803d057fec4
+digest: 487fee6a8764941c277bc23c765eea918c214199b8e94c94d701588c04f86078
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-e/m3
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The unfreeze lifts a freeze after the mark is set (the rollback's to do), its fi
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -269,8 +269,6 @@
+@@ -465,8 +465,6 @@
      frozen = store.freeze_row()
      if frozen is None:
          return report(m1.READY, outcome=NOT_FROZEN)
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:245: in test_unfreeze_after_the_mark_refuses_naming_the_rollback
+___________ test_unfreeze_after_the_mark_refuses_naming_the_rollback ___________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py:251: in test_unfreeze_after_the_mark_refuses_naming_the_rollback
+    assert store.writes() == []
 E   AssertionError: assert [('take', 'mi...3', 'marked')] == []
 E     
 E     Left contains 2 more items, first extra item: ('take', 'migration-m3-abc123')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
-========================= 1 failed, 1 warning in 0.51s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
 
-After `migrate_cutover.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_cutover_script.py::test_unfreeze_after_the_mark_refuses_naming_the_rollback
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+============================== 1 passed in 0.59s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,5 @@ voc-datalake/lambda/shared/test/test_migrate_cutover_script.py .         [100%]
 - **Judged** by voc-eval/248 for voc-eval2 (not running), at voc-mp-e's ask, on its staged M3-1 (5a95690b7 plus the staged files after its two review rounds, tree c62a1aa1): re-recorded, since the rounds changed the code under this test (the freeze split into its opening and its held part, the mark and the row read again under the lock, the hold read again after M1, the command line's refusal, the drain's cap). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 25 (at f260f3b6c) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 26 (at 296ec03c9) as 7.431.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.431.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.

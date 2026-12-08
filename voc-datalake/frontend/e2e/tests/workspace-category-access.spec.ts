@@ -82,6 +82,16 @@ test.describe('Members → Category access', () => {
   })
 
   test("the workspace's row reads back, and the deployment's row is untouched", async ({ page }, testInfo) => {
+    // Its own row first, so it runs alone (voc-eval's 13:21): Vic limited to acme's first category, through the API in
+    // acme, as the dialog saves it.
+    const acme = await acmeId()
+    const config = await apiCall('admin', 'GET', '/settings/categories', undefined, { workspace: acme })
+    const categories = isRecord(config.body) && Array.isArray(config.body['categories']) ? config.body['categories'] : []
+    const first: unknown = categories[0]
+    const name = isRecord(first) && typeof first['name'] === 'string' ? first['name'] : ''
+    expect(name).not.toBe('')
+    const saved = await apiCall('admin', 'PUT', VIC_ACCESS, { categories: [name], sources: null }, { workspace: acme })
+    expect(saved.status).toBe(200)
     await assertStep(page, roleOf(testInfo), 'workspace-category-access-02-read-back', async () => {
       const dialog = await openVic(page)
       await expect(dialog.getByRole('radio', { name: TEXT.selected })).toBeChecked()

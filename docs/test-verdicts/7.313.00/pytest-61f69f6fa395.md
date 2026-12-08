@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
+digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -66,18 +66,18 @@ The recorded break replayed on this tree; the test red at its own assertion:
 ____________ test_a_workspace_uses_its_own_references_rendered_logo ____________
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:351: in test_a_workspace_uses_its_own_references_rendered_logo
     assert f'{A_PREFIX}{body["logo_id"]}' in _keys()
-E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_d64c951aa13e.png' in ['company-context/design/logo_d64c951aa13e.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
-E    +  where ['company-context/design/logo_d64c951aa13e.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
+E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_d560242deb4d.png' in ['company-context/design/logo_d560242deb4d.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
+E    +  where ['company-context/design/logo_d560242deb4d.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"use_reference_logo_route:2121","message":"Design reference logo drafted","timestamp":"2026-12-05 12:00:00,709+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='268079504066272'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268079504066944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268079504067280'>","content_type":"image/png","bytes":72,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,710+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268079504066944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268079504067280'>","cpu_ms":11.2,"wall_ms":11.2,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796472000710,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"use_reference_logo_route:2120","message":"Design reference logo drafted","timestamp":"2026-12-08 12:00:00,683+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275687434211008'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='275687434215040'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275687434215712'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275687434216048'>","content_type":"image/png","bytes":72,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,685+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275687434211008'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275687434215712'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275687434216048'>","cpu_ms":10.7,"wall_ms":10.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796731200685,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275687434211008'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:settings_handler.py:2121 Design reference logo drafted
+INFO     test-voc-api:settings_handler.py:2120 Design reference logo drafted
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
@@ -94,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
@@ -107,7 +107,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
@@ -120,7 +120,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -134,3 +134,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.

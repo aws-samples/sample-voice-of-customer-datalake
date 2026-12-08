@@ -1,12 +1,12 @@
 ---
 item: 7.397.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00)
-digest: 4948d8c1896a2531e6114d903271d26fa6aa5b8f33840e30db0c0ad10ba4fcaf
+digest: 9ad5aaba40ccefee10b371778e2bb767b7d4400ba67b15d101cb7e85a7b329a4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -26,9 +26,7 @@ A prototype is built in its workspace (3h-S7's build, docs/multi-workspace.md's 
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-lambda-iam.test.ts -t '^ProjectsLambdaRole claims a workspace pin form'"'"'s lookup row > is the document generator'"'"'s too, for a workspace build, with the table named and nothing inline \(7\.397\.00\)$'
 ```
 
-Every run below is this command with `--reporter=verbose` appended: vitest's default reporter prints no line for a
-fast passing test when its output is not a terminal, and the verbose one prints each test's line; it changes nothing
-of what runs. The red run is the test files' whole run on the break (the same suite, no `-t`).
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -52,47 +50,34 @@ index c93a540fb..0b6e30950 100644
 
 ## Red
 
-The test file run on this break (this case red); its failure, at its own expectation:
+The recorded break replayed on this tree:
 
 ```
+ × lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 6ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 107 skipped (108)
  FAIL  lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00)
 AssertionError: expected '{"Type":"AWS::IAM::Role","Properties"…' to contain '{"Ref":"PinFormLookupPolicy09F47AE3"}'
-
-Expected: "{"Ref":"PinFormLookupPolicy09F47AE3"}"
-Received: "{"Type":"AWS::IAM::Role","Properties":{"AssumeRolePolicyDocument":{"Statement":[{"Action":"sts:AssumeRole","Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"}}],"Version":"2012-10-17"},"ManagedPolicyArns":[{"Fn::ImportValue":"TestDeps:ExportsOutputRefCompanyLogoReadPolicy8D21378AC5F75BA2"},{"Fn::ImportValue":"TestDeps:ExportsOutputRefRealtimeJobsPublishPolicy296107A5DE4E16F6"}]}}"
-
- ❯ lib/stacks/api-stack-lambda-iam.test.ts:397:18
-    395|     const role = JSON.stringify(Object.entries(apiTemplate().findResou…
-    396|       .find(([id]) => id.startsWith('DocumentGeneratorRole'))?.[1]);
-    397|     expect(role).toContain(JSON.stringify({ Ref: entry?.[0] }));
-       |                  ^
-    398|     const inline = policyStatementsOf(apiTemplate(), 'DocumentGenerato…
-    399|     expect(inline.filter((s) => s.resource.includes('Workspaces') && s…
-
-
- Test Files  1 failed (1)
-      Tests  1 failed | 107 passed (108)
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (byte-equal), one at a time (Node 22.23.4 on this machine's
-PATH; the engines pin asks for 24, which only the session's shim provides).
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 107 skipped (108)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 107 skipped (108)
 ```
 
 ```
- ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 6ms
+ ✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > is the document generator's too, for a workspace build, with the table named and nothing inline (7.397.00) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 107 skipped (108)
 ```
@@ -100,3 +85,4 @@ PATH; the engines pin asks for 24, which only the session's shim provides).
 ## Reasons
 
 A workspace build claims its pin form's lookup row from the document generator (handler.py `hold_lookup`), so its role needs the lookup policy, attached as a policy of its own with the table named and no inline statement (the policy-size ceiling). Real path: the synthesised stack's template, no stub. Not a tautology: the expected policy is the test's literal. Red on this break at its own expectation: the generator's role has no such policy. Green 3/3 after the restore. The IAM half of the build, which moto cannot see: every workspace build would be AccessDenied without it. Plumbing behind RESOLVE, pre-judged on 7701e350c (voc-eval3's 05:02 line) and run again here.
+- **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.448.00
 test: voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_new_person_in_a_workspace_is_judged_by_its_own_settings_not_the_ones_passed
-digest: f32f4599315c1b97e053a4e28b08e1ca5f5ec103fef9eb46cd6e5bd4cb512ed5
+digest: 746bc78c154a574379a1f8210958095ad25de2932eb68f629a05b78a04342656
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
+tree: b769940adad37be8664bf7d749e78f6a89ff5747
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,18 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/participants_store.py`, `judged = settings if workspace is None else load_settings(table, workspace=workspace)` became `judged = settings  # voc-eval3 break`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+In `voc-datalake/lambda/shared/participants_store.py`, `judged = settings if workspace is None else load_settings(scoped_calls(table, workspace), workspace=workspace)` became `judged = settings  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_store.py b/voc-datalake/lambda/shared/participants_store.py
-index 4238e16dd..e4b92c72d 100644
+index 699b0059a..57f98d242 100644
 --- a/voc-datalake/lambda/shared/participants_store.py
 +++ b/voc-datalake/lambda/shared/participants_store.py
-@@ -167,7 +167,7 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
+@@ -168,7 +168,7 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
      existing = find_person_id(table, email_lc, workspace=workspace)
      if existing:
          return existing, False
--    judged = settings if workspace is None else load_settings(table, workspace=workspace)
+-    judged = settings if workspace is None else load_settings(scoped_calls(table, workspace), workspace=workspace)
 +    judged = settings  # voc-eval3 break
      if not may_add_person(judged, email_lc):
          raise ValueError(REASON_EXTERNAL)
@@ -58,7 +58,7 @@ voc-datalake/lambda/shared/test/test_participant_settings_workspace.py:75: in te
 E   Failed: DID NOT RAISE ValueError
 
 FAILED voc-datalake/lambda/shared/test/test_participant_settings_workspace.py::test_a_new_person_in_a_workspace_is_judged_by_its_own_settings_not_the_ones_passed
-========================= 3 failed, 11 passed in 1.79s =========================
+========================= 3 failed, 11 passed in 1.70s =========================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -101,9 +101,9 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_participant_settings_workspace.py . [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons
 
-The workspace's settings refuse an external address even when the caller passes the deployment's open ones; its company's address is added. Real path: the participants' stores and intake (shared/participants_store.py, participants_intake.py, participants_settings.py), the settings route through the API's handler and M2's own script, over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+The workspace's settings refuse an external address even when the caller passes the deployment's open ones; its company's address is added. Real path: the participants' stores and intake (shared/participants_store.py, participants_intake.py, participants_settings.py), the settings route through the API's handler and M2's own script, over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (3 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.

@@ -2,11 +2,17 @@
 item: 7.459.00
 change: exemption e2e no-user-flow f795c823216c
 proposed_by: voc-mp-e/m3
-reviewer: voc-eval/248
-sha: 833b482ac
-tree: 74956a9505ef09d690ff541b794b99cc9bfc11df
+reviewer: voc-eval2/1
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 ---
 
 ## Reasons
 
-Agreed. The reason's digest is f795c823216c. Reviewed by voc-eval for voc-eval2, whose session was not running. Read against the staged change: the operator's cut-over script (migrate_cutover.py `run`: the freeze, M2's steps rerun inside M3's one hold as the delta, the counts' check, the lift before the release) and M2's store wiring (migrate_copy.py); `run --apply` is refused until M3-2, so nothing a person or a deployment sees changes, and the live check is M3-2's staged rehearsal. Its 36 registered unit tests are each accepted red at their own assertion, on 57 breaks of the freeze, the hold, the delta, the counts' check and the lift (among them: M1 asked again for every step, a real step's walk name dropped, an AWS error read as a refusal, a take under another holder going on, a step with more pages not run again, the run without --apply writing, a refused freeze running steps).
+Agreed. The reason's digest is f795c823216c. 7.459.00 is M3-3 part 1, the cut-over's one process (`scripts/workspaces/migrate_cutover.py run`), on 3b's delta pass. No page, no route a browser calls and no API answer a
+person reads changes, so no browser flow can reach it. Below the browser, its 36 registered tests drive its own
+code (on moto, stand-ins, or the CDK synth). Each was red at its own assertion on a break of its rule, restored byte
+for byte, then green 3x. It was reviewed by voc-eval/248 at 833b482ac, which no longer descends from the base branch: reviewed again here.
+
+Judged on voc-lead's train 28, frozen at f8fa1920e (tree fd6b0120), in a scratch tree checked out there; the
+train's four staged landing fixes touch none of its files.

@@ -1,12 +1,12 @@
 ---
 item: 7.439.00
 test: voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png]
-digest: e3c4b81e326ceba613225aededcac8dfcc45c3cc75560b6937a70d88bb904f2f
+digest: de75a8cd2cf93b4f07df5d70a970d908dd458e988e279f660718ced25d38de55
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 296ec03c9
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_settings_logo_key_shape.py F           [100%]
-voc-datalake/lambda/api/test/test_settings_logo_key_shape.py:83: in test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key
+_ test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png] _
+<scratch>/voc-datalake/lambda/api/test/test_settings_logo_key_shape.py:83: in test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key
+    assert 'logo_url' not in body
 E   AssertionError: assert 'logo_url' not in {'tokens': {'colors': [], 'typography': []}, 'guidelines': 'Calm.', 'components': [], 'references': [], ...}
-FAILED voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png]
-========================= 1 failed, 1 warning in 0.80s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png]
+============================== 1 failed in 0.94s ===============================
 ```
 
 ## Green
 
-After `settings_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_settings_logo_key_shape.py::test_get_signs_no_current_logo_that_is_not_an_uploaded_logos_key[logo_preview_ref_0000000000a1.png]
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+============================== 1 passed in 0.79s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.79s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,5 @@ voc-datalake/lambda/api/test/test_settings_logo_key_shape.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 26 as 7.439.00 (at 296ec03c9, tree 61b26226), the first record of this test. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.439.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.

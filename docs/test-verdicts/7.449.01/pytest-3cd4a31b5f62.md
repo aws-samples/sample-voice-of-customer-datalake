@@ -1,12 +1,12 @@
 ---
 item: 7.449.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan
-digest: 992d36b67e7f0756dd055441e8add9905d11bf1dbc22e5a9c01a048d18e5e67d
+digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ M2's scan leaves out every `WS#` item, not only workspaces' ones. In the scratch
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3020,1 +3020,1 @@
+@@ -3241,1 +3241,1 @@
 -                          {':ws': WORKSPACE_ITEMS_PREFIX})
 +                          {':ws': 'WS#'})
 ```
@@ -54,31 +54,31 @@ M2's scan leaves out every `WS#` item, not only workspaces' ones. In the scratch
 
 ```
 ___________ test_m2s_scan_asks_what_it_asked_before_the_shared_scan ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:237: in test_m2s_scan_asks_what_it_asked_before_the_shared_scan
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:254: in test_m2s_scan_asks_what_it_asked_before_the_shared_scan
     assert table.calls == [('scan', {
 E   AssertionError: assert [('scan', {'C...'WS#'}, ...})] == [('scan', {'C...#ws_'}, ...})]
 E     
 E     At index 0 diff: ('scan', {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)', 'ExpressionAttributeNames': {'#partition': 'pk'}, 'ExpressionAttributeValues': {':ws': 'WS#'}, 'Limit': 10}) != ('scan', {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(#partition, :ws)', 'ExpressionAttributeNames': {'#partition': 'pk'}, 'ExpressionAttributeValues': {':ws': 'WS#ws_'}, 'Limit': 10})
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan
-============================== 1 failed in 0.67s ===============================
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_m2s_scan_asks_what_it_asked_before_the_shared_scan
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

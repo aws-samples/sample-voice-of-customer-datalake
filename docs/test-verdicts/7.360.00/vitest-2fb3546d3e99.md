@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/stacks/api-stack-lambda-iam.test.ts::ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role
-digest: 4948d8c1896a2531e6114d903271d26fa6aa5b8f33840e30db0c0ad10ba4fcaf
+digest: 9ad5aaba40ccefee10b371778e2bb767b7d4400ba67b15d101cb7e85a7b329a4
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval/248
 author: voc-mp-g/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: f8fa1920e
+tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The lookup policy's PutItem dropped: its key-scoped write statement in `lib/stac
 diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalake/lib/utils/workspace-resolution-grants.ts
 --- a/voc-datalake/lib/utils/workspace-resolution-grants.ts
 +++ b/voc-datalake/lib/utils/workspace-resolution-grants.ts
-@@ -232,7 +232,7 @@
+@@ -249,7 +249,7 @@
      description: 'A workspace prototype pin form\'s lookup row in the workspaces table (put and get, no delete)',
      statements: [
        // lambda/shared/test/test_workspace_routing.py ties the attribute list to the claim's item.
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 ## Red
 
 ```
-     × puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 7ms
+     × puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 9ms
  Test Files  1 failed (1)
       Tests  1 failed | 107 skipped (108)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -80,7 +80,7 @@ After the file was copied back and compared byte-identical:
 ```
 
 ```
-✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 5ms
+✓ lib/stacks/api-stack-lambda-iam.test.ts > ProjectsLambdaRole claims a workspace pin form's lookup row > puts and reads FORM#pf_<16> rows only, deletes none, from a policy of its own attached to the role 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 107 skipped (108)
 ```
@@ -91,3 +91,4 @@ The synthesized VocApiStack is read as deployed. The test asserts that ProjectsL
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 10's frozen 6aea60dc2 (7.372.00 held the put to its attributes, which moved this case's digest and its break's line): the recorded break remade on today's line, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator (voc-eval3), at the Mac's 20:57 split: a later carry (voc-mp-g's S7 stack) moved this test's digest and rewrote the lines its earlier Break named (the pin form lookup grant now in lib/utils/workspace-resolution-grants.ts; the logo keys written out per scope). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e, run on its staged tree b769940a), for its own evaluator where that is another (voc-lead's split of train 28's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

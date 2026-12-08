@@ -345,20 +345,24 @@ const SUB_ROUTES = {
   'POST supports': (entry, body, viewer) => addSupport(entry, body, viewer),
 };
 
-function route(req, match, body, viewer, shared, url) {
-  const [, rawId, sub, rawSupportId] = match;
-  if (rawId === undefined) {
-    if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
-    // A new request in a workspace: the API's 400 (no erasure by email reaches a workspace's boards before B4).
-    if (req.method === 'POST') return namesWorkspace(req) ? notInWorkspace(NOT_FILED_IN_WORKSPACE_YET) : createRequest(body, viewer);
-    return fail(405, 'Method not allowed');
-  }
-  // Promote makes the deployment's list and links its project: refused first from another workspace, before the
-  // request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
-  const refusal = sub === 'promote' && req.method === 'POST' ? refuseDeploymentWrite(req, shared) : null;
+function collectionRoute(req, body, viewer, url) {
+  if (req.method === 'GET') return listRequests(viewer, url.searchParams.get('board') ?? undefined);
+  // A new request in a workspace: the API's 400 (no erasure by email reaches a workspace's boards before B4).
+  if (req.method === 'POST') return namesWorkspace(req) ? notInWorkspace(NOT_FILED_IN_WORKSPACE_YET) : createRequest(body, viewer);
+  return fail(405, 'Method not allowed');
+}
+
+// Promote makes the deployment's list and links its project: refused first from another workspace, before the
+// request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
+function promoteRefusal(req, sub, shared) {
+  if (sub !== 'promote' || req.method !== 'POST') return null;
+  const refusal = refuseDeploymentWrite(req, shared);
   if (refusal !== null) return refusal;
-  if (sub === 'promote' && req.method === 'POST' && namesWorkspace(req)) return notInWorkspace(NOT_IN_WORKSPACE_YET);
-  const entry = find(decodeURIComponent(rawId), viewer);
+  return namesWorkspace(req) ? notInWorkspace(NOT_IN_WORKSPACE_YET) : null;
+}
+
+function entryRoute(req, entry, sub, rawSupportId, rest) {
+  const { body, viewer, shared } = rest;
   if (sub === 'supports' && rawSupportId === undefined && req.method === 'POST' && namesWorkspace(req)) {
     return notInWorkspace(NOT_FILED_IN_WORKSPACE_YET);  // found, then refused, as the API (refuse_filing_in_workspace)
   }
@@ -368,6 +372,15 @@ function route(req, match, body, viewer, shared, url) {
   }
   const handler = rawSupportId === undefined ? SUB_ROUTES[`${req.method} ${sub}`] : undefined;
   return handler ? handler(entry, body, viewer, shared) : fail(405, 'Method not allowed');
+}
+
+function route(req, match, body, viewer, shared, url) {
+  const [, rawId, sub, rawSupportId] = match;
+  if (rawId === undefined) return collectionRoute(req, body, viewer, url);
+  const refusal = promoteRefusal(req, sub, shared);
+  if (refusal !== null) return refusal;
+  const entry = find(decodeURIComponent(rawId), viewer);
+  return entryRoute(req, entry, sub, rawSupportId, { body, viewer, shared });
 }
 
 /** `x-mock-board-viewer`: `board` the board-pool user, `user` a second, non-admin app user (its own
