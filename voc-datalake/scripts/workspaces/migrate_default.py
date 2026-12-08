@@ -56,8 +56,10 @@ ready on a check it does not make.
 
 The report (``--report``, JSON, written on every outcome; by default under ``~/voc-migrate-reports/``, outside the
 checkout, so it never dirties the tree the next run checks) holds counts, project, form and workspace ids, plugin
-ids, the region, the stacks and the checkout's commit: no account, no sub, no name, no token's or link's id, no
-content, and no environment value but ``APP_VERSION``.
+ids, the region, the stacks and the checkout's commit, and the sort keys of Radar's settings rows other than its own
+(``radar_settings_other``) when shaped like a setting's name (migration_families.py ``PLAIN_SORT_KEY``; any other is
+only counted): no account, no sub, no name, no token's or link's id, no content, and no environment value but
+``APP_VERSION``.
 Exit status as S0's: 0 ready, 1 refused (each reason named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
@@ -774,15 +776,28 @@ def family_checks(counts: Mapping[str, families.FamilyCount] | None, why: str) -
     placed = ('every row placed' if not unplaced else 'forms no family claims: ' + ', '.join(
         f"{name.split(':', 2)[1]} {name.split(':', 2)[2]} ({entry.rows} rows)" for name, entry in unplaced.items()))
     forms = ('none' if not blocked else 'rows of families with no workspace form or no M2 step yet: ' + ', '.join(
-        f'{name} ({entry.rows} rows, {entry.personal} may hold a person\'s data)' for name, entry in blocked.items()))
+        f'{name} ({entry.rows} rows, {entry.personal} may hold a person\'s data{_sort_keys_shown(entry)})'
+        for name, entry in blocked.items()))
     return [Check(0, 'families_placed', not unplaced, placed),
             Check(2, 'families_have_workspace_forms', not blocked, forms)]
+
+
+def _sort_keys_shown(entry: families.FamilyCount) -> str:
+    """A family's rows by sort key, for one whose form names them (families.py ``Form.names_sort_key``): each plain
+    one by name, the rest only counted."""
+    if not entry.sort_keys:
+        return ''
+    plain = sorted(sk for sk in entry.sort_keys if sk != families.NOT_PLAIN)
+    other = entry.sort_keys.get(families.NOT_PLAIN, 0)
+    return '; sort keys: ' + ', '.join([*plain, *([f'{other} not a plain name'] if other else [])])
 
 
 def families_block(counts: Mapping[str, families.FamilyCount] | None) -> dict[str, Any]:
     """The report's per-family counts: each family's kind, rows, rows that may hold a person's data, and by table."""
     return {name: {'kind': entry.kind, 'rows': entry.rows, 'personal': entry.personal,
                    'tables': dict(sorted(entry.tables.items())),
+                   # a form that names its sort keys: its rows by plain sort key, any other under '' (never shown)
+                   **({'sort_keys': dict(sorted(entry.sort_keys.items()))} if entry.sort_keys else {}),
                    # moves, but no M2 step copies it yet: refused with the blockers (precondition 2)
                    **({'awaiting_step': True} if families.awaiting_step(name, entry.kind, entry.tables) else {})}
             for name, entry in sorted((counts or {}).items())}

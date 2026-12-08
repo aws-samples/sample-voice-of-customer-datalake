@@ -69,7 +69,9 @@ def _matches(form: str, value: str) -> bool:
 class Form:
     """One key form: its partition key's (``key``) and, where the design splits a partition, its sort key's (``sk``).
     ``owner`` names the attribute by which a row of this form in the deployment's partition belongs to a workspace
-    instead (a review link's routing row, a workspace's MCP token, a workspace's manual import)."""
+    instead (a review link's routing row, a workspace's MCP token, a workspace's manual import). ``names_sort_key``:
+    M1's refusal names each row's sort key when it is a plain setting name (``PLAIN_SORT_KEY``), and counts any other:
+    for a blocker whose rows no code writes, so an operator can find them (Radar's settings other than its own)."""
 
     table: str
     key: str
@@ -78,6 +80,7 @@ class Form:
     personal: bool = False
     sk: str | None = None
     owner: str | None = None
+    names_sort_key: bool = False
 
     def matches(self, pk: str, sk: str = '') -> bool:
         return _matches(self.key, pk) and (self.sk is None or _matches(self.sk, sk))
@@ -90,8 +93,16 @@ class Form:
 
 
 def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
-           owner: str | None = None) -> tuple[Form, ...]:
-    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
+           owner: str | None = None, names_sort_key: bool = False) -> tuple[Form, ...]:
+    return tuple(Form(table, key, family, kind, personal, sk, owner, names_sort_key) for key in keys)
+
+
+#: A sort key a report may show (``Form.names_sort_key``): shaped like a setting's name as the code writes one, lower
+#: case, digits and ``_``, at most 32 characters. Any other shape may be content (an address, a name), so it is only
+#: counted (a lower-case name could still pass: the shape is the line, for rows no code writes).
+PLAIN_SORT_KEY: Final = re.compile(r'[a-z][a-z0-9_]{0,31}')
+#: Where a sort key that is not plain is counted (``FamilyCount.sort_keys``).
+NOT_PLAIN: Final = ''
 
 
 _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
@@ -248,11 +259,11 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-agents', KEPT, 'deployment_settings', 'SETTINGS#engineering', personal=True),
     # (personal: a scan's ``LAST`` names who asked for it, ``requested_by``; the settings rows their ``updated_by``)
     *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#', personal=True),
-    # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker,
-    # one a workspace refuses (radar_keys.py)
+    # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker by
+    # design, one a workspace refuses (radar_keys.py) and no code writes, so M1's refusal names its sort key
     *(form for sk in ('config', 'brands', 'version') for form in _forms('voc-radar', MOVES, 'radar', 'SETTINGS#radar',
                                                                         sk=sk, personal=True)),
-    *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar'),
+    *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar', names_sort_key=True),
     # a brand's reviews, markers and counters: their workspace form exists since R1 (radar_store.py names each
     # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; a blocker until M2
     # moves them, naming each copied partition in default's owner list as it goes
@@ -380,17 +391,22 @@ def shown_form(pk: str) -> str:
 
 @dataclass
 class FamilyCount:
-    """One family's counts: its rows and those that may hold a person's data, per table."""
+    """One family's counts: its rows and those that may hold a person's data, per table; for a form that names its
+    sort keys (``Form.names_sort_key``), its rows by sort key, any that is not plain under ``NOT_PLAIN``."""
 
     kind: str
     rows: int = 0
     personal: int = 0
     tables: dict[str, int] = field(default_factory=dict)
+    sort_keys: dict[str, int] = field(default_factory=dict)
 
-    def add(self, form: Form) -> None:
+    def add(self, form: Form, sk: str = '') -> None:
         self.rows += 1
         self.personal += 1 if form.personal else 0
         self.tables[form.table] = self.tables.get(form.table, 0) + 1
+        if form.names_sort_key:
+            shown = sk if PLAIN_SORT_KEY.fullmatch(sk) else NOT_PLAIN
+            self.sort_keys[shown] = self.sort_keys.get(shown, 0) + 1
 
 
 def count(rows: Iterable[Row]) -> dict[str, FamilyCount]:
@@ -402,5 +418,5 @@ def count(rows: Iterable[Row]) -> dict[str, FamilyCount]:
         if form is None:
             continue
         name = f'{UNPLACED}:{table}:{form.key}' if form.kind == UNPLACED else form.family
-        counts.setdefault(name, FamilyCount(form.kind)).add(form)
+        counts.setdefault(name, FamilyCount(form.kind)).add(form, row.sk)
     return counts

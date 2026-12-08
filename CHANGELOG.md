@@ -18,6 +18,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.432.00] - 2026-12-07
+
+M1's refusal on Radar's settings rows other than its own names their sort keys. The family stays a blocker by design.
+
+### Changed
+
+- **`radar_settings_other` stays a blocker by design** (scripts/workspaces/migration_families.py).
+  - It is a row of voc-radar's `SETTINGS#radar` partition under any sort key but `config`, `brands` and `version`.
+    Those three move with `radar`.
+  - A workspace has no such row (`shared/radar_keys.py` `radar_settings_key` refuses one), so it has no workspace
+    form, and no code writes one.
+- **M1's refusal names each such row's sort key** (`Form.names_sort_key`, `FamilyCount.sort_keys`; migrate_default.py
+  `family_checks` and the report's `families` block). An operator can then find the row by hand:
+  `radar_settings_other (2 rows, 0 may hold a person's data; sort keys: legacy, legacy_2)`.
+- **Only a sort key shaped like a setting's name is shown:** lower case, digits and `_`, at most 32 characters
+  (`PLAIN_SORT_KEY`). Any other shape may be content (an address, a name), so it is only counted ("1 not a plain
+  name"; the report's `sort_keys` holds it under `''`). No other family's keys are shown.
+
+### Tests
+
+- New `lambda/shared/test/test_migration_radar_settings_other.py` (each red before the change):
+  - the refusal names plain sort keys;
+  - a sort key that isn't a plain name (an address, upper case, a space, empty, 33 characters, an accent, a `#`) is
+    counted, never shown;
+  - only this family shows its sort keys;
+  - LOCKSTEP: M1 moves exactly the sort keys radar_keys.py gives a workspace, and the blocker form names its sort keys.
+- The suites that read the families module pass (706).
+
+### Upgrade notes
+
+- None: M1 is run by hand from a checkout; nothing is deployed.
+
+### Tenet check
+
+- **Data first (tenet 1):** M2 still never runs over a row it cannot place, and the operator learns which row it is.
+- **D8 and the report's rule (counts and ids, no content):** only a sort key shaped like a setting's name is shown, and
+  any other is counted. A lower-case name could still pass (`jane_doe`). No code writes these rows, and the operator
+  running M1 can read the table already, so the shape is the line drawn.
+- **What it is not:** no change to Radar, a stack, a grant or a route; no M2 step (there is no workspace form to copy
+  into).
+
 ## [7.431.00] - 2026-12-07
 
 3h-M3, the cut-over, slice M3-1: the freeze and its lift (docs/multi-workspace.md, "The cut-over mark", step 1),

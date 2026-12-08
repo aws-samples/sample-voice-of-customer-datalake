@@ -57835,6 +57835,70 @@
         "reviewed_at": "f260f3b6c"
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.432.00",
+      "aliases": [
+        "7.432.0"
+      ],
+      "title": "M1's refusal on Radar's settings rows other than its own names their sort keys.",
+      "source": {
+        "changelog": "7.432.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_the_refusal_names_a_plain_sort_key",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a8d0a3a72aad06e008be1219e24b3c644a081e4bfd17fc2f809e9a05af83378",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_only_this_family_shows_its_sort_keys",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a8d0a3a72aad06e008be1219e24b3c644a081e4bfd17fc2f809e9a05af83378",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_the_moving_sort_keys_are_the_ones_a_workspace_has",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a8d0a3a72aad06e008be1219e24b3c644a081e4bfd17fc2f809e9a05af83378",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_radar_settings_other.py::test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown[jane@example.com]",
+          "written_by": "voc-mp-k",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7a8d0a3a72aad06e008be1219e24b3c644a081e4bfd17fc2f809e9a05af83378",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M1's dry run is an operator's script run by hand from a checkout: no page, route or user flow reads its families check; its unit tests drive the check on stand-in rows and pin the moving sort keys to shared/radar_keys.py.",
+        "proposed_by": "voc-mp-k",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
