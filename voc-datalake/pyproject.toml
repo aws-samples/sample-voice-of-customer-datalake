@@ -17,7 +17,7 @@ ignore_names = [
     "handler",
     # 3h-M3-4's routes (scripts/workspaces/migration_routes.py): M3's runner (migrate_cutover.py, voc-mp-e's) calls
     # them after its mark and M4's rollback reads the record; until the runner lands only their tests do (7.441.00).
-    "route_tokens", "route_voice_sessions", "dynamodb_store", "unpacked_digests",
+    "route_tokens", "route_voice_sessions", "route_deleted_projects", "dynamodb_store", "unpacked_digests",
     # voc-engineering-delivery's entry point (lib/stacks/engineering-runtime.ts, engineering/runtime/handler).
     "delivery_handler",
     # voc-engineering-start's entry point (lib/stacks/engineering-runtime.ts createStart, engineering/runtime/handler).

@@ -37,12 +37,24 @@ Routes:
   ``missing``; a row naming another project than its pointer stops the route (``session_project_differs``), for the
   operator to look at. A session no pointer of default's names is never read. Only its routing fields are read,
   never its transcript.
+- ``deleted-projects``: each row of default's registry (``WS#{d}#PROJECT_IDS`` / ``{id}``, copied by M2's projects
+  step without its ``deleted_at``, P1) whose deployment project is deleted (its ``META`` a tombstone,
+  shared/project_writes.py ``is_project_tombstone``, or gone) gets ``deleted_at``: the ``META``'s delete start, or the
+  run's time when it has none, only while the row has none, as a workspace's delete marks it (api/projects.py
+  ``_mark_registry_row_deleted``). Without it the export and the adoption roll-up would read a deleted project as
+  live once default is active (shared/project_walk.py ``registry_page``). A live project is counted ``live``; a row
+  marked already keeps its mark; the persona library's reserved id is not read; a row whose id is not shaped like a
+  project's stops the route (``registry_row_malformed``), as does a row marked deleted in default whose project the
+  deployment holds live (``live_project_marked``: never left hidden from the export) and one marked between its read
+  and its write (``registry_changed``). The run's time is read once. These rows are default's own: each marked one
+  is recorded, as a serving row is, for the hold's rollback to set its change apart from the copy's digests.
 """
 from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
@@ -53,14 +65,18 @@ import migration_copy as copier
 from botocore.exceptions import ClientError
 
 from shared.aws import is_conditional_check_failure
+from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.mcp_global_tokens import GLOBAL_TOKEN_PK, WORKSPACE_ATTRIBUTE, token_sk
 from shared.project_keys import project_pk, project_registry_pk
+from shared.project_walk import is_project_id
+from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone, project_meta_key
 from shared.voice_sessions import SESSION_PREFIX, session_key
 from shared.workspace_ids import WORKSPACE_FIELD
 from shared.ws_repo import WorkspaceScope
 
 ROUTE_TOKENS: Final = 'tokens'
 ROUTE_VOICE_SESSIONS: Final = 'voice-sessions'
+ROUTE_DELETED_PROJECTS: Final = 'deleted-projects'
 #: voc-projects, the tokens', the sessions' and default's projects' table (M1's family table name, the stack's).
 PROJECTS_TABLE: Final = 'voc-projects'
 TOKENS_TABLE: Final = PROJECTS_TABLE
@@ -73,6 +89,13 @@ TOKEN_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_ATTRIBUTE, 'created_by', 'c
 #: A voice session row's fields that route it (shared/voice_sessions.py: its workspace and project, which default's
 #: hard delete keys its release on): what the route reads and its record digests, never the talk's transcript.
 SESSION_ROUTING_FIELDS: Final = ('pk', 'sk', WORKSPACE_FIELD, 'project_id')
+#: A registry row's mark of a deleted project (api/projects.py ``_mark_registry_row_deleted``), and the fields that
+#: make the row read live or deleted (shared/project_walk.py ``registry_page``): what the route reads and records.
+DELETED_AT: Final = 'deleted_at'
+REGISTRY_ROUTING_FIELDS: Final = ('pk', 'sk', DELETED_AT)
+#: What decides a deployment project deleted (shared/project_writes.py ``is_project_tombstone``): its status and its
+#: delete's start, never its content.
+META_ROUTING_FIELDS: Final = ('pk', 'sk', 'status', PROJECT_DELETION_ATTRIBUTE)
 #: The serving record's sort key head in default's control partition, its closing record's tail, a digest's bytes.
 SERVING_SK_PREFIX: Final = 'MIGRATION#serving#'
 END_SK: Final = 'end'
@@ -87,6 +110,9 @@ MAX_PAGES: Final = 100
 CHANGED_SINCE_READ: Final = 'token_changed'
 SESSION_CHANGED: Final = 'session_changed'
 SESSION_PROJECT_DIFFERS: Final = 'session_project_differs'
+REGISTRY_CHANGED: Final = 'registry_changed'
+REGISTRY_ROW_MALFORMED: Final = 'registry_row_malformed'
+LIVE_PROJECT_MARKED: Final = 'live_project_marked'
 PAGE_CAP_REACHED: Final = 'page_cap_reached'
 #: A project's session pointers past the cap (the registry's own pages stop by ``PAGE_CAP_REACHED``).
 POINTER_PAGE_CAP_REACHED: Final = 'pointer_page_cap_reached'
@@ -314,6 +340,50 @@ def _route_session(store: Store, ws: str, project: str, session: str, counts: Co
         raise RouteStopped(SESSION_PROJECT_DIFFERS)
     _route_row(store, Target(PROJECTS_TABLE, WORKSPACE_FIELD, SESSION_CHANGED, {'project_id': project}), ws, row,
                counts, serving, apply=apply)
+
+
+def route_deleted_projects(store: Store, ws: str, key: bytes, *, apply: bool, now: Callable[[], datetime],
+                           guard: Callable[[], None] = _no_guard, max_pages: int = MAX_PAGES) -> dict[str, Any]:
+    """The route ``deleted-projects`` (the module docstring): default's registry a page, each project's deployment
+    ``META`` read, each deleted one's registry row marked; a dry run counts and writes nothing. ``now`` is read once:
+    the time a deleted project with no delete start is marked with."""
+    at = now().isoformat()
+    route = Route(
+        name=ROUTE_DELETED_PROJECTS, counted=('read', 'routed', 'already', 'live'),
+        read=lambda cursor: store.query_page(PROJECTS_TABLE, project_registry_pk(workspace=WorkspaceScope(ws)), '',
+                                             REGISTRY_ROUTING_FIELDS, cursor),
+        route=lambda rows, counts, serving: _mark_deleted_page(store, rows, counts, serving, apply=apply, at=at),
+        fields=REGISTRY_ROUTING_FIELDS)
+    return run_route(store, ws, key, route, apply=apply, guard=guard, max_pages=max_pages)
+
+
+def _mark_deleted_page(store: Store, rows: Iterable[Row], counts: Counts, serving: list[Row], *, apply: bool,
+                       at: str) -> None:
+    """One page of default's registry: each project ``live`` (its deployment ``META`` there and no tombstone),
+    ``already`` marked, or marked (with ``apply``, conditionally: RouteStopped by ``registry_changed`` when the row
+    was marked since its read); the persona library's reserved id is not a project and is not read."""
+    for row in rows:
+        project = str(row['sk'])
+        if project == COMPANY_PERSONAS_CONTAINER:
+            continue
+        if not is_project_id(project):
+            raise RouteStopped(REGISTRY_ROW_MALFORMED)
+        counts['read'] += 1
+        meta = store.read_row(PROJECTS_TABLE, project_meta_key(project, workspace=None), META_ROUTING_FIELDS)
+        if meta is not None and not is_project_tombstone(meta):
+            if row.get(DELETED_AT) is not None:  # default marks deleted a project the deployment holds live
+                raise RouteStopped(LIVE_PROJECT_MARKED)
+            counts['live'] += 1
+        elif row.get(DELETED_AT) is not None:
+            counts['already'] += 1
+            serving.append(row)
+        else:
+            counts['routed'] += 1
+            started = str((meta or {}).get(PROJECT_DELETION_ATTRIBUTE) or at)
+            if apply:
+                if not store.set_if_absent(PROJECTS_TABLE, {'pk': str(row['pk']), 'sk': project}, DELETED_AT, started):
+                    raise RouteStopped(REGISTRY_CHANGED)
+                serving.append({**row, DELETED_AT: started})
 
 
 def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: str, *,

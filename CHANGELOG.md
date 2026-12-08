@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.443.00] - 2026-12-08
+
+3h-M3-4's routes, the third: after M3's mark, each deleted deployment project's registry row in default gets its
+`deleted_at`, so default's export and adoption roll-up read it as deleted. Only the operator's migration scripts
+change; nothing deployed changes.
+
+### Added
+
+- **The route `deleted-projects`** (`scripts/workspaces/migration_routes.py` `route_deleted_projects`; the design's
+  step 5): default's registry a page (`WS#{d}#PROJECT_IDS` / `{id}`, copied by M2's projects step without its
+  `deleted_at`, P1 7.408.00), each project's deployment `META` read (its status and delete start only), and each
+  deleted one's row (`META` a tombstone, shared/project_writes.py `is_project_tombstone`, or gone) marked with
+  `deleted_at`: the `META`'s `deletion_started_at`, or the run's time when it has none, only while the row has none,
+  as a workspace's delete marks it (api/projects.py `_mark_registry_row_deleted`). A live project is counted
+  `live`; a row marked already keeps its mark (`already`); the persona library's reserved id (`company_personas`)
+  is not read; a row whose id is not shaped like a project's stops the route (`registry_row_malformed`), one marked
+  deleted in default while the deployment holds its project live stops it (`live_project_marked`: never hidden from
+  the export), and one marked between its read and its write keeps its mark and stops it (`registry_changed`).
+- **These rows are default's own:** each marked one is recorded by its routing fields (`REGISTRY_ROUTING_FIELDS`:
+  its keys and `deleted_at`), as a serving row is, so the hold's rollback can set the change apart from the copy's
+  digests: for a registry row that differs from the copy's, M4 recomputes its routing fields' digest and finds it
+  in this record.
+
+### Changed
+
+- `voc-datalake/pyproject.toml` `[tool.vulture]`: `route_deleted_projects` beside the other seams, until the runner
+  lands.
+
+### Tests
+
+- `lambda/shared/test/test_migration_routes_deleted.py` (new, against moto): a dry run counts and writes nothing;
+  a tombstone's row gets its delete start, a terminal status with none and a gone `META` the run's time, a marked
+  row keeps its mark, a live one and the library's reserved id are left; default's registry then reads only the
+  live project as live (shared/project_walk.py `registry_page`); a rerun marks nothing twice; the marked rows are
+  recorded and the record closed; two projects a page record three pages; a row marked under the write keeps its
+  mark and stops the route; a malformed id stops it, as does a live project's row marked deleted in default; a
+  lost lock stops it before any write. Each red before the route (the live project's mark on review round 1's).
+
 ## [7.442.00] - 2026-12-08
 
 3h-M3-4's routes, the second: after M3's mark, each voice session default points to is stamped default's, so

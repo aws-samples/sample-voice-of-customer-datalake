@@ -407,6 +407,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +4 (7.411.00, the documents library): the copy reads an item's row, its original and its text at the
     # deployment's keys, each copied under default's prefix, and checks an item's stored key is its own original's.
     'scripts/workspaces/migration_library.py': 4,
+    # +1 (7.443.00, M3-4's deleted-projects route): the route reads a deleted project's META at the deployment's key,
+    # the row whose deletion it records in default's registry.
+    'scripts/workspaces/migration_routes.py': 1,
     # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
     # +1: the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': 1,
