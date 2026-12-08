@@ -47,7 +47,10 @@ import {
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { createWorkerFunction, grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
-import { grantMigrationFreezeRead, grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
+import {
+  grantMigrationFreezeRead, grantOneWorkspaceMembershipReads, grantWorkspaceMembershipReads,
+} from '../utils/workspace-resolution-grants';
 import { grantHeartbeatEngineering } from './agent-heartbeat-engineering';
 import { denyHardCapWrites, denyIssueTriageWrites } from './engineering-runtime-grants';
 import { createPlanStepFunction } from './plan-step-lambda';
@@ -319,6 +322,10 @@ export class AgentRuntime extends Construct {
     // The tick is recorded first and ended after (heartbeat `lambda_handler`, shared/scheduled_runs.py): a run row's
     // put in voc-aggregates.
     grantMigrationFreezeRead(role, this.props.workspacesTable);
+    // With -c engineeringWorkspace (3g3-r2b), the tick also wakes default's agents in default's workspace, each run
+    // acting as its owner: their membership there is read first, in that one workspace's partition only.
+    const runsWorkspace = engineeringWorkspaceOf(this);
+    if (runsWorkspace !== undefined) grantOneWorkspaceMembershipReads(role, this.props.workspacesTable, runsWorkspace);
     grantScheduledRunRecord(role, aggregatesTable);
     // The engineering agents' runs (7.47.00), only with -c engineeringAgents=true (agent-heartbeat-engineering.ts).
     const engineering = grantHeartbeatEngineering(this, role, {

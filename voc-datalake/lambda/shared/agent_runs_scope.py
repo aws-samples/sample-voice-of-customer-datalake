@@ -16,9 +16,9 @@ from typing import Final
 
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.project_keys import AGENT_RUNS_STORE, require_deployment
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
-__all__ = ['run_scope', 'runs_in']
+__all__ = ['run_scope', 'runs_in', 'runs_workspace']
 
 #: The engineering scope's value before the cut-over (shared/engineering_scope.py), which names no workspace.
 DEPLOYMENT_SCOPE: Final = 'default'
@@ -27,6 +27,14 @@ DEPLOYMENT_SCOPE: Final = 'default'
 def runs_in(workspace: WorkspaceScope) -> bool:
     """Whether an agent's run may be in ``workspace``: only the engineering scope's own workspace, once it is one."""
     return ENGINEERING_SCOPE != DEPLOYMENT_SCOPE and workspace.ws == ENGINEERING_SCOPE
+
+
+def runs_workspace() -> WorkspaceScope | None:
+    """The one workspace a run may be in (the engineering scope's, once it is a workspace id), for a walk over the
+    scopes that have runs (the heartbeat, 3g3-r2b); None before the cut-over."""
+    if ENGINEERING_SCOPE == DEPLOYMENT_SCOPE:
+        return None
+    return scope_from_message({WORKSPACE_FIELD: ENGINEERING_SCOPE})
 
 
 def run_scope(workspace: WorkspaceScope | None) -> WorkspaceScope | None:

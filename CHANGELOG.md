@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.471.00] - 2026-12-08
+
+3g3-r2b: the agents' heartbeat wakes default's agents in default's workspace (on 7.470.00, r2a). With the engineering
+scope set (default's id after the cut-over), each tick walks two scopes: default's workspace and the deployment's.
+Without the setting, the tick is the deployment's alone, exactly as before.
+
+### Changed
+
+- **The heartbeat's two scopes** (lambda/agents/heartbeat/handler.py `_tick_scope`, over
+  shared/agent_runs_scope.py `runs_workspace`): a second listing a tick, whatever the number of workspaces.
+  - In default's workspace, its agents' triggers read its own reviews (`WS#{d}#DATE#…`) and counters
+    (`WS#{d}#METRIC#daily_category#…`) through its view, and each run starts there (r2a's `RunStart.workspace`).
+  - A run acts as its owner, who must still be a current member: if not, the agent is skipped as
+    `owner_not_member`, recorded in its own row, and nothing starts.
+  - The deployment's pass wakes its engineering agents only: they stay the deployment's (7.428.00's `agents` step
+    leaves them). Its general agents are default's after the cut-over, so they're counted `moved_to_default` and
+    never run twice.
+- **An agent in default's workspace may be turned on** (7.470.00 refused it until the heartbeat woke it): enable
+  and an update with `enabled: true` pass there, an engineering agent's enable is refused (400), every other
+  workspace keeps its 409.
+- **M1** (scripts/workspaces/migrate_default.py): the declared `family_forms` no longer names the agents' runs, which
+  run in default's workspace on their schedule too.
+- **shared/agents_store.py:** `record_skip`, `set_agent_attributes` and `clear_lock` take the agent's scope (a required
+  keyword).
+- **shared/scoped_query.py:** `SortRange` gains `gt` (`attribute > low`), the review walk's strict cursor, in both its
+  forms.
+
+### Added
+
+- **IAM:** with `-c engineeringWorkspace` only, the heartbeat role reads default's workspace's members: GetItem on
+  `WS#<that id>` alone, held to the resolver's projections (`ReadDefaultsMembers`,
+  lib/utils/workspace-resolution-grants.ts `grantOneWorkspaceMembershipReads`). The two flagged-vs-unflagged synth
+  comparisons leave it out as the flag's own reach, as they do the export's.
+
+### Tests
+
+- `lambda/agents/heartbeat/test/test_heartbeat_workspace.py` (new, 11, moto): default's agent runs on its own
+  workspace's reviews in its own keys; the deployment's reviews never count for it; the deployment's general agent is
+  counted moved, never run; an owner who left starts nothing; no workspace read without the setting; the counters'
+  partition and the strict bound in a workspace. Red first: all 11 failed on 7.470.00's code. Writing them found a
+  missing `gt` in `SortRange`'s workspace form, fixed here.
+- `lib/stacks/agent-heartbeat-engineering.test.ts` (new): no membership read without the flag; with it, only `WS#<id>`.
+  Red first on 833b482ac's stack.
+- 6688 pass in the agents, store, API, heartbeat and pin suites; 116 in seven CDK files.
+
+**What it is not:**
+- No turning default's copies back on: 7.428.00 copies a turned-on agent with `enabled: False` and `migration_enabled`.
+  M3's cut-over runner turns them on, as recommended; the heartbeat never reads the marks.
+- No plan `agent_run` wait in a workspace (r2c).
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.470.00] - 2026-12-08
 
 3g3-r2a: a run of default's agent in default's workspace, started, cancelled and decided by a person (the Mac's 22:08:

@@ -223,7 +223,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
     # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads. 3h-M3s-5: one `_table` opens its
     # tables (Table 2 -> 1), the migration's freeze row's among them.
-    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 1, 'project accessor(workspace=None)': 3}),
+    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 1}),  # 3g3-r2b: each pass in its own scope
     'lambda/agents/nodes/aggregate_reviews.py': (3, {'get_aggregates_table': 1}),
     'lambda/agents/nodes/select_or_create_project.py': (3, {'get_aggregates_table': 2}),
     # Its SOURCE_RUN# moved to shared/run_rows.py in 7.29.00 (source_run_partition, the workspace's too).
@@ -431,7 +431,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (7.80.00, 3g3-a: the deployment's four transactions, an agent's pause with its history row among them, go through
     # one helper, ``_transact``; in a workspace every call goes through the layer)
     # S1c-b: +9 accessor calls, the store's own key builds where its function takes no workspace.
-    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'project accessor(workspace=None)': 2, 'transact': 1}),
+    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'transact': 1}),
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),

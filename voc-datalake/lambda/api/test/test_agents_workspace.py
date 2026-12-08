@@ -229,11 +229,12 @@ class TestRunsInTheEngineeringScopesWorkspace:
         execution = json.loads(env.sfn.start_execution.call_args.kwargs['input'])
         assert execution == {'run_id': run_id, 'agent_id': agent['agent_id'], 'workspace_id': WS_A}
 
-    def test_it_is_not_turned_on_there_until_the_heartbeat_wakes_it(self, env, lambda_context):
-        """The heartbeat wakes only the deployment's agents until 3g3-r2b: an agent turned on would show its schedule
-        on and never run, so its enable stays refused (Run now is the way to run it)."""
+    @pytest.mark.usefixtures('env')
+    def test_it_is_turned_on_there_the_heartbeat_waking_it(self, lambda_context):
+        """3g3-r2b: the heartbeat wakes default's agents in default's workspace, so an agent there may be turned on."""
         agent = _create(lambda_context)
-        _assert_turning_on_refused(env, lambda_context, agent)
+        status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/enable")
+        assert (status, answer['agent']['enabled']) == (200, True)
 
     def test_a_second_run_now_there_is_refused_as_busy_read_in_its_own_keys(self, env, lambda_context):
         """The run lock's refusal reads the agent again (7.462.00 ``_run_refused``) in the run's workspace: the busy
@@ -323,9 +324,8 @@ class TestRunsInTheEngineeringScopesWorkspace:
         before = _rows(env)
         status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/run")
         assert (status, answer['error']) == (400, agents_handler.ENGINEERING_NOT_IN_WORKSPACE)
-        # (no agent is turned on in a workspace until 3g3-r2b)
         status, answer = _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/enable")
-        assert (status, answer['code']) == (409, 'runs_not_in_workspace')
+        assert (status, answer['error']) == (400, agents_handler.ENGINEERING_NOT_IN_WORKSPACE)
         assert _rows(env) == before
         env.sfn.start_execution.assert_not_called()
 

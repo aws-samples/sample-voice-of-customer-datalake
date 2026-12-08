@@ -124,7 +124,7 @@ def start(table: Any, agent: Mapping[str, Any], prepared: Ready, start_with: eng
     fine-grained token of a flow that pushes is refused before anything is written (``run_connection``): a skip,
     ``token_expired``, on every due tick until its owner replaces it, never an error."""
     if not owner_is_admin(agent):
-        return store.record_skip(table, agent, 'owner_not_admin')
+        return store.record_skip(table, agent, 'owner_not_admin', workspace=None)
     try:
         started = eng_runs.start_agent_run(table, agent, prepared.workflow, prepared.connection, start_with,
                                            client=start_client(), function=os.environ[eng_runs.START_FUNCTION_ENV],
@@ -133,7 +133,7 @@ def start(table: Any, agent: Mapping[str, Any], prepared: Ready, start_with: eng
         return 'issue_claimed'   # (another tick or agent took the issue meanwhile: the next tick takes the next one)
     except ConflictError as exc:
         if exc.code == eng_runs.EXPIRED_CONNECTION_CODE:
-            return store.record_skip(table, agent, eng_runs.EXPIRED_CONNECTION_CODE)
+            return store.record_skip(table, agent, eng_runs.EXPIRED_CONNECTION_CODE, workspace=None)
         raise
     if started.run is None or started.answer is None:
         return 'lock_or_cap'

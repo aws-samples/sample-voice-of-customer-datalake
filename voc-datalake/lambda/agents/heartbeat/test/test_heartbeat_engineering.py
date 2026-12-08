@@ -94,7 +94,7 @@ def _agent(env: Any, *, kind: str = 'bug', triggers: list | None = None, scope: 
         'engineering': {'connection': 'shop', 'language': 'python', 'feedback_type': kind}}, CATEGORIES)
     fields.update(workflow_id=flow['workflow_id'], owner_sub='admin-sub')
     agent = store.create_agent(env.agents, fields, created_by='admin-sub', now=CREATED, workspace=None)
-    store.set_agent_attributes(env.agents, agent['agent_id'], {'owner_username': 'alice'})
+    store.set_agent_attributes(env.agents, agent['agent_id'], {'owner_username': 'alice'}, workspace=None)
     return store.get_agent(env.agents, agent['agent_id'], workspace=None) or agent
 
 

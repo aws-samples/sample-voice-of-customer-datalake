@@ -90961,6 +90961,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.471.00",
+      "aliases": [
+        "7.471.0"
+      ],
+      "title": "3g3-r2b: the agents' heartbeat wakes default's agents in default's workspace (on 7.470.00, r2a).",
+      "source": {
+        "changelog": "7.471.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_default_s_agent_runs_on_its_own_workspace_s_reviews_in_its_own_keys",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_reviews_never_count_for_default_s_agent",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_the_deployment_s_general_agent_is_counted_moved_and_never_run",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_an_owner_who_left_the_workspace_starts_nothing_and_the_skip_is_its_own",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_is_the_deployment_s_alone_and_never_reads_a_workspace",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestTheReadsInAScope::test_daily_counts_read_the_workspace_s_counter_only",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestAStrictSortBound::test_in_a_workspace_the_item_at_the_cursor_is_left_out",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_it_is_turned_on_there_the_heartbeat_waking_it",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c5514ef5db957a30c4e76db5949908086c762f12047fc703e0b2d9640d025993",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The heartbeat waking default's agents and an agent turned on in default's workspace happen only once the cut-over sets the engineering scope (-c engineeringWorkspace); no browser flow reaches it before. Its unit tests drive the heartbeat, the agents API's enable and the store.",
+        "proposed_by": "voc-lead/t29",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

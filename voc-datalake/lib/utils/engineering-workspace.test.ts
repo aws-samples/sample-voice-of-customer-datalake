@@ -175,24 +175,39 @@ function mappedBack(value: unknown): unknown {
 const EXPORT_REACH = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects', 'ENGINEERING_TABLE',
   'ENGINEERING_WORKSPACE_BUCKET']);
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
+/** The heartbeat's flag-only reach (3g3-r2b): its read of default's workspace's members. */
+const HEARTBEAT_REACH = new Set(['ReadDefaultsMembers']);
+const HEARTBEAT_ROLE = /^AgentRuntimeAgentHeartbeatRole/;
 const SidSchema = z.looseObject({ Sid: z.string() });
+
+/** The resource `id` without the flag's own reach: the export worker's (`EXPORT_REACH`), the heartbeat role's
+ *  (`HEARTBEAT_REACH`); any other resource as it is. */
+function withoutFlagReach(id: string, resource: unknown, found: string[]): unknown {
+  if (EXPORT_WORKER.test(id)) return withoutExportReach(resource, found);
+  return HEARTBEAT_ROLE.test(id) ? withoutReach(resource, HEARTBEAT_REACH, found) : resource;
+}
 
 /** `value` without the export's engineering reach (`EXPORT_REACH`), each part it took out pushed to `found`. */
 function withoutExportReach(value: unknown, found: string[]): unknown {
+  return withoutReach(value, EXPORT_REACH, found);
+}
+
+/** `value` without `reach` (statements by Sid, variables by name), each part it took out pushed to `found`. */
+function withoutReach(value: unknown, reach: ReadonlySet<string>, found: string[]): unknown {
   if (Array.isArray(value)) {
     return value.filter((entry) => {
       const sid = SidSchema.safeParse(entry);
-      if (!sid.success || !EXPORT_REACH.has(sid.data.Sid)) return true;
+      if (!sid.success || !reach.has(sid.data.Sid)) return true;
       found.push(sid.data.Sid);
       return false;
-    }).map((entry) => withoutExportReach(entry, found));
+    }).map((entry) => withoutReach(entry, reach, found));
   }
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(Object.entries(value).filter(([key]) => {
-      if (!EXPORT_REACH.has(key)) return true;
+      if (!reach.has(key)) return true;
       found.push(key);
       return false;
-    }).map(([key, entry]) => [key, withoutExportReach(entry, found)]));
+    }).map(([key, entry]) => [key, withoutReach(entry, reach, found)]));
   }
   return value;
 }
@@ -254,12 +269,12 @@ describe('the processing stack with -c engineeringWorkspace=<id>', () => {
     const found: string[] = [];
     const flagged = z.looseObject({ Resources: z.record(z.string(), z.unknown()) }).parse(template('scoped').toJSON());
     const Resources = Object.fromEntries(Object.entries(flagged.Resources).map(([id, resource]) =>
-      [id, EXPORT_WORKER.test(id) ? withoutExportReach(resource, found) : resource]));
+      [id, withoutFlagReach(id, resource, found)]));
     expect(mappedBack({ ...flagged, Resources })).toStrictEqual(mappedBack(template('unscoped').toJSON()));
     // The export's engineering reach is there, all of it, and is all that was left out.
     const byText = (a: string, b: string) => a.localeCompare(b);
     found.sort(byText);
-    expect(found).toStrictEqual([...EXPORT_REACH].sort(byText));
+    expect(found).toStrictEqual([...EXPORT_REACH, ...HEARTBEAT_REACH].sort(byText));
   });
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {

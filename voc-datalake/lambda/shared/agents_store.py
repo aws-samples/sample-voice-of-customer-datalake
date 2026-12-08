@@ -867,29 +867,31 @@ def _still_there(table: Any, agent_id: str, workspace: WorkspaceScope | None, al
     return found is not None and (allow_archived or found.get('status') != AGENT_STATUS_ARCHIVED)
 
 
-def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any]) -> None:
+def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any], *,
+                         workspace: WorkspaceScope | None) -> None:
     """Server-maintained bookkeeping (no updated_by/at): skip reasons, trigger state."""
     clause, names, values = set_clause(fields)
     try:
-        update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None), UpdateExpression=f'SET {clause}',
+        update_unless_condition_fails(_calls(table, workspace), Key=agent_key(agent_id, workspace=workspace),
+                                      UpdateExpression=f'SET {clause}',
                                       ConditionExpression='attribute_exists(pk)',
                                       ExpressionAttributeNames=names, ExpressionAttributeValues=values)
     except (ClientError, BotoCoreError) as exc:
         raise _service_error('update agent bookkeeping', exc) from exc
 
 
-def record_skip(table: Any, agent: Mapping[str, Any], reason: str) -> str:
+def record_skip(table: Any, agent: Mapping[str, Any], reason: str, *, workspace: WorkspaceScope | None) -> str:
     """The agent's skip ``reason`` (a cap, ``not_set_up``, an engineering agent's ``owner_not_admin`` or
     ``token_expired``), stored the first time it is hit (the Agents page shows it); the reason."""
     if agent.get('last_skip_reason') != reason:
-        set_agent_attributes(table, agent['agent_id'], {'last_skip_reason': reason})
+        set_agent_attributes(table, agent['agent_id'], {'last_skip_reason': reason}, workspace=workspace)
     return reason
 
 
-def clear_lock(table: Any, agent_id: str, run_id: str) -> None:
+def clear_lock(table: Any, agent_id: str, run_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Drop a lock left pointing at a run that is already terminal or gone."""
     try:
-        update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None),
+        update_unless_condition_fails(_calls(table, workspace), Key=agent_key(agent_id, workspace=workspace),
                                       UpdateExpression='REMOVE active_run_id',
                                       ConditionExpression='active_run_id = :run',
                                       ExpressionAttributeValues={':run': run_id})

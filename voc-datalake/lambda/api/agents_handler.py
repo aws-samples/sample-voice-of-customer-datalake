@@ -23,7 +23,7 @@ Permissions:
   for themselves write (shared/agents_gate.py), no agent is seeded, an engineering agent or flow is refused, and no
   run starts (enable, Run now, cancel and decision answer 409 ``runs_not_in_workspace``) but in the one workspace a run
   may be in (shared/agent_runs_scope.py, 3g3-r2a), where Run now, cancel and decision act in its keys (the scope the
-  request resolved, never one read off a run row) and an agent is not turned on until the heartbeat wakes it (r2b);
+  request resolved, never one read off a run row) and an agent may be turned on, the heartbeat waking it (r2b);
   the engineering routes and the plans' reads and actions read no header;
 - workflows hold no customer data, so every signed-in user may read and
   validate them; the default engineering flows (``GET /workflows/templates``) are listed for
@@ -272,13 +272,6 @@ def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:
 #: A run of a workspace's agent whose owner is no longer one of its members (3g3-r2a: a run acts as its owner).
 OWNER_LEFT: Final = ("this agent's runs act as its owner, who is no longer a member of this workspace: choose another "
                      'owner on the agent first')
-def _refuse_turning_on_in_workspace(context: WorkspaceContext | None) -> None:
-    """409 in any workspace for turning an agent on (before any write): the heartbeat wakes only the deployment's
-    agents until 3g3-r2b, so an agent turned on in a workspace would show its schedule on and never run."""
-    if context is not None:
-        raise ConflictError(RUNS_NOT_IN_WORKSPACE, code=RUNS_NOT_IN_WORKSPACE_CODE)
-
-
 def _refuse_engineering_in_workspace(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
     """400 before any write for an engineering agent in a workspace: the engineering agents are the deployment's
     (their runs start on its keys, engineering_agent_runs.py), so one there is never started or turned on."""
@@ -526,8 +519,8 @@ def _run_refused(agent_id: str, busy: str, *, context: WorkspaceContext | None =
 def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext | None,
                             body: Mapping[str, Any]) -> None:
     """What an agent of a workspace may not be (before anything is written): an engineering agent (400: the
-    deployment's until 3g3-c), turned on (409: the heartbeat wakes no workspace's agents yet, ``_refuse_turning_on_in_
-    workspace``), or acting as anyone but one of the
+    deployment's until 3g3-c), turned on (409) but in the one workspace a run may be in (``_refuse_runs_in_workspace``:
+    the heartbeat wakes its agents, 3g3-r2b), or acting as anyone but one of the
     workspace's current members (400: an ``owner_sub`` the request names, checked by shared/request_workspace.py
     ``is_current_member``, its ``MEMBER#`` row and the workspace's ``META``, each read strongly consistent; one it does
     not name is the stored one, or the creator's on a create)."""
@@ -539,7 +532,7 @@ def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext
     if 'owner_sub' in body and owner is not None and not is_current_member(context.ws, owner):
         raise ValidationError(OWNER_NOT_A_MEMBER)
     if fields.get('enabled') is True:
-        _refuse_turning_on_in_workspace(context)
+        _refuse_runs_in_workspace(context)
 
 
 @app.get('/agents')
@@ -666,15 +659,17 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
     """Enable or disable (admin). An engineering agent is enabled only once it is set up (400 otherwise) and its
     required readiness checks pass (409 with the failing ones, 7.50.00: ``_not_ready``), and from then runs as the
     administrator who enabled it (``owner_sub``, ``owner_username``); any other agent with no owner takes the one
-    enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then refused its enable (409:
-    the heartbeat wakes no workspace's agents until 3g3-r2b); its disable is a plain update. An enable that keeps the
-    owner it read holds only while the agent's owner is still that one (409 ``OWNER_MOVED``)."""
+    enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then its enable refused (409)
+    but in the one workspace a run may be in (shared/agent_runs_scope.py), whose agents the heartbeat wakes (3g3-r2b),
+    and where an engineering agent's is refused (400); its disable is a plain update. An enable that keeps the owner
+    it read holds only while the agent's owner is still that one (409 ``OWNER_MOVED``)."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
     agent = _stored_agent(agent_id, context=context)
     if enabled:
-        _refuse_turning_on_in_workspace(context)
+        _refuse_runs_in_workspace(context)
+        _refuse_engineering_in_workspace(agent, context)
     change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)

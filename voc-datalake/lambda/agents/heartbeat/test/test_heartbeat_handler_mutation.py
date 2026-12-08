@@ -324,7 +324,7 @@ class TestDailyCounts:
 
 @contextmanager
 def _counters(data: dict[str, dict[str, int]]) -> Generator[MagicMock, None, None]:
-    with patch.object(hb, 'daily_counts', side_effect=lambda _t, pk, _f, _l: dict(data.get(pk, {}))) as mock:
+    with patch.object(hb, 'daily_counts', side_effect=lambda _t, pk, _f, _l, _w=None: dict(data.get(pk, {}))) as mock:
         yield mock
 
 
@@ -339,9 +339,9 @@ class TestThreshold:
                        threshold_baseline={'shipping': 9})
         with _counters({SHIP_PK: {'2026-10-03': 9, '2026-10-04': 2, TODAY: 3}}) as reads:
             decision = hb.evaluate({**agent, 'triggers': [THRESHOLD]}, ctx)
-        assert reads.call_args_list == [call(ctx.aggregates_table, SHIP_PK, '2026-09-29', TODAY),
+        assert reads.call_args_list == [call(ctx.aggregates_table, SHIP_PK, '2026-09-29', TODAY, None),
                                         call(ctx.aggregates_table, 'METRIC#daily_category#billing',
-                                             '2026-09-29', TODAY)]
+                                             '2026-09-29', TODAY, None)]
         assert (decision.trigger, decision.detail) == ('threshold', {'bucket': 'shipping', 'count': 5})
         assert decision.agent_sets == {'threshold_since': TODAY, 'threshold_baseline': {'shipping': 3}}
 
@@ -399,7 +399,7 @@ class TestEvaluate:
         agent = _agent(last_run_cursor='2026-10-05T08:00:00+00:00', triggers=[self.NEW])
         with patch.object(hb, 'count_new_reviews', return_value=3) as count:
             decision = hb.evaluate(agent, ctx)
-        count.assert_called_once_with(ctx.feedback_table, SCOPE, '2026-10-05T08:00:00+00:00', NOW, 3)
+        count.assert_called_once_with(ctx.feedback_table, SCOPE, '2026-10-05T08:00:00+00:00', NOW, 3, None)
         assert (decision.trigger, decision.detail, decision.agent_sets) == ('new_reviews', {'new_reviews': 3}, {})
 
     def test_new_reviews_below_needed_does_not_fire(self):
@@ -410,7 +410,7 @@ class TestEvaluate:
         ctx = _ctx()
         with patch.object(hb, 'count_new_reviews', return_value=1) as count:
             decision = hb.evaluate(_agent(scope=None, triggers=[{'kind': 'new_reviews'}]), ctx)
-        count.assert_called_once_with(ctx.feedback_table, {}, None, NOW, 1)
+        count.assert_called_once_with(ctx.feedback_table, {}, None, NOW, 1, None)
         assert decision.detail == {'new_reviews': 1}
 
     def test_cooldown_skips_the_count(self):
@@ -498,7 +498,7 @@ class TestHealLock:
             m.get_run.return_value = run
             assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is False
         m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID, workspace=None)
-        m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID)
+        m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID, workspace=None)
 
     @pytest.mark.parametrize(('status', 'age'), [
         ('queued', timedelta(hours=24)), ('running', timedelta(hours=1)), ('running', None)])
@@ -549,7 +549,8 @@ class TestProcessAgent:
             assert hb.process_agent('T', capped, _ctx()) == 'monthly_cap'
             assert hb.process_agent('T', {**capped, 'last_skip_reason': 'monthly_cap'}, _ctx()) == 'monthly_cap'
             assert hb.process_agent('T', {**capped, 'last_skip_reason': 'daily_cap'}, _ctx()) == 'monthly_cap'
-        assert m.set_agent_attributes.call_args_list == [call('T', AGENT_ID, {'last_skip_reason': 'monthly_cap'})] * 2
+        assert m.set_agent_attributes.call_args_list == [
+            call('T', AGENT_ID, {'last_skip_reason': 'monthly_cap'}, workspace=None)] * 2
         assert m.start_run.call_count == 0
 
     def test_nothing_due(self):

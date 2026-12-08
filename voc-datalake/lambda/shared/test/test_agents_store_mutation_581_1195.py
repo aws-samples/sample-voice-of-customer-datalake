@@ -91,8 +91,8 @@ FAILING_CALLS: Final = [
     (lambda t: store.create_agent(t, {'name': 'n'}, created_by='u', now=NOW, workspace=None), 'put_item', 'create the agent'),
     (lambda t: store.update_agent(t, AGENT_ID, {'enabled': True}, updated_by='u', now=NOW, workspace=None), 'update_item',
      'update the agent'),
-    (lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}), 'update_item', 'update agent bookkeeping'),
-    (lambda t: store.clear_lock(t, AGENT_ID, RUN_ID), 'update_item', 'release the agent run lock'),
+    (lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}, workspace=None), 'update_item', 'update agent bookkeeping'),
+    (lambda t: store.clear_lock(t, AGENT_ID, RUN_ID, workspace=None), 'update_item', 'release the agent run lock'),
     (lambda t: store.get_workflow(t, WF_ID, workspace=None), 'get_item', 'read the workflow'),
     (lambda t: store.list_workflows(t, workspace=None), 'query', 'list workflows'),
     (lambda t: store.list_revisions(t, WF_ID, workspace=None), 'query', 'list workflow revisions'),
@@ -205,7 +205,7 @@ class TestAgentRows:
 
     def test_bookkeeping_sets_only_the_given_fields(self) -> None:
         table = _table()
-        store.set_agent_attributes(table, AGENT_ID, {'last_skip_reason': 'cap', 'trigger_state': {}})
+        store.set_agent_attributes(table, AGENT_ID, {'last_skip_reason': 'cap', 'trigger_state': {}}, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression=f'SET {_clause(2)}', ConditionExpression='attribute_exists(pk)',
             ExpressionAttributeNames={'#f0': 'last_skip_reason', '#f1': 'trigger_state'},
@@ -213,14 +213,14 @@ class TestAgentRows:
 
     def test_clear_lock_removes_only_the_named_run(self) -> None:
         table = _table()
-        store.clear_lock(table, AGENT_ID, RUN_ID)
+        store.clear_lock(table, AGENT_ID, RUN_ID, workspace=None)
         table.update_item.assert_called_once_with(
             Key=AGENT_KEY, UpdateExpression='REMOVE active_run_id', ConditionExpression='active_run_id = :run',
             ExpressionAttributeValues={':run': RUN_ID})
 
     @pytest.mark.parametrize('invoke', [
-        lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}),
-        lambda t: store.clear_lock(t, AGENT_ID, RUN_ID),
+        lambda t: store.set_agent_attributes(t, AGENT_ID, {'x': 1}, workspace=None),
+        lambda t: store.clear_lock(t, AGENT_ID, RUN_ID, workspace=None),
     ])
     def test_a_conditional_miss_is_not_an_error(self, invoke: Any) -> None:
         table = _table()

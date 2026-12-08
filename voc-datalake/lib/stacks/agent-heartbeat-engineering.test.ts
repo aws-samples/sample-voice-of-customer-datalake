@@ -92,6 +92,27 @@ describe('the heartbeat with -c engineeringAgents=true', { timeout: SYNTH_TIMEOU
   });
 });
 
+// 3g3-r2b (agent-runtime.ts): with `-c engineeringWorkspace=<id>` the tick also wakes default's agents in default's
+// workspace, each run acting as its owner, so it reads that one workspace's membership (GetItem on `WS#<id>`, the
+// resolver's projections, Sid `ReadDefaultsMembers`); without the flag no membership at all (the freeze row alone).
+describe('the heartbeat\'s membership reads (3g3-r2b)', { timeout: SYNTH_TIMEOUT_MS }, () => {
+  const WORKSPACE_ID = 'ws_01JD8X6V3KQ0Z5R7T9W2M4N6PA';
+
+  it('reads no workspace\'s members without -c engineeringWorkspace', () => {
+    const policies = heartbeatPolicies(synthProcessingTemplate());
+    expect(policies).not.toMatch(/ReadDefaultsMembers/);
+    expect(policies).not.toMatch(/"role","status","name","slug"/);
+  });
+
+  it('reads default\'s workspace\'s members only, with -c engineeringWorkspace', () => {
+    const policies = heartbeatPolicies(synthProcessingTemplate({ context: { engineeringWorkspace: WORKSPACE_ID } }));
+    expect(policies).toMatch(/"Sid":"ReadDefaultsMembers"/);
+    expect(policies).toMatch(new RegExp(`"dynamodb:LeadingKeys":\\["WS#${WORKSPACE_ID}"\\]`));
+    expect(policies).not.toMatch(/"WS#\*"/);
+    expect(policies).toMatch(/"dynamodb:Attributes":\["pk","sk","role","status","name","slug"\]/);
+  });
+});
+
 describe('the heartbeat without the engineering agents, on triage', { timeout: SYNTH_TIMEOUT_MS }, () => {
   it('holds no triage Deny either (the default synth is unchanged)', () => {
     expect(heartbeatPolicies(synthProcessingTemplate())).not.toMatch(/DenyIssueTriageWrites/);

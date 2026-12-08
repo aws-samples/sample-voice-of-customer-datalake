@@ -101,7 +101,7 @@ class TestTick:
         with _tick_env() as env:
             agent = _agent(env)
             store.set_agent_attributes(env.agents, agent['agent_id'],
-                                       {'last_run_at': store.iso(NOW - timedelta(hours=1))})
+                                       {'last_run_at': store.iso(NOW - timedelta(hours=1))}, workspace=None)
             for name in ('a', 'b', 'c'):
                 _review(env, name, at=NOW - timedelta(minutes=1))
             assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'not_due': 1}
@@ -136,7 +136,7 @@ class TestTick:
     def test_monthly_cap_pauses_the_agent(self):
         with _tick_env() as env:
             agent = _agent(env, triggers=[{'kind': 'schedule', 'every': '12h'}], budget={'monthly_call_cap': 10})
-            store.set_agent_attributes(env.agents, agent['agent_id'], {'month_key': '2026-10', 'month_calls': 10})
+            store.set_agent_attributes(env.agents, agent['agent_id'], {'month_key': '2026-10', 'month_calls': 10}, workspace=None)
             assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'monthly_cap': 1}
 
     def test_threshold_per_subcategory_with_baseline(self):
@@ -157,7 +157,7 @@ class TestTick:
     def test_a_lock_on_a_finished_run_is_healed(self):
         with _tick_env() as env:
             agent = _agent(env, triggers=[{'kind': 'schedule', 'every': '12h'}])
-            store.set_agent_attributes(env.agents, agent['agent_id'], {'active_run_id': 'ar_000000000000'})
+            store.set_agent_attributes(env.agents, agent['agent_id'], {'active_run_id': 'ar_000000000000'}, workspace=None)
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 1
 
     def test_a_stale_run_is_failed(self):

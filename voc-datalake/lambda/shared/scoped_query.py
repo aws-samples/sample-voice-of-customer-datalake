@@ -44,11 +44,11 @@ _OWN_VALUES = frozenset({':p', *_SORT_VALUES})
 
 @dataclass(frozen=True)
 class SortRange:
-    """A sort-key condition: ``attribute >= low`` (``gte``), ``attribute BETWEEN low AND high`` (``between``) or
-    ``begins_with(attribute, low)`` (``begins_with``)."""
+    """A sort-key condition: ``attribute > low`` (``gt``), ``attribute >= low`` (``gte``), ``attribute BETWEEN low AND
+    high`` (``between``) or ``begins_with(attribute, low)`` (``begins_with``)."""
 
     attribute: str
-    op: Literal['gte', 'between', 'begins_with']
+    op: Literal['gt', 'gte', 'between', 'begins_with']
     low: str
     high: str = ''
 
@@ -57,6 +57,8 @@ class SortRange:
         key = Key(self.attribute)
         if self.op == 'begins_with':
             return key.begins_with(self.low)
+        if self.op == 'gt':
+            return key.gt(self.low)
         return key.gte(self.low) if self.op == 'gte' else key.between(self.low, self.high)
 
     def expression(self) -> tuple[str, dict[str, str], dict[str, str]]:
@@ -64,6 +66,8 @@ class SortRange:
         low, high = _SORT_VALUES
         if self.op == 'begins_with':
             return f'begins_with({_SORT_NAME}, {low})', {_SORT_NAME: self.attribute}, {low: self.low}
+        if self.op == 'gt':
+            return f'{_SORT_NAME} > {low}', {_SORT_NAME: self.attribute}, {low: self.low}
         if self.op == 'gte':
             return f'{_SORT_NAME} >= {low}', {_SORT_NAME: self.attribute}, {low: self.low}
         return (f'{_SORT_NAME} BETWEEN {low} AND {high}', {_SORT_NAME: self.attribute},

@@ -130,17 +130,27 @@ function withoutRecord(template: Record<string, unknown>): unknown {
 const EXPORT_REACH_SIDS = new Set(['ScanEngineeringScope', 'ListEngineeringScopeObjects']);
 const EXPORT_REACH_ENV = ['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET'];
 const EXPORT_WORKER = /^WorkspaceExportWorker/;
+/** And the heartbeat's (3g3-r2b, agent-runtime.ts): its read of default's workspace's members, whose runs it wakes. */
+const HEARTBEAT_REACH_SIDS = new Set(['ReadDefaultsMembers']);
+const HEARTBEAT_ROLE = /^AgentRuntimeAgentHeartbeatRole/;
+
+/** The flag-only statements' Sids of the resource `id` (the export worker's, the heartbeat role's), or null. */
+function reachSidsOf(id: string): ReadonlySet<string> | null {
+  if (EXPORT_WORKER.test(id)) return EXPORT_REACH_SIDS;
+  return HEARTBEAT_ROLE.test(id) ? HEARTBEAT_REACH_SIDS : null;
+}
 
 /** `template` without the export's engineering reach, and how many of its 4 parts it held. */
 function withoutExportReach(template: unknown): { template: unknown; removed: number } {
   const parsed = ResourcesSchema.parse(template);
   let removed = 0;
   const Resources = Object.fromEntries(Object.entries(parsed.Resources).map(([id, resource]) => {
-    if (!EXPORT_WORKER.test(id) || resource.Properties === undefined) return [id, resource];
+    const sids = reachSidsOf(id);
+    if (sids === null || resource.Properties === undefined) return [id, resource];
     const properties = { ...resource.Properties };
     if (POLICY_TYPES.has(resource.Type)) {
       const document = DocumentSchema.parse(properties.PolicyDocument);
-      const kept = document.Statement.filter((statement) => !EXPORT_REACH_SIDS.has(statement.Sid ?? ''));
+      const kept = document.Statement.filter((statement) => !sids.has(statement.Sid ?? ''));
       removed += document.Statement.length - kept.length;
       properties.PolicyDocument = { ...document, Statement: kept };
     }
@@ -226,7 +236,7 @@ describe('engineeringWorkspace=<id>', () => {
     });
     expect(differing).toStrictEqual([]);
     // The export's engineering reach is there, all of it, and is all that was left out.
-    expect(exportReach).toBe(EXPORT_REACH_SIDS.size + EXPORT_REACH_ENV.length);
+    expect(exportReach).toBe(EXPORT_REACH_SIDS.size + EXPORT_REACH_ENV.length + HEARTBEAT_REACH_SIDS.size);
   }, SYNTH_TIMEOUT_MS);
 
   it("keeps every role's inline policies under 10,240 characters and every managed policy under 6,144", () => {

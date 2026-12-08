@@ -50,6 +50,7 @@ from agents.heartbeat import engineering, issues
 from shared import agents_store as store
 from shared import engineering_agent_runs as eng_runs
 from shared import workflow_schema
+from shared.agent_runs_scope import runs_workspace
 from shared.api import get_raw_categories_config
 from shared.aws import get_dynamodb_resource
 from shared.exceptions import ApiError
@@ -60,9 +61,12 @@ from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger, metrics
 from shared.metric_keys import CATEGORY_PREFIX, SUBCATEGORY_PREFIX
 from shared.migration_freeze import deployment_frozen
+from shared.request_workspace import is_current_member
 from shared.scheduled_runs import recorded_run
+from shared.scoped_query import SortRange, query_partition
 from shared.timestamps import parse_iso
 from shared.warm_init import warm_at_init
+from shared.ws_repo import WorkspaceScope, date_pk, metric_pk
 
 FEEDBACK_TABLE = os.environ.get('FEEDBACK_TABLE', '')
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
@@ -147,8 +151,14 @@ def threshold_buckets(per: str, scope: Mapping[str, Any], categories_config: lis
     return list(dict.fromkeys(buckets))[:MAX_THRESHOLD_BUCKETS]
 
 
-def bucket_pk(bucket: str) -> str:
+def bucket_pk(bucket: str, workspace: WorkspaceScope | None = None) -> str:
+    """The aggregator's daily counter partition of ``bucket`` (``cat`` or ``cat#sub``): the deployment's
+    ``METRIC#daily_category#…``, or the workspace's ``WS#{ws}#METRIC#daily_category#…`` (shared/ws_repo.py
+    ``metric_pk``)."""
     category, _, subcategory = bucket.partition('#')
+    if workspace is not None:
+        return (metric_pk(workspace, 'daily_subcategory', category, subcategory) if subcategory
+                else metric_pk(workspace, 'daily_category', category))
     return f'{SUBCATEGORY_PREFIX}{category}#{subcategory}' if subcategory else f'{CATEGORY_PREFIX}{category}'
 
 
@@ -182,7 +192,7 @@ def _counted(scope: Mapping[str, Any], item: Mapping[str, Any], feedback_type: s
 
 
 def walk_reviews(feedback_table: Any, scope: Mapping[str, Any], since: datetime, now: datetime, needed: int, *,
-                 feedback_type: str | None = None) -> tuple[int, list[dict]]:
+                 feedback_type: str | None = None, workspace: WorkspaceScope | None = None) -> tuple[int, list[dict]]:
     """Reviews in scope (of ``feedback_type``, when given) processed after ``since``, counted until ``needed``, and
     the first ``eng_runs.MAX_FEEDBACK_IDS`` of them (their id and category: what an engineering run carries)."""
     since = max(since, now - timedelta(days=MAX_NEW_REVIEW_DAYS))
@@ -192,15 +202,13 @@ def walk_reviews(feedback_table: Any, scope: Mapping[str, Any], since: datetime,
     fields = ['category', 'subcategory', 'tags', *(['source_platform'] if scope.get('sources') else []),
               *(['feedback_id', '#dims'] if feedback_type else [])]
     for day in store.iter_days(since.strftime('%Y-%m-%d'), now.strftime('%Y-%m-%d')):
-        kwargs: dict[str, Any] = {
-            'IndexName': FEEDBACK_BY_DATE_INDEX,
-            'KeyConditionExpression': Key('gsi1pk').eq(f'DATE#{day}') & Key('gsi1sk').gt(cursor_key),
-            'ProjectionExpression': ', '.join(fields),
-        }
+        partition = f'DATE#{day}' if workspace is None else date_pk(workspace, day)
+        kwargs: dict[str, Any] = {'IndexName': FEEDBACK_BY_DATE_INDEX, 'ProjectionExpression': ', '.join(fields)}
         if feedback_type:
             kwargs['ExpressionAttributeNames'] = {'#dims': 'dimensions'}
         while True:
-            page = feedback_table.query(**kwargs)
+            page = query_partition(workspace, feedback_table, 'gsi1pk', partition,
+                                   sort=SortRange('gsi1sk', 'gt', cursor_key), **kwargs)
             for item in page.get('Items', []):
                 if _counted(scope, item, feedback_type):
                     count += 1
@@ -219,17 +227,24 @@ def _since_cursor(cursor: object, now: datetime) -> datetime:
 
 
 def count_new_reviews(feedback_table: Any, scope: Mapping[str, Any], cursor: object, now: datetime,
-                      needed: int) -> int:
-    """Reviews in scope processed after ``cursor`` (stops counting at ``needed``)."""
-    return walk_reviews(feedback_table, scope, _since_cursor(cursor, now), now, needed)[0]
+                      needed: int, workspace: WorkspaceScope | None = None) -> int:
+    """Reviews in scope processed after ``cursor`` (stops counting at ``needed``), in ``workspace``'s keys."""
+    return walk_reviews(feedback_table, scope, _since_cursor(cursor, now), now, needed, workspace=workspace)[0]
 
 
-def daily_counts(aggregates_table: Any, pk: str, first_day: str, last_day: str) -> dict[str, int]:
-    """``{YYYY-MM-DD: count}`` of one aggregator counter partition over a window."""
-    page = aggregates_table.query(
-        KeyConditionExpression=Key('pk').eq(pk) & Key('sk').between(first_day, last_day),
-        FilterExpression=Attr('count').exists(),
-    )
+def daily_counts(aggregates_table: Any, pk: str, first_day: str, last_day: str,
+                 workspace: WorkspaceScope | None = None) -> dict[str, int]:
+    """``{YYYY-MM-DD: count}`` of one aggregator counter partition over a window (``pk`` in ``workspace``'s keys:
+    the deployment's query as before, a workspace's through its view)."""
+    if workspace is None:
+        page = aggregates_table.query(
+            KeyConditionExpression=Key('pk').eq(pk) & Key('sk').between(first_day, last_day),
+            FilterExpression=Attr('count').exists(),
+        )
+    else:
+        page = query_partition(workspace, aggregates_table, 'pk', pk,
+                               sort=SortRange('sk', 'between', first_day, last_day),
+                               FilterExpression='attribute_exists(#count)', ExpressionAttributeNames={'#count': 'count'})
     counts: dict[str, int] = {}
     for item in page.get('Items', []):
         value = item.get('count')
@@ -253,6 +268,9 @@ class Context:
     #: The connections an enabled Issue triage agent watches this tick (7.50.00, ``issues.triage_connections``): there
     #: an act trigger's ``requires_triage`` reads the issue's trusted triage row.
     triage_connections: frozenset[str] = frozenset()
+    #: The scope this pass of the tick wakes (3g3-r2b): None, the deployment's; or default's workspace
+    #: (shared/agent_runs_scope.py ``runs_workspace``), whose triggers read its own feedback and counters.
+    workspace: WorkspaceScope | None = None
 
 
 def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Context,
@@ -271,7 +289,7 @@ def _threshold(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: Contex
     fired = None
     today_counts: dict[str, int] = dict(decision.agent_sets.get('threshold_baseline') or {})
     for bucket in threshold_buckets(str(trigger.get('per')), agent.get('scope') or {}, ctx.categories_config):
-        daily = daily_counts(ctx.aggregates_table, bucket_pk(bucket), first_day, today)
+        daily = daily_counts(ctx.aggregates_table, bucket_pk(bucket, ctx.workspace), first_day, today, ctx.workspace)
         if daily.get(today):
             today_counts[bucket] = daily[today]
         baseline = int(baselines.get(bucket, 0)) if isinstance(baselines, Mapping) else 0
@@ -312,7 +330,7 @@ def _new_reviews_due(trigger: Mapping[str, Any], agent: Mapping[str, Any], ctx: 
     needed, of_kind = int(store.plain(trigger.get('min_new')) or 1), _kind(agent)
     if of_kind is None:
         found = count_new_reviews(ctx.feedback_table, agent.get('scope') or {}, agent.get('last_run_cursor'),
-                                  ctx.now, needed)
+                                  ctx.now, needed, ctx.workspace)
         return {'new_reviews': found} if found >= needed else None
     found, items = walk_reviews(ctx.feedback_table, agent.get('scope') or {},
                                 _since_cursor(agent.get('last_run_cursor'), ctx.now), ctx.now, needed,
@@ -394,14 +412,14 @@ def _skip_reason(agent: Mapping[str, Any], now: datetime) -> str | None:
     return None
 
 
-def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime) -> bool:
-    """True when the agent is (still) busy with a live run."""
+def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None = None) -> bool:
+    """True when the agent is (still) busy with a live run (both read and healed in the agent's scope)."""
     run_id = agent.get('active_run_id')
     if not isinstance(run_id, str):
         return False
-    run = store.get_run(table, agent['agent_id'], run_id, workspace=None)
+    run = store.get_run(table, agent['agent_id'], run_id, workspace=workspace)
     if run is None or run.get('status') not in store.ACTIVE_RUN_STATUSES:
-        store.clear_lock(table, agent['agent_id'], run_id)
+        store.clear_lock(table, agent['agent_id'], run_id, workspace=workspace)
         return False
     if run.get('kind') == store.RUN_KIND_ENGINEERING:
         # (its engineering run's status, never the 24 hours: a run may wait days for a person, holding the lock)
@@ -410,7 +428,7 @@ def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime) -> bool:
     started = parse_iso(run.get('resumed_at')) or parse_iso(run.get('started_at'))
     if started and now - started > timedelta(hours=STALE_RUN_HOURS):
         store.finish_run(table, agent['agent_id'], run_id, store.RUN_FAILED, now=now,
-                         error=f'No progress for {STALE_RUN_HOURS} hours', workspace=None)
+                         error=f'No progress for {STALE_RUN_HOURS} hours', workspace=workspace)
         logger.warning('Stale agent run failed', extra={'agent_id': agent['agent_id'], 'run_id': run_id})
     return True
 
@@ -420,13 +438,13 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
     voc-engineering-start (``engineering.start``)."""
     prepared = engineering.ready(table, agent)
     if prepared is None:
-        return store.record_skip(table, agent, 'not_set_up')
+        return store.record_skip(table, agent, 'not_set_up', workspace=None)
     decision = evaluate(agent, ctx, prepared)
     if decision.trigger is None:
         if decision.skip:
             # (the threshold's baselines move on, so it waits for new reviews rather than firing every tick)
             store.set_agent_attributes(table, agent['agent_id'], {**decision.agent_sets,
-                                                                  'last_skip_reason': decision.skip})
+                                                                  'last_skip_reason': decision.skip}, workspace=None)
             return decision.skip
         return 'not_due'
     if ctx.remaining_ms() < engineering.TIME_NEEDED_MS:
@@ -449,24 +467,29 @@ def _engineering_tick(table: Any, agent: Mapping[str, Any], ctx: Context) -> str
         extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None}), ctx.now)
 
 
+#: A workspace agent whose runs would act as someone no longer one of its members (3g3-r2b: as Run now refuses).
+OWNER_NOT_A_MEMBER: Final = 'owner_not_member'
+
+
 def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
-    """One agent's tick; the outcome (``started`` or a skip reason)."""
-    if _heal_lock(table, agent, ctx.now):
+    """One agent's tick, in the pass's scope (``ctx.workspace``); the outcome (``started`` or a skip reason)."""
+    workspace = ctx.workspace
+    if _heal_lock(table, agent, ctx.now, workspace):
         return 'active_run'
     if not _has_owner(agent):
         # (7.467.01, VBF-2 part b2's follow-up) no run starts without an owner (agents_store.start_run), so its trigger would stay
         # due and be read again every tick: skipped, named, before any trigger is read.
-        return store.record_skip(table, agent, NO_OWNER)
-    reason = _skip_reason(agent, ctx.now)
+        return store.record_skip(table, agent, NO_OWNER, workspace=workspace)
+    reason = _skip_reason(agent, ctx.now) or _owner_left(agent, workspace)
     if reason:
-        return store.record_skip(table, agent, reason)
+        return store.record_skip(table, agent, reason, workspace=workspace)
     if store.is_engineering_agent(agent):
         return _engineering_tick(table, agent, ctx)
     decision = evaluate(agent, ctx)
     if decision.trigger is None:
         return 'not_due'
     workflow = store.get_workflow(table, str(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID),
-                                  workspace=None)
+                                  workspace=workspace)
     if workflow is None:
         logger.warning('Agent workflow missing; not starting', extra={'agent_id': agent['agent_id']})
         return 'workflow_missing'
@@ -476,7 +499,7 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
         workflow_revision=int(store.plain(workflow.get('revision')) or 1),
         counts_against_daily_cap=True,
         daily_cap=int(budget.get('max_scheduled_runs_per_day', store.MAX_SCHEDULED_RUNS_PER_DAY)),
-        extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None},
+        extra_agent_sets={**decision.agent_sets, 'last_skip_reason': None}, workspace=workspace,
     ), now=ctx.now)
     if run is None:
         return 'lock_or_cap'
@@ -484,6 +507,16 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     logger.info('Agent run started', extra={'agent_id': agent['agent_id'], 'run_id': run['run_id'],
                                             'trigger': decision.trigger})
     return 'started'
+
+
+def _owner_left(agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
+    """``owner_not_member`` for a workspace agent whose ``owner_sub`` (whom its runs act as) is no longer one of the
+    workspace's current members (shared/request_workspace.py ``is_current_member``, strongly consistent); None for the
+    deployment's agents, as before."""
+    if workspace is None:
+        return None
+    owner = agent.get('owner_sub')
+    return None if isinstance(owner, str) and owner and is_current_member(workspace.ws, owner) else OWNER_NOT_A_MEMBER
 
 
 #: (7.467.01) The skip of an agent that is on with no owner to run as (an erasure of its owner raced its turn-off, or an
@@ -518,7 +551,9 @@ def _heal_disabled(table: Any, agent: Mapping[str, Any], now: datetime) -> None:
 def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
     """One tick over every agent; ``{evaluated, started, outcomes: {reason: n}}``.
 
-    Every agent it wakes is the deployment's (a workspace's agents run from 3g3-r on), so while the migration's
+    Every agent it wakes is the deployment's, or, with the engineering scope set (3g3-r2b: default's id after the
+    cut-over), default's in default's workspace (``_tick_scope``: a second listing, whatever the number of
+    workspaces); while the migration's
     freeze is set (``_deployment_frozen``, M3's cut-over: docs/multi-workspace.md "The scheduled jobs") the tick
     reads no agent, heals none and starts none (``AgentHeartbeatDeploymentFrozen``); a freeze that cannot be read
     fails the tick, and the next one, 15 minutes later, tries again. A run already started, and a run started by
@@ -532,15 +567,42 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
         logger.info("Agent heartbeat skipped: the migration's freeze is set")
         metrics.add_metric(name='AgentHeartbeatDeploymentFrozen', unit='Count', value=1)
         return {'evaluated': 0, 'started': 0, 'outcomes': {}, 'skipped': 'deployment_frozen'}
-    aggregates = _table(AGGREGATES_TABLE)
-    agents = store.list_agents(table, workspace=None)
-    ctx = Context(_table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=None)), now,
-                  remaining_ms=context.get_remaining_time_in_millis,
-                  triage_connections=issues.triage_connections(agents))
     outcomes: dict[str, int] = {}
+    default = runs_workspace()
+    for workspace in (None, default) if default is not None else (None,):
+        _tick_scope(table, context, now, workspace, outcomes, moved=default is not None)
+    started = outcomes.get('started', 0)
+    metrics.add_metric(name='AgentRunsStarted', unit='Count', value=started)
+    if outcomes.get('error'):
+        metrics.add_metric(name='AgentHeartbeatErrors', unit='Count', value=outcomes['error'])
+    summary = {'evaluated': sum(outcomes.values()), 'started': started, 'outcomes': outcomes}
+    logger.info('Agent heartbeat finished', extra=summary)
+    return summary
+
+
+#: A deployment's general agent once the cut-over gave its runs to default's workspace (3g3-r2b): skipped, counted.
+MOVED_TO_DEFAULT: Final = 'moved_to_default'
+
+
+def _tick_scope(table: Any, context: Any, now: datetime, workspace: WorkspaceScope | None,
+                outcomes: dict[str, int], *, moved: bool) -> None:
+    """One scope's pass of the tick: its agents (one listing Query), its categories, each eligible agent's tick in
+    it. ``moved``: the engineering scope is default's workspace, so the deployment's pass wakes its engineering agents
+    only (they stay the deployment's), and counts its general agents ``moved_to_default`` (their runs are default's
+    copies', never run twice)."""
+    aggregates = _table(AGGREGATES_TABLE)
+    agents = store.list_agents(table, workspace=workspace)
+    ctx = Context(_table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=workspace)),
+                  now, remaining_ms=context.get_remaining_time_in_millis,
+                  triage_connections=issues.triage_connections(agents) if workspace is None else frozenset(),
+                  workspace=workspace)
     for agent in agents:
         if not _eligible(agent):
-            _heal_disabled(table, agent, now)
+            if workspace is None:
+                _heal_disabled(table, agent, now)
+            continue
+        if moved and workspace is None and not store.is_engineering_agent(agent):
+            outcomes[MOVED_TO_DEFAULT] = outcomes.get(MOVED_TO_DEFAULT, 0) + 1
             continue
         if context.get_remaining_time_in_millis() < TIME_RESERVE_MS:
             outcomes['out_of_time'] = outcomes.get('out_of_time', 0) + 1
@@ -555,13 +617,6 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
             logger.exception('Agent heartbeat failed for one agent', extra={'agent_id': agent.get('agent_id')})
             outcome = 'error'
         outcomes[outcome] = outcomes.get(outcome, 0) + 1
-    started = outcomes.get('started', 0)
-    metrics.add_metric(name='AgentRunsStarted', unit='Count', value=started)
-    if outcomes.get('error'):
-        metrics.add_metric(name='AgentHeartbeatErrors', unit='Count', value=outcomes['error'])
-    summary = {'evaluated': sum(outcomes.values()), 'started': started, 'outcomes': outcomes}
-    logger.info('Agent heartbeat finished', extra=summary)
-    return summary
 
 
 def _table(name: str) -> Any:

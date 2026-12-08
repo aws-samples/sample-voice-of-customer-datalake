@@ -436,10 +436,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'scripts/workspaces/migration_routes.py': 1,
     # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
     # +1: the engineering heartbeat's workflow read.
-    'lambda/agents/heartbeat/engineering.py': 2,  # 3g3-r2a: the run writers' workspace is a required keyword
+    'lambda/agents/heartbeat/engineering.py': 4,  # 3g3-r2a/r2b: the writers' workspace is a required keyword
     # +3: the heartbeat's run, workflow and agents reads.
     # +1 (S1c-c's readers, 7.294.00): an agent's prompt labels the deployment's categories (`get_raw_categories_config`).
-    'lambda/agents/heartbeat/handler.py': 5,  # (the deployment's until r2b walks default's agents)
+    'lambda/agents/heartbeat/handler.py': 2,  # (3g3-r2b: each pass in its own scope; the engineering agents')
     # +8: the conductor store's run keys.
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
     # +1 (S1c-c): the default agents' seed reads the deployment's categories (once per deployment, marked).
@@ -455,7 +455,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +2: the engineering registry's revision and workflow reads.
     'lambda/shared/agents_engineering_registry_routes.py': 2,
     # +9: the agents store's own key builds where its function takes no workspace (agent keys 7, run keys 2).
-    'lambda/shared/agents_store.py': 4,
+    'lambda/shared/agents_store.py': 2,
     # +1: an engineering run's revision read.
     'lambda/shared/engineering_agent_runs.py': 6,  # 3g3-r2a: required keyword; the engineering runs are the
     # deployment's (3g3-c keys them under their own scope, in voc-engineering)

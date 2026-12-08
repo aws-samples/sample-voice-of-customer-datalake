@@ -695,13 +695,13 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     # since R1, and S1c's readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
     agents = (repo_root() / 'lambda' / 'api' / 'agents_handler.py').read_text('utf-8')
     assert '_refuse_engineering_flow_in_workspace(definition, context)' in agents
-    # 2: family_forms' "the agents' runs until 3g3-r": since 3g3-r2a a run may be in default's workspace (the
-    # engineering scope's: shared/agent_runs_scope.py), started by a person, but the heartbeat still wakes only the
-    # deployment's agents, so a migrated agent never runs on its schedule. 3g3-r2b walks that one workspace too,
-    # makes this line fail, and drops that clause.
-    assert "the agents' runs until 3g3-r" in {name: why for _n, name, why in script.DECLARED}['family_forms']
+    # 2: no longer "the agents' runs until 3g3-r" (3g3-r2b): a run may be in default's workspace (the engineering
+    # scope's: shared/agent_runs_scope.py), started by a person (r2a) and by the heartbeat, whose tick walks that
+    # workspace too (``_tick_scope`` over ``runs_workspace()``), so a migrated agent runs on its schedule there.
+    assert "the agents' runs until 3g3-r" not in {name: why for _n, name, why in script.DECLARED}['family_forms']
     heartbeat = (repo_root() / 'lambda' / 'agents' / 'heartbeat' / 'handler.py').read_text('utf-8')
-    assert 'store.list_agents(table, workspace=None)' in heartbeat
+    assert 'store.list_agents(table, workspace=workspace)' in heartbeat
+    assert 'runs_workspace()' in heartbeat
 
 
 # ── Precondition 3's second half: S12a's built parts ─────────────────────────
