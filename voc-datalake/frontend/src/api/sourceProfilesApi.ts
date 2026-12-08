@@ -269,6 +269,8 @@ const OutcomeCountersSchema = z.object({
   radar_people_fields_cleared: count,
   /** VBF-2 part b: the agents' and workflows' fields naming who created, saved, paused, archived or started them. */
   agent_people_fields_cleared: count,
+  /** VBF-2 part b2: the agents that ran as the person, turned off and left without an owner. */
+  agents_turned_off: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

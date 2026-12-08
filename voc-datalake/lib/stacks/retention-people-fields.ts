@@ -2,8 +2,9 @@
  * voc-retention's people fields policy (VBF-2: 7.450.00 Radar, 7.451.00 the agents and workflows, 7.452.00 a
  * migration copy's pauser): an erasure by email takes the person off the rows that record who saved, started,
  * created, paused or archived them (lambda/jobs/retention/person_fields.py). Split out of retention-worker.ts, which
- * builds the worker and calls `peopleFieldsPolicy`; the statements are unchanged, and the hard-cap Denies every
- * voc-agents writer carries are added (lib/stacks/hard-cap-guard.test.ts).
+ * builds the worker and calls `peopleFieldsPolicy`. The split left the statements as they were, adding the hard-cap
+ * Denies every voc-agents writer carries (lib/stacks/hard-cap-guard.test.ts); 7.462.00 (part b2) then adds an agent's
+ * owner to what is read and written, and its on and pause fields to what is written.
  */
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -33,9 +34,17 @@ const AGENT_PEOPLE_PARTITIONS = ['AGENT#*', 'WORKFLOW#*', `WS#${WORKSPACE_ID_PAT
   `WS#${WORKSPACE_ID_PATTERN}#WORKFLOW#*`];
 /** The people fields there (lambda/jobs/retention/person_fields.py `_AGENT_FIELDS`, and `_NESTED`'s maps: a run's
  *  `decision`, of which it reads `by_sub` / `by_username` only, and since 7.452.00 a migration copy's
- *  `migration_paused`, its `by` only), and the keys: it REMOVEs an id and sets a shown name to "Team member". */
+ *  `migration_paused`, its `by` only), and the keys: it REMOVEs an id and sets a shown name to "Team member". Since
+ *  7.462.00 (part b2) an agent's owner too, `owner_sub` / `owner_username`, and whether it is on (`enabled`): what
+ *  the partition Query reads. */
 const AGENT_PEOPLE_ATTRIBUTES = ['pk', 'sk', 'created_by', 'updated_by', 'paused_by', 'by', 'username', 'requested_by',
-  'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username', 'decision', 'migration_paused'];
+  'updated_by_username', 'archived_by', 'saved_by', 'saved_by_username', 'decision', 'migration_paused', 'owner_sub',
+  'owner_username', 'enabled'];
+/** What the UpdateItem may name there: those, and (part b2) `paused` / `paused_at`: an agent its owner's erasure
+ *  reaches is turned off (`enabled`, `paused` false, `paused_at` removed) and left ownerless, never an instruction.
+ *  IAM cannot hold the values: only the code's conditioned writes keep the role from turning an agent on or naming
+ *  another owner (TENETS.md tenet 6's gap). */
+const AGENT_PEOPLE_WRITE_ATTRIBUTES = [...AGENT_PEOPLE_ATTRIBUTES, 'paused', 'paused_at'];
 
 /**
  * The worker's people fields policy, attached to `role` alone. On voc-radar, a GetItem of each scope's settings and
@@ -77,7 +86,7 @@ export function peopleFieldsPolicy(scope: Construct, role: iam.IRole, radarTable
           StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         },
       }),
-      keyScopedWriteStatement(agentsTable, ['UpdateItem'], AGENT_PEOPLE_PARTITIONS, AGENT_PEOPLE_ATTRIBUTES,
+      keyScopedWriteStatement(agentsTable, ['UpdateItem'], AGENT_PEOPLE_PARTITIONS, AGENT_PEOPLE_WRITE_ATTRIBUTES,
         { noReturnValues: true }),
       hardCapDenyStatement(agentsTable),
       issueTriageDenyStatement(agentsTable),

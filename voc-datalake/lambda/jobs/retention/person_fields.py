@@ -38,9 +38,20 @@ for its keys, its people fields (``_AGENT_FIELDS``) and the person keys of its n
 ``decision``, a migration copy's ``migration_paused``) only. Each path that names the person is
 cleared in its own update while it still holds the value read (``_cleared``), so one that moved meanwhile is left and
 the others still go: an id is REMOVEd; a name a view shows (``_LABEL_PATHS``) becomes "Team member", so no view reads
-a missing name as another state (a revision without a saver reads as the built-in template's). Not reached here: an
-agent's ``owner_sub`` / ``owner_username`` (the agent runs as its owner: part b2), plan mode's approvers
-(shared/plans_store.py) and a run journal's free text (``RUN#{run}``'s events).
+a missing name as another state (a revision without a saver reads as the built-in template's).
+
+An agent runs as its owner (``owner_sub``, and an engineering agent's ``owner_username``), and Run now still runs a
+paused agent, so (7.462.00, part b2) an agent META whose ``owner_sub`` is the person (or, with no ``owner_sub``,
+whose ``owner_username`` is) is turned off in one update while it still names them (``_turned_off``): ``enabled``
+and ``paused`` false, ``owner_sub``, ``owner_username``, ``paused_at`` and ``paused_by`` REMOVEd (an agent that is
+off is not paused, 7.52.00; no LOG row is written), counted in ``agents_turned_off`` when it was on. A stale
+``owner_username`` beside another person's ``owner_sub`` is only REMOVEd: that agent runs as its owner and stays on.
+The administrator who turns such an agent on again becomes its owner (api/agents_handler.py
+``_owner_when_turned_on``; an engineering agent takes its enabler as before), and no run of an ownerless agent starts
+meanwhile (Run now and a decided run's resume: 409 ``OWNER_FIRST``; shared/agents_store.py ``start_run`` holds its
+lock to an agent with an owner). Not reached here: a run already under way when the erasure lands (a plain run's next
+steps act as no one; an engineering run keeps the person as its ``actor`` / ``started_by`` until it ends); plan mode's
+approvers (shared/plans_store.py); and a run journal's free text (``RUN#{run}``'s events).
 """
 from __future__ import annotations
 
@@ -55,6 +66,7 @@ from shared.agent_ids import AGENT_ID_RE, WORKFLOW_ID_RE
 from shared.agents_store import (
     AGENTS_GSI_PK,
     AGENTS_INDEX,
+    META_SK,
     WORKFLOWS_GSI_PK,
     agent_key,
     listing_pk,
@@ -65,7 +77,12 @@ from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
 from shared.project_walk import checked_key, query_page
 from shared.radar_keys import radar_settings_key, scan_key
-from shared.retention import AGENT_PEOPLE_FIELDS_COUNTER, RADAR_PEOPLE_FIELDS_COUNTER, STORE_RADAR
+from shared.retention import (
+    AGENT_PEOPLE_FIELDS_COUNTER,
+    AGENTS_TURNED_OFF_COUNTER,
+    RADAR_PEOPLE_FIELDS_COUNTER,
+    STORE_RADAR,
+)
 from shared.ws_repo import WorkspaceScope
 
 __all__ = ['agents_start', 'agents_step', 'clear_scope']
@@ -128,9 +145,14 @@ _NESTED: Final = ((_DECISION, ('by_sub', 'by_username')), (_MIGRATION_PAUSED, ('
 #: pauser's name, kept to be restored as ``paused_by``. Every other path is an id, REMOVEd.
 _LABEL_PATHS: Final = frozenset({('paused_by',), ('username',), ('updated_by_username',), ('saved_by_username',),
                                  ('archived_by',), (_DECISION, 'by_username'), (_MIGRATION_PAUSED, 'by')})
+#: (7.462.00, part b2) Who an agent runs as, on its META (agents/principal.py ``agent_claims``): ``owner_sub``, and
+#: an engineering agent's ``owner_username`` beside it (api/agents_handler.py ``_run_as``; read by
+#: agents/heartbeat/engineering.py and engineering/readiness_aws.py). Not cleared one by one: an agent its owner's
+#: erasure reaches is turned off with them (``_turned_off``); and whether it was on (``enabled``), for the count.
+_OWNER_FIELDS: Final = ('owner_sub', 'owner_username', 'enabled')
 #: Every path a partition's rows are read for (the projection), beside the keys: of a nested map only the keys that
 #: name a person, never a decision's note.
-_PROJECTED: Final = (*((field,) for field in _AGENT_FIELDS),
+_PROJECTED: Final = (*((field,) for field in (*_AGENT_FIELDS, *_OWNER_FIELDS)),
                      *((name, key) for name, keys in _NESTED for key in keys))
 #: The listings walked in each scope, in order: (the gsi1 listing, the id attribute, the id's pattern, its key).
 _LISTINGS: Final = (
@@ -214,16 +236,67 @@ def _matched_paths(row: Mapping[str, Any], people: Collection[str],
 
 def _clear_agent_row(run: dict[str, Any], view: Any, row: Mapping[str, Any], people: Collection[str],
                      usernames: Collection[str], started: Callable[[], None]) -> None:
-    """Each of the row's paths that names the person cleared, in its own update while it still does: a shown name
-    set to "Team member", an id REMOVEd; each counted (``agent_people_fields_cleared``)."""
+    """An agent META the person owns turned off first (``_turned_off``; counted in ``agents_turned_off`` when it was
+    on); then each of the row's paths that names the person cleared, in its own update while it still does: a shown
+    name set to "Team member", an id REMOVEd; each counted (``agent_people_fields_cleared``). A stale
+    ``owner_username`` beside another person's ``owner_sub`` is only REMOVEd: that agent runs as its owner."""
     matched = _matched_paths(row, people, usernames)
-    if not matched:
+    owner = _owner_read(row, people, usernames)
+    if owner is None and row.get('sk') == META_SK and _names_the_person(row.get('owner_username'), (), usernames):
+        matched[('owner_username',)] = str(row['owner_username'])
+    if not matched and owner is None:
         return
     started()
     key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-    cleared = sum(_cleared(view, key, path, value, TEAM_MEMBER_NAME if path in _LABEL_PATHS else None)
-                  for path, value in matched.items())
+    cleared = 0
+    if owner is not None and _turned_off(view, key, *owner):
+        if row.get('enabled') is True:
+            workspaces.count(run, AGENTS_TURNED_OFF_COUNTER)
+        # (the turn-off REMOVEd it with the pause: cleared, so counted, its own update saved)
+        cleared += matched.pop(('paused_by',), None) is not None
+    cleared += sum(_cleared(view, key, path, value, TEAM_MEMBER_NAME if path in _LABEL_PATHS else None)
+                   for path, value in matched.items())
     workspaces.count(run, AGENT_PEOPLE_FIELDS_COUNTER, cleared)
+
+
+def _owner_read(row: Mapping[str, Any], people: Collection[str],
+                usernames: Collection[str]) -> tuple[str, str] | None:
+    """An agent META's owner field that names the person, and the value read there: ``owner_sub`` by the subs (it is
+    one), else, on an agent with no ``owner_sub``, ``owner_username`` by the username; None for another row or
+    another owner (an ``owner_sub`` naming someone else wins over a stale ``owner_username``: the agent runs as it)."""
+    if row.get('sk') != META_SK:
+        return None
+    owner_sub = row.get('owner_sub')
+    if _names_the_person(owner_sub, people, ()):
+        return 'owner_sub', str(owner_sub)
+    if not owner_sub and _names_the_person(row.get('owner_username'), (), usernames):
+        return 'owner_username', str(row['owner_username'])
+    return None
+
+
+def _turned_off(view: Any, key: dict[str, str], field: str, value: str) -> bool:
+    """The agent at ``key`` turned off and ownerless while its ``field`` still holds ``value``, the owner read: SET
+    ``enabled`` and ``paused`` false, REMOVE ``owner_sub``, ``owner_username``, ``paused_at``, ``paused_by`` (an agent
+    that is off is not paused, 7.52.00), no row made; False when its owner moved meanwhile (another's now: by
+    ``owner_username``, only while the agent still has no ``owner_sub``: missing, null or empty)."""
+    names = {'#enabled': 'enabled', '#paused': 'paused', '#owner': 'owner_sub', '#owner_name': 'owner_username',
+             '#paused_at': 'paused_at', '#paused_by': 'paused_by'}
+    values: dict[str, Any] = {':false': False, ':read': value}
+    condition = '#owner = :read'
+    if field != 'owner_sub':
+        condition = ('#owner_name = :read AND (attribute_not_exists(#owner) OR attribute_type(#owner, :null) '
+                     'OR #owner = :empty)')
+        values.update({':null': 'NULL', ':empty': ''})
+    try:
+        view.update_item(key, UpdateExpression=('SET #enabled = :false, #paused = :false '
+                                                'REMOVE #owner, #owner_name, #paused_at, #paused_by'),
+                         ConditionExpression=condition, ExpressionAttributeNames=names,
+                         ExpressionAttributeValues=values)
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
+        return False
+    return True
 
 
 def _checked_agents_part(carried: object) -> dict[str, Any]:

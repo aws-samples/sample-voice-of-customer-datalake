@@ -46,7 +46,8 @@ The same walk takes the person off the rows that only record who saved or starte
 Radar's settings ``updated_by`` and latest scan's ``requested_by``): once per scope, as that scope's board ends,
 matched by the saved subs and the account's username (the cursor's ``usernames``, never saved), counted in
 ``radar_people_fields_cleared``; then (7.451.00, VBF-2 part b1) the scope's agents and workflows, a page a step (the
-scope's part carrying ``fields``: person_fields.py ``agents_step``), counted in ``agent_people_fields_cleared``.
+scope's part carrying ``fields``: person_fields.py ``agents_step``), counted in ``agent_people_fields_cleared``, an
+agent the person owns turned off and ownerless (7.462.00, part b2), counted in ``agents_turned_off``.
 ``board_ballots_walked`` and ``board_ballots_complete`` cover those rows too.
 
 Not reached: a room vote (``BALLOT#{row_id}#anon:{ballot_id}``, api/ballots_handler.py): it holds no person key, and

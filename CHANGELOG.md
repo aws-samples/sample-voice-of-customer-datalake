@@ -18,6 +18,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.462.00] - 2026-12-08
+
+An erasure by email turns off every agent that ran as the person and clears its owner; the administrator who turns
+such an agent on again becomes its owner, and no run of an ownerless agent starts.
+
+### Changed
+
+- **An agent's owner (VBF-2 part b2, TENETS.md D5).** An agent runs as its owner: `owner_sub`
+  (`lambda/agents/principal.py`), and an engineering agent's `owner_username` beside it (read by
+  `agents/heartbeat/engineering.py` and `engineering/readiness_aws.py`). Run now still runs a paused agent, so
+  clearing the owner alone would not stop it from acting. The erasure's agents walk
+  (`lambda/jobs/retention/person_fields.py` `_turned_off`) now handles an agent `META` whose `owner_sub` is the
+  person's `sub`, or, on an agent with no `owner_sub`, whose `owner_username` is their username. It turns that agent
+  off in one UpdateItem, conditioned on the owner it read: `enabled` and `paused` are set to false, and `owner_sub`,
+  `owner_username`, `paused_at` and `paused_by` are removed. An agent that is off is not paused (7.52.00). No `LOG#`
+  row is written. An owner changed since the read leaves the agent as it is. The job counts `agents_turned_off`, the
+  agents that were on, which the erasure panels show in 9 languages. A stale `owner_username` of the person beside
+  another person's `owner_sub` (an engineering agent made a plain one) is only removed: that agent runs as its owner
+  and stays on. Every other people field on the agent is cleared as in 7.451.00.
+- **Turning on an ownerless agent (`lambda/api/agents_handler.py` `_owner_when_turned_on`; voc-lead's decision,
+  12-08).** `POST /agents/{id}/enable`, or a `PUT /agents/{id}` whose body has `enabled: true`, makes the
+  administrator who turns an agent with no `owner_sub` on its owner, as an engineering agent already takes its
+  enabler (the Agents page has no owner picker yet: one can come as a UI slice of its own). This also covers an older
+  agent that never had an owner. An `owner_sub` the same PUT names is the one it takes. An edit that does not turn
+  the agent on leaves it ownerless.
+- **No run of an ownerless agent starts.** Run now (`POST /agents/{id}/run`) and a decided run's resume
+  (`POST /agents/{id}/runs/{run}/decision`, accept or another round) answer 409 `OWNER_FIRST` for an agent with no
+  `owner_sub`, starting nothing. And every start takes the run lock only while the agent has a non-empty
+  `owner_sub`, read in the same write (`shared/agents_store.py` `start_run`: the scheduler, Run now, an engineering
+  start; `shared/agent_run_resume.py`: a resume), so a start that read the agent before an erasure starts nothing
+  either. Turning the agent on (and so owning it) lets
+  it run. Not reached: a run already under way when the erasure lands goes on to its end (a plain run's next steps
+  read the agent again and act as no one; an engineering run keeps the person as its `actor`).
+- **A route's write never undoes an erasure.** Every `PUT /agents/{id}` and `POST /agents/{id}/enable` whose write keeps
+  the owner it read (one it does not name, `owner_sub: null`, or the same sub) holds only while the agent's
+  `owner_sub` is still that one, none included (`shared/agents_store.py` `update_agent`'s `owner_read`); otherwise
+  it answers 409 `OWNER_MOVED` and writes nothing. So an erasure landing between a route's read and its write is not
+  undone, the agent turned on again or its owner put back. A write that sets a fresh owner (one the request names,
+  or an engineering agent's enabler) is not held to the one read. Not reached: a deployment agent's named
+  `owner_sub` is not checked against the user pool (a workspace agent's is checked against its members), so a
+  request from a page loaded before the erasure that names the erased person's `owner_sub` makes them its owner
+  again; the next erasure of the address turns it off again.
+- **RetentionPeopleFieldsPolicy** (`lib/stacks/retention-people-fields.ts`): its partition Query may read `owner_sub`, `owner_username` and `enabled` too, and its UpdateItem may also write
+  `paused` and `paused_at`. The agents' instructions, prompts and runs stay out of reach. IAM cannot limit the
+  values written: only the code's conditioned writes keep the role from turning an agent on or naming another owner
+  (TENETS.md tenet 6's gap).
+
+### Upgrade notes
+
+- After the deploy, run again every erasure by email of a person who owned an agent. Erasures finished before this
+  release left the agent on and running as them. The rerun turns the agent off; the administrator who turns it on
+  again becomes its owner.
+- A rerun finds the person through the user pool, so it reaches nothing once their account is deleted. For those,
+  an operator lists the agents whose `owner_sub` names no account (`cognito-idp list-users` with a `sub = "…"`
+  filter answers none), and an administrator sets each one's owner through `PUT /agents/{id}` (`owner_sub`).
+- An older agent that has no `owner_sub` no longer runs, by its schedule, Run now or a resume, until an
+  administrator turns it on (and so owns it).
+
 ## [7.461.00] - 2026-12-08
 
 3h-M3, the cut-over, slice M3-4's refusal (the lead's 05:12 decision (a), a precondition of the mark): **after the

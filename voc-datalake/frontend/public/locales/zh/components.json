@@ -824,6 +824,7 @@
       "askSenders": "已删除发件人地址的请求：{{n, number}}",
       "radarPeopleFields": "已删除保存者或启动者记录的 Radar 设置和扫描：{{n, number}}",
       "agentPeopleFields": "已删除此人记录的代理和工作流信息：{{n, number}}",
+      "agentsTurnedOff": "以此人身份运行的代理，已关闭，直到管理员重新开启：{{n, number}}",
       "engineeringRows": "已更新的工程运行行：{{n, number}}",
       "unscopedRows": "因未指明工作区而跳过的行：{{n, number}}"
     },

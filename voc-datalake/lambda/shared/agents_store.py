@@ -796,9 +796,19 @@ def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now:
     return item
 
 
+#: (7.462.00) An agent whose ``owner_sub`` changed since the route read it: an erasure may have cleared it.
+OWNER_MOVED: Final = "This agent's owner changed meanwhile (an erasure may have cleared it): reload it and try again"
+#: ``update_agent``'s ``owner_read`` default: no condition on the owner.
+ANY_OWNER: Final = object()
+
+
 def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, updated_by: str, now: datetime,
-                 allow_archived: bool = False, workspace: WorkspaceScope | None) -> dict:
-    """SET ``fields`` (plus updated_by/at) on an existing agent; 404 when missing/archived."""
+                 allow_archived: bool = False, workspace: WorkspaceScope | None,
+                 owner_read: object = ANY_OWNER) -> dict:
+    """SET ``fields`` (plus updated_by/at) on an existing agent; 404 when missing/archived. Given ``owner_read``
+    (7.462.00: the ``owner_sub`` the route read, None for none), only while the agent's ``owner_sub`` is still that
+    one (none: missing, null or empty), 409 ``OWNER_MOVED`` otherwise: an erasure's turn-off between the route's read
+    and this write is never undone by a write that keeps the owner it read."""
     to_set = {**fields, 'updated_by': updated_by, 'updated_at': iso(now)}
     if 'name' in fields:
         to_set['gsi1sk'] = fields['name']
@@ -808,6 +818,15 @@ def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, update
         condition += ' AND #status <> :archived'
         names['#status'] = 'status'
         values[':archived'] = AGENT_STATUS_ARCHIVED
+    if owner_read is not ANY_OWNER:
+        names['#owner_read'] = 'owner_sub'
+        if isinstance(owner_read, str) and owner_read:
+            condition += ' AND #owner_read = :owner_read'
+            values[':owner_read'] = owner_read
+        else:
+            condition += (' AND (attribute_not_exists(#owner_read) OR attribute_type(#owner_read, :owner_null)'
+                          ' OR #owner_read = :owner_empty)')
+            values.update({':owner_null': 'NULL', ':owner_empty': ''})
     try:
         return _calls(table, workspace).update_item(
             Key=agent_key(agent_id, workspace=workspace), UpdateExpression=f'SET {clause}',
@@ -816,6 +835,8 @@ def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, update
         )['Attributes']
     except ClientError as exc:
         if is_conditional_check_failure(exc):
+            if owner_read is not ANY_OWNER:
+                raise ConflictError(OWNER_MOVED) from exc
             raise NotFoundError('Agent not found') from exc
         raise _service_error('update the agent', exc) from exc
     except BotoCoreError as exc:
@@ -1279,8 +1300,10 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
     """Write a queued run and take the agent's run lock atomically.
 
     Returns the run row, or None when the agent already has an active run, is
-    archived/missing, or has used its scheduled runs for today. Starting the
-    execution is the caller's next step (:func:`start_execution`).
+    archived/missing, has no owner to run as (7.462.00: an erasure of its owner
+    cleared ``owner_sub``, read in the same write, so no run of the scheduler, Run
+    now or an engineering start acts as no one), or has used its scheduled runs for
+    today. Starting the execution is the caller's next step (:func:`start_execution`).
     """
     if request.counts_against_daily_cap and request.daily_cap <= 0:
         return None
@@ -1288,10 +1311,11 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
     sets = {'active_run_id': run_id, 'last_run_at': stamp, 'last_run_id': run_id,
             'last_run_status': RUN_QUEUED, 'last_run_cursor': stamp, **(request.extra_agent_sets or {})}
     clause, names, values = set_clause(sets)
-    names['#status'] = 'status'
-    values.update({':archived': AGENT_STATUS_ARCHIVED, ':zero': 0, ':inc': 1})
+    names.update({'#status': 'status', '#owner': 'owner_sub'})
+    values.update({':archived': AGENT_STATUS_ARCHIVED, ':zero': 0, ':inc': 1, ':text': 'S', ':nobody': ''})
     update = f'SET {clause}, runs_total = if_not_exists(runs_total, :zero) + :inc'
-    condition = 'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)'
+    condition = ('attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)'
+                 ' AND attribute_type(#owner, :text) AND #owner <> :nobody')
     if request.counts_against_daily_cap:
         cap_set, cap_condition, cap_values = _daily_cap_clause(agent, now.strftime('%Y-%m-%d'), request.daily_cap)
         update, condition = f'{update}, {cap_set}', f'{condition} AND {cap_condition}'

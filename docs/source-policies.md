@@ -797,8 +797,17 @@ How it works:
   workflow's `created_by`, `updated_by_username`, `archived_by`, `saved_by`, `saved_by_username`; its revisions'
   `saved_by` and `saved_by_username`. Each field is cleared in its own update, only while it still names the person (a
   run's `requested_by` by the person's `sub` alone). The job counts `agent_people_fields_cleared`. Run again every
-  erasure by email finished or under way before 7.451.00. Not reached yet: an agent's `owner_sub` / `owner_username` (part b2: the agent
-  runs as its owner), plan mode's `approver_sub` / `approver_username` and its
+  erasure by email finished or under way before 7.451.00. Since 7.462.00 (part b2, `person_fields.py` `_turned_off`)
+  an agent whose owner is the person (`owner_sub` by their `sub`, or, on an agent with no `owner_sub`,
+  `owner_username` by their username) is turned off in one update while it still names them: `enabled` and `paused`
+  false, `owner_sub`, `owner_username`, `paused_at` and `paused_by` removed (an agent runs as its owner, and Run now
+  still runs a paused agent). No LOG row is written. The job counts `agents_turned_off`, the agents that were on. A
+  stale `owner_username` of the person beside another person's `owner_sub` is only removed (that agent runs as its
+  owner). The administrator who turns such an agent on again becomes its owner, as an engineering agent takes the
+  administrator who enables it; until then no run of it starts (Run now and a decided run's resume answer 409
+  `OWNER_FIRST`, and every start takes the run lock only while the agent has an owner). Not reached yet: a run
+  already under way when the erasure lands (a plain run's next steps act as no one; an engineering run keeps the
+  person as its `actor` until it ends), plan mode's `approver_sub` / `approver_username` and its
   `PLANS#{sub}` / `PLANCAP#{sub}` rows, and the run journal's free text ("Closed by <username>"). Cost: one paged Query
   of each agent's and workflow's partition per listed scope, billed on each row's whole size (a run's row carries its
   context).

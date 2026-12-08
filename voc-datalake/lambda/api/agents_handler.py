@@ -446,6 +446,35 @@ def _default_workflow_for(name: str, caller: Caller, context: WorkspaceContext |
 
 #: An agent of a workspace whose ``owner_sub`` names no current member of it (7.80.00).
 OWNER_NOT_A_MEMBER: Final = "owner_sub names who this agent's runs act as: one of this workspace's members"
+#: (7.462.00, VBF-2 part b2) A run of an agent with no owner to run as (Run now, a decided run's resume): an erasure
+#: of its owner turned it off and cleared ``owner_sub`` (jobs/retention/person_fields.py ``_turned_off``), or an older
+#: agent never had one. Turning it on makes the administrator who does it its owner (``_owner_when_turned_on``).
+OWNER_FIRST: Final = "This agent has no owner to run as: turn it on (you become its owner) before running it"
+
+
+def _owner_kept(fields: Mapping[str, Any], read: Mapping[str, Any]) -> object:
+    """The ``owner_read`` for a write of ``fields`` to the agent as ``read`` (store.update_agent): the owner read,
+    unless the write names a fresh one (an engineering agent's enabler, or an ``owner_sub`` the request sets), so a
+    write that keeps or restates the owner never undoes an erasure's turn-off since the read (7.462.00)."""
+    owner = fields.get('owner_sub', read.get('owner_sub'))
+    if owner and owner != read.get('owner_sub'):
+        return store.ANY_OWNER
+    return read.get('owner_sub') or None
+
+
+def _owner_when_turned_on(fields: Mapping[str, Any], caller: Caller) -> dict[str, str]:
+    """The owner an agent turned on with no ``owner_sub`` takes: the administrator turning it on (voc-lead, 12-08:
+    the Agents page has no owner picker yet), as an engineering agent takes its enabler (``_run_as``, which keeps its
+    own path); nothing for an agent that has an owner."""
+    if fields.get('owner_sub') or store.is_engineering_agent(fields):
+        return {}
+    return {'owner_sub': caller.subject}
+
+
+def _refuse_ownerless_run(agent: Mapping[str, Any]) -> None:
+    """409 for a run of an agent with no ``owner_sub`` (Run now, a decided run's resume): it would act as no one."""
+    if not agent.get('owner_sub'):
+        raise ConflictError(OWNER_FIRST)
 
 
 def _workspace_agent_fields(fields: Mapping[str, Any], context: WorkspaceContext | None,
@@ -558,13 +587,15 @@ def update_agent(agent_id: str):
         raise ValidationError(RUNS_AS_ENABLER)
     if fields['owner_sub'] is None:
         fields['owner_sub'] = existing.get('owner_sub')
+    if body.get('enabled') is True:
+        fields.update(_owner_when_turned_on(fields, caller))
     if engineering and fields['enabled'] and existing.get('enabled') is not True:
         refused = _not_ready({**existing, **fields, 'enabled': False}, caller)
         if refused is not None:
             return refused
         fields.update(_run_as(caller))
     updated = store.update_agent(_agents_table(), agent_id, fields, updated_by=caller.subject, now=store.utc_now(),
-                                 workspace=_scope(context))
+                                 workspace=_scope(context), owner_read=_owner_kept(fields, existing))
     return {'agent': store.agent_view(_pause_ended_if_off(updated, caller, context))}
 
 
@@ -587,25 +618,28 @@ def archive_agent(agent_id: str):
 def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
     """Enable or disable (admin). An engineering agent is enabled only once it is set up (400 otherwise) and its
     required readiness checks pass (409 with the failing ones, 7.50.00: ``_not_ready``), and from then runs as the
-    administrator who enabled it (``owner_sub``, ``owner_username``). In a workspace an agent is found, then refused
-    its enable (409: no run starts there yet); its disable is a plain update."""
+    administrator who enabled it (``owner_sub``, ``owner_username``); any other agent with no owner takes the one
+    enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then refused its enable (409:
+    no run starts there yet); its disable is a plain update. An enable that keeps the owner it read holds only while
+    the agent's owner is still that one (409 ``OWNER_MOVED``)."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
     agent = _stored_agent(agent_id, context=context)
     if enabled:
         _refuse_runs_in_workspace(context)
-    change: dict[str, Any] = {'enabled': enabled}
+    change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)
         _check_engineering(fields, enabling=True)
-        if agent.get('enabled') is not True:
+        if agent.get('enabled') is not True or not agent.get('owner_sub'):   # (7.462.00: one on, with no owner, too)
             refused = _not_ready({**agent, **fields}, caller)
             if refused is not None:
                 return refused
             change.update(_run_as(caller))
     updated = store.update_agent(_agents_table(), agent_id, change, updated_by=caller.subject, now=store.utc_now(),
-                                 workspace=_scope(context))
+                                 workspace=_scope(context),
+                                 owner_read=_owner_kept(change, agent) if enabled else store.ANY_OWNER)
     return {'agent': store.agent_view(_pause_ended_if_off(updated, caller, context))}
 
 
@@ -657,6 +691,7 @@ def run_agent(agent_id: str):
         raise ConfigurationError('Agent runtime not configured')
     table = _agents_table()
     agent = _stored_agent(agent_id)
+    _refuse_ownerless_run(agent)
     if store.is_engineering_agent(agent):
         return _run_engineering_agent(table, agent, caller)
     workflow = _find_workflow(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID)
@@ -856,6 +891,7 @@ def cancel_run(agent_id: str, run_id: str):
 def _resume(table: Any, agent: dict, run: dict, record: dict) -> dict:
     if not store.state_machine_arn():
         raise ConfigurationError('Agent runtime not configured')
+    _refuse_ownerless_run(agent)
     try:
         return agent_run_resume.resume_run(table, agent, run, record, now=store.utc_now())
     except agent_run_resume.ResumeRefused as refused:

@@ -331,9 +331,11 @@ class TestTheDeploymentsRequests:
             'TableName': 'test-agents', 'Key': {'pk': f'AGENT#{self.AGENT}', 'sk': 'META'},
             'UpdateExpression': f'SET {clause}, runs_total = if_not_exists(runs_total, :zero) + :inc',
             'ConditionExpression': ('attribute_exists(pk) AND #status <> :archived '
-                                    'AND attribute_not_exists(active_run_id)'),
-            'ExpressionAttributeNames': {**names, '#status': 'status'},
-            'ExpressionAttributeValues': {**values, ':archived': store.AGENT_STATUS_ARCHIVED, ':zero': 0, ':inc': 1}}}
+                                    'AND attribute_not_exists(active_run_id) '
+                                    'AND attribute_type(#owner, :text) AND #owner <> :nobody'),
+            'ExpressionAttributeNames': {**names, '#status': 'status', '#owner': 'owner_sub'},
+            'ExpressionAttributeValues': {**values, ':archived': store.AGENT_STATUS_ARCHIVED, ':zero': 0, ':inc': 1,
+                                          ':text': 'S', ':nobody': ''}}}
         assert put == {'Put': {'TableName': 'test-agents', 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': {
             'pk': f'AGENT#{self.AGENT}', 'sk': f'RUN#{run_id}', 'gsi1pk': 'RUNS_ACTIVE',
             'gsi1sk': f'{self.STAMP}#{run_id}', 'run_id': run_id, 'agent_id': self.AGENT, 'status': store.RUN_QUEUED,

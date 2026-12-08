@@ -115,13 +115,14 @@
  *   - (7.84.00, projects 3g3-b) with -c engineeringAgents=true only: the engineering runs' and issue claims' review ids
  *     and the agents' memory, in a customer-managed policy of their own, `RetentionEngineeringPolicy` (each grant at
  *     `grantEngineeringAccess` below); without the flag voc-engineering and those grants are not handed over;
- *   - (7.451.00, VBF-2 part b1; 7.452.00) voc-agents in every build (`AGENTS_TABLE`), in
+ *   - (7.451.00, VBF-2 part b1; 7.452.00; 7.462.00, part b2) voc-agents in every build (`AGENTS_TABLE`), in
  *     `RetentionPeopleFieldsPolicy` (retention-people-fields.ts, which also carries the hard-cap and `ISSUE_TRIAGE#`
  *     Denies every voc-agents writer holds): a Query of its listing index's `AGENTS` / `WORKFLOWS` partitions (and one
  *     workspace id's) for the ids and the index's keys, a Query of `AGENT#*` / `WORKFLOW#*` (and one workspace id's)
- *     for the keys, the people fields, a run's `decision` and a copy's `migration_paused` only (`SPECIFIC_ATTRIBUTES`
- *     required), and an UpdateItem there touching those only, no returned values (IAM cannot hold it to clearing the
- *     erased person's: the code's conditioned writes do, TENETS.md tenet 6);
+ *     for the keys, the people fields, a run's `decision`, a copy's `migration_paused` and an agent's owner and
+ *     `enabled` only (`SPECIFIC_ATTRIBUTES` required), and an UpdateItem there touching those and `paused` /
+ *     `paused_at` only, no returned values (IAM cannot hold it to clearing the erased person's or turning their agent
+ *     off: the code's conditioned writes do, TENETS.md tenet 6);
  *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
  *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
  *     the reads policy, and `USER_POOL_ID`;

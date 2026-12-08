@@ -112,10 +112,13 @@ def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], 
         {'Update': {
             'TableName': table.name, 'Key': store.agent_key(agent_id, workspace=None),
             'UpdateExpression': 'SET active_run_id = :run, last_run_id = :run, last_run_status = :queued',
-            'ConditionExpression': 'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)',
-            'ExpressionAttributeNames': {'#status': 'status'},
+            # (7.462.00) and only while the agent has an owner to run as, read in this write: an erasure of its owner
+            # since the route's read leaves it ownerless, and no resumed run acts as no one.
+            'ConditionExpression': ('attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)'
+                                    ' AND attribute_type(#owner, :text) AND #owner <> :nobody'),
+            'ExpressionAttributeNames': {'#status': 'status', '#owner': 'owner_sub'},
             'ExpressionAttributeValues': {':run': run_id, ':queued': store.RUN_QUEUED,
-                                          ':archived': store.AGENT_STATUS_ARCHIVED},
+                                          ':archived': store.AGENT_STATUS_ARCHIVED, ':text': 'S', ':nobody': ''},
         }},
         {'Update': {
             'TableName': table.name, 'Key': store.run_key(agent_id, run_id, workspace=None),

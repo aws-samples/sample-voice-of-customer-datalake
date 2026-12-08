@@ -157,6 +157,21 @@ def test_enabling_needs_the_set_up_and_records_who_the_agent_runs_as(lambda_cont
     assert 'an engineering agent runs an engineering flow' in body['error']
 
 
+def test_an_engineering_agent_on_with_no_owner_takes_its_enabler_on_an_enable(
+        lambda_context: Any, env: tuple[Any, Start]) -> None:
+    """(7.462.00) An erasure of its owner that raced its turn-off can leave one on with no owner: an enable then makes
+    the administrator its owner, as turning it on does."""
+    bug = _seeded(lambda_context)['Bug fixer']
+    assert _set_up(lambda_context, bug)[0] == 200
+    assert _call(lambda_context, 'POST', f"/agents/{bug['agent_id']}/enable")[0] == 200
+    env[0].agents.update_item(Key={'pk': f"AGENT#{bug['agent_id']}", 'sk': 'META'},
+                              UpdateExpression='REMOVE owner_sub, owner_username')
+
+    status, body = _call(lambda_context, 'POST', f"/agents/{bug['agent_id']}/enable")
+
+    assert (status, body['agent']['owner_sub'], body['agent']['owner_username']) == (200, 'admin-sub', 'alice')
+
+
 def test_run_now_of_an_issue_starts_an_engineering_run_as_the_admin_and_claims_the_issue(
         lambda_context: Any, env: tuple[Any, Start]) -> None:
     agents_env, client = env

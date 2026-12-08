@@ -569,13 +569,16 @@ describe('voc-retention worker', () => {
       ['dynamodb:Query', 'dynamodb:Query', 'dynamodb:UpdateItem']);
     const json = JSON.stringify(template.toJSON());
     const people = '["pk","sk","created_by","updated_by","paused_by","by","username","requested_by",'
-      + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused"]';
+      + '"updated_by_username","archived_by","saved_by","saved_by_username","decision","migration_paused",'
+      + '"owner_sub","owner_username","enabled"';
     const partitions = '["AGENT#*","WORKFLOW#*","WS#ws_??????????????????????????#AGENT#*",'
       + '"WS#ws_??????????????????????????#WORKFLOW#*"]';
+    // The Query reads the people fields, the owner and whether it is on; the update also turns the pause off (b2).
     expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`
-      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people}},"StringEquals":{"dynamodb:Select":"SPECIFIC_ATTRIBUTES"}`);
+      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people}]},"StringEquals":{"dynamodb:Select":"SPECIFIC_ATTRIBUTES"}`);
     expect(json).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}},`
-      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people}},"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}`);
+      + `"ForAllValues:StringEquals":{"dynamodb:Attributes":${people},"paused","paused_at"]},`
+      + '"StringEqualsIfExists":{"dynamodb:ReturnValues":["NONE"]}');
     expect(json).toContain('"dynamodb:LeadingKeys":["AGENTS","WORKFLOWS","WS#ws_??????????????????????????#AGENTS",'
       + '"WS#ws_??????????????????????????#WORKFLOWS"]},"ForAllValues:StringEquals":{"dynamodb:Attributes":'
       + '["agent_id","workflow_id","pk","sk","gsi1pk","gsi1sk"]}');

@@ -512,14 +512,15 @@ class TestStartRun:
             {'Update': {'TableName': TABLE_NAME, 'Key': AGENT_KEY,
                         'UpdateExpression': f'SET {_clause(6)}, runs_total = if_not_exists(runs_total, :zero) + :inc',
                         'ConditionExpression': ('attribute_exists(pk) AND #status <> :archived '
-                                                'AND attribute_not_exists(active_run_id)'),
+                                                'AND attribute_not_exists(active_run_id) '
+                                                'AND attribute_type(#owner, :text) AND #owner <> :nobody'),
                         'ExpressionAttributeNames': {
                             '#f0': 'active_run_id', '#f1': 'last_run_at', '#f2': 'last_run_id',
                             '#f3': 'last_run_status', '#f4': 'last_run_cursor', '#f5': 'trigger_state',
-                            '#status': 'status'},
+                            '#status': 'status', '#owner': 'owner_sub'},
                         'ExpressionAttributeValues': {
                             ':v0': RUN_ID, ':v1': STAMP, ':v2': RUN_ID, ':v3': 'queued', ':v4': STAMP, ':v5': 'x',
-                            ':archived': 'archived', ':zero': 0, ':inc': 1}}},
+                            ':archived': 'archived', ':zero': 0, ':inc': 1, ':text': 'S', ':nobody': ''}}},
             {'Put': {'TableName': TABLE_NAME, 'Item': expected_run, 'ConditionExpression': 'attribute_not_exists(pk)'}},
         ])
 
@@ -535,10 +536,11 @@ class TestStartRun:
                                               ':inc, scheduled_count = scheduled_count + :one')
         assert update['ConditionExpression'] == (
             'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id) '
+            'AND attribute_type(#owner, :text) AND #owner <> :nobody '
             'AND scheduled_day = :today AND scheduled_count < :cap')
         assert update['ExpressionAttributeValues'] == {
             ':v0': RUN_ID, ':v1': STAMP, ':v2': RUN_ID, ':v3': 'queued', ':v4': STAMP, ':archived': 'archived',
-            ':zero': 0, ':inc': 1, ':today': '2026-10-04', ':cap': 2, ':one': 1}
+            ':zero': 0, ':inc': 1, ':text': 'S', ':nobody': '', ':today': '2026-10-04', ':cap': 2, ':one': 1}
 
     @pytest.mark.parametrize(('counts', 'cap', 'starts'), [(True, 0, False), (True, 1, True), (False, 0, True)])
     def test_a_zero_daily_cap_stops_only_scheduled_runs(self, counts: bool, cap: int, starts: bool) -> None:

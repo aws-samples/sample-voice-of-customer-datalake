@@ -72921,6 +72921,230 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.462.00",
+      "aliases": [
+        "7.462.0"
+      ],
+      "title": "An erasure by email turns off every agent that ran as the person and clears its owner; the administrator who turns such an agent on again becomes its owner, and no run of an ownerless agent starts.",
+      "source": {
+        "changelog": "7.462.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_it_is_turned_off_and_ownerless_its_other_fields_kept",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_it_is_reached_by_the_owner_s_username_alone",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_a_listed_workspace_s_agent_is_reached",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_a_rerun_turns_nothing_off",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_its_pauser_removed_with_the_pause_is_counted_when_it_was_the_person",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnotherPersonsAgent::test_a_stale_username_of_the_person_beside_it_is_removed_and_it_stays_on",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentWithAnEmptyOwner::test_it_is_reached_by_the_owner_s_username",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentWithAnEmptyOwner::test_a_null_owner_is_no_owner_too",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentAlreadyOff::test_it_is_left_ownerless_and_not_counted",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAWorkspacesOwnErasure::test_it_turns_off_its_own_agent_only",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::test_the_query_and_the_turn_off_name_only_attributes_the_policy_grants",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d6e9abac4e588091f8756c766421786edbb468075c8c310fbd9a4b45df969de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestTurningOnAnOwnerlessAgent::test_turning_it_on_makes_the_administrator_its_owner[enable]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestAStoredNullOwner::test_an_agent_whose_owner_is_null_is_edited_then_adopted",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestTheEngineeringPath::test_an_engineering_agent_keeps_its_own_enabler_path",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestNoRunActsAsNoOne::test_run_now_of_an_ownerless_agent_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestNoRunActsAsNoOne::test_no_start_takes_an_ownerless_agent_whatever_it_read",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestNoRunActsAsNoOne::test_a_resume_that_read_the_agent_before_the_erasure_starts_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestNoRunActsAsNoOne::test_a_decided_run_of_an_ownerless_agent_is_not_resumed",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_owner_first.py::TestAnEditRacingTheErasure::test_a_write_keeping_the_owner_read_before_it_is_refused[a-null-owner-turning-it-on]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6e2d90171a2024974f6ab0fbee1390c8fc3dda05b42a6be5dd2fff66de64512d",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_agents.py::test_an_engineering_agent_on_with_no_owner_takes_its_enabler_on_an_enable",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "62e6bc77130b8b01b6689a5cee8b5116d42114f4cdb94458326676bce15011d0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An erasure by email's agent-owner step runs in voc-retention, with no page of its own; the Agents page's new 409 for an ownerless agent is reached only after an erasure took an owner off, which a browser flow cannot stage. Its unit tests drive the retention job, the agents API's enable, Run now and resume, and the store's run lock.",
+        "proposed_by": "voc-lead/t28",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

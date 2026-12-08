@@ -121,6 +121,7 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   ask_senders_cleared: 'counters.askSenders',
   radar_people_fields_cleared: 'counters.radarPeopleFields',
   agent_people_fields_cleared: 'counters.agentPeopleFields',
+  agents_turned_off: 'counters.agentsTurnedOff',
   engineering_rows_marked: 'counters.engineeringRows',
   project_ids_malformed: null,
   unscoped_rows_skipped: 'counters.unscopedRows',
