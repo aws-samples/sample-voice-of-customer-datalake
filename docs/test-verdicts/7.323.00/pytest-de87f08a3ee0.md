@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
+digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -68,14 +68,14 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py:481: in test_a_wor
                            ^^^^^^^^^^^^
 E   KeyError: 'error'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_workspace_tokens:1536","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-09 12:00:01,109+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-09 12:00:01,109+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_workspace_tokens:1536","message":"A workspace's design-tool tokens are unreadable: ClientError","timestamp":"2026-12-09 12:00:01,529+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"process_reference_event:728","message":"Design reference refresh not started: a collaborator is unavailable","timestamp":"2026-12-09 12:00:01,529+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc-api:settings_handler.py:1536 A workspace's design-tool tokens are unreadable: ClientError
 WARNING  test-voc-api:design_references.py:728 Design reference refresh not started: a collaborator is unavailable
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry
-============================== 1 failed in 1.27s ===============================
+============================== 1 failed in 1.73s ===============================
 ```
 
 ## Green
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.24s ===============================
+============================== 1 passed in 1.54s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.25s ===============================
+============================== 1 passed in 3.22s ===============================
 ```
 
 ```
@@ -118,7 +118,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.22s ===============================
+============================== 1 passed in 2.66s ===============================
 ```
 
 ## Reasons
@@ -133,3 +133,4 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

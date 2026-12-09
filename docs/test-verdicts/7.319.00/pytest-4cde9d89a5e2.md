@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments
-digest: 167cbf76f683327660686989fc3dffc0ba85bf3323e144dbd61e9b1ef178deba
+digest: 29225ecfaa206b3c6f2baeefa47565f1b48cd4ec4dc7388f1f4e09abc7c3e7be
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -81,13 +81,13 @@ E     {'daily_model_calls': 500} != {'daily_model_calls': 400}
 E     {'sender_daily_cap': 30} != {'sender_daily_cap': 20}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,698+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='251302967965888'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='251302967966560'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='251302967966896'>","cpu_ms":9.0,"wall_ms":9.0,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817600699,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='251302967965888'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,734+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264430094121152'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='264430094121824'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='264430094122160'>","cpu_ms":9.6,"wall_ms":9.6,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600735,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='264430094121152'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspace_with_no_row_reads_the_defaults_not_the_deployments
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -104,7 +104,20 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.79s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
+
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
@@ -120,19 +133,6 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 ============================== 1 passed in 0.73s ===============================
 ```
 
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
-
-============================== 1 passed in 0.76s ===============================
-```
-
 ## Reasons
 
 - **tests_item**: a workspace with no inbox row reads the default caps and no counters, never the deployment's.
@@ -146,3 +146,4 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.319.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

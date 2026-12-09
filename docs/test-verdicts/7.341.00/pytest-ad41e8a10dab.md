@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
+digest: b6694bf8a6ec0a83a91039144842c1c775f07cd69672e40ee0196d846e5b84d7
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -59,16 +59,16 @@ E
 E     At index 0 diff: {'status': 'ready'} != {'status': 'skipped'}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,078+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"workspace_may_be_written:695","message":"Design worker skipped: no workspace status check","timestamp":"2026-12-09 12:00:01,078+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,126+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,198+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"workspace_may_be_written:695","message":"Design worker skipped: no workspace status check","timestamp":"2026-12-09 12:00:01,198+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,283+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:design_references.py:731 Design reference processed
 WARNING  test-voc-api:design_references.py:695 Design worker skipped: no workspace status check
 INFO     test-voc-api:design_references.py:731 Design reference processed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-============================== 1 failed in 1.25s ===============================
+============================== 1 failed in 1.42s ===============================
 ```
 
 ## Green
@@ -85,33 +85,33 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
+============================== 1 passed in 0.96s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.92s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
 ============================== 1 passed in 0.89s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
-
-============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ Judged again after voc-eval3's REJECT of its first version (96b78be9d, working n
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

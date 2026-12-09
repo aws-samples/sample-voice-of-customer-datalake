@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_workspaces_own_token_is_never_the_deployments
-digest: 46f0e4b26213409d7efe16f03f534b9c71e2190c2197715f6a98a686e1c7c67b
+digest: a92668b6aca1bffb552de8f8b8f937c0e11455d652f595e33644d729bddc9459
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,62 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py F  [100%]
+_____________ test_a_workspaces_own_token_is_never_the_deployments _____________
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:139: in test_a_workspaces_own_token_is_never_the_deployments
+    assert families.classify('voc-participants', theirs['pk'], theirs['sk'], theirs) is None
 E   AssertionError: assert Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) is None
-E    +  where Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) = <function classify at 0xfef87bb107d0>('voc-participants', 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'RESPONSE', {'pk': 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'sk':
-E    +    where <function classify at 0xfef87bb107d0> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.classify
+E    +  where Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) = <function classify at 0xe3ab8b25afb0>('voc-participants', 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'RESPONSE', {'pk': 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'sk': 'RESPONSE', 'ask_id': 'ask_0123456789abcdef', 'person_id': 'per_0123456789abcdef', ...})
+E    +    where <function classify at 0xe3ab8b25afb0> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.classify
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_workspaces_own_token_is_never_the_deployments
-========================= 1 failed, 1 warning in 0.47s =========================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+
+============================== 1 passed in 0.42s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+
+============================== 1 passed in 0.41s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +117,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

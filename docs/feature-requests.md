@@ -314,7 +314,7 @@ The copies are **opt-in**: none is written until an admin saves a `feature_reque
 unreadable profile writes none. Opt-in because the copies hold reporters' and supporters' emails. Deleting a request or
 a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`) does not delete its raw copies (the raw lake keeps
 history); an erasure by email removes the copies of that person's requests and +1s that still exist
-([Erasure](#erasure)), and a whole-source erasure of `feature_requests` removes the deployment's (`raw/feature_requests/`); a workspace's copies, under `ws/{ws}/raw/feature_requests/` since 7.494.00, are not reached by it yet. The copies of a request or a
+([Erasure](#erasure)), and a whole-source erasure of `feature_requests` removes the deployment's (under its own raw prefix for the source); a workspace's copies, under `ws/{ws}/raw/feature_requests/` since 7.494.00, are not reached by it yet. The copies of a request or a
 +1 deleted before an erasure by email are never reached by it: the erasure finds a row's raw folder through the row,
 which no longer exists (a gap older than 7.72.03; follow-up 3g2-orphan,
 [multi-workspace.md](multi-workspace.md)). Until it is built, a whole-source erasure of `feature_requests` is the one

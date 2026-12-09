@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: fb21d74b7b7e599991068710023baab1b538f3e80c4a0789237b70b724c299a4
+digest: c5432569ed5581d9f30e28851073df3b0c7ddad7e678659e0e90b580919101b4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -67,7 +67,7 @@ AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equa
 Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -89,3 +89,4 @@ Three runs after restoring (byte-equal), one at a time.
 The worker's reads policy names the guard's three attributes only: CDK's own synth of the stack, nothing mocked. Red on the break at its own assertion; green 3/3. Re-recorded at train 28 (its line moved with 7.462.00's retention policy), first judged for voc-eval at train 27.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

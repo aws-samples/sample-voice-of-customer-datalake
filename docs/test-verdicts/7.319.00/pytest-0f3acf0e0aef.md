@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_with_the_seam_off_a_header_is_the_deployments_inbox
-digest: 167cbf76f683327660686989fc3dffc0ba85bf3323e144dbd61e9b1ef178deba
+digest: 29225ecfaa206b3c6f2baeefa47565f1b48cd4ec4dc7388f1f4e09abc7c3e7be
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -80,15 +80,15 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py:281: in test_with_the
     assert _aggregates().get_item(Key=inbox.CONFIG_KEY)['Item']['daily_cap'] == 50
 E   AssertionError: assert Decimal('300') == 50
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"put_email_inbox_route:2630","message":"Email inbox caps saved","timestamp":"2026-12-09 12:00:00,802+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266744721455296'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='266744721455632'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266744721455968'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266744721456304'>","daily_cap":50,"sender_daily_cap":5,"daily_model_calls":100,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,809+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266744721455296'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='266744721455968'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='266744721456304'>","cpu_ms":15.2,"wall_ms":15.2,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817600809,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='266744721455296'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"put_email_inbox_route:2630","message":"Email inbox caps saved","timestamp":"2026-12-09 12:00:00,629+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255465394714816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='255465394715152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255465394715488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255465394715824'>","daily_cap":50,"sender_daily_cap":5,"daily_model_calls":100,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,635+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255465394714816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255465394715488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255465394715824'>","cpu_ms":11.9,"wall_ms":11.9,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600635,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255465394714816'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:settings_handler.py:2630 Email inbox caps saved
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_with_the_seam_off_a_header_is_the_deployments_inbox
-============================== 1 failed in 0.91s ===============================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
@@ -118,7 +118,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
@@ -131,7 +131,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons
@@ -147,3 +147,4 @@ voc-datalake/lambda/api/test/test_email_inbox_workspace.py .             [100%]
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.319.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.319.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

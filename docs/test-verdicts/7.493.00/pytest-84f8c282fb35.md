@@ -1,0 +1,96 @@
+---
+item: 7.493.00
+test: voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_no_workspace_is_the_deployments_as_before
+digest: f03f697fcb0c245c774f049c083336ad39744e3091a7b069623f16b4d8131290
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-g/author
+sha: 418943abe
+tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+3h, the feedback boards' workspace form, B2b-2 (voc-mp-g's design, voc-lead.md 21:15; on B2b-1, 7.492.00): a workspace's requests are enriched in that workspace.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_no_workspace_is_the_deployments_as_before
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 33's frozen tip (the `tree` above) with its staged landing fix (tree 1dfa6384) overlaid, on Python 3.15.2. The author's tree was not edited. Recorded at 418943abe.
+
+## Break
+
+a job naming no workspace is refused instead of run deployment-wide
+
+```diff
+diff --git a/voc-datalake/lambda/shared/feature_requests_enrich.py b/voc-datalake/lambda/shared/feature_requests_enrich.py
+--- a/voc-datalake/lambda/shared/feature_requests_enrich.py
++++ b/voc-datalake/lambda/shared/feature_requests_enrich.py
+@@ -375,7 +375,7 @@
+     message names (shared/ws_repo.py ``message_scope``: a workspace's, or the deployment's when it names none; a
+     malformed ``workspace_id`` is refused, never run deployment-wide; its Bedrock calls are counted to that place)."""
+     refused, workspace = message_scope(event)
+-    if refused:
++    if refused or workspace is None:  # voc-eval break
+         logger.warning('Enrichment job naming no valid workspace refused')
+         return {'status': 'refused'}
+     ids = _event_ids(event)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py F [100%]
+voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py:77: in test_a_job_naming_no_workspace_is_the_deployments_as_before
+E   AssertionError: assert 'refused' == 'done'
+E     
+E     - done
+E     + refused
+FAILED voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_no_workspace_is_the_deployments_as_before
+========================= 1 failed, 1 warning in 0.85s =========================
+```
+
+## Green
+
+After `feature_requests_enrich.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.79s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A job naming no workspace is the deployments as before.
+- **Real path.** The real feature-request enrichment job and routes (lambda/shared/feature_requests_enrich.py, feature_requests_store.py, feature_requests_insights_routes.py) against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (a job naming no workspace is refused instead of run deployment-wide), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 33 as 7.493.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.

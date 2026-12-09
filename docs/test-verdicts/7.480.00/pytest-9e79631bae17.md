@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-digest: add268280c8aa6a372e82b826f17d5361ac649f56e05b48e7c0dba2b4c68f924
+digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,93 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-the token sweep releases only each listed token's RESPONSE row, so the workspace's UNSUB tokens stay live
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) the token sweep releases only each listed token's RESPONSE row, so the workspace's UNSUB tokens stay live
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
+index adc47cecb..b8ce1f071 100644
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1335,7 +1335,7 @@
+@@ -1338,7 +1338,7 @@ def _release_tokens(ctx: Context, batch: Batch) -> int:
                             extra={'workspace_id': ctx.scope.ws})
              ctx.count('participant_token_rows_malformed')
              continue
--        for kind in (RESPONSE_SK, UNSUBSCRIBE_SK):
-+        for kind in (RESPONSE_SK,):  # voc-eval break
-             released = _release_one(ctx, token_hash, kind)
-             ctx.count('participant_tokens_released' if released else 'participant_tokens_not_released')
+-        released = [_release_one(ctx, token_hash, kind) for kind in (RESPONSE_SK, UNSUBSCRIBE_SK)]   # both tried
++        released = [_release_one(ctx, token_hash, kind) for kind in (RESPONSE_SK,)]  # voc-eval3 break
+         ctx.count('participant_tokens_released' if any(released) else 'participant_tokens_not_released')
      # The page's index rows in one batch, once every token they name was released (a stop before it reads them again).
+     return _remove(ctx.participants, _keys(batch.rows))
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py F [100%]
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:86: in test_a_whole_delete_leaves_no_token_of_the_workspace
+_____________ test_a_whole_delete_leaves_no_token_of_the_workspace _____________
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:87: in test_a_whole_delete_leaves_no_token_of_the_workspace
+    assert [_live(world, token) for token in tokens['mine']] == [False] * 4
 E   assert [False, True, False, True] == [False, False, False, False]
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-09 12:00:00,297+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log setup ------------------------------
+WARNING  test-voc:handler.py:331 IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_release_tokens:1337","message":"Workspace delete skipped an index row not shaped like a token","timestamp":"2026-12-09 12:00:02,006+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"_complete:457","message":"Workspace deleted","timestamp":"2026-12-09 12:00:02,647+0000","service":"test-voc","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","counts":{"credentials":2,"tombstones_written":18,"feedback":14,"counters":59,"source_runs":2,"failures":1,"circuits":1,"logs":2,"scraper_runs":2,"plugin_configs":2,"feedback_forms":2,"import_runs":2,"erasure_jobs":2,"web_review_methods":1,"watermarks":2,"memory_events":8,"memory":6,"export_uploads_aborted":1,"exports":1,"uploads_aborted":1,"objects":9,"import_uploads_aborted":1,"import_objects":5,"projects":5,"project_claims_released":1,"project_ids":1,"participant_tokens_not_released":2,"participant_tokens_released":2,"participant_token_rows_malformed":1,"participant_tokens":5,"participants":28,"engineering_not_its_scope":1,"conversations":12,"control_rows":9,"work_partition":180}}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc:sweeps.py:1337 Workspace delete skipped an index row not shaped like a token
+INFO     test-voc:handler.py:457 Workspace deleted
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_a_whole_delete_leaves_no_token_of_the_workspace
-========================= 1 failed, 1 warning in 2.79s =========================
+============================== 1 failed in 2.76s ===============================
 ```
 
 ## Green
 
-After `sweeps.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 3.34s =========================
+
+============================== 1 passed in 2.62s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.50s =========================
+
+============================== 1 passed in 2.62s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.48s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
+
+============================== 1 passed in 2.63s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +127,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

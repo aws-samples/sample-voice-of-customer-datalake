@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-digest: add268280c8aa6a372e82b826f17d5361ac649f56e05b48e7c0dba2b4c68f924
+digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -52,42 +52,64 @@ diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py F [100%]
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:92: in test_the_token_sweep_runs_before_the_participants_index_is_dropped
+______ test_the_token_sweep_runs_before_the_participants_index_is_dropped ______
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:93: in test_the_token_sweep_runs_before_the_participants_index_is_dropped
+    assert names.index('participant_tokens') < names.index('participants')
 E   AssertionError: assert 29 < 28
-E    +  where 29 = <built-in method index of list object at 0xfef7f93a1bc0>('participant_tokens')
-E    +    where <built-in method index of list object at 0xfef7f93a1bc0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
-E    +  and   28 = <built-in method index of list object at 0xfef7f93a1bc0>('participants')
-E    +    where <built-in method index of list object at 0xfef7f93a1bc0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+E    +  where 29 = <built-in method index of list object at 0xff6e5b31f3c0>('participant_tokens')
+E    +    where <built-in method index of list object at 0xff6e5b31f3c0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+E    +  and   28 = <built-in method index of list object at 0xff6e5b31f3c0>('participants')
+E    +    where <built-in method index of list object at 0xff6e5b31f3c0> = ['credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', ...].index
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_runs_before_the_participants_index_is_dropped
-========================= 1 failed, 1 warning in 0.12s =========================
+============================== 1 failed in 0.12s ===============================
 ```
 
 ## Green
 
-After `sweeps.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
+
+============================== 1 passed in 0.09s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 0.09s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
+
+============================== 1 passed in 0.09s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +120,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

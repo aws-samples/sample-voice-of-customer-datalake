@@ -1,12 +1,12 @@
 ---
 item: 7.480.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_releases_the_workspaces_tokens_and_no_other
-digest: add268280c8aa6a372e82b826f17d5361ac649f56e05b48e7c0dba2b4c68f924
+digest: bd054903f82cd07ff328d85050727563fa97665cb5c527deb836c555924c0c0b
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,67 @@ diff --git a/voc-datalake/lambda/shared/participants_keys.py b/voc-datalake/lamb
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py F [100%]
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:80: in test_the_token_sweep_releases_the_workspaces_tokens_and_no_other
-E   assert (4, 6, None) == (4, 4, 1)
+_______ test_the_token_sweep_releases_the_workspaces_tokens_and_no_other _______
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py:81: in test_the_token_sweep_releases_the_workspaces_tokens_and_no_other
+    assert (delete.ctx.counts.get('participant_tokens_released'), delete.ctx.counts.get('participant_tokens_not_released'),
+E   assert (4, 1, None) == (4, None, 1)
 E     
-E     At index 1 diff: 6 != 4
+E     At index 1 diff: 1 != None
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"WARNING","location":"<module>:331","message":"IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time","timestamp":"2026-12-09 12:00:00,286+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log setup ------------------------------
+WARNING  test-voc:handler.py:331 IDEMPOTENCY_TABLE not configured - a redelivered stream record will move these counters a second time
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py::test_the_token_sweep_releases_the_workspaces_tokens_and_no_other
-========================= 1 failed, 1 warning in 1.32s =========================
+============================== 1 failed in 1.25s ===============================
 ```
 
 ## Green
 
-After `participants_keys.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 1.16s =========================
+
+============================== 1 passed in 1.16s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
+
+============================== 1 passed in 1.20s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
-========================= 1 passed, 1 warning in 1.09s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py . [100%]
+
+============================== 1 passed in 1.20s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +120,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_participant_tokens_sweep.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.480.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

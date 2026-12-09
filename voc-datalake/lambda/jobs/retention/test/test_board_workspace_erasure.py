@@ -85,10 +85,11 @@ def test_another_persons_rows_in_the_deployment_and_another_workspace_stay_as_th
     _erase(aws, worker_context)
 
     for place, support_id in kept.items():
-        meta = table.get_item(Key=request_key(REQUEST, workspace=place))['Item']
-        assert meta['reporter_email'] == OTHER
-        support = table.get_item(Key=support_key(REQUEST, support_id, workspace=place))['Item']
-        assert support['email'] == OTHER
+        # read with .get: a row deleted, or a field removed, fails at the assertion, never before it
+        meta = table.get_item(Key=request_key(REQUEST, workspace=place)).get('Item', {})
+        assert meta.get('reporter_email') == OTHER
+        support = table.get_item(Key=support_key(REQUEST, support_id, workspace=place)).get('Item', {})
+        assert support.get('email') == OTHER
 
 
 def test_a_workspaces_request_is_recounted_with_its_own_boards_template(aws, worker_context):

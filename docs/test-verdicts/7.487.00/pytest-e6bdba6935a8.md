@@ -1,12 +1,12 @@
 ---
 item: 7.487.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
-digest: 943dbf0218dd49f7dc80094199c2031529303ae1bafa4173cafe8a0019bc0d73
+digest: e0433bd9b8a179daac9fe01f152bf6a972b53f08307160537a7858d0a0a67134
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -52,35 +52,68 @@ A step's records are M2's alone, never a delta pass's. In the scratch tree:
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 _______ test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put _______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:147: in test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:148: in test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
     _rotated_again_later(script, copied)
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:140: in _rotated_again_later
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py:141: in _rotated_again_later
     assert (report['status'], report['plugins']['recopied']) == ('ready', 1)
 E   AssertionError: assert ('refused', 0) == ('ready', 1)
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
-============================== 1 failed in 1.77s ===============================
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,538+0000","service":"test-shared","workspace_id":"ws_01M9DASG0PZWHVFZY465ECA5XE"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
+============================== 1 failed in 1.21s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put
-============================== 1 passed in 2.50s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
+
+============================== 1 passed in 1.15s ===============================
 ```
 
 ```
-============================== 1 passed in 2.40s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
+
+============================== 1 passed in 1.13s ===============================
 ```
 
 ```
-============================== 1 passed in 2.32s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_settings.py .    [100%]
+
+============================== 1 passed in 1.13s ===============================
 ```
 
 ## Reasons
@@ -91,3 +124,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_setting
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

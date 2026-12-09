@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-digest: 61a35895300d66006b6725d59959339b369df299fac5a40ef0a5ce48c848432f
+digest: 9101cc88727af8707e2a47ef5e59cbd9ea34441d5ef290af0191430e9b96981e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -70,13 +70,12 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py:375: in test_with
     assert status == 200
 E   assert 404 == 200
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Not found: Workspace not found","timestamp":"2026-12-09 12:00:00,707+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280821820111040'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='280821820111376'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='280821820111712'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='280821820112048'>","workspace_id":"UNATTRIBUTED"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,708+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280821820111040'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='280821820111712'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='280821820112048'>","cpu_ms":5.4,"wall_ms":5.4,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
-{"_aws":{"Timestamp":1796817600708,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='280821820111040'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Not found: Workspace not found","timestamp":"2026-12-09 12:00:00,650+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277537849260224'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='277537849260560'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277537849260896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277537849261232'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,651+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277537849260224'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='277537849260896'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='277537849261232'>","cpu_ms":4.9,"wall_ms":4.9,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796817600651,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='277537849260224'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'settings_handler.get_company_context_route' method
 Traceback (most recent call last):
-  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
     response = method(*args, **kwargs)
   File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 1360, in get_company_context_route
     scope = _context_scope(app.current_event.raw_event, fresh=False)
@@ -96,7 +95,7 @@ INFO     test-voc-api:api.py:442 Not found: Workspace not found
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 failed in 0.81s ===============================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
@@ -113,7 +112,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
@@ -126,7 +125,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
@@ -139,7 +138,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons
@@ -155,3 +154,4 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.300.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

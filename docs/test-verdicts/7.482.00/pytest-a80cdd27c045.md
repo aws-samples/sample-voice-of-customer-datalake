@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
-digest: 46f0e4b26213409d7efe16f03f534b9c71e2190c2197715f6a98a686e1c7c67b
+digest: a92668b6aca1bffb552de8f8b8f937c0e11455d652f595e33644d729bddc9459
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,67 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py F  [100%]
+_ test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied __
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:86: in test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
+    assert (meta['gsi1pk'], meta['gsi1sk'], meta['created_by_email']) == (f'{prefix}ASKS', META['gsi1sk'],
 E   AssertionError: assert ('WS#ws_01M9D...@EXAMPLE.COM') == ('WS#ws_01M9D...@example.com')
 E     
 E     At index 2 diff: 'ADA@EXAMPLE.COM' != 'ada@example.com'
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,604+0000","service":"test-shared","workspace_id":"ws_01M9DASG2R5XDTXK6F93K3E43F"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
-========================= 1 failed, 1 warning in 0.82s =========================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
 
-After `migrate_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+
+============================== 1 passed in 0.79s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +120,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.489.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
-digest: 74ba1650feb5afd92c044a5822f97c54255f5fdb4c76e50a138dfcfa4e10ba67
+digest: 537379cb60bb3a1a637137ab6727540e0993776cfe32dfbf2d8acf04dfaaf44e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
+tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
 checks:
   tests_item: true
   real_path: true
@@ -48,33 +48,66 @@ A key the deployment removed is put over the migration's copy. In the scratch tr
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ________ test_a_key_the_deployment_removed_stops_the_delta_and_is_kept _________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:134: in test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py:133: in test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
     assert (report['status'], report.get('reason'), report.get('key_set')) == ('refused', 'radar_exa_gone', False)
 E   AssertionError: assert ('ready', None, False) == ('refused', '..._gone', False)
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
-============================== 1 failed in 1.43s ===============================
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,557+0000","service":"test-shared","workspace_id":"ws_01M9DASG196PPVV9TTRCZA6E9J"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
+============================== 1 failed in 1.29s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_the_deployment_removed_stops_the_delta_and_is_kept
-============================== 1 passed in 1.32s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
+
+============================== 1 passed in 1.10s ===============================
 ```
 
 ```
-============================== 1 passed in 1.32s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
+
+============================== 1 passed in 1.06s ===============================
 ```
 
 ```
-============================== 1 passed in 1.61s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py .   [100%]
+
+============================== 1 passed in 1.05s ===============================
 ```
 
 ## Reasons
@@ -85,3 +118,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_e
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
