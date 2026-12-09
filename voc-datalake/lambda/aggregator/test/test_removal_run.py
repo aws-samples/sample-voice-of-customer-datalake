@@ -107,12 +107,12 @@ def _scenario_runs_broken_by_other_events() -> tuple[list[dict], list[dict]]:
 
 
 def _scenario_a_record_that_cannot_be_reversed() -> tuple[list[dict], list[dict]]:
-    """A score stored as text fails its own record after its counters moved; the others are unaffected.
+    """A score stored as non-numeric text fails its own record after its counters moved; the others are unaffected.
 
     ITEMS[4] shares the poison item's day, so the day's average is a GROUP the poison
     record must leave before the scores are summed.
     """
-    poison = dict(ITEMS[1], sentiment_score='0.5')
+    poison = dict(ITEMS[1], sentiment_score='n/a')
     return ITEMS, _removes([ITEMS[0], poison, ITEMS[2], ITEMS[3], ITEMS[4]])
 
 
