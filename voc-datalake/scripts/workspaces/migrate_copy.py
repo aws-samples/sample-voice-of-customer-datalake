@@ -3049,8 +3049,9 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
 DELTA_GONE: Final = 'delta-gone'
 #: The step runs only in M3's delta pass (``Store.delta``): M2 never deletes and never stops on a gone source.
 DELTA_ONLY: Final = 'delta_only'
-#: Copies whose source is gone, in a family whose copy is kept (the design: the feedback items, the Radar's rows,
-#: ``ws/{d}/raw/``): a difference the delta names, stopping M3.
+#: Copies whose source is gone, in a family whose copy is kept (``GONE_POLICY``'s ``stop`` families: the feedback
+#: items, the Radar's rows, memory, the agents and their runs, among others; and ``ws/{d}/raw/``): a difference the
+#: delta names, stopping M3.
 DELTA_SOURCE_GONE: Final = 'delta_source_gone'
 #: Copies whose source is gone, in a family no policy names yet: refused, named, never guessed.
 DELTA_GONE_UNPLACED: Final = 'delta_gone_unplaced'
@@ -3060,20 +3061,18 @@ GONE_EXPIRE: Final = 'expire'
 #: The families whose apply is built: expiring ones whose copy alone goes (nothing lists or names it), with no
 #: tombstone (M3-3b part 3b-1); a conversation, a listing family an owner deletes
 #: (``chat_handler.delete_conversation``), each copy with its tombstone and its listing row once the partition it lists
-#: is empty in default (part 3b-2), as an ask's (7.502.00, below). Not ``agents`` nor ``agent_runs``: the
-#: deployment never deletes one (an agent and a workflow are archived, ``agents_handler.archive_agent``), so a gone
-#: one is no owner's delete; refused
-#: ``delta_not_built`` until voc-lead places them. ``import_runs`` (3b-3): a run's summary row is how the hard delete and
-#: the export find its detail partition, so a summary expires only with its detail (``run_detail_of``). Every other
-#: ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own part: the forms (a pin form's row is how
-#: default's hard delete finds its ``PINS#`` partition), ``memory`` (an import row names its page's copy), the other
-#: listing families, the registered ones and those with row objects.
+#: is empty in default (part 3b-2), as an ask's (7.502.00, below). ``import_runs`` (3b-3): a run's summary row is how
+#: the hard delete and the export find its detail partition, so a summary expires only with its detail
+#: (``run_detail_of``). Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own part:
+#: the forms (a pin form's row is how default's hard delete finds its ``PINS#`` partition), the other listing
+#: families, the registered ones and those with row objects.
 #: ``participant_asks`` (voc-lead's 23:48, agreed with voc-mp-b at 02:31): an ask is its sender's or an administrator's
 #: to delete (shared/participants_asks.py ``delete_ask``, recorded in ``AUDIT#delete``: its recipients' rows and
 #: mirrors, then its ``META``); each gone ``META``, ``RCPT#`` row or mirror has its copy deleted with its tombstone, the
-#: index row (``WS#{d}#PARTICIPANTS``) dropped once the partition it lists is empty in default. Nothing else makes an
-#: ask's row gone: a cancel and the sender's erasure update it, and the erasure by email strips each recipient row and
-#: deletes the person's whole partition, whose ``META`` is the ``participants`` family's (unplaced: M3 refuses). Its
+#: index row (``WS#{d}#PARTICIPANTS``) dropped once the partition it lists is empty in default. Of the deployment's
+#: writers only ``delete_ask`` deletes an ask's ``META`` or ``RCPT#`` rows (a cancel and the sender's erasure update
+#: them); the erasure by email strips each recipient row and deletes the person's whole partition, the mirror with it,
+#: whose ``META`` is the ``participants`` family's (unplaced: M3 refuses). Its
 #: ``SENDCOUNT#`` rows (ttl, never copied) and ``TOKEN#`` rows (moved in place by M3, not copied) are not this
 #: family's. M3 stamps no ask's token for default before the delta yet; once it does, a delete here releases each
 #: recipient's stamped token first, as default's own ``delete_ask`` does (voc-mp-b's 02:31).
@@ -3107,9 +3106,15 @@ GONE_STOP: Final = 'stop'
 #: ``delta_gone_unplaced``.
 GONE_POLICY: Final[Mapping[str, str]] = {
     'projects': GONE_DELETE, 'docshares': GONE_DELETE, 'library': GONE_DELETE, 'conversations': GONE_DELETE,
-    'participant_asks': GONE_DELETE, 'memory': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
-    # an agent and its runs (copy steps since 7.428.00 and 7.433.00): the design's "an agent" (voc-lead, 01:18)
-    'agents': GONE_DELETE, 'agent_runs': GONE_DELETE,
+    'participant_asks': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
+    # never deleted nor expired in the deployment (voc-lead, 09:36 12-09 (1)), so a gone source is a hand edit, no
+    # owner's act: kept, M3 stops. No writer deletes or sets a ttl on a memory, its events, imports or cursors
+    # (retention archives, an update; the only memory erasure is the engineering agents', in voc-engineering); an
+    # agent and a workflow are archived (agents_handler.archive_agent), their runs kept. No grant reaches the
+    # deployment's own rows of voc-memory or voc-agents with a delete: only a workspace's hard delete, on that
+    # workspace's WS#{id}# keys (lib/customer-data-deletes.test.ts pins it). A delete added there one day (a memory
+    # erasure, say) means placing these again: until then each such gone source stops M3.
+    'memory': GONE_STOP, 'agents': GONE_STOP, 'agent_runs': GONE_STOP,
     'feedback': GONE_STOP,
     # the Radar's rows (7.427.00, 7.435.00): kept, as the design keeps them; only voc-retention removes them
     'radar': GONE_STOP, RADAR_REVIEWS: GONE_STOP,

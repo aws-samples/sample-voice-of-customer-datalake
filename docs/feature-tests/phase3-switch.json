@@ -126958,6 +126958,70 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.517.00",
+      "aliases": [
+        "7.517.0"
+      ],
+      "title": "3h-M3, slice M3-3b part 3b-3: memory, agents and agent_runs are placed stop in M3's delta (voc-lead's 09:36, from voc-mp-h's 07:53 survey).",
+      "source": {
+        "changelog": "7.517.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_a_gone_memory_row_stops_m3_and_keeps_its_copy[company]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f40cf1cdd1a048f4844998242916d39b2cb6efe25870ee9e0c62018d39034786",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_a_gone_agent_workflow_or_run_stops_m3_and_keeps_its_copy[agent]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f40cf1cdd1a048f4844998242916d39b2cb6efe25870ee9e0c62018d39034786",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_a_stop_beside_a_copy_that_goes_by_design_expires_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f40cf1cdd1a048f4844998242916d39b2cb6efe25870ee9e0c62018d39034786",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_stops.py::test_the_three_are_placed_stop_and_none_waits_for_an_apply",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f40cf1cdd1a048f4844998242916d39b2cb6efe25870ee9e0c62018d39034786",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's delta-gone step in M3's delta pass, before writes open): no page, route or user flow reaches it; its unit tests run the step against moto's tables.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

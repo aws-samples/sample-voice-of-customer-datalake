@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.517.00] - 2026-12-09
+
+3h-M3, slice M3-3b part 3b-3: `memory`, `agents` and `agent_runs` are placed `stop` in M3's delta (voc-lead's 09:36,
+from voc-mp-h's 07:53 survey). No writer in the deployment deletes or expires one of their rows, so a source gone
+since M2 is a hand edit, never an owner's act. M3 now stops on it by name (`delta_source_gone`), every copy kept, as
+for the feedback items. Until now a gone one was refused `delta_not_built`, waiting for an apply that would never run.
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `GONE_POLICY` places `memory`, `agents` and `agent_runs` `stop` (they were
+  `delete`, with no apply built). What the survey found, written beside the rule:
+  - **memory:** no delete and no `ttl` on any `MEM#` row (company or personal), `MEMEVT#` event, `MEMIMPORT` import or
+    `MEMCURSOR` cursor. Retention archives a memory, and a merge archives its originals (updates). The only memory
+    erasure is the engineering agents', in voc-engineering, another table.
+  - **agents and agent_runs:** `DELETE /agents/{id}` and `/workflows/{id}` archive. Nothing deletes a run or its
+    journal, or sets a `ttl` on these rows.
+  - **The grants:** no grant reaches the deployment's own rows of voc-memory or voc-agents with a delete. Only a
+    workspace's hard delete holds one, on that workspace's `WS#{id}#` keys (`lib/customer-data-deletes.test.ts`
+    pins it). A delete added there one day (a memory erasure, say) means placing these families again; until then
+    each such gone source stops M3. The comment beside the rule says so.
+  - The delta-gone walk is fail-closed as before: one such gone source stops M3 before the apply deletes or expires
+    anything, a breaker's copy that would expire included.
+- The comment on `participant_asks`' rule no longer says nothing else makes an ask's row gone: the erasure by email
+  deletes the person's whole partition, an ask's mirror with it (voc-lead's 09:46 note on 7.502.00). The rule is
+  unchanged.
+- The delete families' note no longer lists `memory` and the agents among the families waiting for their part, and
+  `DELTA_SOURCE_GONE`'s comment names the `stop` families by their place.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_stops.py` (new; moto):
+  - a gone memory row of each kind, in the shapes the stores write (company, personal, an event, an import, a
+    cursor): M3 refused `delta_source_gone`, the copy kept, the report naming no key;
+  - the same for a gone agent, workflow, agent run or run journal row;
+  - a gone memory beside a breaker's gone source: both counted, nothing expires;
+  - the three placed `stop`, none in `GONE_APPLIED` or `GONE_UNPLACED`.
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`: the memory and agent cases that pinned `delta_not_built`
+  now pin `delta_source_gone` (one renamed: `test_a_gone_memory_stops_m3_and_is_kept`). The fail-closed case's
+  memory row becomes a library item, so it keeps a second family still waiting for its apply. None is a registered
+  case; the file's accepted digests move with it, for the evaluators to carry.
+- Red first: the first draft's 10 against `migrate_copy.py` as it was before this release. Six breaks, each red:
+  each family put back to `delete`; memory `expire`; memory `delete` with an apply; memory unplaced. Every migration
+  test passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: the cut-over's step 2 no longer counts a memory among the families an owner may delete,
+  and says how the operator gets past a `delta_source_gone` stop: find default's copy by its `migrated_from`, then
+  restore the source (a hand edit undone), or, for an erasure done by hand, apply that same erasure to default's
+  copy, and run the delta again. 7.517.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.517.00's tests registered (one case per test), and its e2e layer proposed
+  `no-user-flow` (an operator's script no page runs), which holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D2:** memories, agents, workflows and their runs are what people wrote and configured,
+  primary data that is kept. A gone one is never deleted from default on a guess: M3 stops by name.
+- **D5:** an erasure never makes one of these sources gone. The erasure by email updates the agents', workflows'
+  and runs' people fields (the update reaches default through the changed pass), and no code erases a memory (a
+  gap older than this change, for voc-lead). A memory deleted by hand to erase a person stops M3, and the
+  operator applies the same erasure to default's copy before the rerun (the docs say so).
+- **D1:** nothing is rewritten; every copy kept.
+- **D4:** the stop names the family and its count in the report and the run record, never a key (tested).
+- **D8:** untouched: default is the deployment's own data moved, not an import from another workspace.
+- **Tenet 6:** fail-closed and resumable: the walk stops before any delete, and a rerun reads again.
+- **Tenet 7 and Scale:** an operator-run script; no new read, route or hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - No apply is built for these families. If one ever gains a delete in the deployment, its place is to be
+    decided again (it stops M3 until then).
+  - No way past the stop is built: the report names no key, and the operator works from the docs' steps, as for a
+    gone feedback item.
+  - No erasure of memory: that gap stays the lead's.
+
 ## [7.516.00] - 2026-12-09
 
 The plugins step's named refusal for a one-digest record among its records (7.510.00's deferred finding): M3's

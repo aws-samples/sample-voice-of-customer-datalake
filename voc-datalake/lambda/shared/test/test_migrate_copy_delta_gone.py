@@ -79,12 +79,13 @@ def test_a_gone_feedback_item_stops_m3_by_family_and_names_no_key(script, deploy
     assert rows_by_key(deployment.tables['voc-feedback'])  # the copy kept
 
 
-def test_a_gone_memory_is_refused_until_its_delete_is_built_and_kept(script, deployment):
-    """A memory waits for its part (an import row names its page's copy): refused, its copy kept."""
+def test_a_gone_memory_stops_m3_and_is_kept(script, deployment):
+    """No writer in the deployment deletes a memory (7.517.00): a gone one is a hand edit, stopping M3, its copy
+    kept."""
     _with_copy(deployment, 'voc-memory', MEMORY)
     _gone(deployment, 'voc-memory', MEMORY)
     report = _run(script, deployment.store)
-    assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', 'delta_not_built',
+    assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', 'delta_source_gone',
                                                                              {'memory': 1})
     assert (f'WS#{deployment.ws}#MEM#company', 'm1') in rows_by_key(deployment.tables['voc-memory'])
 
@@ -160,14 +161,15 @@ def test_every_copied_family_is_placed_or_named_unplaced_and_never_both(script):
 @pytest.mark.parametrize(('table', 'key', 'reason', 'family'), [
     ('voc-radar', {'pk': 'RADAR#acme#ITEMS#2026-11', 'sk': '2026-11-30#r1'}, 'delta_source_gone', 'radar_reviews'),
     ('voc-radar', {'pk': 'RELEASE#acme', 'sk': '2026-11-30#rel_1'}, 'delta_source_gone', 'radar'),
-    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'META'}, 'delta_not_built', 'agents'),  # never deleted: archived
-    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'delta_not_built', 'agent_runs'),
+    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'META'}, 'delta_source_gone', 'agents'),  # never deleted: archived
+    ('voc-agents', {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'delta_source_gone', 'agent_runs'),
     ('voc-aggregates', {'pk': 'PRIORITIZATION', 'sk': 'ROW#p1'}, 'delta_gone_unplaced', 'board'),
 ], ids=['radar-review', 'radar-release', 'agent', 'agent-run', 'board'])
 def test_the_families_the_copy_steps_gained_are_judged_by_their_place(script, deployment, table, key, reason,
                                                                       family):
-    """The Radar's rows are kept (a gone source stops M3), an agent and its runs wait (the deployment never deletes
-    one, it archives it), the board waits to be placed (7.440.00's carry, the lead's 01:18 table)."""
+    """The Radar's rows are kept (a gone source stops M3), and so are an agent and its runs (the deployment never
+    deletes one, it archives it: 7.517.00); the board waits to be placed (7.440.00's carry, the lead's 01:18
+    table)."""
     _with_copy(deployment, table, key)
     _gone(deployment, table, key)
     report = _run(script, deployment.store)
@@ -551,13 +553,13 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
     ('voc-aggregates', FORM, 'delta_not_built'),  # a form: a pin form's row is how the delete finds its pins
-    ('voc-memory', {'pk': 'MEM#company', 'sk': 'm1'}, 'delta_not_built'),  # an import row names its page
+    ('voc-projects', {'pk': 'LIBRARY', 'sk': 'ITEM#lib_1'}, 'delta_not_built'),  # a library item: S3 copies too
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
 def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
     """Fail-closed over the whole walk: one gone source the apply cannot carry stops it before any delete."""
     _gone_copy(deployment, CIRCUIT)
-    if key is FORM or table == 'voc-memory':
+    if key is FORM or table == 'voc-projects':
         _with_copy(deployment, table, key)
     _gone(deployment, table, key)
 
