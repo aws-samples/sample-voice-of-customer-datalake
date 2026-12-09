@@ -925,6 +925,11 @@ def _resource(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -
                  if r.get('ResourceType') == kind and is_logical(r.get('LogicalResourceId', ''), logical)), None)
 
 
+def lambda_function(resources: Iterable[Mapping[str, Any]], logical: str) -> str | None:
+    """The physical name of the stack's one Lambda function whose logical id is ``logical``'s, or None."""
+    return _resource(resources, 'AWS::Lambda::Function', logical)
+
+
 def user_pool(resources: Iterable[Mapping[str, Any]]) -> str | None:
     """The core stack's user pool's id (migration_people.py ``USER_POOL_LOGICAL_ID``), or None."""
     return _resource(resources, 'AWS::Cognito::UserPool', people.USER_POOL_LOGICAL_ID)

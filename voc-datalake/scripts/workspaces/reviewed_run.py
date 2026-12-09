@@ -110,7 +110,7 @@ def check_apply(report_path: Path, *, command: str, target: str, reviewer: str |
         raise ApplyRefused(f'the report is not the dry run of {command} on {target}: run that dry run and have it '
                            'reviewed')
     if not _person(operator):
-        raise ApplyRefused("the caller's identity could not be read (STS): check the AWS session and run it again")
+        raise ApplyRefused('--operator names who runs the apply')
     if not _person(reviewer) or _person(reviewer) == _person(operator):
         raise ApplyRefused("--reviewer is the review's ticket id: the second person's review of the report, not the "
                            'operator')

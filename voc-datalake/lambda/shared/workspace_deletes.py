@@ -69,6 +69,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from shared import migration_freeze, migration_lock, migration_mark
 from shared.audit_rows import put_new_audit_row
 from shared.aws import cancelled_by_condition, consistent_item, is_conditional_check_failure
+from shared.digests import SHA256_HEX_RE
 from shared.dynamo_values import plain
 from shared.erasure_jobs import acquire_lock, lock_holder, release_lock, release_quietly
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceError, ValidationError
@@ -491,7 +492,6 @@ DISCARD_NOT_CANCELLABLE: Final = ("This delete discards the migration's default 
                                   'would reopen a half-deleted copy). A stopped one is resumed instead')
 DISCARD_NOT_STARTED: Final = ("Default is marked for its discard, but the delete could not start: resume it "
                               '(POST /platform/workspaces/{ws}/delete/resume)')
-_SHA256_CHARS: Final = frozenset('0123456789abcdef')
 
 
 def discard_holder(ws: str, token: str) -> str:
@@ -528,8 +528,8 @@ class DiscardRequest:
     report_sha256: str
 
 
-def _person(name: str) -> str:
-    return ' '.join(name.split()).casefold()
+def _person(name: str) -> list[str]:
+    return name.casefold().split()
 
 
 def _checked(request: DiscardRequest) -> DiscardRequest:
@@ -544,7 +544,7 @@ def _checked(request: DiscardRequest) -> DiscardRequest:
     if not _person(request.reviewer) or _person(request.reviewer) == _person(request.operator):
         raise ValidationError("reviewer is required: the review's ticket, someone other than the operator, who "
                               'reviewed the dry run')
-    if len(request.report_sha256) != 64 or not set(request.report_sha256) <= _SHA256_CHARS:
+    if not SHA256_HEX_RE.fullmatch(request.report_sha256):
         raise ValidationError("report_sha256 is required: the reviewed dry run's report's sha256")
     try:
         basis = required_legal_basis(request.legal_basis)

@@ -1,12 +1,12 @@
 ---
 item: 7.449.01
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_sources_read_is_strongly_consistent_by_its_tables_keys
-digest: bc7171d5cc18a16a341c3507f133880283872a8afd4dd3cb9e4313633a76fa75
+digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: a4ac625fb
+tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
 checks:
   tests_item: true
   real_path: true
@@ -40,75 +40,60 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A source's read is eventually consistent. In the scratch tree:
+A source's read is eventually consistent.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3913,1 +3913,1 @@
+@@ -3993,7 +3993,7 @@
+               keys: Sequence[str] = copier.DEFAULT_TABLE_KEYS) -> Mapping[str, Any] | None:
+     """The item at ``item``'s key (``keys``: ``pk`` and ``sk``, or voc-watermarks' ``source``), read strongly
+     consistent, or None."""
 -    return table.get_item(Key={name: item[name] for name in keys}, ConsistentRead=True).get('Item')
 +    return table.get_item(Key={name: item[name] for name in keys}, ConsistentRead=False).get('Item')
+ 
+ 
+ def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-________ test_a_sources_read_is_strongly_consistent_by_its_tables_keys _________
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:270: in test_a_sources_read_is_strongly_consistent_by_its_tables_keys
-    assert table.calls == [('get_item', {'Key': {'source': 'webscraper#k1'}, 'ConsistentRead': True})]
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:272: in test_a_sources_read_is_strongly_consistent_by_its_tables_keys
 E   AssertionError: assert [('get_item',...ead': False})] == [('get_item',...Read': True})]
 E     
 E     At index 0 diff: ('get_item', {'Key': {'source': 'webscraper#k1'}, 'ConsistentRead': False}) != ('get_item', {'Key': {'source': 'webscraper#k1'}, 'ConsistentRead': True})
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_sources_read_is_strongly_consistent_by_its_tables_keys
-============================== 1 failed in 0.48s ===============================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.42s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.40s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -120,3 +105,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.449.01, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

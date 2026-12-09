@@ -44,9 +44,14 @@ def _with_copy(deployment: Any, table: str, key: dict[str, str]) -> tuple[str, s
     return copy
 
 
+#: How each test runs M3's delta-gone step: the apply, as the migration's holder.
+RUN: Final = {'apply': True, 'holder': HOLDER}
+
+
 def _run(script, store: Any) -> dict[str, Any]:
-    return script.STEP_RUNS['delta-gone'](dataclasses.replace(store, delta=FREEZE), lambda: READY_DRY_RUN, apply=True,
-                                          holder=HOLDER, now=script.m1.utc_now)
+    """The delta-gone step in this freeze's delta pass, after a ready dry run."""
+    in_the_delta = dataclasses.replace(store, delta=FREEZE)
+    return script.STEP_RUNS['delta-gone'](in_the_delta, lambda: READY_DRY_RUN, now=script.m1.utc_now, **RUN)
 
 
 def _gone_stops_and_keeps(script, deployment: Any, table: str, key: dict[str, str], family: str) -> None:
@@ -58,7 +63,9 @@ def _gone_stops_and_keeps(script, deployment: Any, table: str, key: dict[str, st
     assert (report['status'], report.get('reason'), report.get('gone')) == ('refused', 'delta_source_gone',
                                                                              {family: 1}), report
     assert copy in rows_by_key(deployment.tables[table])
-    assert key['pk'] not in json.dumps(report) and key['sk'] not in json.dumps(report)  # D4: counts, never a key
+    shown = json.dumps(report)  # D4: counts, never a key
+    assert key['pk'] not in shown
+    assert key['sk'] not in shown
 
 
 @pytest.mark.parametrize('key', [
@@ -76,7 +83,7 @@ def test_a_gone_memory_row_stops_m3_and_keeps_its_copy(script, deployment, key):
     ({'pk': 'AGENT#ag_1', 'sk': 'META'}, 'agents'),
     ({'pk': 'WORKFLOW#wf_1', 'sk': 'CURRENT'}, 'agents'),
     ({'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_1'}, 'agent_runs'),
-    ({'pk': 'RUN#ar_1', 'sk': 'EVT#0001'}, 'agent_runs'),
+    ({'pk': 'RUN#ar_1', 'sk': 'EVT#00000001'}, 'agent_runs'),
 ], ids=['agent', 'workflow', 'agent-run', 'run-journal'])
 def test_a_gone_agent_workflow_or_run_stops_m3_and_keeps_its_copy(script, deployment, key, family):
     _gone_stops_and_keeps(script, deployment, 'voc-agents', key, family)

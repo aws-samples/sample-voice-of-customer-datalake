@@ -263,9 +263,7 @@ def _item(table: Any, key: Mapping[str, str]) -> Mapping[str, Any] | None:
 
 
 def _delete_function(resources: list[dict[str, Any]]) -> str | None:
-    return next((str(resource['PhysicalResourceId']) for resource in resources
-                 if resource.get('ResourceType') == 'AWS::Lambda::Function'
-                 and m1.is_logical(str(resource.get('LogicalResourceId', '')), DELETE_FUNCTION_LOGICAL_ID)), None)
+    return m1.lambda_function(resources, DELETE_FUNCTION_LOGICAL_ID)
 
 
 def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] = m1.utc_now) -> Store:

@@ -45,6 +45,13 @@ def _lock_for(world: World, *, sleep: Callable[[float], None] = lambda _s: None,
     return held
 
 
+def _first_page(world: World) -> tuple[str | None, list[float]]:
+    """The first page's take: the lock's holder after it, and every wait it slept."""
+    sleeps: list[float] = []
+    _lock_for(world, sleep=sleeps.append).before_page()
+    return migration_lock.holder(world.aggregates, _now()), sleeps
+
+
 class TestTheLockOfAPage:
     def test_a_page_takes_the_free_lock_and_lets_go_after_it(self, world):
         held = _lock_for(world)
@@ -55,9 +62,7 @@ class TestTheLockOfAPage:
 
     def test_the_first_page_takes_over_the_requests_own_hold(self, world):
         migration_lock.take(world.aggregates, HOLDER, _now(), mark=False)
-        sleeps: list[float] = []
-        _lock_for(world, sleep=sleeps.append).before_page()
-        assert (migration_lock.holder(world.aggregates, _now()), sleeps) == (HOLDER, [])
+        assert _first_page(world) == (HOLDER, [])
 
     def test_a_lock_another_holds_is_waited_for_then_handed_over_with_nothing_taken(self, world):
         migration_lock.take(world.aggregates, 'erasure-r1', _now())
@@ -98,9 +103,7 @@ class TestTheLockOfAPage:
         migration_lock.take(world.aggregates, HOLDER, _now(), mark=False)
         with pytest.raises(migration_lock.MigrationLockHeld):
             migration_lock.take(world.aggregates, 'migration-copy-feedback', _now())
-        sleeps: list[float] = []
-        _lock_for(world, sleep=sleeps.append).before_page()
-        assert (migration_lock.holder(world.aggregates, _now()), sleeps) == (HOLDER, [])
+        assert _first_page(world) == (HOLDER, [])
 
     def test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale(self, world, monkeypatch):
         held = _lock_for(world)

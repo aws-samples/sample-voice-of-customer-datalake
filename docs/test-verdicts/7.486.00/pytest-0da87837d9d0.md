@@ -1,12 +1,12 @@
 ---
 item: 7.486.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both
-digest: bc7171d5cc18a16a341c3507f133880283872a8afd4dd3cb9e4313633a76fa75
+digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: a4ac625fb
+tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_copy.py`, `counted = f'{family}{NO_T
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3088,7 +3088,7 @@
+@@ -3164,7 +3164,7 @@
              continue
          read += 1
          if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
@@ -47,69 +47,44 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__ test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both ___
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:339: in test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both
-    assert (report['status'], report.get('reason'), report.get('gone')) == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:341: in test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both
 E   AssertionError: assert ('ready', None, None) == ('refused', '...s#no_ttl': 1})
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,688+0000","service":"test-shared","workspace_id":"ws_01M9DASG5CQ46V16GQY3V8DE98"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both
-============================== 1 failed in 1.01s ===============================
+========================= 1 failed, 1 warning in 1.16s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.80s ===============================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.98s ===============================
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.86s ===============================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 Both gone in the same freeze: the walk's verdict comes before any apply, so M3 stops on the one with no ttl, the ttl'd one kept too, nothing expired (the refusal has no ``expired`` count at all). Real path: M3's delta-gone step (scripts/workspaces/migrate_copy.py) over moto's tables through the store's real wiring; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.486.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

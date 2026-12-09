@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-digest: bc7171d5cc18a16a341c3507f133880283872a8afd4dd3cb9e4313633a76fa75
+digest: f2a93ae046e22720f18fa9adb470ac2f55181ad3e932c40531b96541ce52c517
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-h
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: a4ac625fb
+tree: bdcf3133ce6a8ac673ac29d3506f9afc911289b8
 checks:
   tests_item: true
   real_path: true
@@ -40,77 +40,59 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-A refused delete keeps its pending tombstone. In the scratch tree:
+A refused delete keeps its pending tombstone.
 
 ```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3316,2 +3316,0 @@
+@@ -3390,8 +3390,7 @@
+         if tombstone is not None:
+             store.put_tombstone(tombstone)  # only if new: a redone page's is there already
+         if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
 -            if tombstone is not None:
 -                store.drop_pending_tombstone(tombstone)
++
+             raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
+         if tombstone is not None:
+             store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
 ```
 
 ## Red
 
-The recorded break replayed on this tree; the test red at its own assertion:
-
 ```
-__________________ test_a_refused_delete_leaves_no_tombstone ___________________
-voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:784: in test_a_refused_delete_leaves_no_tombstone
-    assert not _tombstones_of(deployment)
-E   AssertionError: assert not {'MIGRATION#tombstone#conversations#ba3e69b899036f96d44bc125145a2343a08208ef03af76d896399f61bd12c008': {'pk': 'WS#ws_0...f96d44bc125145a2343a08208ef03af76d896399f61bd12c008', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
-E    +  where {'MIGRATION#tombstone#conversations#ba3e69b899036f96d44bc125145a2343a08208ef03af76d896399f61bd12c008': {'pk': 'WS#ws_0...f96d44bc125145a2343a08208ef03af76d896399f61bd12c008', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf4a1cfffa770>, meta=<function store_fo...'voc-agents'), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}))
----------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,665+0000","service":"test-shared","workspace_id":"ws_01M9DASG4NDVRBJZHJ2NJ8YVB5"}
------------------------------- Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:195 Default created for the migration
-=========================== short test summary info ============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py F        [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:786: in test_a_refused_delete_leaves_no_tombstone
+E   AssertionError: assert not {'MIGRATION#tombstone#conversations#f251a9cc54d1b020848e0096e3986093e92bf584d8e676d1ba4f6f244923ddf5': {'pk': 'WS#ws_0...020848e0096e3986093e92bf584d8e676d1ba4f6f244923ddf5', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}}
+E    +  where {'MIGRATION#tombstone#conversations#f251a9cc54d1b020848e0096e3986093e92bf584d8e676d1ba4f6f244923ddf5': {'pk': 'WS#ws_0...020848e0096e3986093e92bf584d8e676d1ba4f6f244923ddf5', 'family': 'conversations', 'holder': 'migration-m3-abc123', ...}} = _tombstones_of(namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf64c9fe46090>, meta=<function store_fo...'voc-ag
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_refused_delete_leaves_no_tombstone
-============================== 1 failed in 0.92s ===============================
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
 
-Three runs after restoring (`cmp` equal), one at a time.
+After `migrate_copy.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 1.07s ===============================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 1.15s ===============================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
-
-============================== 1 passed in 0.86s ===============================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -122,3 +104,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 37 (at a4ac625fb) as 7.467.00, for its own evaluator, whose session has ended (voc-lead's split of train 37 gives 7.517.00's moved entries to voc-eval): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
