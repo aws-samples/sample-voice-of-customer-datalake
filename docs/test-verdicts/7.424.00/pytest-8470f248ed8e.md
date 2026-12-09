@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-digest: 04c16829330424018603dd375235f4ee68e224f7aec52086b018a8fba89e293e
+digest: 1ff20ede4f91ae9360525b09c6f2db99a9cffeac8984f0af585be9f6319c8ac4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -28,16 +28,16 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/jobs/retention/agent_memory.py`, `for scope in erasure_scopes():` became `for scope in erasure_scopes()[-1:]:  # voc-eval3 break: the last scope only`. In my scratch tree at train 23's frozen sha (05fd5383d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/jobs/retention/agent_memory.py`, `for scope in erasure_scopes():` became `for scope in erasure_scopes()[-1:]:  # voc-eval3 break: the last scope only`. In my scratch tree at train 23's frozen sha (05fd5383d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/agent_memory.py b/voc-datalake/lambda/jobs/retention/agent_memory.py
-index c551c9c4e..0016687f1 100644
+index f1448e580..b051d5c00 100644
 --- a/voc-datalake/lambda/jobs/retention/agent_memory.py
 +++ b/voc-datalake/lambda/jobs/retention/agent_memory.py
-@@ -140,7 +140,7 @@ class AgentMemoryEraser(PersonPhase):
-         any scope, else refused (the tombstone only). A step cut short is finished by the next: each erasure reads what
-         is left."""
+@@ -157,7 +157,7 @@ class AgentMemoryEraser(PersonPhase):
+         whether the deployment's memory held the person is not its admins' to learn). A step cut short is finished by
+         the next: each erasure reads what is left."""
          deleted = 0
 -        for scope in erasure_scopes():
 +        for scope in erasure_scopes()[-1:]:  # voc-eval3 break: the last scope only
@@ -52,11 +52,11 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestWithTheScopeSet.test_the_persons_memory_m2_left_under_default_is_erased __
-voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:126: in test_the_persons_memory_m2_left_under_default_is_erased
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:137: in test_the_persons_memory_m2_left_under_default_is_erased
     assert _rows(engineering, memory_erasure.person_partition('default', dana)) == []
 E   AssertionError: assert [{'pk': 'WS#d...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#9db58d30-7bc5-40a5-8ecb-1037518481f7', 'sk': 'CONF#amem_75937baad14377f8#129cad67120dafa79dfac601', 'source': 'person:9db58d30-7bc5-40a5-8ecb-1037518481f7', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#262be73b-4c9b-4244-87ba-877ef66f5a8b', 'sk': 'CONF#amem_9c21431aa06dd80f#e7bc16a83e46a4ab805484f4', 'source': 'person:262be73b-4c9b-4244-87ba-877ef66f5a8b', 'comment_url': '', ...}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.52s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ## Reasons
@@ -113,3 +113,4 @@ With the scope set, an erasure reaches the person's agent memory M2 left under `
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714: the retention people-fields policy moved to its own construct, the split CDK tests, person_fields.py's public listing_pk): the entry moved with the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

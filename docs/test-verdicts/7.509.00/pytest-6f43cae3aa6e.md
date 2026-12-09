@@ -1,0 +1,98 @@
+---
+item: 7.509.00
+test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
+digest: 1ff20ede4f91ae9360525b09c6f2db99a9cffeac8984f0af585be9f6319c8ac4
+verdict: ACCEPT
+evaluator: voc-eval/248
+author: voc-mp-d/author
+sha: ec9a1890a
+tree: cb4199ab3404c268806ffe626a5d501fda623411
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The engineering agents per workspace, 3g3-c Option A, part 4: the engineering scope's workspace (default's) is deleted, exported and erased with its engineering data.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `scripts` were made equal to train 36's frozen tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ec9a1890a.
+
+## Break
+
+_erased drops the deployment's {id} lookup: an id erased before the cut-over stays in the copied run and claim
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/engineering_lineage.py b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
+--- a/voc-datalake/lambda/jobs/retention/engineering_lineage.py
++++ b/voc-datalake/lambda/jobs/retention/engineering_lineage.py
+@@ -364,7 +364,7 @@
+         sources = self._lookup_sources() if ids else []
+         if not sources:
+             return set()
+-        erased = erased_ids(self._aggregates, sources, ids)
++        erased: set[str] = set()  # voc-eval break
+         own = scope_workspace()
+         if own is not None:
+             erased |= erased_ids(self._aggregates, sources, ids, own)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:218: in test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:204: in _assert_walk_leaves_copies
+E   AssertionError: assert ['fb_old', 'fb_kept'] == ['fb_kept']
+E     
+E     At index 0 diff: 'fb_old' != 'fb_kept'
+E     Left contains one more item: 'fb_kept'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestBothErasOfTombstones::test_an_id_erased_before_the_cut_over_leaves_the_copied_run_and_claim
+========================= 1 failed, 1 warning in 0.61s =========================
+```
+
+## Green
+
+After `engineering_lineage.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.55s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
+========================= 1 passed, 1 warning in 0.56s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** An id erased before the cut over leaves the copied run and claim.
+- **Real path.** The real workspace delete's sweeps, export and the retention worker's engineering phases (lambda/jobs/workspace_delete, workspace_export, retention; lambda/api's delete routes) against moto; nothing of the rule under test mocked.
+- **Not a tautology.** The expected keys, outcomes and reasons are the test's literals or rows and objects read back, not values the code under test computed.
+- **Fails on the break.** With the break (_erased drops the deployment's {id} lookup: an id erased before the cut-over stays in the copied run and claim), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/248 on voc-lead's train 36 as 7.509.00 (at ec9a1890a, tree cb4199ab), the first record of this test. The Break, Red and Green above are this run's.

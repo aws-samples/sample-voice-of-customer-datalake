@@ -811,11 +811,17 @@ def migration_digests(rows: Sequence[Mapping[str, Any]], *, single: str | None) 
                 found.setdefault(str(family), set()).add(str(digest))
         for family, digests in (row.get(PUT_BEFORE) or {}).items():
             found.setdefault(str(family), set()).update(str(digest) for digest in digests)
-        if row.get('digest'):  # a one-record step's record (the design tools', the Radar Exa key's): one digest
-            if single is None:
-                raise ValueError('a one-digest record in a step that names no family for it')
-            found.setdefault(single, set()).add(str(row['digest']))
+        _add_one_digest(found, row, single)  # a one-record step's record (the design tools', the Radar Exa key's)
     return {family: frozenset(digests) for family, digests in found.items()}
+
+
+def _add_one_digest(found: dict[str, set[str]], row: Mapping[str, Any], single: str | None) -> None:
+    """A one-digest record's ``digest`` added under ``single``, the family the caller names; a ``ValueError``
+    where it names none (a step with no one-digest record, the plugins')."""
+    if row.get('digest'):
+        if single is None:
+            raise ValueError('a one-digest record in a step that names no family for it')
+        found.setdefault(single, set()).add(str(row['digest']))
 
 
 #: A delta pass's record (the plugins'; ``_copy_credential``'s, the design tools' and the Radar Exa key's): every whole
@@ -837,10 +843,7 @@ def put_before(row: Mapping[str, Any], *, single: str | None) -> dict[str, list[
     for name in ('targets', 'digests'):
         for family, digest in (row.get(name) or {}).items():
             found.setdefault(str(family), set()).add(str(digest))
-    if row.get('digest'):
-        if single is None:
-            raise ValueError('a one-digest record in a step that names no family for it')
-        found.setdefault(single, set()).add(str(row['digest']))
+    _add_one_digest(found, row, single)
     return {family: sorted(digests) for family, digests in sorted(found.items())}
 
 

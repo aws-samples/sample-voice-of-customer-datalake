@@ -1,12 +1,12 @@
 ---
 item: 7.360.00
 test: voc-datalake/lib/customer-data-deletes.test.ts::customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
-digest: 6514c2c65ff6de38a33d3be5b10f39cd4c0e92cbe9d443962f73b2d0d759ffcc
+digest: 1d821abaf1dd505f7ac74812c0833e4546b738e7058181f53f1f5ad220ae4f76
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ The recorded break replayed on this tree:
 ```
  × lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 6ms
  Test Files  1 failed (1)
-      Tests  1 failed | 44 skipped (45)
+      Tests  1 failed | 46 skipped (47)
  FAIL  lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions
 AssertionError: expected { …(9) } to strictly equal { …(9) }
 - Expected
@@ -68,19 +68,19 @@ Three runs after restoring (byte-equal), one at a time.
 ```
  ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+      Tests  1 passed | 46 skipped (47)
 ```
 
 ```
  ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+      Tests  1 passed | 46 skipped (47)
 ```
 
 ```
  ✓ lib/customer-data-deletes.test.ts > customer-data, workspace and audit deletes across every stack > voc-workspaces: only the workspaces and users APIs, the domain APIs' resolution and voc-retention write, each in its partitions 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 44 skipped (45)
+      Tests  1 passed | 46 skipped (47)
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ Over every synthesized stack, the test lists each role and policy that writes vo
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d, run on its staged tree ad970e4a), for its own evaluator where that is another (voc-lead's split of train 30's moved entries): a later carry edited this test's file or its chain, which moved its digest. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706, staged tree 25b4f4f77) as 7.360.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval2 (voc-lead's 09:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.425.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: b8ef6cf07401f9d4fdce465786b4d27f8ec0e8f7fbdb7c2ffb71ec5dae20b8e9
+digest: e4791f0bfefcd8a066ac159a42fcc042bb50554e81c7274208042ad828e42b33
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E     Extra items in the left set:
 E     'job_runs'
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.35s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.425.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with the train's edits to the files its test reads; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

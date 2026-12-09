@@ -1,12 +1,12 @@
 ---
 item: 7.446.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_slug_is_unique_within_its_workspace_only
-digest: 006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf
+digest: 52cd52658f41fa6e172a14d16e1c0b49417824ca2457da26f00d8578e6888ea8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -48,24 +48,24 @@ index a71a008f4..551b5c92a 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______________ test_a_slug_is_unique_within_its_workspace_only ________________
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py:101: in test_a_slug_is_unique_within_its_workspace_only
     assert [each['board_id'] for each in boards.list_boards(table, workspace=scope)] == [board['board_id']]
-E   AssertionError: assert ['brd_05a21254'] == ['brd_21944a49']
+E   AssertionError: assert ['brd_b89f6fe6'] == ['brd_ba8333af']
 E     
-E     At index 0 diff: 'brd_05a21254' != 'brd_21944a49'
+E     At index 0 diff: 'brd_b89f6fe6' != 'brd_ba8333af'
 E     Use -v to get more diff
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_slug_is_unique_within_its_workspace_only
-========================= 2 failed, 8 passed in 1.51s ==========================
+============================== 1 failed in 0.64s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.84s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
-
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -103,9 +90,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.61s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
+
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
 
 `test_a_slug_is_unique_within_its_workspace_only`: as its name says. Real path: the boards' stores (shared/feature_boards_store.py, feature_requests_store.py, feature_boards_limits.py) over moto's table and its listing index; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

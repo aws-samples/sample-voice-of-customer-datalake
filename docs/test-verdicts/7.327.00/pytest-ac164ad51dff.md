@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads
-digest: 0f9a424e6bd2700d66a8bedcc60332a6364e9f095766599b84e4097b2d248e43
+digest: 1540b8bd26ec073c7d8602d3ed62b5c7598f030095228dc8bd918c62870d89f0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ E     At index 1 diff: 200 != 100
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads
-============================== 1 failed in 0.46s ===============================
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
@@ -76,7 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
@@ -89,7 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -102,7 +102,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons
@@ -114,3 +114,4 @@ The query reads only the keys and the sender's address (its IAM statement's cond
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
-digest: e7d642a5ca0b0e99ffd8a18fd61956cf9d251587840987406af7776515e01e16
+digest: 0d78f4e6227913b75311a78eb28007a0614e82a99798c41fa0084c78e00078c8
 verdict: ACCEPT
 evaluator: voc-eval/248
 author: voc-mp-l/author
-sha: a38210c7d
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: ec9a1890a
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/lambda/jobs/workspace_delete/sweeps.py`, `deleted = _remove(_en
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1080,7 +1080,7 @@
+@@ -1115,7 +1115,7 @@
      stages = {row.get(_STAGE) for row in batch.rows}
      if stages == {_ROWS}:
          keys = [_own_engineering_key(ctx, row) for row in batch.rows]
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py F [100%]
-voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py:144: in test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
+voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py:155: in test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
 E   AssertionError: assert [{'pk': 'WS#d...efault'}, ...] == [{'pk': 'WS#d...efault'}, ...]
 E     
 E     At index 8 diff: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AMEM#PERSON#sub-ada', 'sk': 'MEM#m1', 'body': 'kept by ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'} != {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#AMEM#PERSON#sub-ada', 'sk': 'MEM#m1', 'body': 'kept by ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
 E     Left contains 7 more items, first extra item: {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#AMEM#PERSON#sub-ada', 'sk': 'MEM#m1', 'body': 'kept by ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py::TestTheEngineeringScopesDelete::test_leaves_defaults_another_workspaces_and_a_near_miss_row_as_they_were
-========================= 1 failed, 1 warning in 3.52s =========================
+========================= 1 failed, 1 warning in 3.57s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `sweeps.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.46s =========================
+========================= 1 passed, 1 warning in 2.40s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.50s =========================
+========================= 1 passed, 1 warning in 2.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%]
-========================= 1 passed, 1 warning in 2.46s =========================
+========================= 1 passed, 1 warning in 2.65s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -89,3 +89,4 @@ voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_sweep.py . [100%
 The delete leaves the `default` originals M2 keeps, another workspace's rows and a near-miss key as they were. Red on this break at its own assertion (5 red in the run). Real path: the job's own code (the delete sweep, the export, the retention erasure) over moto's tables and buckets, the engineering scope set by the setting as the deployment would set it; nothing of the rule under test mocked but the one injected table answer the outside-row case needs. Not a tautology: the expected rows, objects and scopes are the test's own fixtures (the scope's id, `default`, another workspace), never values the code computed. Green 3/3 after the restore; no clock or sleep. Plumbing behind ENGINEERING_WORKSPACE (no deployment sets it): pre-judged on voc-mp-l's patch with its CDK cases too (voc-eval3's 18:05 line) and run again here.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 23 (at 05fd5383d) as 7.424.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 36 (at ec9a1890a) as 7.424.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

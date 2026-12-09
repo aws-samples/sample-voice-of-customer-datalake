@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-digest: b8ef6cf07401f9d4fdce465786b4d27f8ec0e8f7fbdb7c2ffb71ec5dae20b8e9
+digest: e4791f0bfefcd8a066ac159a42fcc042bb50554e81c7274208042ad828e42b33
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -49,9 +49,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ___ test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2 ___
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:1891: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1891: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
 E   assert Check(precond...rson's data)") == Check(precond...rson's data)")
 E     
@@ -61,25 +63,52 @@ E     ['passed']
 E     
 E     Drill down into differing attribute passed:
 E       passed: True != False
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-============================== 1 failed in 0.51s ===============================
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-============================== 1 passed in 0.63s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.39s ===============================
 ```
 
 ```
-============================== 1 passed in 0.52s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -111,3 +140,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.293.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval2/1 on tree 25b4f4f7 at 698db5706 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 31 (at 698db5706) as 7.293.00, taken for voc-eval (its 00:05 split by file): a later carry edited this test's file or its chain, which moved its digest.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged), taken for voc-eval2: the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-digest: 0f9a424e6bd2700d66a8bedcc60332a6364e9f095766599b84e4097b2d248e43
+digest: 1540b8bd26ec073c7d8602d3ed62b5c7598f030095228dc8bd918c62870d89f0
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -51,21 +51,21 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ____________ test_every_call_on_voc_participants_is_one_iam_grants _____________
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1616: in test_every_call_on_voc_participants_is_one_iam_grants
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1638: in test_every_call_on_voc_participants_is_one_iam_grants
     assert _sender(people, sent) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_6c014f7bbadd84a9')
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_51d72d77272a3ccb')
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,481+0000","service":"test-voc","person_id":"per_c97dc36240d2a3d2","lists":1,"asks":1,"tokens":1,"projects":1,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,525+0000","service":"test-voc","person_id":"per_e0bc9dfa570bf300","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,545+0000","service":"test-voc","person_id":"per_7117e4b03fc65d62","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,440+0000","service":"test-voc","person_id":"per_f06f38265d33fb19","lists":1,"asks":1,"tokens":1,"projects":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,482+0000","service":"test-voc","person_id":"per_787232e229f682a5","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,501+0000","service":"test-voc","person_id":"per_95cbf37421460e28","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:participants_erasure.py:245 Participant erased
 INFO     test-voc:participants_erasure.py:245 Participant erased
 INFO     test-voc:participants_erasure.py:245 Participant erased
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-============================== 1 failed in 0.71s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons
@@ -120,3 +120,4 @@ The whole erasure, the asks' walk included, run through a client held to the ret
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706, run on its staged tree 25b4f4f7) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest, and the code it breaks, so the earlier Break's text is no longer there. This Break is the earlier one's rule on the code as it is now (The guard lost its 'only is None and' part (a workspace's own job now walks its own asks, 7.481.00); the whole condition is still made False). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

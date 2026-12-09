@@ -1,12 +1,12 @@
 ---
 item: 7.446.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do
-digest: 006403bf4b390c35f8d4956a14796e94e74ebca7d729ee8e62d07956c61e95cf
+digest: 52cd52658f41fa6e172a14d16e1c0b49417824ca2457da26f00d8578e6888ea8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: a38210c7d30065b31094f17136ad139c8763f80a
-tree: 65a450f7e79e2d810e0b20d1324c45a7c86c52a4
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -28,43 +28,42 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/feature_boards_store.py`, `if workspace is None:` became `if True:  # voc-eval3 break`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/lambda/shared/feature_boards_store.py`, `if workspace is None:` became `if True:  # voc-eval3 break`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lambda/shared/feature_boards_store.py b/voc-datalake/lambda/shared/feature_boards_store.py
-index a71a008f4..de5430b5a 100644
---- a/voc-datalake/lambda/shared/feature_boards_store.py
-+++ b/voc-datalake/lambda/shared/feature_boards_store.py
-@@ -205,7 +205,7 @@ def _audience_row(boards: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
- 
- def _refresh_audience(participants: Any, row: Mapping[str, Any], workspace: WorkspaceScope | None) -> None:
-     """The deployment's boards' sign-up row written; a workspace's boards write none yet (the module docstring)."""
--    if workspace is None:
-+    if True:  # voc-eval3 break
-         write_derived_row(participants, row)
- 
- 
+diff --git a/voc-datalake/lambda/shared/feature_boards_audience.py b/voc-datalake/lambda/shared/feature_boards_audience.py
+index 1a51f1f2e..8952043dc 100644
+--- a/voc-datalake/lambda/shared/feature_boards_audience.py
++++ b/voc-datalake/lambda/shared/feature_boards_audience.py
+@@ -107,5 +107,5 @@ def derived_row(boards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+ def write_derived_row(participants: Any, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+     """The sign-up row of the deployment's boards, or of ``workspace``'s (its own ``WS#{ws}#SETTINGS`` /
+     ``board_audience``, 7.511.00, D2), through the participants' layer's view of it, which refuses a key outside it."""
+-    scoped_calls(participants, workspace).put_item(
+-        Item={**board_audience_key(workspace=workspace), **row, 'updated_at': now_iso()})
++    scoped_calls(participants, None).put_item(  # voc-eval3 break: the deployment's row
++        Item={**board_audience_key(workspace=None), **row, 'updated_at': now_iso()})
 ```
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _______ test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do _______
-voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py:126: in test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do
+voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py:127: in test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do
     assert 'Item' not in participants.get_item(Key=BOARD_AUDIENCE_KEY)
-E   AssertionError: assert 'Item' not in {'Item': {'pk': 'SETTINGS', 'sk': 'board_audience', 'company': False, 'anyone': True, ...}, 'ResponseMetadata': {'Requ...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
-E    +  where {'Item': {'pk': 'SETTINGS', 'sk': 'board_audience', 'company': False, 'anyone': True, ...}, 'ResponseMetadata': {'Requ...e, 08 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'SETTINGS', 'sk': 'board_audience'})
+E   AssertionError: assert 'Item' not in {'Item': {'pk': 'SETTINGS', 'sk': 'board_audience', 'company': False, 'anyone': True, ...}, 'ResponseMetadata': {'Requ...d, 09 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}
+E    +  where {'Item': {'pk': 'SETTINGS', 'sk': 'board_audience', 'company': False, 'anyone': True, ...}, 'ResponseMetadata': {'Requ...d, 09 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'SETTINGS', 'sk': 'board_audience'})
 E    +    where get_item = dynamodb.Table(name='participants').get_item
-
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py::test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do
-========================= 1 failed, 9 passed in 1.41s ==========================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 0.81s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
-
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
@@ -102,9 +88,23 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
 
-============================== 1 passed in 1.34s ===============================
+============================== 1 passed in 0.57s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_feature_boards_workspace_keys.py .     [100%]
+
+============================== 1 passed in 0.58s ===============================
 ```
 
 ## Reasons
 
 The sign-up row (voc-participants ``SETTINGS``/``board_audience``) is the deployment's: a workspace's board writes none until its own form is built, so the board pool admits no one by it meanwhile (fail closed). Real path: the boards' stores (shared/feature_boards_store.py, feature_requests_store.py, feature_boards_limits.py) over moto's table and its listing index; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

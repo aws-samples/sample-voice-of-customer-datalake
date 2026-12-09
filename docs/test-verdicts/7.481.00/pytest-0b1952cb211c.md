@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_the_deployments_erasure_clears_every_listed_workspaces_asks_senders
-digest: 001d62498c6a00904b804a3f38541a803a5beed2d41b665405b872ec6ed964fd
+digest: ae0265a9a9526c94f941905a065e09fdee32fb381c32115154a0fc5a8d296596
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
+tree: cb4199ab3404c268806ffe626a5d501fda623411
 checks:
   tests_item: true
   real_path: true
@@ -60,16 +60,16 @@ E
 E     At index 1 diff: 'partner.contact@example.com' != None
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,451+0000","service":"test-voc","person_id":"per_b90122ec055fbd37","lists":1,"asks":0,"tokens":0,"projects":1,"workspace_id":"DEPLOYMENT"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,494+0000","service":"test-voc","person_id":"per_77f0bfa45c03aa8a","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,514+0000","service":"test-voc","person_id":"per_51992b4d161cfe23","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,584+0000","service":"test-voc","person_id":"per_3caf52d118678f31","lists":1,"asks":0,"tokens":0,"projects":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,634+0000","service":"test-voc","person_id":"per_6cb863903fab7e76","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,655+0000","service":"test-voc","person_id":"per_65b65b729d1827fc","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:participants_erasure.py:245 Participant erased
 INFO     test-voc:participants_erasure.py:245 Participant erased
 INFO     test-voc:participants_erasure.py:245 Participant erased
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_the_deployments_erasure_clears_every_listed_workspaces_asks_senders
-============================== 1 failed in 0.66s ===============================
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
@@ -86,7 +86,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
@@ -99,7 +99,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
@@ -112,7 +112,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ## Reasons
@@ -125,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.481.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
