@@ -104119,6 +104119,16 @@
           "digest": "eb2b21340bc6ba9f4ec6da455e9cd3a5730e0aebd19c3923740d04902c2425cf",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e739321fee929a8af154a8d476a334bb3f54d3d9c39aff742f706b0ca309eeba",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -104130,6 +104140,30 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.486.01",
+      "aliases": [
+        "7.486.1"
+      ],
+      "title": "A test for 7.486.00, as voc-eval asked: an import run with its ttl and one without it, both gone in the same freeze.",
+      "source": {
+        "changelog": "7.486.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and records only: one test added for 7.486.00 (an import run with its ttl and one without, gone in one freeze); no production file changes.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "a patch release that names no fix"
     }
   ]
 }

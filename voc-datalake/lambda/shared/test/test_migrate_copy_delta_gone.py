@@ -276,6 +276,7 @@ CIRCUIT: Final = {'pk': 'CIRCUIT#webscraper', 'sk': 'TRIPPED'}
 CIRCUIT_TWO: Final = {'pk': 'CIRCUIT#appstore', 'sk': 'TRIPPED'}
 METHOD: Final = {'pk': 'WEB_REVIEWS#METHODS', 'sk': 'example.com'}
 IMPORT_RUN: Final = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#1'}
+IMPORT_RUN_TWO: Final = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#2'}
 FORM: Final = {'pk': 'FEEDBACK_FORM', 'sk': 'form_1'}
 
 
@@ -321,11 +322,24 @@ def test_an_import_run_with_its_ttl_expires_and_one_without_stops(script, deploy
     assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'applied', {'import_runs': 1})
     assert not _held(deployment, IMPORT_RUN)
 
-    second = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#2'}
-    _gone_copy(deployment, second)
+    _gone_copy(deployment, IMPORT_RUN_TWO)
     report = _run(script, deployment.store, delta='frz-2')
     assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'import_runs#no_ttl': 1})
-    assert _held(deployment, second)
+    assert _held(deployment, IMPORT_RUN_TWO)
+
+
+def test_a_ttld_and_a_no_ttl_import_run_gone_in_one_freeze_stop_and_keep_both(script, deployment):
+    """Both gone in the same freeze: the walk's verdict comes before any apply, so M3 stops on the one with no ttl, the
+    ttl'd one kept too, nothing expired (the refusal has no ``expired`` count at all)."""
+    _gone_copy(deployment, IMPORT_RUN, ttl=1700000000)
+    _gone_copy(deployment, IMPORT_RUN_TWO)
+
+    report = _run(script, deployment.store)
+
+    assert (report['status'], report.get('reason'), report.get('gone')) == (
+        'refused', 'delta_source_gone', {'import_runs': 1, 'import_runs#no_ttl': 1})
+    assert 'expired' not in report
+    assert (_held(deployment, IMPORT_RUN), _held(deployment, IMPORT_RUN_TWO)) == (True, True)
 
 
 SUMMARY: Final = {'pk': 'IMPORT_RUN', 'sk': '2026-01-05T10:00:00+00:00#run_a1'}

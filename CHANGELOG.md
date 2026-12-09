@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.486.01] - 2026-12-09
+
+A test for 7.486.00, as voc-eval asked: an import run with its ttl and one without it, both gone in the same freeze.
+No behaviour changes (beyond the version and its template hashes).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`: both runs' sources gone before one delta pass. The walk's
+  verdict comes before any apply, so M3 stops on the run with no ttl (refused `delta_source_gone`, `gone` counting
+  `import_runs` and `import_runs#no_ttl`, no `expired` count). Both copies are kept, the ttl'd one too. Until now the
+  no-ttl case ran only on a second freeze, after the ttl'd run had expired on the first. The second run's key is one
+  constant for both tests. 65 tests; 4 breaks, each red.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: the test registered for 7.486.00. 7.486.01 itself is kind `no-behaviour`,
+  with its decision proposed (`docs/test-verdicts/7.486.01/decision.md`, `kind feature -> no-behaviour`) and an `all`
+  `no-behaviour` exemption proposed. Each holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** no behaviour change. The stop's order (judge everything, then apply) is now pinned
+  when a run that stops and a run that would expire are found together: a refused pass deletes nothing and counts
+  nothing expired, both copies kept.
+- **What it is not:** no change to the delta, its policy or its docs.
+
 ## [7.486.00] - 2026-12-09
 
 3h-M3, slice M3-3b, part 3b-3a: M3's delta expires `import_runs`' copies whose source expired on its ttl, a run's
