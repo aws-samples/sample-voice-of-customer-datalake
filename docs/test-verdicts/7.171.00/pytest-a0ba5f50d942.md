@@ -1,12 +1,12 @@
 ---
 item: 7.171.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-digest: a2ca2638d5def18c7bbae697cf056158d34ab213ec9877ef09675fbe86cc1f48
+digest: 5fbe0ba7be15261cf307540fbb815df51713c287c0e0fe4422261a8567e63adb
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ E     At index 0 diff: 'prioritization/config-x' != 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review
-============================== 1 failed in 1.66s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -78,7 +78,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 
-============================== 1 passed in 1.68s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
@@ -91,7 +91,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 0.49s ===============================
 ```
 
 ## Reasons
@@ -124,3 +124,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_ballots.py .          [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.171.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714), taken for voc-eval (its session gone; voc-lead's ask): the entry moved with the landing fix's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

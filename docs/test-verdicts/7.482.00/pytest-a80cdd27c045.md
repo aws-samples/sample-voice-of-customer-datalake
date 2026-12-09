@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
-digest: a92668b6aca1bffb552de8f8b8f937c0e11455d652f595e33644d729bddc9459
+digest: 1cca9b7e2f1e64bbf2ee6e12c2697d2005bb479d4afdba85cdbf41a4842cb9a2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -53,19 +53,19 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied __
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:86: in test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:94: in test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
     assert (meta['gsi1pk'], meta['gsi1sk'], meta['created_by_email']) == (f'{prefix}ASKS', META['gsi1sk'],
 E   AssertionError: assert ('WS#ws_01M9D...@EXAMPLE.COM') == ('WS#ws_01M9D...@example.com')
 E     
 E     At index 2 diff: 'ADA@EXAMPLE.COM' != 'ada@example.com'
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,604+0000","service":"test-shared","workspace_id":"ws_01M9DASG2R5XDTXK6F93K3E43F"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:01,381+0000","service":"test-shared","workspace_id":"ws_01M9DASGTXDGCZZQXSS8YMWMMN"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_the_asks_land_on_defaults_form_listed_first_and_nothing_else_is_copied
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 1.89s ===============================
 ```
 
 ## Green
@@ -82,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 1.71s ===============================
 ```
 
 ```
@@ -95,7 +95,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
@@ -108,7 +108,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 1.07s ===============================
 ```
 
 ## Reasons
@@ -121,3 +121,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

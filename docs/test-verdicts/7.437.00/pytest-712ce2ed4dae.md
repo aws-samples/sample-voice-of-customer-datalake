@@ -1,12 +1,12 @@
 ---
 item: 7.437.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_copies_an_item_added_since_m2
-digest: 594a35b12e23e75a99446a992c7f7951d1294695909c7b581b75ba034b032886
+digest: 5ceef160fdae00d0f701acc9d9920f08961715c6ce69c926a99f26f73fa0b04f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -69,18 +69,18 @@ E   AssertionError: assert {'read': 2, '...nged': 0, ...} == {'read': 3, '...nge
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
-E     {'read': 2} != {'read': 3}
-E     {'already': 0} != {'already': 1}
 E     {'copied': 2} != {'copied': 1}
 E     {'recopied': 0} != {'recopied': 1}
+E     {'read': 2} != {'read': 3}
+E     {'already': 0} != {'already': 1}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,558+0000","service":"test-shared","workspace_id":"ws_01M9DASG1AJG56MV2BDJPFJHMJ"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,596+0000","service":"test-shared","workspace_id":"ws_01M9DASG2H3P3J15TCH6BM10NM"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_the_delta_copies_an_item_added_since_m2
-============================== 1 failed in 0.75s ===============================
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -136,3 +136,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py .       [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.437.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

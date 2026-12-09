@@ -1,12 +1,12 @@
 ---
 item: 7.482.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_workspaces_own_token_is_never_the_deployments
-digest: a92668b6aca1bffb552de8f8b8f937c0e11455d652f595e33644d729bddc9459
+digest: 1cca9b7e2f1e64bbf2ee6e12c2697d2005bb479d4afdba85cdbf41a4842cb9a2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -53,14 +53,14 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ test_a_workspaces_own_token_is_never_the_deployments _____________
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:139: in test_a_workspaces_own_token_is_never_the_deployments
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:147: in test_a_workspaces_own_token_is_never_the_deployments
     assert families.classify('voc-participants', theirs['pk'], theirs['sk'], theirs) is None
 E   AssertionError: assert Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) is None
-E    +  where Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) = <function classify at 0xe3ab8b25afb0>('voc-participants', 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'RESPONSE', {'pk': 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'sk': 'RESPONSE', 'ask_id': 'ask_0123456789abcdef', 'person_id': 'per_0123456789abcdef', ...})
-E    +    where <function classify at 0xe3ab8b25afb0> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.classify
+E    +  where Form(table='voc-participants', key='TOKEN#… workspace_id', family='unplaced', kind='unplaced', personal=False, sk=None, owner=None, names_sort_key=False) = <function classify at 0xed34e14c00f0>('voc-participants', 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'RESPONSE', {'pk': 'TOKEN#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'sk': 'RESPONSE', 'ask_id': 'ask_0123456789abcdef', 'person_id': 'per_0123456789abcdef', ...})
+E    +    where <function classify at 0xed34e14c00f0> = <module 'migration_families' from '<scratch>/voc-datalake/scripts/workspaces/migration_families.py'>.classify
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_a_workspaces_own_token_is_never_the_deployments
-============================== 1 failed in 0.43s ===============================
+============================== 1 failed in 1.03s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -118,3 +118,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.482.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384), taken for voc-eval (its 09:06): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

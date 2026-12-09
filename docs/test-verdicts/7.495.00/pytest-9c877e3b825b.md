@@ -1,12 +1,12 @@
 ---
 item: 7.495.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_an_ask_partition_with_no_id_refuses_the_step
-digest: a92668b6aca1bffb552de8f8b8f937c0e11455d652f595e33644d729bddc9459
+digest: 1cca9b7e2f1e64bbf2ee6e12c2697d2005bb479d4afdba85cdbf41a4842cb9a2
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -47,24 +47,28 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ______________ test_an_ask_partition_with_no_id_refuses_the_step _______________
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:158: in test_an_ask_partition_with_no_id_refuses_the_step
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py:166: in test_an_ask_partition_with_no_id_refuses_the_step
     assert (report.get('status'), report.get('reason'), report.get('family')) == (
 E   AssertionError: assert ('ready', None, None) == ('refused', '...icipant_asks')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,568+0000","service":"test-shared","workspace_id":"ws_01M9DASG1NV9EHT6BM1PXZYBV0"}
+------------------------------ Captured log call -------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py::test_an_ask_partition_with_no_id_refuses_the_step
-========================= 1 failed, 8 passed in 1.70s ==========================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
-
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -102,9 +93,23 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
 
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.68s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_participant_asks.py .  [100%]
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
 
 A row of ``ASK#`` with no id names no partition default's index can list (participants_index_key's refusal): copied, it would be one default's hard delete never finds, so the step refuses, named, nothing written. Real path: the workspace delete's token sweep (jobs/workspace_delete/sweeps.py) and M2's participant-asks copy step (scripts/workspaces/migrate_copy.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Judged as plumbing: each test red on an isolating break of the rule it holds; written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

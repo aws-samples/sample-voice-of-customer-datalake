@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-digest: 02dec632efa091bdf5d51a7144d55e0b263261b5e10c4913f29d17f05fc6e42a
+digest: a99b4ad175959fdc80c3c467f3b86da5552bc09ec397585e56797af377d89aa5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e
-tree: ef03e12803a51cfe802353fe7f9d32888735fc65
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -48,9 +48,11 @@ A copy there is compared as stamped with the date in its own offset, not UTC, so
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ______ test_a_copy_there_with_the_sources_date_is_already_the_migrations _______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:81: in test_a_copy_there_with_the_sources_date_is_already_the_migrations
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:81: in test_a_copy_there_with_the_sources_date_is_already_the_migrations
     assert report['families']['processed'] == {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}
 E   AssertionError: assert {'read': 0, '... 'changed': 0} == {'read': 1, '... 'changed': 0}
 E     
@@ -59,25 +61,56 @@ E     Differing items:
 E     {'read': 0} != {'read': 1}
 E     {'already': 0} != {'already': 1}
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-============================== 1 failed in 1.06s ===============================
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,546+0000","service":"test-shared","workspace_id":"ws_01M9DASG0YM673YH7E6ENQYPST"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_with_the_sources_date_is_already_the_migrations
-============================== 1 passed in 0.90s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
+
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
+
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py .   [100%]
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -89,3 +122,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_sta
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged), taken for voc-eval2 (voc-lead's 12:2x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

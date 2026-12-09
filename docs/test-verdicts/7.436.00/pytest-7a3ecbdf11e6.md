@@ -1,12 +1,12 @@
 ---
 item: 7.436.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
-digest: 55c1e3a9b943050ababc1ecbd0f38c449613944162acb0515701807b2f7d5759
+digest: f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -28,16 +28,16 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/scripts/workspaces/migrate_copy.py`, `IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}` became `IMPORT_PROCESSED: memory_imports_step, DELTA_GONE: delta_gone_step}  # voc-eval3 break`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/scripts/workspaces/migrate_copy.py`, `IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}` became `IMPORT_PROCESSED: memory_imports_step, DELTA_GONE: delta_gone_step}  # voc-eval3 break`. In my scratch tree at train 26's frozen sha (296ec03c9, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
-index 08cf8b99d..a0913f0cb 100644
+index 8444b0e83..b6cbc6c6f 100644
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2720,7 +2720,7 @@ STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
+@@ -3453,7 +3453,7 @@ STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                      **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
-                     DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
+                     DESIGN_TOOLS: design_tools_step, RADAR_EXA: radar_exa_step, OBJECTS: objects_step,
                      ENGINEERING_OBJECTS: engineering_objects_step, MEMORY_IMPORTS: memory_imports_step,
 -                    IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}
 +                    IMPORT_PROCESSED: memory_imports_step, DELTA_GONE: delta_gone_step}  # voc-eval3 break
@@ -52,7 +52,7 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 __ test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it __
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:148: in test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:154: in test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
     assert report['families'] == {'processed': {'read': 1, 'copied': 1, 'already': 0, 'changed': 0}}
 E   AssertionError: assert {'memory-impo...'changed': 0}} == {'processed':...'changed': 0}}
 E     
@@ -62,12 +62,12 @@ E     Right contains 1 more item:
 E     {'processed': {'already': 0, 'changed': 0, 'copied': 1, 'read': 1}}
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:193","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,546+0000","service":"test-shared","workspace_id":"ws_01M9ARCS0Z3KQA8MV7MWTDJE1M"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,504+0000","service":"test-shared","workspace_id":"ws_01M9DASFZMRJ2D1BC88JMBH8FB"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:193 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
@@ -84,7 +84,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -110,10 +110,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
 
 `test_each_processed_file_is_copied_where_defaults_import_list_looks_for_it`: as its name says. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

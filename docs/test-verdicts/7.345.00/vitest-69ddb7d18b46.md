@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: c5432569ed5581d9f30e28851073df3b0c7ddad7e678659e0e90b580919101b4
+digest: 90b77d489a6b17b9d933cd08cfede6f5cd5618674406f087a9ec780d52b7a56e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 418943abe41baf53e2009c5e060f9aa5ea1e2d12
-tree: 1dfa638498d0800f6fb9442287ce94c6e669bf9c
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -30,16 +30,16 @@ Each run below is this command with `--reporter=verbose` appended (it prints eac
 
 ## Break
 
-In `voc-datalake/lib/stacks/retention-worker.ts`, the default slug's guard is read with `status` too (`DEFAULT_GUARD_ATTRIBUTES` gains it): the recorded break, refitted on its line at train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a); restored and checked.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/lib/stacks/retention-worker.ts`, the default slug's guard is read with `status` too (`DEFAULT_GUARD_ATTRIBUTES` gains it): the recorded break, refitted on its line at train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a); restored and checked.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/retention-worker.ts b/voc-datalake/lib/stacks/retention-worker.ts
-index a96e374b2..891c4c06a 100644
+index 5a9480820..8d81bf74d 100644
 --- a/voc-datalake/lib/stacks/retention-worker.ts
 +++ b/voc-datalake/lib/stacks/retention-worker.ts
-@@ -168,7 +168,7 @@ import {
-  *  default while it is migrating, and since 7.460.00 once M3's mark names it while the freeze row stands, which an
-  *  erasure that stays the deployment's reaches too (`migrating_default`). */
+@@ -183,7 +183,7 @@ import {
+  *  workspace, the worker reads the freeze row and, under it, the mark (`migrating_default`), and the reverse reach reads
+  *  the mark strictly (`_as_the_deployment`): the grants below already cover both reads. */
  const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 -const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 +const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'status'] as const;  // voc-eval3 break
@@ -53,7 +53,7 @@ index a96e374b2..891c4c06a 100644
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 11ms
  Test Files  1 failed (1)
       Tests  1 failed | 48 skipped (49)
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
@@ -67,7 +67,7 @@ AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equa
 Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 48 skipped (49)
 ```
@@ -90,3 +90,4 @@ The worker's reads policy names the guard's three attributes only: CDK's own syn
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

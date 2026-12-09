@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
+digest: bc7171d5cc18a16a341c3507f133880283872a8afd4dd3cb9e4313633a76fa75
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -71,12 +71,12 @@ E
 E     At index 2 diff: 0 != 4
 E     Use -v to get more diff
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,771+0000","service":"test-shared","workspace_id":"ws_01M9DASG7Y3MVGJSSPPS9BANBR"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,578+0000","service":"test-shared","workspace_id":"ws_01M9DASG1ZAA0H3NWM3R0X722G"}
 ------------------------------ Captured log setup ------------------------------
 INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_the_walk_resumes_from_the_passs_own_checkpoints
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 
-============================== 1 passed in 1.06s ===============================
+============================== 1 passed in 0.88s ===============================
 ```
 
 ```
@@ -106,7 +106,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 
-============================== 1 passed in 1.00s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
@@ -119,7 +119,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -133,3 +133,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py .        [100%]
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator (voc-eval2, whose session has finished: voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The earlier break (each run walking from the first page) now ends in a KeyError on the test's own assert line, so this Break is a new one that keeps the report's shape. The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's five landing fixes staged (tree b3d007bc), taken for voc-eval (the Mac's 13:50 split): a later carry moved the test's digest and the code its Break edits, so the Break is voc-eval's refit of the same rule (its t28_refit_spec.json), replayed here The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

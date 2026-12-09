@@ -1,12 +1,12 @@
 ---
 item: 7.476.00
 test: voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
-digest: 24958bc8bffd418217b08f8e741e5e51d530701df7a525b2b29be9badc47bc05
+digest: 6bab91bc0a5b0dedd6821b7167d4e59a2a4892d97dc871a076c4a5a5334437be
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/248
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 740b2ee67
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ In `voc-datalake/scripts/workspaces/migrate_cutover.py`, `'ConditionExpression':
 diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/scripts/workspaces/migrate_cutover.py
 --- a/voc-datalake/scripts/workspaces/migrate_cutover.py
 +++ b/voc-datalake/scripts/workspaces/migrate_cutover.py
-@@ -672,7 +672,7 @@
+@@ -677,7 +677,7 @@
                          'ExpressionAttributeNames': {'#holder': 'holder'},
                          'ExpressionAttributeValues': {':prefix': holder_prefix}}},
              {'ConditionCheck': {'TableName': workspaces.name, 'Key': dict(MARK_KEY),
@@ -47,64 +47,44 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_cutover.py b/voc-datalake/s
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
-
 ```
-_________ test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark _________
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py F      [100%]
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py:39: in test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
-    assert script.delete_freeze_row(workspaces, script.HOLDER_PREFIX) is True
 E   AssertionError: assert False is True
-E    +  where False = <function delete_freeze_row at 0xfd547ae066c0>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-')
-E    +    where <function delete_freeze_row at 0xfd547ae066c0> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.delete_freeze_row
+E    +  where False = <function delete_freeze_row at 0xe4662fc50250>(dynamodb.Table(name='voc-workspaces'), 'migration-m3-')
+E    +    where <function delete_freeze_row at 0xe4662fc50250> = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.delete_freeze_row
 E    +    and   'migration-m3-' = <module 'migrate_cutover' from '<scratch>/voc-datalake/scripts/workspaces/migrate_cutover.py'>.HOLDER_PREFIX
-
 FAILED voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py::test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark
-========================= 2 failed, 2 passed in 0.69s ==========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `migrate_cutover.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-
-============================== 1 passed in 1.29s ===============================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-
-============================== 1 passed in 0.57s ===============================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_migrate_cutover_mark_lift.py .      [100%]
-
-============================== 1 passed in 0.57s ===============================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 `test_the_freezes_delete_still_lifts_m3s_own_row_with_no_mark`: as its name says. Real path: M3's lift and its freeze delete (scripts/workspaces/migrate_cutover.py ``delete_freeze_row``, ``lifted``) on moto's voc-workspaces, or over the test's recording store where it says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (2 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/248 on voc-lead's train 34 (at 740b2ee67) as 7.476.00, for its own evaluator, as voc-lead's 09:46 split of train 34 gives 7.496.00's re-judged files to voc-eval: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.

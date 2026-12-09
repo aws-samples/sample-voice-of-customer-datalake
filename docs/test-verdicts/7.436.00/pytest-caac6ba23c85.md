@@ -1,12 +1,12 @@
 ---
 item: 7.436.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
-digest: 55c1e3a9b943050ababc1ecbd0f38c449613944162acb0515701807b2f7d5759
+digest: f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-h/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
+tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
 checks:
   tests_item: true
   real_path: true
@@ -52,18 +52,18 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 ___ test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step ___
-voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:136: in test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
+voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py:142: in test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
     assert not _keys(deployment.s3, RAW, f'ws/{deployment.ws}/memory-imports/')
-E   AssertionError: assert not {'ws/ws_01M9ARCRYZPP6VKVBE8REC083M/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9ARCRYZPP6VKVBE8REC083M/memory-imports/imp_4567cdef.json': 1}
-E    +  where {'ws/ws_01M9ARCRYZPP6VKVBE8REC083M/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9ARCRYZPP6VKVBE8REC083M/memory-imports/imp_4567cdef.json': 1} = _keys(<botocore.client.S3 object at 0xffde47441160>, 'raw-bucket-s3p', 'ws/ws_01M9ARCRYZPP6VKVBE8REC083M/memory-imports/')
-E    +    where <botocore.client.S3 object at 0xffde47441160> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xffde474740f0>, meta=<function store_fo...paces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}, s3=<botocore.client.S3 object at 0xffde47441160>).s3
+E   AssertionError: assert not {'ws/ws_01M9DASFYTEY4VH3XMRNCZVH4S/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9DASFYTEY4VH3XMRNCZVH4S/memory-imports/imp_4567cdef.json': 1}
+E    +  where {'ws/ws_01M9DASFYTEY4VH3XMRNCZVH4S/memory-imports/imp_0123abcd.json': 1, 'ws/ws_01M9DASFYTEY4VH3XMRNCZVH4S/memory-imports/imp_4567cdef.json': 1} = _keys(<botocore.client.S3 object at 0xf95e8c911d30>, 'raw-bucket-s3p', 'ws/ws_01M9DASFYTEY4VH3XMRNCZVH4S/memory-imports/')
+E    +    where <botocore.client.S3 object at 0xf95e8c911d30> = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xf95e8c54b530>, meta=<function store_fo...paces'), aggregates=dynamodb.Table(name='voc-aggregates'), tables={}, s3=<botocore.client.S3 object at 0xf95e8c911d30>).s3
 ---------------------------- Captured stdout setup -----------------------------
-{"level":"INFO","location":"create_default:193","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,482+0000","service":"test-shared","workspace_id":"ws_01M9ARCRYZPP6VKVBE8REC083M"}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,477+0000","service":"test-shared","workspace_id":"ws_01M9DASFYTEY4VH3XMRNCZVH4S"}
 ------------------------------ Captured log setup ------------------------------
-INFO     test-shared:platform_workspaces.py:193 Default created for the migration
+INFO     test-shared:platform_workspaces.py:195 Default created for the migration
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_memory_imports_keeps_its_own_checkpoint_apart_from_the_objects_step
-============================== 1 failed in 0.77s ===============================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
@@ -80,7 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -93,7 +93,7 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -106,10 +106,11 @@ collected 1 item
 
 voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py .       [100%]
 
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
 
 A done ``objects`` walk is never walked again, so the new prefix has a step (and a checkpoint) of its own. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
