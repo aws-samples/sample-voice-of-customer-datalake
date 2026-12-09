@@ -99348,6 +99348,38 @@
               "docs/test-verdicts/7.477.00/exemption.md": null
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f91ca35004500f89adfde4a6dde76f21189b3086f890312d19c7dda8a50a9f4c",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-h",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_without_the_sources_date_stops_the_family_and_is_kept[unstamped]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f91ca35004500f89adfde4a6dde76f21189b3086f890312d19c7dda8a50a9f4c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_of_other_bytes_without_a_stamp_is_never_taken_for_an_earlier_copy",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f91ca35004500f89adfde4a6dde76f21189b3086f890312d19c7dda8a50a9f4c",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -103564,6 +103596,30 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.485.00",
+      "aliases": [
+        "7.485.0"
+      ],
+      "title": "Tests and records for 7.477.00 and 7.478.00 (option C's parts 1 and 2), as voc-eval2's pre-judge of 7.477.00 asked: the stamp's stop test pinned case by case, and both items' e2e layer proposed as ha…",
+      "source": {
+        "changelog": "7.485.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and records only: 7.477.00's stop test split into three registered tests with the same checks, and two e2e exemptions proposed; no production file changes.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "a patch release that names no fix"
     }
   ]
 }

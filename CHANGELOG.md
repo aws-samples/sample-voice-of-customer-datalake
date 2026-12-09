@@ -18,6 +18,37 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.485.00] - 2026-12-08
+
+Tests and records for 7.477.00 and 7.478.00 (option C's parts 1 and 2), as voc-eval2's pre-judge of 7.477.00 asked: the
+stamp's stop test pinned case by case, and both items' e2e layer proposed as having no user flow. No behaviour changes
+(beyond the version and its template hashes).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_processed_stamp.py`: 7.477.00's parametrized stop test is three tests, each
+  registered (the registry takes one case per test, so only its first case counted): a copy made before the stamp
+  stops the family as `copy_unstamped`; one stamped with another date, and one of other bytes without a stamp, are
+  never taken for the migration's (`object_differs`); each kept. Same checks, same 10 tests collected; 7.477.00's 14
+  breaks still each red.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: the e2e layer of 7.477.00 and of 7.478.00 proposed `no-user-flow`, each
+  an operator's script run by hand from a checkout that no page runs; 7.477.00's stamp is read by no route, and the one
+  route that lists 7.478.00's copies (`GET /s3-import/files?include_processed=true`) is unchanged: after a run it no
+  longer lists a copy whose source's 90 days have passed, as it listed the source before the cut-over. The unit tests run the script's own copy, and the
+  command's own store, against moto. Each proposal is in its item's `exemption`; each counts
+  once another session reviews it (`review-exemption` writes its record under `docs/test-verdicts/<item>/`).
+- 7.485.00 itself: kind `no-behaviour`, its decision proposed (`docs/test-verdicts/7.485.00/decision.md`, `kind
+  feature -> no-behaviour`), and an `all` `no-behaviour` exemption proposed; each holds once another session reviews
+  it.
+
+### Tenet check
+
+- **Trust (tenet 1, D4):** no behaviour change; each of the stop's three cases now counts on its own.
+- **What it is not:** no change to the stamp, the copy, the expiry command or their docs.
+
 ## [7.484.00] - 2026-12-08
 
 3g3-r2d: the six follow-ups the carries of 7.470.00 to 7.472.00 (3g3-r2a, r2b and r2c) deferred to their author.

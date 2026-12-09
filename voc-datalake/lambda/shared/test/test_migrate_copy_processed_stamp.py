@@ -81,15 +81,9 @@ def test_a_copy_there_with_the_sources_date_is_already_the_migrations(script, de
     assert report['families']['processed'] == {'read': 1, 'copied': 0, 'already': 1, 'changed': 0}
 
 
-@pytest.mark.parametrize(('body', 'metadata', 'reason'), [
-    (b'id,text\n1,good\n', {}, 'copy_unstamped'),
-    (b'id,text\n1,good\n', {STAMP: '2020-01-01T00:00:00+00:00'}, 'object_differs'),
-    (b'id,text\n2,other\n', {}, 'object_differs'),
-], ids=['unstamped', 'another-date', 'other-bytes'])
-def test_a_copy_there_without_the_sources_date_stops_the_family_and_is_kept(script, deployment, body, metadata,
-                                                                            reason):
-    """An earlier copy (the source's bytes and headers, made before the stamp) stops by a name of its own; another date
-    or other bytes is another object. None is the migration's copy of this source, and each is kept."""
+def _stops_and_is_kept(script, deployment, body: bytes, metadata: dict[str, str], reason: str) -> None:
+    """A copy already there that is not the migration's copy of this source: the family stops by ``reason``, the copy
+    kept as it is."""
     target = _copy(deployment, prefixes.PROCESSED)
     deployment.s3.put_object(Bucket=prefixes.IMPORT, Key=target, Body=body, ContentType='text/csv', Metadata=metadata)
 
@@ -97,6 +91,22 @@ def test_a_copy_there_without_the_sources_date_stops_the_family_and_is_kept(scri
 
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', reason, 'processed')
     assert _head(deployment, prefixes.IMPORT, target)['Metadata'] == metadata
+
+
+def test_a_copy_made_before_the_stamp_stops_the_family_by_its_own_name_and_is_kept(script, deployment):
+    """The source's bytes and headers without the stamp: an earlier M2's copy, ``copy_unstamped``."""
+    _stops_and_is_kept(script, deployment, b'id,text\n1,good\n', {}, 'copy_unstamped')
+
+
+def test_a_copy_stamped_with_another_date_is_never_taken_for_the_migrations(script, deployment):
+    """The source's bytes stamped with another date: another object, ``object_differs``."""
+    _stops_and_is_kept(script, deployment, b'id,text\n1,good\n', {STAMP: '2020-01-01T00:00:00+00:00'},
+                       'object_differs')
+
+
+def test_a_copy_of_other_bytes_without_a_stamp_is_never_taken_for_an_earlier_copy(script, deployment):
+    """Other bytes without a stamp: not an earlier copy of this source but another object, ``object_differs``."""
+    _stops_and_is_kept(script, deployment, b'id,text\n2,other\n', {}, 'object_differs')
 
 
 def test_no_other_familys_copy_is_stamped(script, deployment):
