@@ -18,6 +18,29 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.507.00] - 2026-12-09
+
+3g3-r2e: train 32's deferred nit on 7.484.00. Enable and an update with `enabled: true` now agree for an agent that is
+already on in default's workspace while its owner has left. Both are a plain write (200), as an update was. Enable
+answered 409 `agent_owner_left`. With the engineering scope set only; without it nothing changes.
+
+### Changed
+
+- **api/agents_handler.py `_set_enabled`:** the owner check runs only when Enable turns the agent on, as
+  `update_agent`'s does. The agent's runs are still refused `agent_owner_left`, and every tick still skips it
+  `owner_not_member`, until its owner is chosen again.
+
+### Tests
+
+- `lambda/api/test/test_agents_workspace.py`
+  `test_enable_and_an_update_agree_for_an_agent_already_on_whose_owner_left` (new): Enable 200, update 200, Run now
+  409 `agent_owner_left`.
+
+**What it is not:** no change for an agent being turned on (still refused while its owner is not a member), and none
+outside default's workspace.
+
+Tenets touched: 6, D8 (TENETS.md).
+
 ## [7.506.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B4b (voc-mp-g's design, ~/reports/voc-mp-g-b4b-design.md; on 7.494.00):

@@ -1,6 +1,6 @@
 {
   "name": "voc-datalake",
-  "version": "7.506.0",
+  "version": "7.507.0",
   "description": "Voice of the Customer Data Lake - AWS CDK Infrastructure",
   "scripts": {
     "build": "tsc",

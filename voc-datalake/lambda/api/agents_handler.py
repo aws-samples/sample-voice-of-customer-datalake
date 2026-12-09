@@ -668,8 +668,9 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
     administrator who enabled it (``owner_sub``, ``owner_username``); any other agent with no owner takes the one
     enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then its enable refused (409)
     but in the one workspace a run may be in (shared/agent_runs_scope.py), whose agents the heartbeat wakes (3g3-r2b),
-    and where an engineering agent's is refused (400), and so is one whose owner is no longer a member (409
-    ``OWNER_LEFT``, 3g3-r2d); its disable is a plain update. An enable that keeps the owner it read holds only while
+    and where an engineering agent's is refused (400), and so is one that Enable would turn on whose owner is no
+    longer a member (409 ``OWNER_LEFT``, 3g3-r2d; since 7.507.00 an agent already on takes a plain write, as an update
+    does); its disable is a plain update. An enable that keeps the owner it read holds only while
     the agent's owner is still that one (409 ``OWNER_MOVED``)."""
     context = _agents_workspace(write=True)
     caller = _caller()
@@ -679,9 +680,10 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
         _refuse_runs_in_workspace(context)
         _refuse_engineering_in_workspace(agent, context)
     change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
-    if enabled:
+    if enabled and agent.get('enabled') is not True:
         # (3g3-r2d) in the run scope's workspace an owner who left is refused (409 OWNER_LEFT), as at a run's start,
-        # never kept: an agent with no owner takes its enabler (7.462.00), any other has its owner chosen again.
+        # never kept: an agent with no owner takes its enabler (7.462.00), any other has its owner chosen again. Only
+        # when it turns the agent on (3g3-r2e), as ``update_agent`` checks: one already on is the same write either way.
         _start_checks({**agent, **change}, context)
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)

@@ -260,6 +260,21 @@ class TestRunsInTheEngineeringScopesWorkspace:
         status, answer = _in_a(lambda_context, 'PUT', f"/agents/{agent['agent_id']}", body={'enabled': True})
         assert (status, answer['agent']['enabled']) == (200, True)
 
+    @pytest.mark.usefixtures('env')
+    def test_enable_and_an_update_agree_for_an_agent_already_on_whose_owner_left(self, lambda_context):
+        """3g3-r2e: the owner check is the turning on's (3g3-r2d); an agent already on is not turned on again, so
+        Enable and an update with ``enabled: true`` both answer 200, as before. Its runs are still refused
+        (``agent_owner_left``) and every tick skips it (``owner_not_member``)."""
+        agent = _create(lambda_context)
+        assert _in_a(lambda_context, 'POST', f"/agents/{agent['agent_id']}/enable")[0] == 200
+        with patch.object(agents_handler, 'is_current_member', return_value=False):
+            answers = [_in_a(lambda_context, method, path, body=body) for method, path, body in (
+                ('POST', f"/agents/{agent['agent_id']}/enable", None),
+                ('PUT', f"/agents/{agent['agent_id']}", {'enabled': True}),
+                ('POST', f"/agents/{agent['agent_id']}/run", None))]
+        assert [status for status, _answer in answers] == [200, 200, 409]
+        assert answers[2][1]['code'] == 'agent_owner_left'
+
     def test_a_run_whose_owner_left_the_workspace_starts_nothing(self, env, lambda_context):
         agent = _create(lambda_context)
         before = _rows(env)
