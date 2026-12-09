@@ -366,6 +366,12 @@ def test_the_delta_copies_a_file_archived_since_m2_on_its_own_checkpoint(script,
     assert _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{LATER}') == _body(deployment.s3, IMPORT, LATER)
 
 
+def _stops_archived(script, deployment) -> None:
+    """The import-processed delta, run now, stops by name on an archived file."""
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+    assert (report['status'], report.get('reason')) == ('refused', 'object_archived')
+
+
 def test_the_delta_stops_by_name_on_a_file_archived_to_glacier_since_m2_writing_nothing(script, deployment):
     """Until the archive's digest check lands, an archived source stops the pass by name, as in M2, before its page
     writes: the operator restores it and the delta runs again."""
@@ -373,9 +379,8 @@ def test_the_delta_stops_by_name_on_a_file_archived_to_glacier_since_m2_writing_
     deployment.s3.put_object(Bucket=IMPORT, Key=LATER, Body=b'id,text\n2,later\n', StorageClass='GLACIER')
     before = (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces))
 
-    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+    _stops_archived(script, deployment)
 
-    assert (report['status'], report.get('reason')) == ('refused', 'object_archived')
     assert (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces)) == before
 
 
@@ -389,9 +394,8 @@ def test_the_delta_stops_too_on_a_file_m2_copied_once_it_has_turned_glacier(scri
     deployment.s3.put_object(Bucket=IMPORT, Key=PROCESSED, Body=_body(deployment.s3, IMPORT, PROCESSED),
                              StorageClass='GLACIER')
 
-    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER)
+    _stops_archived(script, deployment)
 
-    assert (report['status'], report.get('reason')) == ('refused', 'object_archived')
     assert _body(deployment.s3, IMPORT, f'ws/{deployment.ws}/{PROCESSED}') == copied
 
 

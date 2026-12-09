@@ -18,6 +18,148 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.524.00] - 2026-12-09
+
+3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a library item deleted in the deployment since M2, with
+M3's first S3 delete. Until now a gone item refused M3 (`delta_not_built`). Built before company personas, whose avatars
+need the same object delete.
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `library` joins `GONE_APPLIED`. In the deployment an item is its uploader's
+  (while they still write there) or an administrator's to delete (`shared/library_routes.py`). The delete removes its
+  passages, then every version of its two objects, then its `ITEM#` and `SLUG#` rows, lowering the count, and records
+  `AUDIT#delete` after. A slug rename deletes the old `SLUG#` row alone.
+  - **The item's row last** (`_library_item_first`). Default's hard delete reaches an item's passages
+    (`WS#{d}#LIBRARY_CHUNKS#{item}`) only through its `ITEM#` row. So when the walk reaches an item's row, every check
+    of the item is made before the deletes it drives, and each object's own checks before its delete (an object's
+    delete cannot be undone):
+    1. An `ITEM#` row whose id has no item id's shape is refused (`malformed_id`): its objects cannot be named, so
+       its row is never deleted.
+    2. The deployment's passages are read again, as the judge reads them (`_chunks_kept`): any left stops by name.
+       Every passage's source is in that partition, so one read covers them all, copied or not.
+    3. The item's copy is read again: one gone, or no longer the migration's copy read (its `migrated_at` or
+       `migrated_from`), stops the family (`family_differs`).
+
+    Then the passages' copies go, each with its tombstone (`_delete_gone_copy`, the apply's own delete, now shared);
+    then its objects' copies, `ws/{d}/library/{item}/original` and `extracted`; then the row, as every gone copy. A
+    passage the page reaches after its item took it is skipped, as an import run's detail is. The walk is a scan,
+    in the table's order, so it can reach a passage's copy before its item's: that copy goes as any gone copy, its
+    source gone, and the item's own checks still come before its objects and its row (tested).
+  - **M3's first S3 delete** (`migration_row_objects.py` `delete_row_copy`): every version and delete marker of the
+    copy's one key goes (`shared/s3_versions.py` `delete_every_version`), as the deployment's own delete removes its
+    objects (wave C's decision 2). The raw bucket has no noncurrent-version expiry, so a marker alone would keep
+    the bytes until default itself is deleted. The delete is for good, so:
+    - The guard takes only the source's own key under default's prefix, exactly `ws/{d}/{source}`: plain segments
+      (no empty, `.` or `..` segment, and none of `%`, `\` or `?`) and a workspace's id (`outside_default`). Never the
+      source, another workspace's key, or another key of default's. The item's id must have an item id's shape (3
+      above).
+    - A version or marker of the source still standing refuses before any write (`source_still_there`): its row gone
+      is no proof its object is.
+    - Each delete has its contentless record in default's control partition (`WS#{d}` /
+      `MIGRATION#object_deleted#library#{keyed digest of the copy's key}`), written and read through the tombstones'
+      own `save_tombstone` and `checkpoint`: `pending` before, `deleted` once no version is left. The records sit
+      apart from the tombstones, which a completed apply confirms. A `pending` one is settled by its item's next run,
+      which finds no version and records it `deleted`, counted once; the row goes last, so that run always comes.
+    - A version S3 refuses to delete stops by name (`copy_delete_refused`: a missing permission, which a rerun does
+      not mend); one still there with nothing refused stops `object_changed` (under M3's freeze no writer but the
+      migration touches default's copies). Either way the record stays `pending`. A copy never made (its source
+      missing at M2) is `absent`: nothing deleted, nothing recorded.
+    - The operator's role needs `s3:ListBucketVersions` on the raw bucket and `s3:DeleteObjectVersion` on default's
+      copies (`docs/multi-workspace.md`'s row says so).
+    - The store's own default for the delete refuses (`object_delete_not_wired`): a store built without it never
+      calls a copy absent and deletes the row.
+  - **The apply's stops are named** (`_apply_stop`): a gone library item whose passages still stand in the deployment
+    (`delta_gone_chunks_kept`, counted `library#chunks_kept`; the copy step's own `orphan_library_chunks`), the pins'
+    stop, an item's passages past the step's page cap (`page_cap`), and the object engine's refusals (by their own
+    names), as in the copy steps. The judge finds the passages' stop with nothing deleted, after the pins' stop and
+    before a family whose apply is not built; the apply reads it again before its first delete (above).
+  - The apply's report and its run record name `objects_deleted` by family beside `deleted`.
+  - The count row is changed, never gone: the copy step's delta puts it again.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_library.py` (new; moto with a versioned bucket):
+  - a deleted item goes whole: four rows' copies deleted, both objects' copies with every version, two contentless
+    records;
+  - a source's object is never touched: the guard refuses the source's own key, and a version of the source standing
+    refuses the copy's delete (a review-asked test);
+  - the guard's conditions each alone: the source's key, another workspace's, another key of default's, a dot
+    segment, an escape, a `ws` that is no workspace's id;
+  - S3 refusing a version's delete, and a version written again after it: the step stops `copy_delete_refused` or
+    `object_changed`, the row kept, the record `pending`;
+  - a gone item whose passages stand in the deployment: refused `delta_gone_chunks_kept`, nothing deleted;
+  - a passage written in the deployment between the judge and the apply, with no copy yet: the apply stops before
+    anything of the item is deleted; and with the walk reaching the passages' copies before the item's, those go
+    (their sources gone) while the item's row and objects stay;
+  - an item copy copied again, naming another source, or gone: `family_differs` before any delete;
+  - an `ITEM#` row with no item id: `malformed_id`, its copy kept; the store's unwired default and a page cap: named
+    stops, the row kept;
+  - a renamed slug: its old guard's copy alone;
+  - a run stopped after an object's delete, before its record said so: the next run settles it and finishes, the
+    passages' copies gone first;
+  - the delete takes every version and marker of the one key, a longer key beside it untouched; a copy never made is
+    `absent`;
+  - the placement and the verdict's order (after a gone source's and the pins' stop, before a not-built family's).
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`:
+  - 7.466.00's applied-set test gains `library`, its name unchanged;
+  - the fail-closed case's library row, there since 7.517.00 and not registered, is now a project persona's,
+    still not built.
+- The repo's jscpd (threshold 0) found six clones in the delta tests added since 7.517.00; each is said once now, the
+  tests unchanged in what they check: `test_migrate_copy_delta_stops.py` (7.517.00's landing fix: `_run`, the split
+  assert, the journal's id), `test_migrate_copy_delta_forms.py`, `test_migrate_copy_project_objects.py` (the two
+  lost-hold reruns share `_rerun_losing_the_hold`), `test_migrate_copy_s3_prefixes.py` (`_stops_archived`) and
+  `plugins/s3_import/ingestor/test_s3_import_reprocess.py` (`_queued_sources`).
+
+  The accepted entries of these files and of `test_migrate_copy_delta_gone.py` (7.409.00, 7.422.00, 7.436.00,
+  7.440.00, 7.449.01, 7.466.00, 7.466.01, 7.467.00, 7.486.00, 7.501.00) need replays, not carries: `migrate_copy.py`,
+  their breaks' target, moved them already (`carry`'s dry run: 163 moved with these edits and without them).
+- Red first: 22 breaks of the source, each red (in the commit message). Every migration test passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.524.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.524.00's tests registered (one case per test), and its e2e layer proposed
+  `no-user-flow`, which holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** an item its uploader or an administrator deleted in the deployment is a person's
+  artifact deleted, and default honours it as fully as the deployment did. TENETS.md's D5 says "deleting one really
+  deletes it", and wave C's decision 2 removes every version of the source. So its rows' copies go, and its objects'
+  copies go with every version. An item whose passages remain is never deleted on a guess: its row is the only way
+  default's hard delete finds them, and M3 stops by name.
+- **D1:** touched, settled by D5 and wave C's decision 2. Default's copy of an object the deployment deleted is not
+  kept: the delete is the owner's, not a loss.
+- **D2:** primary data is kept until its owner deletes it. Here the owner is the item's uploader (while they still
+  write there) or an administrator, and nothing is deleted that the deployment kept.
+- **D8:** default's own rows and its own `ws/{d}/` objects only, by exact key; the deployment's objects are never
+  touched (tested), nor any other workspace's.
+- **D4:** each row delete leaves its contentless tombstone, and each object delete its contentless record (keyed
+  digest, state, who, when, why): no key, no content.
+- **Tenet 6:** fail-closed and resumable. Every check of the item is made before the deletes its row drives, and
+  each object's own before its delete; a passage's copy goes only with its source gone. The item's row goes last, so any stop leaves it for the next run, which settles any open
+  record by reading the copy again.
+- **Tenet 7 (cost) and Scale:** an operator-run script. For each gone item: two consistent reads of the
+  deployment's passages (the judge's and the apply's), one read of its copy and one query of its passages' copies;
+  per passage copy a delete and its tombstone's two writes; per object copy four version listings (the source's,
+  the copy's, the delete's own and the copy's after) and one batch delete, with its record's two writes. A copy
+  never made costs two listings and one read of its record. No route, no hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - The object delete cannot be undone; nothing in it is kept noncurrent.
+  - Not D5's "an artifact that cited it says so": a document that cited a deleted item does not say so in default,
+    as it does not in the deployment. That gap is older than this change.
+  - Not the company personas' apply (next, reusing `delete_row_copy` for their avatars).
+  - No change to the copy, the library's routes, the bucket's rules or the hard delete.
+  - No sweep of `pending` records after the walk: each is settled by its item's next run (a follow-up).
+  - A re-extracted item's passages past its new count are gone sources too: their copies go with an owner-delete
+    tombstone, though the cause was the worker's rewrite. The copy step's in-flight refusal runs in the same freeze
+    first, so no extraction is mid-way when the judge reads.
+
 ## [7.523.00] - 2026-12-09
 
 3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a form deleted in the deployment since M2. Until now a

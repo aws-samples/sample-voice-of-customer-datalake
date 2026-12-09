@@ -225,6 +225,11 @@ MEMBERS_ADDED: Final = 'members_added'
 ROLE_DIFFERS: Final = MIGRATION_ROLE_DIFFERS
 
 
+def _unwired_delete(_ws: str, move: row_objects.Move, _record: Callable[[str], None]) -> str:
+    """A store with no object delete wired refuses rather than answer ``absent`` (``delete_row_copy``)."""
+    raise objects.ObjectRefused(move.family, 'object_delete_not_wired')
+
+
 @dataclass(frozen=True)
 class Store:
     """What the step reads and writes, injected (tests pass stubs or moto; ``main`` wires boto3)."""
@@ -396,6 +401,10 @@ class Store:
     deployment_boards: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
     board_audience: Callable[[str], Mapping[str, Any] | None] = lambda _ws: None
     write_board_audience: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _row: None
+    #: M3's delta-gone apply (7.524.00): default's copy of a row object deleted for good, every version, recorded by
+    #: the caller (migration_row_objects.py ``delete_row_copy``). Unwired, it refuses: never a row's delete without its
+    #: objects'.
+    delete_row_copy: Callable[[str, row_objects.Move, Callable[[str], None]], str] = _unwired_delete
 
 
 class DefaultReads(Protocol):
@@ -560,6 +569,20 @@ def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: 
             state.released = False
 
 
+def _apply_stop(stopped: Exception) -> dict[str, Any]:
+    """The delta-gone apply's stop as its report names it: a gone pin form's pins copied since the walk judged it
+    (``delta_gone_pins_kept``), a gone library item's passage standing in the deployment (``delta_gone_chunks_kept``),
+    an item's passages past the step's page cap, nothing of the item deleted yet (``page_cap``), or an object copy's
+    delete refused or found changed (by the object engine's names)."""
+    if isinstance(stopped, PinsKept):
+        return {'reason': DELTA_GONE_PINS_KEPT}
+    if isinstance(stopped, ChunksKept):
+        return {'reason': DELTA_GONE_CHUNKS_KEPT}
+    if isinstance(stopped, m1.PageCapReached):
+        return {'reason': PAGE_CAP}
+    return _object_stop(stopped)
+
+
 def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: LockState,
                      stop: Callable[..., dict[str, Any]],
                      differs: Callable[[str], dict[str, Any]] | None = None) -> dict[str, Any] | None:
@@ -567,7 +590,9 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
     ``stop`` (which adds what was done so far): the lock yielded or held (its reason); default no longer the
     migration's ``migrating`` workspace (``default_not_migrating``); an AWS fault, a throttle or a conflict (the step's
     error, by its code); a family default holds otherwise (``differs``, for a step that compares; else it goes up); in
-    the delta-gone apply, a gone pin form whose pins' copy now holds rows (``delta_gone_pins_kept``)."""
+    the delta-gone apply, a gone pin form whose pins' copy now holds rows (``delta_gone_pins_kept``), a gone library
+    item whose passages stand (``delta_gone_chunks_kept``), and an object copy's delete refused or found changed (by
+    the object engine's names)."""
     try:
         _held_for_a_page(store, holder, work, state)
     except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun does the rest
@@ -576,8 +601,8 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
         if differs is None:
             raise
         return differs(found.family)
-    except PinsKept:  # the delta-gone apply: a gone pin form's pins copied since the walk judged it
-        return stop(m1.REFUSED, reason=DELTA_GONE_PINS_KEPT)
+    except _APPLY_STOPS as stopped:  # the delta-gone apply's own stops, each by name (``_apply_stop``)
+        return stop(m1.REFUSED, **_apply_stop(stopped))
     except NotFoundError:  # default stopped being the migration's migrating workspace
         return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
     except (ClientError, BotoCoreError) as error:
@@ -593,7 +618,8 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience')
+                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience',
+                     'objects_deleted')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -3217,8 +3243,19 @@ GONE_EXPIRE: Final = 'expire'
 #: (jobs/workspace_delete/sweeps.py ``_pin_partitions``), and the form's delete leaves the pins. So a gone pin form
 #: is deleted only while its pins' copy in default holds no row; one whose pins' copy holds rows stops M3 by name
 #: (``delta_gone_pins_kept``), judged before any delete and checked again before its copy's (``_pins_kept``).
+#: ``library``. An item is its uploader's or an administrator's to delete
+#: (shared/library_routes.py, recorded in ``AUDIT#delete`` after it): its passages, then its two objects, then its
+#: ``ITEM#`` and ``SLUG#`` rows, the count lowered; a slug rename deletes the old ``SLUG#`` row. Default's hard delete
+#: reaches an item's passages (``WS#{d}#LIBRARY_CHUNKS#{item}``) only through its ``ITEM#`` row, so a gone item's
+#: copy is deleted last (``_library_item_first``): its passages' copies, then its objects' copies
+#: (``ws/{d}/library/{item}/``, M3's first S3 delete: every version, as the deployment's delete removes its own,
+#: each recorded contentless, ``OBJECT_DELETE_SK``), then the row. A gone item whose passages still stand in the
+#: deployment (the copy step's ``orphan_library_chunks``) stops M3 by name (``delta_gone_chunks_kept``), nothing
+#: deleted. The count row is changed, never gone: the copy step's delta puts it again. The deployment's delete
+#: removes the objects before the rows and answers 503 on any version refused, so a gone row means gone objects;
+#: an object whose source still has a version is refused all the same (``source_still_there``).
 GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
-                                 'participant_asks', 'feedback_forms'})
+                                 'participant_asks', 'feedback_forms', 'library'})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -3227,6 +3264,22 @@ NO_TTL: Final = '#no_ttl'
 #: deleting its copy would leave those pins where default's hard delete never looks, so M3 stops by name.
 PINS_KEPT: Final = '#pins_kept'
 DELTA_GONE_PINS_KEPT: Final = 'delta_gone_pins_kept'
+#: A gone library item whose passages still stand in the deployment, counted ``library#chunks_kept``: its copy goes
+#: only with its passages', so M3 stops by name.
+CHUNKS_KEPT: Final = '#chunks_kept'
+DELTA_GONE_CHUNKS_KEPT: Final = 'delta_gone_chunks_kept'
+#: The contentless record of each object copy the delta deletes (``_library_item_first``), beside the tombstones in
+#: default's control partition (``WS#{d}`` / ``MIGRATION#object_deleted#{family}#{keyed digest of the copy's key}``):
+#: ``pending``, then ``deleted``. Apart from the tombstones, which a completed apply confirms: a pending one here is
+#: settled only by its item's next run, which reads the copy again (its row goes last).
+OBJECT_DELETE_SK: Final = 'MIGRATION#object_deleted#'
+#: The apply's count of object copies deleted, by family (``objects_deleted`` in its report).
+OBJECTS_DELETED: Final = 'objects_deleted'
+
+
+class ChunksKept(Exception):
+    """In the apply, a gone library item one of whose passages stands in the deployment: the apply stops by name
+    (``delta_gone_chunks_kept``) before the item's copy is deleted."""
 
 
 class PinsKept(Exception):
@@ -3234,6 +3287,8 @@ class PinsKept(Exception):
     (``delta_gone_pins_kept``) before its copy is deleted."""
 
 
+#: What stops the delta-gone apply's page by name (``_apply_stop``).
+_APPLY_STOPS: Final = (PinsKept, ChunksKept, objects.ObjectRefused, objects.ObjectChanged, m1.PageCapReached)
 #: The apply's own walk (checkpoints ``MIGRATION#{table}#delta-gone-apply#delta#{pass}``), after the judging walk ended
 #: with nothing that stops M3.
 DELTA_GONE_APPLY: Final = 'delta-gone-apply'
@@ -3323,6 +3378,8 @@ def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], g
             counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not copy.get('ttl') else family
             if family == 'feedback_forms' and _pins_kept(store, ws, table, copy[copier.MIGRATED_FROM]):
                 counted = f'{family}{PINS_KEPT}'
+            if family == 'library' and _chunks_kept(store, table, copy[copier.MIGRATED_FROM]):
+                counted = f'{family}{CHUNKS_KEPT}'
             gone[counted] = gone.get(counted, 0) + 1
     return read
 
@@ -3337,14 +3394,36 @@ def _pins_kept(store: Store, ws: str, table: str, source: Mapping[str, Any]) -> 
     return is_pin_form_id(form) and not store.partition_empty(table, pins_pk(form, workspace=WorkspaceScope(ws)))
 
 
+def _library_item_row(source: Mapping[str, Any]) -> str | None:
+    """What follows ``ITEM#`` in a library item's row (``LIBRARY`` / ``ITEM#{id}``), whatever its shape; else None."""
+    sk = str(source.get('sk') or '')
+    if source.get('pk') != library_rules.LIBRARY_PK or not sk.startswith(library_rules.ITEM_SK_PREFIX):
+        return None
+    return sk.removeprefix(library_rules.ITEM_SK_PREFIX)
+
+
+def _library_item_id(source: Mapping[str, Any]) -> str | None:
+    """The item id of a library item's row, an item's id by its shape (``_library_item_row``), else None."""
+    item = _library_item_row(source)
+    return item if item is not None and library_rules.is_item_id(item) else None
+
+
+def _chunks_kept(store: Store, table: str, source: Mapping[str, Any]) -> bool:
+    """Whether ``source`` is a library item's row whose passages' partition still holds a row in the deployment
+    (``LIBRARY_CHUNKS#{item}``, read strongly consistent)."""
+    item = _library_item_id(source)
+    return item is not None and not store.partition_empty(table, f'{library_rules.LIBRARY_CHUNKS_PREFIX}{item}')
+
+
 def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
     """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
     an unplaced family, then a kept family's gone sources, then a gone pin form whose pins' copy holds rows, then a
-    family whose apply is not built yet. ``gone`` counts every family found, by family, no key, so one walk under
-    the freeze shows them all."""
+    gone library item whose passages stand in the deployment, then a family whose apply is not built yet. ``gone``
+    counts every family found, by family, no key, so one walk under the freeze shows them all."""
     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
     unplaced = {family: count for family, count in gone.items()
-                if not family.endswith((NO_TTL, PINS_KEPT)) and (family in GONE_UNPLACED or family not in GONE_POLICY)}
+                if not family.endswith((NO_TTL, PINS_KEPT, CHUNKS_KEPT))
+                and (family in GONE_UNPLACED or family not in GONE_POLICY)}
     kept = {family: count for family, count in gone.items()
             if GONE_POLICY.get(family) == GONE_STOP or family.endswith(NO_TTL)}
     not_built = {family: count for family, count in gone.items()
@@ -3356,6 +3435,8 @@ def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
         return {'reason': DELTA_SOURCE_GONE, 'gone': found}
     if any(family.endswith(PINS_KEPT) for family in gone):
         return {'reason': DELTA_GONE_PINS_KEPT, 'gone': found}
+    if any(family.endswith(CHUNKS_KEPT) for family in gone):
+        return {'reason': DELTA_GONE_CHUNKS_KEPT, 'gone': found}
     if not_built:
         return {'reason': DELTA_NOT_BUILT, 'gone': found}
     return {}
@@ -3537,36 +3618,29 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     deleted; one still there and changed is copier.FamilyDiffers, its pending tombstone removed first); the tombstone
     confirmed; counted ``{family}#{deleted|expired}`` and noted at once (``noted``: the checkpoint); then for a listing
     family its listing row dropped once the partition it lists is empty in default (``_drop_listing``)."""
-    expired_with_summary: set[tuple[str, str]] = set()  # an import run's detail its summary took on this page
+    # an import run's detail its summary took on this page, and a library item's passages its row took
+    taken: set[tuple[str, str]] = set()
     waiting = 0
     for copy in items:
         family = gone_family(table, copy)
-        if (str(copy.get('pk')), str(copy.get('sk'))) in expired_with_summary:
+        if (str(copy.get('pk')), str(copy.get('sk'))) in taken:
             continue
         if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
             continue
         held()
         _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
+        if family == 'library':  # its passages' copies first, each skipped when this page reaches it
+            taken |= _library_item_first(store, ws, table, copy, counts, (held, noted, run))
         detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
         if detail is False:
             waiting += 1  # counted with the page's end, so a redone page never counts it twice
             continue
         if isinstance(detail, tuple):  # expired with its summary: counted once, never again on this page
-            expired_with_summary.add(detail)
+            taken.add(detail)
             counts[f'{family}#{EXPIRED}'] = counts.get(f'{family}#{EXPIRED}', 0) + 1
             noted()  # at once: a stop before the summary's delete keeps the detail's count
         expired = GONE_POLICY[family] == GONE_EXPIRE
-        holder, release, at, key = run
-        tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
-                                                        (holder, release, at))
-        if tombstone is not None:
-            store.put_tombstone(tombstone)  # only if new: a redone page's is there already
-        if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
-            if tombstone is not None:
-                store.drop_pending_tombstone(tombstone)
-            raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
-        if tombstone is not None:
-            store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+        _delete_gone_copy(store, ws, table, family, copy, run, expired=expired)
         outcome = f"{family}#{EXPIRED if expired else DELETED}"
         counts[outcome] = counts.get(outcome, 0) + 1
         noted()
@@ -3575,6 +3649,87 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     if waiting:  # the page's waiting summaries, into the counts the page's end checkpoints
         counted = f'import_runs#{DETAIL_WAITING}'
         counts[counted] = counts.get(counted, 0) + waiting
+
+
+def _delete_gone_copy(store: Store, ws: str, table: str, family: str, copy: Mapping[str, Any],
+                      run: tuple[str, str, str, bytes], *, expired: bool) -> None:
+    """One gone copy's delete: for a ``delete`` family its tombstone put ``pending`` (only if new: a redone
+    page's is there already), the copy deleted only while it is the migration's copy read (one gone already
+    counts as deleted; one still there and changed is copier.FamilyDiffers, its pending tombstone removed first),
+    then the tombstone confirmed; an expiry's copy with no tombstone."""
+    holder, release, at, key = run
+    tombstone = None if expired else gone_tombstone(ws, family, copy[copier.MIGRATED_FROM], key,
+                                                    (holder, release, at))
+    if tombstone is not None:
+        store.put_tombstone(tombstone)
+    if not store.delete_copy(table, copy) and store.read_copy(table, copy) is not None:
+        if tombstone is not None:
+            store.drop_pending_tombstone(tombstone)
+        raise copier.FamilyDiffers(family)  # still there, and no longer the copy read
+    if tombstone is not None:
+        store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
+
+
+def _library_item_first(store: Store, ws: str, table: str, copy: Mapping[str, Any], counts: dict[str, int],
+                        hold: tuple[Callable[[], None], Callable[[], None], tuple[str, str, str, bytes]]
+                        ) -> set[tuple[str, str]]:
+    """Before a gone library item's copy goes (only its row lets default's hard delete reach its passages): first,
+    with nothing of the item deleted yet, an item row whose id has no item id's shape refuses (``malformed_id``),
+    the deployment's passages are read again (any left: ``ChunksKept``; every passage's source is in that
+    partition) and the item's copy read again (no longer the migration's copy read: FamilyDiffers); then its
+    passages' copies, each with its tombstone, then its objects' copies, each deleted with every version and recorded
+    (``_delete_object_copy``), each counted and noted at once. The passages' copies it deleted, for the page to
+    skip; any other row of the family: none."""
+    source = copy[copier.MIGRATED_FROM]
+    item = _library_item_id(source)
+    taken: set[tuple[str, str]] = set()
+    if item is None:
+        if _library_item_row(source) is not None:  # never an item's row deleted without its objects
+            raise objects.ObjectRefused('library', library_rules.MALFORMED_ID)
+        return taken
+    held, noted, run = hold
+    # Before anything is deleted (an object's delete cannot be undone): the judge's own rule read again, and the
+    # item's copy still the migration's copy read.
+    if _chunks_kept(store, table, source):
+        raise ChunksKept
+    there = store.read_copy(table, copy)
+    if there is None or there.get(copier.MIGRATED_AT) != copy.get(copier.MIGRATED_AT) or (
+            there.get(copier.MIGRATED_FROM) != source):
+        raise copier.FamilyDiffers('library')
+    chunks = f'{copier.default_prefix(ws)}{library_rules.LIBRARY_CHUNKS_PREFIX}{item}'
+    for chunk in store.query_partition(table, chunks):  # each source in the partition just read empty
+        held()
+        _delete_gone_copy(store, ws, table, 'library', chunk, run, expired=False)
+        taken.add((str(chunk['pk']), str(chunk['sk'])))
+        counts[f'library#{DELETED}'] = counts.get(f'library#{DELETED}', 0) + 1
+        noted()
+    for move in library_rules.moves_of(item, ws):
+        held()
+        if _delete_object_copy(store, ws, move, run) == row_objects.COPY_DELETED:
+            counts[f'library#{OBJECTS_DELETED}'] = counts.get(f'library#{OBJECTS_DELETED}', 0) + 1
+            noted()
+    return taken
+
+
+def _delete_object_copy(store: Store, ws: str, move: row_objects.Move, run: tuple[str, str, str, bytes]) -> str:
+    """One object copy's delete (``delete_row_copy``), its contentless record (``OBJECT_DELETE_SK``, the keyed
+    digest of the copy's key; its state, who, when, why) written at each state, through the tombstones' own write
+    and read (``save_tombstone``, ``checkpoint``: one row of voc-workspaces by its key). A copy no version of which
+    is left with its record still ``pending`` (a stop after the delete, before the record said so) is settled
+    ``deleted``."""
+    holder, release, at, key = run
+    row = {'pk': f'WS#{ws}', 'sk': f'{OBJECT_DELETE_SK}{move.family}#{copier.keyed_digest(key, move.target)}',
+           'family': move.family, 'holder': holder, 'release': release, 'at': at, 'reason': TOMBSTONE_REASON}
+
+    def record(state: str) -> None:
+        store.save_tombstone({**row, 'state': state})
+
+    outcome = store.delete_row_copy(ws, move, record)
+    left = store.checkpoint({'pk': row['pk'], 'sk': row['sk']}) if outcome == row_objects.COPY_ABSENT else None
+    if left is not None and left.get('state') == row_objects.COPY_PENDING:
+        record(row_objects.COPY_DELETED)
+        return row_objects.COPY_DELETED
+    return outcome
 
 
 def _refuse_pins_kept(store: Store, ws: str, table: str, family: str | None, source: Mapping[str, Any]) -> None:
@@ -3645,6 +3800,7 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
         store.save_tombstone({**tombstone, 'state': TOMBSTONE_DELETED})
     return report(m1.READY, outcome=APPLIED, workspace_id=ws, read=read, pages=pages,
                   expired=_applied(counts, EXPIRED), deleted=_applied(counts, DELETED),
+                  **({OBJECTS_DELETED: gone_objects} if (gone_objects := _applied(counts, OBJECTS_DELETED)) else {}),
                   **({'waiting': waiting} if (waiting := _applied(counts, DETAIL_WAITING)) else {}), **lock.shown())
 
 
@@ -3900,6 +4056,8 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
                                             board_audience_key(workspace=WorkspaceScope(ws))),
         write_board_audience=lambda ws, row: write_derived_row(
             dynamodb.Table(deployment.family_tables[PARTICIPANTS_TABLE]), row, workspace=WorkspaceScope(ws)),
+        delete_row_copy=lambda ws, move, record: row_objects.delete_row_copy(aws.client('s3'), raw_bucket(), ws, move,
+                                                                         record),
     )
 
 

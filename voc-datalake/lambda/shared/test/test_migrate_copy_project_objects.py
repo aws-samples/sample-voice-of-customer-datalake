@@ -547,44 +547,40 @@ def test_a_rerun_renews_the_hold_after_each_object_it_finds_already(script, depl
     assert asked == [HOLDER] * 6  # the page's two, one after each object, none before an object write (none made)
 
 
-def test_a_hold_lost_on_a_rerun_stops_the_page_before_any_object_is_compared(script, deployment):
-    """A rerun writes no object: its first renewal, before the page's writes (7.521.00), finding the hold lost stops
-    the page there, no object compared and no row written again."""
-    _run(script, deployment.store)
-    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
-    before = copies_of(deployment, deployment.projects)
-    asked, renew = _renewals([False])
+def _rerun_losing_the_hold(script, dep, held: list[bool]) -> tuple[dict[str, Any], list[str], list[Any]]:
+    """The page copied, its checkpoint dropped, then run again with the renewals answering ``held`` in turn and its
+    rows' copies as they were: the report, the renewals asked and the objects compared."""
+    _run(script, dep.store)
+    dep.workspaces.delete_item(Key={'pk': f'WS#{dep.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
+    before = copies_of(dep, dep.projects)
+    asked, renew = _renewals(held)
     compared: list[Any] = []
-    real_object = deployment.store.copy_row_object
+    real_object = dep.store.copy_row_object
 
     def copy_row_object(ws: str, move: Any, key: bytes, renew_hold: Any) -> tuple[str, str]:
         compared.append(move)
         return real_object(ws, move, key, renew_hold)
 
-    report = _run(script, replace(deployment.store, renew_lock=renew, copy_row_object=copy_row_object))
+    report = _run(script, replace(dep.store, renew_lock=renew, copy_row_object=copy_row_object))
+    assert copies_of(dep, dep.projects) == before  # no row written again
+    return report, asked, compared
+
+
+def test_a_hold_lost_on_a_rerun_stops_the_page_before_any_object_is_compared(script, deployment):
+    """A rerun writes no object: its first renewal, before the page's writes (7.521.00), finding the hold lost stops
+    the page there, no object compared and no row written again."""
+    report, asked, compared = _rerun_losing_the_hold(script, deployment, [False])
     assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER])
     assert compared == []  # of the page's 4 objects: the lost hold stops it before the first
-    assert copies_of(deployment, deployment.projects) == before
 
 
 def test_a_hold_lost_after_the_first_object_a_rerun_finds_already_stops_the_page_there(script, deployment):
     """A rerun writes no object: its renewal after the first object it finds ``already`` finding the hold lost stops
     the page there, nothing more compared and no row written again."""
-    _run(script, deployment.store)
-    deployment.workspaces.delete_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'MIGRATION#voc-projects#projects'})
-    before = copies_of(deployment, deployment.projects)
-    asked, renew = _renewals([True, False])  # the page's own, then after the first object
-    compared: list[Any] = []
-    real_object = deployment.store.copy_row_object
-
-    def copy_row_object(ws: str, move: Any, key: bytes, renew_hold: Any) -> tuple[str, str]:
-        compared.append(move)
-        return real_object(ws, move, key, renew_hold)
-
-    report = _run(script, replace(deployment.store, renew_lock=renew, copy_row_object=copy_row_object))
+    # the page's own renewal, then the one after the first object
+    report, asked, compared = _rerun_losing_the_hold(script, deployment, [True, False])
     assert (report['status'], report['reason'], asked) == ('refused', 'migration_lock', [HOLDER] * 2)
     assert len(compared) == 1  # of the page's 4 objects: the lost hold stops it after the first
-    assert copies_of(deployment, deployment.projects) == before
 
 
 def test_a_source_deleted_since_its_copy_leaves_the_copy_for_the_delta(script, deployment):

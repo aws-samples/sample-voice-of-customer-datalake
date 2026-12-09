@@ -134830,6 +134830,180 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.524.00",
+      "aliases": [
+        "7.524.0"
+      ],
+      "title": "3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a library item deleted in the deployment since M2, with M3's first S3 delete.",
+      "source": {
+        "changelog": "7.524.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_deleted_item_goes_whole_its_objects_with_every_version_each_recorded",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_gone_item_whose_passages_stand_in_the_deployment_stops_m3_and_deletes_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_renamed_slug_takes_only_its_old_guards_copy",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_run_stopped_after_an_objects_delete_is_finished_and_settled_by_the_next",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_object_delete_takes_only_the_sources_own_key_under_defaults_prefix[source]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_whose_source_still_has_a_version_is_never_deleted",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_object_delete_refused_or_found_changed_stops_the_step_by_name_pending[refused]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_passages_standing_by_the_apply_stop_it_before_anything_is_deleted",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_item_copy_no_longer_the_migrations_stops_the_family_before_any_delete[migrated-at]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_an_item_row_whose_id_has_no_items_shape_is_refused_not_deleted",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_store_that_cannot_finish_an_item_stops_before_its_row[unwired]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_delete_removes_every_version_and_marker_of_the_copy_and_records_around_it",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_a_copy_never_made_is_absent_and_nothing_is_recorded",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_the_library_is_applied_and_its_stop_is_named",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_library.py::test_passages_the_walk_reaches_before_their_item_go_as_gone_copies_and_the_item_is_still_checked",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "deb2d1b10a1e2e10419a2ca54f51dd63b3506fd77afe2f8d044a2600d03e6c05",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's delta-gone step in M3's delta pass, before writes open): no page, route or user flow reaches it; its unit tests run the step against moto's tables and a versioned bucket.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

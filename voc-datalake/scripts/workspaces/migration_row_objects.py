@@ -56,12 +56,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 import migration_copy as copier
 import migration_objects as engine  # this folder too: M2g2's object copy
 
+from shared import s3_versions
 from shared.product_sources import product_doc_extracted_key, product_doc_raw_key, product_doc_source_key
 from shared.project_keys import PRODUCT_DOC_SK_PREFIX, PROJECT_PREFIX
 from shared.project_keys import PROTOTYPE_SK_PREFIX as PROTOTYPE_ROW_PREFIX
 from shared.prototype_pins import PIN_FORM_FIELD, form_id_of
 from shared.prototypes import prototype_s3_key
 from shared.row_ids import LONG_OPAQUE_ID_RE
+from shared.workspace_ids import is_workspace_id
 from shared.ws_repo import has_plain_segments
 
 FAMILY: Final = 'projects'
@@ -298,3 +300,59 @@ def copy_row_object(s3: Any, bucket: str, ws: str, move: Move, data_key: bytes,
     copied = engine.copy_object(s3, bucket, ws, move.family, listed, renew, target=move.target, changed_ok=True,
                                 recopy=recopy)
     return copied.outcome, copier.keyed_digest(data_key, engine.object_record(move.target, copied))
+
+
+#: A row object's copy's delete in M3's delta (7.524.00), recorded by the caller: ``pending`` before the delete,
+#: ``deleted`` once no version of the copy is left. ``absent``: no version at the key (its source missing when M2 ran,
+#: or an earlier run's delete done), nothing deleted.
+COPY_PENDING: Final = 'pending'
+COPY_DELETED: Final = 'deleted'
+COPY_ABSENT: Final = 'absent'
+#: A target that is not exactly its source's key under default's prefix (``ws/{ws}/{source}``, plain segments, a
+#: workspace's id): never deleted, as the delete cannot be undone.
+OUTSIDE_DEFAULT: Final = 'outside_default'
+#: A version of the copy's source still stands: the copy is never deleted (its row gone is no proof the object is).
+SOURCE_STILL_THERE: Final = 'source_still_there'
+#: S3 refused a version of the copy (a missing permission): the record stays ``pending``, the operator acts.
+COPY_DELETE_REFUSED: Final = 'copy_delete_refused'
+
+
+def delete_row_copy(s3: Any, bucket: str, ws: str, move: Move, record: Callable[[str], None]) -> str:
+    """Delete default's copy of one row object for good: every version and delete marker of the one key
+    ``move.target``, exactly ``ws/{ws}/{move.source}`` (the source's own key under default's prefix, never the
+    source), through shared/s3_versions.py ``delete_every_version``, as the deployment's own delete removes an item's
+    objects (wave C's decision 2, lib/stacks/core-buckets.ts). The raw bucket has no noncurrent-version expiry, so a
+    marker alone would keep the bytes until default itself is deleted. Needs ``s3:ListBucketVersions`` and
+    ``s3:DeleteObjectVersion`` on the copy's key.
+
+    ``record(state)`` is the caller's contentless record: ``pending`` before the delete (a stop there leaves it: the
+    delete may have gone through), ``deleted`` once no version of the key is left. Before any write, ObjectRefused:
+    ``outside_default`` (not that exact key, a source with other than plain segments, or a ``ws`` no workspace's id)
+    or ``source_still_there`` (a version of the source stands: its row gone is no proof the object is). After the
+    delete, ObjectRefused ``copy_delete_refused`` when S3 refused a version (a missing permission: rerunning will not
+    help), ObjectChanged when a version is still there with nothing refused (written meanwhile: under M3's freeze no
+    writer but the migration's own); either way the record stays ``pending`` and the next run deletes what is left."""
+    target = move.target
+    if not is_workspace_id(ws) or not _plain(move.source) or target != _ws_key(ws, move.source):
+        raise engine.ObjectRefused(move.family, OUTSIDE_DEFAULT)
+    if _any_version(s3, bucket, move.source):
+        raise engine.ObjectRefused(move.family, SOURCE_STILL_THERE)
+    if not _any_version(s3, bucket, target):
+        return COPY_ABSENT
+    record(COPY_PENDING)
+    if s3_versions.delete_every_version(s3, bucket, target, exact=True):
+        raise engine.ObjectRefused(move.family, COPY_DELETE_REFUSED)
+    if _any_version(s3, bucket, target):
+        raise engine.ObjectChanged(move.family)
+    record(COPY_DELETED)
+    return COPY_DELETED
+
+
+def _any_version(s3: Any, bucket: str, key: str) -> bool:
+    """Whether any version or delete marker of the one key ``key`` stands, by the delete's own rule (a listing by
+    prefix also returns longer keys, skipped; an entry with no version id is none the delete could take)."""
+    for page in s3.get_paginator('list_object_versions').paginate(Bucket=bucket, Prefix=key):
+        for entry in (*(page.get('Versions') or []), *(page.get('DeleteMarkers') or [])):
+            if entry.get('Key') == key and entry.get('VersionId'):
+                return True
+    return False

@@ -43,7 +43,8 @@ def script():
 
 @pytest.fixture
 def deployment(script):
-    yield from copy_deployment(script, (), tables={name: [] for name in TABLES})
+    """Default and every table the step walks, empty."""
+    yield from copy_deployment(script, (), tables=dict.fromkeys(TABLES, ()))
 
 
 def _with_copy(deployment: Any, key: dict[str, str]) -> tuple[str, str]:

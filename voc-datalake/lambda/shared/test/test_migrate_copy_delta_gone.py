@@ -552,7 +552,7 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
     ('voc-projects', {'pk': 'PROJECT#company_personas', 'sk': 'PERSONA#p1'}, 'delta_not_built'),  # a persona: avatars
-    ('voc-projects', {'pk': 'LIBRARY', 'sk': 'ITEM#lib_1'}, 'delta_not_built'),  # a library item: S3 copies too
+    ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PERSONA#pp1'}, 'delta_not_built'),  # a project's persona
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
 def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
@@ -671,7 +671,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
     assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
-            'feedback_forms'} == script.GONE_APPLIED
+            'feedback_forms', 'library'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 

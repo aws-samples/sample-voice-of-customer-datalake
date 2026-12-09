@@ -29,6 +29,7 @@ def script():
 
 @pytest.fixture
 def deployment(script):
+    """Default and every table the step walks, empty, voc-aggregates among them by its name."""
     for found in copy_deployment(script, (), tables={name: [] for name in TABLES}):
         found.tables['voc-aggregates'] = found.aggregates
         yield found

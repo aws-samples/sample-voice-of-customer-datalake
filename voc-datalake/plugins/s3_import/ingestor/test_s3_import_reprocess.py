@@ -116,6 +116,12 @@ def run():
             yield (lambda event: lambda_handler(event, _context())), built
 
 
+def _queued_sources(built: dict) -> set[str]:
+    """The source each item of the one batch queued is filed under."""
+    [batch] = [c.args[0] for c in built["ingestor"].send_to_queue.call_args_list]
+    return {item["source_platform_override"] for item in batch}
+
+
 def _run_updates(built: dict, pk: str = f"WS#{WS}#SOURCE_RUN#s3_import") -> list[dict]:
     """Every update of the run row *pk* (``WS``'s by default) the boto3 table received, as `{field: value}`, in
     order; an update of any other row fails."""
@@ -170,8 +176,7 @@ class TestAReprocessRun:
 
         invoke(_event("processed/reviews/may.csv"))
 
-        [batch] = [c.args[0] for c in built["ingestor"].send_to_queue.call_args_list]
-        assert {item["source_platform_override"] for item in batch} == {"S3 - reviews"}
+        assert _queued_sources(built) == {"S3 - reviews"}
 
     def test_a_failure_records_the_error_type_only_and_is_not_raised_so_lambda_does_not_retry(self, run):
         invoke, built = run
@@ -210,9 +215,7 @@ class TestATriggerEventIsUnchanged:
 
         assert built.get("execution_id") is None
         built["table"].update_item.assert_not_called()
-        [batch] = [c.args[0] for c in built["ingestor"].send_to_queue.call_args_list]
-        assert {item["source_platform_override"] for item in batch} == {"S3 - reviews"}
-
+        assert _queued_sources(built) == {"S3 - reviews"}
 
     def test_an_empty_event_is_still_skipped(self, run):
         invoke, built = run
