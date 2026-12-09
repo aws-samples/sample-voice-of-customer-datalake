@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.502.00] - 2026-12-09
+
+3h-M3: M3's delta deletes an ask's copies its sender or an administrator deleted since M2 (voc-lead's 23:48, agreed
+with voc-mp-b at 02:31). `participant_asks` is placed `delete` and its apply enabled: until now a gone ask refused M3
+(`delta_gone_unplaced`).
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `participant_asks` in `GONE_POLICY` as `delete` and in `GONE_APPLIED`, out of
+  `GONE_UNPLACED`. It uses the listing families' existing apply, as a conversation's (3b-2).
+  - An ask is its sender's or an administrator's to delete (`shared/participants_asks.py` `delete_ask`, recorded in
+    `AUDIT#delete`: its recipients' rows and mirrors, then its `META`). In the delta-gone step each gone `META`,
+    `RCPT#` row or mirror (`PERSON#{p}` / `ASK#{id}`) has its copy deleted with its contentless tombstone. The index
+    row in `WS#{d}#PARTICIPANTS` goes once the partition it lists is empty in default: the ask's, and a person's when
+    the mirror was all of it there.
+  - Nothing else makes an ask's row gone. A cancel and the sender's erasure update it. The erasure by email strips
+    each recipient row, kept, and deletes the person's whole partition, whose `META` is the `participants` family's,
+    still unplaced: M3 still refuses that case by name, deleting nothing.
+  - Not this family's: the `SENDCOUNT#` rows (ttl, never copied) and the `TOKEN#` rows (moved in place by M3). M3
+    stamps no ask's token for default before the delta yet. Once it does, a delete here releases each recipient's
+    stamped token first, as default's own `delete_ask` does (voc-mp-b's 02:31), which is written beside the rule.
+- Three comments near the rule that it contradicted are corrected.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_participant_asks.py`, on a fixture with every table the step walks:
+  - a `delete_ask` with the person copied too: the ask's three copies go, three tombstones each holding only their
+    fields (no key), the ask's index row goes, and the person's copy and index row stay;
+  - the same with the mirror all of the person's partition in default: its index row goes too;
+  - a `delete_ask` cut short (its recipient row and mirror gone, its `META` left): those two copies go, the `META` and
+    its index row stay;
+  - an erasure by email: M3 refuses `delta_gone_unplaced` (`participants` and the mirror counted), every copy kept.
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`: the applied families' set gains `participant_asks`.
+- The other tests in both files are unchanged; their accepted digests move with the files, for the evaluators to
+  carry. The breaks are in the commit message.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.502.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.502.00's tests registered, and its e2e layer proposed `no-user-flow` (an
+  operator's script no page runs), which holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** what an ask's sender or an administrator deleted in the deployment since M2 does
+  not survive into default: an owner's artifact deleted really goes (D5's rule), its delete recorded in the
+  deployment's `AUDIT#delete` and its copy's tombstone in default (D4). D1 holds: nothing else is rewritten. Each copy is removed only while it is the migration's own (as read), the rest kept. An
+  erasure by email still stops M3 by name (the person's partition is unplaced), so its reach into default's copies
+  stays the erasure's own (D5), never guessed here. A tombstone's reason (`source_gone_since_m2`) does not tell an
+  owner's delete from an erasure.
+- **D4:** each delete leaves its contentless tombstone (keyed digest only), which default's hard delete sweeps.
+- **D8:** default's own rows only, nothing of another workspace's.
+- **Tenet 6:** resumable (the apply's own checkpoints), and every stop by name.
+- **Tenet 7 and Scale:** an operator-run script; no new read, route or hot key.
+- **Tenets 2 to 5, D2, D3, D6 and D7:** untouched.
+- **What it is not:** no change to the copy, the tokens, the send counts or the erasure. Placing `participants` (and
+  checking that the copy steps' delta puts an erased person's stripped recipient rows again) is a follow-up for
+  voc-lead.
+
 ## [7.501.00] - 2026-12-09
 
 3h-M3: M3's delta for the `memory-imports` step: in the delta pass it walks on its own checkpoint and copies the

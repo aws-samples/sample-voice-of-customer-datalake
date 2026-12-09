@@ -3025,16 +3025,27 @@ GONE_DELETE: Final = 'delete'
 #: An expiry, not an owner's delete (voc-lead, 01:18): the copy deleted with no tombstone, counted ``expired``.
 GONE_EXPIRE: Final = 'expire'
 #: The families whose apply is built: expiring ones whose copy alone goes (nothing lists or names it), with no
-#: tombstone (M3-3b part 3b-1); a conversation, the one listing family an owner deletes
+#: tombstone (M3-3b part 3b-1); a conversation, a listing family an owner deletes
 #: (``chat_handler.delete_conversation``), each copy with its tombstone and its listing row once the partition it lists
-#: is empty in default (part 3b-2). Not ``agents`` nor ``agent_runs``: the deployment never deletes one (an agent
-#: and a workflow are archived, ``agents_handler.archive_agent``), so a gone one is no owner's delete; refused
+#: is empty in default (part 3b-2), as an ask's (7.502.00, below). Not ``agents`` nor ``agent_runs``: the
+#: deployment never deletes one (an agent and a workflow are archived, ``agents_handler.archive_agent``), so a gone
+#: one is no owner's delete; refused
 #: ``delta_not_built`` until voc-lead places them. ``import_runs`` (3b-3): a run's summary row is how the hard delete and
 #: the export find its detail partition, so a summary expires only with its detail (``run_detail_of``). Every other
 #: ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own part: the forms (a pin form's row is how
-#: default's hard delete finds its ``PINS#`` partition), ``memory`` (an import row names its page's copy), the listing
-#: families, the registered ones and those with row objects.
-GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs'})
+#: default's hard delete finds its ``PINS#`` partition), ``memory`` (an import row names its page's copy), the other
+#: listing families, the registered ones and those with row objects.
+#: ``participant_asks`` (voc-lead's 23:48, agreed with voc-mp-b at 02:31): an ask is its sender's or an administrator's
+#: to delete (shared/participants_asks.py ``delete_ask``, recorded in ``AUDIT#delete``: its recipients' rows and
+#: mirrors, then its ``META``); each gone ``META``, ``RCPT#`` row or mirror has its copy deleted with its tombstone, the
+#: index row (``WS#{d}#PARTICIPANTS``) dropped once the partition it lists is empty in default. Nothing else makes an
+#: ask's row gone: a cancel and the sender's erasure update it, and the erasure by email strips each recipient row and
+#: deletes the person's whole partition, whose ``META`` is the ``participants`` family's (unplaced: M3 refuses). Its
+#: ``SENDCOUNT#`` rows (ttl, never copied) and ``TOKEN#`` rows (moved in place by M3, not copied) are not this
+#: family's. M3 stamps no ask's token for default before the delta yet; once it does, a delete here releases each
+#: recipient's stamped token first, as default's own ``delete_ask`` does (voc-mp-b's 02:31).
+GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
+                                 'participant_asks'})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
@@ -3058,11 +3069,12 @@ TOMBSTONE_DELETED: Final = 'deleted'
 CHECKED: Final = 'checked'
 GONE_STOP: Final = 'stop'
 #: What a copy whose source is gone since it was copied gets, by family (docs/multi-workspace.md, the cut-over's step
-#: 2). ``delete``: the families an owner may delete, the copy deleted with a contentless tombstone (not built yet:
-#: refused ``delta_not_built``). ``stop``: kept, M3 stops. Any family not named: ``delta_gone_unplaced``.
+#: 2). ``delete``: the families an owner may delete, the copy deleted with a contentless tombstone (where its apply is
+#: built, ``GONE_APPLIED``; elsewhere refused ``delta_not_built``). ``stop``: kept, M3 stops. Any family not named:
+#: ``delta_gone_unplaced``.
 GONE_POLICY: Final[Mapping[str, str]] = {
     'projects': GONE_DELETE, 'docshares': GONE_DELETE, 'library': GONE_DELETE, 'conversations': GONE_DELETE,
-    'memory': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
+    'participant_asks': GONE_DELETE, 'memory': GONE_DELETE, 'feedback_forms': GONE_DELETE, PERSONA_LIBRARY: GONE_DELETE,
     # an agent and its runs (copy steps since 7.428.00 and 7.433.00): the design's "an agent" (voc-lead, 01:18)
     'agents': GONE_DELETE, 'agent_runs': GONE_DELETE,
     'feedback': GONE_STOP,
@@ -3079,11 +3091,10 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 }
 #: The families a copy step copies that no policy names yet, on purpose (voc-lead.md, voc-mp-h's 00:08 shape: the
 #: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
-#: two (a test holds it), so a family a copy step gains is refused until it is placed. 7.482.00's participant_asks
-#: is unplaced until its delta rule is built (a gone ask refuses M3, never guessed).
+#: two (a test holds it), so a family a copy step gains is refused until it is placed. (7.482.00's participant_asks
+#: was here until 7.502.00 placed it ``delete``.)
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
-                                  'board', 'email_intake', 'participant_settings', 'category_access',
-                                  'participant_asks'})
+                                  'board', 'email_intake', 'participant_settings', 'category_access'})
 
 
 def gone_tables() -> list[str]:

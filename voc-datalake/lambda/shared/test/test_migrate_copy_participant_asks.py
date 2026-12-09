@@ -6,13 +6,21 @@ reaches it. The tokens stay where they are (M3 stamps them in place), the send c
 Against moto."""
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import pytest
 
 from shared.participants_asks import asks_of_person, get_ask, recipient_rows
 from shared.participants_keys import indexed_partitions, participants_index_pk
-from shared.test.migrate_scripts import copies_of, copy_deployment, migrate_copy_script, rows_by_key, run_copy_step
+from shared.test.migrate_scripts import (
+    READY_DRY_RUN,
+    copies_of,
+    copy_deployment,
+    migrate_copy_script,
+    rows_by_key,
+    run_copy_step,
+)
 from shared.ws_repo import WorkspaceScope
 
 HOLDER = 'migration-m2-pa1234'
@@ -158,3 +166,114 @@ def test_an_ask_partition_with_no_id_refuses_the_step(script):
         assert (report.get('status'), report.get('reason'), report.get('family')) == (
             'refused', script.UNLISTED_PARTITION, 'participant_asks')
         assert copies_of(found, found.tables['voc-participants']) == {}
+
+
+# ── M3's delta: an ask deleted since M2 (7.502.00) ───────────────────────────
+
+FREEZE = 'frz-1'
+#: Every copy table the delta-gone step walks but voc-aggregates (copy_deployment's own), as its own tests seed them.
+WALKED = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
+          'voc-radar')
+#: A tombstone's attributes (migrate_copy.py ``gone_tombstone``): no key, no content.
+TOMBSTONE_FIELDS = {'pk', 'sk', 'family', 'holder', 'release', 'at', 'reason', 'state'}
+
+
+@pytest.fixture
+def walked(script):
+    """The asks' deployment beside every other table the delta-gone step walks (empty), its asks copied by M2."""
+    seeded = {name: [] for name in WALKED}
+    seeded['voc-participants'] = [META, RECIPIENT, MIRROR, PERSON, TOKEN, COUNT]
+    for found in copy_deployment(script, (), tables=seeded):
+        found.participants = found.tables['voc-participants']
+        assert run_copy_step(script, 'participant-asks', found.store, HOLDER)['status'] == 'ready'
+        yield found
+
+
+def _with_the_person(script, world: Any) -> None:
+    """M2's participants step too: the person's META copied into default's ``PERSON#`` partition beside the mirror."""
+    assert run_copy_step(script, 'participants', world.store, HOLDER)['status'] == 'ready'
+    assert (f'WS#{world.ws}#PERSON#{PERSON_ID}', 'META') in copies_of(world, world.participants)
+
+
+def _delta_gone(script, store: Any) -> dict[str, Any]:
+    """M3's delta-gone step (the apply) in a delta pass."""
+    return script.STEP_RUNS['delta-gone'](dataclasses.replace(store, delta=FREEZE), lambda: READY_DRY_RUN, apply=True,
+                                          holder=HOLDER, now=script.m1.utc_now)
+
+
+def _gone_in_the_deployment(world: Any, *rows: dict[str, Any]) -> None:
+    for row in rows:
+        world.participants.delete_item(Key={'pk': row['pk'], 'sk': row['sk']})
+
+
+def _tombstones(world: Any) -> list[dict[str, Any]]:
+    """Default's tombstones, each whole; none naming the ask or the person."""
+    found = [row for (pk, sk), row in rows_by_key(world.workspaces).items()
+             if pk == f'WS#{world.ws}' and str(sk).startswith('MIGRATION#tombstone#participant_asks#')]
+    assert all(set(row) == TOMBSTONE_FIELDS and row['state'] == 'deleted' for row in found)
+    assert ASK_ID not in str(found)
+    assert PERSON_ID not in str(found)
+    return found
+
+
+def test_an_ask_its_sender_deleted_since_m2_goes_from_default_and_the_persons_index_row_stays(script, walked):
+    """``delete_ask`` in the deployment (its META, its recipients, their mirrors): each copy goes with its tombstone,
+    the ask partition's index row once nothing of it is left; the person's own copy (M2's participants step) keeps
+    their partition, so its index row stays."""
+    _with_the_person(script, walked)
+    _gone_in_the_deployment(walked, META, RECIPIENT, MIRROR)
+
+    report = _delta_gone(script, walked.store)
+
+    prefix = f'WS#{walked.ws}#'
+    assert (report['status'], report.get('outcome'), report.get('deleted')) == (
+        'ready', 'applied', {'participant_asks': 3})
+    copies = copies_of(walked, walked.participants)
+    assert not [key for key in copies if key[0] == f'{prefix}ASK#{ASK_ID}' or key[1] == f'ASK#{ASK_ID}']
+    assert (f'{prefix}PERSON#{PERSON_ID}', 'META') in copies
+    assert f'ASK#{ASK_ID}' not in _index(walked)
+    assert f'PERSON#{PERSON_ID}' in _index(walked)
+    assert len(_tombstones(walked)) == 3
+
+
+def test_a_persons_partition_left_with_nothing_has_its_index_row_dropped(script, walked):
+    """Without the person's copy, the mirror was all of their partition in default: its index row goes too."""
+    _gone_in_the_deployment(walked, META, RECIPIENT, MIRROR)
+
+    _delta_gone(script, walked.store)
+
+    assert {f'ASK#{ASK_ID}', f'PERSON#{PERSON_ID}'}.isdisjoint(_index(walked))
+
+
+def test_a_delete_ask_cut_short_has_its_gone_rows_copies_deleted_and_the_ask_kept_listed(script, walked):
+    """``delete_ask`` deletes the recipients' rows and mirrors before the META: one cut short leaves the META. Those two
+    copies go, each with its tombstone; the ask's META and its partition's index row stay."""
+    _gone_in_the_deployment(walked, RECIPIENT, MIRROR)
+
+    report = _delta_gone(script, walked.store)
+
+    prefix = f'WS#{walked.ws}#'
+    assert report.get('deleted') == {'participant_asks': 2}
+    copies = copies_of(walked, walked.participants)
+    assert (f'{prefix}ASK#{ASK_ID}', 'META') in copies
+    assert (f'{prefix}ASK#{ASK_ID}', f'RCPT#{PERSON_ID}') not in copies
+    assert (f'{prefix}PERSON#{PERSON_ID}', f'ASK#{ASK_ID}') not in copies
+    assert f'ASK#{ASK_ID}' in _index(walked)
+    assert len(_tombstones(walked)) == 2
+
+
+def test_an_erasure_by_email_still_stops_m3_on_the_persons_partition(script, walked):
+    """The erasure (shared/participants_erasure.py) strips each recipient row, kept, and deletes the person's whole
+    partition, their META with their mirrors: the META is the ``participants`` family's, still unplaced, so M3 refuses
+    by name and deletes nothing, the asks' copies kept."""
+    _with_the_person(script, walked)
+    walked.participants.update_item(Key={'pk': RECIPIENT['pk'], 'sk': RECIPIENT['sk']},
+                                    UpdateExpression='REMOVE response_token_hash')
+    _gone_in_the_deployment(walked, PERSON, MIRROR)
+    before = copies_of(walked, walked.participants)
+
+    report = _delta_gone(script, walked.store)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'delta_gone_unplaced')
+    assert report['gone'] == {'participant_asks': 1, 'participants': 1}
+    assert copies_of(walked, walked.participants) == before

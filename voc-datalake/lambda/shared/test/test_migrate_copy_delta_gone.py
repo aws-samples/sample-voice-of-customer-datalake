@@ -669,7 +669,7 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
                                                  'scraper_runs', 'engineering', 'feedback_forms')} == {
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
-    assert {'circuits', 'web_review_methods', 'conversations', 'import_runs'} == script.GONE_APPLIED
+    assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 
