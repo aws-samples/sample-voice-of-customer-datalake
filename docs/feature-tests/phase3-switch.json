@@ -113715,6 +113715,110 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.503.00",
+      "aliases": [
+        "7.503.0"
+      ],
+      "title": "3h-M2/M3: each page of a walk reads default's META again under its hold (voc-eval2's 03:15 observation on 7.501.00).",
+      "source": {
+        "changelog": "7.503.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_a_row_walk_stops_on_the_page_after_default_left_migrating_writing_nothing_more[opened]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_a_row_walk_keeps_the_checkpoint_of_its_last_page",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_a_missing_item_in_a_page_is_never_read_as_default_not_migrating",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_the_stop_is_a_not_found_error_so_a_one_hold_step_names_it_as_before",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_an_object_walk_stops_on_the_page_after_default_left_migrating_writing_nothing_more[opened]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_the_delta_gone_walk_stops_on_the_page_after_default_left_migrating_deleting_nothing[opened]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_a_missing_object_listing_is_never_read_as_default_not_migrating",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_check.py::test_the_delta_gone_apply_stops_on_its_first_page_after_default_left_migrating_deleting_nothing[opened]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "40ac3a5f88dff8374c8c6baeb89802cb04a97eeb60352a1e026047ffcfdabd4b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's copy steps, object steps and M3's delta-gone step, before writes open): no page, route or user flow reaches it; its unit tests run the walks against moto's tables and bucket.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

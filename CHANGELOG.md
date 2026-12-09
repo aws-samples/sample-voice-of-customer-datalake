@@ -18,6 +18,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.503.00] - 2026-12-09
+
+3h-M2/M3: each page of a walk reads default's `META` again under its hold (voc-eval2's 03:15 observation on 7.501.00).
+Until now the row walk, the object walk and M3's delta-gone walks read it only in their opening checks, before the
+first hold. Defence in depth: today no writer that takes the migration lock can open or delete default between two
+pages. Only the mark opens it (`migrate_mark.py`: `migrating` to `active`, conditioned on a fresh hold of the lock), and
+only from `active` can a workspace be deleted. So a walk could go on writing into (and delta-gone deleting copies from)
+an opened default only after a write that skips the lock, or with its own process stalled through a whole M3 run.
+
+The rule that makes one check a page enough, written down here: every write that moves default's `META` out of
+`migrating` holds the migration lock (or checks it in its own transaction, as the mark does). M4's discard and
+rollback, not built yet, must keep it.
+
+### Fixed
+
+- `scripts/workspaces/migrate_copy.py`: `_still_migrating` is called first in each page's work, under the lock, before
+  the page reads or writes anything:
+  - the row walk's `_copy_one_page` (every copy step, M2's and M3's delta);
+  - the object walk's `_copy_objects_page` (every prefix step);
+  - the delta-gone walks' page (`_walk_tables`), shared by its judge walk and its apply walk.
+
+  Default no longer the migration's `migrating` workspace (opened, or its `META` gone) stops the step refused
+  `default_not_migrating`, with the last checkpoint's counts, the checkpoint kept, as the other stops do. This is what
+  the plugins' and the credentials' one hold already did; the member pass already checks `META` in each add's own
+  transaction, so it is unchanged.
+  - The stop is `DefaultNotMigrating`, a `NotFoundError`. `_held_or_stopped` names it as before. It still names every
+    `NotFoundError` so (the delta-gone walks, the member pass, the plugins and the credentials, where today only a
+    condition on `META` raises one). The row and object walks catch this class alone, so there a `NotFoundError` of
+    anything else in a page is never named `default_not_migrating`: it goes up as the run's error, as before.
+  - One more `GetItem` of default's `META` a page (a strongly consistent read).
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_page_check.py` (new; moto). Default opened, or its `META` deleted, in each case:
+  - the row walk (the participant asks, one row a page), after the first page: refused `default_not_migrating` at
+    page 1, the second ask never copied, the checkpoint left at page 1, not done;
+  - the object walk (`raw/`, one object a page): the same, the second object never copied, its checkpoint at page 1;
+  - M3's delta-gone, every ask gone in the deployment since M2, after the judge walk's first page: refused, no copy
+    deleted;
+  - the same at the apply walk's first take, once the judge walk ended: refused, no copy deleted, the apply's
+    checkpoints never written.
+- In the row walk and in the object walk, a `NotFoundError` raised by the page's read (`'gone'`) goes up as it is, not
+  as `default_not_migrating`; the stop is a `NotFoundError`.
+- Red first: the 9 tests of the first draft against 7.502.00's `migrate_copy.py`. The breaks are in the commit message.
+  Every migration test passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.503.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.503.00's tests registered (one case per test), its kind `fix` proposed
+  (`docs/test-verdicts/7.503.00/decision.md`, `kind feature -> fix`), and its e2e layer proposed `no-user-flow` (an
+  operator's script no page runs), each holding once another session reviews it.
+
+### Tenet check
+
+- **D8 and tenet 6 (no bypass into a workspace):** once opened, default is its members' workspace. A walk that went on
+  copying the deployment's rows into it, or deleting copies from it, would reach past the operator's power to migrate.
+  The page check stops it before the page touches anything.
+- **Data first (tenet 1) and D5:** M3's delta-gone never deletes an owner's artifact from a default that is no longer
+  the migration's: deleting one is its owners' act. D1 holds as before (every copy is a conditional put).
+- **D4:** each stop is named in the step's report and in its run record, the checkpoint kept; a rerun refuses in its
+  opening checks (`default_taken`). In the row and object walks a missing item still goes up as the run's error, never
+  as this stop.
+- **Tenet 6 (resumable):** every stop by name, resumable from the kept checkpoint.
+- **Tenet 7 and Scale:** an operator-run script; one `GetItem` a page on default's `META`, no new route, no hot key.
+- **Tenets 2 to 5, D2, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - No change to what a page copies, deletes or records once it runs, or to the opening checks. A walk can now end
+    refused `default_not_migrating` where it went on before.
+  - No guard against a writer that skips the lock: only a condition on `META` in each write's own transaction would
+    be, as the member pass has.
+  - Two writes into default stay outside any page's check:
+    - the migration key, made in default's control partition before a walk's first hold;
+    - the apply's last confirmation of its pending tombstones, after its walk (safe because M3's hold is unbroken).
+  - The check is still in each page's work, not once in the hold itself (a follow-up).
+
 ## [7.502.00] - 2026-12-09
 
 3h-M3: M3's delta deletes an ask's copies its sender or an administrator deleted since M2 (voc-lead's 23:48, agreed

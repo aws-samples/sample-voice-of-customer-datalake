@@ -631,11 +631,20 @@ def _own_default_ready(store: Store, report: Reporter, dry_run: Callable[[], Map
     return found if refused is None else refused
 
 
+class DefaultNotMigrating(NotFoundError):
+    """Default is no longer the migration's ``migrating`` workspace (``_still_migrating``). A NotFoundError, so
+    ``_held_or_stopped`` names it as before (it reads every NotFoundError so: the delta-gone walks, the member pass,
+    the plugins and the credentials); the row and object walks catch this one alone, so there a missing item never
+    reads as it."""
+
+
 def _still_migrating(store: Store, ws: str) -> None:
-    """Under the lock, before a step's first write: default's ``META`` read again, NotFoundError when it is no longer
-    the migration's ``migrating`` workspace (opened or deleted since the opening checks), so nothing is written."""
+    """Under the lock, before each hold's first read or write (each page of a walk; the plugins' and credentials'
+    one hold; the member pass checks ``META`` in each add's own transaction instead): default's ``META`` read again,
+    DefaultNotMigrating when it is no longer the migration's ``migrating`` workspace (opened or deleted since the
+    opening checks or the last page), so nothing more is written."""
     if not m1.is_migrations_default(store.meta(ws)):
-        raise NotFoundError(DEFAULT_NOT_MIGRATING)
+        raise DefaultNotMigrating(DEFAULT_NOT_MIGRATING)
 
 
 def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -2416,7 +2425,8 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
     """One walk of the step's table from its checkpoint, each page under the migration lock (taken for the page and
     released after it, so an erasure that waits takes it between two pages): the page read, its families copied
     (migration_copy.py ``copy_page``), then its digest records and the checkpoint written. Done when the walk ended.
-    A stop (the lock another holder's between two pages, another item at default's key, an item naming a workspace,
+    A stop (the lock another holder's between two pages, default opened or deleted since the last page
+    (``default_not_migrating``), another item at default's key, an item naming a workspace,
     ``max_pages`` reached) reports the last checkpoint's counts and keeps it, so a rerun resumes there and redoes
     that page whole. In M3's delta pass (``Store.delta``) the walk is keyed on its own checkpoint (``walk_step``)."""
     table, names = COPY_STEPS[step]
@@ -2441,6 +2451,8 @@ def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callab
                 _copy_one_page, store, step, ws, key, families, cursor, pages + 1, now, guard, holder, inline), lock)
         except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun resumes from the checkpoint
             return stopped_at(reason=yielded.reason, **shown_inline())
+        except DefaultNotMigrating:  # opened or deleted since the last page
+            return stopped_at(reason=DEFAULT_NOT_MIGRATING, **shown_inline())
         except _PAGE_STOPS as stopped:  # each named (``_stopped_fields``); a rerun redoes the page
             return stopped_at(**_stopped_fields(stopped), **shown_inline())
         pages += 1
@@ -2490,14 +2502,16 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
                    cursor: Mapping[str, Any] | None, page: int,
                    now: Callable[[], datetime], guard: PageGuard, holder: str = '',
                    inline: list[str] | None = None) -> dict[str, Any] | None:
-    """Under the lock: the checkpoint read again (CheckpointMoved when it is not the one this run stands on: another
-    run of the step wrote pages between this run's two holds), then one page of the step's table read and its
+    """Under the lock: default's ``META`` read again (``_still_migrating``), the checkpoint read again (CheckpointMoved
+    when it is not the one this run stands on: another run of the step wrote pages between this run's two holds),
+    then one page of the step's table read and its
     families copied, then its digest records and the checkpoint written (in that order); the next cursor (None at
     the end). The objects the feedback family's rule copies now are noted in ``inline``; a row its rule refuses stops
     the page before any item of it is written, though an object copied for an earlier row of the page stays (as the
     object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). After
     any object copied now, the hold is renewed before the page's items and again before its checkpoint."""
     table, names = COPY_STEPS[step]
+    _still_migrating(store, ws)  # opened or deleted since the last page: nothing more written
     walked = copier.walk_step(step, store.delta)  # M2's step, or M3's delta pass of it
     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, walked)), names,
                               objects=ROW_OBJECT_STEPS.get(step, frozenset()))
@@ -2928,6 +2942,8 @@ def _copy_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: 
                 _copy_objects_page, store, plan, bucket, ws, holder, key, families, cursor, pages + 1, now, left), lock)
         except PageLockHeld as yielded:
             return stopped_at(reason=yielded.reason)
+        except DefaultNotMigrating:  # opened or deleted since the last page
+            return stopped_at(reason=DEFAULT_NOT_MIGRATING)
         except CheckpointMoved:
             return stopped_at(reason=CHECKPOINT_MOVED)
         except (objects.ObjectDiffers, objects.ObjectChanged, objects.ObjectRefused) as stopped:
@@ -2956,12 +2972,14 @@ def _copy_objects_page(store: Store, plan: ObjectPlan, bucket: str, ws: str, hol
                        families: Mapping[str, copier.Counts], cursor: Mapping[str, Any] | None, page: int,
                        now: Callable[[], datetime],
                        left: Mapping[str, int]) -> tuple[dict[str, Any] | None, dict[str, int]]:
-    """Under the lock: the checkpoint read again (CheckpointMoved when another run moved it), one listing page read,
+    """Under the lock: default's ``META`` read again (``_still_migrating``), the checkpoint read again (CheckpointMoved
+    when another run moved it), one listing page read,
     the objects the plan rewrites checked against its rules first (a refusal before any write of the page), then
     copied object by object (up to ``PAGE_BYTES``; the S3 import originals left behind and counted), the hold renewed
     before each write (PageLockHeld when it was lost), then its digest records and the checkpoint written; the next
     cursor (None at the walk's end) and the left-behind counts the checkpoint now holds."""
     names = tuple(plan.prefixes)
+    _still_migrating(store, ws)  # opened or deleted since the last page: nothing more written
     walked = copier.walk_step(plan.step, store.delta)  # M2's step, or M3's delta pass of it
     standing = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, plan.store_name, walked)), names)
     if (standing.pages, standing.cursor, standing.done) != (page - 1, dict(cursor) if cursor else None, False):
@@ -3195,6 +3213,7 @@ def _walk_tables(store: Store, ws: str, holder: str, report: Callable[..., dict[
 
             def page(table: str = table, cursor: Any = cursor, state: dict[str, Any] = state,
                      key: Mapping[str, str] = key, walked: list[Any] = walked) -> None:
+                _still_migrating(store, ws)
                 walked.append(on_page(table, cursor, state, key))
 
             def stop(status: str, *, pages: int = pages, **fields: Any) -> dict[str, Any]:
