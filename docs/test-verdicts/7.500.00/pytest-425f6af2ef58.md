@@ -1,12 +1,12 @@
 ---
 item: 7.500.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestAnotherPersonsRunUnderWay::test_is_not_counted_and_the_job_is_complete
-digest: 5884a894d8c048df7b0d00c079a516c30188b9fc2ad1ca4d8bf2c88d12fd99c2
+digest: c589937f78114055df7a12a7b5b84539223970132683e12c99596da815f3b191
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,63 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-data
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py F [100%]
+__ TestAnotherPersonsRunUnderWay.test_is_not_counted_and_the_job_is_complete ___
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py:80: in test_is_not_counted_and_the_job_is_complete
+    assert _counts(aws) == (None, True)
 E   AssertionError: assert (Decimal('1'), False) == (None, True)
 E     
 E     At index 0 diff: Decimal('1') != None
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestAnotherPersonsRunUnderWay::test_is_not_counted_and_the_job_is_complete
-========================= 1 failed, 1 warning in 1.00s =========================
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
 
-After `engineering_actors.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
+
+============================== 1 passed in 0.67s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +116,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.500.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

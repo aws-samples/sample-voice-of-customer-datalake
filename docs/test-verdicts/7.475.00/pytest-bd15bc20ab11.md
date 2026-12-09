@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_own_csv_upload_of_the_source_is_deleted_not_listed
-digest: 4f9e1db596aafd215cdc428a61ffe251526a3028b01ca8f7dc00278b0fe5b007
+digest: 1c75c25c144f907f68ed0ea711b4d9b5947d2a44c980befc44c0f046e16a8549
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -58,12 +58,12 @@ E
 E     Left contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/csv_upload/2026/01/01/import.csv'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,337+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,357+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_own_csv_upload_of_the_source_is_deleted_not_listed
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
@@ -80,36 +80,37 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
+============================== 1 passed in 0.52s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
+
 ============================== 1 passed in 0.47s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
-
-============================== 1 passed in 0.45s ===============================
 ```
 
 ## Reasons
 
 An import's whole file under default's own ``ws/{d}/raw/csv_upload/``, as the deployment's job deletes its own. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

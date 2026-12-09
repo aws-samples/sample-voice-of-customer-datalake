@@ -1,12 +1,12 @@
 ---
 item: 7.109.00
 test: voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review
-digest: a660dc5580a79a443ad7250b53db196998c34ee8961878b1f04263be4c9da434
+digest: dcf711bb33cc52f4478b2de2c07d7b9ac7dfbb9c550723fdcb8cd3d767cc8bb6
 verdict: ACCEPT
-evaluator: voc-eval/67
+evaluator: voc-eval3/1
 author: voc-lead-3h/bf-whole
-sha: 521b43e37
-tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -53,41 +53,63 @@ diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/share
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py F      [100%]
+_______ test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review _______
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py:135: in test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review
+    assert _after(aws, upload) == (True, [upload])
 E   AssertionError: assert (True, []) == (True, ['ws/w...c3e5f60.csv'])
 E     
 E     At index 1 diff: [] != ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/csv_upload/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.csv']
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review
-========================= 1 failed, 1 warning in 0.67s =========================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-After `retention.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
+
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -105,3 +127,4 @@ voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
 - **Judged again** by voc-eval/28 on tree 494f2e2d (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - (voc-eval/32, at M0c's carry) The Fails on the break line number updated to this run's red (135).
 - **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/retention.py) red at line 135, green 3/3 (0.42, 0.54, 0.42 s).
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

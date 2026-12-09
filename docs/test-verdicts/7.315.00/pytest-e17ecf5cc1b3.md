@@ -1,12 +1,12 @@
 ---
 item: 7.315.00
 test: voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
-digest: 217a18f963ae0dbce11a76abd595bab81bcfaf14add7c5b62085d0c1a8f9d740
+digest: cd2251a98e68fd499c15eaef7e6695d0851417dad0f3b20df9f63e029259ba14
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,38 +49,60 @@ diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_export_erasure.py F         [100%]
+_ test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True] _
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py:91: in test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted
+    assert (lock is not None) is locked
 E   assert (None is not None) is True
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
-========================= 1 failed, 1 warning in 0.74s =========================
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `ws_repo.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
+
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +113,4 @@ voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.315.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

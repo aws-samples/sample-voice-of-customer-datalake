@@ -1,12 +1,12 @@
 ---
 item: 7.462.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_a_listed_workspace_s_agent_is_reached
-digest: ca6aa22ccd541999faf5e30da01d9def3b05ada05928efec9bc63f87731d1ee4
+digest: 1b1b31ca03f27830798233fc623768d4dc9d45fd792b786084db13f979c82532
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -28,17 +28,17 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/jobs/retention/person_fields.py`, `if owner is not None and _turned_off(view, key, *owner):` became `if False and owner is not None and _turned_off(view, key, *owner):  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/jobs/retention/person_fields.py`, `if owner is not None and _turned_off(view, key, *owner):` became `if False and owner is not None and _turned_off(view, key, *owner):  # voc-eval3 break`. In my scratch tree at train 28's frozen sha (f8fa1920e, voc-mp-work's HEAD with voc-lead's four landing fixes staged, tree b769940a); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/person_fields.py b/voc-datalake/lambda/jobs/retention/person_fields.py
-index fa9e8ca31..112b77531 100644
+index 246f73259..d379c7936 100644
 --- a/voc-datalake/lambda/jobs/retention/person_fields.py
 +++ b/voc-datalake/lambda/jobs/retention/person_fields.py
-@@ -249,7 +249,7 @@ def _clear_agent_row(run: dict[str, Any], view: Any, row: Mapping[str, Any], peo
+@@ -295,7 +295,7 @@ def _clear_agent_row(run: dict[str, Any], view: Any, row: Mapping[str, Any], peo
      started()
      key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-     cleared = 0
+     cleared_paths = 0
 -    if owner is not None and _turned_off(view, key, *owner):
 +    if False and owner is not None and _turned_off(view, key, *owner):  # voc-eval3 break
          if row.get('enabled') is True:
@@ -60,7 +60,7 @@ E     At index 0 diff: True != False
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py::TestAnAgentThePersonOwns::test_a_listed_workspace_s_agent_is_reached
-============================== 1 failed in 0.52s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
@@ -77,20 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 
-============================== 1 passed in 0.49s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
-
-============================== 1 passed in 0.49s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
@@ -106,7 +93,21 @@ voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
 ============================== 1 passed in 0.50s ===============================
 ```
 
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_agent_owner_erasure.py .    [100%]
+
+============================== 1 passed in 0.51s ===============================
+```
+
 ## Reasons
 
 `test_a_listed_workspace_s_agent_is_reached`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (12 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

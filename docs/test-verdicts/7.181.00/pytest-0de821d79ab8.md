@@ -1,12 +1,12 @@
 ---
 item: 7.181.00
 test: voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_link_under_the_sources_own_folder_is_swept_and_not_listed
-digest: c2170009c811fc1e7383cbf19de0a6f1fc46d7e6a73ebcd3bd8ea3df01ebf995
+digest: 60fd1dbc8e8c4311475b644b93eba92f488dce6dfc1a37f1f8690cd2d761f250
 verdict: ACCEPT
-evaluator: voc-eval/80
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 847fb881c
-tree: be3f0fbbb66168c8a9a52d44829a04ab136f2eb4
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,72 +30,84 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-7.154.00's branch put back in `ItemDeleter._whole_upload`: a linked key that is no upload file of the item's own scope is listed for review without going through `_one_upload`.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) 7.154.00's branch put back in `ItemDeleter._whole_upload`: a linked key that is no upload file of the item's own scope is listed for review without going through `_one_upload`.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/jobs/retention/copies.py
+index e63878b87..b3624c732 100644
 --- a/voc-datalake/lambda/jobs/retention/copies.py
 +++ b/voc-datalake/lambda/jobs/retention/copies.py
-@@ -155,10 +155,16 @@
-         # deployment's own CSV / JSON uploads (``retention.is_deletable_upload``) and lists every other key, except
-         # one under the erased source's own folder, which its sweep deletes and so is not listed as kept.
-         first = retention.whole_upload_key(item, self._bucket)
--        keys: list[str] = [] if first is None else [first]
--        keys += [key for key in raw_file_links.linked_keys(item, self._bucket) if key not in keys]
--        for key in keys:
--            self._one_upload(item, key)
-+        if first is not None:
-+            self._one_upload(item, first)
-+        for key in raw_file_links.linked_keys(item, self._bucket):
-+            if key == first:
-+                continue
-+            if retention.is_upload_file(item, key):
-+                self._one_upload(item, key)
-+            else:
-+                # (a stored link that is no upload file of the item's own scope: listed, never deleted for it)
-+                note_review_file(self._run, key)
-         if item.get(raw_file_links.LINKED_FILES_MORE) is True:
-             # (more files than the item records: its scope's upload folders are listed for review instead)
-             for prefix in raw_file_links.upload_folders(item):
+@@ -277,8 +277,7 @@ class ItemDeleter:
+             swept = retention.raw_source_prefix(source)
+             if swept is not None and named is not None:
+                 swept = retention.migration_copy_key(swept, named)
+-            if swept is None or not key.startswith(swept):
+-                note_review_file(self._run, key)
++            note_review_file(self._run, key)  # voc-eval3 break: a swept link listed too
+         elif not whole_source:
+             note_review_file(self._run, key)
+         elif key not in self._uploads_done:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py F [100%]
+_______ test_a_link_under_the_sources_own_folder_is_swept_and_not_listed _______
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py:32: in test_a_link_under_the_sources_own_folder_is_swept_and_not_listed
+    assert (swept in raw_keys(aws), swept in _review(aws)) == (False, False)
 E   assert (False, True) == (False, False)
 E     
 E     At index 1 diff: True != False
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_link_under_the_sources_own_folder_is_swept_and_not_listed
-========================= 1 failed, 1 warning in 0.58s =========================
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-After `copies.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+
+============================== 1 passed in 1.88s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [100%]
+
+============================== 1 passed in 0.53s ===============================
+```
 
 ## Reasons
 
@@ -106,3 +118,4 @@ voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py . [10
 - **Stable.** Green 3/3 after the restore (and its file, 2 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/80 on tree be3f0fbb (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

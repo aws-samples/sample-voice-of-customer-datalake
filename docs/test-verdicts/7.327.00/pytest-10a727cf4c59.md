@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-digest: 55c31c6461c8f651d3f0a3220dd626f02d460362c5263849a91f12ea033b9f80
+digest: 0f9a424e6bd2700d66a8bedcc60332a6364e9f095766599b84e4097b2d248e43
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -47,39 +47,69 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1615: in test_every_call_on_voc_participants_is_one_iam_grants
+____________ test_every_call_on_voc_participants_is_one_iam_grants _____________
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1616: in test_every_call_on_voc_participants_is_one_iam_grants
+    assert _sender(people, sent) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_2bd4a0866e980ddb')
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_6c014f7bbadd84a9')
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,481+0000","service":"test-voc","person_id":"per_c97dc36240d2a3d2","lists":1,"asks":1,"tokens":1,"projects":1,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,525+0000","service":"test-voc","person_id":"per_e0bc9dfa570bf300","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,545+0000","service":"test-voc","person_id":"per_7117e4b03fc65d62","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:participants_erasure.py:245 Participant erased
+INFO     test-voc:participants_erasure.py:245 Participant erased
+INFO     test-voc:participants_erasure.py:245 Participant erased
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-========================= 1 failed, 1 warning in 0.90s =========================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
 
-After `participants.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
+
+============================== 1 passed in 0.69s ===============================
+```
 
 ## Reasons
 
@@ -89,3 +119,4 @@ The whole erasure, the asks' walk included, run through a client held to the ret
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 31 (at 698db5706, run on its staged tree 25b4f4f7) as 7.327.00: a later carry edited this test's file or its chain, which moved its digest, and the code it breaks, so the earlier Break's text is no longer there. This Break is the earlier one's rule on the code as it is now (The guard lost its 'only is None and' part (a workspace's own job now walks its own asks, 7.481.00); the whole condition is still made False). The Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

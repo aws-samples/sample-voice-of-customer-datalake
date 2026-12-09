@@ -1,12 +1,12 @@
 ---
 item: 7.470.00
 test: voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_another_workspace_keeps_its_refusal
-digest: 7f549381e499d79b1b2fee958dc93e278b89e89686f724ce1d455d23b8cc9bef
+digest: 624fe6e6f2eb384c0a4d722ee19f1ee05d176eab1350b6c4f5c940107ab773e8
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 07e3d7e4e7f261809d503767955457a370dd4239
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -52,24 +52,24 @@ The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestRunsInTheEngineeringScopesWorkspace.test_another_workspace_keeps_its_refusal _
-voc-datalake/lambda/api/test/test_agents_workspace.py:356: in test_another_workspace_keeps_its_refusal
+voc-datalake/lambda/api/test/test_agents_workspace.py:371: in test_another_workspace_keeps_its_refusal
     assert (status, answer['code']) == (409, 'runs_not_in_workspace')
                     ^^^^^^^^^^^^^^
 E   KeyError: 'code'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_agent:603","message":"Agent created","timestamp":"2026-12-09 12:00:00,551+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260662946388960'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260662946389296'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260662946389632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260662946389968'>","agent_id":"ag_d022344af61c","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,552+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260662946388960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260662946389632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260662946389968'>","cpu_ms":14.3,"wall_ms":14.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
-{"_aws":{"Timestamp":1796817600552,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260662946388960'>","service":"test-voc-api","ColdStart":[1.0]}
-{"level":"INFO","location":"run_agent:764","message":"Agent run started","timestamp":"2026-12-09 12:00:00,579+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260662946388960'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='260662946389296'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260662946389632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260662946389968'>","agent_id":"ag_d022344af61c","run_id":"ar_01a25aacc036d3198249","trigger":"manual","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,580+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='260662946388960'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='260662946389632'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='260662946389968'>","cpu_ms":22.8,"wall_ms":22.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"create_agent:603","message":"Agent created","timestamp":"2026-12-09 12:00:00,522+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274951609736160'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274951609736496'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274951609736832'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274951609737168'>","agent_id":"ag_b7047e70a866","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,523+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274951609736160'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274951609736832'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274951609737168'>","cpu_ms":13.8,"wall_ms":13.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"_aws":{"Timestamp":1796817600523,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274951609736160'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"run_agent:766","message":"Agent run started","timestamp":"2026-12-09 12:00:00,589+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274951609736160'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274951609736496'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274951609736832'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274951609737168'>","agent_id":"ag_b7047e70a866","run_id":"ar_01a25aacc0194a42c27c","trigger":"manual","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,590+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274951609736160'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274951609736832'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274951609737168'>","cpu_ms":61.7,"wall_ms":61.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:agents_handler.py:603 Agent created
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
-INFO     test-voc-api:agents_handler.py:764 Agent run started
+INFO     test-voc-api:agents_handler.py:766 Agent run started
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_another_workspace_keeps_its_refusal
-============================== 1 failed in 0.73s ===============================
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
@@ -86,7 +86,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
@@ -99,7 +99,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
@@ -112,10 +112,11 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_agents_workspace.py .                  [100%]
 
-============================== 1 passed in 0.70s ===============================
+============================== 1 passed in 0.62s ===============================
 ```
 
 ## Reasons
 
 `test_another_workspace_keeps_its_refusal`: as its name says. Real path: the agents' run store, the Agents API through its handler, the conductor's and the runtime's scope gates, over moto's tables (Step Functions a stand-in); nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

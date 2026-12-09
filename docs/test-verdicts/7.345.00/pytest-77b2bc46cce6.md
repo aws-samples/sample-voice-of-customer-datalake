@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestErasure::test_a_whole_source_erasure_reaches_the_migrations_copy_too
-digest: 85189c58ebe65e374da54e877ec8bd4c911829c986324b9b72916018b299ea06
+digest: 4509708daee0d1c879c80a411e557d2464af627c38f7322c715f3e2ced3f485e
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,14 +30,15 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `form_tests.py` line 207, one condition changed: `return {'ws': [copy], 'listing': None, 'listing_done': True, 'at': {}, DEPLOYMENT_DONE: Tr` becomes `return {'ws': [copy], 'listing': None, 'listing_done': False, 'at': {}, DEPLOYMENT_DONE: T`.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `form_tests.py` line 207, one condition changed: `return {'ws': [copy], 'listing': None, 'listing_done': True, 'at': {}, DEPLOYMENT_DONE: Tr` becomes `return {'ws': [copy], 'listing': None, 'listing_done': False, 'at': {}, DEPLOYMENT_DONE: T`.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/form_tests.py b/voc-datalake/lambda/jobs/retention/form_tests.py
+index 0e14efae3..e473fed98 100644
 --- a/voc-datalake/lambda/jobs/retention/form_tests.py
 +++ b/voc-datalake/lambda/jobs/retention/form_tests.py
-@@ -204,7 +204,7 @@
-         copy = migrating_default(self._workspaces)
+@@ -210,7 +210,7 @@ class FormTestEraser:
+         copy = self._run.get(AS_DEPLOYMENT_OF) or migrating_default(self._workspaces)
          if copy is None:
              return None
 -        return {'ws': [copy], 'listing': None, 'listing_done': True, 'at': {}, DEPLOYMENT_DONE: True}
@@ -49,41 +50,70 @@ diff --git a/voc-datalake/lambda/jobs/retention/form_tests.py b/voc-datalake/lam
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_form_tests.py F             [100%]
+___ TestErasure.test_a_whole_source_erasure_reaches_the_migrations_copy_too ____
 voc-datalake/lambda/jobs/retention/test/test_form_tests.py:214: in test_a_whole_source_erasure_reaches_the_migrations_copy_too
+    assert (result['status'], result['form_test_responses_deleted']) == ('completed', 4)
 E   AssertionError: assert ('failed', 4) == ('completed', 4)
 E     
 E     At index 0 diff: 'failed' != 'completed'
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,260+0000","service":"test-voc","workspace_id":"ws_01M9DASFR12H6JE1Y9KBD91B1C"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,357+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796817600357, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+ERROR    test-voc:handler.py:1514 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_form_tests.py::TestErasure::test_a_whole_source_erasure_reaches_the_migrations_copy_too
-========================= 1 failed, 1 warning in 0.58s =========================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `form_tests.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_form_tests.py .             [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_form_tests.py .             [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_form_tests.py .             [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_form_tests.py .             [100%]
+
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_form_tests.py .             [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.345.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.345.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.451.00
 test: voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_a_rerun_finds_nothing
-digest: 836a020eb730fac29a4f1723b720566ee6467263b8c9447c9c7d9384a6a1220b
+digest: 12958ce035f33203707b3f25b397f505fe7d52e9a4f9e24356bb7edecb156bc4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-j/author
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -28,22 +28,22 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/jobs/retention/board_ballots.py`, `fields = person_fields.agents_start(self._tables)` became `fields = None  # voc-eval3 break: the fix reverted`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD with voc-mp-j's landing fix staged, tree 605ae714); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) In `voc-datalake/lambda/jobs/retention/board_ballots.py`, `fields = person_fields.agents_start(self._tables)` became `fields = None  # voc-eval3 break: the fix reverted`. In my scratch tree at train 27's frozen sha (a38210c7d, voc-mp-work's HEAD with voc-mp-j's landing fix staged, tree 605ae714); restored and checked byte for byte.
 
 ```diff
-diff --git a/voc-datalake/lambda/jobs/retention/board_ballots.py b/voc-datalake/lambda/jobs/retention/board_ballots.py
-index 4b21c9870..c2fb2a09d 100644
---- a/voc-datalake/lambda/jobs/retention/board_ballots.py
-+++ b/voc-datalake/lambda/jobs/retention/board_ballots.py
-@@ -276,7 +276,7 @@ class BoardBallotEraser(PersonPhase):
-             if moved is not None:
-                 return moved
-             person_fields.clear_scope(self._run, self._tables, scope, self._people, self._usernames, self._started)
--            fields = person_fields.agents_start(self._tables)
-+            fields = None  # voc-eval3 break: the fix reverted
-         return None if fields is None else {FIELDS_PART: fields}
+diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/lambda/jobs/retention/person_walks.py
+index 27d59654f..e29110f22 100644
+--- a/voc-datalake/lambda/jobs/retention/person_walks.py
++++ b/voc-datalake/lambda/jobs/retention/person_walks.py
+@@ -123,7 +123,7 @@ def scope_step(run: dict[str, Any], tables: Mapping[str, Any], scope: WorkspaceS
  
-     def _judge(self, scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:
+ def _following(tables: Mapping[str, Any], scope: WorkspaceScope | None, after: int) -> dict[str, Any] | None:
+     """The first walk after the ``after``-th that applies to the scope, as its part; None when none does."""
+-    starts = (lambda: person_fields.agents_start(tables), lambda: _personas_start(tables),
++    starts = (lambda: None, lambda: _personas_start(tables),  # voc-eval3 break: the agents walk skipped
+               lambda: _plans_start(tables, scope), lambda: engineering_actors.actors_start(tables, scope))
+     for index in range(after + 1, len(_ORDER)):
+         start = starts[index]()
 ```
 
 ## Red
@@ -60,7 +60,7 @@ E     At index 0 diff: None != 15
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py::TestTheDeploymentsErasure::test_a_rerun_finds_nothing
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 1.62s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -103,10 +103,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_agent_people_fields.py .    [100%]
 
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 0.68s ===============================
 ```
 
 ## Reasons
 
 `test_a_rerun_finds_nothing`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Judged at the train, beside the helpers' own commits and patches (voc-eval3's 00:55 and 04:3x (12-08) lines in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

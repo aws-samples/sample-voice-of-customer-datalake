@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_erasure_by_email_keeps_its_own_walk
-digest: ce100f90b6d2fb48a3b87c4e400d582ec21c0b50ac45a3ea117b09385d328929
+digest: 491dfe1bc01741abb78c61699668c01e0b55a8aa83b327db3674089807918319
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,58 +30,86 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An erasure by email is no longer kept on its own walk; past the mark it runs as the deployment's scope and reaches every workspace.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) An erasure by email is no longer kept on its own walk; past the mark it runs as the deployment's scope and reaches every workspace.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+index 54594d549..421768957 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -406,7 +406,7 @@
+@@ -455,7 +455,7 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
      carried = run.get(AS_DEPLOYMENT_OF)
      if carried is not None and carried != scope.ws:
          raise ValueError("The run's carried scope names another workspace than its job")
--    if reaches_workspaces(str(run.get('field'))) or workspaces is None:
-+    if workspaces is None:  # voc-eval break
+-    if str(run.get('field')) not in REVERSE_REACH_FIELDS or workspaces is None:
++    if workspaces is None:  # voc-eval3 break
          if carried is not None:
              raise ValueError('The run was carried as the deployment for a field that never runs so')
-         return False   # an erasure by email keeps its own walk: run as the deployment it would reach every workspace
+         # an erasure by email keeps its own walk (run as the deployment it would reach every workspace), and so does
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py F          [100%]
+_______ test_past_the_mark_defaults_erasure_by_email_keeps_its_own_walk ________
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py:115: in test_past_the_mark_defaults_erasure_by_email_keeps_its_own_walk
+    assert 'jane' in _left(aws, WS)   # never every workspace's: run as the deployment, email would reach them all
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 'jane' in {'john'}
 E    +  where {'john'} = _left({'feedback': dynamodb.Table(name='test-feedback'), 'aggregates': dynamodb.Table(name='test-aggregates'), 'radar': dynamodb.Table(name='test-radar'), 'projects': dynamodb.Table(name='test-projects'), ...}, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,284+0000","service":"test-voc","workspace_id":"ws_01M9DASFRSV4YSZWV8P6KV4C6Q"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_erasure_by_email_keeps_its_own_walk
-========================= 1 failed, 1 warning in 0.65s =========================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.44s =========================
+
+============================== 1 passed in 1.54s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.47s =========================
+
+============================== 1 passed in 1.43s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.47s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
+
+============================== 1 passed in 1.70s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.337.00
 test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
-digest: cd4e8537f3e8b8942d22cc98bdab28a0541d1b08d4dfb728bd300eb40fcc4b63
+digest: 83527c0e40cbecceb8cfdad80ddc5bacfd497ff64df2e25a952dd0b749a48c79
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
+_ test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments __
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:211: in test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
+    assert (_version(aws, WS), _version(aws, None), _version(aws, WS_TWO)) == (True, False, False)
 E   assert (False, True, False) == (True, False, False)
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,355+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
-========================= 1 failed, 1 warning in 0.97s =========================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +125,4 @@ voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
 - **Re-recorded** by voc-eval/234 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 9b4c9ecb6): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.337.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.337.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

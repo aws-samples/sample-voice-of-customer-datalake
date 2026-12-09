@@ -1,12 +1,12 @@
 ---
 item: 7.435.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_radars_filter_takes_defaults_copied_reviews_with_a_copy
-digest: e58d5b6adad248d1e4e58849e03d3abe365bff21faaf4455f96727e997878ea4
+digest: 34ffa300e29ac9d5249c61ced29ef27eadd4abd06c497a6deb95a59eb6fbd4a1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 296ec03c9d7ac5845da076f26c9b5b21cc3de85a
-tree: 61b26226a97ab64bf130423aa71082431de16b50
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -48,25 +48,38 @@ index 3cd256ed3..2e7ee9c96 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _________ test_radars_filter_takes_defaults_copied_reviews_with_a_copy _________
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py:286: in test_radars_filter_takes_defaults_copied_reviews_with_a_copy
     assert retention.erase_filter('email', JANE, None, radar, None, COPY) == (
-E   AssertionError: assert <boto3.dynamodb.conditions.And object at 0xeb54213ff980> == <boto3.dynamodb.conditions.And object at 0xeb54213fcdc0>
-E    +  where <boto3.dynamodb.conditions.And object at 0xeb54213ff980> = <function erase_filter at 0xeb54276989e0>('email', 'jane@example.com', None, 'radar', None, WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
-E    +    where <function erase_filter at 0xeb54276989e0> = retention.erase_filter
-E    +  and   <boto3.dynamodb.conditions.And object at 0xeb54213fcdc0> = <function erase_filter at 0xeb54276989e0>('email', 'jane@example.com', None, 'radar')
-E    +    where <function erase_filter at 0xeb54276989e0> = retention.erase_filter
-
+E   AssertionError: assert <boto3.dynamodb.conditions.And object at 0xff83ab39a4c0> == <boto3.dynamodb.conditions.And object at 0xff83ab32a550>
+E    +  where <boto3.dynamodb.conditions.And object at 0xff83ab39a4c0> = <function erase_filter at 0xff83ac3edf30>('email', 'jane@example.com', None, 'radar', None, WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'))
+E    +    where <function erase_filter at 0xff83ac3edf30> = retention.erase_filter
+E    +  and   <boto3.dynamodb.conditions.And object at 0xff83ab32a550> = <function erase_filter at 0xff83ac3edf30>('email', 'jane@example.com', None, 'radar')
+E    +    where <function erase_filter at 0xff83ac3edf30> = retention.erase_filter
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py::test_radars_filter_takes_defaults_copied_reviews_with_a_copy
-========================= 1 failed, 28 passed in 6.03s =========================
+============================== 1 failed in 0.14s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
+
+============================== 1 passed in 0.10s ===============================
+```
 
 ```
 ============================= test session starts ==============================
@@ -91,22 +104,10 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
 
-============================== 1 passed in 0.12s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_migration_item_copies.py .  [100%]
-
-============================== 1 passed in 0.12s ===============================
+============================== 1 passed in 0.11s ===============================
 ```
 
 ## Reasons
 
 M2's radar-reviews step copies the deployment's Radar reviews into the migrating default: an erasure that stays the deployment's reaches them as it reaches the feedback items' copies; by email it walks every workspace already. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 21:52 (12-07), 00:36 and 01:25 (12-08) lines in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

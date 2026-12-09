@@ -1,12 +1,12 @@
 ---
 item: 7.460.00
 test: voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
-digest: 55801cd962d9afe4014aacfc0a6df3057723ac2df4452aae294d4e99b316e694
+digest: 3c49a1cbd3f05198784639fa82f82edf45ac2da7e98e789e6b8eeb41baaa337d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -40,42 +40,83 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
-Past the mark, default is never the migration's. In the scratch tree:
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) Past the mark, default is never the migration's. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
+index 5b2907fad..e0c247a42 100644
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -225,1 +225,1 @@
--    return ws if marked_workspace(table) == ws and deployment_frozen(table) else None
-+    return None
+@@ -253,7 +253,7 @@ def migrating_default(table: Any) -> str | None:
+     # under the freeze only, and strictly: a faulty mark raises (fails closed), never reaches nothing
+     if not deployment_frozen(table):
+         return None
+-    return holder if marks_the_default(table, holder) else None
++    return None  # voc-eval3 break
+ 
+ 
+ def marks_the_default(table: Any, default: str) -> bool:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 _ test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace _
-<scratch>/voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py:33: in test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
+voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py:33: in test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
     assert result['form_test_responses_deleted'] == 2
 E   assert 1 == 2
-FAILED <scratch>/voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
-============================== 1 failed in 0.47s ===============================
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,290+0000","service":"test-voc","workspace_id":"ws_01M9DASFRZWF3BAHG65D28ZQRG"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py::test_past_the_mark_an_erasure_by_name_still_reaches_defaults_copy_and_no_other_workspace
-============================== 1 passed in 0.47s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
+
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
-============================== 1 passed in 0.48s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_form_tests_past_the_mark.py . [100%]
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ## Reasons
@@ -86,3 +127,4 @@ PASSED <scratch>/voc-datalake/lambda/jobs/retention/test/test_form_tests_past_th
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval2 (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

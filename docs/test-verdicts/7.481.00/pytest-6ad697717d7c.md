@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_malformed_queue_fails_the_step[past-a-page]
-digest: ad052a3b429e232df41f876a3ca7d5a6682269857d45588dc1818364ba9dd640
+digest: 001d62498c6a00904b804a3f38541a803a5beed2d41b665405b872ec6ed964fd
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,61 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py F [100%]
+______________ test_a_malformed_queue_fails_the_step[past-a-page] ______________
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py:122: in test_a_malformed_queue_fails_the_step
+    with patch.object(workspaces, 'ID_PAGE', 1), pytest.raises(ValueError, match="asks' listing"):
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_malformed_queue_fails_the_step[past-a-page]
-========================= 1 failed, 1 warning in 0.51s =========================
+============================== 1 failed in 0.37s ===============================
 ```
 
 ## Green
 
-After `participants.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+
+============================== 1 passed in 0.33s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
+
+============================== 1 passed in 0.34s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +115,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.481.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

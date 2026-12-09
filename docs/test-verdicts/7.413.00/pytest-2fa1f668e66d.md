@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-digest: 9c3307041400fdaf23b9b684db82fad95668634f13101e484333201ba3883c78
+digest: 58a6473b22bb95397b6a9b7288133fa2f9a7090093f5db2290095cc3ce81d046
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,39 +49,61 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py F     [100%]
+________ test_the_row_is_live_when_the_window_takes_the_migration_lock _________
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py:87: in test_the_row_is_live_when_the_window_takes_the_migration_lock
+    assert all(counted == {'retention_window': 1} for counted in at_take)
 E   assert False
-E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xecea003ad540>)
+E    +  where False = all(<generator object test_the_row_is_live_when_the_window_takes_the_migration_lock.<locals>.<genexpr> at 0xf543fd4d0040>)
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_the_row_is_live_when_the_window_takes_the_migration_lock
-========================= 1 failed, 1 warning in 0.38s =========================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
+
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +114,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

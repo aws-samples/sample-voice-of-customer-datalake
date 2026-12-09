@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at
-digest: 6ce6adda95a942d2751b5ed0f12930af7561eea337642e2a2b44062c766f550f
+digest: b2761c9150197f047a4f8fb36021d575dcd5e0155778cf80b472b33335afa2f5
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,44 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_every_copy.py F             [100%]
+___ TestBoards.test_every_board_record_says_deidentified_at_never_deleted_at ___
 voc-datalake/lambda/jobs/retention/test/test_every_copy.py:371: in test_every_board_record_says_deidentified_at_never_deleted_at
+    assert {(row['action'], row.get('deleted_at'), isinstance(row.get('deidentified_at'), str))
 E   AssertionError: assert {('deidentifi...0:00', False)} == {('deidentified', None, True)}
 E     
 E     Extra items in the left set:
-E     ('deidentified', '2026-12-06T12:00:00.360549+00:00', False)
-E     ('deidentified', '2026-12-06T12:00:00.346820+00:00', False)
+E     ('deidentified', '2026-12-09T12:00:00.380217+00:00', False)
+E     ('deidentified', '2026-12-09T12:00:00.396372+00:00', False)
 E     Extra items in the right set:
 E     ('deidentified', None, True)
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_every_copy.py::TestBoards::test_every_board_record_says_deidentified_at_never_deleted_at
+============================== 1 failed in 0.57s ===============================
 ```
 
 ## Green
 
-After `copies.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
+
+============================== 1 passed in 0.50s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_every_copy.py .             [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

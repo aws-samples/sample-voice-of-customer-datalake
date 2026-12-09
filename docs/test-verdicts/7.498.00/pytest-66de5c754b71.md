@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestTheDeploymentsErasure::test_the_person_s_copies_no_longer_name_them_the_rest_kept
-digest: 158cdb6e0dcfe8f52eda6c5e7928d6431ee8da49502313c042e150b267c6893a
+digest: 50fc299c4bb9f8eb936f11ea1310d32a750096d12fdbcec3885ad9054bdee990
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,63 @@ diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py F [100%]
+_ TestTheDeploymentsErasure.test_the_person_s_copies_no_longer_name_them_the_rest_kept _
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:103: in test_the_person_s_copies_no_longer_name_them_the_rest_kept
-E   AssertionError: assert (None, 'cf8f0...99c61048af5f') == (None, None)
+    assert _copiers(aws, ws) == (None, None)
+E   AssertionError: assert (None, '2e42a...448a51021301') == (None, None)
 E     
-E     At index 1 diff: 'cf8f043e-7343-4dca-9281-99c61048af5f' != None
+E     At index 1 diff: '2e42a34f-1f12-4aee-af23-448a51021301' != None
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestTheDeploymentsErasure::test_the_person_s_copies_no_longer_name_them_the_rest_kept
-========================= 1 failed, 1 warning in 0.87s =========================
+============================== 1 failed in 0.60s ===============================
 ```
 
 ## Green
 
-After `person_walks.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
+
+============================== 1 passed in 0.57s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +116,4 @@ voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

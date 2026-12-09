@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named
-digest: 9c3307041400fdaf23b9b684db82fad95668634f13101e484333201ba3883c78
+digest: 58a6473b22bb95397b6a9b7288133fa2f9a7090093f5db2290095cc3ce81d046
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,38 +49,66 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py F     [100%]
+____ test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named ____
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py:175: in test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named
+    emit.assert_any_call(handler.registries.FAILED_METRIC, 'RunNotRecorded')
 E   AssertionError: emit('RetentionRunFailed', 'RunNotRecorded') call not found
+----------------------------- Captured stdout call -----------------------------
+{"level":"ERROR","location":"refused:120","message":"The retention windows are not available","timestamp":"2026-12-09 12:00:00,325+0000","service":"test-voc","reason":"absent","workspace_id":"DEPLOYMENT"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,325+0000","service":"test-voc","mode":"retention","error_type":"RetentionWindowsNotMoved","workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+ERROR    test-voc:retention_defaults.py:120 The retention windows are not available
+ERROR    test-voc:handler.py:1514 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py::test_a_window_whose_row_cannot_be_written_runs_nothing_and_fails_named
-========================= 1 failed, 1 warning in 0.37s =========================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.33s =========================
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
+
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +119,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_recorded.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

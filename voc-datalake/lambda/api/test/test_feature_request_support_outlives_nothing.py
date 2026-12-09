@@ -219,7 +219,8 @@ def test_two_re_keys_in_a_row_during_the_delete_leave_nothing_behind(table):
     def batch_writer(*args: Any, **kwargs: Any) -> Any:
         if moves:
             [current] = requests.supports_of(table, REQUEST, workspace=WS)
-            assert boards_rekey.rekey(table, current, moves.pop(0), workspace=WS) == boards_rekey.SUPPORT_REKEYED
+            outcome = boards_rekey.rekey(table, current, moves.pop(0), workspace=WS)
+            assert outcome == boards_rekey.SUPPORT_REKEYED
         return real(*args, **kwargs)
 
     with patch.object(table, 'batch_writer', batch_writer):

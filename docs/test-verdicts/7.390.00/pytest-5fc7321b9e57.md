@@ -1,12 +1,12 @@
 ---
 item: 7.390.00
 test: voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py::TestAnErasureByEmailReachesTheDeploymentsProjects::test_every_deployment_record_names_its_time_by_its_action_never_deleted_at
-digest: fd17fe896883bedadacb2abaac6ea835a51b1a668bbf160ca8fe7510b384dfab
+digest: dfcf38122dbf02b7ec3f21bfcd0841bfcb5ff4041e8521ca45f781d4dd525cc1
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 5a86bab0d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,44 +49,68 @@ diff --git a/voc-datalake/lambda/jobs/retention/copies.py b/voc-datalake/lambda/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py F [100%]
+_ TestAnErasureByEmailReachesTheDeploymentsProjects.test_every_deployment_record_names_its_time_by_its_action_never_deleted_at _
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py:356: in test_every_deployment_record_names_its_time_by_its_action_never_deleted_at
+    assert {(row['action'], tuple(field for field in TIME_FIELDS if field in row)) for row in records} == {
 E   AssertionError: assert {('deidentifi...eleted_at',))} == {('deidentifi...tarted_at',))}
 E     
 E     Extra items in the left set:
 E     ('deidentified', ('deleted_at',))
 E     ('deidentifying', ('deleted_at',))
 E     Extra items in the right set:
-E     ('deidentifying', ('started_at',))
 E     ('deidentified', ('deidentified_at',))
+E     ('deidentifying', ('started_at',))
+E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py::TestAnErasureByEmailReachesTheDeploymentsProjects::test_every_deployment_record_names_its_time_by_its_action_never_deleted_at
+============================== 1 failed in 0.69s ===============================
 ```
 
 ## Green
 
-After `copies.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [100%]
+
+============================== 1 passed in 0.59s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_project_erasure.py . [10
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/244 on voc-lead's train 15 as 7.390.00 (at de1b9b9d9, tree ac79cf73), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 30 (at 5a86bab0d) as 7.390.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

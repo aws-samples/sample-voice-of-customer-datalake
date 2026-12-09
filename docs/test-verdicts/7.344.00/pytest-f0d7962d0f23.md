@@ -1,12 +1,12 @@
 ---
 item: 7.344.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_past_its_first_invocation_waits_like_an_erasure
-digest: cad43e627e1bf8f1d5cc5b1ba475442f8c45ffdd2bdfa5622b452e996f64c8d4
+digest: 25c0c2df91646a06095777c8096cab4753d57ed0c99456757d979f032d5fcca6
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
+_____ test_a_daily_window_past_its_first_invocation_waits_like_an_erasure ______
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:267: in test_a_daily_window_past_its_first_invocation_waits_like_an_erasure
+    assert result['status'] == 'waiting'
 E   AssertionError: assert 'completed' == 'waiting'
 E     
 E     - waiting
 E     + completed
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,300+0000","service":"test-voc","mode":"retention","tries":1,"workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_past_its_first_invocation_waits_like_an_erasure
-========================= 1 failed, 1 warning in 0.39s =========================
+============================== 1 failed in 0.40s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
+
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+
+============================== 1 passed in 0.35s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.36s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
+
+============================== 1 passed in 0.35s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.344.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 18 (at a2c912d05) as 7.344.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

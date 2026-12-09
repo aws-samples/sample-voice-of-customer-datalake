@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_job_is_not_refused_as_the_deployments_would_be
-digest: ce100f90b6d2fb48a3b87c4e400d582ec21c0b50ac45a3ea117b09385d328929
+digest: 491dfe1bc01741abb78c61699668c01e0b55a8aa83b327db3674089807918319
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,70 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py F          [100%]
+__ test_past_the_mark_defaults_job_is_not_refused_as_the_deployments_would_be __
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py:63: in test_past_the_mark_defaults_job_is_not_refused_as_the_deployments_would_be
+    assert result['status'] == 'completed'
 E   AssertionError: assert 'failed' == 'completed'
 E     
 E     - completed
 E     + failed
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,282+0000","service":"test-voc","workspace_id":"ws_01M9DASFRDR033HGPHJNR74X9R"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,392+0000","service":"test-voc","mode":"erase","error_type":"DeploymentMoved","workspace_id":"ws_01M9DASFRDR033HGPHJNR74X9R"}
+{"_aws": {"Timestamp": 1796817600392, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "DeploymentMoved", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+ERROR    test-voc:handler.py:1514 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_past_the_mark_defaults_job_is_not_refused_as_the_deployments_would_be
-========================= 1 failed, 1 warning in 0.49s =========================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
+
+============================== 1 passed in 0.54s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +123,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

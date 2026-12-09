@@ -1,12 +1,12 @@
 ---
 item: 7.481.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-digest: ad052a3b429e232df41f876a3ca7d5a6682269857d45588dc1818364ba9dd640
+digest: 001d62498c6a00904b804a3f38541a803a5beed2d41b665405b872ec6ed964fd
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-b/author
-sha: 698db5706
-tree: 24e83fc53cad32a17c126eb4da1c7d847a208ec9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,39 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py F [100%]
+__________ test_a_workspaces_own_erasure_clears_its_asks_senders_only __________
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py:57: in test_a_workspaces_own_erasure_clears_its_asks_senders_only
+    assert _sender(table, mine, A) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_2cd8cd58569abcf0', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_731337d72cca0b8c', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,347+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"erase_person:245","message":"Participant erased","timestamp":"2026-12-09 12:00:00,401+0000","service":"test-voc","person_id":"per_1130dae1ca75eb49","lists":1,"asks":0,"tokens":0,"projects":1,"index_rows_kept":0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
+INFO     test-voc:participants_erasure.py:245 Participant erased
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py::test_a_workspaces_own_erasure_clears_its_asks_senders_only
-========================= 1 failed, 1 warning in 0.67s =========================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `participants.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+
+============================== 1 passed in 0.49s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_senders.py . [100%]
+
+============================== 1 passed in 0.49s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_participant_erasure_workspace_sende
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 31 as 7.481.00 (at 698db5706, tree 24e83fc5), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

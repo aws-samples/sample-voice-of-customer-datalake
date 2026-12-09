@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
-digest: d1f027b1546a45cf46b651c287e458e8f3412f3f2675d9da4baec99a4ba4b808
+digest: e90a2e6bd2e621f0b2c575a3d6586d9e2bc1191379072cc538d90855f36ea3c4
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,39 +49,66 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
+_______________ test_the_migrating_default_is_read_once_a_phase ________________
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:491: in test_the_migrating_default_is_read_once_a_phase
+    assert reads.call_count == 2  # once for each store phase (feedback, Radar), never once an item
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 4 == 2
-E    +  where 4 = <MagicMock id='260982083123056'>.call_count
+E    +  where 4 = <MagicMock id='277632209122176'>.call_count
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,292+0000","service":"test-voc","workspace_id":"ws_01M9DASFQSHMERXMQD4AP11M92"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_the_migrating_default_is_read_once_a_phase
-========================= 1 failed, 1 warning in 0.73s =========================
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
+
+============================== 1 passed in 0.56s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

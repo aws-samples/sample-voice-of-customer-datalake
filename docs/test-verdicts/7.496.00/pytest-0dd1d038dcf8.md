@@ -1,12 +1,12 @@
 ---
 item: 7.496.00
 test: voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_defaults_own_erasure_by_name_under_a_broken_guard_ends_failed_never_walking_default_only
-digest: 2f7de22d4c6f4413cc7a838f113deb81412362dda87805ad7d2c4bf2f2580c27
+digest: 0eeccb6ba3fad274efc7fce371a5a4fb8c63e25964902c1e09b785b38f03d96a
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_defaults_own_erasure_by_name_under_a_broken_guard_ends_failed_never_walking_default_only _
@@ -59,14 +59,18 @@ E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,264+0000","service":"test-voc","workspace_id":"ws_01M9DASFR5FBY3CW3DGB6HYZ2R"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_defaults_own_erasure_by_name_under_a_broken_guard_ends_failed_never_walking_default_only
-========================= 4 failed, 12 passed in 4.59s =========================
+============================== 1 failed in 1.29s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -78,7 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py .    [100%]
 
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
@@ -110,3 +114,4 @@ voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py .    [100%]
 ## Reasons
 
 The reverse reach (7.469.00's ``_as_the_deployment``): with no guard naming a workspace while the mark names default, default's job by name would walk default only and miss the deployment's originals; it stops, named. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

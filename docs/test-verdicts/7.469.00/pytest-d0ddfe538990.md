@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock
-digest: 8e01f6cf60eda9337ab086188457c96f2e52be15d68e0087a56ba3c5d798e45a
+digest: 19ed3d73f2e5e21bc75b46ad3f82c7a923953c366e4541734c1c4c442fc8feb3
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,69 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py F     [100%]
+_ test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock _
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:49: in test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock
+    assert lock['locked_at'] > LONG_AGO.isoformat()   # renewed while it waits, not left to go stale
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert '2026-01-01T00:00:00+00:00' > '2026-01-01T00:00:00+00:00'
-E    +  where '2026-01-01T00:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xe13a6c251200>()
-E    +    where <built-in method isoformat of datetime.datetime object at 0xe13a6c251200> = datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc).isoformat
+E    +  where '2026-01-01T00:00:00+00:00' = <built-in method isoformat of datetime.datetime object at 0xeaad415b2eb0>()
+E    +    where <built-in method isoformat of datetime.datetime object at 0xeaad415b2eb0> = datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc).isoformat
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,252+0000","service":"test-voc","workspace_id":"ws_01M9DASFQJ5SVS83T9YJ598X20"}
+{"level":"INFO","location":"take:96","message":"The migration lock is held by another holder","timestamp":"2026-12-09 12:00:00,408+0000","service":"test-voc","mode":"erase","tries":26,"workspace_id":"ws_01M9DASFQJ5SVS83T9YJ598X20"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+INFO     test-voc:migration_hold.py:96 The migration lock is held by another holder
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_waiting_for_the_migration_lock_renews_its_own_lock
-========================= 1 failed, 1 warning in 0.59s =========================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+
+============================== 1 passed in 0.48s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
+
+============================== 1 passed in 0.48s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

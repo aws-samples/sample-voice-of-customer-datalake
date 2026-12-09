@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py::TestTheFilter::test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
-digest: c5095369b7a7e6f6ceea66aaf85a94bf0c1c1cd4c2e0cc380e6f673565ad59cb
+digest: 797f2565b3a1e6bbb85338cb56d781a54d727bcda27271fdb88e3ff6ca3d80c1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: 627bd96ca9093c6dea643de8662f532c4a137f97
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -48,23 +48,23 @@ index 966939ae2..2887c8643 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestTheFilter.test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only _
-voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py:489: in test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
+voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py:474: in test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
     assert not retention.erase_matches({**row, 'pk': pk}, 'source', 'web', 'web', scope)
 E   AssertionError: assert not True
-E    +  where True = <function erase_matches at 0xe91d9b1459b0>({'sk': 'FEEDBACK#1', 'source_platform': 'web', 'pk': 'SOURCE#web'}, 'source', 'web', 'web', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function erase_matches at 0xe91d9b1459b0> = retention.erase_matches
-
+E    +  where True = <function erase_matches at 0xf3c694025f30>({'sk': 'FEEDBACK#1', 'source_platform': 'web', 'pk': 'SOURCE#web'}, 'source', 'web', 'web', WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function erase_matches at 0xf3c694025f30> = retention.erase_matches
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py::TestTheFilter::test_a_named_whole_source_erasure_reaches_that_workspaces_own_items_only
-========================= 1 failed, 42 passed in 6.50s =========================
+============================== 1 failed in 0.13s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +76,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.25s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py . [100%]
-
-============================== 1 passed in 0.24s ===============================
+============================== 1 passed in 0.10s ===============================
 ```
 
 ```
@@ -102,9 +89,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py . [100%]
 
-============================== 1 passed in 0.24s ===============================
+============================== 1 passed in 0.10s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_named_workspace_erasure.py . [100%]
+
+============================== 1 passed in 0.10s ===============================
 ```
 
 ## Reasons
 
 7.475.00: default's own whole-source job (the worker lets no other workspace name one: ``_named_workspace``) matches its own items of the source, never the deployment's, another workspace's or another source's. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

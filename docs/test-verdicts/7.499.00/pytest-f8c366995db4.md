@@ -1,12 +1,12 @@
 ---
 item: 7.499.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-digest: 08df678443f0b9578b8c8d55ca5feaaa344a03aedc2283607c0c434d5eeba88b
+digest: d341b19108d36da88d3307fa503a48dab309d64a5d316c139dab9e042691413e
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -51,41 +51,63 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-data
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py F [100%]
+_____ test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun _____
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py:91: in test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
+    assert _restarters(table, child) == (ERASED, ERASED)
 E   AssertionError: assert ('erased:pers...7d5e1f0a3b9c') == ('erased:pers...rased:person')
 E     
 E     At index 1 diff: 'b6a3e0c2-4f1d-4b8e-9c2a-7d5e1f0a3b9c' != 'erased:person'
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py::test_a_stop_between_the_child_s_two_updates_is_finished_by_the_rerun
-========================= 1 failed, 1 warning in 0.79s =========================
+============================== 1 failed in 0.52s ===============================
 ```
 
 ## Green
 
-After `engineering_actors.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+
+============================== 1 passed in 0.50s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py . [100%]
+
+============================== 1 passed in 0.50s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +118,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_actors_child_order.py .
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.499.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

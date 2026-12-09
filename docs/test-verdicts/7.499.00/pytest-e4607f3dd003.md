@@ -1,12 +1,12 @@
 ---
 item: 7.499.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestAnEndedRunThePersonActedOn::test_every_place_naming_them_names_the_marker_and_nothing_else_moves
-digest: 25ac81192868a0cc18e4aaef432332d4002f5a805d1c0f78174e082d9406febf
+digest: ee366dc22079047b8187149ccb36f267d2597f77a8bde0ba53905829ca000657
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,44 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-data
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py F [100%]
+_ TestAnEndedRunThePersonActedOn.test_every_place_naming_them_names_the_marker_and_nothing_else_moves _
 voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py:174: in test_every_place_naming_them_names_the_marker_and_nothing_else_moves
+    assert _rows(engineering, RUN_ENDED) == expected
 E   AssertionError: assert {'CHILD#01JE0...d', ...}, ...} == {'CHILD#01JE0...d', ...}, ...}
 E     
 E     Omitting 8 identical items, use -vv to show
 E     Differing items:
-E     {'GO#person': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'GO#person', 'kind': 'person_go', 'by': 'erased:person', ...}} != {'GO#person': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'GO#person', 'kind': 'person_go', 'by': 'human:erased:person', ...}}
-E     {'TASK#coordinate': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'TASK#coordinate', 'task_id': 'coordinate', 'role': 'coordinator', ...}} != {'TASK#coordinate': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'TASK#c...
+E     {'DIRECTION#v000001': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'DIRECTION#v000001', 'kind': 'direction', 'version': Decimal('1'), ...}} != {'DIRECTION#v000001': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'DIRECTION#v000001', 'kind': 'direction', 'version': Decimal('1'), ...}}
+E     {'TASKLOG#coordinate#2026-11-21T10:00:00+00:00#failed': {'pk': 'WS#default#RUN#01JE0000000000000000000001', 'sk': 'TASKLOG#coordinate#2026-11-21T10:00:00+00:00#failed', 'task_id': 'coordinate', 'state': 'faile...
 E     
 E     ...Full output truncated, use '-vv' to show
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py::TestAnEndedRunThePersonActedOn::test_every_place_naming_them_names_the_marker_and_nothing_else_moves
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `engineering_actors.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py . [100%]
+
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_actor_erasure.py . [100
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.499.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

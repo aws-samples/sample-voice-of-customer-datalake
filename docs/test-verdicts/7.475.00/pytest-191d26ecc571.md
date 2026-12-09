@@ -1,12 +1,12 @@
 ---
 item: 7.475.00
 test: voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
-digest: 4f9e1db596aafd215cdc428a61ffe251526a3028b01ca8f7dc00278b0fe5b007
+digest: 1c75c25c144f907f68ed0ea711b4d9b5947d2a44c980befc44c0f046e16a8549
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-k/author
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -28,19 +28,20 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/jobs/retention/handler.py`, `raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []` became `raw_phase = []  # voc-eval3 break`. In my scratch tree at train 30's frozen sha (5a86bab0d) with the landing fix staged (tree ad970e4a, the staged files copied in and checked equal to the index); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) In `voc-datalake/lambda/jobs/retention/handler.py`, `raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []` became `raw_phase = []  # voc-eval3 break`. In my scratch tree at train 30's frozen sha (5a86bab0d) with the landing fix staged (tree ad970e4a, the staged files copied in and checked equal to the index); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+index 54594d549..e71455798 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1179,7 +1179,7 @@
-     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
+@@ -1227,7 +1227,7 @@ def _phases(walk: Walk) -> list[str]:
+     boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
      if walk.run.get('workspace_id'):
          # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
 -        raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
 +        raw_phase = []  # voc-eval3 break
-         return [*phases, *radar_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
+         return [*phases, *radar_phase, *boards_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
                  *workspace_lineage]
      phases.extend(radar_phase)
 ```
@@ -58,12 +59,12 @@ E
 E     Left contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/web_trustpilot_example_air/2025/12/31/orphan.json'
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,370+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,327+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py::test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
@@ -80,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -93,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -106,10 +107,11 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_default_whole_source_erasure.py . [100%]
 
-============================== 1 passed in 0.51s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
 `test_defaults_job_erases_its_items_of_the_source_and_its_own_folders_only`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helper's patch over a91965544 (voc-eval3's 18:4x (12-08) line in voc-lead.md) and run again here.
 - **Re-recorded** by voc-eval3/1: train 31's frozen sha (698db5706) with voc-lead's landing fixes staged (tree 25b4f4f7): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

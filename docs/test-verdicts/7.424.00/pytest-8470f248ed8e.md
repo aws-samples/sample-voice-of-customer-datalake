@@ -1,12 +1,12 @@
 ---
 item: 7.424.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-digest: acd5c4639c5de02ccc90729a65aa3629870f7849746432c7a9d678ba788ff9d7
+digest: 04c16829330424018603dd375235f4ee68e224f7aec52086b018a8fba89e293e
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: 740b2ee67d10e00388c7fb8af9e69e862619880e
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -56,11 +56,11 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py:126: 
     assert _rows(engineering, memory_erasure.person_partition('default', dana)) == []
 E   AssertionError: assert [{'pk': 'WS#d...al('1'), ...}] == []
 E     
-E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#dba02a93-c703-4707-a8c2-cc5f6afeca74', 'sk': 'CONF#amem_ad6c803194d3385b#0ef3c9fc0319a0a120a023d3', 'source': 'person:dba02a93-c703-4707-a8c2-cc5f6afeca74', 'comment_url': '', ...}
+E     Left contains 4 more items, first extra item: {'pk': 'WS#default#AMEM#PERSON#9db58d30-7bc5-40a5-8ecb-1037518481f7', 'sk': 'CONF#amem_75937baad14377f8#129cad67120dafa79dfac601', 'source': 'person:9db58d30-7bc5-40a5-8ecb-1037518481f7', 'comment_url': '', ...}
 E     Use -v to get more diff
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py::TestWithTheScopeSet::test_the_persons_memory_m2_left_under_default_is_erased
-============================== 1 failed in 0.53s ===============================
+============================== 1 failed in 0.54s ===============================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_engineering_erasure_scopes.py . [100%]
 
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.52s ===============================
 ```
 
 ## Reasons
@@ -112,3 +112,4 @@ With the scope set, an erasure reaches the person's agent memory M2 left under `
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d): the entry moved with the train's edits to the copy engine, M1's families and the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 27's frozen sha (a38210c7d) with voc-mp-j's landing fix staged (tree 605ae714: the retention people-fields policy moved to its own construct, the split CDK tests, person_fields.py's public listing_pk): the entry moved with the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

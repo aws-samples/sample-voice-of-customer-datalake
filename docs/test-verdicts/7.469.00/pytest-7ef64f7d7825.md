@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_flipped_run_failing_before_its_setup_frees_the_migration_lock
-digest: 8bffc5955068901f093d6d991900a6d5491f23ad08c8d756cbe1da16366f092f
+digest: 13d3a7caa442380de4bc89f6c8371b8598bc33607d9ed71575352754601d3f1f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -47,42 +47,72 @@ diff --git a/voc-datalake/lambda/jobs/retention/migration_hold.py b/voc-datalake
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py F  [100%]
+_____ test_a_flipped_run_failing_before_its_setup_frees_the_migration_lock _____
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py:45: in test_a_flipped_run_failing_before_its_setup_frees_the_migration_lock
+    assert migration_lock.holder(aws['aggregates'], datetime.now(UTC)) is None   # released as the deployment's run
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 'erasure-r1' is None
-E    +  where 'erasure-r1' = <function holder at 0xef6d8d435380>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 8, 12, 0, 0, 400564, tzinfo=datetime.timezone.utc))
-E    +    where <function holder at 0xef6d8d435380> = migration_lock.holder
-E    +    and   datetime.datetime(2026, 12, 8, 12, 0, 0, 400564, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xb342af962cb8>(datetime.timezone.utc)
-E    +      where <built-in method now of type object at 0xb342af962cb8> = datetime.now
+E    +  where 'erasure-r1' = <function holder at 0xf446ba146da0>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 9, 12, 0, 0, 334085, tzinfo=datetime.timezone.utc))
+E    +    where <function holder at 0xf446ba146da0> = migration_lock.holder
+E    +    and   datetime.datetime(2026, 12, 9, 12, 0, 0, 334085, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xabbef9122cb8>(datetime.timezone.utc)
+E    +      where <built-in method now of type object at 0xabbef9122cb8> = datetime.now
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,307+0000","service":"test-voc","workspace_id":"ws_01M9DASFQZV2FMGWKFP0F1V5NV"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,327+0000","service":"test-voc","mode":"erase","error_type":"ValueError","workspace_id":"ws_01M9DASFQZV2FMGWKFP0F1V5NV"}
+{"_aws": {"Timestamp": 1796817600327, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "ValueError", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+ERROR    test-voc:handler.py:1514 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py::test_a_flipped_run_failing_before_its_setup_frees_the_migration_lock
-========================= 1 failed, 1 warning in 0.51s =========================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
 
-After `migration_hold.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
+
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +123,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_carried.py .  [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

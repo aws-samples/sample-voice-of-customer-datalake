@@ -1,12 +1,12 @@
 ---
 item: 7.386.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder
-digest: d1f027b1546a45cf46b651c287e458e8f3412f3f2675d9da4baec99a4ba4b808
+digest: e90a2e6bd2e621f0b2c575a3d6586d9e2bc1191379072cc538d90855f36ea3c4
 verdict: ACCEPT
-evaluator: voc-eval/244
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: de1b9b9d9
-tree: ac79cf733585e7e2699cc942537962c962e6faa9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,15 +30,16 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-An erasure's sweep of a board row's raw folder leaves that folder's copy in the migrating default.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) An erasure's sweep of a board row's raw folder leaves that folder's copy in the migrating default.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/boards.py b/voc-datalake/lambda/jobs/retention/boards.py
+index 1c8c41106..dc2f3acef 100644
 --- a/voc-datalake/lambda/jobs/retention/boards.py
 +++ b/voc-datalake/lambda/jobs/retention/boards.py
-@@ -333,7 +333,7 @@
-         if folder is None or not self._bucket:
-             return
+@@ -430,7 +430,7 @@ class BoardEraser:
+         # (a workspace's own folder has no migration copy: the copy is of the deployment's raw/, and
+         # migration_copy_key answers None for a key outside it)
          copied = retention.migration_copy_key(folder, self._copy) if self._copy is not None else None
 -        for each in ([copied] if copied is not None else []) + [folder]:
 +        for each in [folder]:
@@ -49,43 +50,69 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards.py b/voc-datalake/lambda/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py F [100%]
+____ test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder _____
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py:478: in test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder
+    assert _keys(aws) == {keys['sup_0000000000bb'], copies['sup_0000000000bb']}
 E   AssertionError: assert {'raw/feature...0bb/abc.json'} == {'raw/feature...0bb/abc.json'}
 E     
 E     Extra items in the left set:
-E     'ws/ws_01M95KKAX296JSG9QBJQJ1XNMA/raw/feature_requests/2026/03/04/sup_0000000000aa/abc.json'
-E     'ws/ws_01M95KKAX296JSG9QBJQJ1XNMA/raw/feature_requests/2026/03/04/fr_000000000001/abc.json'
+E     'ws/ws_01M9DASFZJ4HD4C56PEVVBJDD4/raw/feature_requests/2026/03/04/fr_000000000001/abc.json'
+E     'ws/ws_01M9DASFZJ4HD4C56PEVVBJDD4/raw/feature_requests/2026/03/04/sup_0000000000aa/abc.json'
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,613+0000","service":"test-voc","workspace_id":"ws_01M9DASFZJ4HD4C56PEVVBJDD4"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py::test_an_erasure_by_email_sweeps_the_copies_of_a_board_rows_raw_folder
-========================= 1 failed, 1 warning in 0.67s =========================
+============================== 1 failed in 0.91s ===============================
 ```
 
 ## Green
 
-After `boards.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+
+============================== 1 passed in 0.56s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
+
+============================== 1 passed in 0.57s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +124,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_object_copies.py . [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/243 on voc-lead's train 14 as 7.386.00 (at 98abe1c11, tree 4e627c84), the first record of this test at its landing number: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/244 on voc-lead's train 15 (at de1b9b9d9) as 7.386.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

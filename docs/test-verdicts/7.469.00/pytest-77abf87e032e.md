@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-digest: 8e01f6cf60eda9337ab086188457c96f2e52be15d68e0087a56ba3c5d798e45a
+digest: 19ed3d73f2e5e21bc75b46ad3f82c7a923953c366e4541734c1c4c442fc8feb3
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py F     [100%]
+___________ test_past_the_mark_defaults_job_moves_both_data_versions ___________
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py:35: in test_past_the_mark_defaults_job_moves_both_data_versions
+    assert versions.get(f'WS#{default}#METRIC#meta') == 1   # default's copies went: its readers' caches move on
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert None == 1
-E    +  where None = <built-in method get of dict object at 0xfb55cf6fb280>('WS#ws_01M9ARCRVMQSRT6ZM1TWDR0N8Y#METRIC#meta')
-E    +    where <built-in method get of dict object at 0xfb55cf6fb280> = {'METRIC#meta': Decimal('1')}.get
+E    +  where None = <built-in method get of dict object at 0xe9844a7af540>('WS#ws_01M9DASFRJAAJ405P5M009KKQ1#METRIC#meta')
+E    +    where <built-in method get of dict object at 0xe9844a7af540> = {'METRIC#meta': Decimal('1')}.get
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,277+0000","service":"test-voc","workspace_id":"ws_01M9DASFRJAAJ405P5M009KKQ1"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py::test_past_the_mark_defaults_job_moves_both_data_versions
-========================= 1 failed, 1 warning in 0.64s =========================
+============================== 1 failed in 0.56s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
+
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach_owed.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

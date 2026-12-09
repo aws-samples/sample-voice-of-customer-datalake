@@ -1,12 +1,12 @@
 ---
 item: 7.483.00
 test: voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_a_deployment_erasure_meeting_a_mark_for_another_workspace_ends_failed_saying_what_to_do
-digest: 74a1a4545c55c4a846fa32047ae7768c50604f068b8888548beaca01df6d3bfd
+digest: fba08bd70c640f9f052bfb0921da6d28f688b95860f2691a2b22acc189baf672
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_deployment_erasure_meeting_a_mark_for_another_workspace_ends_failed_saying_what_to_do _
@@ -56,14 +56,21 @@ voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py:34: in test_a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   assert "the deployment's cut-over mark is faulty (it names no workspace the default slug guard holds): ask the operator runni...emoving it is M4's rollback, once built, which returns default to migrating in the same write), then run the job again" in 'Run failed (MalformedMark)'
 E    +  where "the deployment's cut-over mark is faulty (it names no workspace the default slug guard holds): ask the operator runni...emoving it is M4's rollback, once built, which returns default to migrating in the same write), then run the job again" = MalformedMark.what_to_do
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,276+0000","service":"test-voc","workspace_id":"ws_01M9DASFRHT6G2KF101G86KDPV"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,372+0000","service":"test-voc","mode":"erase","error_type":"MalformedMark","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796817600373, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "MalformedMark", "RetentionRunFailed": 1}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+ERROR    test-voc:handler.py:1514 Retention run failed
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_a_deployment_erasure_meeting_a_mark_for_another_workspace_ends_failed_saying_what_to_do
-========================= 1 failed, 5 passed in 1.16s ==========================
+============================== 1 failed in 0.48s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -75,20 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.42s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
-
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -101,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.45s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
 
 `test_a_deployment_erasure_meeting_a_mark_for_another_workspace_ends_failed_saying_what_to_do`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

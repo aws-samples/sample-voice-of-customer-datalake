@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_a_job_begun_before_the_mark_is_refused_named_when_it_resumes_after
-digest: ce100f90b6d2fb48a3b87c4e400d582ec21c0b50ac45a3ea117b09385d328929
+digest: 491dfe1bc01741abb78c61699668c01e0b55a8aa83b327db3674089807918319
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,14 +30,15 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A job begun as default's own walk before the mark is no longer refused when it resumes after the mark; it flips and completes.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) A job begun as default's own walk before the mark is no longer refused when it resumes after the mark; it flips and completes.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+index 54594d549..f3e048a56 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -414,7 +414,7 @@
-     # selects nothing
+@@ -479,7 +479,7 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
+         as_deployment = guard == scope.ws and marks_the_default(workspaces, scope.ws)
      if carried and not as_deployment:
          raise ValueError('The run was carried as the deployment of a workspace no mark names')
 -    if as_deployment and not carried and run['generation'] > 0:
@@ -49,41 +50,68 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py F          [100%]
+___ test_a_job_begun_before_the_mark_is_refused_named_when_it_resumes_after ____
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py:94: in test_a_job_begun_before_the_mark_is_refused_named_when_it_resumes_after
+    assert status == 'failed'   # never completed with a miss
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,260+0000","service":"test-voc","workspace_id":"ws_01M9DASFQTPPMKGBPED6SK8EGE"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_a_job_begun_before_the_mark_is_refused_named_when_it_resumes_after
-========================= 1 failed, 1 warning in 0.56s =========================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
+
+============================== 1 passed in 0.47s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

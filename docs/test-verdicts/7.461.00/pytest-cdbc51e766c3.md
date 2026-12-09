@@ -1,12 +1,12 @@
 ---
 item: 7.461.00
 test: voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_an_erasure_by_email_runs_as_before
-digest: 0d8a8fbd52263d450c819bcb92746b95177f9b51bed82a7f39117dc50c9aefae
+digest: d09909e1f6a7d3a53edbc47cf1c24dc32a241075108e1635a235eec09a64621c
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 5a86bab0ddc4cfd09c32b5a281c021b9e210b09d
-tree: ad970e4a9c0aa941b0adb3156d5503f27019bde1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -64,15 +64,15 @@ E
 E     - completed
 E     + failed
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-08 12:00:00,266+0000","service":"test-voc","workspace_id":"ws_01M9ARCRR7947V47B6CFAAMRQT"}
-{"level":"ERROR","location":"_run:1467","message":"Retention run failed","timestamp":"2026-12-08 12:00:00,355+0000","service":"test-voc","mode":"erase","error_type":"DeploymentMoved","workspace_id":"DEPLOYMENT"}
-{"_aws": {"Timestamp": 1796731200355, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "DeploymentMoved", "RetentionRunFailed": 1}
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,270+0000","service":"test-voc","workspace_id":"ws_01M9DASFRBBJWG13191MAW7Q7G"}
+{"level":"ERROR","location":"_run:1514","message":"Retention run failed","timestamp":"2026-12-09 12:00:00,337+0000","service":"test-voc","mode":"erase","error_type":"DeploymentMoved","workspace_id":"DEPLOYMENT"}
+{"_aws": {"Timestamp": 1796817600337, "CloudWatchMetrics": [{"Namespace": "VoC", "Dimensions": [["service"], ["service", "error_type"]], "Metrics": [{"Name": "RetentionRunFailed", "Unit": "Count"}]}]}, "service": "test-voc", "error_type": "DeploymentMoved", "RetentionRunFailed": 1}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc:platform_workspaces.py:195 Default created for the migration
-ERROR    test-voc:handler.py:1467 Retention run failed
+ERROR    test-voc:handler.py:1514 Retention run failed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py::test_after_writes_open_an_erasure_by_email_runs_as_before
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
@@ -89,20 +89,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
-============================== 1 passed in 0.57s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
-
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
@@ -116,6 +103,19 @@ collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 
 ============================== 1 passed in 0.57s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
+
+============================== 1 passed in 0.54s ===============================
 ```
 
 ## Reasons
@@ -130,3 +130,4 @@ voc-datalake/lambda/jobs/retention/test/test_deployment_moved.py .       [100%]
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.461.00: a later carry edited this test's file or its chain, which moved its digest.
 - **Re-recorded** by voc-eval3/1: train 29's frozen sha (e1b8b3850) with voc-lead's landing fix staged (tree 43c81783), taken for voc-eval (the Mac's 16:06 split, voc-eval's t29_part2.json): the entry moved with 7.469.00's edits to its test file; the verdict's own Break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 30's frozen sha (5a86bab0d) with voc-mp-k's landing fix staged (tree ad970e4a): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

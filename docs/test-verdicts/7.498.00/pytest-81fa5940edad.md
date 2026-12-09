@@ -1,12 +1,12 @@
 ---
 item: 7.498.00
 test: voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-digest: 158cdb6e0dcfe8f52eda6c5e7928d6431ee8da49502313c042e150b267c6893a
+digest: 50fc299c4bb9f8eb936f11ea1310d32a750096d12fdbcec3885ad9054bdee990
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,67 @@ diff --git a/voc-datalake/lambda/jobs/retention/person_walks.py b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py F [100%]
+___ TestAWorkspacesOwnErasure.test_it_reaches_that_workspace_s_personas_only ___
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py:147: in test_it_reaches_that_workspace_s_personas_only
-E   AssertionError: assert (None, '45421...45d03b9679a0') == (None, None)
+    assert _copiers(aws, WS) == (None, None)
+E   AssertionError: assert (None, '10c7a...bd7a6840682b') == (None, None)
 E     
-E     At index 1 diff: '45421641-21d1-44ab-ba52-45d03b9679a0' != None
+E     At index 1 diff: '10c7a5d2-b0d5-437a-8b0a-bd7a6840682b' != None
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"WARNING","location":"_first_day:165","message":"Workspace erasure Scans voc-feedback: its workspace names no creation time","timestamp":"2026-12-09 12:00:00,403+0000","service":"test-voc","job_id":"er_00000000c0de","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+WARNING  test-voc:item_walk.py:165 Workspace erasure Scans voc-feedback: its workspace names no creation time
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py::TestAWorkspacesOwnErasure::test_it_reaches_that_workspace_s_personas_only
-========================= 1 failed, 1 warning in 0.83s =========================
+============================== 1 failed in 0.59s ===============================
 ```
 
 ## Green
 
-After `person_walks.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+
+============================== 1 passed in 0.51s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+
+============================== 1 passed in 0.53s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
+
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +120,4 @@ voc-datalake/lambda/jobs/retention/test/test_persona_copier_erasure.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.498.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

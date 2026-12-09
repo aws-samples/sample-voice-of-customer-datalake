@@ -1,12 +1,12 @@
 ---
 item: 7.483.00
 test: voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_an_erasure_by_email_meeting_it_ends_failed_too
-digest: 74a1a4545c55c4a846fa32047ae7768c50604f068b8888548beaca01df6d3bfd
+digest: fba08bd70c640f9f052bfb0921da6d28f688b95860f2691a2b22acc189baf672
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: 698db5706011bbda3d798443396de5e31dc25818
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _____________ test_an_erasure_by_email_meeting_it_ends_failed_too ______________
@@ -57,14 +57,18 @@ E   AssertionError: assert 'completed' == 'failed'
 E     
 E     - failed
 E     + completed
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,287+0000","service":"test-voc","workspace_id":"ws_01M9DASFRWNVWGDYS52JDMBMS2"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py::test_an_erasure_by_email_meeting_it_ends_failed_too
-========================= 4 failed, 22 passed in 2.75s =========================
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -76,20 +80,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 0.54s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
-
-============================== 1 passed in 0.63s ===============================
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
@@ -102,9 +93,23 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
 
-============================== 1 passed in 1.01s ===============================
+============================== 1 passed in 0.47s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/jobs/retention/test/test_mark_fault_erasure.py .     [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
 
 `test_an_erasure_by_email_meeting_it_ends_failed_too`: as its name says. Real path: voc-retention's erasure job (jobs/retention/handler.py and shared/retention.py's filter) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (4 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged GO by another evaluator on the helper's own commit; these breaks are mine, written here on the carried code.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

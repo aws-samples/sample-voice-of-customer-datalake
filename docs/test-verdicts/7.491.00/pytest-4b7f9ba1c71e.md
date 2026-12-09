@@ -1,12 +1,12 @@
 ---
 item: 7.491.00
 test: voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place
-digest: bcabc525697ff5a248529527c2ec4b81f4b4ec498c45d8714802370084a0894d
+digest: c686d0a421e929050700cc2e419b6279afb1c1684c35ffdeb2d8eb5e5feb2855
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,63 @@ diff --git a/voc-datalake/lambda/jobs/retention/boards.py b/voc-datalake/lambda/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py F [100%]
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:65: in test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place
+_ test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place _
+voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py:66: in test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place
+    assert ('reporter_email' in meta, 'reporter_name' in meta, meta['title']) == (False, False, 'Split invoices')
 E   AssertionError: assert (True, True, 'Split invoices') == (False, False...lit invoices')
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place
-========================= 1 failed, 1 warning in 0.55s =========================
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `boards.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
+
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +116,4 @@ voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py . [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.491.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.469.00
 test: voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_before_the_mark_defaults_job_walks_default_only
-digest: ce100f90b6d2fb48a3b87c4e400d582ec21c0b50ac45a3ea117b09385d328929
+digest: 491dfe1bc01741abb78c61699668c01e0b55a8aa83b327db3674089807918319
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,88 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-With no mark at all, a workspace's job is still run as the deployment's scope, so default's job before the mark reaches the deployment's rows.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) With no mark at all, a workspace's job is still run as the deployment's scope, so default's job before the mark reaches the deployment's rows.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+index 54594d549..4a412a694 100644
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -410,7 +410,7 @@
-         if carried is not None:
-             raise ValueError('The run was carried as the deployment for a field that never runs so')
-         return False   # an erasure by email keeps its own walk: run as the deployment it would reach every workspace
--    as_deployment = marked_workspace(workspaces) == scope.ws   # read at each invocation: a carried flag alone
-+    as_deployment = marked_workspace(workspaces) in (scope.ws, None)  # voc-eval break   # read at each invocation: a carried flag alone
-     # selects nothing
+@@ -476,7 +476,7 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
+             raise FaultyGuard('the slug guard names no workspace while the cut-over mark names this one')
+         as_deployment = False
+     else:
+-        as_deployment = guard == scope.ws and marks_the_default(workspaces, scope.ws)
++        as_deployment = guard == scope.ws and (marks_the_default(workspaces, scope.ws) or __import__('shared.migration_mark', fromlist=['_']).marked_workspace(workspaces) is None)  # voc-eval3 break
      if carried and not as_deployment:
          raise ValueError('The run was carried as the deployment of a workspace no mark names')
+     if as_deployment and not carried and run['generation'] > 0:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py F          [100%]
+_____________ test_before_the_mark_defaults_job_walks_default_only _____________
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py:73: in test_before_the_mark_defaults_job_walks_default_only
+    assert (_left(aws), _left(aws, default)) == ({'deployments'}, {'john'})   # the deployment's untouched
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert (set(), {'john'}) == ({'deployments'}, {'john'})
 E     
 E     At index 0 diff: set() != {'deployments'}
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"create_default:195","message":"Default created for the migration","timestamp":"2026-12-09 12:00:00,242+0000","service":"test-voc","workspace_id":"ws_01M9DASFQ7A8Z0S82SXDXZJZ2M"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:platform_workspaces.py:195 Default created for the migration
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py::test_before_the_mark_defaults_job_walks_default_only
-========================= 1 failed, 1 warning in 0.53s =========================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.32s =========================
+
+============================== 1 passed in 1.27s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.38s =========================
+
+============================== 1 passed in 1.26s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
-========================= 1 passed, 1 warning in 1.35s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
+
+============================== 1 passed in 1.23s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +122,4 @@ voc-datalake/lambda/jobs/retention/test/test_reverse_reach.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 29 as 7.469.00 (at e1b8b3850, tree 1ea02c5e), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

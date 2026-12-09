@@ -1,12 +1,12 @@
 ---
 item: 7.500.00
 test: voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once
-digest: 5884a894d8c048df7b0d00c079a516c30188b9fc2ad1ca4d8bf2c88d12fd99c2
+digest: c589937f78114055df7a12a7b5b84539223970132683e12c99596da815f3b191
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 740b2ee67
-tree: 1b6b4f4fa64ff5445b17c40386d4edb929c7b4f9
+sha: 033a5de5f23453198658b1a67e68c0927a683bc3
+tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,62 @@ diff --git a/voc-datalake/lambda/jobs/retention/engineering_actors.py b/voc-data
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py F [100%]
+_ TestTheCursor.test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once _
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py:178: in test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once
+    assert run.get('engineering_runs_under_way') == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <built-in method get of dict object at 0xf13775d1dec0>('engineering_runs_under_way')
-E    +    where <built-in method get of dict object at 0xf13775d1dec0> = {'engineering_runs_under_way': 2}.get
+E    +  where 2 = <built-in method get of dict object at 0xfe1861de3f80>('engineering_runs_under_way')
+E    +    where <built-in method get of dict object at 0xfe1861de3f80> = {'engineering_runs_under_way': 2}.get
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py::TestTheCursor::test_a_run_under_way_read_one_row_a_page_resumes_and_counts_once
-========================= 1 failed, 1 warning in 0.72s =========================
+============================== 1 failed in 0.47s ===============================
 ```
 
 ## Green
 
-After `engineering_actors.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [100%]
+
+============================== 1 passed in 0.44s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +115,4 @@ voc-datalake/lambda/jobs/retention/test/test_engineering_runs_under_way.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 34 as 7.500.00 (at 740b2ee67, tree 1b6b4f4f), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e), taken for voc-eval (voc-lead's 13:0x ask): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
