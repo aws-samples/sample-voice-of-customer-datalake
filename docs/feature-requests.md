@@ -176,7 +176,9 @@ person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-f
 - A board share link (`/board/<slug>`) opened signed out returns to that board after sign-in, also by the emailed
   link (which carries only `email` + `code`): the slug is kept with the pending sign-in in this browser
   (localStorage `voc-board-otp`, same browser only, like the code) and followed only when it is a well-formed slug;
-  the board page itself says when that board does not exist or is not shared with the person.
+  the board page itself says when that board does not exist or is not shared with the person. A workspace's board
+  (`/board/<workspace>/<slug>`, 7.515.00) keeps its workspace beside the slug, and a new account's sign-up names it
+  (`ClientMetadata.board_workspace`), so that workspace's boards admit it.
 - Why a separate pool: a board token is accepted ONLY by the board routes. Every other API route's authorizer
   knows the app pool alone, so a board user can never read feedback, projects, participants or anything else,
   however their token is used.
@@ -212,8 +214,16 @@ visitor's read never seeds the Sales board. A slug that routes nowhere (unknown,
 workspace may have) answers `Board not found`, exactly as a board the visitor may not use (an active workspace's listing answers, so
 the answers tell at most whether a slug is an active workspace, which its pages and the sign-up show anyway). So does the header from an
 app-pool caller, who keeps the member path, and beside `X-Workspace-Id` (a visitor naming one is no member: the
-member path's 404). The page that sends it is the
-next slice, and so is the share link. Not yet in a workspace:
+member path's 404).
+
+**The page** (7.515.00) is `/board/{workspace slug}/{board slug}`, a request open on it
+`/board/{workspace slug}/{board slug}/{request id}`, and a request looked up `/board/{workspace slug}/requests/{id}`.
+The SPA tells it from the deployment's `/board/{slug}/{request id}` by the shape alone: a request id (`fr_…`) has an
+`_`, which no slug can (`pages/Board/boardHost.ts` `boardPlace`). `/board/login/…` is always the sign-in, so a
+workspace slugged `login` has no public page. Its calls name the workspace in `X-Board-Workspace`, its query cache is
+its own, and filing is shown closed. A board share link is `{frontend}/board/{workspace slug}/{board slug}`. A visitor
+signed in to the app is sent to the app's own page of that board in that workspace, whose gate decides. Not yet in a
+workspace:
 
 - **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
   instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
@@ -224,8 +234,7 @@ next slice, and so is the share link. Not yet in a workspace:
   workspace;
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any
   workspace (default too) gets a 400 (`not_per_workspace_yet`);
-- the share link: the public page `/board/{workspace slug}/{board slug}`, which sends `X-Board-Workspace`, is the
-  next slice (B3c-2), so a workspace's board has no share link yet.
+- a workspace's public chooser: one segment, `/board/{x}`, is always the deployment's board `x`.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
@@ -247,7 +256,7 @@ next slice, and so is the share link. Not yet in a workspace:
 | POST | `/feature-requests/insights/enrich` | **admin** | queue enrichment for up to 200 requests that need it → `{success, queued, remaining}` ([Enrichment](#enrichment)) |
 
 **Board** = `{board_id, slug, name, description, template, fields, statuses, audience, archived, paused,
-request_count, share_url ({FRONTEND_URL}/board/{slug}), created_at, updated_at}` (+ `paused_at` while paused;
+request_count, share_url ({FRONTEND_URL}/board/{slug}; a workspace's board {FRONTEND_URL}/board/{workspace slug}/{slug}, 7.515.00; '' without a front end or for a workspace slugged `login`), created_at, updated_at}` (+ `paused_at` while paused;
 + `created_by`, `paused_by` and the full audience for admins; others get `audience: {mode}`). **Request** carries `board_id`, `status`, `fields` (values by key) and
 `totals` (the template's keys) and, once enriched, `enrichment` ([Enrichment](#enrichment)). **Support** carries its values both as `fields` and at the top level.
 

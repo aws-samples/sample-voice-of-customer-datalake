@@ -14,7 +14,6 @@ import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import ModalShell from '../../components/ModalShell/ModalShell'
 import AddSupportForm from './AddSupportForm'
 import FilingClosedNotice from './FilingClosedNotice'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import AdminControls from './AdminControls'
 import StatusBadge from './StatusBadge'
 import SupportRow from './SupportRow'
@@ -26,7 +25,7 @@ import DescriptionField from './DescriptionField'
 import { descriptionError } from './templateDraft'
 import { TextField } from './FormFields'
 import { REQUEST_LIMITS, displayName } from './boardFormat'
-import { shareLinkFor, useBoardHost, useCurrentBoard } from './boardContext'
+import { shareLinkFor, useBoardHost, useCurrentBoard, useFilingClosed } from './boardContext'
 import { useBoardWrite, useRequestDetail } from './useBoardQueries'
 import type { BoardViewer, FeatureRequest, FeatureSupport } from '../../api/featureRequestsApi'
 
@@ -109,9 +108,10 @@ function SupportAction({ requestId, mine, initialName, editingId, onEdit }: Read
   requestId: string; mine: FeatureSupport | undefined; initialName: string; editingId: string | null; onEdit: (supportId: string) => void
 }>) {
   const { t } = useTranslation('featureRequests')
-  const inWorkspace = useCurrentWorkspace() !== null
-  // (no new +1 in a workspace yet, 7.455.00: FilingClosedNotice says why; an existing one stays editable)
-  if (mine === undefined) return inWorkspace ? <FilingClosedNotice /> : <AddSupportForm requestId={requestId} initialName={initialName} />
+  const filingClosed = useFilingClosed()
+  // (no new +1 in a workspace yet, 7.455.00, nor on its public board: FilingClosedNotice says why; an existing one
+  // stays editable in the app)
+  if (mine === undefined) return filingClosed ? <FilingClosedNotice /> : <AddSupportForm requestId={requestId} initialName={initialName} />
   return (
     <div className="flex flex-wrap items-center gap-2">
       <p className="text-sm text-muted">{t('detail.alreadySupporting')}</p>

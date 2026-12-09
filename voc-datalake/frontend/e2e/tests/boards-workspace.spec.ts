@@ -7,7 +7,7 @@
  *    and opens there; juniper's `/workspace/juniper/feature-requests` does not list it and its slug is not found there,
  *    and neither do the deployment's boards (`GET /feature-requests/boards` with no header, whose share links stay).
  * 2. In acme the Boards tab and the board page carry no deployment-data notice (the boards are acme's), and the board
- *    card offers no share link (the public `/board/{slug}` page opens the deployment's board; B3); the Insights tab
+ *    card offers its share link, acme's own public page `/board/acme/{slug}` (7.515.00); the Insights tab
  *    shows acme's own insights (7.492.00), with the admin's Enrich (its jobs name acme, 7.493.00).
  *
  * MOCK ONLY: it needs the mock's fictional workspaces (`PUT /__mock/workspaces`, on for the spec and off again
@@ -82,7 +82,8 @@ test.describe('feedback boards in a workspace', () => {
       await expect(page.getByRole('heading', { name: 'Feedback boards', level: 1 })).toBeVisible()
       await expect(card).toBeVisible()
       await expect(page.getByText(TEXT.notice)).toHaveCount(0)
-      await expect(card.getByRole('button', { name: TEXT.copyLink })).toHaveCount(0)
+      // Its share link is the workspace's own public page (7.515.00: /board/acme/<slug>), never the deployment's.
+      await expect(card.getByRole('button', { name: TEXT.copyLink })).toBeVisible()
     })
     await assertStep(page, role, 'bw-02-acme-board', async () => {
       await card.getByRole('link', { name: `Open ${BOARD.name}` }).click()
@@ -116,6 +117,10 @@ test.describe('feedback boards in a workspace', () => {
     expect(listed.some((row) => isRecord(row) && row['board_id'] === boardId)).toBe(false)
     const sales = listed.find((row) => isRecord(row) && row['board_id'] === 'brd_sales')
     expect(isRecord(sales) ? sales['share_url'] : '').toMatch(/\/board\/sales-feature-requests$/)
+    // acme's own board shares at acme's public page.
+    const own = await apiCall('admin', 'GET', `/feature-requests/boards/${boardId}`, undefined, { workspace })
+    const ownBoard = isRecord(own.body) ? own.body['board'] : undefined
+    expect(isRecord(ownBoard) ? ownBoard['share_url'] : '').toMatch(new RegExp(`/board/acme/${BOARD.slug}$`))
     const theirs = await apiCall('admin', 'GET', `/feature-requests/boards/${BOARD.slug}`, undefined, { expect: [404] })
     expect(theirs.status).toBe(404)
   })

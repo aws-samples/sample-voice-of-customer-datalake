@@ -162,11 +162,17 @@ export function normalizeRequestDetail(raw: unknown): z.infer<typeof detailRespo
  * The board transport for a board-pool session. `getToken(true)` must return a refreshed token
  * (or null when the session is gone); the token is only ever sent to a trusted API origin, and so is the
  * current workspace's `X-Workspace-Id` (workspace/currentWorkspace.ts), the rule `getAuthHeaders` follows.
+ * `extraHeaders` go on every call to a trusted origin too (a workspace's public board page names its workspace by
+ * `X-Board-Workspace`, pages/Board/boardHost.ts).
  */
-export function boardTransport(getToken: (forceRefresh: boolean) => Promise<string | null>): FetchApi {
+export function boardTransport(
+  getToken: (forceRefresh: boolean) => Promise<string | null>,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): FetchApi {
   const send = async (url: string, options: RequestInit | undefined, forceRefresh: boolean): Promise<Response> => {
-    const token = isTrustedOrigin(url) ? await getToken(forceRefresh) : null
-    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...workspaceHeader(url) }
+    const trusted = isTrustedOrigin(url)
+    const token = trusted ? await getToken(forceRefresh) : null
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...workspaceHeader(url), ...(trusted ? extraHeaders : {}) }
     if (token !== null && token !== '') headers['Authorization'] = token
     return fetch(url, { ...options, headers })
   }

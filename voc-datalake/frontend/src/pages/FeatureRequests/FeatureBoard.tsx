@@ -17,12 +17,11 @@ import { SEEDED_BOARD } from '../../api/featureBoardsSchema'
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import NewRequestModal from './NewRequestModal'
 import FilingClosedNotice from './FilingClosedNotice'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import RequestDetailModal from './RequestDetailModal'
 import RequestList from './RequestList'
 import { BoardSummary } from './RequestTotals'
 import { rememberedName } from './boardFormat'
-import { CurrentBoardContext, boardPagePath, boardRequestPath, useBoardHost } from './boardContext'
+import { CurrentBoardContext, boardPagePath, boardRequestPath, useBoardHost, useFilingClosed } from './boardContext'
 import { segmentsUnder, useReplaceAddress } from '../../utils/pathPlace'
 import { useRequestList } from './useBoardQueries'
 import type { ReactNode } from 'react'
@@ -72,14 +71,14 @@ function PausedNotice() {
 /** The intro and "New request"; on a paused board, or in a workspace, the notice instead of "New request". */
 function BoardToolbar({ paused, onNew }: Readonly<{ paused: boolean; onNew: () => void }>) {
   const { t } = useTranslation('featureRequests')
-  const inWorkspace = useCurrentWorkspace() !== null
+  const filingClosed = useFilingClosed()
   return (
     <>
       {paused ? <PausedNotice /> : null}
-      {!paused && inWorkspace ? <FilingClosedNotice /> : null}
+      {!paused && filingClosed ? <FilingClosedNotice /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">{t('list.intro')}</p>
-        {paused || inWorkspace ? null : (
+        {paused || filingClosed ? null : (
           <button type="button" className="btn btn-primary" onClick={onNew}>
             <Plus size={16} aria-hidden="true" />{t('new.open')}
           </button>

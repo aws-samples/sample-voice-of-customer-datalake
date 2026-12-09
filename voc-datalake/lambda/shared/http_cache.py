@@ -4,7 +4,7 @@ Applied to the proxy response ``create_api_resolver``'s resolver builds, after t
 body is serialized (so the tag is the hash of the exact bytes sent):
 
 * a GET answering 200 with a JSON body gets ``ETag: W/"<32 hex of its SHA-256>"``,
-  ``Cache-Control: private, no-cache`` and ``Vary: Authorization, X-Workspace-Id``. The browser may
+  ``Cache-Control: private, no-cache`` and ``Vary: Authorization, X-Workspace-Id, X-Board-Workspace``. The browser may
   keep it but must revalidate on every use; when the request's ``If-None-Match``
   names the same tag the answer becomes ``304 Not Modified`` with an empty body (the
   data is not sent twice). Never ``max-age``: a browser cache is keyed by URL, not by

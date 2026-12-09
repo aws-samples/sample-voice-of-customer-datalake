@@ -187,6 +187,12 @@ export function workspaceHome(projectId, shared) {
   return { workspace: home, canView: home.status === 'active' && roleOf(home, shared.mockCaller.sub) !== null };
 }
 
+/** The active workspace of `slug`, as a public board page names it (X-Board-Workspace), or undefined. */
+export const activeWorkspaceBySlug = (slug) => state.workspaces.find((workspace) => workspace.slug === slug && workspace.status === 'active');
+
+/** The slug of the workspace `id`, or undefined (a board's share link: /board/{slug}/{board slug}). */
+export const workspaceSlugOf = (id) => state.workspaces.find((workspace) => workspace.id === id)?.slug;
+
 /** Whether the request names a workspace (a non-empty X-Workspace-Id). */
 export const named = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'] !== '';
 

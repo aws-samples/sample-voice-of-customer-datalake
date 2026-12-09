@@ -86,6 +86,7 @@ def test_a_visitor_opens_a_workspaces_open_board_by_its_slug(call):
     assert listed['boards'][0]['name'] == f'{A_MARK} roadmap'
     status, board = call('GET', f'/feature-requests/boards/{OPEN_SLUG}', headers=_in('acme'))
     assert (status, board['board']['name']) == (200, f'{A_MARK} roadmap')
+    assert board['board']['share_url'] == f'https://voc.example.com/board/acme/{OPEN_SLUG}'  # 7.515.00: its own page
     status, requests = call('GET', '/feature-requests', headers=_in('acme'), query={'board': OPEN_SLUG})
     assert status == 200
     assert [request['title'] for request in requests['requests']] == [f'{A_MARK} offline mode']
@@ -209,3 +210,18 @@ def test_a_visitors_read_never_seeds_a_workspaces_boards(call):
     assert written == []
 
 
+@pytest.mark.parametrize(('slug', 'link'), [('acme', 'https://voc.example.com/board/acme'), ('login', ''), ('', '')],
+                         ids=['a-workspace', 'slugged-login', 'no-slug'])
+def test_a_workspace_slugged_like_the_sign_in_gets_no_share_link(monkeypatch, slug, link):
+    """``/board/login/…`` is the SPA's sign-in, which would read a link there as the deployment's board of that slug
+    (7.515.00): such a workspace's boards share none, as a workspace scope with no slug; the deployment's as before."""
+    from shared.engagement_identity import BoardViewer
+    from shared.feature_boards_access import BoardScope, share_base
+
+    def scope(workspace: WorkspaceScope | None, workspace_slug: str) -> BoardScope:
+        viewer = BoardViewer(email='visitor@elsewhere.example', name='', pool='board', is_admin=False, subject='s')
+        return BoardScope(viewer, None, lambda: None, list, workspace, workspace_slug=workspace_slug)
+
+    monkeypatch.setenv('FRONTEND_URL', 'https://voc.example.com')
+    assert share_base(scope(WorkspaceScope(WS_A), slug)) == link
+    assert share_base(scope(None, '')) == 'https://voc.example.com/board'

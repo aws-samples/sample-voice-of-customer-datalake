@@ -57,7 +57,7 @@ def _admin_scope() -> BoardScope:
 
 
 def _view(scope: BoardScope, board: dict[str, Any]) -> dict[str, Any]:
-    return board_view(board, admin=scope.viewer.is_admin, frontend_url=share_base(scope))
+    return board_view(board, admin=scope.viewer.is_admin, share_prefix=share_base(scope))
 
 
 def _refuse_removing_used_statuses(scope: BoardScope, board: dict[str, Any], statuses: list[dict[str, str]]) -> None:

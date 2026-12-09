@@ -18,6 +18,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.515.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B3c-2 (D1 (a); on 7.514.00): **a workspace's public board page,
+`/board/{workspace slug}/{board slug}`.** A board-pool visitor opens a workspace's board at its own address. The page
+names the workspace in `X-Board-Workspace` (7.514.00) and reads only: filing is shown closed until the owner's F3. A
+new account made there is admitted by that workspace's boards: the sign-up names it in `ClientMetadata.board_workspace`
+(7.513.00), and the pending sign-in keeps it, so the emailed link lands back on that board. A workspace's board has its
+share link again, `{frontend}/board/{workspace slug}/{board slug}`. A visitor signed in to the app is sent to the app's
+own page of that board in that workspace, where the workspace's gate decides. The number is a working one, mapped at the
+carry.
+
+### Added
+
+- **The page's address, told apart by shape alone** (`pages/Board/boardHost.ts` `boardPlace`; the API is never
+  probed): a request id is `fr_…`, with an `_` no slug can hold.
+  - `/board/{x}` is the deployment's board, as before;
+  - `/board/{x}/fr_…` is that board with a request open, and `/board/requests/fr_…` the lookup, as before;
+  - `/board/{ws}/{board}[/fr_…]` is a workspace's board, and `/board/{ws}/requests/fr_…` its lookup;
+  - `/board/login/…` is always the sign-in, so a workspace slugged `login` has no public page.
+  - One segment is always a deployment board, so a workspace has no public chooser.
+- **A workspace host** (`boardHostFor(auth, workspace)`): its calls carry `X-Board-Workspace`, to the API's origin
+  only; its query cache is its own (`board:{workspace}`), so the deployment's `/board/sales` and a workspace's
+  `/board/{ws}/sales` never share an answer; and it closes filing (`FilingClosedNotice`, no New request or +1).
+- **Sign-in:** `/board/login/{ws}/{board}[/fr_…]` lands back on the workspace's board. The pending sign-in keeps the
+  workspace beside the board (`services/boardAuth.ts`). The sign-up's and the resent code's `ClientMetadata` carry
+  `board_workspace`, beside a review link's `share_id`.
+- **The share link** (`shared/feature_boards_access.py` `share_base`): a workspace's board links to
+  `{frontend}/board/{ws slug}/{board slug}`. The slug comes from the member path's resolved workspace, or from the
+  public page's own header. A workspace slugged `login` gets none (its page would be the sign-in's path).
+  `board_view` takes the link's prefix (`share_prefix`). The SPA's Copy share link and
+  Settings' share-link preview keep the workspace's `/board/{ws}/` part.
+- **`Vary`** names `X-Board-Workspace` too (`shared/http_cache.py`), so a browser never reuses one workspace's tagged
+  answer for another's page.
+- **The dev mock** serves a fake workspace's public board (reads only; every write its 400, an unknown slug the 404).
+- The docs: `docs/feature-requests.md` (Sign-in, a workspace's public board page, the wire shape's `share_url`) and
+  `docs/multi-workspace.md` (the public entry points).
+
+### Tests
+
+- vitest:
+  - `boardPlace` over every row of the table, and the login target and landing in the workspace form;
+  - the workspace host's header and cache partition;
+  - the app session's way to the in-app page;
+  - the pending workspace and `board_workspace` in the sign-up's metadata;
+  - Settings' share-link preview keeping the workspace.
+- Playwright over the mock: `e2e/tests/boards-public-workspace.spec.ts`, a board-session visitor opens a workspace's
+  board and its request, sees filing closed, and an unknown workspace shows the board-not-found state; the API answers
+  a write with its 400 and an unknown slug its 404. `e2e/tests/boards-workspace.spec.ts`: a workspace's board card shows
+  its Copy link, `/board/{ws}/{slug}`.
+- vitest also: a workspace's lookup that finds nothing links back to `/board`; an app user without a board pool goes
+  from a board's sign-in page to that board in the app; a sign-in from a workspace's lookup page names the workspace.
+- pytest:
+  - a workspace's board shares its own page, the deployment's its own;
+  - the public page's board carries the same link;
+  - `Vary` names the header.
+
+### Tenet check
+
+- **The B3 design's D2 advanced:** a workspace's boards have a public page that their audience reaches, and new
+  accounts made there are admitted by that workspace's own audience.
+- **D8 holds:**
+  - the page names its workspace only through the API's guard-backed header (7.514.00);
+  - an app session never uses it, and goes through the workspace's own gate;
+  - the caches of the deployment's boards and of each workspace's are apart.
+- **Fail closed:**
+  - an address that names nothing is the board-not-found page;
+  - filing is closed there until F3;
+  - the header goes to the API's origin only.
+- **Scale:** no new route, read or table. The page makes the calls the deployment's board page makes.
+
 ## [7.514.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B3c-1 (on 7.513.00): **the board routes' public way into a workspace.** A

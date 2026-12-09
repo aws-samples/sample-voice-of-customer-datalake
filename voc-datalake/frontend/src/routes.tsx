@@ -98,8 +98,8 @@ export const routes: RouteObject[] = [
     /**
      * The feedback boards for people who are NOT app users (docs/feature-requests.md), OUTSIDE
      * `ProtectedRoute` like `/vote`: `/board` (the boards this person may use), `/board/:slug` (one
-     * board), `/board/:slug/:requestId` (a request open on it) and `/board/login[/:slug[/:requestId]]`,
-     * routed inside the page. It has its own sign-in (a one-time code or
+     * board), `/board/:slug/:requestId` (a request open on it) and `/board/login[/:slug[/:requestId]]`, and a
+     * workspace's public boards `/board/:workspace/:board[/:requestId]` (7.515.00), routed inside the page. It has its own sign-in (a one-time code or
      * link emailed by the boards' own Cognito user pool, for the emails some board's audience admits)
      * and its own minimal shell. A board session grants only the board routes — the API's main
      * authorizer never accepts its tokens.

@@ -4349,8 +4349,9 @@ const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   // X-Workspace-Id: the current workspace, sent on every call inside one (mock-workspaces.js). If-None-Match: the
   // Documents Library's presigned PUT (written once, mock-library.js). x-amz-checksum-sha256: a product source's
-  // PDF, DOCX or PPTX PUT (its signed checksum, 7.104.00).
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id, If-None-Match, x-amz-checksum-sha256');
+  // PDF, DOCX or PPTX PUT (its signed checksum, 7.104.00). X-Board-Workspace: a workspace's public board page
+  // (mock-boards.js, 7.514.00).
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id, X-Board-Workspace, If-None-Match, x-amz-checksum-sha256');
   res.setHeader('Content-Type', 'application/json');
 
   if (req.method === 'OPTIONS') {

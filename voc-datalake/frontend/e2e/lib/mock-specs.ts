@@ -103,6 +103,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'radar-workspace-exa',
   // 7.455.00, the feedback boards' B2a: a workspace's boards are its own (the mock's workspaces; mock only).
   'boards-workspace',
+  // 7.515.00: a workspace's public board, /board/{workspace}/{board} (the mock's fictional northwind-labs; mock only).
+  'boards-public-workspace',
   // 7.458.00: Members → Category access, a workspace's admin sets a member's access there (the mock's workspaces;
   // mock only).
   'workspace-category-access',

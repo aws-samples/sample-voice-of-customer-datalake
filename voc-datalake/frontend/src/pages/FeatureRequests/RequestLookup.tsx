@@ -8,7 +8,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router-dom'
 import { SEEDED_BOARD_ID } from '../../api/featureBoardsSchema'
-import { boardRequestPath, useBoardHost } from './boardContext'
+import { boardRequestPath, boardsListPath, useBoardHost } from './boardContext'
 import { useBoardList, useRequestDetail } from './useBoardQueries'
 
 export default function RequestLookup({ requestId }: Readonly<{ requestId: string }>) {
@@ -20,7 +20,7 @@ export default function RequestLookup({ requestId }: Readonly<{ requestId: strin
     return (
       <div className="card p-6 space-y-3">
         <p role="alert" className="text-sm text-text">{t('errors.notFound')}</p>
-        <Link className="link text-sm" to={host.basePath}>{t('boards.backToBoards')}</Link>
+        <Link className="link text-sm" to={boardsListPath(host)}>{t('boards.backToBoards')}</Link>
       </div>
     )
   }

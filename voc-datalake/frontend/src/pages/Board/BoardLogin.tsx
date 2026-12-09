@@ -13,7 +13,7 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { isReviewPath, normalizeBoardEmail } from '../../services/boardAuth'
 import { BoardAuthError } from '../../services/boardCognito'
 import { useBoardSessionStore } from '../../store/boardSessionStore'
-import { boardLandingPath, loginTarget, targetBoard } from './boardHost'
+import { boardLandingPath, loginTarget, targetBoard, targetWorkspace } from './boardHost'
 import { hasSignInParams, withoutSignInParams } from './signInLink'
 import type { BoardAuth } from '../../services/boardAuth'
 import type { BoardAuthErrorCode } from '../../services/boardCognito'
@@ -72,7 +72,8 @@ function initialState(auth: BoardAuth, link: SignInLink): LoginState {
 
 function useBoardLogin(auth: BoardAuth, returnTo: string | undefined) {
   const [params, setParams] = useSearchParams()
-  // Where the visitor lands afterwards: the board (and request) in this page's path (`/board/login/<slug>/<id>`).
+  // Where the visitor lands afterwards: the board (and request) in this page's path (`/board/login/<slug>/<id>`,
+  // `/board/login/<workspace>/<board>/<id>`).
   const target = loginTarget(useLocation().pathname)
   const setSignedIn = useBoardSessionStore((state) => state.setSignedIn)
   const [link] = useState<SignInLink>(() => readLink(params))
@@ -95,7 +96,7 @@ function useBoardLogin(auth: BoardAuth, returnTo: string | undefined) {
       }
       // The signed-in `/board/login` route redirects to `landing` (one owner, no navigate race).
       const review = returnTo ?? remembered?.returnTo
-      setSignedIn(result.email, isReviewPath(review) ? review : boardLandingPath(target, remembered?.board))
+      setSignedIn(result.email, isReviewPath(review) ? review : boardLandingPath(target, remembered ?? undefined))
     } catch (error) {
       const reason = codeOf(error)
       patch({ busy: false, error: reason, step: reason === 'wrong_code' ? 'code' : 'email' })
@@ -104,7 +105,10 @@ function useBoardLogin(auth: BoardAuth, returnTo: string | undefined) {
   const send = async (email: string) => {
     patch({ busy: true, error: null, email, secondCode: false })
     try {
-      await auth.requestCode(email, { board: targetBoard(target), returnTo })
+      // A workspace's board keeps its workspace beside it: the emailed link lands there, and PreSignUp admits a new
+      // account by that workspace's boards.
+      const workspace = targetWorkspace(target)
+      await auth.requestCode(email, { board: targetBoard(target), returnTo, ...(workspace === undefined ? {} : { workspace }) })
       patch({ busy: false, step: 'code', foreignLink: false })
     } catch (error) {
       patch({ busy: false, error: codeOf(error) })

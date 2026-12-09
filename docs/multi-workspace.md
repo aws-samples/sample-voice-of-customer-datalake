@@ -619,7 +619,7 @@ Built in 6.10.00 (`POST`, `PUT` and `DELETE /me/workspaces/current/members[/{sub
 | Feedback form `/feedback-forms/{id}/config\|submit\|iframe` | form id | a globally unique form id; a `FORM#{id}` lookup row gives the workspace |
 | Voting sessions | session id | the same pattern: `VOTE#{id}` gives the workspace (built in 7.301.00, in voc-aggregates with the session's `ttl`) |
 | Webhooks `/webhooks/{plugin}` | one per plugin | `/webhooks/{plugin}/{ws}`; the webhook secret lives in the workspace's secret |
-| Public board page `/board/{ws slug}/{board slug}` (board-pool visitors, never members) | board slug | the page sends `X-Board-Workspace: {ws slug}`; the platform's `SLUG#{slug}` guard gives the workspace, active only, no membership; reads only until F3 (7.514.00, the API; the page is B3c-2) |
+| Public board page `/board/{ws slug}/{board slug}` (board-pool visitors, never members) | board slug | the page sends `X-Board-Workspace: {ws slug}`; the platform's `SLUG#{slug}` guard gives the workspace, active only, no membership; reads only until F3 (7.514.00 the API, 7.515.00 the page) |
 | Email inbox (SES) | one set of addresses | `{slug}@<inbound domain>`, routed to the workspace by the receipt rule |
 | MCP `/mcp/global` | token → user | the token row also pins one workspace (a token is minted inside a workspace) |
 | Scheduled ingestion | one rule per plugin | one tick per plugin fans out over the workspaces that enabled it |

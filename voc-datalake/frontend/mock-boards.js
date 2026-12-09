@@ -14,22 +14,36 @@
 // The viewer is the mock's admin app user; `x-mock-board-viewer: board` acts as a board-pool user
 // (sam.seller@example.com, company domain example.com), who sees only the boards that admit them;
 // `x-mock-board-viewer: user` a non-admin app user (e2e.user@example.com: every board but an archived one).
+//
+// A workspace's public board page (7.514.00, shared/feature_boards_access.py `_page_scope`) names its workspace by
+// `X-Board-Workspace: {slug}`, for a board-pool caller alone: an app-pool caller, one beside an X-Workspace-Id, or a
+// slug no workspace holds answers 404 "Board not found"; once it routes, every write is a 400 `not_per_workspace_yet`.
+// The slug is an active mock workspace's (acme, juniper, while the switch is on: that workspace's boards, never seeded
+// by the read) or the fictional `northwind-labs`, whose one `anyone` board, Product ideas, holds one request
+// (mock-feature-requests.js). A workspace's boards share at `{frontend}/board/{workspace slug}/{board slug}`.
+import { activeWorkspaceBySlug, workspaceSlugOf } from './mock-workspaces.js';
 
 export const SEEDED_BOARD_ID = 'brd_sales';
+/** The fictional workspace of the public board page's fixture, and its board. */
+const PUBLIC_WORKSPACE_SLUG = 'northwind-labs';
+export const PUBLIC_BOARD_ID = 'brd_northwind_ideas';
 const FRONTEND = 'http://localhost:5173';
 const COMPANY_DOMAINS = ['example.com'];
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const STATUS_KEY = /^[a-z_]{1,30}$/;
 
 export class Refusal extends Error {
-  constructor(status, message) {
+  constructor(status, message, code = undefined) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
-export const refuse = (status, message) => {
-  throw new Refusal(status, message);
+export const refuse = (status, message, code = undefined) => {
+  throw new Refusal(status, message, code);
 };
+/** A refusal's answer body (`code` when it has one, as shared/api.py's error_response). */
+export const refusalBody = (error) => ({ success: false, error: error.message, ...(error.code === undefined ? {} : { code: error.code }) });
 
 const choice = (choices) => ({ type: 'choice', choices });
 const FIELD_SPECS = {
@@ -98,13 +112,51 @@ const seededBoards = () => new Map([
 const boardsByPlace = new Map([['', seededBoards()]]);
 let boards = boardsByPlace.get('');
 let place = '';
+/** The workspace slug of the place, for its share links ('' for the deployment's). */
+let placeSlug = '';
 
-/** Every board route (and the requests' board reads) acts on the place the request names. */
-export function enterPlace(req) {
+/** The fictional public workspace's boards: one `anyone` board (shared/feature_boards_access.py reads only). */
+const publicBoards = new Map([[PUBLIC_BOARD_ID, board(PUBLIC_BOARD_ID, 'product-ideas', 'Product ideas', 'beta',
+  { mode: 'anyone', domains: [], emails: [] }, 'Ideas for the next release, from anyone who uses it.')]]);
+const PUBLIC_PLACE = `public:${PUBLIC_WORKSPACE_SLUG}`;
+boardsByPlace.set(PUBLIC_PLACE, publicBoards);
+
+const NOT_ON_PUBLIC_BOARD_YET = "Changes on a workspace's public board aren't available yet.";
+
+/** The place an `X-Board-Workspace` slug routes to (`_page_scope`'s order), or a thrown refusal. */
+function publicPlace(req, slug, viewer) {
+  const memberHeader = req.headers['x-workspace-id'];
+  if (viewer.pool === 'app' || (typeof memberHeader === 'string' && memberHeader.trim() !== '')) refuse(404, 'Board not found');
+  const workspace = activeWorkspaceBySlug(slug);
+  const key = workspace?.id ?? (slug === PUBLIC_WORKSPACE_SLUG ? PUBLIC_PLACE : undefined);
+  if (key === undefined) refuse(404, 'Board not found');
+  if (req.method !== 'GET') refuse(400, NOT_ON_PUBLIC_BOARD_YET, 'not_per_workspace_yet');
+  return { key, slug };
+}
+
+/**
+ * Every board route (and the requests' board reads) acts on the place the request names: the X-Workspace-Id's
+ * workspace, the X-Board-Workspace's public boards (`viewer` decides who may name one), or the deployment's.
+ */
+export function enterPlace(req, viewer) {
+  const pageHeader = req.headers['x-board-workspace'];
+  if (typeof pageHeader === 'string') {
+    const { key, slug } = publicPlace(req, pageHeader, viewer);
+    // A public page's read never seeds the boards of a workspace whose members never opened theirs.
+    [place, placeSlug, boards] = [key, slug, boardsByPlace.get(key) ?? new Map()];
+    return;
+  }
   const header = req.headers['x-workspace-id'];
   place = typeof header === 'string' ? header.trim() : '';
+  placeSlug = place === '' ? '' : workspaceSlugOf(place) ?? '';
   if (!boardsByPlace.has(place)) boardsByPlace.set(place, seededBoards());
   boards = boardsByPlace.get(place);
+}
+
+/** Where the place's boards are shared (feature_boards_access.py `share_base`): '' for a workspace of no known slug. */
+function shareBase() {
+  if (place === '') return `${FRONTEND}/board`;
+  return placeSlug === '' ? '' : `${FRONTEND}/board/${placeSlug}`;
 }
 
 /** What the feature-request module (which owns the requests) answers about a board's requests. */
@@ -130,8 +182,8 @@ export function templateOfBoard(boardId) {
 export function boardWire(target, viewer) {
   const audience = viewer.is_admin ? structuredClone(target.audience) : { mode: target.audience.mode };
   const wire = {
-    // No share link in a workspace (feature_boards_access.py share_base): the public page opens the deployment's board.
-    ...structuredClone(target), audience, share_url: place === '' ? `${FRONTEND}/board/${target.slug}` : '',
+    // A workspace's boards share under its slug (feature_boards_access.py share_base, 7.515.00).
+    ...structuredClone(target), audience, share_url: shareBase() === '' ? '' : `${shareBase()}/${target.slug}`,
     request_count: requests.count(target.board_id),
   };
   // Who created or paused it (Cognito subs in the API) is for admins only (feature_boards_store.board_view).
@@ -334,10 +386,11 @@ export function handleBoardRoutes(req, res, url, send, shared, viewerOf) {
   if (!match) return false;
   shared.collectJson(req, res, (body) => {
     try {
-      enterPlace(req);
-      send(...route(req, url, match, body ?? {}, viewerOf(req)));
+      const viewer = viewerOf(req);
+      enterPlace(req, viewer);
+      send(...route(req, url, match, body ?? {}, viewer));
     } catch (error) {
-      if (error instanceof Refusal) send(error.status, { success: false, error: error.message });
+      if (error instanceof Refusal) send(error.status, refusalBody(error));
       else send(500, { success: false, error: 'Mock error' });
     }
   });

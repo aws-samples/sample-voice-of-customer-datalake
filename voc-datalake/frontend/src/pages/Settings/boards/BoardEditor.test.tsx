@@ -59,7 +59,28 @@ describe('basics', () => {
     expect(await screen.findByText('Copied.')).toBeInTheDocument()
   })
 
-  it('offers no share link in a workspace (7.455.00: the public page would open the deployment’s board)', async () => {
+  it("offers the workspace's own share link in a workspace, an edited slug previewed under it (7.515.00)", async () => {
+    const user = userEvent.setup()
+    const shareUrl = `https://voc.example.com/board/${ACME.slug}/sales-feature-requests`
+    routeFetchApi(boardRoutes({ 'GET /feature-requests/boards/brd_sales': () => ({ board: { ...SALES_BOARD, share_url: shareUrl } }) }))
+    setCurrentWorkspace(ACME)
+    try {
+      renderEditor()
+      const slug = await screen.findByRole('textbox', { name: 'Link name' })
+      expect(screen.getByText(shareUrl)).toBeInTheDocument()
+      await user.clear(slug)
+      await user.type(slug, 'sales')
+      expect(screen.getByText(`https://voc.example.com/board/${ACME.slug}/sales`)).toBeInTheDocument()
+      const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+      await user.click(screen.getByRole('button', { name: 'Copy link' }))
+      expect(writeText).toHaveBeenCalledWith(shareUrl)
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
+
+  it('offers no share link in a workspace while the API gives it none (the public /board/<slug> is the deployment’s)', async () => {
+    routeFetchApi(boardRoutes({ 'GET /feature-requests/boards/brd_sales': () => ({ board: { ...SALES_BOARD, share_url: '' } }) }))
     setCurrentWorkspace(ACME)
     try {
       renderEditor()

@@ -27,10 +27,23 @@ import { useIsAdmin } from '../../store/authStore'
 
 export interface BoardHost {
   readonly api: FeatureRequestsApi
-  /** Where the boards live for this audience (`/feature-requests` in the app, `/board` standalone). */
+  /**
+   * Where the boards live for this audience (`/feature-requests` in the app, `/board` standalone, `/board/<workspace>`
+   * for a workspace's public boards).
+   */
   readonly basePath: string
-  /** Partitions the query cache, so an app session and a board session never share answers. */
-  readonly session: 'app' | 'board'
+  /**
+   * Partitions the query cache, so an app session and a board session never share answers, nor the deployment's
+   * public boards and a workspace's (`board:<workspace>`, pages/Board/boardHost.ts).
+   */
+  readonly session: 'app' | 'board' | `board:${string}`
+  /** The boards list to go back to, when not `basePath` (a workspace's public boards have no list of their own). */
+  readonly boardsPath?: string
+  /**
+   * Whether new requests and +1s are closed here whatever the page's workspace (a workspace's public boards, whose
+   * page is outside the app's workspace): FilingClosedNotice instead of "New request" and "+1".
+   */
+  readonly filingClosed?: boolean
 }
 
 /** Provided by each hosting page (`<BoardHostContext.Provider value={host}>`). */
@@ -40,6 +53,21 @@ export function useBoardHost(): BoardHost {
   const host = useContext(BoardHostContext)
   if (!host) throw new Error('useBoardHost needs a BoardHostProvider')
   return host
+}
+
+/** The boards list of this audience, the "Back to the boards" link's target. */
+export function boardsListPath(host: Pick<BoardHost, 'basePath' | 'boardsPath'>): string {
+  return host.boardsPath ?? host.basePath
+}
+
+/**
+ * Whether filing (a new request, a new +1) is closed on this page: in a workspace of the app (7.455.00), or on a
+ * host that says so (a workspace's public board, 7.515.00); until the owner opens it, the API answers 400 there.
+ */
+export function useFilingClosed(): boolean {
+  const inWorkspace = useCurrentWorkspace() !== null
+  const closedHere = useBoardHost().filingClosed === true
+  return inWorkspace || closedHere
 }
 
 /** The page of one board for this audience (`/feature-requests/sales-feature-requests`). */

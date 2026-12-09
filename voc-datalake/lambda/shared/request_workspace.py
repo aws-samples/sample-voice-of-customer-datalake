@@ -70,7 +70,7 @@ from shared.workspace import (
 from shared.workspace_routing import Unroutable, route_workspace_slug
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['board_page_workspace', 'current_context', 'current_members', 'current_role',
+__all__ = ['BOARD_WORKSPACE_HEADER', 'board_page_workspace', 'current_context', 'current_members', 'current_role',
            'is_current_member', 'names_a_board_page', 'names_a_workspace',
            'request_workspace', 'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
 

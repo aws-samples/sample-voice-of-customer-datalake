@@ -1,9 +1,9 @@
 /**
  * @fileoverview The boards' queries and the one invalidation every write ends with.
  *
- * Keys (`featureRequestKeys`) carry the hosting session (`app` | `board`), so an app session and a
- * board session in the same tab (a signed-in app user who also opened `/board`) never read each
- * other's cache.
+ * Keys (`featureRequestKeys`) carry the hosting session (`app` | `board` | `board:<workspace>`), so an app
+ * session and a board session in the same tab (a signed-in app user who also opened `/board`) never read each
+ * other's cache, nor the deployment's public boards and a workspace's (7.515.00).
  *
  * @module pages/FeatureRequests/useBoardQueries
  */

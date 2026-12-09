@@ -18,10 +18,10 @@ type BasicsPatch = Partial<Pick<BoardDraft, 'name' | 'slug' | 'description'>>
 function ShareLink({ savedUrl, slug }: Readonly<{ savedUrl: string; slug: string | null }>) {
   const { t } = useTranslation('settings')
   const { tryCopy, copiedKey } = useCopyToClipboard()
-  // None in a workspace (its `share_url` is '', 7.455.00): the public /board/{slug} page opens the deployment's board of
-  // that slug, as the board cards hide their Copy link (B3 gives a workspace's boards their own page).
+  // In a workspace only once the API gives the board its own public page (`share_url` /board/{workspace}/{slug},
+  // 7.515.00): without it, a preview of /board/{slug} would open the deployment's board of that slug.
   const inWorkspace = useCurrentWorkspace() !== null
-  if (inWorkspace) return null
+  if (inWorkspace && savedUrl === '') return null
   const preview = slug === null ? savedUrl : sharePreview(savedUrl, slug)
   const changed = savedUrl !== '' && preview !== savedUrl
   const copy = () => { void tryCopy(savedUrl === '' ? preview : savedUrl) }

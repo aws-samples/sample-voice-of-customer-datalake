@@ -46,10 +46,16 @@ from shared.feature_boards_store import (
     seed_if_empty,
 )
 from shared.feature_requests_store import REQUEST_NOT_FOUND, board_id_of, list_requests
+from shared.http_cache import request_header
 from shared.ingest_tables import scoped_calls
 from shared.participants_settings import load_settings
 from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
-from shared.request_workspace import board_page_workspace, names_a_board_page, names_a_workspace
+from shared.request_workspace import (
+    BOARD_WORKSPACE_HEADER,
+    board_page_workspace,
+    names_a_board_page,
+    names_a_workspace,
+)
 from shared.workspace import WorkspaceContext, is_workspace_admin
 from shared.ws_repo import WorkspaceScope, optional_scope
 
@@ -92,10 +98,13 @@ class BoardScope:
 
     def __init__(self, viewer: BoardViewer, table: Any, participants: Callable[[], Any],
                  company_domains: Callable[[], list[str]], workspace: WorkspaceScope | None = None, *,
-                 seeds: bool = True) -> None:
+                 seeds: bool = True, workspace_slug: str = '') -> None:
         self.viewer = viewer
         self.table = table
         self.workspace = workspace
+        #: The workspace's slug, its boards' public address ``/board/{slug}/{board slug}`` (``share_base``): the
+        #: member path's resolved context's, or the public page's own header; '' for the deployment's.
+        self.workspace_slug = workspace_slug
         #: Whether a read may seed the Sales board where there is none: never for a public board page's visitor
         #: (7.514.00), who is no member, so a read never writes into a workspace on a non-member's call.
         self.seeds = seeds
@@ -159,11 +168,12 @@ def _company_domains(workspace: WorkspaceScope | None) -> list[str]:
     return list(load_settings(table, workspace=workspace).get('company_domains', []))
 
 
-def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None, *, seeds: bool = True) -> BoardScope:
-    """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None);
-    ``seeds=False``: its reads never seed the Sales board."""
+def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None, *, seeds: bool = True,
+              workspace_slug: str = '') -> BoardScope:
+    """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None, its
+    slug ``workspace_slug``); ``seeds=False``: its reads never seed the Sales board."""
     return BoardScope(viewer, engagement_config.feature_requests_table(), engagement_config.participants_table,
-                      partial(_company_domains, workspace), workspace, seeds=seeds)
+                      partial(_company_domains, workspace), workspace, seeds=seeds, workspace_slug=workspace_slug)
 
 
 def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: WorkspaceContext | None) -> BoardScope:
@@ -182,7 +192,8 @@ def _page_scope(event: Mapping[str, Any], viewer: BoardViewer, context: Workspac
         raise NotFoundError(BOARD_NOT_FOUND)
     if event.get('httpMethod') != 'GET':  # every board read is a GET route
         raise ValidationError(NOT_ON_PUBLIC_BOARD_YET, code=NOT_PER_WORKSPACE_YET_CODE)
-    return scope_for(viewer, workspace, seeds=False)
+    return scope_for(viewer, workspace, seeds=False,
+                     workspace_slug=request_header(event, BOARD_WORKSPACE_HEADER) or '')
 
 
 def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> BoardScope:
@@ -198,14 +209,25 @@ def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> Boar
         return _page_scope(event, viewer, context)
     if context is not None:
         viewer = replace(viewer, is_admin=viewer.pool == POOL_APP and is_workspace_admin(context))
-    return scope_for(viewer, optional_scope(context))
+    return scope_for(viewer, optional_scope(context), workspace_slug='' if context is None else context.slug)
+
+
+#: The SPA's sign-in page, ``/board/login/…`` (frontend/src/pages/Board/boardHost.ts ``boardPlace``): a workspace slugged
+#: so (the slug rule allows it) has no public page, so its boards get no share link, never one that the sign-in reads as
+#: the deployment's board of the same slug.
+_SIGN_IN_SEGMENT: Final = 'login'
 
 
 def share_base(scope: BoardScope) -> str:
-    """The front end's address for a board's public link (``board_view`` ``frontend_url``), '' in a workspace: the
-    public ``/board/{slug}`` page sends no workspace and opens the deployment's board of that slug, so a workspace's
-    board has no share link until the page ``/board/{workspace slug}/{board slug}`` (B3c-2). The SPA hides Copy share link then."""
-    return engagement_config.frontend_url() if scope.workspace is None else ''
+    """Where a board's public link starts (``board_view`` ``share_prefix``, the board's slug after it): the
+    deployment's ``{frontend}/board``, a workspace's ``{frontend}/board/{workspace slug}`` (7.515.00: the public page
+    ``/board/{workspace slug}/{board slug}`` names the workspace by its header). '' without a front end, for a
+    workspace scope that knows no slug, or for a workspace slugged ``login`` (the sign-in's path); the SPA hides Copy
+    share link then."""
+    frontend = engagement_config.frontend_url()
+    if not frontend or (scope.workspace is not None and scope.workspace_slug in {'', _SIGN_IN_SEGMENT}):
+        return ''
+    return f'{frontend}/board' if scope.workspace is None else f'{frontend}/board/{scope.workspace_slug}'
 
 
 def refuse_in_workspace(event: Mapping[str, Any]) -> None:

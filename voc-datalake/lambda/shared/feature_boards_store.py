@@ -132,10 +132,11 @@ def _slug_shape(value: object) -> str:
     return str(value)
 
 
-def board_view(board: Mapping[str, Any], *, admin: bool, frontend_url: str) -> dict[str, Any]:
-    """The wire shape: META without keys, plus the share link; non-admins see the audience mode only."""
+def board_view(board: Mapping[str, Any], *, admin: bool, share_prefix: str) -> dict[str, Any]:
+    """The wire shape: META without keys, plus the share link (``{share_prefix}/{slug}``, '' without a prefix:
+    shared/feature_boards_access.py ``share_base``); non-admins see the audience mode only."""
     view = public_fields(board, frozenset())
-    view['share_url'] = f'{frontend_url}/board/{board.get("slug", "")}' if frontend_url else ''
+    view['share_url'] = f'{share_prefix}/{board.get("slug", "")}' if share_prefix else ''
     view['request_count'] = max(int(board.get('request_count') or 0), 0)
     view['archived'] = board.get('archived') is True
     view['paused'] = is_paused(board)

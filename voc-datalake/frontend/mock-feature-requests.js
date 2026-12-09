@@ -10,7 +10,8 @@
 // `x-mock-board-viewer: user` to act as a second, non-admin app user with its own email (the e2e
 // "user" role: its +1 on a request the admin filed is its own, never the admin's 409).
 import {
-  Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, enterPlace, fieldValues, handleBoardRoutes, refuse, refuseWhenPaused, registerRequestQueries, templateOfBoard,
+  PUBLIC_BOARD_ID, Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, enterPlace, fieldValues, handleBoardRoutes, refusalBody, refuse,
+  refuseWhenPaused, registerRequestQueries, templateOfBoard,
 } from './mock-boards.js';
 import { handleFeatureRequestInsightRoutes, textSha16 } from './mock-feature-request-insights.js';
 import { refuseDeploymentWrite } from './mock-workspaces.js';
@@ -122,6 +123,15 @@ const store = new Map([
     fields: { area: 'Checkout', outcome: 'confusing', rating: 3, link: 'https://beta.example.com/checkout' },
   }, [
     support('sup_0000000000000008', { email: 'sam.seller@example.com', name: 'Sam Seller', is_reporter: true }, daysAgo(1)),
+  ])],
+  // The fictional northwind-labs workspace's public board (mock-boards.js PUBLIC_BOARD_ID): read on /board/northwind-labs/….
+  ['fr_00000000000000a1', fixtureRequest('fr_00000000000000a1', {
+    title: 'Dark mode for the reports', board_id: PUBLIC_BOARD_ID,
+    description: 'Reading the weekly report at night is hard on the eyes.',
+    reporter_email: 'lee.park@example.com', reporter_name: 'Lee Park', created_at: daysAgo(2),
+    fields: { area: 'Reports', outcome: 'works', rating: 4 },
+  }, [
+    support('sup_00000000000000a1', { email: 'lee.park@example.com', name: 'Lee Park', is_reporter: true }, daysAgo(2)),
   ])],
 ]);
 // A fixture's enrichment was computed from its own text, so the Enrich button treats it as fresh (like the route).
@@ -413,7 +423,7 @@ function entriesFor(viewer, boardRef) {
   return { entries, board };
 }
 
-const refusalAnswer = (error) => (error instanceof Refusal ? fail(error.status, error.message) : fail(500, 'Mock error'));
+const refusalAnswer = (error) => (error instanceof Refusal ? [error.status, refusalBody(error)] : fail(500, 'Mock error'));
 
 /** Returns true when it handled the request. */
 export function handleFeatureRequestRoutes(req, res, url, send, shared) {
@@ -422,7 +432,7 @@ export function handleFeatureRequestRoutes(req, res, url, send, shared) {
   // inside the body's callback, so another request's place cannot slip in between. (The mock's requests stay one
   // list: in a workspace they are counted on that place's boards of the same ids.)
   const placeEntries = (...args) => {
-    enterPlace(req);
+    enterPlace(req, viewerOf(req));
     return entriesFor(...args);
   };
   if (handleFeatureRequestInsightRoutes(req, res, url, send, shared, { viewer: viewerOf(req), entriesFor: placeEntries, onRefusal: refusalAnswer })) return true;
@@ -431,7 +441,7 @@ export function handleFeatureRequestRoutes(req, res, url, send, shared) {
   const viewer = viewerOf(req);
   shared.collectJson(req, res, (body) => {
     try {
-      enterPlace(req);  // a request's board is the place's own (mock-boards.js)
+      enterPlace(req, viewer);  // a request's board is the place's own (mock-boards.js); a public page's reads only
       send(...route(req, match, body ?? {}, viewer, shared, url));
     } catch (error) {
       send(...refusalAnswer(error));

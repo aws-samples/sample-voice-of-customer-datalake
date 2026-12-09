@@ -113,18 +113,16 @@ def test_every_admin_write_in_a_workspace_takes_its_admin_never_the_deployments_
     assert status in {200, 201}
 
 
-def test_a_workspaces_board_has_no_share_link_the_deployments_has(world):
-    """The public /board/{slug} page opens the deployment's board of that slug: a workspace's board shares none (B3)."""
-    for ws in (WS_A, None):
+def test_a_workspaces_board_shares_its_own_public_page_the_deployments_its_own(world):
+    """7.515.00: a workspace's board links to its public page ``/board/{workspace slug}/{board slug}`` (A's slug is
+    ``acme``), which names the workspace; the deployment's to ``/board/{board slug}``, as before."""
+    for ws, prefix in ((WS_A, 'https://voc.example.com/board/acme/'), (None, 'https://voc.example.com/board/')):
         status, listed = world.call('GET', '/feature-requests/boards', ws=ws)
         assert status == 200
         status, read = world.call('GET', '/feature-requests', ws=ws, query={'board': A_IDS['board_ref']})
         assert status == 200
-        links = {board['share_url'] for board in listed['boards']} | {read['board']['share_url']}
-        if ws is None:
-            assert all(link.startswith('https://voc.example.com/board/') for link in links)
-        else:
-            assert links == {''}
+        boards = [*listed['boards'], read['board']]
+        assert [board['share_url'] for board in boards] == [f"{prefix}{board['slug']}" for board in boards]
 
 
 def test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin(world):

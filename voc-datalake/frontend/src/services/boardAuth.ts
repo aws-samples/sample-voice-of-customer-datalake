@@ -8,7 +8,7 @@
  * mode (`board.signIn` in config.json, lib/stacks/core-board-auth.ts):
  *
  * - **New person** (both modes): `SignUp` with a random password nobody keeps (`ClientMetadata`
- *   names the review link, which the PreSignUp trigger checks). Cognito emails a CONFIRMATION code;
+ *   names the review link, or the workspace whose public board it is, which the PreSignUp trigger checks). Cognito emails a CONFIRMATION code;
  *   `ConfirmSignUp` proves the inbox, and its `Session` signs the account in at once (`USER_AUTH`).
  *   The pool never auto-confirms: owning the inbox is the only proof.
  * - **Returning person, `email_otp`** (SES): `InitiateAuth` `USER_AUTH` preferring `EMAIL_OTP`,
@@ -29,6 +29,7 @@
  */
 import { z } from 'zod'
 import { isValidSlug } from '../api/boardFields'
+import { isWorkspaceSlug } from '../workspace/workspacePath'
 import { looksLikeEmail } from '../utils/looksLikeEmail'
 import {
   BoardAuthError, CognitoRefusal, challengeSchema, randomBoardPassword, sessionAnswerSchema, toBoardAuthError,
@@ -58,14 +59,17 @@ const pendingSchema = z.object({
   expiresAt: z.number(),
   /** The board slug the visitor opened before signing in (never trusted unread: re-checked on read). */
   board: z.string().refine(isValidSlug).optional().catch(undefined),
+  /** The workspace whose public board that is (`/board/<workspace>/<board>`), beside `board`; re-checked like it. */
+  workspace: z.string().refine(isWorkspaceSlug).optional().catch(undefined),
   /** The review page the visitor opened (`/review/shr_…`). */
   returnTo: z.string().refine(isReviewPath).optional().catch(undefined),
 })
 export type PendingSignIn = z.infer<typeof pendingSchema>
 
-/** Where a sign-in started: a board, or a review link. */
+/** Where a sign-in started: a board (a workspace's public one with its `workspace`), or a review link. */
 export interface SignInTarget {
   readonly board?: string
+  readonly workspace?: string
   readonly returnTo?: string
 }
 
@@ -87,17 +91,28 @@ export interface BoardAuthDeps {
   readonly now?: () => number
 }
 
+const isTargetWorkspace = (value: unknown): value is string => typeof value === 'string' && isWorkspaceSlug(value)
+
 /** The target fields a pending sign-in keeps (only well-formed ones). */
-function targetFields(target: SignInTarget): Pick<PendingSignIn, 'board' | 'returnTo'> {
+function targetFields(target: SignInTarget): Pick<PendingSignIn, 'board' | 'workspace' | 'returnTo'> {
+  const board = target.board !== undefined && isValidSlug(target.board) ? target.board : undefined
   return {
-    ...(target.board !== undefined && isValidSlug(target.board) ? { board: target.board } : {}),
+    ...(board === undefined ? {} : { board }),
+    // A workspace only beside its board: alone it names no place to land on.
+    ...(board !== undefined && isTargetWorkspace(target.workspace) ? { workspace: target.workspace } : {}),
     ...(isReviewPath(target.returnTo) ? { returnTo: target.returnTo } : {}),
   }
 }
 
-/** `ClientMetadata` for the PreSignUp trigger: the review link a new account is for. */
+/**
+ * `ClientMetadata` for the PreSignUp trigger: the review link a new account is for (`share_id`), and the workspace
+ * whose public boards admit it (`board_workspace`, lambda/auth/board_triggers.py).
+ */
 function signUpMetadata(target: SignInTarget): Record<string, string> {
-  return isReviewPath(target.returnTo) ? { share_id: target.returnTo.split('/').at(-1) ?? '' } : {}
+  return {
+    ...(isReviewPath(target.returnTo) ? { share_id: target.returnTo.split('/').at(-1) ?? '' } : {}),
+    ...(isTargetWorkspace(target.workspace) ? { board_workspace: target.workspace } : {}),
+  }
 }
 
 /** The board sign-in service for one pool. */

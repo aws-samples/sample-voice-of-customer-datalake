@@ -2,7 +2,8 @@
  * @fileoverview The standalone boards under one session (`host`): `/board` lists the boards this
  * person may use (exactly one → it opens directly), `/board/:slug` is one board and
  * `/board/:slug/:requestId` one request open on it, and `/board/requests/:requestId` opens that
- * request on its board.
+ * request on its board; under a workspace's host (7.515.00) the same routes sit below `/board/:workspace`
+ * (Board.tsx `SessionBoards`, boardHost.ts `boardPlace`).
  *
  * @module pages/Board/BoardRoutes
  */
@@ -13,7 +14,7 @@ import BoardList from '../FeatureRequests/BoardList'
 import FeatureBoard from '../FeatureRequests/FeatureBoard'
 import RequestLookup from '../FeatureRequests/RequestLookup'
 import { BoardNotFound, BoardTitle } from '../FeatureRequests/BoardPage'
-import { BoardHostContext, boardPagePath, useBoardHost } from '../FeatureRequests/boardContext'
+import { BoardHostContext, boardPagePath, boardsListPath, useBoardHost } from '../FeatureRequests/boardContext'
 import { useBoardList } from '../FeatureRequests/useBoardQueries'
 import { BOARD_PATH } from './boardHost'
 import { REQUEST_LOOKUP_SEGMENT } from '../FeatureRequests/boardPaths'
@@ -21,9 +22,10 @@ import type { BoardHost } from '../FeatureRequests/boardContext'
 
 function OneBoard() {
   const { slug = '' } = useParams()
+  const host = useBoardHost()
   return (
     <FeatureBoard key={slug} boardRef={slug} header={(board) => <BoardTitle board={board} />}
-      notFound={<BoardNotFound boardsPath={BOARD_PATH} />} />
+      notFound={<BoardNotFound boardsPath={boardsListPath(host)} />} />
   )
 }
 

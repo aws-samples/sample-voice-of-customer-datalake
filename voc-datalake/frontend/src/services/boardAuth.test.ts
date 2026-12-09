@@ -175,6 +175,30 @@ describe('a new person', () => {
     expect(auth.pending()).toMatchObject({ returnTo: REVIEW_PATH })
   })
 
+  it("names a workspace's public board in ClientMetadata (board_workspace) beside the review link's share_id", async () => {
+    const board = setup({ SignUp: NEW_ACCOUNT })
+    await board.auth.requestCode('dana@example.com', { board: 'product-ideas', workspace: 'northwind-labs' })
+    expect(board.calls[0]?.payload['ClientMetadata']).toStrictEqual({ board_workspace: 'northwind-labs' })
+
+    const both = setup({ SignUp: NEW_ACCOUNT })
+    await both.auth.requestCode('dana@example.com', { returnTo: REVIEW_PATH, workspace: 'northwind-labs' })
+    expect(both.calls[0]?.payload['ClientMetadata']).toStrictEqual({ share_id: SHARE_ID, board_workspace: 'northwind-labs' })
+  })
+
+  it.each(['admin', 'ab', 'North_Wind', '-northwind', '../acme'])('names no workspace %j that no workspace can have', async (workspace) => {
+    const { auth, calls } = setup({ SignUp: NEW_ACCOUNT })
+    await auth.requestCode('dana@example.com', { board: 'product-ideas', workspace })
+    expect(calls[0]?.payload['ClientMetadata']).toStrictEqual({})
+    expect(auth.pending()).not.toHaveProperty('workspace')
+  })
+
+  it('names the workspace again when a never-confirmed account gets its confirmation code resent', async () => {
+    const { auth, calls } = setup({ SignUp: refusal('UsernameExistsException'), ForgotPassword: refusal('UserNotConfirmedException'), ResendConfirmationCode: EMPTY_OK }, CODE_POOL)
+    await auth.requestCode('dana@example.com', { board: 'product-ideas', workspace: 'northwind-labs' })
+    expect(calls.find((call) => call.target === 'ResendConfirmationCode')?.payload['ClientMetadata']).toStrictEqual({ board_workspace: 'northwind-labs' })
+    expect(auth.pending()).toMatchObject({ step: 'confirm', board: 'product-ideas', workspace: 'northwind-labs' })
+  })
+
   it('drops a return path that is not a review link', async () => {
     const { auth, calls } = setup({ SignUp: NEW_ACCOUNT })
 
@@ -335,6 +359,24 @@ describe('the pending sign-in', () => {
     const refused = setup({ SignUp: NEW_ACCOUNT })
     await refused.auth.requestCode('dana@example.com', { board: '../admin' })
     expect(refused.auth.pending()).not.toHaveProperty('board')
+  })
+
+  it("keeps a workspace's board with its workspace, and the workspace only beside a board", async () => {
+    const kept = setup({ SignUp: NEW_ACCOUNT })
+    await kept.auth.requestCode('dana@example.com', { board: 'product-ideas', workspace: 'northwind-labs' })
+    expect(kept.auth.pending()).toMatchObject({ board: 'product-ideas', workspace: 'northwind-labs' })
+
+    const alone = setup({ SignUp: NEW_ACCOUNT })
+    await alone.auth.requestCode('dana@example.com', { workspace: 'northwind-labs' })
+    expect(alone.auth.pending()).not.toHaveProperty('workspace')
+  })
+
+  it('reads a tampered workspace as none', () => {
+    const { auth, storage } = setup({})
+    storage.setItem(PENDING_OTP_KEY, JSON.stringify({
+      email: 'dana@example.com', session: 's', expiresAt: NOW + 1000, board: 'product-ideas', workspace: 'https://evil.example',
+    }))
+    expect(auth.pending()).toMatchObject({ board: 'product-ideas', workspace: undefined })
   })
 
   it('reads a tampered board or return path as none, and a stored entry without a step as EMAIL_OTP', () => {

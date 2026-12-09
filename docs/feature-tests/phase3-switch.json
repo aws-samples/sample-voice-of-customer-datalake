@@ -126791,6 +126791,117 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.515.00",
+      "aliases": [
+        "7.515.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B3c-2 (D1 (a); on 7.514.00): a workspace's public board page, /board/{workspace slug}/{board slug}.",
+      "source": {
+        "changelog": "7.515.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/boardHost.test.ts",
+          "name": "boardHostFor > names the workspace on every call of a workspace's host, its cache and paths its own, filing closed",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0520ae306b2cbb6751476cd47871c6dcd29e147fc224ac805673975c390b9dc4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/Board.test.tsx",
+          "name": "a workspace's public boards (/board/<workspace>/<board>) > shows the workspace's board over that workspace's host, filing closed: no New request",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bef7bdbff8926180e33991f1889214585e617205ef7b97638b4e6f126adc641f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/Board.test.tsx",
+          "name": "a workspace's public boards (/board/<workspace>/<board>) > signs a signed-out visitor in at /board/login/<workspace>/<board>/<id> and lands back there, the workspace kept",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bef7bdbff8926180e33991f1889214585e617205ef7b97638b4e6f126adc641f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/Board.test.tsx",
+          "name": "a workspace's public boards (/board/<workspace>/<board>) > opens the remembered workspace's board when the emailed link (email + code only) signs in",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bef7bdbff8926180e33991f1889214585e617205ef7b97638b4e6f126adc641f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Board/Board.test.tsx",
+          "name": "a workspace's public boards (/board/<workspace>/<board>) > sends an app user on the sign-in page of a workspace's board to the workspace's page in the app",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bef7bdbff8926180e33991f1889214585e617205ef7b97638b4e6f126adc641f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/services/boardAuth.test.ts",
+          "name": "a new person > names a workspace's public board in ClientMetadata (board_workspace) beside the review link's share_id",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "42a7a8fd94d17c894a4033e2a852e5ab650f71dfd662b8ae3206a426c200beb4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_board_shares_its_own_public_page_the_deployments_its_own",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a63fd33c70b1e31662598414fea302d61d4f63a4d5a096894bb675acc0c062b4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-public-workspace.spec.ts",
+          "title": "a workspace's public board (/board/<workspace>/<board>) > a board-session visitor reads the workspace board, filing closed; an unknown workspace is not found",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "99a5d5b7f08de1a6717c1a11264ea417ea31a66a94f5ad8f10a22408fac734bc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

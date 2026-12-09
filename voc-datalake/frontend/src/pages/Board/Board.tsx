@@ -3,10 +3,15 @@
  * protected layout: `/board/login` signs in to the boards' own Cognito pool, `/board` lists the
  * boards this person may use and `/board/:slug` shows one, in a minimal shell (BoardRoutes).
  *
+ * - A workspace's public boards are `/board/:workspace/:board[/:requestId]` and `/board/:workspace/requests/:requestId`
+ *   (boardHost.ts `boardPlace` tells them from the deployment's by their shape): the same pages over a host whose
+ *   calls name the workspace (`X-Board-Workspace`), reads only (filing closed there).
  * - A visitor signed in to the APP uses that session here too (and is sent to the same board in
- *   the app, `/feature-requests/...`, when the deployment has no board pool).
+ *   the app, `/feature-requests/...`, when the deployment has no board pool). A workspace's public board opens the
+ *   app's own page of it, `/workspace/:workspace/feature-requests/...`, whose workspace gate decides.
  * - A signed-out visitor of `/board/:slug[/:requestId]` signs in at `/board/login/:slug[/:requestId]` and
- *   lands back on that board (for the emailed link, the slug kept with the pending sign-in, services/boardAuth).
+ *   lands back on that board (for the emailed link, the slug kept with the pending sign-in, services/boardAuth);
+ *   of a workspace's, at `/board/login/:workspace/:board[/:requestId]`, its workspace kept beside the slug.
  * - Without a board pool and without an app session, the page explains the board is not enabled.
  *
  * @module pages/Board/Board
@@ -22,9 +27,11 @@ import { APP_BOARD_HOST } from '../FeatureRequests/boardContext'
 import BoardLogin from './BoardLogin'
 import BoardRoutes from './BoardRoutes'
 import {
-  BOARD_LOGIN_PATH, BOARD_PATH, boardHostFor, boardLandingPath, boardLoginPath, boardTarget, loginTarget,
+  BOARD_LOGIN_PATH, BOARD_PATH, boardHostFor, boardLandingPath, boardLoginPath, boardPlace, boardTarget, loginTarget,
+  placeWorkspace, workspaceAppPath,
 } from './boardHost'
 import { pathOf } from '../../utils/pathPlace'
+import { openAppPage } from './openAppPage'
 import { withoutSignInParams } from './signInLink'
 import type { ReactNode } from 'react'
 import type { BoardAuth } from '../../services/boardAuth'
@@ -75,12 +82,37 @@ function SignIn({ auth }: Readonly<{ auth: BoardAuth }>) {
   return <Shell email={null}><div className="flex justify-center"><BoardLogin auth={auth} /></div></Shell>
 }
 
+/**
+ * The app's own page of a workspace's public board (`to`), opened with a full page load: the app session never calls
+ * the board API with `X-Board-Workspace` (the API answers an app-pool caller 404 there); the workspace's gate decides.
+ */
+function OpenInApp({ to, email }: Readonly<{ to: string; email: string | null }>) {
+  const { t } = useTranslation('featureRequests')
+  useEffect(() => { openAppPage(to) }, [to])
+  return <Shell email={email}><p role="status" className="text-sm text-muted">{t('loading')}</p></Shell>
+}
+
+/**
+ * The boards of the board session at this path: the deployment's at `/board`, or a workspace's at `/board/<workspace>`
+ * (its own host: its calls name the workspace, its cache is its own, filing is closed), both with the same pages.
+ */
+function SessionBoards({ auth }: Readonly<{ auth: BoardAuth }>) {
+  const workspace = placeWorkspace(boardPlace(useLocation().pathname))
+  const host = useMemo(() => boardHostFor(auth, workspace), [auth, workspace])
+  if (workspace === undefined) return <BoardRoutes host={host} />
+  // A workspace slug is a-z, 0-9 and '-' only, so it is a literal route segment as it is.
+  return (
+    <Routes>
+      <Route path={`${workspace}/*`} element={<BoardRoutes key={workspace} host={host} />} />
+    </Routes>
+  )
+}
+
 /** The boards over the board session: sign-in when there is none, the boards when there is. */
 function BoardSession({ auth }: Readonly<{ auth: BoardAuth }>) {
   const { t } = useTranslation('featureRequests')
   const { status, email, landing } = useBoardSessionStore()
   const location = useLocation()
-  const host = useMemo(() => boardHostFor(auth), [auth])
   useEffect(() => {
     if (status === 'unknown') void restoreBoardSession(auth)
   }, [auth, status])
@@ -91,7 +123,7 @@ function BoardSession({ auth }: Readonly<{ auth: BoardAuth }>) {
         ? <Navigate to={landing ?? landingAfterSignIn(location.pathname, location.search)} replace />
         : <SignIn auth={auth} />} />
       <Route path="*" element={status === 'signedIn' ? (
-        <Shell email={email} onSignOut={() => signOutOfBoard(auth)}><BoardRoutes host={host} /></Shell>
+        <Shell email={email} onSignOut={() => signOutOfBoard(auth)}><SessionBoards auth={auth} /></Shell>
       ) : <Navigate to={loginAddress(location.pathname, location.search)} replace />} />
     </Routes>
   )
@@ -104,14 +136,17 @@ export default function Board() {
   const location = useLocation()
   const auth = getBoardAuth()
   if (appSignedIn) {
+    const inApp = workspaceAppPath(boardPlace(location.pathname))
+    if (inApp !== null) return <OpenInApp to={`${inApp}${location.search}`} email={appEmail} />
+    // Already signed in to the app: no board sign-in to show, but the place it names. Without this, `login` reached
+    // BoardRoutes as a board slug and asked the API for a board named "login" (404, seen in the 6.04 e2e logs).
+    if (isLoginPath(location.pathname)) return <Navigate to={landingAfterSignIn(location.pathname, location.search)} replace />
     if (!auth) {
-      const target = boardTarget(location.pathname)
+      // The deployment's board in the app: its slug and the request open on it (two segments at most, as before).
+      const target = boardTarget(location.pathname).slice(0, 2)
       const path = target.length === 0 ? APP_BOARD_HOST.basePath : `${APP_BOARD_HOST.basePath}${pathOf(target)}`
       return <Navigate to={`${path}${location.search}`} replace />
     }
-    // Already signed in to the app: no board sign-in to show. Without this, `login` reached BoardRoutes as a board
-    // slug and asked the API for a board named "login" (404, seen in the 6.04 e2e logs).
-    if (isLoginPath(location.pathname)) return <Navigate to={landingAfterSignIn(location.pathname, location.search)} replace />
     return <Shell email={appEmail}><AppSessionBoards /></Shell>
   }
   if (!auth) {

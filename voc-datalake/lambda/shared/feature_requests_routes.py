@@ -227,7 +227,7 @@ def get_requests():
     rows = requests_of_board(scope.table, str(board['board_id']), workspace=scope.workspace)
     requests = [request_view(item, template) for item in rows]
     return {'requests': requests, 'viewer': scope.viewer.view(),
-            'board': board_view(board, admin=scope.viewer.is_admin, frontend_url=share_base(scope))}
+            'board': board_view(board, admin=scope.viewer.is_admin, share_prefix=share_base(scope))}
 
 
 @app.post('/feature-requests')
