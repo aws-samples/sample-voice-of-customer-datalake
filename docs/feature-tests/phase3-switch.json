@@ -113322,6 +113322,100 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.497.00",
+      "aliases": [
+        "7.497.0"
+      ],
+      "title": "The workspace delete's belt beside M3-2's refusal (voc-mp-d agreed): a delete moves the listing row only from active, and its cancel back to active only from deleting, so a marked default's listing r…",
+      "source": {
+        "changelog": "7.497.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_delete_of_a_workspace_whose_listing_row_is_not_active_is_refused_and_writes_nothing",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47bcc185920cf1b25a3dc8822e5dd58e74753c8fecb92099a0573d6ddaff2a85",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_never_turns_a_listing_row_active_from_anything_but_deleting",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47bcc185920cf1b25a3dc8822e5dd58e74753c8fecb92099a0573d6ddaff2a85",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_an_ordinary_delete_and_its_cancel_still_move_both_rows",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "47bcc185920cf1b25a3dc8822e5dd58e74753c8fecb92099a0573d6ddaff2a85",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_listing_row_moved_meanwhile_is_a_change_meanwhile_not_a_migration",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "366abbe1ee5c1697a1b842167df74850f2496459a568ade2f068c35191551f4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_start_meta_and_the_listing_row_both_refused_is_a_change_meanwhile",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4892c96cdd8016ec1ee397a6a2854636ca73472af31f516e0259ea1007aba447",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_cancel_of_a_delete_that_began_is_too_late_whatever_its_listing_row_reads",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4892c96cdd8016ec1ee397a6a2854636ca73472af31f516e0259ea1007aba447",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_a_listing_row_in_another_status_than_migrating_is_a_change_meanwhile",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b0f580513f31b31ca052fc5a013794159532fb9d1db47e2824f1bcedb0f04f27",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No flow a person sees changes for an ordinary workspace: the delete and its cancel move both rows as before. The new conditions refuse only a workspace whose listing row is not active (a marked default before M3-5) and a cancel of a row not deleting; pinned through the routes against moto. The marked default's routes are refused first by M3-2's middleware (voc-mp-d's, with its own tests).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

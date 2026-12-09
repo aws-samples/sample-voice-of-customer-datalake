@@ -37,7 +37,8 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
   the two, exactly one wins.
 * **Cancel** (a platform admin, until the job begins deleting: its row still in the ``fence`` phase, also past
   ``fence_at`` when the job never began): one transaction: the row ``waiting`` (or ``failed`` while still in the
-  fence phase) → ``cancelled``, ``META`` and the listing row back to ``active``, both audit rows; then both
+  fence phase) → ``cancelled``, ``META`` and the listing row back to ``active`` (each only from ``deleting``,
+  the listing row's condition 7.497.00's), both audit rows; then both
   locks are freed. The messages the processor dropped meanwhile are lost (docs/multi-workspace.md); with the flag on,
   the processor adds them to the workspace's drop counter (``count_dropped``, once per SQS batch per workspace, only
   while the counter exists), and the cancel's audit rows record the count it read (``dropped_messages``), then the
@@ -66,7 +67,7 @@ from typing import Any, Final
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.audit_rows import put_new_audit_row
-from shared.aws import consistent_item, is_conditional_check_failure
+from shared.aws import cancelled_by_condition, consistent_item, is_conditional_check_failure
 from shared.dynamo_values import plain
 from shared.engineering_scope import ENGINEERING_SCOPE
 from shared.erasure_jobs import acquire_lock, lock_holder, release_lock, release_quietly
@@ -79,6 +80,7 @@ from shared.request_body import reject_unknown_fields
 from shared.source_erasure import STALE_AFTER
 from shared.update_expressions import set_clause
 from shared.workspace import ACTIVE, WorkspaceContext, audit_key, audit_sort_key, is_workspace_id
+from shared.workspace_ids import MIGRATING
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import (
     DELETING,
@@ -127,6 +129,14 @@ RESUMED: Final = 'resumed'
 SLUG_MISMATCH: Final = "Type the workspace's slug exactly to confirm the delete"
 CHANGED_MEANWHILE: Final = 'The workspace changed while the delete was being requested. Reload and try again'
 TOO_LATE_TO_CANCEL: Final = 'The delete has begun deleting: it can no longer be cancelled'
+#: 7.497.00: a start refused by the listing row alone (META active, the listing row not: a marked default before the
+#: cut-over opens its writes), and a cancel refused by the listing row alone (it is no longer `deleting`).
+LISTING_NOT_ACTIVE: Final = ('This workspace is still being set up by the deployment\'s move into workspaces: it can be '
+                             'deleted once that move opens it to writes')
+LISTING_OUT_OF_STEP: Final = ("The delete was not cancelled: the workspace's listing row no longer reads deleting, "
+                              'and the delete still runs when its waiting period ends. Ask an operator to find why '
+                              'the row moved before then (one reading migrating is the deployment\'s move and must '
+                              'not be set back), then cancel again')
 NOT_RESUMABLE: Final = 'The delete is not stopped: only a failed delete, or one that has not moved for an hour, resumes'
 NO_DELETE: Final = 'No delete of this workspace'
 #: How many times a platform admin may resume one delete; each resume grants the job a fresh budget of hand-overs
@@ -342,7 +352,7 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
 
     ``jobs`` is the workspace's view of voc-aggregates (its export and erasure locks). 400 for a slug that is not
     the workspace's, ``DeleteBlocked`` while an export or an erasure runs, a ``ConflictError`` when the workspace
-    changed meanwhile; 409 ``ENGINEERING_SCOPE_NOT_YET`` for the engineering scope's own workspace, before anything
+    changed meanwhile or its listing row is still ``migrating`` (``LISTING_NOT_ACTIVE``, 7.497.00); 409 ``ENGINEERING_SCOPE_NOT_YET`` for the engineering scope's own workspace, before anything
     is read or written (3g3-c part 3)."""
     refuse_engineering_scope(context.ws)
     if request.confirm_slug != context.slug or not context.slug:
@@ -384,8 +394,11 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
     items = [
         _status_update(workspaces, {'pk': f'WS#{ws}', 'sk': 'META'}, DELETING, '#status = :active',
                        {':active': ACTIVE}, at),
-        _status_update(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, DELETING, 'workspace_id = :ws',
-                       {':ws': ws}, at),
+        # 7.497.00 (the delete belt, for M3-2's refusal): the listing row moves only from `active`, as META does,
+        # so a marked default's `migrating` listing row (7.476.00: META active, the listing migrating until M3-5) is
+        # never touched: the start is refused (LISTING_NOT_ACTIVE)
+        _status_update(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, DELETING,
+                       'workspace_id = :ws AND #status = :active', {':ws': ws, ':active': ACTIVE}, at),
         _put(workspaces, row, 'attribute_not_exists(pk) OR #status = :cancelled', {':cancelled': CANCELLED}),
         # The drop counter, at 0: the processor adds only to one that exists (count_dropped), so none is created for
         # a workspace with no delete, and none again after the delete swept it.
@@ -420,7 +433,8 @@ def _after_failed_request(workspaces: Any, jobs: WorkspaceTable, ws: str, taken:
     invoke; the view of any other job that is not ``cancelled`` (waiting, running, failed or completed) for a repeat
     (nothing new written, no lock released); otherwise, read again after ``CONFIRM_FAILURE_WAIT_SECONDS`` and only
     then, with still no such job, the locks this request took are released and the error raised
-    (``CHANGED_MEANWHILE`` for a cancelled transaction). A read that fails here raises with the locks kept: the
+    (``CHANGED_MEANWHILE`` for a cancelled transaction; ``LISTING_NOT_ACTIVE`` when only the listing row refused and
+    it reads ``migrating``, 7.497.00). A read that fails here raises with the locks kept: the
     transaction may have committed, so freeing them could take them from a running job; they go stale after
     ``STALE_AFTER``."""
     # Read twice, the second time after a short wait: a transaction still landing (a concurrent request's, or this
@@ -439,8 +453,23 @@ def _after_failed_request(workspaces: Any, jobs: WorkspaceTable, ws: str, taken:
     for held in taken:
         _release(jobs, held, ws, now)
     if isinstance(error, ClientError) and error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
+        if (cancelled_by_condition(error, 1) and not cancelled_by_condition(error, 0)
+                and _listing_migrating(workspaces, row, ws)):
+            raise ConflictError(LISTING_NOT_ACTIVE) from error   # META active, the listing row migrating (7.497.00)
         raise ConflictError(CHANGED_MEANWHILE) from error
     raise error
+
+
+def _listing_migrating(workspaces: Any, row: Mapping[str, Any], ws: str) -> bool:
+    """7.497.00: whether the start's listing row, read again (strongly), is this workspace's and reads ``migrating``.
+    Only then is the refusal named ``LISTING_NOT_ACTIVE``: a listing row that is gone (a rename moved its sort key
+    meanwhile) or in another status was a change meanwhile, which a reload settles. A read that fails says no (the
+    older, safe answer); the locks are already freed, the transaction having been refused."""
+    try:
+        listing = consistent_item(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, ('workspace_id', 'status'))
+    except (ClientError, BotoCoreError):
+        return False
+    return listing is not None and listing.get('workspace_id') == ws and listing.get('status') == MIGRATING
 
 
 def _fail_unstarted(workspaces: Any, ws: str, error: str = START_FAILED) -> None:
@@ -603,8 +632,9 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
         job,
         _status_update(workspaces, {'pk': f'WS#{scope.ws}', 'sk': 'META'}, ACTIVE, '#status = :deleting',
                        {':deleting': DELETING}, None),
+        # 7.497.00: back to `active` only from `deleting` (the start's own move), never from another status
         _status_update(workspaces, {'pk': LISTING_PK, 'sk': str(row.get('listing_sk'))}, ACTIVE,
-                       'workspace_id = :ws', {':ws': scope.ws}, None),
+                       'workspace_id = :ws AND #status = :deleting', {':ws': scope.ws, ':deleting': DELETING}, None),
         # The drop counter goes with the cancel: the processor counts no more for an active workspace.
         {'Delete': {'TableName': workspaces.name, 'Key': drops_key(scope.ws)}},
         *_audit_rows(workspaces, scope.ws, WORKSPACE_DELETE_CANCELLED, CANCELLED_KIND, fields, at),
@@ -617,6 +647,13 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
         now_row = _read_job(workspaces, scope.ws) or {}
         if now_row.get('status') == CANCELLED:
             return job_view(now_row, now)
+        # DynamoDB reports every entry whose condition failed, so the job row and META both passed here.
+        if (cancelled_by_condition(error, 2) and not cancelled_by_condition(error, 0)
+                and not cancelled_by_condition(error, 1)):
+            # only the listing row refused (7.497.00): the delete goes on, so say it where an operator looks (D5)
+            logger.warning('Workspace delete cancel refused: its listing row is out of step; the delete still runs',
+                           extra={'workspace_id': scope.ws, 'fence_at': str(now_row.get('fence_at'))})
+            raise ConflictError(LISTING_OUT_OF_STEP) from error
         raise ConflictError(TOO_LATE_TO_CANCEL) from error
     view = aggregates(scope)
     for partition in (export_job_pk(scope), erasure_job_pk(scope)):

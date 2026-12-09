@@ -18,6 +18,61 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.497.00] - 2026-12-09
+
+The workspace delete's belt, for M3-2's refusal to stand beside (voc-mp-d agreed): a delete moves the listing row
+only from `active`, and its cancel back to `active` only from `deleting`, so a marked default's listing row is never
+turned `active` before M3-5 opens writes. Nothing changes for any ordinary workspace.
+
+### Changed
+
+- **`shared/workspace_deletes.py`.** The start's transaction already moved `META` only from `active`; it now moves the
+  listing row only from `active` too (`#status = :active`). The cancel's puts the listing row back to `active` only
+  from `deleting` (`#status = :deleting`), the start's own move, never from another status. Before, both checked only
+  the row's `workspace_id`, so a delete of the marked default (7.476.00: `META` `active`, the listing row `migrating`
+  until step 7) and its cancel would turn the listing row `active` under the freeze, and the scheduled workers take
+  every `active` listing row (7.505.00's review S2-1, 7.483.00's F2-3). The start's condition is the belt: it is what
+  keeps a marked default out of a delete. The cancel's is a consistency check behind it: a cancel finds a listing row
+  `deleting` unless something other than the delete moved it. This assumes no deployment was marked (7.476.00) and then
+  started into a delete before 7.497.00: such a delete's listing row reads `deleting`, and its cancel would still put
+  it back to `active`.
+- **Named refusals.** A start refused by the listing row alone (`META` `active`), the row read again (strongly) and
+  found this workspace's and `migrating`, answers 409 with `LISTING_NOT_ACTIVE`'s message (the workspace is still being
+  set up by the deployment's move, and can be deleted once that move opens it to writes), not "changed meanwhile,
+  reload and try again", which could never succeed; a listing row gone (a rename moved it meanwhile) or in another
+  status still answers "changed meanwhile", which a reload settles. Its locks are freed as for every refused start. A
+  cancel refused by the listing row alone answers 409 with `LISTING_OUT_OF_STEP`'s message (the delete was not
+  cancelled and still runs when its waiting period ends: an operator must find why the row moved before then, and a
+  row reading `migrating`, the deployment's move, must not be set back), not "too late to cancel", which would be false
+  while the job waits in its fence; nothing is written, the locks stay with the delete, and a warning is logged with
+  the workspace and its fence's end (D5: the data controller is told the delete goes on, and so is the log an operator
+  reads). A refusal the
+  listing row shares with another entry (`META` changed, the job began) answers as before, and so does every other.
+  Until M3-2 (voc-mp-d's) lands, this belt is the only guard; once it does, its middleware refuses the marked
+  workspace's delete routes first and this is the belt behind it.
+
+### Tests
+
+- `lambda/api/test/test_workspaces_delete_belt.py` (new, 7), through the routes against moto: a delete of a workspace
+  whose listing row is `migrating` is refused with `LISTING_NOT_ACTIVE`, nothing written, both locks released; a
+  listing row a rename moved meanwhile is a change meanwhile, never `LISTING_NOT_ACTIVE`; so is one in another status
+  (`deleting`), and a start whose `META` changed too; a cancel never turns a listing row `active` from anything but
+  `deleting`, refused with `LISTING_OUT_OF_STEP`, the locks kept by the delete, the warning logged; a cancel of a
+  delete that began is too late whatever its listing row reads; an ordinary delete and its cancel still move both
+  rows. Red with each condition,
+  each named refusal, each "only the listing row" guard, the start's read-back, its status check and the cancel's
+  warning taken out (9 cuts, each red). Every delete test in `lambda/` passes (1851).
+
+### Tenet check
+
+- **Trust:** D5 and D8 kept: the schedules never take a marked default before writes open, whatever a delete route
+  does. T5: each refusal says what happened and what to do. T1-T4 and T6 otherwise untouched.
+- **Scale:** S1-S7 untouched: the same transactions, one more condition each, and one strongly consistent GetItem of
+  the listing row on a start the listing row alone refused (no hot key, no partition read).
+- **One suite:** O1-O4 untouched. The bet: the deployment's move.
+- **What it is not:** no change for an ordinary workspace's delete or cancel; M3-2's refusal of the routes is
+  voc-mp-d's.
+
 ## [7.496.00] - 2026-12-09
 
 3h-M3, the cut-over: under M3's freeze, a slug guard row that names no workspace stops a deployment erasure, named,
