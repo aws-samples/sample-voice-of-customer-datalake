@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lib/stacks/api-stack-engagement.test.ts::voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
-digest: 7a041ee16a3851f00b9d7d865c844be03032fde210e8caa59bfaf793bd23eba8
+digest: fb88fd757aa64894bf3f115ff31235c896acdf2f7c28c8e184ce9304131ac7bb
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -26,68 +26,62 @@ Before the flip, a workspace other than default says it still shows and writes t
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/api-stack-engagement.test.ts -t '^voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names \(the refusal before the flip\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's tree (the `tree` above); re-recorded at 1af767042 on the five's landing tree (2b36955e): its file or a fixture it reads changed. The author's tree was not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
-The engagement API may Query and Scan the workspaces table.
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) The engagement API may Query and Scan the workspaces table.
 
 ```diff
 diff --git a/voc-datalake/lib/stacks/api-participants-lambda.ts b/voc-datalake/lib/stacks/api-participants-lambda.ts
+index 312596914..3a9fd617a 100644
 --- a/voc-datalake/lib/stacks/api-participants-lambda.ts
 +++ b/voc-datalake/lib/stacks/api-participants-lambda.ts
-@@ -57,7 +57,7 @@
+@@ -58,7 +58,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function
    // The deployment writes' refusal from a workspace other than default before the flip (Promote, a new list, a list's
    // members, a new person, a project's participants: lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace):
    // the request's workspace resolved without a platform admin's entry, so the membership reads alone.
 -  const workspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, role);
 +  ctx.props.workspacesTable.grantReadData(role); const workspaceEnv = { WORKSPACES_TABLE: ctx.props.workspacesTable.tableName };
-   // The board requests' enrichment: one `enrichment`-surface Converse call per request, on whichever allowlisted
-   // model the picker or a capacity fallback lands on (the stack's shared managed policies: no new resource).
-   grantClaudeModels(role, 'invoke');
+   // A workspace's public board page (7.514.00, lambda/shared/workspace_routing.py route_workspace_slug): the slug's
+   // guard, projected, then the workspace's status, which the membership reads' projections already cover.
+   grantWorkspaceSlugGuardRead(role, ctx.props.workspacesTable);
 ```
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 7ms
+ × lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 6ms
  Test Files  1 failed (1)
-      Tests  1 failed | 22 skipped (23)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 failed | 23 skipped (24)
  FAIL  lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
 AssertionError: expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
 - Expected
 + Received
-+   "dynamodb:BatchGetItem",
-+   "dynamodb:ConditionCheckItem",
-+   "dynamodb:DescribeTable",
-+   "dynamodb:GetRecords",
-+   "dynamodb:GetShardIterator",
-+   "dynamodb:Query",
-+   "dynamodb:Scan",
- ❯ lib/stacks/api-stack-engagement.test.ts:120:64
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 5ms
+ ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
-✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ```
-✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+ ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+      Tests  1 passed | 23 skipped (24)
+```
+
+```
+ ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 3ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 23 skipped (24)
 ```
 
 ## Reasons
@@ -101,3 +95,4 @@ After the file was copied back and compared byte-identical:
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c), for its own evaluator, whose session was unreachable: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test unchanged, its Break refitted (the same changed lines; their context moved); taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

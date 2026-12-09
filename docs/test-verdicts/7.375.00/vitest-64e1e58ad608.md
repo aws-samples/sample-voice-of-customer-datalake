@@ -1,12 +1,12 @@
 ---
 item: 7.375.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)
-digest: 35a910b6cf3a7b0dcf0d465713f5e9e53a92526fb5c52a133e7e6ced7d5836f4
+digest: dc921bd7e6792d658e2d35537cc8fb87b8987a01010066974b012ce86865bea6
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The memory scanner and memory retention leave the deployment's sessions and memo
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/memory-agents-stack.test.ts -t '^memory workers \(VocProcessingStack\) > scanner: reads the migration'"'"'s freeze row, its keys only \(3h-M3s-3\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to train 12's frozen tip (the `tree` above), recorded at c59e10e5c; re-recorded, train 12's heartbeat test beside these having moved the file's digest.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -48,59 +48,36 @@ diff --git a/voc-datalake/lib/stacks/memory-workers.ts b/voc-datalake/lib/stacks
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 11ms
+ × lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 56 skipped (57)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3)
 AssertionError: expected [ Array(1) ] to strictly equal [ { …(2) }, { …(2) } ]
 - Expected
 + Received
--     "Action": "dynamodb:GetItem",
--     "Condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
--           "pk",
--           "sk",
--         ],
--       },
--       "ForAllValues:StringLike": {
--         "dynamodb:LeadingKeys": [
--           "MIGRATION#freeze",
--         ],
--       },
--       "Null": {
--         "dynamodb:Attributes": "false",
--       },
--       "StringEqualsIfExists": {
--         "dynamodb:Select": "SPECIFIC_ATTRIBUTES",
--       },
--     },
--   },
--   {
- ❯ expectFreezeReadOnly lib/stacks/memory-agents-stack.test.ts:245:25
- ❯ lib/stacks/memory-agents-stack.test.ts:256:5
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 9ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 9ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
-✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 9ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory workers (VocProcessingStack) > scanner: reads the migration's freeze row, its keys only (3h-M3s-3) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
@@ -115,3 +92,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's chain, which moved its digest, and moved the lines the earlier Break named (7.405.00's scheduled-run grants beside the freeze reads). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

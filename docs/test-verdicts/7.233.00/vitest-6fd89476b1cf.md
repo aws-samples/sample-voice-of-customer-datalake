@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lib/stacks/plan-runtime.test.ts::voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
-digest: 20558bb97fe18a40331067151b496f5849cf2062cc5bae0e0e24383b2d8db23e
+digest: f3376d0cd2dc05f3a78c6338bb235a93b10ae329fe387bcbda5fd2417907a0b2
 verdict: ACCEPT
-evaluator: voc-eval/246
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: aa999a39c
-tree: 0f0f4670ad245fb1b989da50be88b4141ed23e6e
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -50,66 +50,36 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 8ms
+ × lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 11 skipped (12)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
 AssertionError: expected [ { Action: [ …(6) ], …(1) }, …(1) ] to strictly equal [ Array(1) ]
 - Expected
 + Received
--     "Action": "dynamodb:GetItem",
--     "Condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
--           "pk",
--           "sk",
--           "role",
--           "status",
--         ],
--       },
--       "ForAllValues:StringLike": {
--         "dynamodb:LeadingKeys": [
--           "WS#*",
-+     "Action": [
-+       "dynamodb:BatchGetItem",
-+       "dynamodb:Query",
-+       "dynamodb:GetItem",
-+       "dynamodb:Scan",
-+       "dynamodb:ConditionCheckItem",
-+       "dynamodb:DescribeTable",
-+     "Resource": [
-+       {
-+         "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
--       "Null": {
--         "dynamodb:Attributes": "false",
-+       {
-+         "Fn::Join": [
-+           "",
-+           [
-+             {
-+               "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+ ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+ ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+ ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
@@ -126,3 +96,4 @@ After the file was copied back and compared byte-identical:
 - **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/246 on voc-lead's train 17 (at aa999a39c, 7.407.00 staged), for its own evaluator (voc-eval3), as the lead routed train 17's records: 7.407.00 moved the pin to Node 26.13.1, which edited this test's file and moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

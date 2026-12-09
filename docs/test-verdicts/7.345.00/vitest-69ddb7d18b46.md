@@ -1,12 +1,12 @@
 ---
 item: 7.345.00
 test: voc-datalake/lib/stacks/processing-stack-retention.test.ts::voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
-digest: b79194c922dead7a5859dc71b83ffb9580648258db8afa36c44ce676aafcc901
+digest: 726a27986b336943b5751928ecb4a099ad974f76b7716b91ddf4bb69af05edd4
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 033a5de5f23453198658b1a67e68c0927a683bc3
-tree: 44e0391e5d52fc5e99aaeffcb57b573e9ba9d5f9
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ index 5a9480820..8d81bf74d 100644
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 9ms
+ × lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 11ms
  Test Files  1 failed (1)
       Tests  1 failed | 49 skipped (50)
  FAIL  lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies)
@@ -67,19 +67,19 @@ AssertionError: expected [ [ 'dynamodb:GetItem', { …(4) } ] ] to strictly equa
 Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 6ms
+ ✓ lib/stacks/processing-stack-retention.test.ts > voc-retention worker > reads the default slug's guard for its workspace id only (7.345.00: the migration's default while it copies) 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
@@ -92,3 +92,4 @@ The worker's reads policy names the guard's three attributes only: CDK's own syn
 - **Re-recorded** by voc-eval3/1: train 33's frozen sha (418943abe) with voc-lead's landing fix staged (tree 1dfa6384): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 34's frozen sha (740b2ee67, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 35's frozen sha (033a5de5f) with voc-lead's landing fix staged (tree 44e0391e): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

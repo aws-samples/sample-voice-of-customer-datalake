@@ -1,12 +1,12 @@
 ---
 item: 7.320.00
 test: voc-datalake/lib/stacks/memory-agents-stack.test.ts::memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
-digest: 35a910b6cf3a7b0dcf0d465713f5e9e53a92526fb5c52a133e7e6ced7d5836f4
+digest: dc921bd7e6792d658e2d35537cc8fb87b8987a01010066974b012ce86865bea6
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: 43aa2230cf21bc254688b50abdda96355a069c94
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -63,7 +63,7 @@ index 30fc75ba6..4ec2cba78 100644
 The recorded break replayed on this tree:
 
 ```
- × lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 9ms
+ × lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 11ms
  Test Files  1 failed (1)
       Tests  1 failed | 56 skipped (57)
  FAIL  lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)
@@ -81,13 +81,13 @@ Three runs after restoring (byte-equal), one at a time.
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 6ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
 
 ```
- ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 6ms
+ ✓ lib/stacks/memory-agents-stack.test.ts > memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 56 skipped (57)
 ```
@@ -107,3 +107,4 @@ Three runs after restoring (byte-equal), one at a time.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 11's frozen 1454d1a9e (its carries moved this test's digest and the code the recorded break changed): the break remade on today's code (the same change to the same line), red at its assertion, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: Re-recorded at train 12's frozen c59e10e5c (M3s-4 to M3s-6 edited this test's file and moved its digest): the verdict's own break replayed on today's code, red at its expectation, restored and compared, green 3/3. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 16's frozen sha (43aa2230c): the entry moved with the S7 stack's and the landing fixes' edits to its test file or the files it reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

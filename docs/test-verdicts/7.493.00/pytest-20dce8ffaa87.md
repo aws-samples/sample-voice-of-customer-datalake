@@ -1,12 +1,12 @@
 ---
 item: 7.493.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin
-digest: f6c44661ce65e45e3aab2c954fbad2140a1bcda05380c75fad6078ca15ec13fa
+digest: a63fd33c70b1e31662598414fea302d61d4f63a4d5a096894bb675acc0c062b4
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -49,43 +49,85 @@ diff --git a/voc-datalake/lambda/shared/feature_requests_insights_routes.py b/vo
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py F   [100%]
-voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:139: in test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin
+__ test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin __
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:137: in test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin
+    assert enrich.call_args.args[1] == {
 E   AssertionError: assert {'engagement_...000000000a1']} == {'engagement_...X2Y4A5B6C7D8'}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Right contains 1 more item:
 E     {'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"answer:444","message":"Authorization error: Only an administrator can do this","timestamp":"2026-12-09 12:00:00,641+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246434789924816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='246434789925152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='246434789925488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='246434789925824'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,642+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246434789924816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='246434789925488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='246434789925824'>","cpu_ms":64.7,"wall_ms":64.7,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600643,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246434789924816'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"post_backfill:189","message":"Feature request enrichment backfill queued","timestamp":"2026-12-09 12:00:00,652+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246434789924816'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='246434789925152'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='246434789925488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='246434789925824'>","queued":1,"waiting":1,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,652+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='246434789924816'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='246434789925488'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='246434789925824'>","cpu_ms":9.6,"wall_ms":9.6,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.feature_requests_insights_routes.post_backfill' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/feature_requests_insights_routes.py", line 180, in post_backfill
+    scope = _admin_scope()
+  File "<scratch>/voc-datalake/lambda/shared/feature_requests_insights_routes.py", line 155, in _admin_scope
+    raise AuthorizationError(ADMIN_REQUIRED)
+shared.exceptions.AuthorizationError: Only an administrator can do this
+INFO     test-voc-api:api.py:444 Authorization error: Only an administrator can do this
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:feature_requests_insights_routes.py:189 Feature request enrichment backfill queued
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin
-========================= 1 failed, 1 warning in 0.95s =========================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
 
-After `feature_requests_insights_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
+
+============================== 1 passed in 0.70s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +138,4 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.493.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Red and Green above are this run's.

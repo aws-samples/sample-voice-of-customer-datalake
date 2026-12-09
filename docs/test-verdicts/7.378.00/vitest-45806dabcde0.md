@@ -1,12 +1,12 @@
 ---
 item: 7.378.00
 test: voc-datalake/lib/stacks/briefing-worker.test.ts::VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)
-digest: e99f3035e27e08957c22b5777002cc39c05b1a4d3dc47add06a8ad6bdcb14c8e
+digest: ecd83499dbbfa88160f65590dcfdff11e953c498424fb48d7837c2969ab94146
 verdict: ACCEPT
-evaluator: voc-eval/245
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 43aa2230c
-tree: 04d61e96e75ad613745f44188aa8cc567cdd763e
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The brief dispatch queues nobody while the migration's freeze is set (3h-M3s-4, 
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/briefing-worker.test.ts -t '^VocProcessingStack: the brief worker > reads voc-workspaces'"'"' migration freeze row only, its keys \(3h-M3s-4: the dispatch skips while frozen\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to train 12's frozen tip (the `tree` above), recorded at c59e10e5c.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -48,63 +48,36 @@ diff --git a/voc-datalake/lib/stacks/briefing-worker.ts b/voc-datalake/lib/stack
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 8ms
+ × lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 9 skipped (10)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen)
 AssertionError: expected [] to strictly equal [ { …(2) } ]
 - Expected
 + Received
-- [
--   {
--     "actions": [
--       "dynamodb:GetItem",
--     ],
--     "condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
--           "pk",
--           "sk",
--         ],
--       },
--       "ForAllValues:StringLike": {
--         "dynamodb:LeadingKeys": [
--           "MIGRATION#freeze",
--         ],
--       },
--       "Null": {
--         "dynamodb:Attributes": "false",
--       },
--       "StringEqualsIfExists": {
--         "dynamodb:Select": "SPECIFIC_ATTRIBUTES",
--       },
--     },
--   },
-- ]
-+ []
- ❯ lib/stacks/briefing-worker.test.ts:86:8
 ```
 
 ## Green
 
-After the file was copied back and compared byte-identical:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 5ms
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 5ms
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
 
 ```
-✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 6ms
+ ✓ lib/stacks/briefing-worker.test.ts > VocProcessingStack: the brief worker > reads voc-workspaces' migration freeze row only, its keys (3h-M3s-4: the dispatch skips while frozen) 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
@@ -119,3 +92,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Re-recorded** by voc-eval/245 on voc-lead's train 16 (at 43aa2230c): a later carry edited this test's chain, which moved its digest, and moved the lines the earlier Break named (7.405.00's scheduled-run grants beside the freeze reads). The Break above is the earlier verdict's own wall, refitted to the lines as they are now; the Red and Green are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.494.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace
-digest: f6c44661ce65e45e3aab2c954fbad2140a1bcda05380c75fad6078ca15ec13fa
+digest: a63fd33c70b1e31662598414fea302d61d4f63a4d5a096894bb675acc0c062b4
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: 418943abe
-tree: f3ee30ba10b1e049c94ba42b1178cd2fe9b64d9b
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -49,40 +49,69 @@ diff --git a/voc-datalake/lambda/shared/feature_requests_routes.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py F   [100%]
+_________ test_a_workspaces_edits_archive_and_enrich_in_the_workspace __________
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py:100: in test_a_workspaces_edits_archive_and_enrich_in_the_workspace
+    assert enrich.call_args.args[1].get('workspace_id') == WS_A
 E   AssertionError: assert None == 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
-E    +  where None = <built-in method get of dict object at 0xf2cb3a8e2b80>('workspace_id')
-E    +    where <built-in method get of dict object at 0xf2cb3a8e2b80> = {'engagement_job': 'enrich_feature_request', 'request_id': 'fr_00000000000000a1'}.get
+E    +  where None = <built-in method get of dict object at 0xf475adbfdb00>('workspace_id')
+E    +    where <built-in method get of dict object at 0xf475adbfdb00> = {'engagement_job': 'enrich_feature_request', 'request_id': 'fr_00000000000000a1'}.get
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,639+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268786173059696'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268786173060368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268786173060704'>","cpu_ms":69.3,"wall_ms":69.3,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600640,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268786173059696'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,658+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268786173059696'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268786173060368'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268786173060704'>","cpu_ms":17.8,"wall_ms":17.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace
-========================= 1 failed, 1 warning in 0.85s =========================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
 
-After `feature_requests_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
+
+============================== 1 passed in 0.72s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +122,4 @@ voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 33 as 7.494.00 (at 418943abe, tree f3ee30ba), the first record of this test. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change and the landing fix (shared/workspace_deletes.py) moved the digest; the test and its Break unchanged; taken for voc-eval (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Red and Green above are this run's.

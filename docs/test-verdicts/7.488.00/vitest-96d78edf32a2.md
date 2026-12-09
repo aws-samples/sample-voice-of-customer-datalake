@@ -1,12 +1,12 @@
 ---
 item: 7.488.00
 test: voc-datalake/lib/stacks/radar-exa-parameter.test.ts::voc-radar-api > is told the workspaces' prefix and the key it encrypts with
-digest: 5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883
+digest: b7968fb9916dd619cdba4b83371aa6e1291315b4b7b1a167f68641a48b489b5c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-c/author
-sha: 07e3d7e4e
-tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -29,55 +29,60 @@ Exa.
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/radar-exa-parameter.test.ts -t '^voc-radar-api > is told the workspaces'"'"' prefix and the key it encrypts with$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the
-root of a scratch tree whose files were made equal to voc-lead's train 32 tree (07e3d7e4e), nothing else unstaged. The
-author's tree was not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
-The Radar API is told the prefix but not the customer-managed key it encrypts a workspace key with. In the scratch tree:
+(Refitted to the code as it is now, the same rule: the break's own changed lines alone, on the code as this train left it (only their context moved).) The Radar API is told the prefix but not the customer-managed key it encrypts a workspace key with. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lib/utils/workspace-secrets.ts b/voc-datalake/lib/utils/workspace-secrets.ts
+index d0d74cb63..3dfcbe808 100644
 --- a/voc-datalake/lib/utils/workspace-secrets.ts
 +++ b/voc-datalake/lib/utils/workspace-secrets.ts
-@@ -1,1 +1,1 @@
--  role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Encrypt'], [exa]));
--  // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
+@@ -159,7 +159,7 @@ export function grantWorkspaceRadarExaKey(
+   }));
+   role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Encrypt'], [exa]));
+   // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
 -  return { ...workspaceParameterEnv(prefixedBasePath), [WORKSPACE_PARAMETER_KEY_ENV]: kmsKey.keyArn };
-+  role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Encrypt'], [exa]));
-+  // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
 +  return workspaceParameterEnv(prefixedBasePath);
+ }
+ 
+ /**
 ```
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-   → expected undefined to be defined
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+ × lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
  FAIL  lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with
 AssertionError: expected undefined to be defined
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 11 skipped (12)
-```
-
-```
-✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 6ms
-Test Files  1 passed (1)
-Tests  1 passed | 11 skipped (12)
+ ✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 11 skipped (12)
+ ✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+```
+
+```
+ ✓ lib/stacks/radar-exa-parameter.test.ts > voc-radar-api > is told the workspaces' prefix and the key it encrypts with 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ## Reasons
@@ -88,3 +93,4 @@ Tests  1 passed | 11 skipped (12)
 - **not_tautology**: the expected values are the test's literals, not values the code under test computed.
 - **stable_3x**: three green runs, each alone. No clock, network or sleep.
 - **runs_in_gate**: an `it` of a `describe` in its suite's vitest files, with no skip.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): 7.514.00's lib/test-support/iam-statements.ts change moved the digest; the test unchanged, its Break refitted (the same changed lines); taken for voc-eval2 (voc-lead's 19:0x: train 37's moved entries are voc-eval3's). The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

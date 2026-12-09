@@ -1,12 +1,12 @@
 ---
 item: 7.497.00
 test: voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_an_ordinary_delete_and_its_cancel_still_move_both_rows
-digest: fb8c7c5f2767657659acc9addd1aa4e08ebc4b0e234cf4d6c4e73d28b5a6bc30
+digest: 75dec93fa281f8b5ed5c73669ffe5d5a7eba47fa61db2a2d34dd7cc7a75ac842
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/m3
-sha: ec9a1890a73410f660affbd716c5bc69e4248fd2
-tree: cb4199ab3404c268806ffe626a5d501fda623411
+sha: 16f6402a9e84b40c4a311845fcc7de734bc03089
+tree: dad8343324350f6ad87a1f957a6a2baf4dd2b221
 checks:
   tests_item: true
   real_path: true
@@ -28,18 +28,19 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-In `voc-datalake/lambda/shared/workspace_deletes.py`, `'workspace_id = :ws AND #status = :active', {':ws': ws, ':active': ACTIVE}, at),` became `'workspace_id = :ws AND #status <> :active', {':ws': ws, ':active': ACTIVE}, at),`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
+(Refitted to the code as it is now, the same rule: M4 made the listing row's condition `#status = :before`; the break still inverts it, so the listing row moves only from another status than META's.) In `voc-datalake/lambda/shared/workspace_deletes.py`, `'workspace_id = :ws AND #status = :active', {':ws': ws, ':active': ACTIVE}, at),` became `'workspace_id = :ws AND #status <> :active', {':ws': ws, ':active': ACTIVE}, at),`. In my scratch tree at train 34's frozen sha (740b2ee67, voc-mp-work's HEAD, nothing staged); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/workspace_deletes.py b/voc-datalake/lambda/shared/workspace_deletes.py
+index 7443d595b..3fed82c83 100644
 --- a/voc-datalake/lambda/shared/workspace_deletes.py
 +++ b/voc-datalake/lambda/shared/workspace_deletes.py
-@@ -398,7 +398,7 @@
-         # so a marked default's `migrating` listing row (7.476.00: META active, the listing migrating until M3-5) is
-         # never touched: the start is refused (LISTING_NOT_ACTIVE)
+@@ -454,7 +454,7 @@ def _request_items(workspaces: Any, row: Mapping[str, Any], before: str,
+         # (7.476.00: META active, the listing migrating until M3-5) is never touched by the route's delete: the start
+         # is refused (LISTING_NOT_ACTIVE)
          _status_update(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, DELETING,
--                       'workspace_id = :ws AND #status = :active', {':ws': ws, ':active': ACTIVE}, at),
-+                       'workspace_id = :ws AND #status <> :active', {':ws': ws, ':active': ACTIVE}, at),
+-                       'workspace_id = :ws AND #status = :before', {':ws': ws, ':before': before}, at),
++                       'workspace_id = :ws AND #status <> :before', {':ws': ws, ':before': before}, at),
          _put(workspaces, row, 'attribute_not_exists(pk) OR #status = :cancelled', {':cancelled': CANCELLED}),
          # The drop counter, at 0: the processor adds only to one that exists (count_dropped), so none is created for
          # a workspace with no delete, and none again after the delete swept it.
@@ -55,15 +56,15 @@ voc-datalake/lambda/api/test/test_workspaces_delete_belt.py:123: in test_an_ordi
     assert _call(world, lambda_context)[0] == 202
 E   assert 409 == 202
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"answer:442","message":"Conflict error: The workspace changed while the delete was being requested. Reload and try again","timestamp":"2026-12-09 12:00:01,499+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248831592833984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='248831592834320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248831592834656'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248831592834992'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:01,500+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248831592833984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='248831592834656'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='248831592834992'>","cpu_ms":21.9,"wall_ms":1021.9,"cpu_pct_of_allocation":14.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796817601500,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='248831592833984'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:444","message":"Conflict error: The workspace changed while the delete was being requested. Reload and try again","timestamp":"2026-12-09 12:00:01,787+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='249293550233184'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='249293550233520'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='249293550233856'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='249293550234192'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:01,794+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='249293550233184'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='249293550233856'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='249293550234192'>","cpu_ms":36.7,"wall_ms":1079.6,"cpu_pct_of_allocation":23.5,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817601795,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='249293550233184'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-INFO     test-voc-api:api.py:442 Conflict error: The workspace changed while the delete was being requested. Reload and try again
+INFO     test-voc-api:api.py:444 Conflict error: The workspace changed while the delete was being requested. Reload and try again
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_workspaces_delete_belt.py::test_an_ordinary_delete_and_its_cancel_still_move_both_rows
-============================== 1 failed in 1.63s ===============================
+============================== 1 failed in 2.22s ===============================
 ```
 
 ## Green
@@ -80,7 +81,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.62s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
@@ -93,7 +94,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.61s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
@@ -106,10 +107,11 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_workspaces_delete_belt.py .            [100%]
 
-============================== 1 passed in 0.60s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
 
 `test_an_ordinary_delete_and_its_cancel_still_move_both_rows`: as its name says. Real path: the workspace delete's routes through the API's handler (shared/workspace_deletes.py) over moto's tables; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (5 red in the run). Green 3/3 after the restore; no clock or sleep. Its breaks written here, at the frozen sha.
 - **Re-recorded** by voc-eval3/1: train 36's frozen sha (ec9a1890a, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: Moved at train 37's landing commit (16f6402a9): M4 (7.518.00) and the landing fix changed shared/workspace_deletes.py; the test unchanged, its Break refitted by hand to the same rule. The Break above is the recorded one, replayed; the Red and Green above are this run's.
