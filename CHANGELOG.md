@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.516.00] - 2026-12-09
+
+The plugins step's named refusal for a one-digest record among its records (7.510.00's deferred finding): M3's
+delta stops by the step's own refusal, never a bare `ValueError`. No behaviour changes for any record
+the migration writes.
+
+### Fixed
+
+- **`_judge_plugins`** (`scripts/workspaces/migrate_copy.py`): a one-digest record (`digest`, the design tools' and the
+  Radar Exa key's shape, which no plugins step writes: a hand-made or misplaced row) among the plugins step's records
+  stops the step as a stray recorded name does: `FamilyDiffers(PLUGINS)`, reported `plugin_differs` with the family
+  `plugins`, in the apply and the dry run, before anything is written, the row's digest never echoed. Before, the
+  delta raised `migration_digests`' bare `ValueError` (7.510.00) and the step's error named nothing. The helpers keep
+  their `ValueError` for a caller that names no family.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_plugins_one_digest.py` (new, 3): the delta's refusal by name in the dry run
+  and in the apply under the lock, nothing written (no record, no enable, no put), no digest in the report (red on
+  0d455117b: the bare `ValueError`); M2 outside the delta reads no record and runs as before (held there).
+- The plugins, plugin keys, delta, digests and cut-over tests pass unchanged.
+
+### Upgrade notes
+
+- None: the operator's migration scripts only.
+
 ## [7.515.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B3c-2 (D1 (a); on 7.514.00): **a workspace's public board page,

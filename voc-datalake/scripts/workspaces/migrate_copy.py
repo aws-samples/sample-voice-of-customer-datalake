@@ -912,9 +912,13 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
     nothing or part there (``_resumable``), copied; anything else ``FamilyDiffers``. A plugin recorded but no longer
     the deployment's: ``_SettingsGone`` while default still holds the migration's copy, ``FamilyDiffers`` while it
     holds another, nothing to do once default holds none. A recorded name that is no plugin id stops it too
-    (``FamilyDiffers``), never read as a path."""
+    (``FamilyDiffers``), never read as a path, and so does a one-digest record among its records (``digest``, the
+    credentials' shape, which no plugins step writes): the step's named refusal, never ``migration_digests``' bare
+    ``ValueError``."""
     key = store.migration_key(ws, False)
     rows = _step_rows(store, ws, PLUGINS_RECORD_SK)
+    if any(row.get('digest') for row in rows):
+        raise copier.FamilyDiffers(PLUGINS)  # named by the step, as a stray name: the row's digest never echoed
     recorded, known = migration_digests(rows, single=None), migration_key_digests(rows)
     own_sk = record_key(ws, PLUGINS_RECORD_SK, store.delta)['sk']
     this_pass = next((row for row in rows if store.delta and row['sk'] == own_sk), {})

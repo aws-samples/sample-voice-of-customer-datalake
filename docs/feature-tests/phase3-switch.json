@@ -126902,6 +126902,62 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.516.00",
+      "aliases": [
+        "7.516.0"
+      ],
+      "title": "The plugins step's named refusal for a one-digest record among its records (voc-lead's deferred finding on 7.510.00): M3's delta stops by the step's own refusal, never a bare ValueError.",
+      "source": {
+        "changelog": "7.516.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_dry_run_refuses_a_one_digest_record_by_the_steps_name",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "12e445e2de006c48627dd413dc40c9b54186f90bf411ea2bcaa9e09beb5d3cc9",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_a_one_digest_record_stops_the_plugins_delta_by_its_named_refusal[False]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_outside_the_delta_m2_reads_no_record_and_runs_as_before",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e94e939b54e04cbcb7cf148899f8f066bd1774a692d65bcb68dfd1545749a0e3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_plugins_one_digest.py::test_the_apply_refuses_a_one_digest_record_by_the_steps_name_under_the_lock",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "12e445e2de006c48627dd413dc40c9b54186f90bf411ea2bcaa9e09beb5d3cc9",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the operator's migration script only (no route, no page, no user flow); the refusal is covered by unit tests against moto through the store's real wiring, red on the code before it.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
