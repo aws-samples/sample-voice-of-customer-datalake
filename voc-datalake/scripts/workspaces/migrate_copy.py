@@ -798,17 +798,19 @@ def _step_rows(store: Store, ws: str, sort_key: str) -> list[dict[str, Any]]:
     return store.step_records(ws, sort_key) if store.delta else []
 
 
-def migration_digests(rows: Sequence[Mapping[str, Any]]) -> dict[str, frozenset[str]]:
+def migration_digests(rows: Sequence[Mapping[str, Any]], single: str | None = None) -> dict[str, frozenset[str]]:
     """Every keyed digest the migration recorded writing to default, by family (a plugin; the design tools,
-    ``DESIGN_TOOLS``), from a step's records (``_step_rows``): M2's and every delta pass's, done or not, so a later
-    freeze knows an earlier freeze's puts (each pass records what it will put, ``targets``, before it puts it)."""
+    ``DESIGN_TOOLS``; the Radar Exa key, ``RADAR_EXA``), from a step's records (``_step_rows``): M2's and every delta
+    pass's, done or not, so a later freeze knows an earlier freeze's puts (each pass records what it will put,
+    ``targets``, before it puts it). A one-digest record's ``digest`` is ``single``'s, the step the rows are of (the
+    design tools' when none is named)."""
     found: dict[str, set[str]] = {}
     for row in rows:
         for name in ('digests', 'targets'):
             for family, digest in (row.get(name) or {}).items():
                 found.setdefault(str(family), set()).add(str(digest))
-        if row.get('digest'):  # the design tools' record: one digest
-            found.setdefault(DESIGN_TOOLS, set()).add(str(row['digest']))
+        if row.get('digest'):  # a one-record step's record (the design tools', the Radar Exa key's): one digest
+            found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))
     return {family: frozenset(digests) for family, digests in found.items()}
 
 
@@ -1147,6 +1149,9 @@ RADAR_EXA_COPIED: Final = 'radar_exa_copied'
 RADAR_EXA_DIFFERS: Final = 'radar_exa_differs'
 #: The deployment's parameter holds a value the route would refuse (a hand edit): nothing is copied.
 RADAR_EXA_REFUSED: Final = 'radar_exa_refused'
+#: M3's delta (7.489.00): the deployment removed the key the migration copied: default's kept, the step stops (the delta
+#: never deletes a credential, as 7.487.00's design tools).
+RADAR_EXA_GONE: Final = 'radar_exa_gone'
 RADAR_EXA_RECORD_SK: Final = f'{copier.CHECKPOINT_PREFIX}radar-exa'
 
 
@@ -1160,9 +1165,11 @@ def radar_exa_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, ap
     would refuse is ``radar_exa_refused``, the dry run too. The dry run reads default's key as well and says whether
     the apply would put. Never a value printed: ``key_set`` says whether the deployment has one, the record keeps a
     keyed digest; its audit is the run's record (``MIGRATION#runs``); an AWS fault is the step's error, recorded. The
-    deployment's own key is left where it is (its scan still reads it until the cut-over's freeze)."""
+    deployment's own key is left where it is (its scan still reads it until the cut-over's freeze). In M3's delta
+    (7.489.00, 7.487.00's seam) a key the deployment changed since is put again while default's is still the
+    migration's own (``_radar_exa_to_write``), and one it removed stops the step (``radar_exa_gone``)."""
     report = Reporter(RADAR_EXA, apply, now)
-    found = _ready_outside_delta(store, report, dry_run)
+    found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     stored = store.deployment_exa_key()
@@ -1175,23 +1182,33 @@ def radar_exa_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, ap
             would_write = _radar_exa_to_write(store, found, key)
         except copier.FamilyDiffers:
             return report(m1.REFUSED, reason=RADAR_EXA_DIFFERS, workspace_id=found, key_set=key is not None)
+        except _SettingsGone:
+            return report(m1.REFUSED, reason=RADAR_EXA_GONE, workspace_id=found, key_set=key is not None)
         return report(m1.READY, outcome=WOULD_COPY_RADAR_EXA, workspace_id=found, key_set=key is not None,
                       would_write=would_write)
     return _recorded(store, holder, report, lambda: _copy_radar_exa(store, found, key, holder, report, now))
 
 
 def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> bool:
-    """Whether default's key needs the put: False when it is the deployment's (or neither has one); True when default
-    has none and the deployment has one. Default holding anything else, its own key or a malformed value, is never
-    this step's: FamilyDiffers."""
+    """Whether default's key needs the put (the apply and its dry run judge alike): False when it is the deployment's
+    (or neither has one); True when default has none and the deployment has one, or in M3's delta when default's is one
+    of the migration's own writes (``is_ours`` against every record of the step, 7.489.00) and the deployment's
+    changed since. The migration's copy of a key the deployment removed is ``_SettingsGone`` (the delta deletes no
+    credential); default holding anything else, another writer's key or a malformed value, is never this step's:
+    FamilyDiffers."""
     try:
         there = store.default_exa_key(ws)
     except MalformedCredentials as error:
         raise copier.FamilyDiffers(RADAR_EXA) from error
     if there == key:
         return False
-    if there is not None:
+    if there is None:
+        return True
+    recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK), RADAR_EXA).get(RADAR_EXA, frozenset())
+    if not is_ours(store.migration_key(ws, False), {'api_key': there}, recorded):
         raise copier.FamilyDiffers(RADAR_EXA)
+    if key is None:
+        raise _SettingsGone(RADAR_EXA)
     return True
 
 
@@ -1204,8 +1221,7 @@ def _copy_radar_exa(store: Store, ws: str, key: str | None, holder: str, report:
     return _copy_credential(store, ws, holder, report, now, CredentialCopy(
         family=RADAR_EXA, to_write=lambda: _radar_exa_to_write(store, ws, key), save=save, value={'api_key': key or ''},
         shown={'key_set': key is not None}, record_sk=RADAR_EXA_RECORD_SK, differs=RADAR_EXA_DIFFERS,
-        # never reached: _radar_exa_to_write raises no _SettingsGone (one key, compared whole)
-        copied=RADAR_EXA_COPIED, gone=RADAR_EXA_DIFFERS))
+        copied=RADAR_EXA_COPIED, gone=RADAR_EXA_GONE))
 
 
 # ── M2d: the family copies ───────────────────────────────────────────────────

@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "c27a0a2c18ccf1860eaf0de16ccf3e620bdc9cfc3ced7c7c9e9e4950a3bb7333",
+      "templateSha256": "640b2cdea6521fc338aa2e1b9ea66825d2a3b0da4090e1ec2056fb7d2d092744",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -192,7 +192,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "983605705f94c40971536c7d82ff57f4ff1f18f540d6aa2c71bea238992a5f0e",
+      "templateSha256": "7f6b3c813fec2f950f59daa84159a6259fbb37ea0e790810d0a2c930914627ee",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -294,7 +294,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "69be57daa69e99d5b49592d07a216c50f73401d0e651b89d2380d02cf5c54f2c",
+      "templateSha256": "31ca05e94c1df042b4a1dc7a4dfbc08974df05ddc99d2e26e9aaaa6f3bb7ec8d",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -365,7 +365,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "cfc30abfa8436797101d84d52aa896828b2d8b6f0cdadf713d9d9a0638d0869f",
+      "templateSha256": "589c4a9e2bf9eb447a9c7aab58c43375f34b10b0b20392c880c733c5bcf2bd1d",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",

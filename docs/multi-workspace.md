@@ -193,6 +193,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.486.00 | 3h-M3, slice M3-3b part 3b-3a: **M3's delta expires `import_runs`' copies whose source expired on its ttl** ([the cut-over mark](#the-cut-over-mark), step 2). `import_runs` joins the applied families (`GONE_APPLIED`): a run's summary row is how default's hard delete and export find its detail partition, so a summary's copy expires only with its detail (`run_detail_of`, `_with_detail_first`): the detail's copy first, once its own source is gone or its shared ttl has passed (`_ttl_passed`; only the migration's copy as read, anything else stopping the family), counted once and noted at once; a summary whose detail's source is still in the deployment (the ttl sweep not there yet) is left, counted `waiting` in the report and the run record, its own ttl removing it later. A run with no ttl still stops M3 (`import_runs#no_ttl`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.486.00. |
 | 7.487.00 | 3h-M3: **M3's delta for the plugins' and design tools' settings** ([the cut-over mark](#the-cut-over-mark), step 2). In the delta pass both steps run (they refused `delta_not_built`), every plugin judged before any write: settings or tokens default holds that are one of the migration's own writes (`is_ours`: their keyed digest one the migration recorded, M2's record or any delta pass's, each pass recording its `targets` before its puts) are put again when the deployment's changed since (a plugin's counted `recopied`; the design tools' report `copied`), and a plugin's put again cut short between its list and its credentials is finished by the rerun; a copy another writer put stops the step (`plugin_differs`, `design_tools_differs`); the migration's copy holding settings the deployment no longer holds, the whole or one key or token, stops it (`plugin_settings_gone`, `design_tools_gone`), default's kept, until default's copy is removed. Both dry runs judge as their applies and write nothing. Each pass writes its own record (`record_key`), M2's kept. `delta_not_built` now refuses only 7.436.00's prefix steps and the gone copies whose delete or expiry is not built. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.487.00. |
 | 7.488.00 | **A workspace's own Radar Exa key** (the owner's 2026-12-08 option B, A as the stopgap): inside a workspace `PUT` / `DELETE /radar/settings/exa-key` store and remove that workspace's key, by its admins acting as themselves (a delegated caller refused), each change first in its audit; a SecureString beside its credentials, `/voc/ws/{ws}/credentials/_radar_exa` (decision 19's store, the customer-managed key); `settings.exa_configured` says whether the workspace's own is stored; its scan searches Exa with it, never with the deployment's ([radar.md](radar.md)). M2's new `radar-exa` step copies the deployment's key into default's own; until it has run default scans without Exa. Its M3 delta is not built yet (`delta_not_built`, by name). |
+| 7.489.00 | 3h-M3: **M3's delta for M2's radar-exa step** (7.488.00's follow-up, on 7.487.00's seam): the deployment's Exa key changed since M2 is put again over default's copy while it is still the migration's own; another writer's key stops the step (`radar_exa_differs`), a removed one `radar_exa_gone`, default's kept; each pass its own record. The step no longer refuses `delta_not_built`. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -2952,14 +2953,18 @@ link's id.
     (`radar_exa_refused`). Under one hold of the migration lock, default's `META` read again under it before the put
     (`default_not_migrating`); the dry run reads default's key too and says `would_write`. The report says only
     whether a key is set (`key_set`) and was copied, the record keeps a keyed digest (`WS#{d}` /
-    `MIGRATION#radar-exa`), never the key; the run's record is its audit. It runs after `design-tools`. M3's delta
-    refuses it by name (`delta_not_built`) until its delta is built, as for `plugins` and `design-tools` before
-    7.487.00, and the delta's first refusal stops it: **the step's delta must be built before the flip** (on
-    7.487.00's seam, voc-mp-c's). Run the step as late as the copy allows, and do not rotate the deployment's key
-    after it: a rotated key makes default's copy stale, and a rerun stops on it (`radar_exa_differs`) until default's
-    copy is removed. Default holding a key no copy wrote is refused too, whatever the deployment holds: default is
-    `migrating` and open to no one, so a key there is not this migration's. Until the step has run, default's scans
-    search without Exa (the owner's stopgap, option A).
+    `MIGRATION#radar-exa`), never the key; the run's record is its audit. It runs after `design-tools`. Default
+    holding a key no copy wrote is refused, whatever the deployment holds: default is `migrating` and open to no one,
+    so a key there is not this migration's. An M2 rerun judges default's copy by its value alone: a key the
+    deployment rotated after the step stops it (`radar_exa_differs`), and only M3's delta puts it again (below).
+    Until the step has run, default's scans search without Exa (the owner's stopgap, option A).
+  - **In M3's delta (7.489.00, on 7.487.00's seam):** the step runs in the delta pass as the design tools' does. A key
+    the deployment changed since M2 (rotated) is put again over default's copy only while that copy is still the
+    migration's own: its keyed digest is one the step's records hold (M2's and every pass's, a pass's `targets`
+    written before its put). Another writer's key, or a malformed value, stops the step (`radar_exa_differs`); a key
+    the deployment removed stops it too (`radar_exa_gone`), default's copy kept, as the delta never deletes a
+    credential (7.487.00's rule for the design tools; whether a cleared credential should be mirrored stays voc-lead's
+    open question). Each pass writes its own record (`MIGRATION#radar-exa#delta#{pass}`), M2's left as it was.
   - **The memory (#3, 7.368.00):** `migrate_copy.py memory` copies voc-memory's family `memory`: the company's and
     each person's memories, their events, the memory scanner's extraction cursors (`MEMCURSOR` / `SESSION#{id}`) and
     the imports' records. `pk` and `gsi1pk` (a memory's

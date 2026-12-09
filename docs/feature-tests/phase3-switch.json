@@ -105125,6 +105125,142 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.489.00",
+      "aliases": [
+        "7.489.0"
+      ],
+      "title": "3h-M3, M3's delta for M2's radar-exa step (7.488.00's follow-up, on 7.487.00's seam): the cut-over's delta pass runs the step as it runs the design tools'.",
+      "source": {
+        "changelog": "7.489.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_rotated_since_m2_is_put_again_over_the_migrations_copy",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_an_unchanged_key_puts_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_the_dry_run_says_the_delta_would_put_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_someone_else_wrote_in_default_stops_the_delta_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_the_deployment_removed_stops_the_delta_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_malformed_value_in_default_stops_the_delta_and_is_kept",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89f1a9a05c9dc09d578d8f9c1c0bd54fee950c452751072416c8d2c5d30bd6b7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_another_steps_record_never_makes_a_key_the_migrations",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "952498ea1ea6709a18ff317045fcfd16083e07d21566972688e8eaf1ad2813b0",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_a_design_tools_record_is_never_read_as_the_keys"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_outside_the_delta_m2_still_refuses_a_rotated_key_over_its_own_copy",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "952498ea1ea6709a18ff317045fcfd16083e07d21566972688e8eaf1ad2813b0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_radar_exa.py::test_in_the_delta_a_default_without_a_key_gets_the_deployments_in_one_put",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "952498ea1ea6709a18ff317045fcfd16083e07d21566972688e8eaf1ad2813b0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M3's delta is an operator script run from a checkout against a deployment (no route, no page, no user flow); its radar-exa rule is covered by unit tests against moto KMS, SSM and DynamoDB through the store's real wiring, each red on the code before it.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

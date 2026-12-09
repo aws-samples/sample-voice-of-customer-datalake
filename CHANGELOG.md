@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.489.00] - 2026-12-09
+
+3h-M3, M3's delta for M2's radar-exa step (7.488.00's follow-up, on 7.487.00's seam): the cut-over's delta pass runs the
+step as it runs the design tools'. Before this release the step refused every delta pass by name (`delta_not_built`),
+and the delta's first refusal stopped it, so the flip could not pass it.
+
+### Changed
+
+- **The delta's rule for the key** (`scripts/workspaces/migrate_copy.py` `radar_exa_step`, `_radar_exa_to_write`): the
+  step now runs in M3's delta (`_own_default_ready`, no longer `_ready_outside_delta`). Default's key equal to the
+  deployment's writes nothing; none there is one put; a key the deployment changed since M2 is put again only while
+  default's is still the migration's own (`is_ours` against every record of the step: M2's and every pass's, a pass's
+  `targets` written before its put, so a later freeze knows an earlier pass's put). Another writer's key, or a
+  malformed value, is `radar_exa_differs`; the migration's copy of a key the deployment removed is `radar_exa_gone`
+  (new), default's kept: the delta deletes no credential, as 7.487.00's design tools. The dry run judges alike. Each
+  pass writes its own record (`MIGRATION#radar-exa#delta#{pass}`), M2's left as it was.
+- **`migration_digests`** names the family a one-digest record's `digest` belongs to (`single`, the design tools' when
+  none is named), so the Radar Exa key's records are read as its own.
+- `docs/multi-workspace.md`: the version table, M2's radar-exa section and its delta.
+
+### Not changed, said
+
+- **A removed key stays in default** (`radar_exa_gone` stops the step), as for a cleared design token: whether the
+  delta should mirror a cleared credential is voc-lead's open question (7.487.00).
+- Outside the delta (M2) nothing changes.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_radar_exa.py` (new, 11): a rotated key put again (M2's record as it was,
+  the pass's record by keyed digest, never the key); an unchanged key (its dry run too); an M2 rerun outside the delta
+  still refusing a rotated key; a default without a key getting one put in the delta; the dry run; another writer's
+  key and a malformed value kept (apply and dry run); a removed key `radar_exa_gone` and kept; a later freeze over an
+  earlier pass's put; a key a pass put before its record failed; another step's record never making a key the
+  migration's (the step reads its own records only). Red on 7.488.00 (f4d6e26e9: `delta_not_built`) but the one that
+  held there (M2's refusal outside the delta); a break of the family name
+  (`migration_digests` without it) turns 5 red.
+- `test_migrate_copy_delta_items.py`: radar-exa leaves the "refused `delta_not_built`" list.
+
+### Upgrade notes
+
+- None: the operator's migration scripts only.
+
 ## [7.488.00] - 2026-12-09
 
 A workspace's own Radar Exa key (the owner's decision of 2026-12-08, option B, with A as the stopgap): each workspace's
