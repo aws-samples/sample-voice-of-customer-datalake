@@ -18,6 +18,90 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.521.00] - 2026-12-09
+
+3h-M2/M3: a copy step's row page renews its hold before its first item write, before its checkpoint, and before any
+other write once five minutes have passed since its last renewal (a correctness fix found in 7.503.00's review). The
+migration lock frees itself once stale, an hour after its last renewal, and another holder may then take it, an erasure
+among them. A row page renewed only when it had copied an object inline, so a plain page that ran or stalled past the
+hour (a slow scan, a throttled guard read, a paused process) wrote its items and its checkpoint while another holder
+held the lock. Now the next renewal finds the hold lost and the page stops refused `migration_lock`, its checkpoint left
+where it was, so a rerun redoes it whole.
+
+### Fixed
+
+- `scripts/workspaces/migrate_copy.py` `_copy_one_page`:
+  - `renew()` after the page's reads, rules and guard, before its first item write, and again before its checkpoint,
+    whatever the page holds. Until now both were made only after an object copied inline (the feedback items' rule).
+  - **The paced writes** (`_paced_writes`, `PACED_WRITES`, `PAGE_RENEW_PACE` of five minutes): each of the page's
+    writes (its rows, listings, registry rows, claims, a replace in M3's delta, the feedback watermark) renews first
+    once the pace has passed since the last renewal. At a page's usual pace (seconds) this adds no call. After a stall
+    past the hour, the next write finds the takeover and is never made.
+  - The renewals before and after each object copied now, and around each row object (`_move_objects`), are
+    unchanged.
+  - Inside M3's one hold (`held_store`), a renewal is M3's own; a hold M3 lost stops the page the same way.
+  - Cost: two conditional updates of the lock row a page that copies no object inline (none more on one that does),
+    and one more for each five minutes a page runs.
+- What it cannot cover, as for every holder: one request that stalls past the hour after its renewal. The page's
+  item writes are conditional (put only if new, or replaced while still the migration's own). Its checkpoint and
+  digest records are the holder's plain puts, made only right after a renewal.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_page_renew.py` (new; moto). The lock is taken over for real in
+  voc-aggregates by another holder past the stale window:
+  - taken while the page reads its rows (no object inline): refused `migration_lock` at page 0, no ask copied, no
+    checkpoint, the other holder's lock untouched;
+  - taken after the page's first put, at its usual pace: refused at the renewal before the checkpoint, none written;
+  - taken while the run stalls two hours after its first put: the next write renews first and is never made;
+  - a hold that holds: exactly 4 renewals over two pages, every row copied;
+  - `_paced_writes` alone: no renewal within the pace, one at it.
+- `lambda/shared/test/test_migrate_copy_project_objects.py`: four accepted tests pinned the old renewals on the
+  projects' row objects, and each now holds the new rule:
+  - 7.409.00's `test_a_held_hold_is_renewed_before_each_write_and_after_each_object`: 10 renewals for a first run,
+    not 8 (its name still true);
+  - 7.409.00's `test_a_hold_lost_before_an_objects_write_stops_the_page_before_its_rows`: its lost answer moved one
+    on (the page's own renewal comes first), so it is again lost before the second object's write;
+  - 7.421.00's `test_a_rerun_renews_the_hold_after_each_object_it_finds_already`: 6 for a rerun, not 4 (its name
+    still true);
+  - 7.421.00's lost-hold test, whose name no longer holds, rewritten as
+    `test_a_hold_lost_on_a_rerun_stops_the_page_before_any_object_is_compared` (registered under 7.521.00): a hold
+    lost at a rerun's first renewal stops the page before any object is compared. The old node's replacement is
+    proposed for review (`docs/test-verdicts/7.421.00/retire-ebd9a4e6111b.md`). Its old case, a hold lost after
+    the first object a rerun finds already, is kept as a new test:
+    `test_a_hold_lost_after_the_first_object_a_rerun_finds_already_stops_the_page_there`.
+
+  The three that keep their names keep their accepted entries; their digests move with the file, for the evaluators
+  to judge again with its other entries.
+- Red first: the first draft's 3 new tests against `migrate_copy.py` as it was before this release. Six breaks, each
+  red: no renewal before the writes; none before the checkpoint; neither; the pace never renewing; the pace renewing
+  on every write; a lost hold ignored. Every migration test (2406) passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.521.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.521.00's new tests and the lost-hold rewrite registered; its kind `fix`
+  proposed (`docs/test-verdicts/7.521.00/decision.md`, `kind feature -> fix`); 7.421.00's lost-hold node's
+  replacement proposed; its e2e layer proposed `no-user-flow`. Each holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** a page no longer writes past a renewal that finds the hold lost, and one is due
+  before any write once five minutes have passed. So an erasure that took the lock is not written over by a page
+  that stalled, except for one request in flight across the hour (the lock's stale rule, below).
+- **D4:** the stop is named (`migration_lock`) in the report and the run record, the checkpoint kept.
+- **Tenet 6:** fail-closed and resumable: a rerun redoes the stopped page whole; its item writes are conditional.
+- **Tenet 7 and Scale:** an operator-run script; at most two more conditional updates of the lock row a page, and one
+  more for each five minutes a page runs. No call a row, no new route, no hot key.
+- **Tenets 2 to 5, D1 to D3 and D6 to D8:** untouched.
+- **What it is not:**
+  - No change to the object walk (which already renews before each write) or to the lock's stale rule.
+  - Not the same gap elsewhere, still open. M3's delta-gone walks: the judge walk writes its checkpoints unrenewed,
+    and the apply walk does after its last gone copy. The plugins' and credentials' one holds: a few calls each.
+
 ## [7.520.00] - 2026-12-09
 
 3h-M2, the feedback boards' copy step, B5 (on 7.515.00): **the deployment's feedback

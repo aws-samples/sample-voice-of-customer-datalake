@@ -193,6 +193,13 @@ MEMBER_ROLES: Final = ('admin', 'editor')
 #: The member pass's adds between two renewals of its one hold (each add an audit put, a read and a transaction, well
 #: under a second): the lock's ``locked_at`` moves on long before its hour (shared/migration_lock.py ``STALE_AFTER``).
 RENEW_EVERY: Final = 25
+#: A copy step's row page renews its hold before a write once this long has passed since its last renewal
+#: (``_paced_writes``): no call a row while the page runs at its usual pace (seconds), and a page that stalled past
+#: the lock's stale hour finds a takeover at its next write.
+PAGE_RENEW_PACE: Final = timedelta(minutes=5)
+#: The store's writes a row page makes (``_copy_one_page``), each paced by ``_paced_writes``; its row objects renew
+#: through the engine's own ``renew``, and its checkpoint after a renewal of its own.
+PACED_WRITES: Final = ('lower_earliest_date', 'put_copy', 'replace_copy', 'put_registered', 'put_claim')
 #: The lock's holder for one run of an M2 step: ``migration-m2-`` and the run's id (M1's check, and an erasure that
 #: waits, name the kind of holder by its prefix, never its id).
 HOLDER_PREFIX: Final = f'{migration_lock.MIGRATION_HOLDER_PREFIX}m2-'
@@ -2623,8 +2630,11 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     families copied, then its digest records and the checkpoint written (in that order); the next cursor (None at
     the end). The objects the feedback family's rule copies now are noted in ``inline``; a row its rule refuses stops
     the page before any item of it is written, though an object copied for an earlier row of the page stays (as the
-    object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). After
-    any object copied now, the hold is renewed before the page's items and again before its checkpoint."""
+    object walk would have copied it: put only if new, deleted or listed by the erasure as the file itself is). The
+    hold is renewed before each object copied now, before the page's first item write and before its checkpoint,
+    every page, and before any other write once ``PAGE_RENEW_PACE`` has passed since the last renewal (7.521.00):
+    a page that ran or stalled past the lock's stale hour finds a takeover there and writes nothing more. What it
+    cannot cover is one request that stalls past the hour after its renewal, as for every holder."""
     table, names = COPY_STEPS[step]
     _still_migrating(store, ws)  # opened or deleted since the last page: nothing more written
     walked = copier.walk_step(step, store.delta)  # M2's step, or M3's delta pass of it
@@ -2636,25 +2646,30 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     at = now().isoformat()
     by_family = _family_rows(items, table, names)
 
+    renewed: list[datetime] = []  # when the hold was last renewed, for the paced writes
+
     def renew() -> None:
-        # Before each write of a feedback item's object copied now (``_object_ready``): as the object copy's own page.
+        # Before the page's first item write and its checkpoint, before a paced write (``_paced_writes``), and
+        # before each write of a feedback item's object copied now (``_object_ready``), as the object copy's own page:
+        # a hold found lost stops the page there.
         if not store.renew_lock(holder):
             raise PageLockHeld(MIGRATION_LOCK)
+        renewed[:] = [now()]
 
     # Each object copied now is noted in the run's list as it is written, so a page that stops still counts it.
     noted = inline if inline is not None else []
-    before = len(noted)
     transforms = _transforms(store, ws, apply=True, renew=renew, inline=noted)
     _rewrite_page(by_family, transforms, table, ws, at)  # a row its rule refuses stops the page before any write
     guard(by_family)
-    copied_now = len(noted) > before
-    if copied_now:
-        renew()  # objects copied now may have taken long: the hold is still this run's before any item is written
+    # The page's reads (and any object copied now) may have run long: the hold is still this run's before any item
+    # is written, whatever the page holds.
+    renew()
+    writes = _paced_writes(store, now, renewed, renew)
     days = [str(row['date'])[:10] for row in by_family.get('feedback', [])]
     if days:
         # Before the page's items, as a listing row: default's hard delete walks its days from this watermark, and
         # the aggregator, which lowers it for every other write, never wakes for the migration's (MIGRATED_AT).
-        store.lower_earliest_date(ws, min(days))
+        writes.lower_earliest_date(ws, min(days))
     registered = _registries_read(step, guard)
     links = _links_read(step, guard)  # the link registry the guard read (P3)
     library = _library_read(step, guard)  # the library's items the guard read (P4)
@@ -2663,18 +2678,17 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         # The objects first (P2, P4: each reached by default's prefix sweep, rows or not), so every row put after, a
         # registered item row too, names a copy that is there.
         _move_objects(store, ws, moves.get(name, ()), key, families[name], renew)
-        _register_before(store, ws, at, rows, families[name], registered, links, library)
+        _register_before(writes, ws, at, rows, families[name], registered, links, library)
         # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #4, #5, #6).
         listed_in = copier.listing_table(table, name)
         copier.list_page(rows, table, name, ws, at, families[name],
-                         put_new=lambda item, listed_in=listed_in: store.put_copy(listed_in, item))
+                         put_new=lambda item, listed_in=listed_in: writes.put_copy(listed_in, item))
         copier.copy_page(rows, table, name, ws, at, key, families[name],
-                         put_new=lambda item: store.put_copy(table, item),
+                         put_new=lambda item: writes.put_copy(table, item),
                          existing=lambda item: store.read_copy(table, item),
-                         replace=partial(store.replace_copy, table) if store.delta else None,
+                         replace=partial(writes.replace_copy, table) if store.delta else None,
                          **({'transform': transforms[name]} if name in transforms else {}))
-    if copied_now:
-        renew()  # and still this run's before the checkpoint
+    renew()  # and still this run's before the checkpoint
     store.put_checkpoint(
         copier.checkpoint_row(ws, table, walked, families, after, pages=page, release=m1.checkout_version(), at=at),
         copier.digest_records(ws, table, walked, page, families))
@@ -2685,6 +2699,22 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
     if isinstance(guard, LibraryRegistries):
         guard.recorded()  # only once the page is recorded: a page stopped short is redone whole, its objects too
     return after
+
+
+def _paced_writes(store: Store, now: Callable[[], datetime], renewed: Sequence[datetime],
+                  renew: Callable[[], None]) -> Store:
+    """``store`` with each of a row page's writes (``PACED_WRITES``) renewing the hold first once ``PAGE_RENEW_PACE``
+    has passed since ``renewed`` (the page's last renewal, which ``renew`` sets): at the page's usual pace no call is
+    added, and after a stall the next write finds a takeover (PageLockHeld) before it is made."""
+
+    def paced(write: Callable[..., Any]) -> Callable[..., Any]:
+        def run(*args: Any, **kwargs: Any) -> Any:
+            if not renewed or now() - renewed[-1] >= PAGE_RENEW_PACE:
+                renew()
+            return write(*args, **kwargs)
+        return run
+
+    return replace(store, **{name: paced(getattr(store, name)) for name in PACED_WRITES})
 
 
 def _register_before(store: Store, ws: str, at: str, rows: Sequence[Mapping[str, Any]], counts: copier.Counts,

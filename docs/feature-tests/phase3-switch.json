@@ -134485,6 +134485,16 @@
           "digest": "a2acf1c5ea6aea81bcb17ce8b9d662807a5917c219780332897d8e5abec930de",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_rekey.py::test_a_copied_supports_rekey_keeps_no_marker_holding_its_old_id",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "12166faf7b88e764934756811a104daa8997c2380c1453fb97ca4815cc6b5a61",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -134493,6 +134503,100 @@
         "kind": "platform-only",
         "reason": "The change is an operator's migration step (scripts/workspaces/migrate_copy.py feature-boards, run from a shell in M2), with no page, route or control; no browser flow runs it. The tests run the real step on moto tables and read the copies back through the boards' own stores, default's hard delete and the erasure.",
         "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.521.00",
+      "aliases": [
+        "7.521.0"
+      ],
+      "title": "3h-M2/M3: a copy step's row page renews its hold before its first write and before its checkpoint, every page (a correctness fix found in review).",
+      "source": {
+        "changelog": "7.521.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_plain_page_run_past_the_stale_window_writes_nothing_once_its_hold_is_taken",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68c1287d8cb75837344d17fc02c0ca7880122a04d294cdf987f06fe8242d5a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_hold_taken_while_the_page_writes_leaves_its_checkpoint_unwritten",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68c1287d8cb75837344d17fc02c0ca7880122a04d294cdf987f06fe8242d5a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_page_whose_hold_holds_renews_it_and_copies_as_before",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68c1287d8cb75837344d17fc02c0ca7880122a04d294cdf987f06fe8242d5a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_on_a_rerun_stops_the_page_before_any_object_is_compared",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a148ac2d56df6df0d9d8ead8fdb16d8aceb79dce0b5b6110e1671357377a1133",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_a_page_that_stalls_between_two_writes_stops_at_the_next_once_its_hold_is_taken",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68c1287d8cb75837344d17fc02c0ca7880122a04d294cdf987f06fe8242d5a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_page_renew.py::test_the_pace_renews_only_once_it_has_passed",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "68c1287d8cb75837344d17fc02c0ca7880122a04d294cdf987f06fe8242d5a5a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_project_objects.py::test_a_hold_lost_after_the_first_object_a_rerun_finds_already_stops_the_page_there",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a148ac2d56df6df0d9d8ead8fdb16d8aceb79dce0b5b6110e1671357377a1133",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's copy steps, M2's and M3's delta, before writes open): no page, route or user flow reaches it; its unit tests run the steps against moto's tables with the lock taken over for real.",
+        "proposed_by": "voc-mp-h",
         "reviewed_by": null,
         "reviewed_at": null
       }
