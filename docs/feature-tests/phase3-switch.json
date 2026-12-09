@@ -103515,6 +103515,55 @@
         "reviewed_at": "698db5706011bbda3d798443396de5e31dc25818"
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.484.00",
+      "aliases": [
+        "7.484.0"
+      ],
+      "title": "3g3-r2d: the six follow-ups the carries of 7.470.00 to 7.472.00 (3g3-r2a, r2b and r2c) deferred to their author.",
+      "source": {
+        "changelog": "7.484.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_workspace.py::TestRunsInTheEngineeringScopesWorkspace::test_an_owner_who_left_is_refused_with_its_code_on_a_run_and_on_turning_it_on",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7f549381e499d79b1b2fee958dc93e278b89e89686f724ce1d455d23b8cc9bef",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithTheEngineeringScopeSet::test_an_engineering_agent_in_the_workspace_is_skipped_named_and_never_started",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba42a19cc335a09748347b730c8c5cd496e4a512b31c31604cc2fcd1bc0fde6f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts",
+          "name": "the workspace a run may be in > is the engineering scope once it names a workspace, and none before",
+          "written_by": "voc-mp-l/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1b847db4f8681a5c360c0dc8b4a0679020d86fccf564f58c69f79cd5bb6f3a66",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

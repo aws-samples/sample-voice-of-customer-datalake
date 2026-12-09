@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.484.00] - 2026-12-08
+
+3g3-r2d: the six follow-ups the carries of 7.470.00 to 7.472.00 (3g3-r2a, r2b and r2c) deferred to their author.
+With the engineering scope set (default's id after the cut-over) only; without it nothing changes.
+
+### Changed
+
+- **A copied agent whose owner has left default is not turned on** (api/agents_handler.py `_set_enabled`,
+  `update_agent`, through `_start_checks`): Enable, or an update turning it on, in default's workspace answers 409
+  with the owner-left message, as its Run now does, and writes nothing. Before, it was turned on and every tick
+  skipped it (`owner_not_member`). An agent with no owner still takes the admin who turns it on (7.462.00); any other
+  has its owner chosen again first (an update naming a current member).
+- **The owner-left 409 has its code**, `agent_owner_left` (`OWNER_LEFT_CODE`), on a run's start, a decided run's
+  resume and the turn-on above.
+- **An engineering agent in the heartbeat's workspace pass** (agents/heartbeat/handler.py `process_agent`): skipped
+  and named `engineering_not_in_workspace` in its own row, before its lock is healed or its flow readied. The
+  engineering agents are the deployment's (their runs start on its keys); the API already refuses one there, so this
+  is only for a stray copy.
+- **agents/plan_waits.py:** `DEPLOYMENT_ONLY_KINDS` is now `RUN_SCOPE_KINDS`, since an agent run's rows are no longer
+  the deployment's alone. The refusal reads "An agent run can be waited for only outside a workspace, or in the
+  workspace agents run in: the default one, once it has moved." The docstrings say the same.
+- **The stream's `runsWorkspace`** reads `ENGINEERING_WORKSPACE` as shared/engineering_scope.py does: as it is,
+  never trimmed, so a value with a space is no workspace on both sides.
+
+### Tests
+
+- `lambda/api/test/test_agents_workspace.py`
+  `test_an_owner_who_left_is_refused_with_its_code_on_a_run_and_on_turning_it_on` (new): Run now, Enable and an
+  update turning it on, each 409 `agent_owner_left`, nothing written; turned on once the owner is a member again.
+- `lambda/agents/heartbeat/test/test_heartbeat_workspace.py`
+  `test_an_engineering_agent_in_the_workspace_is_skipped_named_and_never_started` (new).
+- `lambda/agents/test/test_plan_waits_agent_run.py`:
+  - `test_a_plan_in_the_run_scopes_workspace_waits_on_its_run_there` drives the real poll against moto: the run
+    completed in default's keys while the deployment's row of the same ids says failed. Its digest moves.
+  - the refusal's wording, pinned in `test_a_workspace_plans_agent_run_wait_fails_without_a_read`. Its digest moves.
+- `lambda/stream/src/assistant/plan/agent-route-rules.test.ts`: `runsWorkspace` of a value with a leading space is
+  none.
+
+**What it is not:** no change to who may run where, and no turning default's copies back on (M3's cut-over runner,
+as recommended).
+
+Tenets touched: 6, D5, D8 (TENETS.md).
+
 ## [7.483.00] - 2026-12-08
 
 3h-M3, the cut-over: under the freeze, a mark naming another workspace than the slug guard's default stops a

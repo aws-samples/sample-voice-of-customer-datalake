@@ -106,6 +106,22 @@ class TestATickWithTheEngineeringScopeSet:
             env.sfn.start_execution.assert_not_called()
 
 
+    def test_an_engineering_agent_in_the_workspace_is_skipped_named_and_never_started(self):
+        """3g3-r2d: the engineering agents are the deployment's; one found in default's workspace is skipped there,
+        named, its engineering flow never readied or started."""
+        with _tick_env() as (env, _membership), patch.object(hb.engineering, 'ready') as readied:
+            agent = _agent(env, SCOPE)
+            store.set_agent_attributes(env.agents, agent['agent_id'], {'engineering': {'feedback_type': 'bug'}},
+                                       workspace=SCOPE)
+            _review(env, 'a', at=NOW - timedelta(minutes=5), workspace=SCOPE)
+            assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {hb.ENGINEERING_NOT_IN_WORKSPACE: 1}
+            stored = store.get_agent(env.agents, agent['agent_id'], workspace=SCOPE)
+            assert stored is not None
+            assert stored['last_skip_reason'] == hb.ENGINEERING_NOT_IN_WORKSPACE
+            readied.assert_not_called()
+            env.sfn.start_execution.assert_not_called()
+
+
 class TestATickWithoutTheSetting:
     def test_is_the_deployment_s_alone_and_never_reads_a_workspace(self):
         with _tick_env(scope_set=False) as (env, membership):

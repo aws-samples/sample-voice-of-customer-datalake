@@ -272,6 +272,9 @@ def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:
 #: A run of a workspace's agent whose owner is no longer one of its members (3g3-r2a: a run acts as its owner).
 OWNER_LEFT: Final = ("this agent's runs act as its owner, who is no longer a member of this workspace: choose another "
                      'owner on the agent first')
+OWNER_LEFT_CODE: Final = 'agent_owner_left'
+
+
 def _refuse_engineering_in_workspace(agent: Mapping[str, Any], context: WorkspaceContext | None) -> None:
     """400 before any write for an engineering agent in a workspace: the engineering agents are the deployment's
     (their runs start on its keys, engineering_agent_runs.py), so one there is never started or turned on."""
@@ -283,12 +286,14 @@ def _start_checks(agent: Mapping[str, Any], context: WorkspaceContext | None) ->
     """What a run of a workspace's agent needs at its start (409, before anything is written; none for the
     deployment's): its owner, whom its runs act as, a current member (shared/request_workspace.py
     ``is_current_member``, strongly consistent). Its fixed personas are read through the workspace's own routes
-    (agents/nodes/select_personas.py, the claims' ``voc:workspace``), which never answer another scope's project."""
+    (agents/nodes/select_personas.py, the claims' ``voc:workspace``), which never answer another scope's project. The
+    same holds when it is turned on there (3g3-r2d: ``_set_enabled``, ``update_agent``), so a copied agent whose owner
+    has left default is never turned on to be skipped by every tick: its owner is chosen again first."""
     if context is None:
         return
     owner = agent.get('owner_sub')
     if not isinstance(owner, str) or not owner or not is_current_member(context.ws, owner):
-        raise ConflictError(OWNER_LEFT)
+        raise ConflictError(OWNER_LEFT, code=OWNER_LEFT_CODE)
 
 
 def _categories(context: WorkspaceContext | None) -> list[dict]:
@@ -629,6 +634,8 @@ def update_agent(agent_id: str):
         fields['owner_sub'] = existing.get('owner_sub')
     if body.get('enabled') is True:
         fields.update(_owner_when_turned_on(fields, caller))
+    if fields['enabled'] is True and existing.get('enabled') is not True:
+        _start_checks({**existing, **fields}, context)   # (3g3-r2d: an owner who left is not turned on)
     if engineering and fields['enabled'] and existing.get('enabled') is not True:
         refused = _not_ready({**existing, **fields, 'enabled': False}, caller)
         if refused is not None:
@@ -661,8 +668,9 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
     administrator who enabled it (``owner_sub``, ``owner_username``); any other agent with no owner takes the one
     enabling it (7.462.00, ``_owner_when_turned_on``). In a workspace an agent is found, then its enable refused (409)
     but in the one workspace a run may be in (shared/agent_runs_scope.py), whose agents the heartbeat wakes (3g3-r2b),
-    and where an engineering agent's is refused (400); its disable is a plain update. An enable that keeps the owner
-    it read holds only while the agent's owner is still that one (409 ``OWNER_MOVED``)."""
+    and where an engineering agent's is refused (400), and so is one whose owner is no longer a member (409
+    ``OWNER_LEFT``, 3g3-r2d); its disable is a plain update. An enable that keeps the owner it read holds only while
+    the agent's owner is still that one (409 ``OWNER_MOVED``)."""
     context = _agents_workspace(write=True)
     caller = _caller()
     require_agents_admin(app.current_event.raw_event, context)
@@ -671,6 +679,10 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
         _refuse_runs_in_workspace(context)
         _refuse_engineering_in_workspace(agent, context)
     change: dict[str, Any] = {'enabled': enabled, **(_owner_when_turned_on(agent, caller) if enabled else {})}
+    if enabled:
+        # (3g3-r2d) in the run scope's workspace an owner who left is refused (409 OWNER_LEFT), as at a run's start,
+        # never kept: an agent with no owner takes its enabler (7.462.00), any other has its owner chosen again.
+        _start_checks({**agent, **change}, context)
     if enabled and store.is_engineering_agent(agent):
         fields = store.normalize_agent({}, _categories(context), base=agent)
         _check_engineering(fields, enabling=True)

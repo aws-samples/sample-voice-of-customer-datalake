@@ -1,7 +1,8 @@
 """A plan's ``agent_run`` wait (agents/plan_waits.py): it polls the run its ``run_agent`` step started.
 
-The run's row is ``AGENT#{agent_id}`` / ``RUN#{run_id}`` in voc-agents (shared/agents_store.py), the deployment's:
-runs happen outside a workspace only until the flip, so the wait never reads a workspace's row. ``completed`` ends it,
+The run's row is ``AGENT#{agent_id}`` / ``RUN#{run_id}`` in voc-agents (shared/agents_store.py), the deployment's, or
+``WS#{ws}#AGENT#…`` for a plan in the one workspace a run may be in (3g3-r2c); any other workspace's plan fails the
+wait without a read. ``completed`` ends it,
 ``failed`` and ``cancelled`` fail it; ``needs_human`` (the run stopped for a person's answer) keeps it pending, bounded
 by its timeout, and a timed-out agent-run wait names the run.
 """
@@ -18,7 +19,7 @@ from agents.conductor import plan_decide, plan_state
 from agents.conductor.plan_state import PlanState
 from agents.plan_waits import WaitResult, poll
 from agents.test.plan_fixtures import PlanEnv, drive, later, plan_env, plan_of, write_step
-from shared import agent_runs_scope
+from shared import agent_runs_scope, agents_store
 from shared import plans_store as ps
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
@@ -101,18 +102,26 @@ def test_a_workspace_plans_agent_run_wait_fails_without_a_read():
     polled.assert_not_called()
     assert failed.call_args.args[1:] == ('s2', plan_waits.AGENT_RUN_NOT_IN_WORKSPACE, (ps.STEP_WAITING,))
     assert plan_waits.AGENT_RUN_NOT_IN_WORKSPACE == (
-        'An agent run can be waited for only outside a workspace: runs inside a workspace come with a later release.')
+        'An agent run can be waited for only outside a workspace, or in the workspace agents run in: the default one, '
+        'once it has moved.')
 
 
-def test_a_plan_in_the_run_scopes_workspace_waits_on_its_run_there():
+def test_a_plan_in_the_run_scopes_workspace_waits_on_its_run_there(env: PlanEnv):
     """3g3-r2c: a plan approved in the one workspace a run may be in (the engineering scope's, default's id after the
-    cut-over) polls its agent's run in that workspace's keys, never the deployment's."""
-    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), \
-            patch.object(plan_waits, 'poll', return_value=plan_waits.WaitResult('pending')) as polled, \
+    cut-over) polls its agent's run in that workspace's keys, never the deployment's: the real poll (3g3-r2d), its
+    run completed in the workspace while the deployment's row of the same ids says failed."""
+    scope, agent_id, run_id = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), 'ag_0123456789ab', 'ar_0123456789abcd'
+    env.agents.put_item(Item={**agents_store.run_key(agent_id, run_id, workspace=scope), 'status': 'completed'})
+    _run_row(env, 'failed', run_id=run_id, agent_id=agent_id)
+    state = _workspace_wait_state()
+    state.rows['s1']['outputs'] = {'run_id': run_id}
+    state.definitions['s2'] = {'kind': 'wait', 'wait': {**WAIT, 'agent_id': agent_id}}
+    with patch.object(agent_runs_scope, 'ENGINEERING_SCOPE', scope.ws), \
+            patch.object(ps, 'finish_step', return_value={'status': ps.STEP_DONE}) as finished, \
             patch.object(plan_decide, '_fail') as failed:
-        plan_decide._poll_wait(_workspace_wait_state(), 's2')
+        assert plan_decide._poll_wait(state, 's2') is True
     failed.assert_not_called()
-    assert polled.call_args.kwargs['workspace'] == WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+    assert (finished.call_args.args[3], finished.call_args.kwargs['outputs']) == (ps.STEP_DONE, {'status': 'completed'})
 
 
 def test_another_workspace_s_plan_still_fails_the_wait_without_a_read():

@@ -245,6 +245,21 @@ class TestRunsInTheEngineeringScopesWorkspace:
         assert (first, status, answer['error']) == (202, 409, agents_handler.RUN_IN_PROGRESS)
         assert env.sfn.start_execution.call_count == 1
 
+    def test_an_owner_who_left_is_refused_with_its_code_on_a_run_and_on_turning_it_on(self, env, lambda_context):
+        """3g3-r2d: a copied agent whose owner has left default is never turned on (Enable, or an update turning it
+        on): 409 ``agent_owner_left``, as its Run now, and nothing written; it is turned on once its owner is a member."""
+        agent = _create(lambda_context)
+        before = _rows(env)
+        with patch.object(agents_handler, 'is_current_member', return_value=False):
+            answers = [_in_a(lambda_context, method, path, body=body) for method, path, body in (
+                ('POST', f"/agents/{agent['agent_id']}/run", None),
+                ('POST', f"/agents/{agent['agent_id']}/enable", None),
+                ('PUT', f"/agents/{agent['agent_id']}", {'enabled': True}))]
+        assert [(status, answer['code']) for status, answer in answers] == [(409, 'agent_owner_left')] * 3
+        assert _rows(env) == before
+        status, answer = _in_a(lambda_context, 'PUT', f"/agents/{agent['agent_id']}", body={'enabled': True})
+        assert (status, answer['agent']['enabled']) == (200, True)
+
     def test_a_run_whose_owner_left_the_workspace_starts_nothing(self, env, lambda_context):
         agent = _create(lambda_context)
         before = _rows(env)

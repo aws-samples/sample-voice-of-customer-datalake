@@ -474,15 +474,15 @@ OWNER_NOT_A_MEMBER: Final = 'owner_not_member'
 def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     """One agent's tick, in the pass's scope (``ctx.workspace``); the outcome (``started`` or a skip reason)."""
     workspace = ctx.workspace
+    if workspace is not None and store.is_engineering_agent(agent):
+        # (3g3-r2d) the engineering agents are the deployment's (their runs start on its keys, shared/
+        # engineering_agent_runs.py): one in the run scope's workspace is never healed, woken or started there.
+        return store.record_skip(table, agent, ENGINEERING_NOT_IN_WORKSPACE, workspace=workspace)
     if _heal_lock(table, agent, ctx.now, workspace):
         return 'active_run'
-    if not _has_owner(agent):
-        # (7.467.01, VBF-2 part b2's follow-up) no run starts without an owner (agents_store.start_run), so its trigger would stay
-        # due and be read again every tick: skipped, named, before any trigger is read.
-        return store.record_skip(table, agent, NO_OWNER, workspace=workspace)
-    reason = _skip_reason(agent, ctx.now) or _owner_left(agent, workspace)
-    if reason:
-        return store.record_skip(table, agent, reason, workspace=workspace)
+    skipped = _recorded_skip(table, agent, ctx)
+    if skipped:
+        return skipped
     if store.is_engineering_agent(agent):
         return _engineering_tick(table, agent, ctx)
     decision = evaluate(agent, ctx)
@@ -509,6 +509,17 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     return 'started'
 
 
+def _recorded_skip(table: Any, agent: Mapping[str, Any], ctx: Context) -> str | None:
+    """The skip recorded before any trigger is read (in the pass's scope), or None to go on."""
+    workspace = ctx.workspace
+    if not _has_owner(agent):
+        # (7.467.01, VBF-2 part b2's follow-up) no run starts without an owner (agents_store.start_run), so its trigger would stay
+        # due and be read again every tick: skipped, named, before any trigger is read.
+        return store.record_skip(table, agent, NO_OWNER, workspace=workspace)
+    reason = _skip_reason(agent, ctx.now) or _owner_left(agent, workspace)
+    return store.record_skip(table, agent, reason, workspace=workspace) if reason else None
+
+
 def _owner_left(agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
     """``owner_not_member`` for a workspace agent whose ``owner_sub`` (whom its runs act as) is no longer one of the
     workspace's current members (shared/request_workspace.py ``is_current_member``, strongly consistent); None for the
@@ -522,6 +533,9 @@ def _owner_left(agent: Mapping[str, Any], workspace: WorkspaceScope | None) -> s
 #: (7.467.01) The skip of an agent that is on with no owner to run as (an erasure of its owner raced its turn-off, or an
 #: agent older than owners): the administrator who turns it on again owns it (api/agents_handler.py).
 NO_OWNER: Final = 'no_owner'
+#: (3g3-r2d) The skip of an engineering agent found in the run scope's workspace (the API refuses one there; a stray
+#: copy is skipped, named, never run on the deployment's keys).
+ENGINEERING_NOT_IN_WORKSPACE: Final = 'engineering_not_in_workspace'
 
 
 def _has_owner(agent: Mapping[str, Any]) -> bool:

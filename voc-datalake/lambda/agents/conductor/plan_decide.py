@@ -77,7 +77,7 @@ def _wait_workspace(state: PlanState, wait: Mapping[str, Any]) -> WorkspaceScope
     kind = wait.get('for')
     in_workspace = kind in plan_waits.WORKSPACE_KINDS or (kind in plan_waits.SEAM_KINDS
                                                           and project_request_scope.RESOLVE)
-    if kind in plan_waits.DEPLOYMENT_ONLY_KINDS and WORKSPACE_FIELD in state.meta:
+    if kind in plan_waits.RUN_SCOPE_KINDS and WORKSPACE_FIELD in state.meta:
         # An agent run (3g3-r2c): in the plan's workspace only when a run may be there (``_poll_wait`` refused any
         # other before this read).
         return scope_from_message(state.meta)
@@ -90,7 +90,7 @@ def _runs_wait_refused(state: PlanState, wait: Mapping[str, Any]) -> bool:
     """Whether the plan's wait on an agent run is refused: a plan approved in a workspace no run may be in
     (shared/agent_runs_scope.py ``runs_in``: all but the engineering scope's own, 3g3-r2c). A META naming no workspace
     id is refused too (``scope_from_message``'s ValueError), never read deployment-wide instead."""
-    if wait.get('for') not in plan_waits.DEPLOYMENT_ONLY_KINDS or WORKSPACE_FIELD not in state.meta:
+    if wait.get('for') not in plan_waits.RUN_SCOPE_KINDS or WORKSPACE_FIELD not in state.meta:
         return False
     try:
         return not runs_in(scope_from_message(state.meta))

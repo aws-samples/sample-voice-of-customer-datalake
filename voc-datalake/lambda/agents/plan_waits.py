@@ -58,8 +58,9 @@ def _project_job_partition(workspace: WorkspaceScope | None, project_id: str) ->
 
 
 def _agent_partition(workspace: WorkspaceScope | None, agent_id: str) -> str:
-    """An agent's partition in voc-agents, where its runs' rows live (``AGENT#{agent_id}``). Runs are the deployment's
-    until the flip (the agents API refuses one in a workspace), so the conductor passes no workspace for them."""
+    """An agent's partition in voc-agents, where its runs' rows live (``AGENT#{agent_id}``, or the workspace's for
+    the one workspace a run may be in: shared/agent_runs_scope.py, 3g3-r2c; agents/conductor/plan_decide.py refuses
+    any other before it reads)."""
     return agents_store.agent_key(agent_id, workspace=workspace)['pk']
 
 
@@ -99,9 +100,9 @@ SEAM_KINDS: Final = frozenset({'project_job'})
 #: agent_runs_scope.py, 3g3-r2c): a plan approved in any other workspace refuses to wait on one, never reading the
 #: deployment's row instead; one approved in that workspace waits on its run there
 #: (agents/conductor/plan_decide.py ``_wait_workspace``).
-DEPLOYMENT_ONLY_KINDS: Final = frozenset({'agent_run'})
-AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace: runs inside a '
-                                     'workspace come with a later release.')
+RUN_SCOPE_KINDS: Final = frozenset({'agent_run'})
+AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace, or in the workspace '
+                                     'agents run in: the default one, once it has moved.')
 
 
 @dataclass(frozen=True)

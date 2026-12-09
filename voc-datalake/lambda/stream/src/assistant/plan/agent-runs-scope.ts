@@ -10,6 +10,7 @@ const WORKSPACE_ID = /^ws_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 
 /** The workspace runs may be in, read from `environ` (the Lambda's own by default), or undefined for none. */
 export function runsWorkspace(environ: Readonly<Record<string, string | undefined>> = process.env): string | undefined {
-  const value = environ.ENGINEERING_WORKSPACE?.trim();
+  // As shared/engineering_scope.py reads it (3g3-r2d): the value as it is, never trimmed, so both sides agree.
+  const value = environ.ENGINEERING_WORKSPACE;
   return value !== undefined && WORKSPACE_ID.test(value) ? value : undefined;
 }

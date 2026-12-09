@@ -55,7 +55,8 @@ describe('the workspace a run may be in', () => {
   it('is the engineering scope once it names a workspace, and none before', () => {
     expect(runsWorkspace({ ENGINEERING_WORKSPACE: WORKSPACE })).toBe(WORKSPACE);
     expect([runsWorkspace({}), runsWorkspace({ ENGINEERING_WORKSPACE: 'default' }),
-      runsWorkspace({ ENGINEERING_WORKSPACE: '' }), runsWorkspace({ ENGINEERING_WORKSPACE: 'ws_nope' })])
-      .toStrictEqual([undefined, undefined, undefined, undefined]);
+      runsWorkspace({ ENGINEERING_WORKSPACE: '' }), runsWorkspace({ ENGINEERING_WORKSPACE: 'ws_nope' }),
+      runsWorkspace({ ENGINEERING_WORKSPACE: ` ${WORKSPACE}` })])
+      .toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });
