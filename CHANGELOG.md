@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.512.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B4d (voc-lead's 11:00 note, from 7.506.00's review; on 7.511.00): **a
+workspace's own erasure that de-identifies its board requests marks the artifacts citing them.** The `workspace_lineage`
+pass walked only the workspaces whose items the run deleted, or, for the deployment's job, every listed workspace once
+it de-identified a board request. A job that names a workspace takes neither branch, so one that only de-identified its
+board requests never marked that workspace's documents, personas or research results that read them
+(`input_feature_request_ids`). This was one of the things filing in a workspace waited on. The number is a working one,
+mapped at the carry.
+
+### Changed
+
+- **`jobs/retention/boards.py` `BoardEraser.erase`:** a changed row of a workspace notes its workspace
+  (`runs.note_lineage_workspace`, as copies.py does for a deleted item), so the pass walks it; the request id is looked
+  up against the boards' tombstones (`feature_requests`), as before.
+- The docs: `lineage.py`'s docstring, `docs/feature-requests.md`'s Erasure.
+
+### Tests
+
+- `jobs/retention/test/test_board_own_workspace_erasure.py`: a workspace's own erasure marks its artifacts citing the
+  request (a document loses the erased request's id, keeps the other). Red on 7.511.00 at its own assertion.
+
+### Tenet check
+
+- **D5 advanced:** a workspace's own erasure reaches every copy of a board request's citation in its projects.
+- **D8 holds:** only the named workspace is walked.
+- **No IAM change:** the pass's grants are as before.
+- **Scale:** one more workspace on a run's lineage list, bounded by `MAX_LINEAGE_WORKSPACES` as before.
+
+## [7.511.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B3a (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md; D2; on
+7.508.00): **a workspace's boards keep their own sign-up audience.** A board save, archive or delete in a workspace
+rewrites that workspace's own row, voc-participants `WS#{ws}#SETTINGS` / `board_audience`, the union over its own
+non-archived boards, never the deployment's row or another workspace's. A `company` board in a workspace admits that
+workspace's own company domains. Nothing reads a workspace's row yet: the board pool's sign-up (B3b) and the public
+page by workspace (B3c) are the next slices, so the board pool still admits no one by a workspace's board. The number
+is a working one, mapped at the carry.
+
+### Changed
+
+- **`shared/feature_boards_audience.py` `write_derived_row`** takes the scope and writes through the participants'
+  layer's view (`scoped_calls`), which refuses a key outside the workspace. **`shared/feature_boards_store.py`**'s
+  four writers (create, update, delete, seed) call it with their scope.
+- **`shared/feature_boards_access.py`:** a scope's `company` boards read the scope's own company domains
+  (`_company_domains(workspace)`, through the same view). A workspace's list stays empty until its settings route
+  writes its row, so meanwhile a `company` board there admits no board-pool viewer (fail closed).
+- **For B3b:** a workspace with no sign-up row admits no one (the deployment's "no row yet: the company domains
+  decide" fallback is the deployment's alone), since its boards made before this release never wrote one.
+- The docs: `docs/feature-requests.md`, `participants_settings.py`'s module doc and `board_audience_key`.
+- No IAM change: the engagement role's read-write grant on voc-participants covers a workspace's settings partition,
+  which a workspace's delete already sweeps (7.448.00).
+
+### Tests
+
+- `lambda/api/test/test_feature_boards_workspace_audience.py` (4):
+  - a workspace's boards write its own sign-up row and never the deployment's;
+  - archiving a workspace's only open board takes it out of its row;
+  - deleting a workspace's board rewrites its row without it and leaves the deployment's;
+  - a company board in a workspace reads its own company domains.
+- Red first: all four cases red on 7.508.00.
+- `test_feature_boards_workspace_keys.py`'s accepted "no sign-up row" test keeps its assertion (the deployment's row is
+  untouched by a workspace's board); its docstring now says the workspace writes its own.
+- For an evaluator: `test_feature_boards_workspace_keys.py::test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do`
+  (accepted, 7.446.00) keeps its name, which now says less than it checks (the deployment's row untouched); a rename
+  would retire its accepted node.
+- `jobs/workspace_delete/test/test_families.py`'s board seed names its world's participants table (a workspace's board
+  now writes its sign-up row, in a partition the workspace's delete already sweeps); `test_project_workspace_keyword.py`'s
+  ratchet drops `feature_boards_access.py` and `feature_boards_audience.py` (no literal `workspace=None` left in them).
+
+### Tenet check
+
+- **D8 advanced:** a workspace's boards decide who may sign up by their own audience, its own row, never the deployment's
+  or another workspace's; the row is written through the participants' layer's view, which refuses a key outside the
+  workspace.
+- **Tenet 6 holds:** no IAM change.
+- **D5 holds:** the row sits in `WS#{ws}#SETTINGS`, which a workspace's delete already sweeps.
+- **Not yet:** nothing reads the row before B3b, and a `company` board in a workspace admits no board-pool viewer
+  until that workspace has its own settings row (fail closed).
+
 ## [7.510.00] - 2026-12-09
 
 Train 32's deferred nits on 7.488.00 and 7.489.00: every call of `migration_digests` names the family a one-digest

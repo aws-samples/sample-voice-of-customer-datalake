@@ -32,7 +32,8 @@ Two passes (since 7.43.00, projects 3g-b; the deployment's by Query since 7.48.0
   any row of the table marked); every writer of these lists writes in a project's own partition (personas, research, documents and
   the persona library's copies), so the Queries reach the same rows. A workspace's rows are never read: a workspace's
   artifact cites that workspace's items, whose tombstones are ``{ws}#{feedback_id}``.
-- ``workspace_lineage``: the workspaces whose item the run deleted (``LINEAGE_WORKSPACES``, noted by copies.py as it
+- ``workspace_lineage``: the workspaces whose item the run deleted or whose board request it de-identified
+  (``LINEAGE_WORKSPACES``, noted by boards.py since 7.512.00 as it changes a workspace's board row, and by copies.py as it
   deletes one, in a retention window, the deployment's erasure by email or a workspace's own erasure), or, once the
   run de-identified a board request, every workspace of the platform's listing (workspaces.py: any workspace's
   artifact may cite a board request); in each, its projects through its registry (``WS#{ws}#PROJECT_IDS``,
@@ -41,8 +42,9 @@ Two passes (since 7.43.00, projects 3g-b; the deployment's by Query since 7.48.0
   each, the project's own partition (shared/project_keys.py ``project_partitions``, kind ``project``: its personas,
   research and documents; its document versions hold none of these lists), one filtered Query page at a time
   (``workspace_step``). A review id and a cited id are looked up as that workspace's tombstones,
-  ``{ws}#{feedback_id}``; a board request id as the deployment's (``feature_requests`` / ``{id}``: the boards are the
-  deployment's, not per workspace). Every mark is written through the workspace layer (shared/ws_repo.py
+  ``{ws}#{feedback_id}``; a board request id as the deployment's (``feature_requests`` / ``{id}``: the boards'
+  tombstones are keyed by the request id alone, a workspace's request's too, whose id is unique). Every mark is
+  written through the workspace layer (shared/ws_repo.py
   ``ws_table``). No Scan: what it reads is the walked workspaces' own projects. A registry row not shaped like a
   project id is skipped and counted (``project_ids_malformed``).
 
@@ -246,7 +248,8 @@ def _workspace_hits(aggregates_table: Any, run: Mapping[str, Any], rows: Sequenc
 # ── The workspaces' pass ───────────────────────────────────────────────────────────────────────────────────────
 
 def pending_workspaces(run: Mapping[str, Any]) -> list[str]:
-    """The workspaces whose items the run deleted, whose projects the ``workspace_lineage`` phase still has to mark."""
+    """The workspaces whose items the run deleted or whose board rows it de-identified, whose projects the
+    ``workspace_lineage`` phase still has to mark."""
     return list(run.get(LINEAGE_WORKSPACES) or [])
 
 

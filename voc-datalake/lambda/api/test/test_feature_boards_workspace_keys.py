@@ -118,8 +118,9 @@ def test_a_workspaces_rename_and_delete_touch_only_its_own_rows(tables):
 
 
 def test_a_workspaces_boards_write_no_sign_up_row_the_deployments_do(tables):
-    """The sign-up row (voc-participants ``SETTINGS``/``board_audience``) is the deployment's: a workspace's board
-    writes none until its own form is built, so the board pool admits no one by it meanwhile (fail closed)."""
+    """The deployment's sign-up row (voc-participants ``SETTINGS``/``board_audience``) is written by the
+    deployment's boards only: a workspace's board writes its own row instead (7.511.00,
+    test_feature_boards_workspace_audience.py)."""
     table, participants = tables
     values = boards.validate_create({'name': 'Beta', 'template': 'beta', 'audience': {'mode': 'anyone'}})
     boards.create_board(table, participants, values, 'ada', workspace=A)

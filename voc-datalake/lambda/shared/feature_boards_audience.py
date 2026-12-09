@@ -17,8 +17,10 @@ from typing import Any, Final
 
 from shared.engagement_common import normalize_email
 from shared.exceptions import ValidationError
+from shared.ingest_tables import scoped_calls
 from shared.participants_settings import board_audience_key, validated_domains
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 MODES: Final = ('company', 'list', 'anyone')
 MAX_AUDIENCE_DOMAINS: Final = 50
@@ -102,6 +104,8 @@ def derived_row(boards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {'company': company, 'anyone': anyone, 'domains': list(domains), 'emails': list(emails)}
 
 
-def write_derived_row(participants: Any, row: Mapping[str, Any]) -> None:
-    # The deployment's row (workspace=None): the boards' slice passes its workspace here (D2, B3).
-    participants.put_item(Item={**board_audience_key(workspace=None), **row, 'updated_at': now_iso()})
+def write_derived_row(participants: Any, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
+    """The sign-up row of the deployment's boards, or of ``workspace``'s (its own ``WS#{ws}#SETTINGS`` /
+    ``board_audience``, 7.511.00, D2), through the participants' layer's view of it, which refuses a key outside it."""
+    scoped_calls(participants, workspace).put_item(
+        Item={**board_audience_key(workspace=workspace), **row, 'updated_at': now_iso()})

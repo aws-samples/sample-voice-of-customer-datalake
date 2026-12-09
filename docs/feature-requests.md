@@ -198,7 +198,7 @@ as before. Not yet in a workspace:
   instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
   and the workspace's own by its listing (7.506.00, D5); no +1 outlives its request unlisted (7.508.00: a new +1
   is written only while its request stands and is not being deleted, and a delete marks the request first); and their
-  raw copies are kept there (7.494.00, D1). It waits on the owner's call (F3) and on 7.506.00's lineage must-fix (a workspace job that only de-identifies its board requests marks the artifacts citing them). Then any member will post and +1,
+  raw copies are kept there (7.494.00, D1). It waits only on the owner's call (F3): 7.506.00's lineage must-fix is built in 7.512.00. Then any member will post and +1,
   a viewer too, as on the deployment's boards, where every app user may: posting feedback is not editing the
   workspace;
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any
@@ -279,8 +279,10 @@ under its own `ws/{ws}/raw/feature_requests/…`):** every row above under
 `WS#{ws}#` (`WS#{ws}#BOARD#{id}`, `WS#{ws}#SLUG#{slug}`, `WS#{ws}#BOARDS#SEEDED`, `WS#{ws}#FR#{id}`,
 `WS#{ws}#RATE#…`), the listings `WS#{ws}#BOARDS` and `WS#{ws}#FRS`. A slug is unique within its workspace, the
 Sales board is seeded by the workspace's own first read, and the counters are the workspace's own. A workspace's
-board writes no sign-up row yet, so the board pool admits no one by it until that row's own workspace form is built
-(fail closed). The deployment's rows are as above.
+boards write their own sign-up row, voc-participants `WS#{ws}#SETTINGS` / `board_audience` (7.511.00), the union
+over its own non-archived boards, and a `company` board there admits that workspace's own company domains. The board
+pool's sign-up reads that row once the public page names the workspace (B3b); until then it admits no one by a
+workspace's board (fail closed). The deployment's rows are as above.
 
 **Migration (forward-only, no script):** requests filed before boards have no `board_id` and read as the seeded
 Sales board's; their customer, deal and impact stay on the reporter's support and show as the request's `fields`
@@ -413,7 +415,9 @@ workspace's own erasure by email (a job that names it, its admin's) walks its bo
 Query of its request listing (gsi1 `WS#{ws}#FRS`, the keys alone) a page at a time, then each request's own partition,
 under the same filter; it never reaches the deployment's rows or another workspace's. Its exports, which copy its
 `ws/{ws}/raw/`, are closed at the job's start, as for every job that names a workspace. On the listing the worker
-holds one Query, of `WS#<one id>#FRS` for its keys alone, a projection required.
+holds one Query, of `WS#<one id>#FRS` for its keys alone, a projection required. Its projects' documents, personas and
+research results that read an erased request are marked too (7.512.00): a changed workspace row names its workspace for
+the `workspace_lineage` pass, which a job that names a workspace walks for that workspace alone.
 
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an

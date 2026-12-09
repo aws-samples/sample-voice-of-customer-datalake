@@ -20,6 +20,8 @@ from jobs.retention.test.test_named_workspace_erasure import WS, WS_TWO, _job
 from shared import retention
 from shared.archive_keys import archive_key_stem
 from shared.feature_requests_store import request_key, requests_partition, support_id_for, support_key
+from shared.project_keys import project_pk, project_type_pk
+from shared.project_writes import create_workspace_project
 from shared.retention import BOARD_COUNTER
 from shared.ws_repo import WorkspaceScope
 
@@ -155,6 +157,25 @@ def test_a_hand_over_mid_page_reads_the_page_again_and_erases_each_row_once(tabl
     for request_id in ids:
         assert 'reporter_email' not in table.get_item(Key=request_key(request_id, workspace=here))['Item']
     assert int(second[BOARD_COUNTER]) == len(ids)
+
+
+def test_a_workspaces_own_erasure_marks_its_artifacts_citing_the_request(table, aws, worker_context):
+    """A document in one of the workspace's projects read the request (``input_feature_request_ids``): the workspace's
+    own erasure, which only de-identified the request (no item deleted), still marks it (7.512.00)."""
+    here = WorkspaceScope(WS)
+    _seed(table, here, 'fr_0000000000000ab5', reporter=ADDRESS, supporter=OTHER)
+    create_workspace_project(aws['projects'], {
+        'pk': project_pk('p_board1', workspace=here), 'sk': 'META', 'project_id': 'p_board1', 'name': 'Checkout',
+        'gsi1pk': project_type_pk(workspace=here), 'gsi1sk': CREATED, 'created_at': CREATED, 'owner_sub': 'sub-ada',
+        'owner_username': 'ada', 'owner_email': 'ada@example.com'}, workspace=here)
+    document = {'pk': project_pk('p_board1', workspace=here), 'sk': 'PRD#doc_1'}
+    aws['projects'].put_item(Item={**document, 'input_feature_request_ids': ['fr_0000000000000ab5', 'fr_000000000000kept']})
+
+    result = _erase(aws, worker_context)
+
+    assert result['status'] == 'completed'
+    marked = aws['projects'].get_item(Key=document).get('Item') or {}
+    assert marked.get('input_feature_request_ids') == ['fr_000000000000kept']
 
 
 @pytest.mark.usefixtures('aws')

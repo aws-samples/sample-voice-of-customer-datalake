@@ -19,9 +19,10 @@ by every board delete, so deleting the last board leaves an empty list instead o
 **A workspace's boards** (``workspace``: every key and the listing partition under ``WS#{ws}#``, shared/scoped_keys.py
 ``scoped_pk``; the deployment's, ``workspace=None``, are as they were): its own ``BOARD#``, ``SLUG#`` (a slug is
 unique within its workspace), ``BOARDS#SEEDED`` and listing ``WS#{ws}#BOARDS``, seeded by its own first read. The
-boards' sign-up row is the deployment's (voc-participants ``SETTINGS``): a workspace's board writes none until the
-row's own workspace form is built, so meanwhile the board pool's sign-up admits no one by a workspace's board (fail
-closed).
+boards' sign-up row is the scope's own: the deployment's voc-participants ``SETTINGS`` / ``board_audience``, a
+workspace's ``WS#{ws}#SETTINGS`` / ``board_audience`` (7.511.00, D2), the union over that scope's non-archived boards.
+The board pool's sign-up reads a workspace's row once its public page names the workspace (B3b); until then it admits no
+one by a workspace's board (fail closed).
 """
 from __future__ import annotations
 
@@ -203,12 +204,6 @@ def _audience_row(boards: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return derived_row(boards)
 
 
-def _refresh_audience(participants: Any, row: Mapping[str, Any], workspace: WorkspaceScope | None) -> None:
-    """The deployment's boards' sign-up row written; a workspace's boards write none yet (the module docstring)."""
-    if workspace is None:
-        write_derived_row(participants, row)
-
-
 def _with(boards: Sequence[Mapping[str, Any]], board: Mapping[str, Any] | None, board_id: str) -> list[Any]:
     """``boards`` with ``board_id`` replaced by ``board`` (removed when None)."""
     others = [entry for entry in boards if entry.get('board_id') != board_id]
@@ -246,7 +241,7 @@ def seed_if_empty(table: Any, participants: Any, existing_requests: Callable[[],
     marker = seeded_marker_key(workspace=workspace)
     row = _audience_row([board])
     if _transact(table, [_put(table, board), _put(table, guard), _put(table, marker)]):
-        _refresh_audience(participants, row, workspace)
+        write_derived_row(participants, row, workspace=workspace)
     seeded = get_board(table, SEEDED_BOARD_ID, workspace=workspace)
     return [seeded] if seeded is not None else []
 
@@ -282,7 +277,7 @@ def create_board(table: Any, participants: Any, values: Mapping[str, Any], creat
     guard = {**slug_key(slug, workspace=workspace), 'board_id': board_id}
     if not _transact(table, [_put(table, board), _put(table, guard)]):
         raise ConflictError(SLUG_TAKEN)
-    _refresh_audience(participants, row, workspace)
+    write_derived_row(participants, row, workspace=workspace)
     return board
 
 
@@ -348,7 +343,7 @@ def update_board(table: Any, participants: Any, board: Mapping[str, Any], change
         updated = _rename(table, board, changes, workspace)
     else:
         updated = update_existing(table, board_key(board_id, workspace=workspace), changes, BOARD_NOT_FOUND)
-    _refresh_audience(participants, row, workspace)
+    write_derived_row(participants, row, workspace=workspace)
     return updated
 
 
@@ -361,4 +356,4 @@ def delete_board(table: Any, participants: Any, board: Mapping[str, Any], *,
     table.put_item(Item=seeded_marker_key(workspace=workspace))
     table.delete_item(Key=slug_key(str(board.get('slug', '')), workspace=workspace))
     table.delete_item(Key=board_key(board_id, workspace=workspace))
-    _refresh_audience(participants, row, workspace)
+    write_derived_row(participants, row, workspace=workspace)

@@ -7,7 +7,8 @@ up). Stdlib + a boto3 Table only, so the trigger bundle needs nothing else.
 In a workspace (7.448.00, working) its rows are the workspace's own, ``WS#{ws}#SETTINGS`` / ``engagement`` and
 ``WS#{ws}#SETTINGS`` / ``board_audience`` (``settings_key``, ``board_audience_key``: the participants' prefix,
 shared/scoped_keys.py ``scoped_pk``, built from the scope's own ``key`` so no other module is imported): a person
-added in a workspace is judged by them (shared/participants_store.py ``upsert_person``). The settings route, the asks
+added in a workspace is judged by them (shared/participants_store.py ``upsert_person``), a workspace's boards write
+its ``board_audience`` (7.511.00) and its ``company`` boards read its company domains. The settings route, the asks
 and the board's trigger still read the deployment's row (their workspace forms are their own slices).
 
 Fields and defaults:
@@ -168,8 +169,8 @@ BOARD_AUDIENCE_KEY: Final = {'pk': SETTINGS_PARTITION, 'sk': 'board_audience'}
 
 
 def board_audience_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
-    """The board audience row of the deployment, or of ``workspace`` (D2: the boards' slices write and read it there;
-    the derived row's writer and the trigger still use the deployment's)."""
+    """The board audience row of the deployment, or of ``workspace`` (D2: a workspace's boards write their own,
+    shared/feature_boards_audience.py ``write_derived_row``, 7.511.00; the trigger reads the deployment's)."""
     return {'pk': settings_partition(workspace=workspace), 'sk': BOARD_AUDIENCE_KEY['sk']}
 
 

@@ -1222,7 +1222,8 @@ def _phases(walk: Walk) -> list[str]:
     # Then (7.170.00) the prioritization boards' ballots of the address's person, after the people phases and before
     # the exports and the lineage passes: the deployment's board and every listed workspace's, or a workspace job's own.
     ballots_phase = [PHASE_BOARD_BALLOTS] if board_ballots.applies(walk.run, bool(USER_POOL_ID)) else []
-    # The workspaces' lineage marks (decided when reached: only once the run deleted a workspace's item).
+    # The workspaces' lineage marks (decided when reached: only once the run deleted a workspace's item or
+    # de-identified a workspace's board row).
     workspace_lineage = [PHASE_WORKSPACE_LINEAGE] if 'projects' in walk.tables else []
     # A workspace's own Radar reviews (7.336.00's R1): a job that names a workspace walks its Radar too, held to that
     # workspace's rows (``_only_in_workspace``); a deployment-wide run's Radar scan reaches every workspace's for a

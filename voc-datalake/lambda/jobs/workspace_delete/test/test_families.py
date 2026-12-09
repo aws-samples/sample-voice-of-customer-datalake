@@ -461,10 +461,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
 
 
 def _new_feature_board(world: World, slug: str) -> dict[str, Any]:
-    """A board of the workspace (shared/feature_boards_store.py ``create_board``; a workspace's board writes no
-    sign-up row, so no participants table is named)."""
+    """A board of the workspace (shared/feature_boards_store.py ``create_board``; it writes the workspace's own
+    sign-up row too, 7.511.00, in a partition the workspace's delete sweeps)."""
     values = feature_boards.validate_create({'name': slug, 'template': 'beta', 'slug': slug})
-    return feature_boards.create_board(world.feature_requests, None, values, 'sub-fam', workspace=SCOPE)
+    return feature_boards.create_board(world.feature_requests, world.participants, values, 'sub-fam', workspace=SCOPE)
 
 
 def _feature_board(world: World, slug: str) -> Probe:

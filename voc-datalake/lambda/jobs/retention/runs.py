@@ -58,10 +58,12 @@ COUNTERS: Final = ('scanned', *ERASURE_JOB_COUNTERS)
 # workspace items reads as before).
 _CARRIED_LISTS: Final = ('erased_sources', 'review_files')
 # ``ERASED_WORKSPACES`` (jobs/retention/exports.py), the workspaces whose exports an erasure still has to clear, and
-# ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted and whose projects the ``workspace_lineage``
+# ``LINEAGE_WORKSPACES``, the workspaces whose items the run deleted or whose board rows it de-identified (7.512.00)
+# and whose projects the ``workspace_lineage``
 # phase still has to mark (jobs/retention/lineage.py), are each carried only while they hold one (a run that reached
 # no workspace reads as before).
-#: The workspaces whose deleted items the run's ``workspace_lineage`` phase still has to look up in their projects.
+#: The workspaces whose deleted items or de-identified board rows the run's ``workspace_lineage`` phase still has to
+#: look up in their projects.
 LINEAGE_WORKSPACES: Final = 'lineage_workspaces'
 #: The most workspaces ``LINEAGE_WORKSPACES`` holds: past it the run sets ``LINEAGE_ALL`` instead, and the phase walks
 #: every listed workspace (the list travels in every hand-over's payload).
@@ -270,7 +272,8 @@ def note_erased_source(run: dict[str, Any], source: str) -> None:
 
 
 def note_lineage_workspace(run: dict[str, Any], ws: str) -> None:
-    """Remember a workspace whose item this run deleted: its projects' artifacts may cite it (``workspace_lineage``)."""
+    """Remember a workspace whose item this run deleted, or whose board row it de-identified (7.512.00): its projects'
+    artifacts may cite it (``workspace_lineage``)."""
     if run.get(LINEAGE_ALL):
         return
     listed = run.setdefault(LINEAGE_WORKSPACES, [])

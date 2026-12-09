@@ -340,10 +340,6 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # which takes the scope.)
     # +1 (S1c-c's readers, 7.294.00): the deployment's Radar version key (`RADAR_VERSION_KEY`, a module constant).
     'lambda/shared/data_version.py': 1,
-    # (7.454.01): the participants' settings builders and read name their scope (shared/participants_settings.py):
-    # the boards' company domains and their derived audience row are the deployment's until the boards' slice.
-    'lambda/shared/feature_boards_access.py': 1,
-    'lambda/shared/feature_boards_audience.py': 1,
     # (3h-S4, part 2: its 2 left, 7.200.00's: a workspace's thread is put in the same transaction as the deployment's,
     # its project's META checked in the scope.)
     # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).

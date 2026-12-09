@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
-from functools import cached_property
+from functools import cached_property, partial
 from typing import Any, Final
 
 from shared import engagement_config
@@ -38,6 +38,7 @@ from shared.feature_boards_store import (
     seed_if_empty,
 )
 from shared.feature_requests_store import REQUEST_NOT_FOUND, board_id_of, list_requests
+from shared.ingest_tables import scoped_calls
 from shared.participants_settings import load_settings
 from shared.project_request_scope import NOT_PER_WORKSPACE_YET_CODE
 from shared.request_workspace import names_a_workspace
@@ -51,9 +52,9 @@ FAILED_WORKSPACE: Final = 'Failed to open the boards'
 #: The 400 of a new request or +1 in a workspace. An erasure by email reaches a workspace's boards, the deployment's
 #: (7.491.00) and the workspace's own by its listing (7.506.00; tenet D5), and no +1 outlives its request unlisted
 #: (7.508.00: written only while its request stands, shared/feature_requests_store.py ``put_support``), so filing there
-#: waits on the owner's call (F3) and on 7.506.00's lineage must-fix (a workspace job that only de-identifies its
-#: board requests marks the artifacts citing them, retention/lineage.py). The boards, their settings and every
-#: other route work there.
+#: waits only on the owner's call (F3): 7.506.00's lineage must-fix is built in 7.512.00 (a workspace job that only
+#: de-identifies its board requests marks the artifacts citing them). The boards, their settings and every other
+#: route work there.
 NOT_FILED_IN_WORKSPACE_YET: Final = "New requests and +1s aren't available in a workspace yet."
 #: The 400 of Promote, the one boards route still the deployment's only (B2b-4): it writes the deployment's
 #: participants, so in any workspace (default too) it is refused, never run on the deployment's people under the
@@ -130,14 +131,19 @@ class BoardScope:
         return board
 
 
-def _company_domains() -> list[str]:
-    return list(load_settings(engagement_config.participants_table(), workspace=None).get('company_domains', []))
+def _company_domains(workspace: WorkspaceScope | None) -> list[str]:
+    """The company domains a ``company`` board admits: the deployment's, or ``workspace``'s own (7.511.00). A
+    workspace's list is empty (the defaults) while it has no settings row of its own (the settings route still saves
+    the deployment's, shared/participants_settings.py), so meanwhile a ``company`` board there admits no board-pool
+    viewer (fail closed; an app-pool member sees every open board anyway)."""
+    table = scoped_calls(engagement_config.participants_table(), workspace)
+    return list(load_settings(table, workspace=workspace).get('company_domains', []))
 
 
 def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None) -> BoardScope:
     """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None)."""
     return BoardScope(viewer, engagement_config.feature_requests_table(), engagement_config.participants_table,
-                      _company_domains, workspace)
+                      partial(_company_domains, workspace), workspace)
 
 
 def scope_in(event: Mapping[str, Any], context: WorkspaceContext | None) -> BoardScope:

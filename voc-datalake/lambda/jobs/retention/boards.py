@@ -88,7 +88,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import boards_rekey, exports
 from jobs.retention.copies import tombstone_record
-from jobs.retention.runs import MODE_ERASE, note_erased_source
+from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace
 from shared import retention
 from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
@@ -419,6 +419,11 @@ class BoardEraser:
         if changed:
             self._run[BOARD_COUNTER] = int(self._run.get(BOARD_COUNTER) or 0) + 1
             note_erased_source(self._run, BOARDS_SOURCE)
+            # A workspace's row (7.512.00): its projects' artifacts may cite the request, so the workspace_lineage pass
+            # walks that workspace (a job that names it walks no listing; lineage.py ``_walks_listing``).
+            place = retention.item_scope(row)
+            if place is not None:
+                note_lineage_workspace(self._run, place.ws)
 
     def _sweep(self, row: Mapping[str, Any]) -> None:
         """Every version under the row's raw folder (none without a readable ``created_at`` or a bucket), and, while

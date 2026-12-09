@@ -124850,6 +124850,104 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.511.00",
+      "aliases": [
+        "7.511.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B3a (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md; D2; on 7.508.00): a workspace's boards keep their own sign-up audience.",
+      "source": {
+        "changelog": "7.511.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_a_workspaces_boards_write_its_own_sign_up_row_and_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbc8e5c35c9de5519cd716a49f1a3936a634007e0d647490d93d01b83be97cee",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_archiving_a_workspaces_only_open_board_takes_it_out_of_its_row",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbc8e5c35c9de5519cd716a49f1a3936a634007e0d647490d93d01b83be97cee",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_a_company_board_in_a_workspace_reads_its_own_company_domains[sam@acme.example-True]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbc8e5c35c9de5519cd716a49f1a3936a634007e0d647490d93d01b83be97cee",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_audience.py::test_deleting_a_workspaces_board_rewrites_its_row_without_it_and_leaves_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bbc8e5c35c9de5519cd716a49f1a3936a634007e0d647490d93d01b83be97cee",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is a row a workspace's board saves write in voc-participants (its own sign-up audience) and the company domains a company board there reads; no page, route answer or control changes, and nothing reads the row until B3b, so no browser flow shows it. The unit tests save real boards on moto.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.512.00",
+      "aliases": [
+        "7.512.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B4d (voc-lead's 11:00 note, from 7.506.00's review; on 7.511.00): a workspace's own erasure that de-identifies its board requests marks the artifacts citing t…",
+      "source": {
+        "changelog": "7.512.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_workspaces_own_erasure_marks_its_artifacts_citing_the_request",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "32c0bd1183369dd39a3e6fde47cefd6e1d2a648c3f30d53708f583cd78045d42",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is which workspaces the retention worker's lineage pass walks after a workspace's own erasure by email; no page, route answer or control changes, so no browser flow shows it. The unit test runs the real job on moto and reads the marked document.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
