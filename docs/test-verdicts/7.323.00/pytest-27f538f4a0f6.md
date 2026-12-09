@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing
-digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
+digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -67,16 +67,16 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py:275: in test_a_wor
     assert status == 500
 E   assert 200 == 500
 ----------------------------- Captured stdout call -----------------------------
-{"level":"ERROR","location":"_delete_reference_copies:2017","message":"A workspace's reference copies' delete could not be recorded","timestamp":"2026-12-08 12:00:00,699+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257827876213760'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='257827876214096'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='257827876214432'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='257827876214768'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","exception":"Traceback (most recent call last):\n  File \"<scratch>/voc-datalake/lambda/api/settings_handler.py\", line 2015, in _delete_reference_copies\n    _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/api/settings_handler.py\", line 2036, in _record_in_workspace\n    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': kind, **fields, 'at': at})\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py\", line 270, in refuse_once\n    raise refusals.pop()\nbotocore.exceptions.ClientError: An error occurred (ProvisionedThroughputExceededException) when calling the PutItem operation: x","exception_name":"ClientError","stack_trace":{"type":"ClientError","value":"An error occurred (ProvisionedThroughputExceededException) when calling the PutItem operation: x","module":"botocore.exceptions","frames":[{"file":"<scratch>/voc-datalake/lambda/api/settings_handler.py","line":2015,"function":"_delete_reference_copies","statement":"_record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})"},{"file":"<scratch>/voc-datalake/lambda/api/settings_handler.py","line":2036,"function":"_record_in_workspace","statement":"put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {"},{"file":"<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py","line":270,"function":"refuse_once","statement":"raise refusals.pop()"}]}}
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,724+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257827876213760'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='257827876214432'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='257827876214768'>","cpu_ms":34.8,"wall_ms":34.8,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796731200725,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='257827876213760'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"ERROR","location":"_delete_reference_copies:2013","message":"A workspace's reference copies' delete could not be recorded","timestamp":"2026-12-09 12:00:00,825+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='251130008884896'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='251130008885232'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='251130008885568'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='251130008885904'>","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8","exception":"Traceback (most recent call last):\n  File \"<scratch>/voc-datalake/lambda/api/settings_handler.py\", line 2011, in _delete_reference_copies\n    _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})\n    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/api/settings_handler.py\", line 2032, in _record_in_workspace\n    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {\n    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': kind, **fields, 'at': at})\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py\", line 270, in refuse_once\n    raise refusals.pop()\nbotocore.exceptions.ClientError: An error occurred (ProvisionedThroughputExceededException) when calling the PutItem operation: x","exception_name":"ClientError","stack_trace":{"type":"ClientError","value":"An error occurred (ProvisionedThroughputExceededException) when calling the PutItem operation: x","module":"botocore.exceptions","frames":[{"file":"<scratch>/voc-datalake/lambda/api/settings_handler.py","line":2011,"function":"_delete_reference_copies","statement":"_record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})"},{"file":"<scratch>/voc-datalake/lambda/api/settings_handler.py","line":2032,"function":"_record_in_workspace","statement":"put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {"},{"file":"<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py","line":270,"function":"refuse_once","statement":"raise refusals.pop()"}]}}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,856+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='251130008884896'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='251130008885568'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='251130008885904'>","cpu_ms":43.2,"wall_ms":43.2,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600857,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='251130008884896'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
-ERROR    test-voc-api:settings_handler.py:2017 A workspace's reference copies' delete could not be recorded
+ERROR    test-voc-api:settings_handler.py:2013 A workspace's reference copies' delete could not be recorded
 Traceback (most recent call last):
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2015, in _delete_reference_copies
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2011, in _delete_reference_copies
     _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
     ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2036, in _record_in_workspace
+  File "<scratch>/voc-datalake/lambda/api/settings_handler.py", line 2032, in _record_in_workspace
     put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
         'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': kind, **fields, 'at': at})
@@ -87,7 +87,7 @@ botocore.exceptions.ClientError: An error occurred (ProvisionedThroughputExceede
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.97s ===============================
 ```
 
 ## Green
@@ -104,7 +104,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
@@ -117,7 +117,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
@@ -130,7 +130,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ## Reasons
@@ -143,3 +143,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.

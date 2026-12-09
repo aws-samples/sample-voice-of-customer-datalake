@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-digest: 1f515c21dfdac3b73d8bf447d512bcad45fb4376c735846e2512ad6345f0aec4
+digest: 61a35895300d66006b6725d59959339b369df299fac5a40ef0a5ce48c848432f
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -60,39 +60,70 @@ diff --git a/voc-datalake/lambda/shared/onboarding.py b/voc-datalake/lambda/shar
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py F         [100%]
+________ test_objectives_saved_in_a_workspace_tick_its_onboarding_step _________
 voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
+    assert _objectives_ticked(world) is True
 E   AssertionError: assert False is True
-E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xfc1d128873d0>, doubles={'cognito': <MagicMock id='277201820894272'>, '...ync' id='277201795782304'>, 'assist': <MagicMock name='invoke_lambda_async' id='277201795786672'>}, deployment_mark=''))
+E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xeab83b354720>, doubles={'cognito': <MagicMock id='258077015298736'>, '...ync' id='258077080383040'>, 'assist': <MagicMock name='invoke_lambda_async' id='258077080384048'>}, deployment_mark=''))
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,715+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='258077080386064'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='258077080386736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='258077080387072'>","cpu_ms":8.8,"wall_ms":8.8,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600716,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='258077080386064'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,726+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='258077080386064'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='258077080386736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='258077080387072'>","cpu_ms":10.0,"wall_ms":10.0,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,731+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='258077080386064'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='258077080386736'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='258077080387072'>","cpu_ms":4.4,"wall_ms":4.4,"cpu_pct_of_allocation":690.8,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-========================= 1 failed, 1 warning in 0.82s =========================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
 
-After `onboarding.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
+
+============================== 1 passed in 0.79s ===============================
+```
 
 ## Reasons
 
@@ -106,3 +137,4 @@ voc-datalake/lambda/api/test/test_company_context_workspace.py .         [100%]
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/242 on voc-lead's train 13 (at 93eddc019) as 7.300.00, for its own evaluator, whose session was not running: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 28 (at f8fa1920e) as 7.300.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.471.00
 test: voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_is_the_deployment_s_alone_and_never_reads_a_workspace
-digest: e698492ff8d3688506d10c9b2ef397a749f2629d36d24f56872cfa3f3c348e8f
+digest: ba42a19cc335a09748347b730c8c5cd496e4a512b31c31604cc2fcd1bc0fde6f
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-l/author
-sha: e1b8b385074cb7dcba9d781425eedd348c981d4d
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: dac327d677bc536736b42a70f0c6da6edd83d7b7
 checks:
   tests_item: true
   real_path: true
@@ -47,22 +47,30 @@ index 1cde3e818..6b5a214dc 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ TestATickWithoutTheSetting.test_is_the_deployment_s_alone_and_never_reads_a_workspace _
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:118: in test_is_the_deployment_s_alone_and_never_reads_a_workspace
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py:134: in test_is_the_deployment_s_alone_and_never_reads_a_workspace
     membership.assert_not_called()
 E   AssertionError: Expected 'is_current_member' to not have been called. Called 1 times.
 E   Calls: [call('ws_00000000000000000000000000', 'sub-owner')].
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"get_raw_categories_config:548","message":"Loaded 2 categories from settings","timestamp":"2026-12-09 12:00:00,376+0000","service":"test-voc","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"process_agent:507","message":"Agent run started","timestamp":"2026-12-09 12:00:00,395+0000","service":"test-voc","agent_id":"ag_3425edc96c59","run_id":"ar_01a10b660dc022aac9b8","trigger":"new_reviews","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"run_heartbeat:594","message":"Agent heartbeat finished","timestamp":"2026-12-09 12:00:00,395+0000","service":"test-voc","evaluated":1,"started":1,"outcomes":{"started":1},"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:api.py:548 Loaded 2 categories from settings
+INFO     test-voc:handler.py:507 Agent run started
+INFO     test-voc:handler.py:594 Agent heartbeat finished
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py::TestATickWithoutTheSetting::test_is_the_deployment_s_alone_and_never_reads_a_workspace
-========================= 1 failed, 10 passed in 1.00s =========================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -74,20 +82,7 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 
-============================== 1 passed in 0.43s ===============================
-```
-
-```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
-collected 1 item
-
-voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
-
-============================== 1 passed in 0.43s ===============================
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
@@ -100,9 +95,23 @@ collected 1 item
 
 voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
 
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.44s ===============================
+```
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/agents/heartbeat/test/test_heartbeat_workspace.py .  [100%]
+
+============================== 1 passed in 0.44s ===============================
 ```
 
 ## Reasons
 
 `test_is_the_deployment_s_alone_and_never_reads_a_workspace`: as its name says. Real path: the agents' heartbeat's own tick (agents/heartbeat/handler.py) over moto's tables, the membership read a stand-in where the test says; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 15:2x (12-08) line in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

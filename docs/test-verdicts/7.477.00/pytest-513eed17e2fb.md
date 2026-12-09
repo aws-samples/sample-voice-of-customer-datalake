@@ -1,12 +1,12 @@
 ---
 item: 7.477.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_source_refused_for_its_date_has_its_read_closed
-digest: 4264964873e902b27fdcd8c6ce3aab5fc9e6af5e2c7bc555aaadf00c23853746
+digest: 02dec632efa091bdf5d51a7144d55e0b263261b5e10c4913f29d17f05fc6e42a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -50,31 +50,31 @@ A source refused for its date leaves its GET open. In the scratch tree:
 
 ```
 ____________ test_a_source_refused_for_its_date_has_its_read_closed ____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:146: in test_a_source_refused_for_its_date_has_its_read_closed
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py:156: in test_a_source_refused_for_its_date_has_its_read_closed
     assert closed == [True]
 E   assert [] == [True]
 E     
 E     Right contains one more item: True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_source_refused_for_its_date_has_its_read_closed
-============================== 1 failed in 1.32s ===============================
+============================== 1 failed in 1.41s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_source_refused_for_its_date_has_its_read_closed
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ## Reasons
@@ -85,3 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_processed_sta
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

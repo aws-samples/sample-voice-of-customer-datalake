@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_delete_that_raises_leaves_its_record_pending[after-s3]
-digest: fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a
+digest: 1eb592b3cc4d9efde17cd8ae2808b94734c5259d4762f9f0da6126e18caac4d8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 74b12a053
-tree: 611e8606f444883e318452d2d23089da8d4c7cac
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -38,15 +38,17 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
+(Refitted at train 32 by voc-eval2, the same rule's break on today's code: 7.485.01 names the delete's marker on its line.)
+
 The record is written `pending` only after the delete answers. In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 +++ b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
-@@ -137,2 +137,2 @@
+@@ -143,2 +143,2 @@
 -    record(copy, PENDING)  # left pending if the delete raises: it may have gone through (the runner settles it)
--    marker = str(s3.delete_object(Bucket=bucket, Key=copy.key).get('VersionId') or '')
-+    marker = str(s3.delete_object(Bucket=bucket, Key=copy.key).get('VersionId') or '')
+-    marked = replace(copy, marker=str(s3.delete_object(Bucket=bucket, Key=copy.key).get('VersionId') or ''))
++    marked = replace(copy, marker=str(s3.delete_object(Bucket=bucket, Key=copy.key).get('VersionId') or ''))
 +    record(copy, PENDING)
 ```
 
@@ -54,14 +56,14 @@ The record is written `pending` only after the delete answers. In the scratch tr
 
 ```
 ________ test_a_delete_that_raises_leaves_its_record_pending[after-s3] _________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:235: in test_a_delete_that_raises_leaves_its_record_pending
+<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:252: in test_a_delete_that_raises_leaves_its_record_pending
     assert (records, _current(s3, key)) == (['pending'], None if after else b'x')
 E   AssertionError: assert ([], None) == (['pending'], None)
 E     
 E     At index 0 diff: [] != ['pending']
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_delete_that_raises_leaves_its_record_pending[after-s3]
-============================== 1 failed in 0.61s ===============================
+============================== 1 failed in 0.63s ===============================
 ```
 
 ## Green
@@ -70,15 +72,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_delete_that_raises_leaves_its_record_pending[after-s3]
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
-============================== 1 passed in 0.57s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ## Reasons
@@ -89,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 611e8606 at 74b12a053 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

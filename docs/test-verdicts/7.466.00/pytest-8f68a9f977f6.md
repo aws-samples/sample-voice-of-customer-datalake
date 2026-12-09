@@ -1,12 +1,12 @@
 ---
 item: 7.466.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_source_back_by_the_apply_keeps_its_copy
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The apply does not read the source again. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2884,1 +2884,1 @@
+@@ -3298,1 +3298,1 @@
 -        if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
 +        if family not in GONE_APPLIED:
 ```
@@ -54,7 +54,7 @@ The apply does not read the source again. In the scratch tree:
 
 ```
 ________________ test_a_source_back_by_the_apply_keeps_its_copy ________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:371: in test_a_source_back_by_the_apply_keeps_its_copy
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:592: in test_a_source_back_by_the_apply_keeps_its_copy
     assert report['expired'] == {}
 E   AssertionError: assert {'circuits': 1} == {}
 E     
@@ -62,24 +62,24 @@ E     Left contains 1 more item:
 E     {'circuits': 1}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_source_back_by_the_apply_keeps_its_copy
-============================== 1 failed in 1.21s ===============================
+============================== 1 failed in 2.52s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_source_back_by_the_apply_keeps_its_copy
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 1.67s ===============================
 ```
 
 ```
-============================== 1 passed in 1.12s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.20s ===============================
+============================== 1 passed in 1.51s ===============================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

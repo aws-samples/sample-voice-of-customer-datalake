@@ -104,6 +104,8 @@ test.describe("A workspace's own Radar Exa key", () => {
 
   test("acme's admin removes it, confirmed, and acme has no key again", async ({ page }, testInfo) => {
     test.skip(roleOf(testInfo) !== 'admin', 'the Exa key is admin-only')
+    // Its own key first, so it runs alone (the gate judges each test by itself), not only after the save above.
+    expect((await apiCall('admin', 'PUT', '/radar/settings/exa-key', { api_key: KEY }, { workspace })).status).toBe(200)
     const card = await acmeExaCard(page)
     await expect(card.getByText(TEXT.configured, { exact: true })).toBeVisible()
     await card.getByRole('button', { name: TEXT.remove, exact: true }).click()

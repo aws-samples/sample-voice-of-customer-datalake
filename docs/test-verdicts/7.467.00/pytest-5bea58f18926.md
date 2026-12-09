@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,10 +45,10 @@ A listing row default wrote itself is dropped like the migration's (two walls, b
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2919,1 +2919,1 @@
+@@ -3344,1 +3344,1 @@
 -    if there is not None and copier.MIGRATED_AT in there and not store.delete_copy(listed_in, there):
 +    if there is not None and not store.delete_copy(listed_in, there):
-@@ -3371,1 +3371,4 @@
+@@ -3820,1 +3820,4 @@
 -    return _delete_if(table, {name: copy[name] for name in keys}, '#at = :at AND #from = :from',
 +    if copier.MIGRATED_AT not in copy:
 +        table.delete_item(Key={name: copy[name] for name in keys})
@@ -60,29 +60,29 @@ A listing row default wrote itself is dropped like the migration's (two walls, b
 
 ```
 _______ test_a_listing_row_the_migration_did_not_write_is_never_dropped ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:594: in test_a_listing_row_the_migration_did_not_write_is_never_dropped
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:815: in test_a_listing_row_the_migration_did_not_write_is_never_dropped
     assert (listing['pk'], listing['sk']) in rows_by_key(deployment.tables['voc-conversations'])
-E   AssertionError: assert ('WS#ws_01M9ARCSEJM08R491GV26XD4CA#CONVERSANTS', 'u1') in {}
+E   AssertionError: assert ('WS#ws_01M9DASG6YNMC5ABHXCRPX3TN3#CONVERSANTS', 'u1') in {}
 E    +  where {} = rows_by_key(dynamodb.Table(name='voc-conversations'))
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped
-============================== 1 failed in 1.38s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_row_the_migration_did_not_write_is_never_dropped
-============================== 1 passed in 1.20s ===============================
+============================== 1 passed in 1.26s ===============================
 ```
 
 ```
-============================== 1 passed in 1.31s ===============================
+============================== 1 passed in 1.19s ===============================
 ```
 
 ```
-============================== 1 passed in 1.04s ===============================
+============================== 1 passed in 1.03s ===============================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

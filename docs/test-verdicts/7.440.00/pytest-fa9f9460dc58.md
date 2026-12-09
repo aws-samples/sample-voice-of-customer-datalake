@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A source read that fails is taken for a source still there.
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2731,1 +2731,5 @@
+@@ -3090,1 +3090,5 @@
 -        if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
 +        try:
 +            present = store.source_exists(table, copy[copier.MIGRATED_FROM])
@@ -60,14 +60,14 @@ Refitted at train 28 (f8fa1920e) by voc-eval2: the same break, its context lines
 
 ```
 ______________ test_a_throttle_mid_walk_is_the_steps_named_error _______________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:221: in test_a_throttle_mid_walk_is_the_steps_named_error
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:222: in test_a_throttle_mid_walk_is_the_steps_named_error
     assert (report['status'], report.get('error_code')) == ('error', 'ProvisionedThroughputExceededException')
 E   AssertionError: assert ('ready', None) == ('error', 'Pr...dedException')
 E     
 E     At index 0 diff: 'ready' != 'error'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 1.10s ===============================
 ```
 
 ## Green
@@ -76,15 +76,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_throttle_mid_walk_is_the_steps_named_error
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -96,5 +96,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.440.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

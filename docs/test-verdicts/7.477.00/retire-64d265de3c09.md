@@ -2,9 +2,9 @@
 item: 7.477.00
 change: retire voc-datalake/lambda/shared/test/test_migrate_copy_processed_stamp.py::test_a_copy_there_without_the_sources_date_stops_the_family_and_is_kept[unstamped]
 proposed_by: voc-mp-h/author
-reviewer: 
-sha: 
-tree: 
+reviewer: voc-eval3/1
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 ---
 
 ## Reasons

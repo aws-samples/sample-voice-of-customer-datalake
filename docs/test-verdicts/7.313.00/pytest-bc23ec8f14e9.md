@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_names_the_workspace_to_the_worker
-digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
+digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -69,13 +69,13 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py:156: in test_a_wor
                                ^^^^^^^^^^^^^^^^^^^^^^^
 E   KeyError: 'workspace_id'
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-08 12:00:00,699+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274006354104336'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274006354105008'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274006354105344'>","cpu_ms":10.5,"wall_ms":10.5,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"_aws":{"Timestamp":1796731200700,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274006354104336'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,792+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253789862040240'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='253789862040912'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='253789862041248'>","cpu_ms":11.9,"wall_ms":11.9,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600793,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='253789862040240'>","service":"test-voc-api","ColdStart":[1.0]}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:invocation_cost.py:70 invocation_cost
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_names_the_workspace_to_the_worker
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.84s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
@@ -118,7 +118,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -133,3 +133,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.

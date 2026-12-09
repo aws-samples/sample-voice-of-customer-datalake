@@ -1,12 +1,12 @@
 ---
 item: 7.413.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
-digest: c8b46c8c02093e0694c5f60806488720be8721014571f54afb5be5f8a7358121
+digest: 9a7faca9c8a7c37c743f65b88b1e55d49fb0f80c2a478538cff5d0eb9fac3491
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-h
-sha: a2c912d05
-tree: 2886c3530112abc8f493d8595f39cf73cf6d4630
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -48,38 +48,64 @@ diff --git a/voc-datalake/lambda/shared/migration_freeze.py b/voc-datalake/lambd
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py F   [100%]
+________ test_the_freeze_read_inside_the_record_is_strongly_consistent _________
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py:150: in test_the_freeze_read_inside_the_record_is_strongly_consistent
+    assert freeze_reads[0]['ConsistentRead'] is True
 E   assert False is True
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"handle_event:220","message":"Radar: the deployment's scan skipped: the migration's freeze is set","timestamp":"2026-12-09 12:00:00,240+0000","service":"test-voc","workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:handler.py:220 Radar: the deployment's scan skipped: the migration's freeze is set
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py::test_the_freeze_read_inside_the_record_is_strongly_consistent
-========================= 1 failed, 1 warning in 0.36s =========================
+============================== 1 failed in 0.33s ===============================
 ```
 
 ## Green
 
-After `migration_freeze.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+
+============================== 1 passed in 0.30s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+
+============================== 1 passed in 0.32s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
+
+============================== 1 passed in 0.30s ===============================
+```
 
 ## Reasons
 
@@ -90,3 +116,4 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_recorded.py .   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/248 on voc-lead's train 18 as 7.413.00 (at a2c912d05, tree 2886c353), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

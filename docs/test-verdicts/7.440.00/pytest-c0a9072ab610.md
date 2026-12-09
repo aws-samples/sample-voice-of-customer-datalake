@@ -1,12 +1,12 @@
 ---
 item: 7.440.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The walk reads default's `WS#` prefix only, not the scoped heads.
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3260,7 +3260,7 @@
+@@ -3709,7 +3709,7 @@
      table puts the scope after (migration_copy.py ``SCOPED_HEADS``: voc-agents' ``CONNECTIONS#{ws}``, ``ISSUE_RUN#{ws}``,
      ``ISSUE_TRIAGE#{ws}``; a workspace id is of one length, so no other workspace's key begins with one)."""
      heads = [head for (named, _family), found in copier.SCOPED_HEADS.items() if named == table for head in found]
@@ -61,7 +61,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 
 ```
 _______ test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head ________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:186: in test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:187: in test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
     assert (report.get('reason'), report.get('gone')) == ('delta_source_gone', {'engineering': 1})  # stop (01:18 (b))
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert (None, None) == ('delta_sourc...ineering': 1})
@@ -69,7 +69,7 @@ E
 E     At index 0 diff: None != 'delta_source_gone'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 1.38s ===============================
 ```
 
 ## Green
@@ -78,15 +78,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_gone_engineering_agent_row_is_seen_under_its_scoped_head
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 1.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 1.15s ===============================
 ```
 
 ## Reasons
@@ -98,5 +98,5 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 27 (at a38210c7d) as 7.440.00, for its own evaluator, whose session has finished (voc-lead's ask): a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
-- **Judged again** by voc-eval2/1 on tree fd6b0120 at f8fa1920e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 28 (at f8fa1920e) as 7.440.00, taken for voc-eval/248 (the Mac's 13:50 split): a later carry edited this test's file or its chain, which moved its digest.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

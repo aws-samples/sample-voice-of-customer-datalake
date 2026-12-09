@@ -1,12 +1,12 @@
 ---
 item: 7.455.00
 test: voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_write_no_raw_copy_and_queue_no_enrichment_the_deployments_do
-digest: 9214cef379d9500287cc5bafc10b638472311fedfebb063ad013098ac7c7245c
+digest: e073cbfc87a87990bfdc1d09d15f6fc83b2f29bd2f87615d83b5fe301fed5216
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-g/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ index 83345ab4b..100f51f8c 100644
 
 ## Red
 
-The test file run on this break; its section, red at its own assertion:
+The recorded break replayed on this tree; the test red at its own assertion:
 
 ```
 _ test_a_workspaces_edits_write_no_raw_copy_and_queue_no_enrichment_the_deployments_do _
@@ -59,14 +59,21 @@ E   assert (True, False, True) == (False, False, False)
 E     
 E     At index 0 diff: True != False
 E     Use -v to get more diff
-
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,615+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='271693368892720'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='271693368893392'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='271693368893728'>","cpu_ms":62.1,"wall_ms":62.1,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796817600615,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='271693368892720'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-09 12:00:00,633+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='271693368892720'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='271693368893392'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='271693368893728'>","cpu_ms":17.0,"wall_ms":17.0,"cpu_pct_of_allocation":691.0,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_write_no_raw_copy_and_queue_no_enrichment_the_deployments_do
-========================= 1 failed, 13 passed in 2.68s =========================
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
 ============================= test session starts ==============================
@@ -91,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -104,9 +111,11 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py .   [100%]
 
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ## Reasons
 
 The raw copies (the deployment's source profile) and the enrichment's self-invoke (no workspace in its message) are the deployment's only until B2b: a request's edit or a +1's edit in A reaches neither; the same edits without the header (the deployment's rows under A's ids) reach both, as before. Real path: the migration's own script (scripts/workspaces/migrate_copy.py, its step and guard) over moto's tables and buckets, the deployment's rows and objects seeded as the stores write them; nothing of the rule under test mocked. Not a tautology: the expected values are the test's own fixtures and the module's named reasons, never values the code computed. Red on this break at its own assertion (1 red in the run). Green 3/3 after the restore; no clock or sleep. Pre-judged on the helpers' own commits and patches (voc-eval3's 07:0x and 10:2x (12-08) lines and voc-eval's B2a in voc-lead.md) and run again here.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.

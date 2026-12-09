@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_timed_out_agent_run_wait_names_the_run
-digest: 389baa2cf4774b7bb4f38e82a5e26f252796bcfd629cb34d8651a155c612946d
+digest: 5da01d9d75a3e725d9fe1addf07d44a4d7de4488578bfa1c872de42b1f44bda2
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -49,42 +49,64 @@ diff --git a/voc-datalake/lambda/agents/plan_waits.py b/voc-datalake/lambda/agen
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py F           [100%]
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:74: in test_a_timed_out_agent_run_wait_names_the_run
+________________ test_a_timed_out_agent_run_wait_names_the_run _________________
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:75: in test_a_timed_out_agent_run_wait_names_the_run
+    assert plan_waits.timeout_error(WAIT, RESOLVED) == 'The agent run ar_9 did not finish within 30 minutes.'
 E   AssertionError: assert 'The agent ru...n 30 minutes.' == 'The agent ru...n 30 minutes.'
 E     
 E     - The agent run ar_9 did not finish within 30 minutes.
 E     ?               -----
 E     + The agent run did not finish within 30 minutes.
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_timed_out_agent_run_wait_names_the_run
-========================= 1 failed, 1 warning in 0.22s =========================
+============================== 1 failed in 0.18s ===============================
 ```
 
 ## Green
 
-After `plan_waits.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+
+============================== 1 passed in 0.14s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+
+============================== 1 passed in 0.14s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
+
+============================== 1 passed in 0.15s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +119,4 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.246.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree ef03e128), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not[False]
-digest: ee9327ca61a88bc267d5118ddb55a1c6d8d70d246f2f5c56b4c499cc09d0ad9a
+digest: 734b0790de37dc05c64982aef4cdaaf28a46aac466097110b1b8bf0f8c15474e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The report says the run was recorded whether or not it could be. In the scratch 
 ```diff
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -160,1 +160,2 @@
+@@ -217,1 +217,2 @@
 -        return {**report, 'run_recorded': store.record_run(holder, report)}
 +        store.record_run(holder, report)
 +        return {**report, 'run_recorded': True}
@@ -53,27 +53,27 @@ The report says the run was recorded whether or not it could be. In the scratch 
 
 ```
 _ test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not[False] _
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:292: in test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not
+<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:496: in test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not
     assert (len(world.runs), world.runs[0]['operator'], report['run_recorded']) == (1, OPERATOR, written)
 E   AssertionError: assert (1, 'arn:aws:...erator', True) == (1, 'arn:aws:...rator', False)
 E     
 E     At index 2 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not[False]
-============================== 1 failed in 0.68s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_applied_run_is_recorded_with_its_operator_and_a_dry_run_is_not[False]
-============================== 1 passed in 0.56s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

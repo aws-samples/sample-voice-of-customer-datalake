@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read
-digest: 389baa2cf4774b7bb4f38e82a5e26f252796bcfd629cb34d8651a155c612946d
+digest: 5da01d9d75a3e725d9fe1addf07d44a4d7de4488578bfa1c872de42b1f44bda2
 verdict: ACCEPT
-evaluator: voc-eval/248
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,83 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A workspace plan's agent-run wait is read (no deployment-only refusal).
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) A workspace plan's agent-run wait is read (no deployment-only refusal).
 
 ```diff
 diff --git a/voc-datalake/lambda/agents/plan_waits.py b/voc-datalake/lambda/agents/plan_waits.py
+index c159b2638..fd4eb4dc1 100644
 --- a/voc-datalake/lambda/agents/plan_waits.py
 +++ b/voc-datalake/lambda/agents/plan_waits.py
-@@ -99,7 +99,7 @@
+@@ -100,7 +100,7 @@ SEAM_KINDS: Final = frozenset({'project_job'})
  #: agent_runs_scope.py, 3g3-r2c): a plan approved in any other workspace refuses to wait on one, never reading the
  #: deployment's row instead; one approved in that workspace waits on its run there
  #: (agents/conductor/plan_decide.py ``_wait_workspace``).
--DEPLOYMENT_ONLY_KINDS: Final = frozenset({'agent_run'})
-+DEPLOYMENT_ONLY_KINDS: Final = frozenset()
- AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace: runs inside a '
-                                      'workspace come with a later release.')
+-RUN_SCOPE_KINDS: Final = frozenset({'agent_run'})
++RUN_SCOPE_KINDS: Final = frozenset()  # voc-eval3 break
+ AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace, or in the workspace '
+                                      'agents run in: the default one, once it has moved.')
  
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py F           [100%]
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:100: in test_a_workspace_plans_agent_run_wait_fails_without_a_read
+__________ test_a_workspace_plans_agent_run_wait_fails_without_a_read __________
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:101: in test_a_workspace_plans_agent_run_wait_fails_without_a_read
+    assert plan_decide._poll_wait(_workspace_wait_state(), 's2') is True
 E   AssertionError: assert False is True
-E    +  where False = <function _poll_wait at 0xe66a920dcca0>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
-E    +    where <function _poll_wait at 0xe66a920dcca0> = plan_decide._poll_wait
+E    +  where False = <function _poll_wait at 0xf568b487c5c0>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
+E    +    where <function _poll_wait at 0xf568b487c5c0> = plan_decide._poll_wait
 E    +    and   PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)) = _workspace_wait_state()
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read
-========================= 1 failed, 1 warning in 0.23s =========================
+============================== 1 failed in 0.22s ===============================
 ```
 
 ## Green
 
-After `plan_waits.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+
+============================== 1 passed in 0.16s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
+
+============================== 1 passed in 0.16s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +119,4 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/248 on voc-lead's train 29 (at e1b8b3850) as 7.246.00: a later carry edited this test's file or its chain, which moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

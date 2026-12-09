@@ -1,12 +1,12 @@
 ---
 item: 7.254.00
 test: voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts::a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one)
-digest: 82c6d286ea7defb63205eae5a22d42d5e66cd9d7f25023a6cf3bcd9cf11129fa
+digest: 1b847db4f8681a5c360c0dc8b4a0679020d86fccf564f58c69f79cd5bb6f3a66
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: e1b8b3850
-tree: 1ea02c5eaddf8745e4307efd1daf02a7ab97a2d1
+sha: 07e3d7e4e
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -83,3 +83,4 @@ Tests  1 passed | 4 skipped (5)
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 
 - **Re-recorded** by voc-eval2/1 on voc-lead's train 29 (at e1b8b3850) as 7.254.00, taken for voc-eval (its 16:0x ask, voc-lead's 15:33 split): the same rule's break refitted to today's code, as 3g3-r2c (7.472.00) moved the agent rule and its call.
+- **Re-recorded** by voc-eval2/1 on voc-lead's train 32 (at 07e3d7e4e, staged tree 5f4804ab) as 7.254.00: 7.484.00's trim of this test's file moved its digest. The Break is the earlier verdict's own, applied to the files as they are now; the Red and Green above are this run's.

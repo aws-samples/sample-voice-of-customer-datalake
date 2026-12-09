@@ -1,12 +1,12 @@
 ---
 item: 7.466.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept[changed1]
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The delete no longer holds the copy's `migrated_from`. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3371,1 +3371,1 @@
+@@ -3820,1 +3820,1 @@
 -    return _delete_if(table, {name: copy[name] for name in keys}, '#at = :at AND #from = :from',
 +    return _delete_if(table, {name: copy[name] for name in keys}, '#at = :at AND (#from = :from OR #from <> :from)',
 ```
@@ -54,31 +54,31 @@ The delete no longer holds the copy's `migrated_from`. In the scratch tree:
 
 ```
 _ test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept[changed1] _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:392: in test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:613: in test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept
     assert (report['status'], report.get('reason'), report.get('family')) == ('refused', 'family_differs',
 E   AssertionError: assert ('ready', None, None) == ('refused', '...', 'circuits')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept[changed1]
-============================== 1 failed in 0.97s ===============================
+============================== 1 failed in 1.98s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_changed_since_the_walk_read_it_stops_the_family_and_is_kept[changed1]
-============================== 1 passed in 1.21s ===============================
+============================== 1 passed in 1.18s ===============================
 ```
 
 ```
-============================== 1 passed in 0.87s ===============================
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 1.60s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

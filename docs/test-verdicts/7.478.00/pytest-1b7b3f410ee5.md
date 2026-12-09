@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_rules_days_are_the_buckets_own
-digest: fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a
+digest: 1eb592b3cc4d9efde17cd8ae2808b94734c5259d4762f9f0da6126e18caac4d8
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 74b12a053
-tree: 611e8606f444883e318452d2d23089da8d4c7cac
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ The copies' clock is a day longer than the bucket's rule. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migration_processed_expiry.py
 +++ b/voc-datalake/scripts/workspaces/migration_processed_expiry.py
-@@ -30,1 +30,1 @@
+@@ -31,1 +31,1 @@
 -EXPIRY_DAYS: Final = 90
 +EXPIRY_DAYS: Final = 91
 ```
@@ -52,15 +52,13 @@ The copies' clock is a day longer than the bucket's rule. In the scratch tree:
 
 ```
 ___________________ test_the_rules_days_are_the_buckets_own ____________________
-<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:80: in test_the_rules_days_are_the_buckets_own
-    assert int(days.group(1)) == expiry.EXPIRY_DAYS
+<scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py:86: in test_the_rules_days_are_the_buckets_own
+    assert _stack_days('IMPORT_STAGED_EXPIRATION_DAYS') == expiry.EXPIRY_DAYS
 E   AssertionError: assert 90 == 91
-E    +  where 90 = int('90')
-E    +    where '90' = <built-in method group of re.Match object at 0xf50d392b6c20>(1)
-E    +      where <built-in method group of re.Match object at 0xf50d392b6c20> = <re.Match object; span=(2910, 2945), match='IMPORT_STAGED_EXPIRATION_DAYS = 90;'>.group
+E    +  where 90 = _stack_days('IMPORT_STAGED_EXPIRATION_DAYS')
 E    +  and   91 = <module 'migration_processed_expiry' from '<scratch>/voc-datalake/scripts/workspaces/migration_processed_expiry.py'>.EXPIRY_DAYS
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_rules_days_are_the_buckets_own
-============================== 1 failed in 0.57s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
@@ -69,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_rules_days_are_the_buckets_own
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
@@ -88,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 611e8606 at 74b12a053 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

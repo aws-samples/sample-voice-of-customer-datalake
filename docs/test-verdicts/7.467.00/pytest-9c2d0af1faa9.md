@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The tombstone's digest is of its family alone. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2869,1 +2869,1 @@
+@@ -3228,1 +3228,1 @@
 -    text = json.dumps({name: str(value) for name, value in source.items()}, sort_keys=True, separators=(',', ':'))
 +    text = family
 ```
@@ -54,35 +54,35 @@ The tombstone's digest is of its family alone. In the scratch tree:
 
 ```
 _ test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:662: in test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:883: in test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
     assert set(_tombstones_of(deployment)) == {named(first), named(CONVERSATION_TWO)}
-E   AssertionError: assert {'MIGRATION#t...ddbf1fb5cb2e'} == {'MIGRATION#t...6f824f8b8be5'}
+E   AssertionError: assert {'MIGRATION#t...7332f8c05d1c'} == {'MIGRATION#t...866ac68959d8'}
 E     
 E     Extra items in the left set:
-E     'MIGRATION#tombstone#conversations#1914c05fd862e6519f6450deca1594681afc55e41b1d50f84159ddbf1fb5cb2e'
+E     'MIGRATION#tombstone#conversations#eb4babcbe883291050bd5a53105ed5df1e85603257276bae3c0c7332f8c05d1c'
 E     Extra items in the right set:
-E     'MIGRATION#tombstone#conversations#7e8311a33787b59610f84130d0aa6e2c8b8d2ea8642d688440ba052e0157ad5e'
-E     'MIGRATION#tombstone#conversations#cba649cc3a8449050921208fc409ea95c3f4b070f59f3d7a88336f824f8b8be5'
+E     'MIGRATION#tombstone#conversations#fd15a5fcf25246d062f375eff4eb0a6572b1673be45919a95b0c866ac68959d8'
+E     'MIGRATION#tombstone#conversations#78fbffefb1ce3a540d77141eddeece04ec45854df5914c51a99951763f18c5f2'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 1.05s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_two_gone_conversations_leave_two_tombstones_each_keyed_on_its_own_source
-============================== 1 passed in 1.41s ===============================
+============================== 1 passed in 1.44s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 1.32s ===============================
 ```
 
 ```
-============================== 1 passed in 1.13s ===============================
+============================== 1 passed in 1.47s ===============================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.341.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
+digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -59,16 +59,16 @@ E
 E     At index 0 diff: {'status': 'ready'} != {'status': 'skipped'}
 E     Use -v to get more diff
 ----------------------------- Captured stdout call -----------------------------
-{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-08 12:00:01,035+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"WARNING","location":"workspace_may_be_written:695","message":"Design worker skipped: no workspace status check","timestamp":"2026-12-08 12:00:01,035+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
-{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-08 12:00:01,038+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,078+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"WARNING","location":"workspace_may_be_written:695","message":"Design worker skipped: no workspace status check","timestamp":"2026-12-09 12:00:01,078+0000","service":"test-voc-api","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"process_reference_event:731","message":"Design reference processed","timestamp":"2026-12-09 12:00:01,126+0000","service":"test-voc-api","kind":"figma","status":"ready","workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
 ------------------------------ Captured log call -------------------------------
 INFO     test-voc-api:design_references.py:731 Design reference processed
 WARNING  test-voc-api:design_references.py:695 Design worker skipped: no workspace status check
 INFO     test-voc-api:design_references.py:731 Design reference processed
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active
-============================== 1 failed in 1.20s ===============================
+============================== 1 failed in 1.25s ===============================
 ```
 
 ## Green
@@ -85,7 +85,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
@@ -98,7 +98,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
@@ -111,10 +111,12 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 0.79s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ## Reasons
 
 Judged again after voc-eval3's REJECT of its first version (96b78be9d, working number 7.349.00, at df3b7bf75: its stub returned None, so every break crashed before the assertion; recorded in that commit's records and in voc-lead.md's 14:32 line; the gate keeps a REJECT only at the digest it rejected, so it is not carried into this registry): 84e6fc5e5 makes the stubbed `process_reference` answer `{'status': 'ready'}`, so a break that lets the refresh run now reaches the assertion and fails it there, not in the product's log line. The isolation case of the settings worker: a workspace whose META status is not active gets no refresh (the answer `skipped`, no fetch, every row as before), and so does an event with no status check (fail closed). Real worker path over moto's tables. Red at its assertion on the refresh's own check dropped (shown), and also on the shared check always answering active and on no check failing open (both run, both red at the same assertion).
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.

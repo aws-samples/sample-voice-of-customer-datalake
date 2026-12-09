@@ -15,6 +15,7 @@ import pytest
 
 from shared.test import test_migrate_copy_radar_exa as exa
 from shared.test.migrate_scripts import migrate_copy_script, rows_by_key
+from shared.test.test_migrate_copy_delta_settings import failing_at_the_done_record
 
 FREEZE: Final = '2026-12-08T09:00:00+00:00'
 LATER: Final = '2026-12-09T09:00:00+00:00'
@@ -158,12 +159,7 @@ def test_a_later_freezes_delta_puts_again_over_an_earlier_deltas_put(script, cop
 def test_a_key_a_pass_put_before_its_record_failed_is_the_migrations_for_a_later_freeze(script, copied):
     """The pass's targets row is written before the put: a fault after the put still leaves the key known as ours."""
     _deployment_key(ROTATED)
-    put = copied.store.put_checkpoint
-
-    def stops_at_the_record(row: Any, records: Any) -> None:
-        if row.get('done'):
-            raise RuntimeError('a fault writing the done record')
-        put(row, records)
+    stops_at_the_record = failing_at_the_done_record(copied.store.put_checkpoint)
 
     with pytest.raises(RuntimeError):
         exa._run(script, dataclasses.replace(_pass(copied.store), put_checkpoint=stops_at_the_record))

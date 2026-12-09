@@ -1,12 +1,12 @@
 ---
 item: 7.466.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_whose_source_goes_by_design_expires[key0]
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -40,43 +40,47 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
+(Refitted at train 32 by voc-eval2, the same rule's break on today's code: circuits out of `GONE_APPLIED` now refuses the run before its `expired` count, a KeyError in the test's own subscript, so the break counts a gone circuit as deleted instead of expired.)
+
 A closed breaker's copy waits for an apply not built. In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2653,1 +2653,1 @@
--GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations'})
-+GONE_APPLIED: Final = frozenset({'web_review_methods', 'conversations'})
+@@ -3048,1 +3048,1 @@
+-    'circuits': GONE_EXPIRE, 'import_runs': GONE_EXPIRE, 'web_review_methods': GONE_EXPIRE,
++    'circuits': GONE_DELETE, 'import_runs': GONE_EXPIRE, 'web_review_methods': GONE_EXPIRE,
 ```
 
 ## Red
 
 ```
 ____________ test_a_copy_whose_source_goes_by_design_expires[key0] _____________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:309: in test_a_copy_whose_source_goes_by_design_expires
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:311: in test_a_copy_whose_source_goes_by_design_expires
     assert (report['status'], report.get('outcome'), report['expired']) == ('ready', 'applied', {family: 1})
-                                                     ^^^^^^^^^^^^^^^^^
-E   KeyError: 'expired'
+E   AssertionError: assert ('ready', 'applied', {}) == ('ready', 'ap...circuits': 1})
+E     
+E     At index 2 diff: {} != {'circuits': 1}
+E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_whose_source_goes_by_design_expires[key0]
-============================== 1 failed in 1.12s ===============================
+============================== 1 failed in 1.06s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_copy_whose_source_goes_by_design_expires[key0]
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ```
-============================== 1 passed in 1.52s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 0.99s ===============================
 ```
 
 ## Reasons
@@ -87,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 5f4804ab at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

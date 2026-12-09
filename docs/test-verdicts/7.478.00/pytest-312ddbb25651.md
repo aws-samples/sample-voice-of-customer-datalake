@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-digest: ee9327ca61a88bc267d5118ddb55a1c6d8d70d246f2f5c56b4c499cc09d0ad9a
+digest: 734b0790de37dc05c64982aef4cdaaf28a46aac466097110b1b8bf0f8c15474e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -38,15 +38,17 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
+(Refitted at train 32 by voc-eval2, the same rule's break on today's code: 7.485.01 replaced `_settle_pending` with `_settle_open`.)
+
 An apply stopped at its page cap settles the pending records too. In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -202,1 +202,3 @@
+@@ -259,1 +259,3 @@
 -    return stop(m1.READY, outcome=MORE_PAGES)
 +    if apply:
-+        _settle_pending(store, ws, tally)
++        _settle_open(store, ws, key, tally, (holder, release, max_pages), now=now, lock=lock, stop=stop)
 +    return stop(m1.READY, outcome=MORE_PAGES)
 ```
 
@@ -54,31 +56,31 @@ An apply stopped at its page cap settles the pending records too. In the scratch
 
 ```
 _____________________ test_a_stopped_apply_settles_nothing _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:281: in test_a_stopped_apply_settles_nothing
-    assert (report['outcome'], report['not_current']) == ('more_pages', 0)
-E   AssertionError: assert ('more_pages', 1) == ('more_pages', 0)
+<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:485: in test_a_stopped_apply_settles_nothing
+    assert (report['outcome'], _settled(report), world.settled) == ('more_pages', True, [])
+E   AssertionError: assert ('more_pages'...: 'v9', ...}]) == ('more_pages', True, [])
 E     
-E     At index 1 diff: 1 != 0
+E     At index 1 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-============================== 1 failed in 0.50s ===============================
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_a_stopped_apply_settles_nothing
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.49s ===============================
+```
+
+```
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
 ============================== 1 passed in 0.46s ===============================
-```
-
-```
-============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -89,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

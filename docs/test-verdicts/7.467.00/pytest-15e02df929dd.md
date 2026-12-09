@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -40,43 +40,48 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
+(Refitted at train 32 by voc-eval2, the same rule's break on today's code: The earlier break (a confirmed tombstone removed too) now makes the test's own lookup raise KeyError; this one breaks the other half of the rule: a pending tombstone is never removed.)
+
 A confirmed tombstone is removed too. In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -3333,1 +3333,1 @@
+@@ -3782,2 +3782,2 @@
 -    _delete_if(workspaces, {'pk': row['pk'], 'sk': row['sk']}, '#s = :pending', {'#s': 'state'},
-+    _delete_if(workspaces, {'pk': row['pk'], 'sk': row['sk']}, '#s = :pending OR #s <> :pending', {'#s': 'state'},
+-               {':pending': TOMBSTONE_PENDING})
++    _delete_if(workspaces, {'pk': row['pk'], 'sk': row['sk']}, '#s = :pending', {'#s': 'state'},
++               {':pending': 'never'})
 ```
 
 ## Red
 
 ```
 ________________ test_only_a_pending_tombstone_is_ever_removed _________________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:630: in test_only_a_pending_tombstone_is_ever_removed
-    assert rows_by_key(deployment.workspaces)[row['pk'], row['sk']]['state'] == 'deleted'
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   KeyError: ('WS#ws_01M9ARCS6S8YAK598A16DPQ06X', 'MIGRATION#tombstone#conversations#d')
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:854: in test_only_a_pending_tombstone_is_ever_removed
+    assert (row['pk'], row['sk']) not in rows_by_key(deployment.workspaces)
+E   AssertionError: assert ('WS#ws_01M9DASG7N6G0CHKHF7B8VSPG7', 'MIGRATION#tombstone#conversations#d') not in {('AUDIT#WS#ws_01M9DASG7N6G0CHKHF7B8VSPG7', '2026-12-09T12:00:00.757097+00:00#2e72bef423fa3633'): {'pk': 'AUDIT#WS#ws_...G7', 'META'): {'pk': 'WS#ws_01M9DASG7N6G0CHKHF7B8VSPG7', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...}
+E    +  where {('AUDIT#WS#ws_01M9DASG7N6G0CHKHF7B8VSPG7', '2026-12-09T12:00:00.757097+00:00#2e72bef423fa3633'): {'pk': 'AUDIT#WS#ws_...G7', 'META'): {'pk': 'WS#ws_01M9DASG7N6G0CHKHF7B8VSPG7', 'sk': 'META', 'name': 'Default', 'slug': 'default', ...}, ...} = rows_by_key(dynamodb.Table(name='voc-workspaces'))
+E    +    where dynamodb.Table(name='voc-workspaces') = namespace(store=Store(default_holder=<function store_for.<locals>.<lambda> at 0xfab414d26770>, meta=<function store_fo...'voc-agents'), 'voc-radar': dynamodb.Table(name='voc-radar'), 'voc-aggregates': dynamodb.Table(name='voc-aggregates')}).workspaces
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed
-============================== 1 failed in 0.87s ===============================
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_only_a_pending_tombstone_is_ever_removed
-============================== 1 passed in 1.03s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ## Reasons
@@ -87,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

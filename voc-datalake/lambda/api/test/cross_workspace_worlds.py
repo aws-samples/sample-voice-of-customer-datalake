@@ -679,7 +679,7 @@ def radar_world(lambda_context: Any) -> Generator[World]:
     workspace's word (the deployment's carries none of A's or B's)."""
     import radar_handler
     from shared import aws as shared_aws
-    from shared import radar_exa_key, radar_releases, radar_store
+    from shared import radar_exa_key, radar_exa_routes, radar_releases, radar_store
     from shared.radar_keys import radar_settings_key
     from shared.ws_repo import WorkspaceScope
 
@@ -690,6 +690,10 @@ def radar_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(radar_handler, 'get_radar_table', return_value=radar))
         stack.enter_context(patch.object(radar_handler, 'get_aggregates_table', return_value=aggregates))
         stack.enter_context(patch.object(radar_handler, 'RADAR_SCAN_FUNCTION', 'voc-radar-scan'))
+        # A workspace Exa key change's audit row goes to this world's voc-workspaces (shared/tables.py caches a
+        # resource per process: left to it, the world's table would stay cached for every later test).
+        workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+        stack.enter_context(patch.object(radar_exa_routes, 'get_workspaces_table', return_value=workspaces))
         scans = MagicMock(return_value={})
         stack.enter_context(patch.object(radar_handler, 'invoke_lambda_async', scans))
         # The deployment's key, and each workspace's own beside its credentials (shared/radar_exa_routes.py).

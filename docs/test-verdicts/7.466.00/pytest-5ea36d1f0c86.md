@@ -1,12 +1,12 @@
 ---
 item: 7.466.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -40,46 +40,48 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ## Break
 
+(Refitted at train 32 by voc-eval2, the same rule's break on today's code: 7.486.00 put the import runs' detail step after the hold's check.)
+
 The hold is not renewed before a delete. In the scratch tree:
 
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2886,2 +2886,1 @@
+@@ -3300,2 +3300,1 @@
 -        held()
--        expired = GONE_POLICY[family] == GONE_EXPIRE
-+        expired = GONE_POLICY[family] == GONE_EXPIRE
+-        detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
++        detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
 ```
 
 ## Red
 
 ```
 _____ test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept ______
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:408: in test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:629: in test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept
     assert (report['status'], report.get('reason')) == ('refused', 'migration_lock')
 E   AssertionError: assert ('ready', None) == ('refused', 'migration_lock')
 E     
 E     At index 0 diff: 'ready' != 'refused'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept
-============================== 1 failed in 1.02s ===============================
+============================== 1 failed in 1.01s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_hold_lost_before_a_delete_stops_the_apply_with_the_copy_kept
-============================== 1 passed in 1.29s ===============================
-```
-
-```
-============================== 1 passed in 1.18s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
 ============================== 1 passed in 0.96s ===============================
+```
+
+```
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -90,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

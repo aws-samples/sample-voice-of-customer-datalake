@@ -1,12 +1,12 @@
 ---
 item: 7.374.00
 test: voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-digest: 5daacfe54715c4652b4a2d3299a45c3639ab1e6b0ef8b423eddeb250890df51e
+digest: 52b07ed8ed42393baa4270aa57ddb494a6753cb04fea14f898137c0fc3c7e3d2
 verdict: ACCEPT
-evaluator: voc-eval/240
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 1454d1a9e
-tree: a272131cb28734abf6d7b950c1aa7d208d682370
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -30,63 +30,83 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A workspace's own scheduled scan is skipped while frozen too.
+(Refitted to the code as it is now, the same rule: the break's own line, on the code as train 31 left it (its context moved).) A workspace's own scheduled scan is skipped while frozen too.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/radar_scan/handler.py b/voc-datalake/lambda/jobs/radar_scan/handler.py
+index 0fb20838b..fad570819 100644
 --- a/voc-datalake/lambda/jobs/radar_scan/handler.py
 +++ b/voc-datalake/lambda/jobs/radar_scan/handler.py
-@@ -200,8 +200,9 @@
-         metrics.add_metric(name='RadarScanRefused', unit=MetricUnit.Count, value=1)
+@@ -205,6 +205,8 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
          return {'status': 'refused', 'reason': 'invalid_workspace'}
      mode = 'manual' if event.get('mode') == 'manual' else 'scheduled'
--    if mode == 'scheduled' and workspace is None:
--        fan_out()
-+    if mode == 'scheduled':
-+        if workspace is None:
-+            fan_out()
-         # After the fan-out, so the workspaces still scan; a read that fails raises (never read as not frozen).
-         if _deployment_frozen():
-             logger.info("Radar: the deployment's scan skipped: the migration's freeze is set")
+     if workspace is not None:
++        if _deployment_frozen():  # voc-eval3 break
++            return {'status': 'skipped', 'reason': 'deployment_frozen'}
+         return _scan_in(event, context, mode, workspace)
+     if mode == 'scheduled':
+         fan_out()
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py F     [100%]
+______________ test_while_frozen_a_workspaces_own_scan_still_runs ______________
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py:82: in test_while_frozen_a_workspaces_own_scan_still_runs
+    assert handler.handle_event({'mode': 'scheduled', 'workspace_id': A.ws}, _context())['status'] == 'completed'
 E   AssertionError: assert 'skipped' == 'completed'
 E     
 E     - completed
 E     + skipped
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py::test_while_frozen_a_workspaces_own_scan_still_runs
-========================= 1 failed, 1 warning in 0.37s =========================
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
+
+============================== 1 passed in 0.37s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +117,4 @@ voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_freeze.py .     [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/240 on voc-lead's train 11 as 7.374.00 (at 1454d1a9e, tree a272131c), the first record of this test at its landing number: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab), taken for voc-eval (the Mac's 04:22): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.

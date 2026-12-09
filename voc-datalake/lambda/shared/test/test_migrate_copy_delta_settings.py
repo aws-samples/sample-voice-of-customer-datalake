@@ -506,14 +506,19 @@ def test_a_finished_pass_rerun_whose_put_fails_keeps_its_earlier_tokens_known(sc
     _tokens_rotated_again_later(script, tokens_copied)
 
 
-def test_tokens_a_pass_put_before_it_stopped_are_the_migrations_for_a_later_freeze(script, tokens_copied):
-    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
-    put = tokens_copied.store.put_checkpoint
-
+def failing_at_the_done_record(put: Any) -> Any:
+    """A pass's ``put_checkpoint`` that raises where it would write the done record, every other row put."""
     def stops_at_the_record(row: Any, records: Any) -> None:
         if row.get('done'):
             raise RuntimeError('a fault writing the done record')
         put(row, records)
+
+    return stops_at_the_record
+
+
+def test_tokens_a_pass_put_before_it_stopped_are_the_migrations_for_a_later_freeze(script, tokens_copied):
+    _set_secret('voc-design-integrations', {**tools.TOKENS, 'figma_token': 'example-figma-token-4567'})
+    stops_at_the_record = failing_at_the_done_record(tokens_copied.store.put_checkpoint)
 
     with pytest.raises(RuntimeError):
         tools._run(script, dataclasses.replace(_delta(tokens_copied.store), put_checkpoint=stops_at_the_record))

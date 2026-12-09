@@ -1,12 +1,12 @@
 ---
 item: 7.467.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept
-digest: 390cf2f36a0e23d06d73c1d4d56c51f286820402906603234869ad3dc18d3c18
+digest: 38875d57749f1e727cb7d6c4948e60008b3e90d9d74a30eb81d4f45cab51053d
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: f8fa1920e
-tree: fd6b01208b4172fbde31b73924fdbfb02c1d65ad
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A listing row is dropped whatever its partition still holds. In the scratch tree
 ```diff
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -2911,2 +2911,0 @@
+@@ -3336,2 +3336,0 @@
 -    if not store.partition_empty(table, str(copy[partition])):
 -        return
 ```
@@ -54,28 +54,28 @@ A listing row is dropped whatever its partition still holds. In the scratch tree
 
 ```
 __________ test_a_listing_whose_partition_still_holds_a_copy_is_kept ___________
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:552: in test_a_listing_whose_partition_still_holds_a_copy_is_kept
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py:773: in test_a_listing_whose_partition_still_holds_a_copy_is_kept
     assert listing in rows
-E   AssertionError: assert ('WS#ws_01M9ARCS723HGAX386J7DK4HQB#CONVERSANTS', 'u1') in {('USER#u1', 'CONV#c2'): {'pk': 'USER#u1', 'sk': 'CONV#c2', 'text': 'source'}, ('WS#ws_01M9ARCS723HGAX386J7DK4HQB#USER...HGAX386J7DK4HQB#USER#u1', 'sk': 'CONV#c2', 'text': 'source', 'migrated_from': {'pk': 'USER#u1', 'sk': 'CONV#c2'}, ...}}
+E   AssertionError: assert ('WS#ws_01M9DASGCHGHZVVDK50SDG90N2#CONVERSANTS', 'u1') in {('USER#u1', 'CONV#c2'): {'pk': 'USER#u1', 'sk': 'CONV#c2', 'text': 'source'}, ('WS#ws_01M9DASGCHGHZVVDK50SDG90N2#USER...HZVVDK50SDG90N2#USER#u1', 'sk': 'CONV#c2', 'text': 'source', 'migrated_from': {'pk': 'USER#u1', 'sk': 'CONV#c2'}, ...}}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept
-============================== 1 failed in 1.33s ===============================
+============================== 1 failed in 1.22s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_a_listing_whose_partition_still_holds_a_copy_is_kept
-============================== 1 passed in 1.48s ===============================
+============================== 1 passed in 1.92s ===============================
 ```
 
 ```
-============================== 1 passed in 1.33s ===============================
+============================== 1 passed in 1.52s ===============================
 ```
 
 ```
-============================== 1 passed in 0.99s ===============================
+============================== 1 passed in 1.30s ===============================
 ```
 
 ## Reasons
@@ -86,3 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far
-digest: ee9327ca61a88bc267d5118ddb55a1c6d8d70d246f2f5c56b4c499cc09d0ad9a
+digest: 734b0790de37dc05c64982aef4cdaaf28a46aac466097110b1b8bf0f8c15474e
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 07e3d7e4e
+tree: ef03e12803a51cfe802353fe7f9d32888735fc65
 checks:
   tests_item: true
   real_path: true
@@ -43,7 +43,7 @@ A page's AWS fault stops by its exception's type, not its code. In the scratch t
 ```diff
 --- a/voc-datalake/scripts/workspaces/expire_processed.py
 +++ b/voc-datalake/scripts/workspaces/expire_processed.py
-@@ -183,3 +183,3 @@
+@@ -240,3 +240,3 @@
 -            judged, last = store.page(ws, after, at)
 -        except (ClientError, BotoCoreError) as error:
 -            return stop(m1.ERROR, error_code=m1.s0.error_code(error))
@@ -56,31 +56,31 @@ A page's AWS fault stops by its exception's type, not its code. In the scratch t
 
 ```
 __ test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far __
-<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:259: in test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far
+<scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py:292: in test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far
     assert (report['status'], report['error_code'], report['pages'], report['processed']['expired']) == (
 E   AssertionError: assert ('error', 'ClientError', 1, 1) == ('error', 'SlowDown', 1, 1)
 E     
 E     At index 1 diff: 'ClientError' != 'SlowDown'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far
-============================== 1 failed in 0.49s ===============================
+============================== 1 failed in 0.51s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_an_aws_fault_reading_a_page_stops_with_its_code_and_the_counts_so_far
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-============================== 1 passed in 0.64s ===============================
+============================== 1 passed in 1.00s ===============================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_expire_processed.py::test_
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree ef03e128 at 07e3d7e4e (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

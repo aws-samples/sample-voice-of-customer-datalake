@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-digest: 2284ee275c74c3d4b7f87f340b3a37cb9dd12268264ea356a1f9d5ff8a8554bf
+digest: b613184af95d71bd7f45efcfa6f1ee164ce9ef4f35a74a22f28e0b53ec853392
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-lead-3h/b4wland
-sha: f8fa1920e872aa565bc8aa8138938853f5c78c25
-tree: b769940adad37be8664bf7d749e78f6a89ff5747
+sha: 07e3d7e4e7f261809d503767955457a370dd4239
+tree: 5f4804ab825faa83421cbbd97a6b4482f40a01e1
 checks:
   tests_item: true
   real_path: true
@@ -69,18 +69,18 @@ ___ test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error ___
 voc-datalake/lambda/api/test/test_design_objects_workspace.py:505: in test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
     assert settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets == {}
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:2166: in _reference_deps
+voc-datalake/lambda/api/settings_handler.py:2162: in _reference_deps
     secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1552: in _design_tokens
+voc-datalake/lambda/api/settings_handler.py:1548: in _design_tokens
     return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-voc-datalake/lambda/api/settings_handler.py:1539: in _workspace_tokens
+voc-datalake/lambda/api/settings_handler.py:1535: in _workspace_tokens
     raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
 E   shared.design_references.DepsUnavailable: The design-tool tokens could not be read; try Fetch again
 =========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 failed in 1.16s ===============================
+============================== 1 failed in 1.56s ===============================
 ```
 
 ## Green
@@ -97,7 +97,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 1.35s ===============================
 ```
 
 ```
@@ -110,7 +110,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.15s ===============================
+============================== 1 passed in 1.55s ===============================
 ```
 
 ```
@@ -123,7 +123,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 1.36s ===============================
 ```
 
 ## Reasons
@@ -136,3 +136,5 @@ voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.
 - **Re-recorded** by voc-eval3/1: train 28's frozen sha (f8fa1920e) with voc-lead's four landing fixes staged (tree b769940a): the entry moved with the train's edits to the files its test reads; the verdict's own break replayed The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e, nothing staged): the entry moved with the train's edits to the files its test is in The Break above is the recorded one, replayed; the Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: train 32's frozen sha (07e3d7e4e) with voc-lead's landing fixes staged (tree 5f4804ab): the entry moved with the staged test helper (cross_workspace_worlds.py, 04:44) its test loads The Break above is the recorded one, replayed; the Red and Green above are this run's.
