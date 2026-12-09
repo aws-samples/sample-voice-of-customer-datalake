@@ -2417,13 +2417,16 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | MCP tokens and grants | voc-projects | `MCPGTOKEN` / `TOKEN#{id}` with no `workspace` attribute (`shared/mcp_global_tokens.py`, `shared/mcp_oauth_grants.py`) | the same row: at M3 its `workspace` set to default's id, its owner and pin unchanged | S9 | tokens and grants per pin; each pin a project in default |
 | The participants' asks (7.482.00) | voc-participants | `ASK#{id}` / `META` (its `gsi1pk` `ASKS`) and `RCPT#{person}`; each recipient's mirror `PERSON#{p}` / `ASK#{id}` (`shared/participants_asks.py`) | `WS#{d}#ASK#{id}` (its `gsi1pk` `WS#{d}#ASKS`) and `WS#{d}#PERSON#{p}` / `ASK#{id}`, each partition listed in `WS#{d}#PARTICIPANTS` first (`migrate_copy.py participant-asks`) | A1a (7.454.00) | asks, recipients and mirrors |
 | The participants' tokens (7.482.00) | voc-participants | `TOKEN#{sha}` / `RESPONSE`, `UNSUB` naming no workspace (`shared/participants_asks.py`; a workspace's own names it, 7.480.00, and is never stamped) | the same row: at M3 its `workspace_id` set to default's id (`attribute_not_exists(workspace_id)`), its index row `WS#{d}#PARTICIPANTS` / `TOKEN#{sha}` written first (`token_index_key`), so default's hard delete and erasures release it | A1b (7.480.00) | tokens stamped and listed, counted at M3 (no M1 count yet) |
+| Feedback boards (B5) | voc-feature-requests | `BOARD#{id}` / `META` (its `gsi1pk` `BOARDS`), `SLUG#{slug}` / `BOARD`, `BOARDS#SEEDED` / `META`, each request's `FR#{id}` (`META`, its `gsi1pk` `FRS`; `SUP#{id}`; `ENRICH#…`); not the rate counters `RATE#…` (TTL) | `WS#{d}#…` (`board_key`, `slug_key`, `seeded_marker_key`, `request_key`), the listings `WS#{d}#BOARDS` and `WS#{d}#FRS` (`boards_partition`, `requests_partition`), every attribute and id as it is (`migrate_copy.py feature-boards`); then default's board audience `WS#{d}#SETTINGS` / `board_audience` rebuilt from the copies of the deployment's listed boards, each read by key | B2 to B4 (the boards per workspace) | rows per form; boards, requests and +1s read back by the stores in default |
 | The members | Cognito's `admins` and `users` groups | (the groups) | `MEMBER#{sub}` in `WS#{d}` and `USER#{sub}` rows, each add audited first in `AUDIT#WS#{d}` | the members store (6.10.00) | people per role |
 
 **Not copied, counted.** Rows that carry a `ttl` and hold a count or a short-lived state expire where they are: the
 logs (`LOGS#…`, seven days), the breakers' `FAILURES#…`, the reviewers' `DCRATE#…`, the Product tab's counters
 (`PRODUCTURL#…`, `PRODUCTFILE#…`, `PRODUCTX#…`), a form's `FORMSESSION#` and `FORMDRAFT#` rows, voc-idempotency's
 claims, voc-jobs' job and assist rows (none runs: quiescence), the participants' daily send counts (`SENDCOUNT#…`,
-three days, the deployment's whatever the ask's scope; 7.482.00), and the room votes (every `VOTING_SESSION` and
+three days, the deployment's whatever the ask's scope; 7.482.00), the feedback boards' rate counters (`RATE#…` /
+`COUNT`, an `anyone` board's daily limits: a hash of the poster's address and a count, two days; the family
+`feedback_board_rates`, B5), and the room votes (every `VOTING_SESSION` and
 `VOTING_SESSION_ROW` row is written with its session's `ttl`, a day at most; since 7.301.00 a vote opened in a
 workspace its `VOTE#{id}` / `META` route, which names that workspace and is never counted as the deployment's;
 M1b-4, 7.314.00).
@@ -2451,8 +2454,8 @@ under `ws/{d}/` and rewrite on every row, the logo's, a reference's `s3_key` and
 prioritization rows and ballots have had their workspace form, `WS#{ws}#PRIORITIZATION`, and their delete family
 since 7.123.00, and move by M2's `board` step since 7.429.00: rows, ballots, a room's too, the scoring setup and the
 legacy scores, as they are, into the one partition default's delete sweeps whole, after the projects step: a row
-whose project default does not hold refuses it, since 7.430.00); the feedback boards
-(voc-feature-requests) (the category access rows are no longer one: they move by M2's `category-access` step since
+whose project default does not hold refuses it, since 7.430.00; the feedback boards in voc-feature-requests are no
+longer one either: they move by M2's `feature-boards` step since B5, below) (the category access rows are no longer one: they move by M2's `category-access` step since
 7.457.00, below); the agents' runs (3g3-r); the `SETTINGS#radar` sort keys other
 than `config`, `brands` and `version`, which a workspace refuses (`shared/radar_keys.py`) (Radar's reviews are no
 longer one: their workspace form came with R1, 7.336.00, and voc-retention's reach with R2, and M2's
@@ -3269,6 +3272,38 @@ link's id.
     else. Default's hard delete sweeps the one partition (`category_access`), so the step puts no listing row. A
     restriction changed on the deployment after the copy reaches default with M3's delta (a `changed` row). M1 places
     the family `moves`, stepped, no longer a blocker.
+  - **The feedback boards (B5):** `migrate_copy.py feature-boards` copies voc-feature-requests' family
+    `feedback_boards` (`scripts/workspaces/migration_feature_boards.py`): each board (`BOARD#{id}` / `META`), its slug's
+    guard (`SLUG#{slug}` / `BOARD`), the seed marker (`BOARDS#SEEDED` / `META`) and each request's partition
+    (`FR#{id}`: `META`, its +1s `SUP#{id}`, its kept enrichments `ENRICH#…`) into `WS#{d}#…`, every attribute and id as
+    it is, `gsi1pk` under default's prefix (`WS#{d}#BOARDS`, `WS#{d}#FRS`: `migration_copy.py`
+    `TABLE_PARTITION_ATTRIBUTES` lists voc-feature-requests as `pk`, `gsi1pk`), `gsi1sk` kept: the keys
+    `shared/feature_boards_store.py` and `shared/feature_requests_store.py` build in default's scope, so default's
+    readers find every copy. The `anyone` boards' rate counters (`RATE#…`) are their own TTL family,
+    `feedback_board_rates`, never copied. No listing row is put: default's hard delete sweeps every board and request
+    its two listings name, each board's slug guard and the seed marker (`jobs/workspace_delete/sweeps.py`
+    `feedback_boards`), and the erasure by email walks default's `WS#{d}#FRS` (`jobs/retention/boards.py`
+    `workspace_page`). Refused, in the dry run too: a row form the family does not have (`unknown_board_row`), an
+    index attribute other than `gsi1pk` / `gsi1sk` or either on a row the stores never list (`index_not_placed`), a
+    `META` not in its own listing (`not_its_listing`), an id attribute not its key's (`board_row_id_mismatch`), a
+    request's rows whose `META` the deployment does not hold (`orphan_request_rows`) and a slug guard whose board does
+    not name its slug (`orphan_slug_guard`): neither listing would reach their copies; those two name the deployment
+    row to remove in the report (`row`: its `pk` and `sk`). With `--apply`, once the walk ended, the step's last
+    action rebuilds default's board audience (voc-participants `WS#{d}#SETTINGS` / `board_audience`, the
+    `board_audience` family M1 places `rebuilt`) under one hold of the lock: the board pool's sign-up admits by
+    default's boards only with it. The boards are the ids the deployment's own listing gives (`list_boards`, the
+    deployment's scope), each one's copy in default read by key, strongly consistent (`board_key` in default's scope),
+    never default's listing index, which right after M3's delta put a board's copy again may still hold its older
+    version and widen the row; then `derived_row` over the non-archived ones and `write_derived_row`. A listed board
+    with no copy yet refuses (`board_audience_copy_missing`, its row named; rerun), and a union past the row's bounds
+    `board_audience_unbuilt` (the dry run refuses it too, after its walk, over the deployment's boards read the same
+    way), each with no row written and the copies kept. So every board in the row is a copy as default holds it now:
+    the row can only narrow, never widen, against default's boards (a board made in the deployment just before the
+    run and not yet in its listing is left out). A rerun writes it again only when it differs (`board_audience`:
+    `rebuilt`, `unchanged`); a deployment with no board gets none (`no_boards`). M1 places the
+    family `moves`, stepped, no longer a blocker; a board or request deleted since its copy is unplaced for M3's
+    delta (`GONE_UNPLACED`) until its rule is decided. Not reached in either scope, as before: a `list` board's
+    `audience.emails` by the erasure by email.
   - **The review links (P3, 7.410.00):** `migrate_copy.py docshares` copies each deployment link
     (`DOCSHARE#{id}` / `META`, its `ttl` kept) and its registry row (`DOCSHARE_IDS` / `{id}`) under default's prefix
     (`scripts/workspaces/migration_links.py`; the step's page guard is `LinkRegistries`), each link's registry row

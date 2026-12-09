@@ -2000,8 +2000,8 @@ def test_the_families_are_the_workspace_deletes_both_ways(script):
                   if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
     moved = {SWEPT_AS.get(form.family, form.family) for form in script.families.FORMS
              if form.kind == 'moves'} | {'watermarks'}
-    # not moved; the feedback boards a blocker until their M2 step (their delete is in before it)
-    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs', 'feedback_boards'}
+    # not moved (the feedback boards move since their M2 step, B5)
+    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}
     assert moved - registered == {'mcp_tokens', 'participant_tokens'}
 
 
@@ -2266,7 +2266,8 @@ def test_a_family_that_moves_with_no_m2_step_yet_refuses_precondition_2_named(sc
     (('voc-agents', 'AGENT#a1', 'META'), ('voc-agents', 'agents')),
     (('voc-aggregates', 'PRIORITIZATION', 'ROW#r1'), ('voc-aggregates', 'board')),
     (('voc-radar', 'RADARSCAN', 'LAST'), ('voc-radar', 'radar')),
-], ids=['agents', 'board', 'radar'])
+    (('voc-feature-requests', 'BOARD#brd_0a1b2c3d', 'META'), ('voc-feature-requests', 'feedback_boards')),
+], ids=['agents', 'board', 'radar', 'feedback-boards'])
 def test_a_family_whose_step_is_taken_out_refuses_precondition_2_named(script, monkeypatch, row, pair):
     """Every family placed ``moves`` has its step now (7.430.00's board the last), so the cases above all pass: the
     refusal itself is held here, ``STEPPED`` with one family's step taken out, the shape a family placed later has

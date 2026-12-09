@@ -156,13 +156,22 @@ PUBLIC_WRITES = (
 REPORTER = {**VISITOR, 'sub': 'sub-rhea', 'email': 'rhea@example.com'}
 
 
+def _every_row() -> list[dict[str, Any]]:
+    """Every row of the boards' two tables (the requests and the participants), in key order."""
+    resource = boto3.resource('dynamodb', region_name='us-east-1')
+    rows = [{'table': table, **item} for table in ('requests', 'participants')
+            for item in resource.Table(table).scan()['Items']]
+    return sorted(rows, key=lambda row: (row['table'], str(row['pk']), str(row['sk'])))
+
+
 @pytest.mark.parametrize(('method', 'path', 'body'), PUBLIC_WRITES)
 def test_every_write_from_a_public_board_page_is_refused_until_f3_and_changes_nothing(call, method, path, body):
-    """Reads only: the reporter's own edits too, which the deployment's boards allow her; A's request unchanged."""
-    before = call('GET', f"/feature-requests/{A_IDS['request_id']}", headers=_in('acme'), caller=REPORTER)
+    """Reads only: the reporter's own edits too, which the deployment's boards allow her; no row of either table, in
+    any place, changes (7.520.00: the whole tables compared, not only A's request)."""
+    before = _every_row()
     status, answer = call(method, path, headers=_in('acme'), body=body, caller=REPORTER)
     assert (status, answer['error']) == (400, NOT_ON_PUBLIC_BOARD_YET)
-    assert call('GET', f"/feature-requests/{A_IDS['request_id']}", headers=_in('acme'), caller=REPORTER) == before
+    assert _every_row() == before
 
 
 def test_the_search_and_the_insights_read_the_slugs_workspace_alone(call):

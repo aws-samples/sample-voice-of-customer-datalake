@@ -18,6 +18,123 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.520.00] - 2026-12-09
+
+3h-M2, the feedback boards' copy step, B5 (on 7.515.00): **the deployment's feedback
+boards move into `default`, and M1 no longer refuses them.** M2's new step `feature-boards` (scripts/workspaces/
+migrate_copy.py, the rules in migration_feature_boards.py) copies the deployment's boards with their slug guards and seed
+marker, and its requests with their +1s and kept enrichments. They go into default's `WS#{d}#…`, each row with every
+attribute as it is and its ids kept. The listing index's partitions are placed under default's prefix (`WS#{d}#BOARDS`,
+`WS#{d}#FRS`), so default's own boards and requests read them. Then default's sign-up audience row is rebuilt from its
+own copied boards. Without it the board pool would admit no one by default's boards: a workspace with no row admits no
+one, since 7.513.00. The `anyone` boards' rate counters (`RATE#`) expire in the deployment and are never copied. The
+number is a working one, mapped at the carry.
+
+### Added
+
+- **The step** `feature-boards` (voc-feature-requests, the family `feedback_boards`), idempotent on a rerun:
+  - Rows the stores never write are refused before any write, in the dry run too:
+    - a row form the family does not have (`unknown_board_row`);
+    - an index attribute it never sets (`index_not_placed`);
+    - a META whose listing is not its own (`not_its_listing`);
+    - an id that is not its key's (`board_row_id_mismatch`).
+  - Rows neither listing would reach are refused too, so default's delete and the erasure reach every copy: a +1 or an
+    enrichment with no request META (`orphan_request_rows`), and a slug guard whose board is missing or carries
+    another slug (`orphan_slug_guard`). Each refusal names the offending row's key in the operator's report.
+  - The audience rebuild is the step's last action, in apply only, after the walk ends, under one hold of the
+    migration lock:
+    - It takes the board ids from the deployment's own listing and reads each one's copy in default by key, strongly
+      consistent, never default's listing index. A copy just replaced by M3's delta is read as it now is, so a board
+      narrowed or archived before the freeze never leaves a stale `anyone` in the row. The row can only narrow, never
+      widen: a board created just before the run, and not yet in the deployment's listing, is left out until a rerun.
+    - A listed board with no copy yet refuses with `board_audience_copy_missing`, naming it, and writes no row.
+    - `unchanged` when default's row already matches; `no_boards` for a deployment that never had any, writing nothing.
+    - `board_audience_unbuilt` when the union is past the row's limits. The dry run checks the same union over the
+      deployment's boards, so it refuses what apply would.
+- **The engine:**
+  - voc-feature-requests' partition attributes (`pk`, `gsi1pk`) in `TABLE_PARTITION_ATTRIBUTES`;
+  - a family refusal may name its row (`row`, in the report only);
+  - a step may check something after the dry run's walk (`DRY_AFTER_COPY`).
+- **The families** (migration_families.py):
+  - `feedback_boards` moves from blocker to moves, stepped;
+  - `RATE#` is its own TTL family, `feedback_board_rates`;
+  - `feedback_boards` is in `GONE_UNPLACED`, so a board or request deleted after its copy refuses M3 until its rule is
+    decided.
+- The docs: `docs/multi-workspace.md` (the row families, the M2 steps, what is not copied).
+
+### Changed
+
+- `api/test/test_feature_boards_public_workspace.py` (7.514.00's deferred review item):
+  every write from a public board page now compares every row of both tables, before and after, not only A's request.
+- **The erasure's re-key drops a copy's markers** (jobs/retention/boards_rekey.py `_DROPPED`, the commit review's D5
+  must-fix): a +1 the step copies carries `migrated_from`, whose `sk` is its old, email-derived support id
+  (`SUP#{sha256(request, email)}`), so a re-keyed +1 that kept it would still hold a key anyone who knows the address
+  can recompute, in the board's public views too. The re-key now drops `migrated_from` and `migrated_at`, and the
+  re-keyed +1 is default's own row, no copy of anything. `MIGRATED_FROM` moves beside `MIGRATED_AT` in
+  shared/migration_writes.py, which migration_copy.py imports, so the two sides name it once. What that leaves for M3's
+  delta is under Named, not fixed.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_feature_boards.py` (78, moto), red before the code (the first 67; the 11 the
+  review asked for, below):
+  - the copy, `gsi1pk` placed, and the copies read back through the stores' own functions in default;
+  - `RATE#` left;
+  - every refusal, in the dry run and in apply, with nothing written;
+  - the audience rebuild (company, list, archived left out, anyone, no boards), and its review cases (11 more):
+    - a delta-style recopy that narrows a board, or archives it, narrows the row;
+    - a listed board with no copy refuses and writes no row;
+    - a union past its bounds refuses in the dry run and in apply;
+    - the orphans' refusals name the row;
+    - the rebuild stopped by the lock keeps the copies and writes no row, and a rerun on the kept checkpoint writes it;
+    - the rebuild waits for the walk's end;
+  - a rerun idempotent (the audience row's `updated_at` kept);
+  - the reach of default's hard delete and of the erasure's workspace page;
+  - M1's placement, with M1 no longer refusing the boards.
+- `lambda/jobs/retention/test/test_board_rekey.py`: an erasure's re-key of a copied +1 keeps no marker holding its old
+  id (red on the copy step's code before the fix: its `migrated_from` kept the old id).
+- Adjusted for the new placement:
+  - test_migrate_default_script.py;
+  - test_migration_copy.py (its unlisted table is now voc-jobs);
+  - test_migration_radar_settings_other.py (its blocker example is now design_system);
+  - test_migrate_copy_delta_gone.py (the new table).
+
+### Named, not fixed
+
+- **A +1 erased between M2 and M3, in both the deployment and default, would count twice in default after M3's
+  delta.** default's copy is re-keyed and no longer names its source. The deployment's re-keyed +1 is a new row under
+  a random id, which the delta copies as new. The fix comes before any real M3 run and before B2b-4:
+  - the re-key writes the erasure job's id on the re-keyed +1 (`deidentified_by`, or the id the tombstone already
+    carries);
+  - M3's delta skips a deployment +1 whose job id already names a de-identified +1 on the same request in default;
+  - tests: an erasure between M2 and M3 leaves default's totals unchanged after the delta, and two erasures on one
+    request each skip only their own.
+- **A board listed after the walk ended, with no copy, refuses every rerun.** `board_audience_copy_missing`
+  tells the operator to rerun, but a rerun on the kept checkpoint (its walk marked done) does not walk again,
+  so it refuses the same way each time. Before a first real run, either the rebuild leaves such a board out
+  of the row (it can only narrow it, as a board too new for the listing) or the recovery is documented and
+  tested.
+
+### Tenet check
+
+- **D5:**
+  - default's copies are reached by its hard delete (sweeps.py `feedback_boards`) and by the erasure by email
+    (jobs/retention/boards.py, by default's listing);
+  - the orphan refusals make sure no copy escapes both;
+  - the gap, as before: a list board's `audience.emails` is reached by the erasure in neither scope. The copy makes a
+    second instance in default, which default's hard delete sweeps (TENETS.md D5, the boards' audience).
+- **D8:** every copy is under default's own prefix, and nothing is written outside default.
+- **Fail closed:**
+  - rows the stores never write refuse the step before any write;
+  - the audience rebuild reads every copy by key, strongly consistent, so it can only narrow a sign-up (a board too new
+    for the deployment's listing), never widen it.
+- **The copies' markers:** the engine's `migrated_from` / `migrated_at` on every copy reach the boards' public views,
+  as every step's copies carry them. A board's and a request's name no person. A +1's `migrated_from` holds its
+  email-derived support id, so the erasure's re-key drops both markers (D5: the re-keyed +1 keeps nothing anyone who
+  knows the address could recompute).
+- **Scale:** a migration step, run once by the operator. It reads the boards' table page by page and writes each row
+  once, plus one GetItem and at most one PutItem for the audience row.
+
 ## [7.519.00] - 2026-12-09
 
 3h-M4: **a hard delete of the workspace M3-4's mark names is refused until M4's cleanup has ended** (a 7.509.00

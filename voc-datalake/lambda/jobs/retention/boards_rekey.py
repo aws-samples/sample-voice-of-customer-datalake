@@ -10,9 +10,12 @@ phase therefore moves the de-identified +1 to a NEW random support id, in ONE Tr
   unchanged, so an edit between the read and the write is never lost; the boards phase reads it again and tries
   again, at most ``boards.MAX_TRIES`` times, then fails the job, ``SupportKeptChanging``).
 
-The request row stores no support id (its own id is random), so nothing else carries the old id. A workspace's +1
-(``WS#{ws}#FR#{id}``, 7.455.00's boards) is re-keyed inside its own partition: every read, key and recount here takes
-the row's place (``workspace``, read from its ``pk`` by the boards phase, shared/retention.py ``item_scope``).
+The request row stores no support id (its own id is random), so nothing else carries the old id. A +1 the
+migration copied into default carries the old key in its copy marker ``migrated_from``: the re-key drops it, and
+its time (shared/migration_writes.py ``MIGRATED_AT``), so the re-keyed row is default's own (B5's review).
+A workspace's +1 (``WS#{ws}#FR#{id}``, 7.455.00's boards) is re-keyed inside its own partition: every read, key and
+recount here takes the row's place (``workspace``, read from its ``pk`` by the boards phase, shared/retention.py
+``item_scope``).
 The tombstone names the new id only. The request's totals are then recomputed by the store's own
 ``recompute_totals``: a de-identified +1 still counts as one supporter (``compute_totals``).
 """
@@ -38,11 +41,14 @@ from shared.feature_requests_store import (
     support_key,
 )
 from shared.logging import logger
+from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
-# What the re-keyed row drops: the person, and the old key / id it is replaced under.
-_DROPPED: Final = frozenset({'email', 'name', 'pk', 'sk', 'support_id'})
+# What the re-keyed row drops: the person, and the old key / id it is replaced under; for a +1 the migration copied
+# into default (M2's feature-boards step), also its copy markers, whose ``migrated_from`` holds the old, email-derived
+# key (``SUP#{sha256(request, email)}``): the re-keyed row is no copy of anything any more, default's own.
+_DROPPED: Final = frozenset({'email', 'name', 'pk', 'sk', 'support_id', MIGRATED_FROM, MIGRATED_AT})
 
 
 def new_support_id() -> str:

@@ -21,6 +21,9 @@ __all__ = ['is_migration_write']
 
 #: The attribute every write of the migration sets anew (its time), and nothing else writes.
 MIGRATED_AT: Final = 'migrated_at'
+#: A copy's source keys (scripts/workspaces/migration_copy.py, which takes it from here): for a +1 its ``sk`` is the
+#: email-derived support id, so the erasure's re-key drops it with ``MIGRATED_AT`` (jobs/retention/boards_rekey.py).
+MIGRATED_FROM: Final = 'migrated_from'
 _WRITES: Final = ('INSERT', 'MODIFY')
 
 

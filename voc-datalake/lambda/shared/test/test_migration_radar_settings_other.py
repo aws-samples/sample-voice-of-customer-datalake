@@ -50,11 +50,12 @@ def test_a_sort_key_that_is_not_a_plain_name_is_counted_never_shown(script, sort
 
 def test_only_this_family_shows_its_sort_keys(script):
     """Every other family's refusal stays as it was: its rows' keys are never shown."""
-    # (a blocker family with no M2 step yet: the Radar's reviews move since 7.435.00, the email inbox since 7.447.00)
-    counts = script.families.count([script.families.Row('voc-feature-requests', 'BOARD#b1', 'META')])
-    assert counts['feedback_boards'].sort_keys == {}
-    assert _forms_check(script, counts).detail.endswith("feedback_boards (1 rows, 1 may hold a person's data)")
-    assert 'sort_keys' not in script.families_block(counts)['feedback_boards']
+    # (a blocker family with no M2 step yet: the Radar's reviews move since 7.435.00, the email inbox since 7.447.00,
+    # the feedback boards since B5)
+    counts = script.families.count([script.families.Row('voc-aggregates', 'SETTINGS#design_system', 'config')])
+    assert counts['design_system'].sort_keys == {}
+    assert _forms_check(script, counts).detail.endswith("design_system (1 rows, 1 may hold a person's data)")
+    assert 'sort_keys' not in script.families_block(counts)['design_system']
 
 
 def test_the_moving_sort_keys_are_the_ones_a_workspace_has():

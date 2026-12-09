@@ -21,9 +21,13 @@ link; migration_links.py, its guard ``LinkRegistries``), ``library`` (P4: each p
 each item's files copied under ``ws/{d}/library/`` once a run; migration_library.py, its guard ``LibraryRegistries``),
 ``company-personas`` (the company persona library, a fixed container: its ``META`` and personas, each avatar copied
 under ``ws/{d}/avatars/`` before its row by P2's rules, no registry row and no claim; its guard
-``PersonaLibraryObjects``); then ``plugins`` (each plugin's settings and its enable in default:
+``PersonaLibraryObjects``), ``feature-boards`` (B5: the feedback boards, their slug guards, the seed marker and every
+request with its +1s and enrichments, in default's own listings; the rate counters left to expire; then, with
+``--apply`` once the walk ended, default's board audience rebuilt from its copied boards: migration_feature_boards.py,
+``AFTER_COPY``); then ``plugins`` (each plugin's settings and its enable in default:
 ``plugins_step``), ``design-tools`` (the design-tool tokens: ``design_tools_step``) and ``radar-exa`` (the
-deployment's Radar Exa key into default's own: ``radar_exa_step``), each under one hold of the lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
+deployment's Radar Exa key into default's own: ``radar_exa_step``), each under one hold of the lock, default read
+again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
 (``memory_item``, ``EventMemories``); ``conversations`` copies each person's conversations, each owner listed in
 ``WS#{d}#CONVERSANTS`` first and refused unless default's member (``owners_are_members``). Each step's whole-page rule
@@ -92,8 +96,8 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
          participant-settings,participant-asks,
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
-         project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
-         design-tools,radar-exa,memory-imports,import-processed} [--apply]
+         project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,
+         feature-boards,plugins,design-tools,radar-exa,memory-imports,import-processed} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -122,6 +126,7 @@ import migration_agents as agent_rules  # this folder too: the agents' and workf
 import migration_board as board_rules  # this folder too: the prioritization board's checks
 import migration_copy as copier  # this folder too: the copy's engine (M2d)
 import migration_engineering_objects as eng_objects  # this folder too: the engineering objects' rules (E2)
+import migration_feature_boards as boards_rules  # this folder too: the feedback boards' checks (B5)
 import migration_library as library_rules  # this folder too: the documents library's checks (P4)
 import migration_links as link_rules  # this folder too: the review links' registry and checks (P3)
 import migration_objects as objects  # this folder too: the object copy's engine (M2g2)
@@ -135,6 +140,8 @@ from shared import memory_store, migration_lock
 from shared.aws import is_conditional_check_failure
 from shared.earliest_date import lower_watermark_request, parse_iso_date
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
+from shared.feature_boards_audience import write_derived_row
+from shared.feature_boards_store import board_key, list_boards
 from shared.feedback_partitions import (
     CHANNEL_INDEX_PARTITION,
     FEEDBACK_ID_INDEX_PARTITION,
@@ -143,6 +150,7 @@ from shared.feedback_partitions import (
     feedback_id_partition,
 )
 from shared.memory_policy import SCOPE_COMPANY, SCOPE_PERSONAL, STATUSES
+from shared.participants_settings import board_audience_key
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
@@ -372,6 +380,14 @@ class Store:
     #: append-only (lib/stacks/core-buckets.ts ``APPEND_ONLY_PREFIXES``, ``DenyWorkspaceWritesWithoutIfNoneMatch``).
     recopy_row_object: Callable[[str, row_objects.Move, bytes, Callable[[], None]], tuple[str, str]] = (
         lambda _ws, _move, _key, _renew: (row_objects.RECOPIED, ''))
+    #: B5, after the feedback boards' walk: the deployment's boards as its own listing gives them
+    #: (shared/feature_boards_store.py ``list_boards``, the deployment's scope: only their ids are used, each board then
+    #: read by key through ``read_source``), default's board audience row (voc-participants ``WS#{d}#SETTINGS`` /
+    #: ``board_audience``, strongly consistent; None: none), and that row's write (shared/feature_boards_audience.py
+    #: ``write_derived_row``).
+    deployment_boards: Callable[[], Sequence[Mapping[str, Any]]] = lambda: ()
+    board_audience: Callable[[str], Mapping[str, Any] | None] = lambda _ws: None
+    write_board_audience: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _row: None
 
 
 class DefaultReads(Protocol):
@@ -566,7 +582,7 @@ MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
                      'families', 'family', 'pages', 'left_behind', 'objects_copied', 'operator', 'plugins', 'enabled',
-                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting')
+                     'tokens', 'copied', 'gone', 'read', 'expired', 'deleted', 'waiting', 'board_audience')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str,
@@ -1295,6 +1311,10 @@ RADAR_REVIEWS: Final = radar_review_rules.FAMILY
 #: The agents' step (migration_agents.py), whose page guard holds each agent's owner to default's members.
 AGENTS_STEP: Final = 'agents'
 BOARD_STEP: Final = 'board'
+#: The feedback boards' step (B5, migration_feature_boards.py), whose run ends by rebuilding default's board audience.
+FEATURE_BOARDS_STEP: Final = 'feature-boards'
+FEATURE_REQUESTS_TABLE: Final = boards_rules.TABLE
+PARTICIPANTS_TABLE: Final = 'voc-participants'
 COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
@@ -1410,6 +1430,13 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     # scores, one partition moved to ``WS#{d}#PRIORITIZATION`` as it is, which default's hard delete sweeps whole
     # and the erasure walks: nothing listed.
     BOARD_STEP: ('voc-aggregates', ('board',)),
+    # The feedback boards (B5, migration_feature_boards.py): each board, its slug's guard, the seed marker and each
+    # request's partition (META, +1s, kept enrichments) under default's prefix as they are, the listing's ``gsi1pk``
+    # too (``WS#{d}#BOARDS``, ``WS#{d}#FRS``), which default's hard delete and the erasure by email read: nothing else
+    # listed. The rate counters expire where they are. After the walk, default's board audience is rebuilt from the
+    # copies of the deployment's listed boards, each read by key (``AFTER_COPY``; the dry run checks the row can be
+    # built, ``DRY_AFTER_COPY``). No step's rows come first: a request names its board by id, in the family.
+    FEATURE_BOARDS_STEP: (FEATURE_REQUESTS_TABLE, (boards_rules.FAMILY,)),
 }
 #: The steps whose links are registered before each page (migration_links.py ``register_links``).
 LINK_STEPS: Final = frozenset({'docshares'})
@@ -1426,7 +1453,7 @@ PROJECTS_TABLE: Final = 'voc-projects'
 #: (a host that reloads one without the other), never a crash past the report.
 REFUSALS: Final = (copier.ItemRefused, project_rules.Refused, row_objects.Refused, link_rules.Refused,
                    library_rules.Refused, radar_rules.Refused, radar_review_rules.Refused,
-                   agent_rules.Refused, board_rules.Refused)
+                   agent_rules.Refused, board_rules.Refused, boards_rules.Refused)
 #: The steps whose families' rows name objects the step copies under ``ws/{d}/`` before the rows (P2,
 #: migration_row_objects.py), by step: voc-projects' ``projects`` (avatars, product documents, prototype pages), the
 #: library's (its items' files) and the persona library's (avatars); a project's links name none. Never the
@@ -1749,6 +1776,7 @@ COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_i
                                                           'radar': radar_rules.radar_item,
                                                           'agents': agent_rules.agents_item,
                                                           'board': board_rules.board_item,
+                                                          boards_rules.FAMILY: boards_rules.boards_item,
                                                           'agent_runs': run_rules.runs_item}
 
 #: A conversation owned by someone default does not hold as a member (an account the pool no longer lists, or one
@@ -1795,7 +1823,8 @@ def page_guard(store: Store, step: str, ws: str, *, now: Callable[[], datetime] 
     the library's to theirs (``LinkRegistries``, ``LibraryRegistries``), the persona library's rows and avatars to
     P2's rules (``PersonaLibraryObjects``), the Radar's pages to no running scan (migration_radar.py
     ``scan_running``), the agents' owners to default's members (migration_agents.py ``owners_are_members``), the
-    board's rows to the projects default holds (migration_board.py ``projects_held``); no check for any other step."""
+    board's rows to the projects default holds (migration_board.py ``projects_held``), the feedback boards' rows to
+    what default's listings reach (migration_feature_boards.py ``rows_reachable``); no check for any other step."""
     if step in REGISTERED_STEPS:
         return ProjectRegistries(store, ws, ROW_OBJECT_STEPS.get(step, frozenset()))
     if step in LIBRARY_STEPS:
@@ -1812,6 +1841,8 @@ STEP_GUARDS: Final[Mapping[str, Callable[[Store, str, Callable[[], datetime]], P
     **{step: (lambda store, ws, _now: PersonaLibraryObjects(store, ws)) for step in PERSONA_LIBRARY_STEPS},
     AGENTS_STEP: lambda store, ws, _now: partial(agent_rules.owners_are_members, store.is_member, ws),
     BOARD_STEP: lambda store, ws, _now: partial(board_rules.projects_held, store.project_claim, ws),
+    FEATURE_BOARDS_STEP: lambda store, _ws, _now: partial(
+        boards_rules.rows_reachable, lambda key: store.read_source(FEATURE_REQUESTS_TABLE, key)),
     RADAR_STEP: lambda store, _ws, now: _radar_guard(store, RADAR_STEP, now),
     RADAR_REVIEWS_STEP: lambda store, _ws, now: _radar_guard(store, RADAR_REVIEWS_STEP, now),
 }
@@ -2346,14 +2377,83 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
             return report(m1.REFUSED, reason=OBJECTS_NOT_DONE, workspace_id=found)
         if not apply:  # the dry run refuses what --apply would, before it writes, as it names it
             seen: dict[str, int] = {'would_copy': 0, 'missing': 0}  # the row objects (P2), each looked at once
-            return _dry_run(report, found, lambda: _count_only(store, table, names, found, max_pages, guard, seen,
-                                                                step=step),
+
+            def count() -> dict[str, int] | None:
+                counted = _count_only(store, table, names, found, max_pages, guard, seen, step=step)
+                checked = DRY_AFTER_COPY.get(step)
+                if counted is not None and checked is not None:
+                    checked(store, found)  # what --apply's own final action would refuse, after the walk too
+                return counted
+
+            return _dry_run(report, found, count,
                             _PAGE_STOPS, _stopped_fields,
                             shown={'objects': seen} if step in ROW_OBJECT_STEPS else {})
         # The lock is taken per page inside the walk, never for the whole step (_held_for_a_page).
-        return _recorded(store, holder, report,
-                         lambda: _copy_families(store, step, found, holder, report, now, max_pages, guard))
+        return _recorded(store, holder, report, lambda: _after_copy(
+            store, step, found, holder, _copy_families(store, step, found, holder, report, now, max_pages, guard)))
     return run
+
+
+def _after_copy(store: Store, step: str, ws: str, holder: str, result: dict[str, Any]) -> dict[str, Any]:
+    """The step's report, after its own final action (``AFTER_COPY``) when it has one and its walk ended (``copied``);
+    any other outcome (more pages, a stop) as it is: the action waits for the walk's end."""
+    after = AFTER_COPY.get(step)
+    if after is None or (result.get('status'), result.get('outcome')) != (m1.READY, COPIED):
+        return result
+    return after(store, ws, holder, result)
+
+
+def _rebuild_board_audience(store: Store, ws: str, holder: str, result: dict[str, Any]) -> dict[str, Any]:
+    """B5: default's board audience rebuilt from the copies in default of the deployment's listed boards, each read by
+    key, strongly consistent (migration_feature_boards.py ``rebuild_audience``: never default's listing index), under
+    one hold of the migration lock, default read again under it first; the report says
+    what it did (``board_audience``: ``rebuilt``, ``unchanged``, ``no_boards``). A rerun, its walk done, does it again
+    and writes nothing when the row there says the same. A stop is the step's (refused or an error), its copies kept."""
+    lock = LockState()
+    outcome: list[str] = []
+
+    scope = WorkspaceScope(ws)
+
+    def rebuild() -> None:
+        _still_migrating(store, ws)
+        ids = boards_rules.listed_board_ids(store.deployment_boards())
+        outcome.append(boards_rules.rebuild_audience(
+            ids, lambda board_id: store.read_source(FEATURE_REQUESTS_TABLE, board_key(board_id, workspace=scope)),
+            store.board_audience(ws), lambda row: store.write_board_audience(ws, row)))
+
+    def stop(status: str, **more: Any) -> dict[str, Any]:
+        copied = {name: value for name, value in result.items() if name != 'outcome'}
+        return {**copied, 'status': status, **more, **lock.shown()}
+
+    try:
+        stopped = _held_or_stopped(store, holder, rebuild, lock, stop)
+    except REFUSALS as refused:
+        return stop(m1.REFUSED, **_refusal_fields(refused))
+    return stopped if stopped is not None else {**result, 'board_audience': outcome[0], **lock.shown()}
+
+
+def _board_audience_buildable(store: Store, _ws: str) -> None:
+    """B5's dry run, after its walk: Refused (``board_audience_unbuilt``) when the row ``--apply`` would build over
+    the deployment's listed boards, each read by key (strongly consistent), is past its bounds."""
+    ids = boards_rules.listed_board_ids(store.deployment_boards())
+    boards_rules.buildable(ids, lambda board_id: store.read_source(FEATURE_REQUESTS_TABLE, board_key(board_id)))
+
+
+#: A copy step's dry run's own check once its walk ended (``copy_step``): what its ``AFTER_COPY`` would refuse.
+DRY_AFTER_COPY: Final[Mapping[str, Callable[[Store, str], None]]] = {FEATURE_BOARDS_STEP: _board_audience_buildable}
+
+
+def _refusal_fields(refused: copier.ItemRefused) -> dict[str, Any]:
+    """A family's refusal as a report names it: its reason and family, and the deployment row to look at when the
+    refusal names one (``row``, its keys: a rules module's ``FamilyRefused``; the report only, never the run record)."""
+    row = getattr(refused, 'row', None)
+    return {'reason': refused.reason, 'family': refused.family, **({'row': row} if row else {})}
+
+
+#: A copy step's own final action once its walk ended, with ``--apply`` only (``_after_copy``): the feedback boards'
+#: rebuild of default's derived board audience row, the one step that writes a derived row after its copy.
+AFTER_COPY: Final[Mapping[str, Callable[[Store, str, str, dict[str, Any]], dict[str, Any]]]] = {
+    FEATURE_BOARDS_STEP: _rebuild_board_audience}
 
 
 #: The feedback step's refusal before the object copy (``objects``) has walked to its end in default.
@@ -2490,7 +2590,7 @@ def _stopped_fields(stopped: Exception) -> dict[str, Any]:
     if isinstance(stopped, objects.ObjectArchived):  # a row's or a feedback item's object refused as archived
         return _object_stop(stopped)
     if isinstance(stopped, REFUSALS):
-        return {'reason': stopped.reason, 'family': stopped.family}
+        return _refusal_fields(stopped)
     reasons = {copier.FamilyDiffers: FAMILY_DIFFERS, copier.ItemNamesWorkspace: ITEM_NAMES_WORKSPACE,
                objects.ObjectDiffers: OBJECT_DIFFERS, objects.ObjectChanged: OBJECT_CHANGED,
                objects.ObjectRefused: OBJECT_REFUSED}
@@ -3130,9 +3230,11 @@ GONE_POLICY: Final[Mapping[str, str]] = {
 #: The families a copy step copies that no policy names yet, on purpose (voc-lead.md, voc-mp-h's 00:08 shape: the
 #: lead's call): a gone source in one is refused ``delta_gone_unplaced``. Every copied family is in exactly one of the
 #: two (a test holds it), so a family a copy step gains is refused until it is placed. (7.482.00's participant_asks
-#: was here until 7.502.00 placed it ``delete``.)
+#: was here until 7.502.00 placed it ``delete``.) B5's feedback_boards is unplaced: a board or request deleted
+#: since its copy refuses M3 until its rule is placed.
 GONE_UNPLACED: Final = frozenset({'settings', 'participants', 'user_contexts', 'prototype_pins', 'watermarks',
-                                  'board', 'email_intake', 'participant_settings', 'category_access'})
+                                  'board', 'email_intake', 'participant_settings', 'category_access',
+                                  boards_rules.FAMILY})
 
 
 def gone_tables() -> list[str]:
@@ -3715,6 +3817,11 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
             rewrite=rewrite),
         recopy_row_object=lambda ws, move, key, renew: row_objects.copy_row_object(
             aws.client('s3'), raw_bucket(), ws, move, key, renew, recopy=True),
+        deployment_boards=lambda: list_boards(dynamodb.Table(deployment.family_tables[FEATURE_REQUESTS_TABLE])),
+        board_audience=lambda ws: read_item(dynamodb.Table(deployment.family_tables[PARTICIPANTS_TABLE]),
+                                            board_audience_key(workspace=WorkspaceScope(ws))),
+        write_board_audience=lambda ws, row: write_derived_row(
+            dynamodb.Table(deployment.family_tables[PARTICIPANTS_TABLE]), row, workspace=WorkspaceScope(ws)),
     )
 
 

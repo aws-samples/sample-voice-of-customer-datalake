@@ -52,6 +52,29 @@ def test_the_rekeyed_support_keeps_its_values_without_the_person(aws):
     assert old_id not in str(row)
 
 
+def test_a_copied_supports_rekey_keeps_no_marker_holding_its_old_id(aws):
+    """B5's review: a +1 the migration copied into default carries ``migrated_from`` (its source keys: the old,
+    email-derived ``SUP#`` id) and ``migrated_at``; the re-key drops both, so no attribute of the re-keyed row holds
+    the old id or the source's key."""
+    from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
+
+    table = aws['feature_requests']
+    old_id = _seed(aws)
+    table.update_item(Key=support_key(REQUEST, old_id), UpdateExpression='SET #from = :from, #at = :at',
+                      ExpressionAttributeNames={'#from': MIGRATED_FROM, '#at': MIGRATED_AT},
+                      ExpressionAttributeValues={':from': {'pk': f'FR#{REQUEST}', 'sk': f'SUP#{old_id}'},
+                                                 ':at': '2026-12-09T00:00:00+00:00'})
+    current = boards_rekey.current_support(table, REQUEST, old_id)
+    assert current is not None
+    assert current[MIGRATED_FROM]['sk'] == f'SUP#{old_id}'
+    new_id = boards_rekey.new_support_id()
+    assert boards_rekey.rekey(table, current, new_id) == boards_rekey.SUPPORT_REKEYED
+    row = table.get_item(Key=support_key(REQUEST, new_id))['Item']
+    assert MIGRATED_FROM not in row
+    assert MIGRATED_AT not in row
+    assert old_id not in str(row)
+
+
 def test_a_support_gone_meanwhile_is_not_brought_back(aws):
     table = aws['feature_requests']
     old_id = _seed(aws)

@@ -19,7 +19,7 @@ HOLDER: Final = 'migration-m3-abc123'
 FREEZE: Final = '2026-12-07T22:00:00+00:00'
 #: Every copy table the step walks but voc-aggregates (copy_deployment's own) and the optional engineering tables.
 TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
-                 'voc-projects', 'voc-agents', 'voc-radar')
+                 'voc-projects', 'voc-agents', 'voc-radar', 'voc-feature-requests')
 AT: Final = '2026-12-01T10:00:00+00:00'
 MEMORY: Final = {'pk': 'MEM#company', 'sk': 'm1'}
 

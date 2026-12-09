@@ -134352,6 +134352,150 @@
         "reviewed_at": "16f6402a9e84b40c4a311845fcc7de734bc03089"
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.520.00",
+      "aliases": [
+        "7.520.0"
+      ],
+      "title": "3h-M2, the feedback boards' copy step, B5 (on 7.515.00): the deployment's feedback boards move into default, and M1 no longer refuses them.",
+      "source": {
+        "changelog": "7.520.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_every_row_moves_under_defaults_prefix_with_every_attribute_as_it_is",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_listing_index_is_placed_under_defaults_prefix",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_copies_are_what_defaults_own_stores_read",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_rate_counters_are_never_copied_and_m1_places_them_ttl",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_rerun_writes_nothing_twice",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_hard_delete_sweeps_every_copy",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_the_erasure_by_email_finds_the_copies_through_defaults_listing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_defaults_board_audience_is_rebuilt_from_its_copied_boards",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_deployment_with_no_boards_writes_no_audience_row_and_says_so",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_m1_no_longer_refuses_a_deployment_holding_boards",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e9aaaabbd6204560c0370a3dd528f528e3c7264c08f9dcd42cab0ea60ee0113b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_board_narrowed_since_its_copy_gives_the_narrower_row_in_m3s_delta[to-a-list]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a2acf1c5ea6aea81bcb17ce8b9d662807a5917c219780332897d8e5abec930de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_feature_boards.py::test_a_listed_board_with_no_copy_yet_refuses_and_writes_no_row",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a2acf1c5ea6aea81bcb17ce8b9d662807a5917c219780332897d8e5abec930de",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "platform-only",
+        "reason": "The change is an operator's migration step (scripts/workspaces/migrate_copy.py feature-boards, run from a shell in M2), with no page, route or control; no browser flow runs it. The tests run the real step on moto tables and read the copies back through the boards' own stores, default's hard delete and the erasure.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

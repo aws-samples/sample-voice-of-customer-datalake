@@ -50,14 +50,14 @@ import migration_families  # each table's key attributes, the one map M1 reads t
 from email_intake.state import DIRECTORY_MARGIN as INTAKE_DIRECTORY_MARGIN
 from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.conversations import CONVERSANT_FIRST_AT, USER_PARTITION_PREFIX, conversant_key
-from shared.migration_writes import MIGRATED_AT
+from shared.migration_writes import MIGRATED_AT, MIGRATED_FROM
 from shared.participants_keys import participants_index_key
 from shared.radar_keys import owned_row
 from shared.ws_repo import WorkspaceScope, agent_registry_pk, user_context_owners_pk, watermark_directory_key
 
-#: The copied item's source keys, its table's key attributes (``table_keys``: ``{'pk': …, 'sk': …}``, or
-#: ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest reads either.
-MIGRATED_FROM: Final = 'migrated_from'
+#: The copied item's source keys (``MIGRATED_FROM``, shared/migration_writes.py), its table's key attributes
+#: (``table_keys``: ``{'pk': …, 'sk': …}``, or ``{'source': …}`` in voc-watermarks), beside ``migrated_at``; no digest
+#: reads either.
 MIGRATION_ATTRIBUTES: Final = (MIGRATED_FROM, MIGRATED_AT)
 #: Each walked table's partition attributes, the ones the copy rewrites (shared/ws_repo.py ``PARTITION_ATTRIBUTES``
 #: holds every table's at once: ``source`` is voc-watermarks' key and voc-aggregates' data). A table not listed is
@@ -91,6 +91,10 @@ TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
     'voc-agents': ('pk', 'gsi1pk'),
     # voc-radar (M2's radar step): ``pk`` only; the table has no index (shared/radar_store.py).
     'voc-radar': ('pk',),
+    # voc-feature-requests (B5, M2's feature-boards step): ``pk``, and ``gsi1pk``, its listing index's partition (the
+    # boards' ``BOARDS``, the requests' ``FRS``: shared/feature_boards_store.py ``boards_partition``,
+    # feature_requests_store.py ``requests_partition``), so a copied board or request is in default's own listing.
+    'voc-feature-requests': ('pk', 'gsi1pk'),
 }
 #: A table whose deployment rows already carry a scope of their own in the partition key: the engineering agents'
 #: literal ``WS#default#…`` (lambda/engineering/connectors/identity.py ``WORKSPACE``), which is no workspace's.
@@ -356,7 +360,8 @@ class ItemRefused(ValueError):
 class FamilyRefused(ItemRefused):
     """A family's ItemRefused, given its ``reason`` only: its rules module subclasses it, naming the family in
     ``of``, and migrate_copy.py ``REFUSALS`` names the subclass, so the step stops on it by name even when the rules
-    module and the engine were loaded apart."""
+    module and the engine were loaded apart. ``row``: the deployment row the operator must look at (its table keys),
+    for a refusal whose fix is that row's removal (migrate_copy.py's report names it as ``row``; never a run record)."""
 
     of: ClassVar[str] = ''
 
@@ -365,8 +370,9 @@ class FamilyRefused(ItemRefused):
         if not cls.of:
             raise TypeError(f'{cls.__qualname__} names no family (of)')
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, row: Mapping[str, str] | None = None) -> None:
         super().__init__(type(self).of, reason)
+        self.row = dict(row) if row is not None else None
 
 
 def _unchanged(item: dict[str, Any]) -> dict[str, Any]:

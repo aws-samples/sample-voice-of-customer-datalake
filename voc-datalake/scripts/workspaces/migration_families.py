@@ -255,8 +255,10 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-participants', MOVES, 'participant_settings', 'SETTINGS', sk='engagement', personal=True),
     *_forms('voc-participants', BLOCKER, 'participant_settings_other', 'SETTINGS', personal=True),
     # the boards' audience (``SETTINGS`` / ``board_audience``; it may list addresses): a row derived from the boards
-    # (shared/feature_boards_audience.py ``write_derived_row``), so never copied: the boards' slice writes default's
-    # (``WS#{d}#SETTINGS`` / ``board_audience``, ``board_audience_key``) from default's own boards (D2, B3)
+    # (shared/feature_boards_audience.py ``write_derived_row``), so never copied: M2's ``feature-boards`` step (B5)
+    # writes default's (``WS#{d}#SETTINGS`` / ``board_audience``, ``board_audience_key``) after its walk, from the
+    # copies in default of the deployment's listed boards, each read by key (strongly consistent); from then on
+    # default's own board saves rewrite it (D2, B3)
     *_forms('voc-participants', REBUILT, 'board_audience', 'SETTINGS', sk='board_audience', personal=True),
     *_forms('voc-agents', MOVES, 'agents', 'AGENT#', 'WORKFLOW#', personal=True),
     # the default agents' seed markers (shared/agent_seed.py): written once per deployment, only outside any workspace
@@ -313,8 +315,15 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-workspaces', KEPT, 'control', 'MIGRATION#mark'),
     *_forms('voc-workspaces', KEPT, 'audit', 'AUDIT#', personal=True),
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
-    *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
-            'RATE#', personal=True),
+    # the feedback boards (shared/feature_boards_store.py, feature_requests_store.py): each board, its slug's guard,
+    # the seed marker and each request's partition (META, +1s, kept enrichments). Their workspace form exists, default's
+    # hard delete sweeps them and the erasure by email walks a workspace's requests' listing, so M2's
+    # ``feature-boards`` step copies them (B5, migration_feature_boards.py)
+    *_forms('voc-feature-requests', MOVES, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
+            personal=True),
+    # the anyone boards' daily rate counters (shared/feature_boards_limits.py ``rate_key``: a hash of a poster's
+    # address and a count, two days' ttl): short-lived, never copied, left to expire, as the forms' sessions are
+    *_forms('voc-feature-requests', TTL, 'feedback_board_rates', 'RATE#', personal=True),
     # the engineering agents' rows under their literal scope (3g3-c Option A): M2's ``engineering`` step copies them
     # into default's id (migrate_copy.py); a blocker until default's delete sweeps voc-engineering and an erasure by
     # email reaches the copies (the agents' memory erasure walks default's id too: 3g3-c's E4, D5)
@@ -364,7 +373,10 @@ STEPPED: Final = frozenset({
     ('voc-agents', 'agents'),
     # the agents' runs (3g3-r1): each run's row and journal, each journal registered in default's AGENT_REGISTRY
     # before its rows, so default's hard delete reaches it
-    ('voc-agents', 'agent_runs')})
+    ('voc-agents', 'agent_runs'),
+    # B5: the feedback boards (each board and request in default's own listing, which default's hard delete and the
+    # erasure by email read; default's board audience rebuilt after the walk from the copies, each read by key)
+    ('voc-feature-requests', 'feedback_boards')})
 #: A family the design moves without an M2 copy: the MCP tokens keep their rows, M3 setting their ``workspace`` to
 #: default's id at the mark (docs/multi-workspace.md, "MCP tokens and grants"; M1 counts them, ``tokens_and_grants``);
 #: and (7.482.00) the participants' tokens, which M3 stamps ``workspace_id`` = default, each listed in default's index
