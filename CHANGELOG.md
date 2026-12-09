@@ -18,6 +18,34 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.510.00] - 2026-12-09
+
+Train 32's deferred nits on 7.488.00 and 7.489.00: every call of `migration_digests` names the family a one-digest
+record belongs to, and `record_key`'s docstring names every step that uses it. No behaviour
+changes for any record the migration writes today.
+
+### Changed
+
+- **`migration_digests`** (`scripts/workspaces/migrate_copy.py`): `single` is a required keyword. The design-tools step
+  names `DESIGN_TOOLS`, the radar-exa step `RADAR_EXA`, and the plugins' step `None`. A one-digest record (`digest`)
+  where the caller names none is a `ValueError`, never filed under the design tools by default: before, any such record
+  read as the design tools', whichever step's rows it was among. **`put_before`** (a pass's carried digests, 7.490.00)
+  follows the same rule: `single` required, a one-digest record refused where the caller names none (before, dropped).
+- **`record_key`**'s docstring names the Radar Exa key's record beside the plugins' and the design tools'.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_migration_digests.py` (new, 6; `put_before`'s rule is the sixth): a
+  one-digest record is the named family's (its `put_before` too); a call naming no family is refused (TypeError); a
+  one-digest record where the caller names none is refused by name; the plugins' records read as before;
+  `record_key`'s docstring names every one-record step. Red on 7122a5fdf but the two that held there (the named
+  family, the plugins' records).
+- The copy, delta and cut-over tests pass unchanged (209).
+
+### Upgrade notes
+
+- None: the operator's migration scripts only.
+
 ## [7.509.00] - 2026-12-09
 
 The engineering agents per workspace, 3g3-c Option A, part 4: **the engineering scope's workspace (default's) is

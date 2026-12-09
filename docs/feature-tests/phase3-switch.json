@@ -124766,6 +124766,90 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.510.00",
+      "aliases": [
+        "7.510.0"
+      ],
+      "title": "Train 32's deferred nits on 7.488.00 and 7.489.00: every call of migration_digests names the family a one-digest record belongs to, and record_key's docstring names every step that…",
+      "source": {
+        "changelog": "7.510.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_is_the_named_familys",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20e2b0185b2fb40463e3c1eb19683dc50e795633ef45a6b9c85eea2252f45fb0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_every_call_names_its_family",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20e2b0185b2fb40463e3c1eb19683dc50e795633ef45a6b9c85eea2252f45fb0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_a_one_digest_record_where_the_caller_names_none_is_refused",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20e2b0185b2fb40463e3c1eb19683dc50e795633ef45a6b9c85eea2252f45fb0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_the_plugins_records_read_as_before",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20e2b0185b2fb40463e3c1eb19683dc50e795633ef45a6b9c85eea2252f45fb0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_record_keys_docstring_names_every_one_record_step",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "20e2b0185b2fb40463e3c1eb19683dc50e795633ef45a6b9c85eea2252f45fb0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_migration_digests.py::test_put_before_names_its_family_too",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c6e251df2a9c7cf736db395de27aa75c4d87236d7351c9b0f6f819c300b05aa2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "the operator's migration script only (no route, no page, no user flow); the rule is covered by unit tests, each red on the code before it.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

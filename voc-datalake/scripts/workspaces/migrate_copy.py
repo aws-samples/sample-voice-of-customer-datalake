@@ -767,8 +767,8 @@ DESIGN_TOOLS_GONE: Final = 'design_tools_gone'
 
 
 def record_key(ws: str, sort_key: str, delta: str) -> dict[str, str]:
-    """A one-record step's record (the plugins', the design tools'): M2's, or in M3's delta pass that pass's own
-    (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
+    """A one-record step's record (the plugins', the design tools', the Radar Exa key's): M2's, or in M3's delta pass
+    that pass's own (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
     return {'pk': f'WS#{ws}', 'sk': copier.walk_step(sort_key, delta)}
 
 
@@ -797,12 +797,13 @@ def _step_rows(store: Store, ws: str, sort_key: str) -> list[dict[str, Any]]:
     return store.step_records(ws, sort_key) if store.delta else []
 
 
-def migration_digests(rows: Sequence[Mapping[str, Any]], single: str | None = None) -> dict[str, frozenset[str]]:
+def migration_digests(rows: Sequence[Mapping[str, Any]], *, single: str | None) -> dict[str, frozenset[str]]:
     """Every keyed digest the migration recorded writing to default, by family (a plugin; the design tools,
     ``DESIGN_TOOLS``; the Radar Exa key, ``RADAR_EXA``), from a step's records (``_step_rows``): M2's and every delta
     pass's, done or not, so a later freeze knows an earlier freeze's puts (each pass records what it will put,
     ``targets``, before it puts it, and keeps what an earlier attempt of the same pass named, ``put_before``). A
-    one-digest record's ``digest`` is ``single``'s, the step the rows are of (the design tools' when none is named)."""
+    one-digest record's ``digest`` is ``single``'s, the family of the step the rows are of, which every call names: None
+    for a step with no one-digest record (the plugins'), where one is a ``ValueError``, never filed under a family."""
     found: dict[str, set[str]] = {}
     for row in rows:
         for name in ('digests', 'targets'):
@@ -811,7 +812,9 @@ def migration_digests(rows: Sequence[Mapping[str, Any]], single: str | None = No
         for family, digests in (row.get(PUT_BEFORE) or {}).items():
             found.setdefault(str(family), set()).update(str(digest) for digest in digests)
         if row.get('digest'):  # a one-record step's record (the design tools', the Radar Exa key's): one digest
-            found.setdefault(single or DESIGN_TOOLS, set()).add(str(row['digest']))
+            if single is None:
+                raise ValueError('a one-digest record in a step that names no family for it')
+            found.setdefault(single, set()).add(str(row['digest']))
     return {family: frozenset(digests) for family, digests in found.items()}
 
 
@@ -824,16 +827,19 @@ def migration_digests(rows: Sequence[Mapping[str, Any]], single: str | None = No
 PUT_BEFORE: Final = 'put_before'
 
 
-def put_before(row: Mapping[str, Any], single: str | None = None) -> dict[str, list[str]]:
+def put_before(row: Mapping[str, Any], *, single: str | None) -> dict[str, list[str]]:
     """Every whole digest this pass's record ``row`` (as read before its new write) names, by family
     (``PUT_BEFORE``): its ``targets``, its ``digests`` (the plugins' done record) and its earlier ``put_before``; a
-    credential's one-digest ``digest`` is ``single``'s, the credential's family."""
+    credential's one-digest ``digest`` is ``single``'s, the credential's family, which every call names (None for the
+    plugins', where a one-digest record is a ``ValueError``, as in ``migration_digests``)."""
     found: dict[str, set[str]] = {str(family): {str(digest) for digest in digests}
                                   for family, digests in (row.get(PUT_BEFORE) or {}).items()}
     for name in ('targets', 'digests'):
         for family, digest in (row.get(name) or {}).items():
             found.setdefault(str(family), set()).add(str(digest))
-    if single is not None and row.get('digest'):
+    if row.get('digest'):
+        if single is None:
+            raise ValueError('a one-digest record in a step that names no family for it')
         found.setdefault(single, set()).add(str(row['digest']))
     return {family: sorted(digests) for family, digests in sorted(found.items())}
 
@@ -906,7 +912,7 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
     (``FamilyDiffers``), never read as a path."""
     key = store.migration_key(ws, False)
     rows = _step_rows(store, ws, PLUGINS_RECORD_SK)
-    recorded, known = migration_digests(rows), migration_key_digests(rows)
+    recorded, known = migration_digests(rows, single=None), migration_key_digests(rows)
     own_sk = record_key(ws, PLUGINS_RECORD_SK, store.delta)['sk']
     this_pass = next((row for row in rows if store.delta and row['sk'] == own_sk), {})
     plan = _PluginPlan(prior={str(name): dict(digests) for name, digests in (this_pass.get('prior') or {}).items()},
@@ -915,7 +921,7 @@ def _judge_plugins(store: Store, ws: str, settings: Mapping[str, Mapping[str, An
                                 {**(this_pass.get('digests') or {}), **(this_pass.get('targets') or {})}.items()},
                        key_targets={str(name): dict(digests)
                                     for name, digests in (this_pass.get('key_targets') or {}).items()},
-                       put_before=put_before(this_pass))
+                       put_before=put_before(this_pass, single=None))
     strays = sorted(name for name in recorded if not is_valid_plugin_identifier(name))
     if strays:
         raise copier.FamilyDiffers(PLUGINS)  # named by the step: a stray name is never echoed into the report
@@ -1098,7 +1104,8 @@ def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any], toke
         return False
     if not there:
         return True
-    recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK)).get(DESIGN_TOOLS, frozenset())
+    recorded = migration_digests(_step_rows(store, ws, DESIGN_TOOLS_RECORD_SK),
+                                 single=DESIGN_TOOLS).get(DESIGN_TOOLS, frozenset())
     if not is_ours(store.migration_key(ws, False), there, recorded):
         raise copier.FamilyDiffers(DESIGN_TOOLS)
     if set(there) - set(tokens):
@@ -1139,7 +1146,7 @@ def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., d
         digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(one.value))
         # this pass's record as an earlier attempt left it: what it named is kept by both writes (``PUT_BEFORE``)
         earlier = (store.checkpoint(record_key(ws, one.record_sk, store.delta)) or {}) if store.delta else {}
-        before = put_before(earlier, one.family)
+        before = put_before(earlier, single=one.family)
         record = {**record_key(ws, one.record_sk, store.delta), 'release': m1.checkout_version(),
                   **({PUT_BEFORE: before} if before else {})}
         if one.to_write():
@@ -1235,7 +1242,8 @@ def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> bool:
         return False
     if there is None:
         return True
-    recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK), RADAR_EXA).get(RADAR_EXA, frozenset())
+    recorded = migration_digests(_step_rows(store, ws, RADAR_EXA_RECORD_SK),
+                                 single=RADAR_EXA).get(RADAR_EXA, frozenset())
     if not is_ours(store.migration_key(ws, False), {'api_key': there}, recorded):
         raise copier.FamilyDiffers(RADAR_EXA)
     if key is None:
