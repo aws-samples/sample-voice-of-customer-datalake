@@ -53,6 +53,16 @@ describe('raw copies: the API writers', () => {
     expect(env['RAW_DATA_BUCKET']).toBeDefined();
   });
 
+  it('the engagement API may put a workspace\'s board copies under ws/{one id}/raw/feature_requests/ only (7.494.00)', () => {
+    const statements = policyStatementsOf(template, 'EngagementLambdaRole');
+    const oneWorkspace = `ws/${WORKSPACE_ID_PATTERN}`;
+    expectPutOnly(statements, `${oneWorkspace}/raw/feature_requests/*`);
+    // Never another source's folder, the whole ws/ tree, nor a pattern that crosses a workspace's folder.
+    const workspaceGrants = statements.filter((s) => s.resource.includes('/ws/'));
+    expect(workspaceGrants.length).toBeGreaterThan(0);
+    for (const s of workspaceGrants) expect(s.resource).toContain(`/${oneWorkspace}/raw/feature_requests/`);
+  });
+
   it('the Data Explorer records the app version on a raw object it creates', () => {
     expect(serviceEnvironment(template, 'voc-data-explorer-api')['APP_VERSION']).toBe(appVersion());
   });

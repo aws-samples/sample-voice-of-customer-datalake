@@ -10,7 +10,9 @@ phase therefore moves the de-identified +1 to a NEW random support id, in ONE Tr
   unchanged, so an edit between the read and the write is never lost; the boards phase reads it again and tries
   again, at most ``boards.MAX_TRIES`` times, then fails the job, ``SupportKeptChanging``).
 
-The request row stores no support id (its own id is random), so nothing else carries the old id.
+The request row stores no support id (its own id is random), so nothing else carries the old id. A workspace's +1
+(``WS#{ws}#FR#{id}``, 7.455.00's boards) is re-keyed inside its own partition: every read, key and recount here takes
+the row's place (``workspace``, read from its ``pk`` by the boards phase, shared/retention.py ``item_scope``).
 The tombstone names the new id only. The request's totals are then recomputed by the store's own
 ``recompute_totals``: a de-identified +1 still counts as one supporter (``compute_totals``).
 """
@@ -37,6 +39,7 @@ from shared.feature_requests_store import (
 )
 from shared.logging import logger
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 # What the re-keyed row drops: the person, and the old key / id it is replaced under.
 _DROPPED: Final = frozenset({'email', 'name', 'pk', 'sk', 'support_id'})
@@ -47,21 +50,29 @@ def new_support_id() -> str:
     return new_id(SUPPORT_PREFIX)
 
 
-def deidentified_support(row: Mapping[str, Any], support_id: str,
-                         also: frozenset[str] = frozenset()) -> dict[str, Any]:
-    """The +1 under ``support_id``: every value but the person's (and ``also``: its ``contact_email`` when the erased
-    address is that too, 7.72.00), the old key and the old id."""
-    request_id = str(row.get('request_id') or str(row['pk']).removeprefix('FR#'))
+def request_id_of(row: Mapping[str, Any]) -> str:
+    """The row's request id: its ``request_id``, else the part of its ``pk`` after ``FR#`` (``FR#{id}``, or
+    ``WS#{ws}#FR#{id}`` in a workspace)."""
+    return str(row.get('request_id') or str(row['pk']).rpartition('FR#')[2])
+
+
+def deidentified_support(row: Mapping[str, Any], support_id: str, also: frozenset[str] = frozenset(), *,
+                         workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+    """The +1 under ``support_id`` in its place (``workspace``, the deployment's when None): every value but the
+    person's (and ``also``: its ``contact_email`` when the erased address is that too, 7.72.00), the old key and the
+    old id."""
+    request_id = request_id_of(row)
     now = now_iso()
     kept = {key: value for key, value in row.items() if key not in _DROPPED | also}
-    return {**kept, **support_key(request_id, support_id), 'support_id': support_id, 'request_id': request_id,
-            DEIDENTIFIED_FIELD: now, 'updated_at': now}
+    return {**kept, **support_key(request_id, support_id, workspace=workspace), 'support_id': support_id,
+            'request_id': request_id, DEIDENTIFIED_FIELD: now, 'updated_at': now}
 
 
-def current_support(table: Any, request_id: str, support_id: str) -> dict[str, Any] | None:
-    """The +1 as stored now (the store's consistent read), or None when it is gone."""
+def current_support(table: Any, request_id: str, support_id: str, *,
+                    workspace: WorkspaceScope | None = None) -> dict[str, Any] | None:
+    """The +1 as stored now in its place (the store's consistent read), or None when it is gone."""
     try:
-        return get_support(table, request_id, support_id)
+        return get_support(table, request_id, support_id, workspace=workspace)
     except NotFoundError:
         return None
 
@@ -94,7 +105,8 @@ def _cancelled(error: ClientError) -> str:
     return SUPPORT_CHANGED
 
 
-def rekey(table: Any, row: Mapping[str, Any], support_id: str, also: frozenset[str] = frozenset()) -> str:
+def rekey(table: Any, row: Mapping[str, Any], support_id: str, also: frozenset[str] = frozenset(), *,
+          workspace: WorkspaceScope | None = None) -> str:
     """Move the +1 ``row`` (read by ``current_support``) to ``support_id`` without its email and name (and ``also``):
     ``SUPPORT_REKEYED``, ``SUPPORT_GONE`` or ``SUPPORT_CHANGED``.
 
@@ -112,7 +124,8 @@ def rekey(table: Any, row: Mapping[str, Any], support_id: str, also: frozenset[s
         delete['ExpressionAttributeValues'] = {':seen': seen}
     try:
         table.meta.client.transact_write_items(TransactItems=[
-            {'Put': {'TableName': table.name, 'Item': deidentified_support(row, support_id, also),
+            {'Put': {'TableName': table.name,
+                     'Item': deidentified_support(row, support_id, also, workspace=workspace),
                      'ConditionExpression': 'attribute_not_exists(pk)'}},
             {'Delete': delete},
         ])
@@ -123,15 +136,16 @@ def rekey(table: Any, row: Mapping[str, Any], support_id: str, also: frozenset[s
     return SUPPORT_REKEYED
 
 
-def recount(table: Any, request_id: str) -> None:
-    """Recompute the request's totals with its board's template; a request deleted meanwhile is skipped."""
-    request = get_request(table, request_id)
+def recount(table: Any, request_id: str, *, workspace: WorkspaceScope | None = None) -> None:
+    """Recompute the request's totals with its board's template, in its place; a request deleted meanwhile is
+    skipped."""
+    request = get_request(table, request_id, workspace=workspace)
     if request is None:
         return
-    board = get_board(table, board_id_of(request))
+    board = get_board(table, board_id_of(request), workspace=workspace)
     template = str((board or {}).get('template', ''))
     try:
-        recompute_totals(table, request_id, template)
+        recompute_totals(table, request_id, template, workspace=workspace)
     except (NotFoundError, ConflictError) as error:
         # The +1 is already re-keyed and still counts; the next change to the request recounts it.
         logger.warning('Board totals not recomputed after an erasure', extra={'request_id': request_id,

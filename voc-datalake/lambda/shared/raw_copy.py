@@ -100,7 +100,7 @@ def source_permits_raw_copy(source: str, *, require_profile: bool = False,
     workspace, under that workspace's profile). Never raises.
 
     ``require_profile``: also require an admin-saved profile for ``source`` (an opt-in copy, e.g.
-    the feedback boards, whose copies hold personal data that erasure by email does not reach), in ``scope``'s
+    the feedback boards, whose copies hold reporters' and supporters' addresses), in ``scope``'s
     workspace for a writer in one: the deployment's profile opts no workspace in.
     """
     if require_profile:

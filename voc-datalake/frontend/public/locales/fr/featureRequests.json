@@ -281,7 +281,7 @@
     "archived": "Archivé",
     "paused": "En pause",
     "pausedNotice": "En pause : les nouvelles demandes et les votes sont fermés pour le moment.",
-    "filingNotInWorkspace": "Les nouvelles demandes et les votes ne sont pas encore disponibles dans un espace de travail : ils le seront quand un effacement par adresse e-mail atteindra les tableaux d'un espace de travail.",
+    "filingNotInWorkspace": "Les nouvelles demandes et les votes ne sont pas encore disponibles dans un espace de travail.",
     "lifecycle": {
       "pause": "Mettre en pause",
       "resume": "Reprendre",
@@ -311,7 +311,6 @@
     "insights": "Analyse"
   },
   "insights": {
-    "notInWorkspace": "L'analyse n'est pas encore disponible dans un espace de travail : elle ne compte que les demandes des tableaux du déploiement, jamais celles de cet espace de travail.",
     "label": "Analyse des tableaux",
     "intro": "Ce que disent les demandes des tableaux, à part des indicateurs d’avis.",
     "board": "Tableau",

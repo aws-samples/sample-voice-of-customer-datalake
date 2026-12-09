@@ -274,7 +274,7 @@
     "archived": "已归档",
     "paused": "已暂停",
     "pausedNotice": "已暂停：暂时不接受新的请求和投票。",
-    "filingNotInWorkspace": "工作区中暂不支持新的请求和投票：待按电子邮件进行的删除能覆盖工作区的看板后即可使用。",
+    "filingNotInWorkspace": "工作区中暂不支持新的请求和投票。",
     "lifecycle": {
       "pause": "暂停",
       "resume": "继续",
@@ -304,7 +304,6 @@
     "insights": "洞察"
   },
   "insights": {
-    "notInWorkspace": "洞察在工作区中尚不可用：它们只统计部署的看板请求，从不统计此工作区的请求。",
     "label": "看板洞察",
     "intro": "看板需求反映的内容，与评论指标分开显示。",
     "board": "看板",

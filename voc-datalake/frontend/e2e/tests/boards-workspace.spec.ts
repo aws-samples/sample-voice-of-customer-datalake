@@ -8,7 +8,7 @@
  *    and neither do the deployment's boards (`GET /feature-requests/boards` with no header, whose share links stay).
  * 2. In acme the Boards tab and the board page carry no deployment-data notice (the boards are acme's), and the board
  *    card offers no share link (the public `/board/{slug}` page opens the deployment's board; B3); the Insights tab
- *    says it is not available in a workspace yet (it reads only the deployment's requests until B2b).
+ *    shows acme's own insights (7.492.00), with the admin's Enrich (its jobs name acme, 7.493.00).
  *
  * MOCK ONLY: it needs the mock's fictional workspaces (`PUT /__mock/workspaces`, on for the spec and off again
  * afterwards, as workspaces.spec.ts does); mock-boards.js keeps each place's boards by the header. It deletes the board
@@ -24,11 +24,12 @@ import { MOCK, RUN_ID } from '../lib/env'
 import { assertStep, roleOf, settle, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 
-/** common.json workspaces.deploymentShared's words, featureRequests.json insights.notInWorkspace, boards.notFoundTitle
- * and boards.copyBoardLink's opening (English). */
+/** common.json workspaces.deploymentShared's words, featureRequests.json insights.label and insights.enrich's
+ * opening, boards.filingNotInWorkspace's, boards.notFoundTitle and boards.copyBoardLink's opening (English). */
 const TEXT = {
   notice: /shared across the deployment until workspaces are switched on/,
-  insightsNote: "Insights aren't available in a workspace yet",
+  insights: 'Board insights',
+  enrich: /^Enrich/,
   filingClosed: "New requests and votes aren't available in a workspace yet",
   notFound: 'Board not found',
   copyLink: /^Copy link to /,
@@ -88,13 +89,15 @@ test.describe('feedback boards in a workspace', () => {
       await expect.poll(() => new URL(page.url()).pathname).toBe(`/workspace/acme/feature-requests/${BOARD.slug}`)
       await expect(page.getByRole('heading', { name: BOARD.name, level: 1 })).toBeVisible()
       await expect(page.getByText(TEXT.notice)).toHaveCount(0)
-      // No new request there yet (B4: no erasure by email reaches a workspace's boards), and the page says so.
+      // No new request there yet (feature_boards_access.py refuse_filing_in_workspace), and the page says so.
       await expect(page.getByTestId('board-filing-closed')).toContainText(TEXT.filingClosed)
       await expect(page.getByRole('button', { name: 'New request' })).toHaveCount(0)
     })
-    await assertStep(page, role, 'bw-03-acme-insights-note', async () => {
+    await assertStep(page, role, 'bw-03-acme-insights', async () => {
+      // acme's own insights (7.492.00), with the admin's Enrich: its jobs name acme (7.493.00).
       await visit(page, '/workspace/acme/feature-requests/insights')
-      await expect(page.getByRole('note')).toContainText(TEXT.insightsNote)
+      await expect(page.getByRole('region', { name: TEXT.insights })).toBeVisible()
+      await expect(page.getByRole('button', { name: TEXT.enrich })).toBeVisible()
       await expect(page.getByText(TEXT.notice)).toHaveCount(0)
     })
     await assertStep(page, role, 'bw-04-juniper', async () => {

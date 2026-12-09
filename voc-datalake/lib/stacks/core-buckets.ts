@@ -72,6 +72,9 @@ export const WORKSPACE_DATA_PREFIX = 'ws/';
 export const WORKSPACE_ID_PATTERN = `ws_${'?'.repeat(26)}`;
 /** A tenant workspace's bronze layer, `ws/{ws}/raw/` (the plugin ingestors since the ingestion slice): as `raw/`. */
 export const WORKSPACE_RAW_LAYER_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${RAW_LAYER_PREFIX}`;
+/** A workspace's feedback-board raw copies (7.494.00, lambda/shared/feature_requests_raw.py): the engagement API's
+ *  write-once Puts, as `raw/feature_requests/*` for the deployment's. */
+export const WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS = `${WORKSPACE_RAW_LAYER_PREFIX}feature_requests/*`;
 /**
  * A tenant workspace's page imports, `ws/{ws}/memory-imports/` (the memory API puts the original page, the extractor
  * reads it: lambda/shared/memory_store.py `import_object_key`): as `memory-imports/`.

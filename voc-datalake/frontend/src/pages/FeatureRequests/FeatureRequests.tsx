@@ -5,7 +5,7 @@
  * mixed into review metrics). A request known only by its id (`/feature-requests/requests/<id>`: a
  * document's citation, Insights) opens that request on its board instead. Board-pool users reach the same boards at `/board`, without Insights.
  */
-import { BarChart3, Info, LayoutGrid, Settings } from 'lucide-react'
+import { BarChart3, LayoutGrid, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { IconTabs } from '../../components/IconTabs/IconTabs'
 import { Link, useLocation } from 'react-router-dom'
@@ -20,9 +20,6 @@ import { searchWithout, segmentsUnder, usePlaceNavigate } from '../../utils/path
 import { useBoardList } from './useBoardQueries'
 import { INSIGHTS_VIEW_PARAMS } from './useInsights'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
-import type { FeatureBoard } from '../../api/featureBoardsSchema'
-import Notice from '../../components/Notice/Notice'
-import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 
 type PageTab = 'boards' | 'insights'
 const BOARDS_PATH = APP_BOARD_HOST.basePath
@@ -57,16 +54,6 @@ function PageTabs({ active, onChange }: Readonly<{ active: PageTab; onChange: (t
   )
 }
 
-/** The Insights tab: the deployment's figures outside a workspace. In one, its boards are its own (7.455.00) while
- * Insights read only the deployment's requests (the API refuses them there, B2b), so the tab says so instead. */
-function Insights({ boards, isAdmin }: Readonly<{ boards: readonly FeatureBoard[]; isAdmin: boolean }>) {
-  const { t } = useTranslation('featureRequests')
-  if (useCurrentWorkspace() !== null) {
-    return <Notice variant="banner" tone="warn" role="note" icon={Info} text={t('insights.notInWorkspace')} />
-  }
-  return <InsightsTab boards={boards} isAdmin={isAdmin} />
-}
-
 function Boards() {
   const { t } = useTranslation('featureRequests')
   const query = useBoardList()
@@ -85,7 +72,7 @@ function Boards() {
         ) : null}
       </div>
       <PageTabs active={tab} onChange={setTab} />
-      {tab === 'insights' ? <Insights boards={query.data?.boards ?? []} isAdmin={isAdmin} /> : <BoardList query={query} />}
+      {tab === 'insights' ? <InsightsTab boards={query.data?.boards ?? []} isAdmin={isAdmin} /> : <BoardList query={query} />}
     </>
   )
 }

@@ -20,11 +20,10 @@ A new request, or an edit that changes its title or description, queues its enri
 (``shared.feature_requests_enrich``, an async self-invoke that never fails the write).
 
 **In a workspace** every route but Promote resolves the request's workspace first (``_scope``) and acts on its
-boards, requests and +1s alone; a board admin is an app-pool member whose role there is ``admin``. Two things wait for
-the boards' readers (B2b) and stay the deployment's only: the raw copies (``shared.feature_requests_raw``, gated by
-the deployment's source profile) and the enrichment's self-invoke (its message names no workspace yet), so a
-workspace's request is stored and listed but neither copied raw nor enriched yet. Promote stays refused outside the
-deployment (its participants are the deployment's: ``refuse_deployment_write_in_workspace``).
+boards, requests and +1s alone; a board admin is an app-pool member whose role there is ``admin``. Its raw copies
+(``shared.feature_requests_raw``, 7.494.00) are under its own ``ws/{ws}/raw/``, by its own source profile, and its
+enrichment (7.493.00) runs in it, the job's message naming it. Promote stays refused in any workspace (its
+participants are the deployment's: ``refuse_deployment_write_in_workspace``, then ``refuse_in_workspace``).
 """
 from __future__ import annotations
 
@@ -128,16 +127,14 @@ def _scoped(scope: BoardScope, request_id: str) -> tuple[dict[str, Any], dict[st
 
 
 def _stored(scope: BoardScope, request: Mapping[str, Any], *supports: Mapping[str, Any]) -> None:
-    """After a request or a +1 is stored: its raw copies and the request's enrichment, the deployment's only (the
-    module docstring: a workspace's wait for B2b)."""
-    if scope.workspace is not None:
-        return
+    """After a request or a +1 is stored: its raw copies (7.494.00: a workspace's under its own ``ws/{ws}/raw/``, by its
+    own profile) and the request's enrichment (7.493.00: the job's message names the workspace), in its place."""
     if request:
-        archive_request(request)
+        archive_request(request, scope.workspace)
     for support in supports:
-        archive_support(support)
+        archive_support(support, scope.workspace)
     if request:
-        queue_if_stale(request)
+        queue_if_stale(request, scope.workspace)
 
 
 def _not_paused(board: Mapping[str, Any]) -> None:

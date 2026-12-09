@@ -449,7 +449,7 @@ describe('voc-retention worker', () => {
     expect(JSON.stringify(template.toJSON())).not.toContain('ScanDeploymentReviewRows');
   });
 
-  it('reads and updates feature requests, and puts / deletes only under FR#* (it re-keys an erased +1)', () => {
+  it('reads and updates feature requests, and puts / deletes only under FR#* and a workspace\'s WS#{ws}#FR#* (it re-keys an erased +1)', () => {
     expect(allowedActions(statements(), 'dynamodb:', 'FeatureRequests')).toStrictEqual([
       'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan',
       'dynamodb:UpdateItem',
@@ -457,9 +457,11 @@ describe('voc-retention worker', () => {
     const writes = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('FeatureRequests')
       && s.actions.some((a) => a === 'dynamodb:PutItem' || a === 'dynamodb:DeleteItem'));
     expect(writes.map((s) => [...s.actions].sort(byCodeUnit).join(','))).toStrictEqual(['dynamodb:DeleteItem,dynamodb:PutItem']);
-    expect(JSON.stringify(template.toJSON())).toContain('"dynamodb:LeadingKeys":["FR#*"]');
+    // 7.491.00's B4a: a workspace's request partitions too, held to a workspace id's shape (ws_ and 26 characters).
+    const partitions = JSON.stringify(['FR#*', `WS#ws_${'?'.repeat(26)}#FR#*`]);
+    expect(JSON.stringify(template.toJSON())).toContain(`"dynamodb:LeadingKeys":${partitions}`);
     // A wildcard needs a StringLike-family operator: StringEquals would deny every re-key at runtime.
-    expect(JSON.stringify(template.toJSON())).toContain('"ForAllValues:StringLike":{"dynamodb:LeadingKeys":["FR#*"]}');
+    expect(JSON.stringify(template.toJSON())).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}}`);
   });
 
   it('scans workspaces and updates only email and name under WS#* (it de-identifies membership rows)', () => {

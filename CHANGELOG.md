@@ -18,6 +18,199 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.494.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B2b-3 (voc-mp-g's design, voc-lead.md 21:15; on B2b-2, 7.493.00): **a
+workspace's board requests and +1s keep their raw copies in that workspace.** On every content edit (and on
+create, once filing opens there), a workspace's request or +1 is archived under its own
+`ws/{ws}/raw/feature_requests/{YYYY}/{MM}/{DD}/{id}/…`. This
+happens only under that workspace's own saved `feature_requests` source profile: the deployment's profile opts no
+workspace in, and a workspace's none of the deployment's. An erasure by email deletes those copies with the rows
+(B4a's sweep, now of the row's own folder). This is tenet D1's half of opening filing in a workspace. Filing stays
+refused there (B2a's `refuse_filing_in_workspace`) until a workspace's own erasure reaches its boards (the
+deployment's does, 7.491.00; a job that names a workspace leaves them to it, B4b) and the owner's call. With no
+header, nothing changes. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **The filing refusal in a workspace** (`shared/feature_boards_access.py` `NOT_FILED_IN_WORKSPACE_YET`, its mock and
+  the notice's nine locales) no longer says it waits for an erasure that reaches a workspace's boards: 7.491.00
+  shipped that for the deployment's erasure. Filing there waits on a workspace's own erasure reaching its boards
+  (a job that names a workspace leaves them to the deployment's, B4b) and on the owner's call (F3).
+  `refuse_in_workspace`'s comments name Promote alone (the train 32 rebuild's reviews).
+- **`shared/feature_requests_raw.py`:** `archive_request` and `archive_support` take the row's place. The profile is
+  checked in it (`source_permits_raw_copy(..., scope=)`), and the copy is written under its `ws/{ws}/raw/`
+  (`app_json_copy(..., scope)`). `workspace` is a required argument, so a caller can't write to the deployment's
+  `raw/` by forgetting it; `shared/raw_copy.py`'s stale comment (that an erasure does not reach these copies) goes.
+- **`shared/feature_requests_routes.py` `_stored`:** archives in the request's place, a workspace's too. The module
+  docstring says so (the GO reviewer's should-fix from 7.493.00).
+- **`jobs/retention/boards.py`:** a workspace row's raw folder is its own (`raw_folder`: `ws/{ws}/` + the
+  deployment's path, `scoped_object_key`). The sweep deletes it, never the deployment's folder of the same ids, and
+  takes no migration copy for it. A workspace's export copies its `ws/{ws}/raw/`, these copies with it, so the
+  eraser now closes each page's workspaces' exports before any record or change (`exports.note_workspace`, as
+  `copies.py` does), and the `exports` phase clears them (the commit review's should-fix).
+- **`lib/stacks/api-participants-lambda.ts`:** the engagement Lambda's write-once Put reaches
+  `ws/<a workspace id>/raw/feature_requests/*` (`core-buckets.ts` `WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS`), with
+  its nag acknowledgement. No read, no delete. The retention worker's raw deletes already reach a workspace's
+  `ws/{ws}/raw/`, and a workspace's delete removes everything under its `ws/{ws}/`. Tenet 6: the grant admits any
+  workspace's board folder, as the other workspace object grants do; only the code (the request's resolved scope)
+  keeps a copy in its own workspace, the gap tenet 6 already names.
+- `docs/feature-requests.md`: a workspace's raw copies (in Raw copies and Erasure too, and a workspace's admin's
+  Backfill); what filing in a workspace still waits on (B4b and the owner's call); the store's workspace paragraph no
+  longer says no route passes a workspace (the commit reviews' should-fixes).
+
+### Tests
+
+- `lambda/shared/test/test_feature_requests_raw_workspace.py` (3):
+  - a workspace's request and +1 are archived under its own prefix by its own profile;
+  - the deployment's profile opts no workspace in, and a workspace's none of the deployment's;
+  - the deployment's copy is under `raw/` as before.
+- `lambda/api/test/test_feature_boards_workspace_routes.py`: a workspace's edits archive and enrich in the
+  workspace (replacing B2a's test of no copy in a workspace, for an evaluator).
+- `jobs/retention/test/test_board_workspace_erasure.py`: a workspace row's raw folders are swept in the workspace,
+  never the deployment's (replacing B4a's test of no folder read, for an evaluator); and erasing a workspace's board
+  rows clears that workspace's exports only (new).
+- `e2e/tests/boards-workspace.spec.ts`: the deployment's 404 for a workspace's board slug is declared
+  (`expect: [404]`), as `unit/expectedStatus.spec.ts` requires of every asserted 4xx (B2a's line, 7.455.00).
+- `lib/stacks/raw-copies.test.ts`: the engagement API may put a workspace's board copies under
+  `ws/<one id>/raw/feature_requests/` only, put only, never a wider folder.
+- `lib/nag-suppressions.test.ts`: 161 -> 162 acknowledgements (the Put above); `lib/test-support/baseline.json`:
+  the four stacks' template hashes regenerated, every name unchanged.
+
+## [7.493.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B2b-2 (voc-mp-g's design, voc-lead.md 21:15; on B2b-1, 7.492.00): **a
+workspace's requests are enriched in that workspace.** An enrichment job's message now names the workspace
+(`workspace_id`, from the request's resolved scope). The job reads that workspace's request and enriches it against
+the workspace's own categories. It stores the result, its kept version and the backfill lease under the
+workspace's keys, and counts its Bedrock calls to the workspace. A message whose `workspace_id` is not a workspace
+id is refused, never run deployment-wide. The routes queue a workspace's requests that way: an edit's re-enrichment,
+and the enrich (`POST /feature-requests/insights/enrich`), which now acts in a workspace for its own admin. Promote is
+the one route still refused in a workspace. The raw copies stay the deployment's (B2b-3). With no header, and for a
+job naming no workspace, nothing changes. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`shared/feature_requests_enrich.py`:**
+  - The queueing (`queue`, `queue_if_stale`, `_invoke`) names the workspace (`shared/scoped_keys.py` `named_in`).
+  - The backfill lease (`claim_for_backfill`, `release_claims`) and the stored result and its version
+    (`store_enrichment`, `keep_enrichment_version`, `enrichment_version_key`) use the workspace's keys.
+  - `run` reads the message's place (`shared/ws_repo.py` `message_scope`, which also attributes its Bedrock usage),
+    the request there, and that place's categories (`load_categories_config`). A job continued for time keeps its
+    place.
+- **`shared/feature_requests_routes.py` `_stored`:** the enrichment is queued in the request's place; the raw copies
+  stay the deployment's only.
+- **`shared/feature_requests_insights_routes.py`:** the enrich resolves the workspace (fresh) and takes its admin
+  (`_admin_scope`, the module's own gate, as the boards' and requests' modules). It lists, claims and queues the
+  place's requests. `shared/feature_boards_access.py` `NOT_IN_WORKSPACE_YET` now names Promote alone, its last route.
+- `api/test/cross_workspace_pending.py`: the enrich leaves PHASE_3. `api/test/cross_workspace_worlds.py`: its case, the
+  job's message naming A (`payload_names_a`).
+- **The SPA:** the Insights tab offers the admin's Enrich in a workspace too. The dev mock's enrich answers there.
+- `docs/feature-requests.md`, in a workspace: the enrichment.
+
+### Tests
+
+- `lambda/api/test/test_feature_request_enrichment_workspace.py` (6 tests, 8 cases):
+  - a job naming a workspace enriches its request against its categories, with the result and its version under its
+    keys, and never the deployment's request of the same id;
+  - a job naming none is the deployment's, as before;
+  - a malformed, null or empty `workspace_id` is refused and changes nothing;
+  - a job continued for time keeps its workspace (the handed-on message names it);
+  - a lease released in a workspace lets the next backfill claim the request again;
+  - deleting a workspace's request deletes its kept enrichments there, never the deployment's of the same id.
+- `lambda/api/test/test_feature_boards_workspace_routes.py`:
+  - the enrich in a workspace queues its requests naming it, and takes its admin (the deployment's group alone 403);
+  - a workspace's edits queue their enrichment naming the workspace, with no raw copies.
+
+  These replace B2a's two tests (the enrich refused; the edits queue no enrichment), for an evaluator.
+- The cross-workspace suite: the enrich's every check, the job naming A.
+- `FeatureRequests.test.tsx` and `e2e/tests/boards-workspace.spec.ts`: in a workspace the Insights tab offers Enrich.
+
+## [7.492.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B2b-1 (voc-mp-g's design, voc-lead.md 21:15; on B4a, 7.491.00): **a
+board's insights and the search act in the request's workspace.** `GET /feature-requests/insights` and `GET
+/feature-requests/search` (and so the assistant's and MCP's search) resolve the request's `X-Workspace-Id` first and
+count and find only that workspace's boards and requests; until now any workspace got B2a's 400. The enrich (`POST
+/feature-requests/insights/enrich`) stays refused in a workspace: the enrichment's message names no workspace yet
+(B2b-2). Promote stays refused too. With no header, nothing changes. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`shared/feature_requests_insights_routes.py`, `feature_requests_search_routes.py`:** each module's own `_scope`
+  resolves the workspace (`request_workspace`, no platform-admin entry; a non-member gets the one 404), then
+  `feature_boards_access.py` `scope_in` builds the scope. The insights read its boards and requests
+  (`requests_of_board`, `list_requests`, `workspace=`). `shared/feature_request_evidence.py`
+  `load_feature_request_evidence` takes `workspace`: its boards (`list_boards`) and its requests' listing partition
+  (`requests_partition`). The deployment's evidence for documents and personas is unchanged (no `workspace`).
+  `feature_boards_access.py` `scope_from_event` goes, its last caller gone. The refusal still answered in a
+  workspace (`NOT_IN_WORKSPACE_YET`, the enrich's and Promote's 400) names only those two now, never the insights and
+  the search that answer there (the dev mock's copy too).
+- `api/test/cross_workspace_pending.py`: the two GET routes leave PHASE_3 (the enrich stays);
+  `api/test/cross_workspace_worlds.py`: both are in `engagement_world`, each with a case naming a board by `?board=`.
+- **The SPA:** in a workspace the Insights tab shows the workspace's insights (B2a's "not available yet" note and its
+  key `insights.notInWorkspace`, every language, go), without the admin's Enrich.
+- The dev mock: the insights and the search read the request's own place's boards; the enrich keeps the 400 in a
+  workspace (`mock-feature-requests.js`, `mock-feature-request-insights.js`).
+- `docs/feature-requests.md`, in a workspace: the insights and the search, B4a's erasure, what is still to come.
+
+### Tests
+
+- The cross-workspace suite: both GET routes, every check (a request inside A holds nothing of B's; B's board id is
+  the unknown one's 404 inside A; without the header the deployment's; B's ids work in B).
+- `lambda/api/test/test_feature_boards_workspace_routes.py`: the insights (a board's, and every visible board's
+  with no `?board=`) and the search in a workspace read its own requests and board (their names and titles carry its
+  mark), the deployment's without the header; a board only the workspace has is searched there and is the unknown
+  board's 404 without the header (its own board list decides); the enrich alone is refused in a workspace. These replace B2a's one test of all three refused (`register --replace`, for an evaluator).
+- `src/pages/FeatureRequests/FeatureRequests.test.tsx`: in a workspace the Insights tab opens its own insights,
+  without Enrich (replacing B2a's note test, `--replace`).
+- `frontend/e2e/tests/boards-workspace.spec.ts`: acme's Insights tab shows its insights, no Enrich, no notice (step 3
+  rewritten; B2a's registered e2e, its digest moves).
+
+## [7.491.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B4a (voc-mp-g's design, voc-lead.md 21:15; after B2a, 7.455.00): **an
+erasure by email reaches every workspace's feedback boards.** A workspace's request and +1 are the same rows under
+`WS#{ws}#FR#{id}` (B1's store). The deployment's erasure by email already found them with its Scan (its filter reads
+the sort key and the address only), but changed a workspace's +1 under the deployment's keys: it read nothing there
+and left the address in place, and its IAM grant let it put and delete under `FR#*` only. Now each row is changed in
+its own place, read from its `pk`. This is tenet D5's half of B2a's filing refusal: until now no erasure could reach
+a request or +1 filed in a workspace. Filing itself stays refused there (B2a's `refuse_filing_in_workspace`) until
+the owner opens it, since a workspace's requests keep no raw copy before B2b (tenet D1). A job that names a
+workspace still leaves the boards to the deployment's erasure, as it leaves the memberships (unchanged,
+`test_named_workspace_erasure.py`). The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`jobs/retention/boards.py`:** each matched row's place comes from its `pk` (`shared/retention.py`
+  `item_scope`; a `WS#` key naming no workspace fails the job before anything of its page changes, never read as
+  the deployment's). A request's REMOVE already used the row's own key. A workspace row's records (its tombstone, the
+  job's own field records) name its `workspace_id`; their key stays the deployment's, where the lineage pass reads a
+  board request's tombstone by its id. That pass already walks every listed workspace once any board row is
+  de-identified (`lineage.py` `_walks_listing`), so a workspace's artifacts citing an erased request are marked. A +1's read, re-key and recount now run in the row's place: a workspace's +1 is
+  re-keyed inside the workspace's partition, never into the deployment's. A workspace's row has no raw copies (none
+  kept in a workspace until B2b), so its sweep reads nothing. The deployment's calls keep their exact shape.
+- **`jobs/retention/boards_rekey.py`:** `current_support`, `rekey` (through `deidentified_support`) and `recount`
+  take the row's `workspace`; `request_id_of` reads a request id from either key (`FR#{id}`, `WS#{ws}#FR#{id}`).
+- **`lib/stacks/retention-worker.ts`:** the worker's PutItem / DeleteItem on voc-feature-requests are pinned to
+  `FR#*` and `WS#ws_??????????????????????????#FR#*` (a workspace id's shape), still never a board's partition. Its
+  reads and updates were already the table's.
+
+### Tests
+
+- `jobs/retention/test/test_board_workspace_erasure.py` (7):
+  - the deployment's erasure reaches a workspace's request (its reporter REMOVEd under its own key) and +1 (re-keyed
+    inside the workspace's partition, a new random id, no address or name, the old row gone, nothing written into the
+    deployment's partition). Red before the change: the +1 kept the address;
+  - another person's rows, the deployment's and another workspace's, stay;
+  - the recount reads the request and its board in the workspace (a service board's totals, from a stale count);
+  - a contact-only +1 and request in a workspace lose the contact and keep their ids, each record naming the workspace;
+  - a workspace's row touches no raw folder of the deployment's;
+  - a `WS#` key naming no workspace fails the job and changes nothing, a good row on its page included (every
+    row's place is checked before any record is put, `BoardEraser.tombstones`).
+- `lib/stacks/processing-stack-retention.test.ts` and `lib/customer-data-deletes.test.ts`: the re-key's grant names
+  both partition patterns (accepted tests whose digests move, for an evaluator).
+
 ## [7.490.00] - 2026-12-09
 
 3h-M3: a rerun of a delta pass keeps what its earlier attempts recorded putting (7.487.00's carry review, a must-fix

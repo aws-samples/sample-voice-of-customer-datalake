@@ -48,16 +48,15 @@ ACCESS_ADMIN: Final = 'admin'
 ACCESS_MEMBER: Final = 'member'
 #: The one public error of a workspace the boards could not resolve (shared/request_workspace.py).
 FAILED_WORKSPACE: Final = 'Failed to open the boards'
-#: The 400 of a boards route still the deployment's only (B2b): Insights, search and Promote read or write the
-#: deployment's requests, never a workspace's, so in any workspace (default too) they are refused, never answered
-#: with the deployment's data under the workspace's name.
-#: The 400 of a new request or +1 in a workspace (B4): they hold the person's address and name, and an erasure by
-#: email (jobs/retention/boards.py) reads only the deployment's board rows, so none is written in a workspace before it
-#: reaches them (tenet D5). The boards, their settings and every other route work there.
-NOT_FILED_IN_WORKSPACE_YET: Final = ("New requests and +1s aren't available in a workspace yet: they will be once an "
-                                     "erasure by email reaches a workspace's boards.")
-NOT_IN_WORKSPACE_YET: Final = ("The feedback boards' insights, search and Promote aren't available in a workspace yet: "
-                               "they read only the deployment's requests.")
+#: The 400 of Promote, the one boards route still the deployment's only (B2b-4): it writes the deployment's
+#: participants, so in any workspace (default too) it is refused, never run on the deployment's people under the
+#: workspace's name (the insights and the search act in a workspace since 7.492.00, the enrich since 7.493.00).
+#: The 400 of a new request or +1 in a workspace. The deployment's erasure by email reaches a workspace's boards since
+#: 7.491.00, but a workspace's own erasure (a job that names it) does not yet (B4b), so filing there waits on that and
+#: on the owner's call (F3; tenet D5). The boards, their settings and every other route work there.
+NOT_FILED_IN_WORKSPACE_YET: Final = "New requests and +1s aren't available in a workspace yet."
+NOT_IN_WORKSPACE_YET: Final = ("Promote isn't available in a workspace yet: it acts only on the deployment's "
+                               "requests and participants.")
 
 
 def board_access(board: Mapping[str, Any], viewer: BoardViewer, company_domains: Iterable[str] = ()) -> str | None:
@@ -132,11 +131,6 @@ def _company_domains() -> list[str]:
     return list(load_settings(engagement_config.participants_table(), workspace=None).get('company_domains', []))
 
 
-def scope_from_event(event: Mapping[str, Any]) -> BoardScope:
-    """The scope of the calling board user (403 for an unknown pool or an unverified email)."""
-    return scope_for(board_viewer(event))
-
-
 def scope_for(viewer: BoardViewer, workspace: WorkspaceScope | None = None) -> BoardScope:
     """The scope of one API call (the engagement Lambda's tables), in ``workspace`` (the deployment's when None)."""
     return BoardScope(viewer, engagement_config.feature_requests_table(), engagement_config.participants_table,
@@ -163,16 +157,18 @@ def share_base(scope: BoardScope) -> str:
 
 
 def refuse_in_workspace(event: Mapping[str, Any]) -> None:
-    """400 ``NOT_IN_WORKSPACE_YET`` when the request names any workspace (default included), for the routes still the
-    deployment's only: Insights, search, Promote (B2b). Called first in each. The header alone decides, unresolved:
-    every caller who names one, member or not, reads the same 400, which says nothing of the workspace, and these
-    routes stay pending in the cross-workspace suite (they resolve none) until B2b moves them."""
+    """400 ``NOT_IN_WORKSPACE_YET`` when the request names any workspace (default included), for the one route still
+    the deployment's only: Promote (B2b-4; the insights and the search act in a workspace since 7.492.00, the enrich
+    since 7.493.00). Called first in it. The header alone decides, unresolved: every caller who names one, member or
+    not, reads the same 400, which says nothing of the workspace, and the route stays pending in the cross-workspace
+    suite (it resolves none) until B2b-4 moves it."""
     if names_a_workspace(event):
         raise ValidationError(NOT_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)
 
 
 def refuse_filing_in_workspace(scope: BoardScope) -> None:
-    """400 ``NOT_FILED_IN_WORKSPACE_YET`` for a new request or +1 in a workspace (B4: until an erasure by email reaches
-    its boards), called once the route found its board or request there (another place's id is still the one 404)."""
+    """400 ``NOT_FILED_IN_WORKSPACE_YET`` for a new request or +1 in a workspace (until a workspace's own erasure by
+    email reaches its boards, B4b, and the owner opens filing there, F3), called once the route found its board or
+    request there (another place's id is still the one 404)."""
     if scope.workspace is not None:
         raise ValidationError(NOT_FILED_IN_WORKSPACE_YET, code=NOT_PER_WORKSPACE_YET_CODE)

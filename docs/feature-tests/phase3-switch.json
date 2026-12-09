@@ -111323,6 +111323,346 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.491.00",
+      "aliases": [
+        "7.491.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B4a (voc-mp-g's design, voc-lead.md 21:15; after B2a, 7.455.00): an erasure by email reaches every workspace's feedback boards.",
+      "source": {
+        "changelog": "7.491.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_the_deployments_erasure_reaches_a_workspaces_request_and_support_in_their_own_place",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_another_persons_rows_in_the_deployment_and_another_workspace_stay_as_they_are",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_request_is_recounted_with_its_own_boards_template",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_contact_only_support_and_request_lose_the_contact_and_keep_their_ids",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_ws_key_naming_no_workspace_fails_the_job_and_changes_nothing",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_malformed_support_fails_the_job_before_any_row_of_its_page_changes",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is inside the retention worker's erasure job (jobs/retention/boards.py, boards_rekey.py) and its IAM grant: no page, route or control changes, so no browser flow shows it. A workspace's request or +1 cannot be filed through the app yet (7.455.00 refuses it), so no e2e can make the row it erases; the unit tests run the real handler on a workspace's rows.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.492.00",
+      "aliases": [
+        "7.492.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B2b-1 (voc-mp-g's design, voc-lead.md 21:15; on B4a, 7.491.00): a board's insights and the search act in the request's workspace.",
+      "source": {
+        "changelog": "7.492.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_insights_and_search_in_a_workspace_read_its_own_requests",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fabb110dd5eeb0e60b484eda8e1c2551c5ad307fa2e1e0752239f24ae4c46e04",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_board_only_a_workspace_has_is_searched_there_and_unknown_outside",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fabb110dd5eeb0e60b484eda8e1c2551c5ad307fa2e1e0752239f24ae4c46e04",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts",
+          "title": "feedback boards in a workspace > a workspace's board is its own; the deployment's list does not show it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d979aadfe8bcb5e757fc29ca97b4149002611f0da4230a7983f79243e265b197",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
+    },
+    {
+      "id": "7.493.00",
+      "aliases": [
+        "7.493.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B2b-2 (voc-mp-g's design, voc-lead.md 21:15; on B2b-1, 7.492.00): a workspace's requests are enriched in that workspace.",
+      "source": {
+        "changelog": "7.493.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_a_workspace_enriches_its_request_against_its_categories",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_no_workspace_is_the_deployments_as_before",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_naming_a_malformed_workspace_is_refused_and_changes_nothing[malformed]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_job_continued_for_time_keeps_its_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_a_released_lease_in_a_workspace_lets_the_next_backfill_claim_it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_request_enrichment_workspace.py::test_deleting_a_workspaces_request_deletes_its_kept_enrichments_there",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0e083d3c7931a942e26690b7e27c981ae54e8040fc3a90eb4c98bee9af7330cc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fabb110dd5eeb0e60b484eda8e1c2551c5ad307fa2e1e0752239f24ae4c46e04",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/FeatureRequests/FeatureRequests.test.tsx",
+          "name": "the page tabs > in a workspace opens its own Insights, with the admin’s Enrich (7.493.00: the enrich acts in the workspace)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b034cd202dcb88f1c59ddd64d6c250cde19d1935219d1b84a9622fdd863df0c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/boards-workspace.spec.ts",
+          "title": "feedback boards in a workspace > a workspace's board is its own; the deployment's list does not show it",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d979aadfe8bcb5e757fc29ca97b4149002611f0da4230a7983f79243e265b197",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
+    },
+    {
+      "id": "7.494.00",
+      "aliases": [
+        "7.494.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B2b-3 (voc-mp-g's design, voc-lead.md 21:15; on B2b-2, 7.493.00): a workspace's board requests and +1s keep their raw copies in that workspace.",
+      "source": {
+        "changelog": "7.494.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py::test_a_workspaces_request_and_support_are_archived_under_its_own_prefix_by_its_own_profile",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f20f355e280f5c56fe738183148d6be4c942a6594420c343ae7e2c85d0a340d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py::test_the_deployments_profile_opts_no_workspace_in_and_a_workspaces_none_of_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f20f355e280f5c56fe738183148d6be4c942a6594420c343ae7e2c85d0a340d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_feature_requests_raw_workspace.py::test_the_deployments_copy_is_under_raw_as_before",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f20f355e280f5c56fe738183148d6be4c942a6594420c343ae7e2c85d0a340d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/raw-copies.test.ts",
+          "name": "raw copies: the API writers > the engagement API may put a workspace's board copies under ws/{one id}/raw/feature_requests/ only (7.494.00)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5e30641d5c99f3d3684ec9f1f1d5b3fc0507b2f085b1289b4bec861613f0658b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_erasing_a_workspaces_board_rows_clears_that_workspaces_exports_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_workspace_erasure.py::test_a_workspaces_rows_raw_folders_are_swept_in_the_workspace_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3dc4d1ad1b6bdb325fa7e54c5b4779cdd3665862a6468eb7c34795e1c27a811f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_feature_boards_workspace_routes.py::test_a_workspaces_edits_archive_and_enrich_in_the_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fabb110dd5eeb0e60b484eda8e1c2551c5ad307fa2e1e0752239f24ae4c46e04",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is where the engagement API writes a workspace's board requests' raw copies (ws/{ws}/raw/feature_requests/) and the erasure's sweep of them: no page, route answer or control changes, so no browser flow shows it; and a workspace's request cannot be filed through the app yet (7.455.00 refuses it). The unit tests write and sweep the real objects in a moto bucket.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -1165,8 +1165,9 @@ def _phases(walk: Walk) -> list[str]:
     board's ballots, its exports and its projects' lineage marks only; the deployment's erasure by email walks
     ``email_senders`` right after the participants, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
-    and the lineage passes. The feedback boards and the workspace
-    memberships are the deployment's (not keyed by workspace); its whole-source sweep is default's own job's alone
+    and the lineage passes. The feedback boards (every workspace's rows too, since 7.491.00: the deployment's Scan
+    reaches them) and the workspace memberships are walked by the deployment's erasure only, never by a job that names
+    a workspace; its whole-source sweep is default's own job's alone
     (7.475.00), after its people phases, before its exports. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only)."""

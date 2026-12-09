@@ -12,17 +12,21 @@ from unittest.mock import MagicMock
 import pytest
 from cross_workspace_worlds import (
     _BOARD_IDS,
+    _REPORTER,
+    A_MARK,
     ADA,
     ADA_MEMBER_ONLY,
     BEA,
     WS_A,
     WS_B,
     World,
+    _seed_boards,
     _seed_workspace,
     engagement_world,
 )
 
 from shared.feature_boards_access import NOT_FILED_IN_WORKSPACE_YET, NOT_IN_WORKSPACE_YET
+from shared.feature_requests_store import support_id_for as _support_id_for
 
 #: A deployment admin (the ``admins`` group) who is only a viewer of A (cross_workspace_worlds.py seeds sub-vic).
 VIC_DEPLOYMENT_ADMIN = {'sub': 'sub-vic', 'cognito:username': 'vic', 'cognito:groups': '[admins, users]'}
@@ -77,23 +81,28 @@ def test_a_new_request_or_support_is_refused_in_a_workspace_and_stores_nothing_t
     assert world.doubles['enrich'].called
 
 
-def test_a_workspaces_edits_write_no_raw_copy_and_queue_no_enrichment_the_deployments_do(world, monkeypatch):
-    """The raw copies (the deployment's source profile) and the enrichment's self-invoke (no workspace in its message)
-    are the deployment's only until B2b: a request's edit or a +1's edit in A reaches neither; the same edits without
-    the header (the deployment's rows under A's ids) reach both, as before."""
+def test_a_workspaces_edits_archive_and_enrich_in_the_workspace(world, monkeypatch):
+    """A request's edit or a +1's edit in A archives its raw copy in A (7.494.00: ``archive_*`` given A's scope, its
+    own ws/{ws}/raw/ and profile) and queues the request's enrichment naming A (7.493.00); the same edits without the
+    header (the deployment's rows under A's ids) archive and enrich as the deployment's, as before."""
     from shared import feature_requests_routes as routes
+    from shared.ws_repo import WorkspaceScope
 
     archive_request, archive_support = MagicMock(name='archive_request'), MagicMock(name='archive_support')
     monkeypatch.setattr(routes, 'archive_request', archive_request)
     monkeypatch.setattr(routes, 'archive_support', archive_support)
     request = f"/feature-requests/{A_IDS['request_id']}"
     support = f"{request}/supports/{A_IDS['support_id']}"
+    enrich = world.doubles['enrich']
     assert world.call('PUT', request, ws=WS_A, body={'title': 'Renamed'})[0] == 200
     assert world.call('PUT', support, ws=WS_A, body={})[0] == 200
-    assert (archive_request.called, archive_support.called, world.doubles['enrich'].called) == (False, False, False)
+    assert (archive_request.call_args.args[1], archive_support.call_args.args[1]) == (WorkspaceScope(WS_A),) * 2
+    assert enrich.call_args.args[1].get('workspace_id') == WS_A
+    enrich.reset_mock()
     assert world.call('PUT', request, ws=None, body={'title': 'Renamed'})[0] == 200
     assert world.call('PUT', support, ws=None, body={})[0] == 200
-    assert (archive_request.called, archive_support.called, world.doubles['enrich'].called) == (True, True, True)
+    assert (archive_request.call_args.args[1], archive_support.call_args.args[1]) == (None, None)
+    assert 'workspace_id' not in enrich.call_args.args[1]
 
 
 @pytest.mark.parametrize(('method', 'path', 'body'), ADMIN_WRITES)
@@ -118,16 +127,52 @@ def test_a_workspaces_board_has_no_share_link_the_deployments_has(world):
             assert links == {''}
 
 
-@pytest.mark.parametrize(('method', 'path'), [
-    pytest.param('GET', '/feature-requests/insights', id='insights'),
-    pytest.param('POST', '/feature-requests/insights/enrich', id='enrich'),
-    pytest.param('GET', '/feature-requests/search', id='search'),
-])
-def test_insights_and_search_are_refused_in_a_workspace_and_answer_outside(world, method, path):
-    status, body = world.call(method, path, ws=WS_A)
-    assert (status, body['error']) == (400, NOT_IN_WORKSPACE_YET)
-    status, _ = world.call(method, path, ws=None)
-    assert status == 200
+def test_the_enrich_queues_a_workspaces_requests_naming_it_and_takes_its_admin(world):
+    """B2b-2 (7.493.00): the enrich in A queues A's requests, the job's message naming A; a deployment admin who is
+    only A's viewer is refused, A's admin outside the deployment's group is not; without the header the deployment's
+    as before (a job naming no workspace)."""
+    enrich = world.doubles['enrich']
+    status, _ = world.call('POST', '/feature-requests/insights/enrich', ws=WS_A, caller=VIC_DEPLOYMENT_ADMIN)
+    assert (status, enrich.called) == (403, False)
+    status, body = world.call('POST', '/feature-requests/insights/enrich', ws=WS_A, caller=ADA_MEMBER_ONLY)
+    assert (status, body['queued']) == (200, 1)
+    assert enrich.call_args.args[1] == {
+        'engagement_job': 'enrich_feature_request', 'request_ids': [A_IDS['request_id']], 'workspace_id': WS_A}
+    enrich.reset_mock()
+    status, body = world.call('POST', '/feature-requests/insights/enrich', ws=None)
+    assert (status, body['queued']) == (200, 1)
+    assert 'workspace_id' not in enrich.call_args.args[1]
+
+
+def test_insights_and_search_in_a_workspace_read_its_own_requests(world):
+    """B2b-1 (7.492.00): a board's insights and the search read the workspace's boards and requests, never the
+    deployment's of the same ids; without the header the deployment's, as before."""
+    query = {'board': A_IDS['board_ref']}
+    for ws, mark in ((WS_A, A_MARK), (None, 'before workspaces')):
+        status, insights = world.call('GET', '/feature-requests/insights', ws=ws, query=query)
+        assert (status, insights['board']['label'], insights['totals']['requests']) == (200, f'{mark} roadmap', 1)
+        # The board's requests themselves, and every visible board's (no ?board=): the place's own.
+        assert [row['title'] for row in insights['top']] == [f'{mark} offline mode']
+        status, every = world.call('GET', '/feature-requests/insights', ws=ws)
+        assert (status, [row['title'] for row in every['top']]) == (200, [f'{mark} offline mode'])
+        status, found = world.call('GET', '/feature-requests/search', ws=ws, query=query)
+        assert (status, [item['title'] for item in found['items']]) == (200, [f'{mark} offline mode'])
+
+
+def test_a_board_only_a_workspace_has_is_searched_there_and_unknown_outside(world):
+    """The workspace's own board list decides what the search reads (shared/feature_request_evidence.py
+    ``_open_board_ids``): a board with no deployment twin is found in A, and is the unknown board's 404 without the
+    header."""
+    from shared import engagement_config
+    from shared.ws_repo import WorkspaceScope
+
+    ids = {'board_ref': 'brd_000000c1', 'empty_board': 'brd_000000c2', 'request_id': 'fr_00000000000000c1'}
+    ids['support_id'] = _support_id_for(ids['request_id'], _REPORTER)
+    _seed_boards(engagement_config.feature_requests_table(), WorkspaceScope(WS_A), ids, 'cedar')
+    query = {'board': ids['board_ref']}
+    status, found = world.call('GET', '/feature-requests/search', ws=WS_A, query=query)
+    assert (status, [item['title'] for item in found['items']]) == (200, ['cedar offline mode'])
+    assert world.call('GET', '/feature-requests/search', ws=None, query=query)[0] == 404
 
 
 def test_promote_is_refused_in_default_whose_requests_are_its_own(world):

@@ -17,7 +17,7 @@ import type { VocProcessingStack } from '../stacks/processing-stack-consolidated
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_LIBRARY_PREFIX,
   WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_OBJECTS_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
-  WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
+  WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from '../stacks/core-buckets';
 import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
@@ -128,6 +128,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       // ws/{one id}/projects/*/product_docs/extracted/*: the document generator's read of a workspace's product
       // sources' text (3h-S8: the extract runs in its job's workspace), beside the deployment's below.
       raw.arnForObjects(WORKSPACE_PRODUCT_SOURCE_TEXT_READ),
+      // ws/{one id}/raw/feature_requests/*: the engagement API's write-once Puts of a workspace's board copies, as
+      // raw/feature_requests/* below for the deployment's (7.494.00).
+      raw.arnForObjects(WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS),
       ingestion.s3ImportBucket.arnForObjects('*'),
       core.websiteBucket.arnForObjects('*'),
     ]),

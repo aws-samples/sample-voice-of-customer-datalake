@@ -7,6 +7,10 @@ the app release::
     raw/feature_requests/{YYYY}/{MM}/{DD}/{request id}/{sha16}.json    the request
     raw/feature_requests/{YYYY}/{MM}/{DD}/{support id}/{sha16}.json    one +1
 
+A workspace's request or +1 is archived in that workspace (7.494.00, B2b-3): under ``ws/{ws}/raw/feature_requests/…``
+(shared/raw_copy.py's scope), and only under the workspace's own saved ``feature_requests`` profile; the deployment's
+profile opts no workspace in.
+
 The day is the request's / the +1's own ``created_at``, so every version of one lands in one
 folder; a +1 has its own folder (its id is stable per person and request), so a request folder
 holds only versions of the request. The archived content is what the person submitted and what
@@ -16,8 +20,8 @@ row's bookkeeping, so an admin's triage writes no new version.
 
 Boards are not a feedback source: nothing here is queued into voc-feedback (a product decision
 not made yet). The copy is OPT-IN: written only when an admin has saved a ``feature_requests``
-source profile that permits one (the copies hold reporters' and supporters' emails, which an
-erasure by email does not reach yet). Under a redact / summary-only profile none is written
+source profile that permits one (the copies hold reporters' and supporters' emails; an erasure by email deletes
+them, jobs/retention/boards.py, a workspace's in its own ``ws/{ws}/raw/``). Under a redact / summary-only profile none is written
 (privacy wins), and an unreadable profile writes none. A failed write is logged; the request or
 +1 is stored all the same.
 """
@@ -30,6 +34,7 @@ from typing import Any, Final
 
 from shared.archive_keys import archive_key_stem
 from shared.raw_copy import app_json_copy, source_permits_raw_copy
+from shared.ws_repo import WorkspaceScope
 
 __all__ = ['archive_request', 'archive_support']
 
@@ -49,20 +54,23 @@ def _day(created_at: object) -> date:
     return datetime.now(UTC).date()
 
 
-def _archive(item_id: object, content: Mapping[str, Any]) -> str | None:
+def _archive(item_id: object, content: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
     if not isinstance(item_id, str) or not item_id or not source_permits_raw_copy(
-            FEATURE_REQUESTS_SOURCE, require_profile=True):
+            FEATURE_REQUESTS_SOURCE, require_profile=True, scope=workspace):
         return None
     return app_json_copy(FEATURE_REQUESTS_SOURCE, _day(content.get('created_at')), archive_key_stem(item_id),
-                         dict(content), FEATURE_REQUESTS_SOURCE)
+                         dict(content), FEATURE_REQUESTS_SOURCE, workspace)
 
 
-def archive_request(request: Mapping[str, Any]) -> str | None:
-    """Keep the request's submitted content (``REQUEST_CONTENT``) as a new version; its URI, or None."""
-    return _archive(request.get('request_id'), {key: request[key] for key in REQUEST_CONTENT if key in request})
+def archive_request(request: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
+    """Keep the request's submitted content (``REQUEST_CONTENT``) as a new version, in its place (``workspace``, the
+    deployment's when None; required, so a caller never writes to the deployment's raw/ by forgetting it); its URI, or
+    None."""
+    return _archive(request.get('request_id'), {key: request[key] for key in REQUEST_CONTENT if key in request},
+                    workspace)
 
 
-def archive_support(support: Mapping[str, Any]) -> str | None:
-    """Keep one +1 (its values, name, email) as a new version; its URI, or None."""
+def archive_support(support: Mapping[str, Any], workspace: WorkspaceScope | None) -> str | None:
+    """Keep one +1 (its values, name, email) as a new version, in its place; its URI, or None."""
     return _archive(support.get('support_id'),
-                    {key: value for key, value in support.items() if key not in _SUPPORT_BOOKKEEPING})
+                    {key: value for key, value in support.items() if key not in _SUPPORT_BOOKKEEPING}, workspace)

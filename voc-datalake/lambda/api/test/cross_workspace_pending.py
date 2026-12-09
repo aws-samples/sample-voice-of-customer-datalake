@@ -206,16 +206,9 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /review/<share_id>/comments',
         'POST /review/<share_id>/comments/<comment_id>/replies',
     }),
-    'feature_requests_insights_routes.py': frozenset({
-        'GET /feature-requests/insights',
-        'POST /feature-requests/insights/enrich',
-    }),
     # Promote writes the deployment's participants (refused in a workspace until their seam opens): B2b.
     'feature_requests_routes.py': frozenset({
         'POST /feature-requests/<request_id>/promote',
-    }),
-    'feature_requests_search_routes.py': frozenset({
-        'GET /feature-requests/search',
     }),
     # A token is minted inside a workspace and pins it.
     # The public unsubscribe finds the workspace from its token.

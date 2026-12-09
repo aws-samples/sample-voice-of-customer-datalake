@@ -53,7 +53,9 @@ from shared.llm_json import first_json_object
 from shared.logging import logger
 from shared.participants_send import JOB_FIELD
 from shared.prompt_safety import data_block
+from shared.scoped_keys import named_in
 from shared.tables import get_aggregates_table
+from shared.ws_repo import WorkspaceScope, message_scope
 
 PROMPT_VERSION: Final = '1.0.0'
 ENRICH_JOB: Final = 'enrich_feature_request'
@@ -121,12 +123,14 @@ def wants_backfill(request: Mapping[str, Any]) -> bool:
 
 # ── Queueing (the routes' side; never raises) ─────────────────────────────────
 
-def _invoke(payload: dict[str, Any]) -> bool:
+def _invoke(payload: dict[str, Any], workspace: WorkspaceScope | None = None) -> bool:
+    """Queue one job; in a workspace the message names it (shared/scoped_keys.py ``named_in``: ``workspace_id`` from
+    the request's resolved scope), so the job reads and writes that workspace's request (``run``)."""
     function = engagement_config.engagement_function()
     if not function:
         return False
     try:
-        invoke_lambda_async(function, payload)
+        invoke_lambda_async(function, named_in(payload, workspace))
     except Exception:
         # The request is stored all the same; the admin backfill picks it up later.
         logger.warning('Feature request enrichment not queued', exc_info=True)
@@ -134,22 +138,23 @@ def _invoke(payload: dict[str, Any]) -> bool:
     return True
 
 
-def queue(request_ids: Sequence[str]) -> list[str]:
-    """Queue ``request_ids`` in jobs of at most ``MAX_IDS_PER_JOB``; the ids whose job was queued."""
+def queue(request_ids: Sequence[str], workspace: WorkspaceScope | None = None) -> list[str]:
+    """Queue ``request_ids`` (of ``workspace``, the deployment's when None) in jobs of at most ``MAX_IDS_PER_JOB``;
+    the ids whose job was queued."""
     queued: list[str] = []
     ids = [request_id for request_id in dict.fromkeys(request_ids) if is_id(request_id, REQUEST_PREFIX)]
     for start in range(0, len(ids), MAX_IDS_PER_JOB):
         chunk = ids[start:start + MAX_IDS_PER_JOB]
-        if _invoke({JOB_FIELD: ENRICH_JOB, 'request_ids': chunk}):
+        if _invoke({JOB_FIELD: ENRICH_JOB, 'request_ids': chunk}, workspace):
             queued.extend(chunk)
     return queued
 
 
-def _claim(table: Any, request_id: str, now: datetime) -> bool:
+def _claim(table: Any, request_id: str, now: datetime, workspace: WorkspaceScope | None = None) -> bool:
     """Set ``enrich_queued_at`` unless another backfill claimed the request less than the lease ago."""
     return conditional_write(
         table.update_item,
-        Key=request_key(request_id),
+        Key=request_key(request_id, workspace=workspace),
         UpdateExpression='SET #lease = :now',
         ConditionExpression='attribute_exists(pk) AND (attribute_not_exists(#lease) OR #lease < :cutoff)',
         ExpressionAttributeNames={'#lease': BACKFILL_LEASE_FIELD},
@@ -158,7 +163,7 @@ def _claim(table: Any, request_id: str, now: datetime) -> bool:
     )
 
 
-def release_claims(table: Any, request_ids: Sequence[str]) -> None:
+def release_claims(table: Any, request_ids: Sequence[str], workspace: WorkspaceScope | None = None) -> None:
     """Drop the lease of claimed requests whose job could not be queued, so the next call retries them.
 
     Best-effort: the jobs that were queued already ran their invoke, so a failed release is logged and
@@ -166,14 +171,15 @@ def release_claims(table: Any, request_ids: Sequence[str]) -> None:
     """
     for request_id in request_ids:
         try:
-            conditional_write(table.update_item, Key=request_key(request_id), UpdateExpression='REMOVE #lease',
+            conditional_write(table.update_item, Key=request_key(request_id, workspace=workspace),
+                              UpdateExpression='REMOVE #lease',
                               ConditionExpression='attribute_exists(pk)',
                               ExpressionAttributeNames={'#lease': BACKFILL_LEASE_FIELD})
         except (ClientError, BotoCoreError):  # a refusal, or a connection / timeout error
             logger.warning('Enrichment lease not released', extra={'request_id': request_id}, exc_info=True)
 
 
-def claim_for_backfill(table: Any, request_ids: Sequence[str]) -> list[str]:
+def claim_for_backfill(table: Any, request_ids: Sequence[str], workspace: WorkspaceScope | None = None) -> list[str]:
     """The ``request_ids`` this backfill may queue: each one claimed with a lease (``BACKFILL_LEASE``).
 
     A second click (or a retried POST) before the jobs ran finds the rows claimed and queues nothing,
@@ -181,14 +187,14 @@ def claim_for_backfill(table: Any, request_ids: Sequence[str]) -> list[str]:
     """
     moment = datetime.now(UTC)
     return [request_id for request_id in dict.fromkeys(request_ids)
-            if is_id(request_id, REQUEST_PREFIX) and _claim(table, request_id, moment)]
+            if is_id(request_id, REQUEST_PREFIX) and _claim(table, request_id, moment, workspace)]
 
 
-def queue_if_stale(request: Mapping[str, Any]) -> None:
-    """After a create or an edit: queue the request when its text is not enriched yet."""
+def queue_if_stale(request: Mapping[str, Any], workspace: WorkspaceScope | None = None) -> None:
+    """After a create or an edit: queue the request (of ``workspace``) when its text is not enriched yet."""
     request_id = request.get('request_id')
     if isinstance(request_id, str) and is_stale(request):
-        _invoke({JOB_FIELD: ENRICH_JOB, 'request_id': request_id})
+        _invoke({JOB_FIELD: ENRICH_JOB, 'request_id': request_id}, workspace)
 
 
 # ── The model call ────────────────────────────────────────────────────────────
@@ -254,15 +260,18 @@ def failed_enrichment(sha: str) -> dict[str, Any]:
 
 # ── The job ───────────────────────────────────────────────────────────────────
 
-def enrichment_version_key(request_id: str, enrichment: Mapping[str, Any]) -> dict[str, str]:
-    """``FR#{id}`` / ``ENRICH#{enriched_at}#{text_sha16}``: one kept enrichment result of the request.
+def enrichment_version_key(request_id: str, enrichment: Mapping[str, Any],
+                           workspace: WorkspaceScope | None = None) -> dict[str, str]:
+    """``FR#{id}`` / ``ENRICH#{enriched_at}#{text_sha16}``: one kept enrichment result of the request, in its
+    request's partition (``WS#{ws}#FR#{id}`` in a workspace).
 
     Both parts are always set by ``build_enrichment``; a result without them is a bug, never an ``ENRICH##`` key.
     """
     enriched_at, sha = enrichment['enriched_at'], enrichment['text_sha16']
     if not isinstance(enriched_at, str) or not enriched_at or not isinstance(sha, str) or not sha:
         raise ValueError('an enrichment result names its enriched_at and text_sha16')
-    return {'pk': request_key(request_id)['pk'], 'sk': f'{ENRICHMENT_VERSION_SK_PREFIX}{enriched_at}#{sha}'}
+    return {'pk': request_key(request_id, workspace=workspace)['pk'],
+            'sk': f'{ENRICHMENT_VERSION_SK_PREFIX}{enriched_at}#{sha}'}
 
 
 def _unchanged(names: dict[str, str], values: dict[str, Any], request: Mapping[str, Any], field: str) -> str:
@@ -275,7 +284,8 @@ def _unchanged(names: dict[str, str], values: dict[str, Any], request: Mapping[s
     return f'#{field} = :{field}'
 
 
-def store_enrichment(table: Any, request: Mapping[str, Any], enrichment: Mapping[str, Any]) -> bool:
+def store_enrichment(table: Any, request: Mapping[str, Any], enrichment: Mapping[str, Any],
+                     workspace: WorkspaceScope | None = None) -> bool:
     """Write ``enrichment`` while the row exists with the title / description it was computed from;
     False when the request was deleted or edited meanwhile (the newer edit queued its own job).
 
@@ -286,23 +296,25 @@ def store_enrichment(table: Any, request: Mapping[str, Any], enrichment: Mapping
     values: dict[str, Any] = {':e': dict(enrichment)}
     same = [_unchanged(names, values, request, field) for field in ('title', 'description')]
     stored = conditional_write(
-        table.update_item, Key=request_key(str(request['request_id'])), UpdateExpression='SET #e = :e',
+        table.update_item, Key=request_key(str(request['request_id']), workspace=workspace),
+        UpdateExpression='SET #e = :e',
         ConditionExpression=' AND '.join(['attribute_exists(pk)', *same]),
         ExpressionAttributeNames=names, ExpressionAttributeValues=values)
     # A failed call derived nothing: only a result the model gave is kept, so a request that keeps failing
     # adds no row per backfill.
     if stored and enrichment.get('status') == STATUS_OK:
-        keep_enrichment_version(table, str(request['request_id']), enrichment)
+        keep_enrichment_version(table, str(request['request_id']), enrichment, workspace)
     return stored
 
 
-def keep_enrichment_version(table: Any, request_id: str, enrichment: Mapping[str, Any]) -> None:
+def keep_enrichment_version(table: Any, request_id: str, enrichment: Mapping[str, Any],
+                            workspace: WorkspaceScope | None = None) -> None:
     """Keep one stored result as ``FR#{id}`` / ``ENRICH#{enriched_at}#{sha}``, write-once.
 
     Best-effort like a kept Silver version: a failure is logged and never undoes the stored result.
     """
     try:
-        item = {**enrichment_version_key(request_id, enrichment), 'request_id': request_id,
+        item = {**enrichment_version_key(request_id, enrichment, workspace), 'request_id': request_id,
                 ENRICHMENT_FIELD: dict(enrichment)}
         conditional_write(table.put_item, Item=item, ConditionExpression='attribute_not_exists(pk)')
     except (ClientError, BotoCoreError, ValueError):  # a refusal, a connection error, a result without its key parts
@@ -310,8 +322,10 @@ def keep_enrichment_version(table: Any, request_id: str, enrichment: Mapping[str
                        exc_info=True)
 
 
-def enrich_request(table: Any, request: Mapping[str, Any], categories_config: list[dict]) -> str:
-    """Enrich one request row; ``'ok'``, ``'failed'`` or ``'changed'`` (not written: a newer edit won)."""
+def enrich_request(table: Any, request: Mapping[str, Any], categories_config: list[dict],
+                   workspace: WorkspaceScope | None = None) -> str:
+    """Enrich one request row of ``workspace``; ``'ok'``, ``'failed'`` or ``'changed'`` (not written: a newer edit
+    won)."""
     sha = text_sha16(request)
     try:
         answer, model_id = _ask_model(build_prompt(request, categories_config))
@@ -320,17 +334,19 @@ def enrich_request(table: Any, request: Mapping[str, Any], categories_config: li
         logger.warning('Feature request enrichment failed', extra={'request_id': request.get('request_id')},
                        exc_info=True)
         enrichment = failed_enrichment(sha)
-    if not store_enrichment(table, request, enrichment):
+    if not store_enrichment(table, request, enrichment, workspace):
         return 'changed'
     return str(enrichment['status'])
 
 
-def _categories() -> list[dict]:
+def _categories(workspace: WorkspaceScope | None = None) -> list[dict]:
+    """The categories the requests are enriched against: ``workspace``'s own (since 7.08.00 each workspace's,
+    ``load_categories_config``), the deployment's when None."""
     table = get_aggregates_table()
     if table is None:
         return []
     try:
-        return load_categories_config(table)
+        return load_categories_config(table, workspace)
     except Exception:
         logger.warning('Categories config unreadable; enriching against the defaults', exc_info=True)
         return []
@@ -355,21 +371,27 @@ def _out_of_time(context: Any) -> bool:
 
 
 def run(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
-    """One enrichment job: each listed request in turn, the rest handed on when time runs low."""
+    """One enrichment job: each listed request in turn, the rest handed on when time runs low. In the place its
+    message names (shared/ws_repo.py ``message_scope``: a workspace's, or the deployment's when it names none; a
+    malformed ``workspace_id`` is refused, never run deployment-wide; its Bedrock calls are counted to that place)."""
+    refused, workspace = message_scope(event)
+    if refused:
+        logger.warning('Enrichment job naming no valid workspace refused')
+        return {'status': 'refused'}
     ids = _event_ids(event)
     if not ids:
         logger.warning('Enrichment job without a valid request id')
         return {'status': 'ignored'}
     table = engagement_config.feature_requests_table()
-    categories = _categories()
+    categories = _categories(workspace)
     outcomes: dict[str, int] = {}
     for index, request_id in enumerate(ids):
         if index and _out_of_time(context):
-            queue(ids[index:])
+            queue(ids[index:], workspace)
             return {'status': 'continued', **outcomes}
-        request = get_request(table, request_id)
+        request = get_request(table, request_id, workspace=workspace)
         outcome = 'missing' if request is None else (
-            enrich_request(table, request, categories) if wants_backfill(request) else 'fresh')
+            enrich_request(table, request, categories, workspace) if wants_backfill(request) else 'fresh')
         outcomes[outcome] = outcomes.get(outcome, 0) + 1
     logger.info('Feature request enrichment job done', extra=outcomes)
     return {'status': 'done', **outcomes}

@@ -59,8 +59,18 @@ page changes: it covers the row's raw copies, deleted whatever the REMOVE then d
 not hold (the contact changed since the scan). A promote (shared/feature_requests_promote.py) makes each +1's
 contact a participant, so after this no later promote finds the address again.
 
+**A workspace's boards (7.455.00's B2a, this since its B4):** a workspace's request and +1 are the same rows under
+``WS#{ws}#FR#{id}`` (shared/feature_requests_store.py). The Scan matches them as it matches the deployment's (its
+filter reads the sort key and the address only), so the deployment's erasure by email reaches every workspace's
+boards; a job that names a workspace leaves them to it, as it leaves the memberships (handler.py ``_phases``;
+test_named_workspace_erasure.py). Each row is changed in
+its own place, read from its ``pk`` (shared/retention.py ``item_scope``: a ``WS#`` key naming no workspace fails the
+job): a request's REMOVE by its own key, a +1's re-key, read and recount under the workspace's keys
+(``boards_rekey.py``). A workspace's row's raw copies are under its own ``ws/{ws}/raw/feature_requests/…``
+(7.494.00, shared/feature_requests_raw.py), which its sweep deletes, never the deployment's folder of the same ids.
+
 On voc-feature-requests the worker reads (Scan, GetItem, Query), updates, and puts / deletes rows
-under ``FR#*`` only (the re-key). A request whose reporter was erased counts as erased evidence for
+under ``FR#*`` and ``WS#{ws}#FR#*`` only (the re-key). A request whose reporter was erased counts as erased evidence for
 the lineage pass (``lineage.py``): documents and personas listing it in ``input_feature_request_ids``
 are marked like for an erased review.
 """
@@ -75,7 +85,7 @@ from typing import Any, Final
 from boto3.dynamodb.conditions import Attr, ConditionBase
 from botocore.exceptions import ClientError
 
-from jobs.retention import boards_rekey
+from jobs.retention import boards_rekey, exports
 from jobs.retention.copies import tombstone_record
 from jobs.retention.runs import MODE_ERASE, note_erased_source
 from shared import retention
@@ -84,6 +94,7 @@ from shared.aws import is_conditional_check_failure
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
 from shared.feature_requests_store import request_key
 from shared.retention import BOARD_COUNTER
+from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso
 from shared.ws_repo import WorkspaceScope
 
@@ -130,7 +141,8 @@ def erase_filter(value: str) -> ConditionBase:
 
 def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
     """One page of matching rows, with only the fields this pass reads: the keys and ids, and which address matched
-    (a +1's ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``)."""
+    (a +1's ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``): every place's,
+    the deployment's and each workspace's."""
     names = {f'#{name}': name for name in _PROJECTION}
     kwargs: dict[str, Any] = {
         'Limit': PAGE_SIZE, 'FilterExpression': erase_filter(value),
@@ -146,19 +158,16 @@ def _kind(row: Mapping[str, Any]) -> str:
     return _REQUEST_SK if row.get('sk') == _REQUEST_SK else _SUPPORT_SK_PREFIX
 
 
-def _request_id(row: Mapping[str, Any]) -> str:
-    return str(row.get('request_id') or str(row['pk']).removeprefix('FR#'))
-
-
 def _item_id(row: Mapping[str, Any]) -> str:
     """The request id (META) or the old support id (a +1): the raw folder's name (never a tombstone's)."""
     if _kind(row) == _REQUEST_SK:
-        return _request_id(row)
+        return boards_rekey.request_id_of(row)
     return str(row.get('support_id') or str(row['sk']).removeprefix(_SUPPORT_SK_PREFIX))
 
 
 def raw_folder(row: Mapping[str, Any]) -> str | None:
-    """``raw/feature_requests/{YYYY}/{MM}/{DD}/{stem}/`` of the row, or None without a readable ``created_at``."""
+    """``raw/feature_requests/{YYYY}/{MM}/{DD}/{stem}/`` of the row (a workspace's under its ``ws/{ws}/``, its ``pk``'s
+    place), or None without a readable ``created_at``."""
     created_at = row.get('created_at')
     if not isinstance(created_at, str):
         return None
@@ -166,27 +175,36 @@ def raw_folder(row: Mapping[str, Any]) -> str | None:
         day = datetime.fromisoformat(created_at.replace('Z', '+00:00')).date()
     except ValueError:
         return None
-    return f'raw/{BOARDS_SOURCE}/{day:%Y/%m/%d}/{archive_key_stem(_item_id(row))}/'
+    return scoped_object_key(retention.item_scope(row),
+                             f'raw/{BOARDS_SOURCE}/{day:%Y/%m/%d}/{archive_key_stem(_item_id(row))}/')
 
 
 def is_support(row: Mapping[str, Any]) -> bool:
     return _kind(row) == _SUPPORT_SK_PREFIX
 
 
+def _place(row: Mapping[str, Any]) -> dict[str, str]:
+    """A workspace row's ``workspace_id`` for its records (7.491.00), none for the deployment's: the record's key stays
+    the deployment's (the lineage pass reads a board request's tombstone by its id alone, lineage.py), and a
+    ``WS#`` key naming no workspace fails here (shared/retention.py ``item_scope``)."""
+    scope = retention.item_scope(row)
+    return {} if scope is None else {'workspace_id': scope.ws}
+
+
 def tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str,
               new_support_id: str | None = None) -> dict[str, Any]:
     """One de-identified row's record: ids, the run, the legal basis and ``deidentified_at`` (nothing is deleted: no
-    ``deleted_at``), never the email or any content.
+    ``deleted_at``), and a workspace row's ``workspace_id``; never the email or any content.
 
     A +1's record names ``new_support_id`` (its id after the re-key), never the email-derived old id."""
-    request_id = _request_id(row)
+    request_id = boards_rekey.request_id_of(row)
     if not is_support(row):
         return {**tombstone_record(run, BOARDS_SOURCE, request_id, STORE_BOARDS, now, action='deidentified'),
-                'feature_request_id': request_id}
+                'feature_request_id': request_id, **_place(row)}
     if not new_support_id:
         raise ValueError('a +1 tombstone names the re-keyed support id')
     return {**tombstone_record(run, BOARDS_SOURCE, new_support_id, STORE_BOARDS, now, action='deidentified'),
-            'feature_request_id': request_id, 'support_id': new_support_id}
+            'feature_request_id': request_id, 'support_id': new_support_id, **_place(row)}
 
 
 def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, field: str = _CONTACT) -> dict[str, Any]:
@@ -195,10 +213,10 @@ def job_tombstone(run: Mapping[str, Any], row: Mapping[str, Any], now: str, fiel
     request's id, the run and the legal basis only. A request's id tombstone is put only if new, so each erasure that
     changes a request also leaves this record of its own; a +1 whose contact alone matched gets one too. A page read
     again (a resumed or rerun job) writes one more. Its time is ``deidentified_at``, as every de-identification's."""
-    request_id = _request_id(row)
+    request_id = boards_rekey.request_id_of(row)
     key = f"{request_id}#{field.split('_', 1)[0]}#{secrets.token_hex(8)}"
     return {**tombstone_record(run, BOARDS_SOURCE, key, STORE_BOARDS, now, action='deidentified'),
-            'feature_request_id': request_id, 'field': field}
+            'feature_request_id': request_id, 'field': field, **_place(row)}
 
 
 def _delete_folder(s3: Any, bucket: str, folder: str) -> int:
@@ -282,7 +300,15 @@ class BoardEraser:
 
     def tombstones(self, rows: Sequence[Mapping[str, Any]]) -> None:
         """One tombstone per request row, one PutItem each, before any row changes (copies.write_tombstones'
-        rule). A +1's is written in ``erase``, right before its re-key: its new id is decided there."""
+        rule). A +1's is written in ``erase``, right before its re-key: its new id is decided there. First, every row's
+        place (shared/retention.py ``item_scope``): a ``WS#`` key naming no workspace fails the job here, before any
+        record is put or any row of the page changes; then each workspace's exports are closed (exports.py
+        ``note_workspace``)."""
+        places = {place for place in (retention.item_scope(row) for row in rows) if place is not None}
+        for place in places:
+            # A workspace's export copies its ws/{ws}/raw/, these rows' copies with it (7.494.00): closed before any of
+            # them goes, cleared by the `exports` phase.
+            exports.note_workspace(self._run, place, self._aggregates)
         now = now_iso()
         for row in rows:
             own, contact = self.matched(row)
@@ -314,7 +340,7 @@ class BoardEraser:
         row changed or went since, and a crash between the sweep and the change leaves a row a rerun still matches.
         The second sweep takes what a route's edit archived meanwhile, the change held or not (the module's docstring
         says what remains). A row whose change does not hold (gone, or its contact changed meanwhile) is not
-        counted."""
+        counted. (A ``WS#`` key naming no workspace already failed the job in ``tombstones``.)"""
         self._sweep(row)
         changed = self._erase_row(row)
         # Once more, whatever the change did (7.72.03): the routes write, then archive (put_support_route,
@@ -332,6 +358,8 @@ class BoardEraser:
         folder = raw_folder(row)
         if folder is None or not self._bucket:
             return
+        # (a workspace's own folder has no migration copy: the copy is of the deployment's raw/, and
+        # migration_copy_key answers None for a key outside it)
         copied = retention.migration_copy_key(folder, self._copy) if self._copy is not None else None
         for each in ([copied] if copied is not None else []) + [folder]:
             self._run['deleted_objects'] += _delete_folder(self._s3, self._bucket, each)
@@ -346,8 +374,12 @@ class BoardEraser:
         # still precedes the change. The read leaves a race until the write: the transaction's Delete holds only while
         # the +1 is as read (its updated_at, boards_rekey.rekey), so an edit landing between them cancels it, and the +1
         # is read again and tried again, at most MAX_TRIES times (then the job fails, SupportKeptChanging).
-        request_id = _request_id(row)
-        current = boards_rekey.current_support(self._table, request_id, _item_id(row))
+        request_id = boards_rekey.request_id_of(row)
+        # The +1's own place: its re-key, reads and recount stay there (named only for a workspace's +1, so the
+        # deployment's calls keep their shape).
+        place = retention.item_scope(row)
+        in_place: dict[str, Any] = {} if place is None else {'workspace': place}
+        current = boards_rekey.current_support(self._table, request_id, _item_id(row), **in_place)
         if current is None:
             return False
         if not own:
@@ -355,18 +387,18 @@ class BoardEraser:
         support_id = boards_rekey.new_support_id()
         for attempt in range(MAX_TRIES):
             if attempt:
-                current = boards_rekey.current_support(self._table, request_id, _item_id(row))
+                current = boards_rekey.current_support(self._table, request_id, _item_id(row), **in_place)
                 if current is None:
                     return False  # its tombstone names an id never stored: random, it ties nobody to the +1
             # The same new id each try: the tombstone's put is the same key, so the +1 keeps one tombstone.
             self._aggregates.put_item(Item=tombstone(self._run, current, now_iso(), support_id))
             # The contact as the +1 holds it now (7.72.03), not as the scan saw it: one changed since keeps its value.
             also = {'also': frozenset({_CONTACT})} if self.matched(current)[1] else {}
-            outcome = boards_rekey.rekey(self._table, current, support_id, **also)
+            outcome = boards_rekey.rekey(self._table, current, support_id, **also, **in_place)
             if outcome == boards_rekey.SUPPORT_GONE:
                 return False
             if outcome == boards_rekey.SUPPORT_REKEYED:
-                boards_rekey.recount(self._table, request_id)
+                boards_rekey.recount(self._table, request_id, **in_place)
                 return True
         raise boards_rekey.SupportKeptChanging(f'A +1 of request {request_id} kept changing while an address was '
                                                'being erased from it')

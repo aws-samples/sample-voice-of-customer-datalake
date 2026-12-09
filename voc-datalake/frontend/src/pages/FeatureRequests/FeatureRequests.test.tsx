@@ -261,12 +261,11 @@ describe('the page tabs', () => {
     expect(await screen.findByText('3 boards, admin true')).toBeInTheDocument()
   })
 
-  it('in a workspace says Insights are not available there yet, and renders none of the deployment’s', async () => {
+  it('in a workspace opens its own Insights, with the admin’s Enrich (7.493.00: the enrich acts in the workspace)', async () => {
     setCurrentWorkspace(ACME)
     try {
       renderPage(ADMIN, '/feature-requests/insights')
-      expect(await screen.findByRole('note')).toHaveTextContent("Insights aren't available in a workspace yet")
-      expect(screen.queryByTestId('insights-stub')).not.toBeInTheDocument()
+      expect(await screen.findByText('3 boards, admin true')).toBeInTheDocument()
     } finally {
       setCurrentWorkspace(null)
     }

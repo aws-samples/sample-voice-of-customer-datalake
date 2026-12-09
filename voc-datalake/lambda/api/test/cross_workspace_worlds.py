@@ -1756,6 +1756,9 @@ WORLDS: dict[str, Callable[[Any], Any]] = {
     # Included by the engagement handler (the feedback boards and their requests, B2a).
     'feature_boards_routes.py': engagement_world,
     'feature_requests_routes.py': engagement_world,
+    # Included by the engagement handler (B2b-1): a board's insights and the search, over the same world.
+    'feature_requests_insights_routes.py': engagement_world,
+    'feature_requests_search_routes.py': engagement_world,
 }
 
 #: (handler file, "METHOD /path") -> how to call it: exactly the workspace-scoped routes.
@@ -2430,6 +2433,16 @@ CASES: dict[tuple[str, str], RouteCase] = {
     ('feature_requests_routes.py', 'GET /feature-requests'): RouteCase(
         ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()}, query={'board': '{board_ref}'},
         without_a_workspace=_AS_BEFORE),
+    # B2b-1 (7.492.00): a board's insights and the search read the place's own boards and requests.
+    **{(module, route): RouteCase(
+        ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()}, query={'board': '{board_ref}'},
+        without_a_workspace=_AS_BEFORE)
+       for module, route in (('feature_requests_insights_routes.py', 'GET /feature-requests/insights'),
+                             ('feature_requests_search_routes.py', 'GET /feature-requests/search'))},
+    # B2b-2 (7.493.00): the enrich queues the place's own requests, the job's message naming A (check 4).
+    ('feature_requests_insights_routes.py', 'POST /feature-requests/insights/enrich'): RouteCase(
+        no_ids="the header is its only id: check 1 (it queues the place's own requests)", body={},
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True, payload_names_a='enrich'),
     ('feature_requests_routes.py', 'POST /feature-requests'): RouteCase(
         ids={side: {'board_ref': ids['board_ref']} for side, ids in _BOARD_IDS.items()},
         body={'board': '{board_ref}', 'title': 'Dark mode', 'description': 'Please'},

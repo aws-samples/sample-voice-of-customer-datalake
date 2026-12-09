@@ -23,9 +23,10 @@ from shared.dynamo_paging import iter_query
 from shared.dynamo_values import text_or_none as _optional_text
 from shared.engagement_config import feature_requests_table
 from shared.feature_boards_store import SEEDED_BOARD_ID, list_boards
-from shared.feature_requests_store import REQUESTS_PARTITION, board_id_of, supporters_of
+from shared.feature_requests_store import board_id_of, requests_partition, supporters_of
 from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.problem_aggregation import UNCATEGORIZED  # the one spelling of a missing category
+from shared.ws_repo import WorkspaceScope
 
 # Request rows one load reads at most. A row is a few KB, so this keeps one load well inside a
 # Lambda's memory and a few seconds of reads; past it the result says ``truncated``.
@@ -64,10 +65,10 @@ def _folded(values: Sequence[str] | None) -> frozenset[str] | None:
     return folded or None
 
 
-def _open_board_ids(table: Any) -> frozenset[str]:
-    """The ids of every non-archived board. A table with no board yet (never seeded) holds only
-    requests filed before boards, which belong to the seeded board."""
-    boards = list_boards(table)
+def _open_board_ids(table: Any, workspace: WorkspaceScope | None = None) -> frozenset[str]:
+    """The ids of every non-archived board of the place (``workspace``, the deployment's when None). A place with no
+    board yet (never seeded) holds only requests filed before boards, which belong to the seeded board."""
+    boards = list_boards(table, workspace=workspace)
     if not boards:
         return frozenset({SEEDED_BOARD_ID})
     return frozenset(str(board['board_id']) for board in boards
@@ -75,8 +76,8 @@ def _open_board_ids(table: Any) -> frozenset[str]:
 
 
 def _allowed_boards(table: Any, board_ids: Sequence[str] | None,
-                    visible_board_ids: Collection[str] | None) -> frozenset[str]:
-    allowed = _open_board_ids(table)
+                    visible_board_ids: Collection[str] | None, workspace: WorkspaceScope | None = None) -> frozenset[str]:
+    allowed = _open_board_ids(table, workspace)
     if board_ids is not None:
         allowed &= frozenset(board_ids)
     if visible_board_ids is not None:
@@ -137,9 +138,9 @@ def slim_request(item: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _request_rows(table: Any, cutoff: str | None) -> Iterator[dict[str, Any]]:
+def _request_rows(table: Any, cutoff: str | None, workspace: WorkspaceScope | None = None) -> Iterator[dict[str, Any]]:
     condition = 'gsi1pk = :p'
-    values: dict[str, str] = {':p': REQUESTS_PARTITION}
+    values: dict[str, str] = {':p': requests_partition(workspace=workspace)}
     if cutoff is not None:
         condition += ' AND gsi1sk >= :c'
         values[':c'] = cutoff
@@ -158,23 +159,24 @@ def _ranked(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def load_feature_request_evidence(
     *, board_ids: Sequence[str] | None = None, days: int | None = None,
     categories: Sequence[str] | None = None, statuses: Sequence[str] | None = None, query: str | None = None,
-    limit: int = 200, visible_board_ids: Collection[str] | None = None,
+    limit: int = 200, visible_board_ids: Collection[str] | None = None, workspace: WorkspaceScope | None = None,
 ) -> FeatureRequestEvidence:
     """The board requests matching every given filter (None = no filter on that field).
 
     ``categories`` match the enrichment's category case-insensitively (``uncategorized`` = none
     yet); ``statuses`` the request status; ``query`` every whitespace-separated term, in the
-    title, description or problem summary. Archived boards never count.
+    title, description or problem summary. Archived boards never count. ``workspace``: that workspace's boards and
+    requests only (the search in a workspace, 7.492.00), the deployment's when None, as before.
     """
     table = feature_requests_table()
-    boards = _allowed_boards(table, board_ids, visible_board_ids)
+    boards = _allowed_boards(table, board_ids, visible_board_ids, workspace)
     if not boards:
         return FeatureRequestEvidence([], 0, False)
     filters = _Filters(boards=boards, cutoff=_cutoff(days), categories=_folded(categories),
                        statuses=_folded(statuses), terms=tuple((query or '').lower().split()))
     matched: list[dict[str, Any]] = []
     scanned = 0
-    for row in _request_rows(table, filters.cutoff):
+    for row in _request_rows(table, filters.cutoff, workspace):
         scanned += 1
         if _matches(row, filters):
             matched.append(slim_request(row))

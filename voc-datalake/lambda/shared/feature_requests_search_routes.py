@@ -6,8 +6,9 @@
 ``status`` take one value or a comma list; a named board the caller may not use is a 404 like on
 every board route. ``days`` is 0 to 3650 (0 = all time), ``limit`` 1 to 100 (default 25); anything else
 is a 400. Included in ``engagement_handler.py`` BEFORE ``feature_requests_routes``, so ``search``
-is never read as a request id. A request that names a workspace (default too) is a 400 (``shared.feature_boards_access``
-``refuse_in_workspace``): the search reads the deployment's requests only, until B2b.
+is never read as a request id. In a workspace (7.492.00, B2b-1) the request's workspace is resolved first (``_scope``:
+a non-member gets the one 404) and the search reads that workspace's boards and requests only; without the header the
+deployment's, as before.
 """
 from __future__ import annotations
 
@@ -17,9 +18,10 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
 from shared.exceptions import ValidationError
-from shared.feature_boards_access import BoardScope, refuse_in_workspace, scope_from_event
+from shared.feature_boards_access import FAILED_WORKSPACE, BoardScope, scope_in
 from shared.feature_request_evidence import load_feature_request_evidence
 from shared.logging import tracer
+from shared.request_workspace import request_workspace
 
 app = Router()
 
@@ -57,6 +59,17 @@ def _query(params: Mapping[str, str]) -> str | None:
     return query or None
 
 
+# jscpd:ignore-start — the same function as shared/feature_requests_insights_routes.py's, kept in each route module:
+# the cross-workspace detector reads one module (allowlisted for clones_struct too).
+def _scope() -> BoardScope:
+    """The request's workspace resolved first (a non-member: the one 404), then its scope (the route's own call: the
+    cross-workspace detector reads one module)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_WORKSPACE, elevate=False)
+    return scope_in(event, context)
+# jscpd:ignore-end of the accepted pair
+
+
 def _board_ids(scope: BoardScope, refs: list[str] | None) -> list[str] | None:
     """The named boards' ids (by id or slug; 404 when one is invisible), None = every visible board."""
     return None if refs is None else [str(scope.board(ref)['board_id']) for ref in refs]
@@ -65,17 +78,16 @@ def _board_ids(scope: BoardScope, refs: list[str] | None) -> list[str] | None:
 @app.get('/feature-requests/search')
 @tracer.capture_method
 def search_requests() -> dict[str, Any]:
-    refuse_in_workspace(app.current_event.raw_event)  # the deployment's requests only (B2b)
+    scope = _scope()
     params = app.current_event.query_string_parameters or {}
     limit = _int_param(params, 'limit', default=DEFAULT_LIMIT, low=1, high=MAX_LIMIT)
     days = _int_param(params, 'days', default=0, low=0, high=MAX_DAYS)  # 0 = all time
     query = _query(params)
     categories, statuses = _list_param(params, 'category'), _list_param(params, 'status')
-    scope = scope_from_event(app.current_event.raw_event)
     board_ids = _board_ids(scope, _list_param(params, 'board'))
     visible = [str(board['board_id']) for board in scope.boards()]
     evidence = load_feature_request_evidence(
         board_ids=board_ids, days=days, categories=categories, statuses=statuses, query=query,
-        limit=limit, visible_board_ids=visible,
+        limit=limit, visible_board_ids=visible, workspace=scope.workspace,
     )
     return {'success': True, 'items': evidence.items, 'total': evidence.total, 'truncated': evidence.truncated}

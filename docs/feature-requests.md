@@ -184,17 +184,25 @@ an unverified one: 403); `name` comes from the token when there is one, else fro
 `already_supported`, `board_archived`, `board_paused` (409) and `rate_limited` (429).
 
 **In a workspace** (the request's `X-Workspace-Id`, resolved first by every board and request route but
-Insights, search and Promote, `shared/request_workspace.py`): the caller must be its member (anyone else gets the one 404), the boards, requests,
-+1s and rate counters are the workspace's own (the data model below), and a board admin is an app-pool member whose
-role there is `admin`, never the deployment's `admins` group. A request that names no workspace is the deployment's,
-as before. Not yet in a workspace: **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or
-request is found; the board says so instead of New request and +1): it holds the person's address and name, and an
-erasure by email reaches only the deployment's board rows until a workspace's boards are walked too (B4, tenet D5).
-Then any member will post and +1, a viewer too, as on the deployment's boards, where every app user may: posting
-feedback is not editing the workspace. The raw copies and the enrichment (the readers' slice); Insights, search and Promote, which read only the deployment's requests, so a request that names any
-workspace (default too) gets a 400 (`not_per_workspace_yet`) and the Insights tab says so; and the board pool's
-public pages, which send no workspace, so a workspace's board has no share link until `/board/{workspace slug}/{board
-slug}`.
+Promote, `shared/request_workspace.py`): the caller must be its member (anyone else gets the one 404), the
+boards, requests, +1s and rate counters are the workspace's own (the data model below), and a board admin is an
+app-pool member whose role there is `admin`, never the deployment's `admins` group. A board's insights and the search
+count and find the workspace's own requests (7.492.00); its requests are enriched against its own categories, each
+job's message naming the workspace, and the enrich queues its own (7.493.00); their raw copies are kept under its
+own `ws/{ws}/raw/feature_requests/`, by its own saved `feature_requests` profile, never the deployment's (7.494.00).
+An erasure by email reaches every workspace's board rows, each
+changed in its own partition (7.491.00, the Erasure section). A request that names no workspace is the deployment's,
+as before. Not yet in a workspace:
+
+- **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
+  instead of New request and +1). It waits on two things: a workspace's own erasure by email reaching its boards
+  (today only the deployment's erasure does, 7.491.00; a job that names the workspace leaves them, B4b, D5), and the
+  owner's call (F3). Then any member will post and +1, a viewer too, as on the deployment's boards, where every app
+  user may: posting feedback is not editing the workspace;
+- Promote, which still reads only the deployment's requests and writes its participants: a request that names any
+  workspace (default too) gets a 400 (`not_per_workspace_yet`);
+- the board pool's public pages, which send no workspace, so a workspace's board has no share link until
+  `/board/{workspace slug}/{board slug}`.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
@@ -264,7 +272,8 @@ Table `voc-feature-requests-<suffix>` (pk/sk, index `gsi1`, the Core KMS key, po
 
 The participants table holds the derived sign-up row `SETTINGS` / `board_audience` (above).
 
-**A workspace's boards (the store's workspace form; no route passes a workspace yet):** every row above under
+**A workspace's boards (the store's workspace form; the routes pass the request's workspace, its raw copies are
+under its own `ws/{ws}/raw/feature_requests/…`):** every row above under
 `WS#{ws}#` (`WS#{ws}#BOARD#{id}`, `WS#{ws}#SLUG#{slug}`, `WS#{ws}#BOARDS#SEEDED`, `WS#{ws}#FR#{id}`,
 `WS#{ws}#RATE#…`), the listings `WS#{ws}#BOARDS` and `WS#{ws}#FRS`. A slug is unique within its workspace, the
 Sales board is seeded by the workspace's own first read, and the counters are the workspace's own. A workspace's
@@ -295,12 +304,17 @@ What people file is also kept in the raw lake, write-once (`lambda/shared/featur
 - a +1 on create and on every edit: its own folder `raw/feature_requests/{y}/{m}/{d}/<support id>/<sha16>.json`
   (the support id is stable per person and request), holding its field values, name and email.
 
+A workspace's request or +1 is kept the same way under that workspace's own
+`ws/{ws}/raw/feature_requests/{y}/{m}/{d}/<id>/<sha16>.json` (7.494.00), by that workspace's own saved profile: the
+deployment's profile opts no workspace in, and a workspace's none of the deployment's. A workspace's export copies
+its `ws/{ws}/raw/`, these copies with it.
+
 Nothing more than the row stores: no status, totals or bookkeeping, so an admin's triage writes no new version.
 The copies are **opt-in**: none is written until an admin saves a `feature_requests` source profile (Administration → Privacy & access → Source policies) that permits one; under `redact` or `summary_only` none is written either, and an
 unreadable profile writes none. Opt-in because the copies hold reporters' and supporters' emails. Deleting a request or
 a +1 (`DELETE /feature-requests/{id}`, `DELETE …/supports/{id}`) does not delete its raw copies (the raw lake keeps
 history); an erasure by email removes the copies of that person's requests and +1s that still exist
-([Erasure](#erasure)), and a whole-source erasure of `feature_requests` removes them all. The copies of a request or a
+([Erasure](#erasure)), and a whole-source erasure of `feature_requests` removes the deployment's (`raw/feature_requests/`); a workspace's copies, under `ws/{ws}/raw/feature_requests/` since 7.494.00, are not reached by it yet. The copies of a request or a
 +1 deleted before an erasure by email are never reached by it: the erasure finds a row's raw folder through the row,
 which no longer exists (a gap older than 7.72.03; follow-up 3g2-orphan,
 [multi-workspace.md](multi-workspace.md)). Until it is built, a whole-source erasure of `feature_requests` is the one
@@ -335,7 +349,8 @@ enrichment: {status: 'ok' | 'failed', category, subcategory, sentiment: positive
   re-enrichment after an edit or a backfill replaces the row's `enrichment` without losing the earlier one
   (TENETS.md D1). A result a newer edit refused, or a failed model call, keeps no version; a failed version write is
   logged and never undoes the stored result. Deleting a request deletes its kept versions with its +1s.
-- **Backfill.** `POST /feature-requests/insights/enrich` (app admins) queues up to 200 requests with no enrichment,
+- **Backfill.** `POST /feature-requests/insights/enrich` (app admins; in a workspace, its admins, 7.493.00) queues
+  up to 200 requests with no enrichment,
   a stale one or a failed one → `{queued, remaining}`. The route fans out: it async-invokes one job per batch of 10
   itself (at most 20 invokes), so no job is needed to start another batch. A job hands on only its OWN unfinished
   ids when its 60 s run gets short, and only after it enriched at least one of them, so the longest chain is the
@@ -378,7 +393,9 @@ without a source, or with the source `feature_requests`, also reaches the boards
    `deidentified_at`, never `deleted_at`: the row stays; a record written before 7.390.00 (7.338.00's
    follow-ups) keeps its `deleted_at`; no content, no `ttl`), one PutItem each, before the row changes. A request's
    is keyed by its request id. A +1's is keyed by its NEW support id (step 3) and never names the old one;
-2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`);
+2. deletes every version under the row's raw-copy folder (`raw/feature_requests/{y}/{m}/{d}/<id>/`; a workspace's
+   row's under its own `ws/{ws}/raw/feature_requests/…`, 7.494.00, whose exports are closed first and cleared later in
+   the run, since an export copies that folder);
 3. **de-identifies** the row. A request: `reporter_email` / `reporter_name` are removed. A +1: its id is derived
    from the request and the email (above), so removing the email alone would leave an id anyone who knows the
    email can recompute. The worker therefore **re-keys** it (`lambda/jobs/retention/boards_rekey.py`): one
@@ -388,10 +405,16 @@ without a source, or with the source `feature_requests`, also reaches the boards
    supporter, so the +1 count does not drop. The request's title, description and fields stay: they are the
    board's shared content. The request row itself stores no support id (its own id is random).
 
+Every workspace's board rows (`WS#{ws}#FR#…`) are matched by the same Scan and changed in their own partition
+(7.491.00): the request's REMOVE under its own key, a +1's re-key, read and recount under the workspace's keys. Only
+the deployment's erasure does this: a job that names a workspace leaves its boards to the deployment's erasure (B4b
+moves them into the workspace's own job, before filing opens there).
+
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an
 erased review. On the table the worker holds `Scan`, `GetItem`, `Query` and `UpdateItem`, and `PutItem` /
-`DeleteItem` only on the request partitions (`FR#*`, by `dynamodb:LeadingKeys`), for the re-key. An `AUDIT#delete`
+`DeleteItem` only on the request partitions (`FR#*` and a workspace's `WS#<one id>#FR#*`, 7.491.00, by
+`dynamodb:LeadingKeys`), for the re-key. An `AUDIT#delete`
 row of a +1 removed before the erasure still names that +1's old id (audit rows are never changed). Text a person
 typed into a description or a free-text field (a name, a note) is not searched: edit or delete such a request by
 hand; a contact address is matched (below).

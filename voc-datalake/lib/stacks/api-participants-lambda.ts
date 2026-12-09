@@ -22,6 +22,7 @@ import { appVersion } from '../utils/connector-version';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
 import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS } from './core-buckets';
 
 /** Base physical name (before `uniqueName()`); also its POWERTOOLS_SERVICE_NAME. */
 const ENGAGEMENT_API_FUNCTION_BASE_NAME = 'voc-engagement-api';
@@ -62,8 +63,9 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   // model the picker or a capacity fallback lands on (the stack's shared managed policies: no new resource).
   grantClaudeModels(role, 'invoke');
   // The boards' raw copies (lambda/shared/feature_requests_raw.py): write-once versions of each request
-  // and +1, under the feature_requests prefix only. No read, no delete.
+  // and +1, under the feature_requests prefix only, the deployment's and a workspace's (7.494.00). No read, no delete.
   rawDataBucket.grantPut(role, 'raw/feature_requests/*');
+  rawDataBucket.grantPut(role, WORKSPACE_RAW_FEATURE_REQUESTS_OBJECTS);
   if (sender !== undefined) role.addToPolicy(sesSendStatement(stack, sender));
   // The send continuation invokes this function by NAME: grantInvoke() would make the role's
   // policy depend on the function that depends on the role.

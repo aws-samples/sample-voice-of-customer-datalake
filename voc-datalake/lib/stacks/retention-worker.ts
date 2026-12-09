@@ -86,9 +86,11 @@
  *     for review when it holds the address). With no ListBucket a missing
  *     key answers 403, which the code takes for "cannot be judged", never a failure;
  *   - feature requests: Scan / GetItem / Query / UpdateItem (an erasure by email de-identifies the person's board
- *     requests: REMOVE their email and name) and PutItem / DeleteItem pinned to `FR#*` (a +1's id derives from the
- *     email, so it is RE-KEYED: put under a new random id, the old row deleted, totals recomputed); their raw
- *     copies under `raw/feature_requests/` go with the raw grant above;
+ *     requests: REMOVE their email and name) and PutItem / DeleteItem pinned to `FR#*` and a workspace's
+ *     `WS#{ws}#FR#*` (7.491.00's B4a: a workspace's board rows; a +1's id derives from the email, so it is RE-KEYED: put
+ *     under a new random id in its own partition, the old row deleted, totals recomputed); their raw copies under
+ *     `raw/feature_requests/` go with the raw grant above, and a workspace's under its own
+ *     `ws/{ws}/raw/feature_requests/` (7.494.00) with the workspace raw grant (`WORKSPACE_RAW_LAYER_PREFIX`);
  *   - workspaces: Scan (an erasure by email finds the membership rows that hold the email: the table has no email
  *     index; a paged, time-budgeted Scan once per job, never on a request path, lambda/jobs/retention/members.py) and
  *     UpdateItem pinned to `WS#*` and to the attributes `email` and `name` (REMOVEd from a `MEMBER#` row; IAM cannot
@@ -183,8 +185,10 @@ const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
  * grants.ts `MIGRATION_MARK_PARTITION`, `MIGRATION_MARK_READ_ATTRIBUTES`, LOCKSTEP with lambda/shared/migration_mark.py):
  * 7.460.00, past the mark an erasure that stays the deployment's still reaches default's copies (`migrating_default`),
  * though default is `active` then. */
-/** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the only rows the worker re-keys. */
-const FEATURE_REQUEST_PARTITIONS = 'FR#*';
+/** The request partitions of voc-feature-requests (`FR#{id}`: META + its +1s), the deployment's and, since 7.491.00's
+ *  B4a, a workspace's (`WS#{ws}#FR#{id}`, a workspace id being `ws_` and 26 characters), the only rows the worker
+ *  re-keys (lambda/jobs/retention/boards_rekey.py). */
+const FEATURE_REQUEST_PARTITIONS = ['FR#*', `WS#${WORKSPACE_ID_PATTERN}#FR#*`] as const;
 /** The workspace partitions of voc-workspaces (`WS#{ws}`: META and the MEMBER# rows), the only rows it updates. */
 const WORKSPACE_PARTITIONS = 'WS#*';
 /** What an erasure by email removes from a membership row, and the key the update names. */
@@ -675,7 +679,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   });
   grantProjectsAccess(walks, projectsTable);
   // Boards: read + de-identify a request; RE-KEY an erased +1 (one transaction: Put the de-identified row under a new
-  // random id, Delete the email-derived one), so Put/Delete are pinned to the request partitions (FR#*), never boards.
+  // random id, Delete the email-derived one), so Put/Delete are pinned to the request partitions (FR#*, and a
+  // workspace's WS#{ws}#FR#*), never boards.
   // 7.84.00: the boards' and the memberships' reads and updates, none a delete or a put, in a customer-managed policy
   // of their own, `RetentionReadsPolicy`, built in every build and attached to this role alone: the role's inline
   // policy keeps every delete and audit put, and with the engineering agents' puts and delete it would otherwise pass
@@ -705,7 +710,7 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     // (the table only: the erasure reads no index of it, boards.py and boards_rekey.py)
     resources: [featureRequestsTable.tableArn],
   }));
-  grantKeyScopedWrites(featureRequestsTable, role, ['PutItem', 'DeleteItem'], [FEATURE_REQUEST_PARTITIONS]);
+  grantKeyScopedWrites(featureRequestsTable, role, ['PutItem', 'DeleteItem'], [...FEATURE_REQUEST_PARTITIONS]);
   // Workspace memberships (lambda/jobs/retention/members.py): find the rows that hold the erased email (Scan: no
   // email index), then REMOVE email and name, on `WS#*` and those two attributes only, asking for no returned values.
   reads.addStatements(new iam.PolicyStatement({

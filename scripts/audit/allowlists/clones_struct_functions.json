@@ -115,18 +115,21 @@
     {
       "files": [
         "voc-datalake/lambda/shared/feature_boards_routes.py",
-        "voc-datalake/lambda/shared/feature_requests_routes.py"
+        "voc-datalake/lambda/shared/feature_requests_routes.py",
+        "voc-datalake/lambda/shared/feature_requests_insights_routes.py",
+        "voc-datalake/lambda/shared/feature_requests_search_routes.py"
       ],
       "name": "_scope",
-      "reason": "each boards route module's own workspace resolution (7.455.00): the cross-workspace detector (api/test/test_cross_workspace_routes.py) reads one module, so the request_workspace call must be in the route's own module"
+      "reason": "each boards route module's own workspace resolution (7.455.00; insights and search 7.492.00): the cross-workspace detector (api/test/test_cross_workspace_routes.py) reads one module, so the request_workspace call must be in the route's own module"
     },
     {
       "files": [
         "voc-datalake/lambda/shared/feature_boards_routes.py",
-        "voc-datalake/lambda/shared/feature_requests_routes.py"
+        "voc-datalake/lambda/shared/feature_requests_routes.py",
+        "voc-datalake/lambda/shared/feature_requests_insights_routes.py"
       ],
       "name": "_admin_scope",
-      "reason": "each boards route module's own admin gate (7.455.00): api/test/test_route_admin_gates.py reads a module's own `if not ...is_admin: raise AuthorizationError` functions as a route's gate, so it must be in the route's own module"
+      "reason": "each boards route module's own admin gate (7.455.00; the enrich 7.493.00): api/test/test_route_admin_gates.py reads a module's own `if not ...is_admin: raise AuthorizationError` functions as a route's gate, so it must be in the route's own module"
     }
   ]
 }

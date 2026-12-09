@@ -15,8 +15,10 @@ bound was reached.
 ``MAX_BACKFILL`` requests with no enrichment, a stale one (title / description changed) or a failed
 one; answers ``{queued, remaining}``. Call it again once the queued jobs finished for the rest.
 
-Both read the deployment's requests only: a request that names a workspace (default too) is a 400
-(``shared.feature_boards_access`` ``refuse_in_workspace``), until B2b.
+In a workspace (7.492.00, B2b-1) the insights resolve the request's workspace first (``_scope``: a non-member gets the
+one 404) and count that workspace's boards and requests only; without the header the deployment's, as before. The
+enrich acts in it too (7.493.00, B2b-2): the workspace's own admin queues its requests, whose job's message names the
+workspace (shared/feature_requests_enrich.py).
 """
 from __future__ import annotations
 
@@ -26,9 +28,9 @@ from typing import Any, Final
 
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared.engagement_identity import require_board_admin
-from shared.exceptions import ValidationError
-from shared.feature_boards_access import BoardScope, refuse_in_workspace, scope_for, scope_from_event
+from shared.engagement_identity import ADMIN_REQUIRED
+from shared.exceptions import AuthorizationError, ValidationError
+from shared.feature_boards_access import FAILED_WORKSPACE, BoardScope, scope_in
 from shared.feature_requests_enrich import (
     ENRICHMENT_FIELD,
     STATUS_OK,
@@ -46,6 +48,7 @@ from shared.feature_requests_store import (
 )
 from shared.logging import logger, tracer
 from shared.problem_aggregation import UNCATEGORIZED
+from shared.request_workspace import request_workspace
 
 app = Router()
 
@@ -127,18 +130,39 @@ def _scoped_requests(scope: BoardScope, ref: str | None) -> tuple[dict[str, Any]
     """``(the named board or None, its requests / every visible board's)``, newest first, bounded."""
     if ref:
         board = scope.board(ref)
-        return board, requests_of_board(scope.table, str(board['board_id']))
+        return board, requests_of_board(scope.table, str(board['board_id']), workspace=scope.workspace)
     visible = {str(board['board_id']) for board in scope.boards()}
-    return None, [request for request in list_requests(scope.table) if board_id_of(request) in visible]
+    return None, [request for request in list_requests(scope.table, workspace=scope.workspace)
+                  if board_id_of(request) in visible]
+
+
+# jscpd:ignore-start — the same two functions as shared/feature_boards_routes.py's, kept in each route module: the
+# cross-workspace detector and api/test/test_route_admin_gates.py read one module (allowlisted for clones_struct too).
+def _scope(*, write: bool = False) -> BoardScope:
+    """The request's workspace resolved first (a non-member: the one 404; fresh for a write), then its scope (the
+    route's own call: the cross-workspace detector reads one module)."""
+    event = app.current_event.raw_event
+    context = request_workspace(event, FAILED_WORKSPACE, fresh=write, elevate=False)
+    return scope_in(event, context)
+
+
+def _admin_scope() -> BoardScope:
+    """A board admin's write: the scope (fresh), or 403 ``ADMIN_REQUIRED`` unless the caller is the board admin there
+    (in a workspace its admin, else the deployment's ``admins`` group). The route's admin gate
+    (api/test/test_route_admin_gates.py)."""
+    scope = _scope(write=True)
+    if not scope.viewer.is_admin:
+        raise AuthorizationError(ADMIN_REQUIRED)
+    return scope
+# jscpd:ignore-end of the accepted pair
 
 
 @app.get('/feature-requests/insights')
 @tracer.capture_method
 def get_insights():
-    refuse_in_workspace(app.current_event.raw_event)  # the deployment's requests only (B2b)
+    scope = _scope()
     params = app.current_event.query_string_parameters or {}
     days = parse_days(params.get('days'))
-    scope = scope_from_event(app.current_event.raw_event)
     board, requests = _scoped_requests(scope, params.get('board') or None)
     truncated = len(requests) >= MAX_REQUESTS_LISTED
     cutoff = _cutoff(days)
@@ -151,17 +175,16 @@ def get_insights():
 @app.post('/feature-requests/insights/enrich')
 @tracer.capture_method
 def post_backfill():
-    """Admin: queue enrichment for the requests that have none (or a stale / failed one)."""
-    refuse_in_workspace(app.current_event.raw_event)  # the deployment's requests only (B2b)
-    viewer = require_board_admin(app.current_event.raw_event)
-    scope = scope_for(viewer)
-    waiting = [str(request['request_id']) for request in list_requests(scope.table)
+    """Admin (the workspace's, in one): queue enrichment for the place's requests that have none (or a stale /
+    failed one)."""
+    scope = _admin_scope()
+    waiting = [str(request['request_id']) for request in list_requests(scope.table, workspace=scope.workspace)
                if isinstance(request.get('request_id'), str) and wants_backfill(request)]
-    claimed = claim_for_backfill(scope.table, waiting[:MAX_BACKFILL])
-    queued_ids = queue(claimed)
+    claimed = claim_for_backfill(scope.table, waiting[:MAX_BACKFILL], scope.workspace)
+    queued_ids = queue(claimed, scope.workspace)
     # A job that could not be queued must not hold its requests' lease: the next call retries them.
     taken = set(queued_ids)
-    release_claims(scope.table, [request_id for request_id in claimed if request_id not in taken])
+    release_claims(scope.table, [request_id for request_id in claimed if request_id not in taken], scope.workspace)
     queued = len(queued_ids)
     logger.info('Feature request enrichment backfill queued', extra={'queued': queued, 'waiting': len(waiting)})
     return {'success': True, 'queued': queued, 'remaining': len(waiting) - queued}
