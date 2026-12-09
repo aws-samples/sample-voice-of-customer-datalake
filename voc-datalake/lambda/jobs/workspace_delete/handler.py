@@ -59,6 +59,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from jobs.workspace_delete import discard_lock
 from jobs.workspace_delete.sweeps import (
     AGENTS_PARTITIONS_KIND,
     DROPPED_MESSAGES,
@@ -245,7 +246,11 @@ class _VerifyFailed(RuntimeError):
 class DeleteRun:
     """One invocation of one workspace's delete (see the module docstring)."""
 
-    def __init__(self, scope: WorkspaceScope, row: Mapping[str, Any], run: RunState, context: Any) -> None:
+    def __init__(self, scope: WorkspaceScope, row: Mapping[str, Any], run: RunState, context: Any, *,
+                 sleep: Callable[[float], None] | None = None) -> None:
+        """``sleep``: how a discard's page waits for the migration lock (discard_lock.py; ``time.sleep``, read at the
+        call, when None), injected so a test passes a fake one and a wait is counted, never slept on the real
+        clock."""
         self.scope = scope
         self.row = row
         self.run = run
@@ -284,6 +289,10 @@ class DeleteRun:
             engineering_token_prefix=ENGINEERING_TOKEN_PARAMETER_PREFIX,
             counts=run.counts,
             time_left=lambda: has_time_left(context, TIME_RESERVE_MS))
+        # M4's discard holds the migration lock page by page (discard_lock.py); any other delete holds nothing. The
+        # lock's row is voc-aggregates' own: the settings readers' handle above.
+        self.discard = discard_lock.for_job(row, self.ctx.settings, lambda: has_time_left(context, TIME_RESERVE_MS),
+                                            lambda: datetime.now(UTC), sleep or time.sleep)
         self._take_phase_from_the_row()
 
     def _take_phase_from_the_row(self) -> None:
@@ -376,14 +385,21 @@ class DeleteRun:
             self._advance()
 
     def _sweep(self, sweep: Sweep) -> None:
-        """One sweep from the run's cursor: each page noted, tombstoned, then deleted, in that order."""
+        """One sweep from the run's cursor: each page noted, tombstoned, then deleted, in that order; a discard's
+        page under the migration lock, let go after it (discard_lock.py)."""
         while True:
             self._check_time()
-            batch = sweep.pages(self.ctx, self.run.cursor)
-            for step in (sweep.note, sweep.tombstone):
-                if step is not None and batch.rows:
-                    step(self.ctx, batch)
-            self.ctx.count(sweep.name, sweep.delete(self.ctx, batch))
+            if self.discard is not None:
+                self.discard.before_page()
+            try:
+                batch = sweep.pages(self.ctx, self.run.cursor)
+                for step in (sweep.note, sweep.tombstone):
+                    if step is not None and batch.rows:
+                        step(self.ctx, batch)
+                self.ctx.count(sweep.name, sweep.delete(self.ctx, batch))
+            finally:
+                if self.discard is not None:
+                    self.discard.after_page()
             self.run.cursor = batch.following
             if batch.following is None:
                 return
@@ -461,7 +477,15 @@ class DeleteRun:
             self.ctx.count(WORK_PARTITION, _remove_rows(self.ctx.aggregates, rows))
         _remove_rows(self.ctx.aggregates, [export_lock_key(self.scope)])
 
+    def _end_discard(self) -> None:
+        if self.discard is not None:
+            self.discard.end()
+
     def _complete(self) -> dict[str, Any]:
+        # Belt and braces, not a rule of its own: every sweep reads at least one page, and each page lets go in
+        # ``_sweep``'s ``finally``, so a discard reaching here through its sweeps holds nothing (the request's hold
+        # is taken over at the first page). It only matters if a future phase took the lock outside ``_sweep``.
+        self._end_discard()
         now = datetime.now(UTC)
         kept = {name: text.format(ws=self.scope.ws, slug=self.row.get('slug') or '') for name, text in KEPT.items()}
         workspace_deletes.audit_completed(self.workspaces, self.row, self.run.counts, kept, now.isoformat(),
@@ -474,7 +498,9 @@ class DeleteRun:
         return {'status': workspace_deletes.COMPLETED if written else 'stopped', 'workspace_id': self.scope.ws}
 
     def fail(self, error: str) -> dict[str, Any]:
-        """End the job ``failed`` with ``error`` (no row content), its checkpoint kept for a resume."""
+        """End the job ``failed`` with ``error`` (no row content), its checkpoint kept for a resume; a discard lets
+        go of the migration lock (a resume takes it again at its first page)."""
+        self._end_discard()
         written = workspace_deletes.finish_job(self.workspaces, self.scope.ws, self.run.generation,
                                                workspace_deletes.FAILED,
                                                {'error': error, 'progress_at': now_iso(),
@@ -617,8 +643,10 @@ VERIFY_CHECKS: Final[tuple[tuple[str, Check], ...]] = (
 )
 
 
-def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
-    """One invocation of a workspace's delete (see the module docstring)."""
+def handle_event(event: dict[str, Any], context: Any, *,
+                 sleep: Callable[[float], None] | None = None) -> dict[str, Any]:
+    """One invocation of a workspace's delete (see the module docstring). ``sleep``: a discard's waits for the
+    migration lock (``DeleteRun``), injected for the tests."""
     if not workspace_deletes.hard_delete_enabled():
         # The deployment flag is off (lib/utils/workspace-hard-delete.ts): nothing is claimed, read or deleted.
         logger.error('Workspace hard delete is turned off in this deployment; the event is refused')
@@ -641,12 +669,23 @@ def handle_event(event: dict[str, Any], context: Any) -> dict[str, Any]:
         run, unreadable = RunState.from_row(row, generation), False
     except ValueError:
         run, unreadable = RunState(generation=generation), True
-    delete = DeleteRun(scope, row, run, context)
-    if row.get(WORKSPACE_FIELD) != scope.ws:
-        return delete.fail('The job row names another workspace')
+    delete = DeleteRun(scope, row, run, context, sleep=sleep)
+    refusal = _refused_before_any_sweep(delete, unreadable=unreadable)
+    return delete.fail(refusal) if refusal is not None else delete.execute()
+
+
+def _refused_before_any_sweep(delete: DeleteRun, *, unreadable: bool) -> str | None:
+    """Why a claimed job fails before anything is deleted, or None: its row naming another workspace, a checkpoint
+    it cannot read, a discard's row naming no lock holder of its own (discard_lock.py). (The engineering scope's own
+    workspace is deleted like any other since 7.509.00.)"""
+    row, ws = delete.row, delete.scope.ws
+    if row.get(WORKSPACE_FIELD) != ws:
+        return 'The job row names another workspace'
     if unreadable:
-        return delete.fail('The job row holds a checkpoint this job cannot read')
-    return delete.execute()
+        return 'The job row holds a checkpoint this job cannot read'
+    if workspace_deletes.is_discard(row) and delete.discard is None:
+        return discard_lock.NO_HOLDER
+    return None
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

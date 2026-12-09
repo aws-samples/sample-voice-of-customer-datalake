@@ -19,14 +19,16 @@ import {
   REQUIRED_DELETE_SWEEPS, WORKSPACE_DELETE_GRANTS, deleteGrants, requireDeleteSweeps,
 } from '../utils/workspace-delete-grants';
 import { WORKSPACE_HARD_DELETE_CONTEXT, workspaceHardDeleteEnabled } from '../utils/workspace-hard-delete';
+import { MIGRATION_LOCK_PARTITION } from '../utils/migration-lock-grant';
 import { PROCESSOR_DROP_COUNT_ATTRIBUTES } from './processing-roles';
 import {
   engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
 } from './workspace-delete-engineering';
 import {
   AGENT_PARTITIONS, CONTROL_ROW_DELETES, CONVERSATION_PARTITIONS, DELETE_AUDIT_PARTITION, DELETE_JOB_PARTITION,
-  MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS, PARTICIPANT_PARTITIONS, PARTICIPANT_TOKEN_PARTITIONS,
-  PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
+  MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS, PARTICIPANT_PARTITIONS,
+  PARTICIPANT_TOKEN_PARTITIONS, PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS,
+  REVIEW_LINK_ROWS,
   TOMBSTONE_PARTITIONS, VOICE_SESSION_PARTITIONS,
   WORKSPACE_DELETE_MAX_EVENT_AGE_MINUTES, WORKSPACE_DELETE_RESERVED_CONCURRENCY,
 } from './workspace-delete-worker';
@@ -306,7 +308,15 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:PutItem'], index: null, condition: keys(['AUDIT#tombstone#*']) },
       { actions: ['dynamodb:UpdateItem'], index: null, condition: keys([`WS#${ONE}#JOB#export`]) },
       { actions: ['dynamodb:Query'], index: 'gsi1-by-metric-type', condition: keys([`WS#${ONE}#*`]) },
+      // M4's discard: the migration lock's one row, nothing else of the deployment's (discard_lock.py).
+      { actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'], index: null, condition: keys(['MIGRATION#lock']) },
     ]));
+  });
+
+  it('voc-aggregates: the migration lock\'s partition is the one lambda/shared/migration_lock.py writes', () => {
+    const source = readFileSync(join(ROOT, 'lambda', 'shared', 'migration_lock.py'), 'utf8');
+    expect(MIGRATION_LOCK_PARTITION).toBe('MIGRATION#lock');
+    expect(source).toMatch(/MIGRATION_LOCK_KEY: Final\[Mapping\[str, str\]\] = \{'pk': 'MIGRATION#lock', 'sk': 'LOCK'\}/);
   });
 
   it('voc-memory: Query of one workspace\'s partitions and personal status partitions, BatchWriteItem there', () => {

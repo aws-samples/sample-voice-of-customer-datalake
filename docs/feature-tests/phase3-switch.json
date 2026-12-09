@@ -127022,6 +127022,1094 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.518.00",
+      "aliases": [
+        "7.547.0"
+      ],
+      "title": "3h-M4, the discard, slice 1 (docs/multi-workspace.md, \"Rollback, the 30 days, the cleanup and the discard\"): an operator abandons the migration's copy before any cut-over, reviewed.",
+      "source": {
+        "changelog": "7.518.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_delete_that_is_not_a_discard_never_touches_the_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_sweeps_each_page_under_the_lock_and_lets_go_of_it_at_the_end",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_that_fails_lets_go_of_the_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_page_that_raises_still_lets_go_of_the_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_delete_that_is_not_a_discard_holds_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_lock_another_holds_is_waited_for_then_handed_over_with_nothing_taken",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_migration_steps_mark_is_not_yielded_to",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_page_takes_the_free_lock_and_lets_go_after_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_an_erasure_that_wants_the_lock_goes_first_even_past_the_requests_hold",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_the_first_page_takes_over_the_requests_own_hold",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_with_no_time_left_it_hands_over_at_once",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_refusal_of_the_request_itself_is_named_and_nothing_recorded",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_report_changed_since_its_review_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_another_defaults_report_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_reviewed_it_requests_the_discard_with_the_review_and_records_the_run",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_finished_delete_of_default_is_not_running",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_ready_it_names_default_and_its_records_and_requests_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_the_discards_own_hold_is_not_another_holder",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheReport::test_a_ready_dry_run_writes_its_report_and_sha256_for_the_review",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheReport::test_an_apply_writes_its_result_beside_the_reviewed_report_never_over_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::test_on_moto_a_second_apply_of_the_same_review_is_refused_default_is_no_longer_migrating",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::test_on_moto_the_dry_run_writes_nothing_and_the_apply_hands_default_to_the_delete",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_a_legal_basis_too_long_is_refused_at_the_requests_own_limit",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_a_report_changed_since_its_dry_run_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_a_reviewed_apply_is_taken",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_another_commands_report_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_another_targets_report_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_no_dry_run_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_no_legal_basis_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_no_operator_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_no_reviewer_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_the_operator_as_their_own_reviewer_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheDryRun::test_it_writes_the_report_and_its_sha256_beside_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheDryRun::test_the_same_report_hashes_the_same_whatever_its_keys_order",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::test_the_run_record_keeps_the_digest_and_the_people_never_the_report",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheCancel::test_a_discard_is_never_cancelled_back_to_active_and_nothing_changes",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_failed_invoke_leaves_the_job_failed_for_a_resume",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_repeat_answers_the_same_discard_and_invokes_once",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_reviewer_that_is_not_a_review_ticket_is_refused_it_would_stay_on_kept_audit_rows[Ben Doe]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_reviewer_who_is_the_operator_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_workspace_that_does_not_read_migrating_is_refused_and_nothing_written",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_both_audit_rows_name_the_discard_the_operator_the_reviewer_the_basis_and_the_report",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_migrating_default_turns_deleting_its_job_marked_discard_under_the_migration_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_once_deleting_default_is_out_of_the_erasures_reach_the_named_d5_window",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_past_the_cut_over_default_reads_active_and_is_never_discarded_nothing_written",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "de50bab2565f0ac729f67896a95017b806ba7ba8c60a0ed068203f7df8eac4db",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-j/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_the_engineering_scopes_own_workspace_refuses_before_anything_is_written"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_the_lock_lost_before_the_transaction_refuses_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheRouteRequest::test_the_routes_delete_still_refuses_a_migrating_workspace_and_frees_its_locks",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_reviewer_who_is_missing_or_the_operator_is_refused[ ARN:AWS:IAM::111122223333:ROLE/OPERATOR ]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_an_apply_with_no_legal_basis_is_refused[  ]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_delete_started_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_slug_must_be_typed_exactly[Default]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_delete_already_running_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_freeze_refuses_in_the_transaction_itself_and_frees_every_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_request_with_no_legal_basis_is_refused_before_anything",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_an_export_or_an_erasure_of_default_refuses_and_frees_the_migration_lock[erasure]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_the_hard_delete_off_refuses_before_anything_is_read_or_written[None]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_the_migration_lock_held_by_another_refuses_naming_it_and_nothing_written[erasure-r1]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_no_default_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_default_not_migrating_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_mark_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_freeze_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_the_migration_lock_held_by_m3_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_the_hard_delete_off_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_the_engineering_scopes_workspace_is_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_default_gone_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_default_no_longer_migrating_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_mark_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_freeze_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_migration_lock_taken_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_hard_delete_turned_off_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_engineering_scope_set_to_default_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_mark_refuses_in_the_transaction_itself_and_frees_every_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_request_with_no_operator_is_refused_before_anything",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_request_with_no_reviewer_is_refused_before_anything",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_request_with_no_reports_sha256_is_refused_before_anything",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_a_reviewer_that_is_not_a_review_ticket_is_refused_it_stays_on_kept_rows[Blake Doe]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_second_request_meanwhile_is_refused_by_the_firsts_hold_and_never_frees_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_failure_whose_confirming_read_fails_keeps_the_lock_the_transaction_may_have_committed",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_failure_confirmed_after_both_reads_frees_the_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_an_unexpected_error_before_the_transaction_frees_the_lock",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8cc3c18c64546861f0bd31848702bafca9c0bd3d8eb12ca16133d0d9ae4f74c4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_whose_row_names_no_holder_fails_before_any_sweep",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_discard_row_naming_no_holder_of_its_own_workspace_holds_nothing[erasure-r1]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_a_report_rewritten_with_its_sha256_file_is_refused_by_the_reviewed_sha256",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_an_apply_naming_no_reviewed_sha256_or_another_is_refused[None]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_an_apply_without_the_tickets_sha256_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_discard_committed_whose_job_did_not_start_is_said_and_recorded_never_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheLockOfAPage::test_a_release_that_fails_is_logged_never_raised_the_hold_goes_stale",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job > voc-aggregates: reads and batch deletes of one workspace, its tombstones and its export rows' mark only",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abaf4ff228f2e5350e69348a0020b53c2fe9448409471aaaab91736a84aa05c9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job > voc-aggregates: the migration lock's partition is the one lambda/shared/migration_lock.py writes",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "abaf4ff228f2e5350e69348a0020b53c2fe9448409471aaaab91736a84aa05c9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_whose_lock_an_erasure_holds_waits_on_the_injected_clock_then_hands_over",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "75682b4dd62832680a22e2c46fd544e73e839a57229bb0b21ce810f831c84726",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheDryRun::test_a_dry_run_whose_report_or_sha256_file_is_already_there_is_refused_never_written_over[report]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheDryRun::test_a_dry_run_never_writes_through_a_link_at_its_report_path",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55bee679ec44a29bb2577b563c23d18a372c2c25b0dc45f334c3ea502b78398e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_engineering_copies_the_delete_cannot_reach_are_refused_named",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_delete_job_whose_engineering_table_is_another_ids_is_refused_too",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2eddf4048a7fabec9b15176870d0a55aa064d08e3e38374a3deff12a54b390dc",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-j/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_engineering_copies_the_delete_job_reaches_are_not_refused"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_the_engineering_agents_turned_on_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::test_the_wiring_reads_the_engineering_agents_from_m1s_family_tables[with]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67f55e14354922db85ddce7dfe14c90cc8b207b2d894fff79a1f58ffcfdb8924",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_without_the_engineering_agents_nothing_engineering_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2eddf4048a7fabec9b15176870d0a55aa064d08e3e38374a3deff12a54b390dc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "M4's discard is an operator command (scripts/workspaces/migrate_discard.py), the shared hard delete's request_discard it calls, and the delete job's lock per page: no page, route or flow a person uses changes (the route's delete and cancel answer as before; a discard's job is only ever made by the operator's command). Its unit tests pin it against moto through the request, the job's handler and the script's own boto3 wiring, and its live check is the runbook's section 7 rehearsal on a staged stack.",
+        "proposed_by": "voc-mp-j/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.519.00",
+      "aliases": [
+        "7.548.0"
+      ],
+      "title": "3h-M4: a hard delete of the workspace M3-4's mark names is refused until M4's cleanup has ended (voc-mp-d's 7.509.00 follow-up, its 16:40 notes).",
+      "source": {
+        "changelog": "7.519.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_the_workspace_the_mark_names_is_a_409_until_the_cleanup_and_nothing_is_written",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_an_entered_platform_admins_delete_of_the_workspace_the_mark_names_is_refused_too",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_a_mark_naming_no_workspace_refuses_every_delete_never_read_as_no_mark[a-slug]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_a_failed_read_of_the_mark_is_a_500_with_nothing_written",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_with_the_mark_naming_another_workspace_the_delete_goes_on",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_delete_routes.py::test_a_stopped_delete_of_the_workspace_the_mark_names_does_not_resume",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "16636dcfcb4b6f2954336c1ae45b04cd565b29544bb95c819156f1c3158d5076",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Until a mark exists (on every deployment today) no flow changes. After it, an admin's delete of default shows the delete dialog's existing error path with this 409's text; the route tests pin the 409 and that nothing is written.",
+        "proposed_by": "voc-mp-j/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

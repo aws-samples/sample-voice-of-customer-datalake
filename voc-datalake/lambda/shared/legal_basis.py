@@ -14,6 +14,7 @@ running (a legal limit must not silently stop), and its rows read
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 from shared.pii_redaction import has_pattern_pii
@@ -21,10 +22,24 @@ from shared.pii_redaction import has_pattern_pii
 __all__ = [
     'legal_basis_or_legacy',
     'required_legal_basis',
+    'required_review_ticket',
 ]
 
 MAX_LEGAL_BASIS_CHARS: Final = 300
 LEGACY_LEGAL_BASIS: Final = 'not recorded (set before 6.00.00)'
+#: A review's reference as a reviewed operator run records it (M4's discard): the review's ticket id, a project key
+#: and a number (``CR-1234``), never a person's name: it stays on audit rows kept for good, which no erasure reaches.
+REVIEW_TICKET: Final = re.compile(r'[A-Z][A-Z0-9]{1,9}-[0-9]{1,9}')
+
+
+def required_review_ticket(value: object, what: str = 'reviewer') -> str:
+    """``value`` trimmed when it is a review's ticket id (``REVIEW_TICKET``, for example ``CR-1234``); ValueError
+    otherwise, saying to give the ticket, not a name."""
+    text = value.strip() if isinstance(value, str) else ''
+    if REVIEW_TICKET.fullmatch(text) is None:
+        raise ValueError(f"{what} is the review's ticket id (for example CR-1234), never a person's name: it is kept "
+                         'on permanent audit rows')
+    return text
 
 
 def required_legal_basis(value: object, what: str = 'legal_basis') -> str:

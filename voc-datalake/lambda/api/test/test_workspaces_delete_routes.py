@@ -15,7 +15,7 @@ from test_workspaces_members_routes import ADA, EDI, NOR, PAT, VIC, WS
 from workspaces_api_world import workspaces_api
 
 import workspaces_handler
-from shared import workspace_deletes
+from shared import migration_mark, workspace_deletes
 
 DELETE = '/me/workspaces/current/delete'
 CANCEL = f'/platform/workspaces/{WS}/delete/cancel'
@@ -245,6 +245,66 @@ def test_the_engineering_scopes_workspace_is_deleted_like_any_other(world, lambd
     assert (_job(world)['status'], _meta(world)['status']) == ('waiting', 'deleting')
     assert world.invoke.call_count == 1
     assert not hasattr(workspace_deletes, 'ENGINEERING_SCOPE_NOT_YET')
+
+
+MARKED_KEPT = (409, {'success': False, 'error': workspace_deletes.MARKED_DEFAULT_KEPT})
+
+
+def _mark(world, ws: str) -> None:
+    """M3-4's mark naming ``ws`` (shared/migration_mark.py ``MARK_KEY``, ``migrated_to``)."""
+    world.workspaces.put_item(Item={'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': ws})
+
+
+def test_the_workspace_the_mark_names_is_a_409_until_the_cleanup_and_nothing_is_written(world, lambda_context):
+    """7.519.00: past M3-4's mark the deployment's old keys hold the originals of its copies until M4's cleanup has
+    checked them, so a hard delete of the marked workspace is refused, before any lock, row or invoke."""
+    _mark(world, WS)
+    assert _call(world, lambda_context) == MARKED_KEPT
+    _nothing_written(world)
+    assert (_lock(world, 'export'), _lock(world, 'erasure')) == ({}, {})
+
+
+def test_an_entered_platform_admins_delete_of_the_workspace_the_mark_names_is_refused_too(world, lambda_context):
+    _mark(world, WS)
+    assert _call(world, lambda_context, claims=PAT) == MARKED_KEPT
+    # Only the route's own entry row: nothing of the delete.
+    assert {row['kind'] for row in _rows(world, f'AUDIT#WS#{WS}')} == {'platform_admin_entry'}
+    assert (_meta(world)['status'], _job(world), world.invoke.call_count) == ('active', {}, 0)
+
+
+@pytest.mark.parametrize('named', ['default', 'ws_bad', 42], ids=['a-slug', 'not-an-id', 'not-text'])
+def test_a_mark_naming_no_workspace_refuses_every_delete_never_read_as_no_mark(world, lambda_context, named):
+    world.workspaces.put_item(Item={'pk': 'MIGRATION#mark', 'sk': 'mark', 'migrated_to': named})
+    assert _call(world, lambda_context) == (409, {'success': False, 'error': workspace_deletes.MARK_UNREADABLE})
+    _nothing_written(world)
+
+
+def test_a_failed_read_of_the_mark_is_a_500_with_nothing_written(world, lambda_context):
+    real = migration_mark.consistent_item
+
+    def mark_read_fails(table, key, *args, **kwargs):
+        if dict(key) == {'pk': 'MIGRATION#mark', 'sk': 'mark'}:  # the mark's read alone: every other read is real
+            raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
+        return real(table, key, *args, **kwargs)
+
+    # The mark is read by shared/migration_mark.py's strict reader (mark_names), so its read is the one failed.
+    with patch.object(migration_mark, 'consistent_item', side_effect=mark_read_fails):
+        assert _call(world, lambda_context)[0] == 500
+    _nothing_written(world)
+
+
+def test_with_the_mark_naming_another_workspace_the_delete_goes_on(world, lambda_context):
+    _mark(world, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+    assert _call(world, lambda_context)[0] == 202
+
+
+def test_a_stopped_delete_of_the_workspace_the_mark_names_does_not_resume(world, lambda_context):
+    _call(world, lambda_context)
+    world.workspaces.put_item(Item={**_job(world), 'status': 'failed', 'phase': 'objects', 'generation': 2})
+    _mark(world, WS)
+    world.invoke.reset_mock()
+    assert _call(world, lambda_context, path=RESUME, claims=PAT, ws=None) == MARKED_KEPT
+    assert (_job(world)['status'], _job(world).get('resumes', 0), world.invoke.call_count) == ('failed', 0, 0)
 
 
 def test_another_workspace_than_the_engineering_scopes_is_deleted_too(world, lambda_context):

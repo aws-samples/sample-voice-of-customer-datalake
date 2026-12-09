@@ -9,6 +9,8 @@
  *   - voc-workspaces: UpdateItem on its job rows (`WSDELETE`: the generation claim, the progress, the outcome), Query
  *     of a workspace's `WS#{one id}` (its META's status), PutItem and GetItem on `AUDIT#workspace-deletes` only (the
  *     completed row, read back after a retried put);
+ *   - voc-aggregates: GetItem and UpdateItem of the migration lock's one row (`MIGRATION#lock`, M4's discard: the job
+ *     holds it page by page while it deletes the migration's default, lambda/jobs/workspace_delete/discard_lock.py);
  *   - KMS (the tables' and the raw bucket's key; its S3 calls on the raw and the import bucket decrypt nothing), with
  *     kms:Decrypt denied where kms:ViaService is SSM; its own invoke. No Scan but the one keys-only Scan of
  *     voc-engineering with the engineering agents and -c engineeringWorkspace naming an id (the `engineering` grant,
@@ -36,6 +38,7 @@ import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
 import { WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { LOG_RETENTION } from '../utils/log-retention';
+import { grantMigrationLockHold } from '../utils/migration-lock-grant';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
@@ -561,6 +564,7 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
     // Its completed audit row: put, and read back after a retried put (one statement: the inline policy's size).
     role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
       resources: [workspacesTable.tableArn], conditions: keys([DELETE_AUDIT_PARTITION]) }));
+    grantMigrationLockHold(role, props.aggregatesTable);  // M4's discard, page by page (discard_lock.py)
     kmsKey.grantEncryptDecrypt(role);
     grantInvokeByName(cdk.Stack.of(worker), role, [functionName], 'SelfInvoke');
   });

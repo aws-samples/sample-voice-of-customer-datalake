@@ -204,6 +204,8 @@ and files named here are the planned ones unless the table lists them.
 | 7.505.00 | 3h-M3, the cut-over, M3-5's close (an operator's script; nothing changes for anyone: no caller yet): [the cut-over mark](#the-cut-over-mark)'s step 7, its last part. After the last check of the deployment's side (M3-3b's read-back, injected), one transaction checks the mark names default, the run's live hold and default `active`, turns default's listing row `migrating` to `active` (the schedules take it) and lifts the freeze row this run holds (writes open), each refusal named and nothing written (`migrate_close.py`, `migrate_cutover.close_held`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.505.00. |
 | 7.509.00 | 3g3-c Option A, part 4: **the engineering scope's workspace (default's) is deleted, exported and erased with its engineering data**: part 3's 409 (`ENGINEERING_SCOPE_NOT_YET`, `refuse_engineering_scope`) is gone from the request, the resume and the job. From M3-4's mark on, default's hard delete must be refused until M4's cleanup ends: the marked-default refusal (M4's, not landed yet) builds that refusal; until it lands nothing refuses it, but no mark is written yet (7.476.00's writer writes one only after M3-3b's verify and with M3-5's opening, neither built), and no cut-over may run on a deployment without it. **Hard delete**: a new `engineering_agents` sweep (`lambda/jobs/workspace_delete/sweeps.py`, after `engineering`) reads and deletes the scope's voc-agents families a page at a time by Query of their exact partitions, never a Scan (`CONNECTIONS#{ws}`, `CONNECTIONS#{ws}#SETUP`, `ISSUE_RUN#{ws}`, `ISSUE_TRIAGE#{ws}`, and each connection's `CONNECTIONS#{ws}#CI#<id>`, queued by the page of `CONNECTIONS#{ws}` that names it and listed for the verify pass), each partition checked to be the scope's first; a page of `CONNECTIONS#{ws}` deletes the engineering SSM parameters its rows name before its rows (each connection's and its write token's, each GitHub App's key and webhook secret: paths with no workspace segment, so the names come from the rows), but never one a `default` original names too (read from `CONNECTIONS#default`, keys only: the deployment's, kept and counted); the verify pass checks every partition. Not deleted: the `default` originals M2 leaves (the deployment's for M4's cleanup, which verifies each against default's copy; the erasure reaches them by part 3's two-scope walk; part 4's own choice, for the owner to confirm); no engineering tombstone is written (none is feedback). **Export**: `engineering_objects` now carries the objects' bytes, as `engineering_objects/<key without ws/<id>/>`, by the raw objects' own copy (`_write_objects`, its own checkpoint in the run state), the manifest's `engineering.objects` listing what is not included. **Erasure**: the engineering lineage looks a cited id up in both eras' tombstones, the deployment's `{id}` and, once the scope is default's id, default's `{ws}#{id}`, never another workspace's; default's own erasure now runs the engineering lineage and the agents' memory phases (another workspace's still does not). **IAM**, only with the agents and `-c engineeringWorkspace=<id>`: the delete role's keys-only Query and DeleteItem of that id's voc-agents families, the same keys-only Query (no delete) of `CONNECTIONS#default`, and `ssm:DeleteParameters` on the engineering parameters' two paths; the export role's `s3:GetObject` under `ws/<id>/*` of voc-eng-workspace. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.509.00. |
 | 7.517.00 | 3h-M3, slice M3-3b part 3b-3: **`memory`, `agents` and `agent_runs` are placed `stop` in M3's delta** ([the cut-over mark](#the-cut-over-mark), step 2; voc-lead's 09:36 12-09). No writer in the deployment deletes or expires one of their rows (a memory is archived, an agent and a workflow archived, their runs kept), so a gone source is a hand edit: M3 stops `delta_source_gone` before any delete, every copy kept, where it was refused `delta_not_built`. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.517.00. |
+| 7.518.00 | 3h-M4, [the discard](#rollback-the-30-days-the-cleanup-and-the-discard), slice 1 (nothing changes until an operator applies it, with `-c workspaceHardDelete=true`): `scripts/workspaces/migrate_discard.py`, reviewed (`reviewed_run.py`: a dry run's report and its sha256, the review's ticket id, which shows that a second person reviewed, the basis), hands the migration's default, still `migrating` and before any mark or freeze, to the workspace's hard delete (`shared/workspace_deletes.py` `request_discard`: `migrating` → `deleting` under the migration lock, the lock, the mark and the freeze checked in its one transaction, the job marked `discard`, never cancelled back to `active`); the delete sweeps each page under the migration lock and lets a waiting erasure in between pages (`jobs/workspace_delete/discard_lock.py`). Named: the D5 window (a `deleting` default is out of the erasures' reach; its delete removes every copy) and the `default` slug kept reserved (slice 2, the owner's call). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.518.00. |
+| 7.519.00 | 3h-M4: past [the cut-over mark](#the-cut-over-mark), a hard delete of the workspace the mark names (the request and a resume) answers 409 until M4's cleanup has ended, so the deployment's old keys stay verifiable against default (`shared/workspace_deletes.py` `refuse_marked_default`; no new IAM). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.519.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3617,10 +3619,21 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   real run, the feedback, Radar and raw deletes through `voc-retention`. Until the discard ends, an erasure still
   reaches both copies (addition 1). The old keys are not touched; the migration's checkpoint and digest records and
   their key go with default's copy.
+  **Built (7.518.00, slice 1), and where it departs from the above:** `scripts/workspaces/migrate_discard.py` and
+  `shared/workspace_deletes.py` `request_discard`; the deletes run in the hard delete's own job, not in
+  `voc-retention` (named in [What waits for the maintainers](#what-waits-for-the-maintainers)). The review is a
+  ticket id (`CR-1234`), never a person's name, since it stays on rows kept for good; that a second person reviewed
+  is the ticket's to show. **Addition 1 does not hold for a `deleting` default:** from the flip on, no erasure walk
+  and no retention window reaches it; the lock, held from the flip to the job's first page and then page by page,
+  keeps a deployment erasure from running across the flip, and the job removes every copy, but only once it
+  completes: a job that stops leaves the copies unreached until it is resumed and finishes. An erasure also waits
+  through the job's 21-minute fence, not only one page. The dry run's report counts M2's records in default's control
+  partition only, not every partition's items and objects (open, before a first real run).
 
 ##### The three additions
 
-1. **An erasure reaches both copies.** From M2's first page until the cleanup (or the discard) has ended, no
+1. **An erasure reaches both copies** (but for a discard's `deleting` default since 7.518.00: [the discard,
+   built](#rollback-the-30-days-the-cleanup-and-the-discard)). From M2's first page until the cleanup (or the discard) has ended, no
    partition skipped, an
    erasure by person (an author, a source id, a CSV row) or by email, and a retention window, erase both the
    deployment's copy and default's, M3's record of the review links among them, tombstone both and record both in
@@ -3672,10 +3685,16 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
 - Running M2 or M3 on any real deployment, after the rehearsal passed and is in the roadmap gate.
 - M0c's move of the retention windows into the platform's retention defaults, on a real deployment.
 - The cleanup's deletes and a discard: the first real run of each, after the reviewed report, and how they meet D1
-  and D5 (the `voc-retention` job kind, or a tenet change).
+  and D5 (the `voc-retention` job kind, or a tenet change). Since 7.518.00 the discard is built on the workspace's
+  hard delete (D5's other deleter of one workspace) instead of a `voc-retention` job kind: D5 allows it, but D1's
+  row names no hard-delete exception for `raw/` (a gap since 4d-2 that this adds a caller to), so its first real run
+  waits for the maintainers to agree the route, or for the deletes to move into `voc-retention`.
 - `expire-processed` (7.478.00, the cleanup's first command): its first real run, after a second person reviews its
   dry run's report; until M4's discard gate (the report matched by sha256, a reviewer other than the operator) is
   shared with it, that review is the operator's, unenforced.
+- A discard that cannot finish: it is never cancelled back to `active` (that would open a half-swept copy), and its
+  resumes stop at 10 (`MAX_RESUMES`), so one that fails every time leaves default `deleting`, out of every erasure's
+  and retention window's reach, until an operator acts (a way out of its own, or an alarm, is open).
 - The public intake's freeze: the window chosen, or the forms' widget keeping and retrying a submission first.
 - A deployment whose workspace already took the slug `default`: default's second reserved slug, if any.
 - Decision 2's audited platform-admin entry under decision 25: whether it stands as the explicit, audited grant or
@@ -4110,8 +4129,8 @@ controller's own request, with its stated basis and a tombstone per deleted item
    `ISSUE_TRIAGE#{ws}`, after the engineering SSM parameters their rows name, all but those a `default` original names
    too) reaching its engineering data; the `default` originals M2 leaves stay (the deployment's for M4's cleanup,
    which verifies each against default's copy: so from M3-4's mark default's delete must be refused until that
-   cleanup ends, which the marked-default refusal (M4's, not landed yet) builds; no mark is written yet: 7.476.00's writer waits on M3-3b's verify and
-   M3-5's opening). Otherwise the
+   cleanup ends, which 7.519.00's marked-default refusal does; no mark is written yet: 7.476.00's writer waits on
+   M3-3b's verify and M3-5's opening). Otherwise the
    request takes both locks for `delete-{ws}`, then in ONE transaction moves `META` and the `WORKSPACES` listing row
    from `active` to `deleting` (with `deleting_at`), writes the job row `WSDELETE` / `{ws}` (conditional on no row or
    a cancelled one, so it is also the one delete per

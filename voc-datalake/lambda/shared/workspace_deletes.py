@@ -66,20 +66,22 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import migration_freeze, migration_lock, migration_mark
 from shared.audit_rows import put_new_audit_row
 from shared.aws import cancelled_by_condition, consistent_item, is_conditional_check_failure
 from shared.dynamo_values import plain
 from shared.erasure_jobs import acquire_lock, lock_holder, release_lock, release_quietly
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.export_jobs import DELETE_HOLDER_PREFIX, ERASURE_HOLDER_PREFIX, progress_stalled
-from shared.legal_basis import required_legal_basis
+from shared.legal_basis import required_legal_basis, required_review_ticket
 from shared.logging import logger, metrics
+from shared.migration_lock import MIGRATION_HOLDER_PREFIX
 from shared.platform_workspaces import LISTING_PK, listing_sort_key
 from shared.request_body import reject_unknown_fields
 from shared.source_erasure import STALE_AFTER
 from shared.update_expressions import set_clause
 from shared.workspace import ACTIVE, WorkspaceContext, audit_key, audit_sort_key, is_workspace_id
-from shared.workspace_ids import MIGRATING
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, MIGRATING
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import (
     DELETING,
@@ -164,6 +166,39 @@ _UNFINISHED: Final = (WAITING, RUNNING)
 #: says so before the admin confirms (owner decision, 7.40.00).
 HARD_DELETE_ENV: Final = 'WORKSPACE_HARD_DELETE'
 HARD_DELETE_DISABLED: Final = 'Deleting a workspace is not available in this deployment'
+
+
+#: The 409 of a hard delete of the workspace M3-4's mark names (``refuse_marked_default``).
+MARKED_DEFAULT_KEPT: Final = ("This workspace can't be deleted yet. It holds the data moved in when workspaces were "
+                              'turned on, and the original copies are kept until the move\'s cleanup has checked '
+                              'them. Ask a platform admin')
+#: The 409 of every hard delete while a mark stands that names no workspace (``refuse_marked_default``): fail closed.
+MARK_UNREADABLE: Final = ("Workspaces can't be deleted right now: the record of this deployment's move into "
+                          'workspaces is unreadable. Ask a platform admin to check it')
+
+
+def refuse_marked_default(workspaces: Any, ws: object) -> None:
+    """409 ``MARKED_DEFAULT_KEPT`` while M3-4's mark names ``ws``, and ``MARK_UNREADABLE`` for every workspace while a
+    mark row stands whose ``migrated_to`` is not a workspace id (fail closed, as ``deployment_moved`` reads a
+    malformed mark); nothing for any other workspace, or with no mark. One strongly consistent GetItem of the mark's
+    key (shared/migration_mark.py ``MARK_KEY``, ``MARK_READ_ATTRIBUTES``); a failed read raises, never read as no
+    mark.
+
+    Past the mark the deployment's old keys hold the originals of default's copies until M4's cleanup verifies each
+    against default and removes it; a hard delete of default would leave them for good, with nothing left to verify
+    them against (a 7.509.00 follow-up). The cleanup's slice lifts this once it records its end; until it is
+    built, the refusal stands for as long as the mark does. The discard needs no exception: it runs only before any
+    mark (``request_discard``'s transaction checks that none exists), and no mark is written while default reads
+    ``deleting``. The job itself does not read the mark: a delete of default can only be requested after it (before,
+    default reads ``migrating``, which ``request_delete`` refuses), and both routes refuse it here."""
+    try:
+        # The strict reader every fail-closed reader shares (shared/migration_mark.py, 7.483.00): one rule of a
+        # well-formed mark.
+        named = migration_mark.mark_names(workspaces)
+    except migration_mark.MalformedMark:
+        raise ConflictError(MARK_UNREADABLE) from None
+    if named is not None and named == ws:
+        raise ConflictError(MARKED_DEFAULT_KEPT)
 
 
 def hard_delete_enabled() -> bool:
@@ -324,64 +359,36 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
 
     ``jobs`` is the workspace's view of voc-aggregates (its export and erasure locks). 400 for a slug that is not
     the workspace's, ``DeleteBlocked`` while an export or an erasure runs, a ``ConflictError`` when the workspace
-    changed meanwhile or its listing row is still ``migrating`` (``LISTING_NOT_ACTIVE``, 7.497.00). The engineering
-    scope's own workspace (default's) is deleted like any other since 3g3-c part 4 (its engineering data by the
-    job's ``engineering`` and ``engineering_agents`` sweeps)."""
+    changed meanwhile or its listing row is still ``migrating`` (``LISTING_NOT_ACTIVE``, 7.497.00); 409
+    ``MARKED_DEFAULT_KEPT`` for the workspace M3-4's mark names (and ``MARK_UNREADABLE`` for any while a malformed
+    mark stands), after one read of the mark and before anything of the delete is written (``refuse_marked_default``;
+    an entered platform admin's entry audit row is the route's, before it). The engineering scope's own workspace
+    (default's) is deleted like any other since 3g3-c part 4 (its engineering data by the job's ``engineering`` and
+    ``engineering_agents`` sweeps)."""
+    refuse_marked_default(workspaces, context.ws)
     if request.confirm_slug != context.slug or not context.slug:
         raise ValidationError(SLUG_MISMATCH)
     ws = context.ws
-    taken: list[str] = []
-    for partition, kind in ((export_job_pk(jobs.scope), 'export'), (erasure_job_pk(jobs.scope), 'erasure')):
-        try:
-            if _take(jobs, partition, kind, ws, now):
-                taken.append(partition)
-        except DeleteBlocked:
-            for held in taken:
-                _release(jobs, held, ws, now)
-            raise
+    taken = _take_job_locks(jobs, ws, now)
     at = now.isoformat()
     # A cancelled delete's row is replaced: its counters' rebuild marker carries over until the operator clears it.
     # Nothing is written yet, so a failed read frees the locks this request took before it raises.
     try:
         previous = _read_job(workspaces, ws) or {}
     except (ClientError, BotoCoreError):
-        for held in taken:
-            _release(jobs, held, ws, now)
+        _release_all(jobs, taken, ws, now)
         raise
     carried = ({'counters_rebuild': previous['counters_rebuild']}
                if previous.get('status') == CANCELLED and previous.get('counters_rebuild') else {})
-    row = workspace_payload({
-        # progress_at from the start: a start never claimed (throttled past the event age) reads stalled an hour
-        # later, so a platform admin can resume it.
-        **job_key(ws), 'status': WAITING, 'phase': PHASE_FENCE, 'requested_at': at, 'deleting_at': at,
-        'progress_at': at,
-        'fence_at': (now + FENCE).isoformat(), 'requested_by_sub': actor, 'platform_admin': context.platform_admin,
-        'legal_basis': request.legal_basis, 'name': context.name, 'slug': context.slug,
-        'listing_sk': listing_sort_key(context.name, ws), 'counts': {}, 'resumes': 0,
-        # This request's own token, sent with its transaction too: how a failed answer tells its own row from
-        # another request's (two tabs of one admin can share a requested_at).
-        'request_token': str(uuid.uuid4()), **carried}, context)
+    row = workspace_payload(_job_fields(ws, now, actor=actor, platform_admin=context.platform_admin,
+                                        legal_basis=request.legal_basis, name=context.name, slug=context.slug,
+                                        carried=carried), context)
     fields = {'actor': actor, 'platform_admin': context.platform_admin, 'legal_basis': request.legal_basis,
               'slug': context.slug, 'name': context.name}
-    items = [
-        _status_update(workspaces, {'pk': f'WS#{ws}', 'sk': 'META'}, DELETING, '#status = :active',
-                       {':active': ACTIVE}, at),
-        # 7.497.00 (the delete belt, for M3-2's refusal): the listing row moves only from `active`, as META does,
-        # so a marked default's `migrating` listing row (7.476.00: META active, the listing migrating until M3-5) is
-        # never touched: the start is refused (LISTING_NOT_ACTIVE)
-        _status_update(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, DELETING,
-                       'workspace_id = :ws AND #status = :active', {':ws': ws, ':active': ACTIVE}, at),
-        _put(workspaces, row, 'attribute_not_exists(pk) OR #status = :cancelled', {':cancelled': CANCELLED}),
-        # The drop counter, at 0: the processor adds only to one that exists (count_dropped), so none is created for
-        # a workspace with no delete, and none again after the delete swept it.
-        {'Put': {'TableName': workspaces.name, 'Item': {**drops_key(ws), DROPPED_FIELD: 0}}},
-        *_audit_rows(workspaces, ws, WORKSPACE_DELETE_REQUESTED, REQUESTED, fields, at),
-    ]
-    items[2]['Put']['ExpressionAttributeNames'] = {'#status': 'status'}
+    items = _request_items(workspaces, row, ACTIVE, _audit_rows(workspaces, ws, WORKSPACE_DELETE_REQUESTED, REQUESTED,
+                                                                 fields, at))
     try:
-        # The token makes the transaction idempotent: botocore's own retry of it (a lost answer, a timeout) is the
-        # same request to DynamoDB for ten minutes, never a second write.
-        workspaces.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=row['request_token'])
+        _send_request(workspaces, items, row)
     except (ClientError, BotoCoreError) as error:
         repeat = _after_failed_request(workspaces, jobs, ws, taken, row, error, now)
         if repeat is not None:
@@ -394,6 +401,279 @@ def request_delete(workspaces: Any, jobs: WorkspaceTable, context: WorkspaceCont
         # The workspace already reads `deleting` (and answers its members the one 404): the requester is told who can
         # act on it now, not a generic failure.
         raise ServiceError(NOT_STARTED_FOR_REQUESTER) from error
+    return job_view(row, now)
+
+
+def _take_job_locks(jobs: WorkspaceTable, ws: str, now: datetime) -> list[str]:
+    """Take the workspace's export lock, then its erasure lock, for the delete: the partitions this call took (a lock
+    the delete already held is not among them); ``DeleteBlocked`` with every lock it took freed again."""
+    taken: list[str] = []
+    for partition, kind in ((export_job_pk(jobs.scope), 'export'), (erasure_job_pk(jobs.scope), 'erasure')):
+        try:
+            if _take(jobs, partition, kind, ws, now):
+                taken.append(partition)
+        except DeleteBlocked:
+            _release_all(jobs, taken, ws, now)
+            raise
+    return taken
+
+
+def _release_all(jobs: WorkspaceTable, taken: list[str], ws: str, now: datetime) -> None:
+    for held in taken:
+        _release(jobs, held, ws, now)
+
+
+def _job_fields(ws: str, now: datetime, *, actor: str, platform_admin: bool, legal_basis: str, name: object,
+                slug: object, carried: Mapping[str, Any]) -> dict[str, Any]:
+    """A new job row's fields, ``waiting`` in the fence (its ``workspace_id`` the caller's to set)."""
+    at = now.isoformat()
+    return {
+        # progress_at from the start: a start never claimed (throttled past the event age) reads stalled an hour
+        # later, so a platform admin can resume it.
+        **job_key(ws), 'status': WAITING, 'phase': PHASE_FENCE, 'requested_at': at, 'deleting_at': at,
+        'progress_at': at,
+        'fence_at': (now + FENCE).isoformat(), 'requested_by_sub': actor, 'platform_admin': platform_admin,
+        'legal_basis': legal_basis, 'name': name, 'slug': slug,
+        'listing_sk': listing_sort_key(str(name), ws), 'counts': {}, 'resumes': 0,
+        # This request's own token, sent with its transaction too: how a failed answer tells its own row from
+        # another request's (two tabs of one admin can share a requested_at).
+        'request_token': str(uuid.uuid4()), **carried}
+
+
+def _request_items(workspaces: Any, row: Mapping[str, Any], before: str,
+                   audit: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The request's transaction: ``META`` ``before`` → ``deleting`` and the listing row with it, the job row
+    (none, or a cancelled one), the drop counter at 0 and ``audit``."""
+    ws, at = str(row['sk']), str(row['requested_at'])
+    items = [
+        _status_update(workspaces, {'pk': f'WS#{ws}', 'sk': 'META'}, DELETING, '#status = :before',
+                       {':before': before}, at),
+        # 7.497.00 (the delete belt, for M3-2's refusal): the listing row moves only from the status META moves from
+        # (`active` for the route's delete, `migrating` for a discard), so a marked default's `migrating` listing row
+        # (7.476.00: META active, the listing migrating until M3-5) is never touched by the route's delete: the start
+        # is refused (LISTING_NOT_ACTIVE)
+        _status_update(workspaces, {'pk': LISTING_PK, 'sk': row['listing_sk']}, DELETING,
+                       'workspace_id = :ws AND #status = :before', {':ws': ws, ':before': before}, at),
+        _put(workspaces, row, 'attribute_not_exists(pk) OR #status = :cancelled', {':cancelled': CANCELLED}),
+        # The drop counter, at 0: the processor adds only to one that exists (count_dropped), so none is created for
+        # a workspace with no delete, and none again after the delete swept it.
+        {'Put': {'TableName': workspaces.name, 'Item': {**drops_key(ws), DROPPED_FIELD: 0}}},
+        *audit,
+    ]
+    items[2]['Put']['ExpressionAttributeNames'] = {'#status': 'status'}
+    return items
+
+
+def _send_request(workspaces: Any, items: list[dict[str, Any]], row: Mapping[str, Any]) -> None:
+    # The token makes the transaction idempotent: botocore's own retry of it (a lost answer, a timeout) is the same
+    # request to DynamoDB for ten minutes, never a second write.
+    workspaces.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=row['request_token'])
+
+
+# ── The discard (M4) ───────────────────────────────────────────────────────────────────────────────────────────
+
+#: The job row's mark of a discard (``True``), with the report's sha256 and the reviewer beside the basis.
+DISCARD_FIELD: Final = 'discard'
+#: The discard holds the migration lock under ``migration-discard-{d}#{token}``, one token per request (so a second
+#: request, from another shell, is refused by the first's hold and never frees it): a ``migration-`` holder, so M2's
+#: steps and M3 never yield to it as they yield to an erasure (shared/migration_lock.py). The job row keeps it
+#: (``LOCK_HOLDER_FIELD``), and the job holds the lock under the same id.
+DISCARD_HOLDER_PREFIX: Final = f'{MIGRATION_HOLDER_PREFIX}discard-'
+LOCK_HOLDER_FIELD: Final = 'lock_holder'
+#: The audit kinds of a discard's request (``AUDIT#WS#{d}`` and ``AUDIT_PARTITION``).
+MIGRATION_DISCARD_REQUESTED: Final = 'migration_discard_requested'
+DISCARD_REQUESTED: Final = 'discard_requested'
+NOT_MIGRATING: Final = ("The workspace is not the migration's default copy (its META does not read migrating, or "
+                        'its slug is not default): there is nothing to discard')
+MIGRATION_LOCK_HELD: Final = ('The migration lock is held (a migration step, the cut-over or an erasure of the '
+                              "deployment's scope): wait for it to end, then run the discard's dry run again")
+DISCARD_NOT_CANCELLABLE: Final = ("This delete discards the migration's default copy: it cannot be cancelled (a cancel "
+                                  'would reopen a half-deleted copy). A stopped one is resumed instead')
+DISCARD_NOT_STARTED: Final = ("Default is marked for its discard, but the delete could not start: resume it "
+                              '(POST /platform/workspaces/{ws}/delete/resume)')
+_SHA256_CHARS: Final = frozenset('0123456789abcdef')
+
+
+def discard_holder(ws: str, token: str) -> str:
+    """The id one discard request (``token``) holds the migration lock under, from its request to the end of its
+    sweeps."""
+    return f'{DISCARD_HOLDER_PREFIX}{ws}#{token}'
+
+
+def is_discard_holder(holder_id: object, ws: object) -> bool:
+    """Whether ``holder_id`` is a discard's of ``ws`` (any request's)."""
+    return isinstance(holder_id, str) and isinstance(ws, str) and holder_id.startswith(f'{DISCARD_HOLDER_PREFIX}{ws}#')
+
+
+def discard_lock_holder(row: Mapping[str, Any]) -> str | None:
+    """The migration lock's holder a discard's job row names (its request's), or None when it names none of its own
+    workspace's."""
+    holder_id = row.get(LOCK_HOLDER_FIELD)
+    return holder_id if is_discard_holder(holder_id, row.get('sk')) and isinstance(holder_id, str) else None
+
+
+def is_discard(row: Mapping[str, Any]) -> bool:
+    """Whether a job row is a discard's (``request_discard``)."""
+    return row.get(DISCARD_FIELD) is True
+
+
+@dataclass(frozen=True)
+class DiscardRequest:
+    """A reviewed discard (scripts/workspaces/migrate_discard.py, after shared review: scripts/workspaces/
+    reviewed_run.py): why, who runs it, who reviewed its dry run, and that dry run's report's sha256."""
+
+    legal_basis: str
+    operator: str
+    reviewer: str
+    report_sha256: str
+
+
+def _person(name: str) -> str:
+    return ' '.join(name.split()).casefold()
+
+
+def _checked(request: DiscardRequest) -> DiscardRequest:
+    """``request`` trimmed, or ``ValidationError``: an operator, a reviewer, a basis and a report's sha256 (64
+    lowercase hex). The reviewer and the basis land on the job row and on audit rows kept for good, which no erasure
+    reaches: the basis is held to ``required_legal_basis`` (no email, phone number or the like), and the reviewer is
+    the review's ticket id (``required_review_ticket``, ``CR-1234``), never a person's name. That someone other than
+    the operator reviewed is the ticket's to show (the runbook's): the code cannot tell two people apart, and the
+    operator is recorded as a role (S0's ``applied_by``), so the equality refused here is only a typo's guard."""
+    if not _person(request.operator):
+        raise ValidationError('operator is required: who runs the discard')
+    if not _person(request.reviewer) or _person(request.reviewer) == _person(request.operator):
+        raise ValidationError("reviewer is required: the review's ticket, someone other than the operator, who "
+                              'reviewed the dry run')
+    if len(request.report_sha256) != 64 or not set(request.report_sha256) <= _SHA256_CHARS:
+        raise ValidationError("report_sha256 is required: the reviewed dry run's report's sha256")
+    try:
+        basis = required_legal_basis(request.legal_basis)
+        reviewer = required_review_ticket(request.reviewer)
+    except ValueError as error:
+        raise ValidationError(str(error)) from error
+    return DiscardRequest(legal_basis=basis, operator=' '.join(request.operator.split()), reviewer=reviewer,
+                          report_sha256=request.report_sha256)
+
+
+def _absent(table_name: str, key: Mapping[str, str]) -> dict[str, Any]:
+    return {'ConditionCheck': {'TableName': table_name, 'Key': dict(key),
+                               'ConditionExpression': 'attribute_not_exists(pk)'}}
+
+
+def _lock_still_mine(aggregates: Any, holder_id: str) -> dict[str, Any]:
+    return {'ConditionCheck': {
+        'TableName': aggregates.name, 'Key': dict(migration_lock.MIGRATION_LOCK_KEY),
+        'ConditionExpression': '#holder = :me AND attribute_not_exists(#released)',
+        'ExpressionAttributeNames': {'#holder': 'job_id', '#released': 'released_at'},
+        'ExpressionAttributeValues': {':me': holder_id}}}
+
+
+def _repeat_of(workspaces: Any, ws: str, request: DiscardRequest, now: datetime) -> dict[str, Any] | None:
+    """The view of this same reviewed discard already requested (its report's sha256), or None."""
+    previous = _read_job(workspaces, ws) or {}
+    if is_discard(previous) and previous.get('report_sha256') == request.report_sha256:
+        return job_view(previous, now)
+    return None
+
+
+def request_discard(workspaces: Any, aggregates: Any, jobs: WorkspaceTable, request: DiscardRequest,
+                    invoke: Callable[[dict[str, Any]], Any], now: datetime) -> dict[str, Any]:
+    """Hand the migration's ``default`` (``jobs.scope``), still ``migrating``, to the hard delete: the M4 discard
+    (docs/multi-workspace.md, "The discard"); the job as ``job_view`` shows it.
+
+    ``aggregates`` is voc-aggregates itself (the migration lock's row), ``jobs`` default's view of it (its export and
+    erasure locks). In order: the deployment flag (``require_hard_delete``),
+    before anything is read; the request's review (``_checked``); default's ``META`` reading ``migrating`` with the
+    slug ``default`` (``NOT_MIGRATING``; a repeat of this same reviewed discard answers its job; past the cut-over,
+    when the engineering scope may name default's id, default reads ``active`` and is refused here, and
+    scripts/workspaces/migrate_discard.py's ``engineering_scope`` refusal, read from the delete job's own
+    environment, names that case first); the migration lock
+    taken as ``discard_holder`` (``DeleteBlocked`` ``MIGRATION_LOCK_HELD`` while M2, M3 or an erasure holds it);
+    default's export and erasure locks (``DeleteBlocked``, the migration lock freed again); then the request's ONE
+    transaction, as the route's, from ``migrating`` (never ``active``: ``request_delete`` keeps refusing
+    ``migrating``), its job row marked ``discard`` with the reviewer and the report's sha256, its audit rows
+    ``migration_discard_requested``, and three checks in it: the lock still this discard's, no M3 mark and no
+    freeze row (shared/migration_mark.py, shared/migration_freeze.py). A failed transaction frees every lock this
+    request took (``_after_failed_request``). The migration lock stays held after it: the worker takes it as the
+    same holder at its first page (jobs/workspace_delete/discard_lock.py), so no M2 page and no erasure of the
+    deployment's scope runs between the flip and the start; it goes stale after ``STALE_AFTER`` if the job never
+    starts. Then the job's invoke; a failed one leaves the job ``failed`` for a resume (a discard is never
+    cancelled: ``cancel_delete``)."""
+    require_hard_delete()
+    ws = jobs.scope.ws
+    request = _checked(request)
+    meta = consistent_item(workspaces, {'pk': f'WS#{ws}', 'sk': 'META'}) or {}
+    if meta.get('status') != MIGRATING or meta.get('slug') != DEFAULT_WORKSPACE_SLUG:
+        repeat = _repeat_of(workspaces, ws, request, now)
+        if repeat is not None:
+            return repeat
+        raise ConflictError(NOT_MIGRATING)
+    holder_id = discard_holder(ws, uuid.uuid4().hex)
+    try:
+        migration_lock.take(aggregates, holder_id, now, mark=False)
+    except migration_lock.MigrationLockHeld:
+        raise DeleteBlocked(MIGRATION_LOCK_HELD) from None
+    sent = _Sent()
+    try:
+        return _discard_under_the_lock(workspaces, aggregates, jobs, request, meta, invoke, now, holder_id, sent)
+    except BaseException:
+        # The lock goes with a request that cannot have committed (anything raised before its transaction was sent,
+        # or after a failure ``_after_failed_request`` confirmed); one that may have (its confirming read failed, or
+        # the invoke after the commit) keeps it for its job, stale after ``STALE_AFTER`` if the job never starts.
+        if not sent.may_have_committed:
+            # Quietly: a failed release (stale after STALE_AFTER) must not hide the request's own error.
+            release_quietly(lambda: migration_lock.release(aggregates, holder_id, now), 'migration discard')
+        raise
+
+
+@dataclass
+class _Sent:
+    """Whether a discard's transaction may have committed (so its lock must stay for its job)."""
+
+    may_have_committed: bool = False
+
+
+def _discard_under_the_lock(workspaces: Any, aggregates: Any, jobs: WorkspaceTable, request: DiscardRequest,
+                            meta: Mapping[str, Any], invoke: Callable[[dict[str, Any]], Any], now: datetime,
+                            holder_id: str, sent: _Sent) -> dict[str, Any]:
+    ws = jobs.scope.ws
+    taken = _take_job_locks(jobs, ws, now)
+    at = now.isoformat()
+    actor = request.operator
+    # The row names its workspace from the scope the caller built from default's own slug guard, never a field.
+    row = {**_job_fields(ws, now, actor=actor, platform_admin=False, legal_basis=request.legal_basis,
+                         name=meta.get('name'), slug=meta.get('slug'), carried={}),
+           DISCARD_FIELD: True, 'reviewer': request.reviewer, 'report_sha256': request.report_sha256,
+           LOCK_HOLDER_FIELD: holder_id, WORKSPACE_FIELD: ws}
+    fields = {'actor': actor, 'platform_admin': False, 'legal_basis': request.legal_basis, 'slug': meta.get('slug'),
+              'name': meta.get('name'), 'reviewer': request.reviewer, 'report_sha256': request.report_sha256}
+    items = [*_request_items(workspaces, row, MIGRATING,
+                             _audit_rows(workspaces, ws, MIGRATION_DISCARD_REQUESTED, DISCARD_REQUESTED, fields, at)),
+             _lock_still_mine(aggregates, holder_id),
+             _absent(workspaces.name, migration_mark.MARK_KEY),
+             _absent(workspaces.name, migration_freeze.FREEZE_KEY)]
+    sent.may_have_committed = True
+    try:
+        _send_request(workspaces, items, row)
+    except (ClientError, BotoCoreError) as error:
+        try:
+            repeat = _after_failed_request(workspaces, jobs, ws, taken, row, error, now)
+        except ConflictError:
+            sent.may_have_committed = False  # confirmed: no job of this request
+            raise
+        except (ClientError, BotoCoreError) as raised:
+            # Its own error raised again: confirmed after both reads. Any other: a confirming read failed.
+            sent.may_have_committed = raised is not error
+            raise
+        if repeat is not None:
+            sent.may_have_committed = False  # another request's job: this request's hold is not its job's
+            return repeat
+    logger.info('Migration discard requested', extra={'workspace_id': ws})
+    try:
+        invoke({WORKSPACE_FIELD: ws})
+    except (ClientError, BotoCoreError) as error:
+        _fail_unstarted(workspaces, ws)
+        raise ServiceError(DISCARD_NOT_STARTED.format(ws=ws)) from error
     return job_view(row, now)
 
 
@@ -584,6 +864,9 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     answers the cancelled job."""
     row = _platform_job(workspaces, ws)
     scope = stored_scope(row)
+    if is_discard(row):
+        # A cancel moves META back to `active`: on a discard that would open the migration's half-swept copy.
+        raise ConflictError(DISCARD_NOT_CANCELLABLE)
     if row.get('status') == CANCELLED:
         return job_view(row, now)
     at = now.isoformat()
@@ -642,6 +925,7 @@ def resume_delete(workspaces: Any, ws: object, actor: str, invoke: Callable[[dic
     finished. The resume is recorded on the row (``resumes``) and in a ``resumed`` platform audit row first."""
     row = _platform_job(workspaces, ws)
     scope = stored_scope(row)
+    refuse_marked_default(workspaces, scope.ws)
     # A finished job, or one still moving, first: its answer is NOT_RESUMABLE whatever its resume count.
     stopped = row.get('status') == FAILED or progress_stalled(row, now, _UNFINISHED, 'requested_at')
     if not stopped:
