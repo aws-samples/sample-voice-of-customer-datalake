@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.501.00] - 2026-12-09
+
+3h-M3: M3's delta for the `memory-imports` step: in the delta pass it walks on its own checkpoint and copies the
+import pages written since M2. Until now it refused `delta_not_built`. `import-processed` still refuses in the delta,
+now with its reason written down: its copies fire the import trigger, which may import them again after writes open
+(an open question for voc-lead).
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `memory-imports` runs in M3's delta pass, as the `objects` step does. Each pass
+  lists the prefix anew on its own checkpoint (`walk_step`), copies a page written since M2, and compares a copy there,
+  never putting it again (`object_differs` when it is unlike its source). A memory import's page is written once under
+  a fresh id (an unconditional put; ids that collided would stop the delta as `object_differs`, never be overwritten
+  by it) and never rewritten or deleted (its API reads and puts, `lib/stacks/api-assistant-lambdas.ts`; no deleter in
+  `customer-data-deletes.test.ts`'s raw-bucket list), and its
+  copy fires no trigger: the raw bucket's `ws/` rules are the product documents' extensions, never `.json`. The
+  step's opening check keeps it to a `migrating` default, as M2's.
+- `import-processed` still refuses in the delta pass, before any read (`NO_DELTA_PREFIX_STEPS`, `delta_not_built`).
+  The reason is now written beside the rule. Each copy into the import bucket fires its trigger, an asynchronous event
+  the ingestor may handle, or retry, after the cut-over has opened default's writes. The ingestor would then import
+  the file's rows again under a new source (`S3 - processed`). Until the ingestor skips such keys, or the cut-over
+  waits for their events, the delta copies none.
+- `_ready_outside_delta` is folded into `_object_step`.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_s3_prefixes.py`, M3's delta pass:
+  - an import page written since M2 copied on the pass's own checkpoint;
+  - the delta's dry run counting the whole listing and writing nothing;
+  - `memory-imports` refused once default is no longer the migration's;
+  - `import-processed` refused by name before any read, apply and dry run alike, with nothing written.
+- `lambda/shared/test/test_migrate_copy_delta_items.py`: its refusal test of both steps is gone, as is the code it
+  pinned (an unregistered test). `import-processed`'s refusal is now pinned in the S3 prefixes' file.
+- 47 tests in the two files; 4 breaks, each red.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.501.00's row.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.501.00's 4 tests registered, and its e2e layer proposed `no-user-flow`
+  (an operator's script no page runs), which holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1) and D5:** the import pages written since M2 reach default before writes open. Nothing is
+  overwritten, and a copy unlike its source stops the cut-over by name. `processed/` stays out of the delta rather
+  than risk importing its rows twice. Until voc-lead's call, a delta pass stops at `import-processed` by name
+  (`delta_not_built`), so the `processed/` files archived since M2 are held back, never lost silently: no duplicate
+  import ranks first meanwhile.
+- **D1:** a page is written once; a copy is put only if new.
+- **D4:** each copy has its digest record, as M2's.
+- **D8:** each copy goes below default's own `ws/{d}/` prefix, and nothing of another workspace's is read.
+- **Tenet 6:** resumable (the pass's own checkpoint), and every stop by name.
+- **Tenet 7 and Scale:** an operator-run script, nothing always on. A delta pass lists `memory-imports/` again (one
+  LIST per 1,000 keys) and reads and copies only what is new. No route, no hot key.
+- **What it is not:** not `import-processed`'s delta, which waits on voc-lead's call: an ingestor rule for a
+  workspace's `processed/` trigger events, or the cut-over waiting on them. A sound check for an archived
+  `processed/` file's copy (the bucket's 30-day rule; under the import bucket's KMS encryption an ETag does not name
+  the bytes) is a follow-up for voc-lead too.
+
 ## [7.500.00] - 2026-12-09
 
 7.499.00's follow-up (its final review's): an erasure by email waits only for the live engineering runs that name the

@@ -3,8 +3,8 @@ delta pass (``Store.delta``, the pass's name: the freeze it runs under, set by t
 walks its table again from the first page under a checkpoint of that pass's own
 (``MIGRATION#{table}#{step}#delta#{pass}``), puts the migration's own copy of a source item changed since M2 again
 over itself (``recopied``), only while that copy is still the one read, and copies what was added since. M2's own
-walk, checkpoint and counts are as they were. What part 1 does not put again yet refuses by name
-(``delta_not_built``). Against moto (DynamoDB and KMS), through the store's real wiring (``replace_ours``)."""
+walk, checkpoint and counts are as they were (the prefix steps' delta: test_migrate_copy_s3_prefixes.py). Against
+moto (DynamoDB and KMS), through the store's real wiring (``replace_ours``)."""
 from __future__ import annotations
 
 import dataclasses
@@ -176,16 +176,6 @@ def test_an_item_at_defaults_key_that_is_not_the_migrations_copy_is_never_put_ov
     report = run_copy_step(script, STEP, _delta(deployment.store), HOLDER)
     assert (report['status'], report.get('reason')) == ('refused', 'family_differs')
     assert copies_of(deployment)[key]['name'] == 'Written in default'
-
-
-@pytest.mark.parametrize('step', ['memory-imports', 'import-processed'])  # plugins and design tools: 7.487.00; radar-exa: 7.489.00
-def test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_nothing(script, deployment, step):
-    """Never a walk reported done that did not walk (M2's done checkpoint taken for the delta's): refused."""
-    before = rows_by_key(deployment.workspaces)
-    report = script.STEP_RUNS[step](_delta(deployment.store), lambda: {'status': 'ready'}, apply=True, holder=HOLDER,
-                                    now=script.m1.utc_now)
-    assert (report['status'], report.get('reason')) == ('refused', 'delta_not_built')
-    assert rows_by_key(deployment.workspaces) == before
 
 
 def test_the_delta_puts_a_changed_row_object_again_before_its_rows_and_m2_leaves_it(script):

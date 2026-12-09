@@ -14,7 +14,13 @@ from typing import Any, Final
 import pytest
 
 from shared.memory_store import import_object_key
-from shared.test.migrate_scripts import LOADED_BY_MIGRATE_COPY, copy_deployment, loaded_script, run_copy_step
+from shared.test.migrate_scripts import (
+    LOADED_BY_MIGRATE_COPY,
+    copy_deployment,
+    loaded_script,
+    rows_by_key,
+    run_copy_step,
+)
 from shared.test.repo_paths import repo_root
 from shared.ws_repo import WorkspaceScope, s3_prefix
 
@@ -293,6 +299,69 @@ def test_import_processed_refuses_once_default_is_no_longer_the_migrations(scrip
     report = run_copy_step(script, 'import-processed', deployment.store, HOLDER)
     assert report['status'] == 'refused'
     assert not _keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/')
+
+
+# ── M3's delta pass ──────────────────────────────────────────────────────────
+
+FREEZE: Final = 'frz-1'
+PAGE_THREE: Final = 'memory-imports/imp_89abef01.json'
+
+
+def _delta(store: Any, freeze: str = FREEZE) -> Any:
+    return replace(store, delta=freeze)
+
+
+def test_the_delta_copies_an_import_page_written_since_m2_on_its_own_checkpoint(script, deployment):
+    """M2's done walk is never walked again: the delta lists the prefix anew and copies what was written since."""
+    run_copy_step(script, 'memory-imports', deployment.store, HOLDER)
+    deployment.s3.put_object(Bucket=RAW, Key=PAGE_THREE, Body=b'{"import_id": "imp_89abef01"}',
+                             ContentType='application/json')
+
+    report = run_copy_step(script, 'memory-imports', _delta(deployment.store), HOLDER)
+
+    assert (report['status'], report.get('outcome')) == ('ready', 'copied')
+    assert report['families'] == {'memory-imports': {'read': 3, 'copied': 1, 'already': 2, 'changed': 0, 'recopied': 0}}
+    target = import_object_key('imp_89abef01', workspace=WorkspaceScope(deployment.ws))
+    assert _body(deployment.s3, RAW, target) == _body(deployment.s3, RAW, PAGE_THREE)
+
+
+def test_the_deltas_memory_imports_dry_run_counts_the_whole_listing_and_writes_nothing(script, deployment):
+    run_copy_step(script, 'memory-imports', deployment.store, HOLDER)
+    deployment.s3.put_object(Bucket=RAW, Key=PAGE_THREE, Body=b'{}', ContentType='application/json')
+    before = _keys(deployment.s3, RAW, f'ws/{deployment.ws}/')
+
+    report = run_copy_step(script, 'memory-imports', _delta(deployment.store), HOLDER, apply=False)
+
+    assert (report['status'], report.get('outcome')) == ('ready', 'would_copy')
+    assert report['families']['memory-imports']['objects'] == 3  # the whole listing: what is there is compared
+    assert _keys(deployment.s3, RAW, f'ws/{deployment.ws}/') == before
+
+
+def test_the_delta_refuses_memory_imports_once_default_is_no_longer_the_migrations(script, deployment):
+    deployment.workspaces.update_item(Key={'pk': f'WS#{deployment.ws}', 'sk': 'META'},
+                                      UpdateExpression='SET #s = :s', ExpressionAttributeNames={'#s': 'status'},
+                                      ExpressionAttributeValues={':s': 'active'})
+
+    report = run_copy_step(script, 'memory-imports', _delta(deployment.store), HOLDER)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'default_taken')  # the opening check's own
+    assert not _keys(deployment.s3, RAW, f'ws/{deployment.ws}/')
+
+
+@pytest.mark.parametrize('apply', [True, False], ids=['apply', 'dry-run'])
+def test_the_delta_refuses_import_processed_by_name_before_any_read(script, deployment, apply):
+    """Each copy into the import bucket fires its trigger, an event the ingestor may handle after the cut-over
+    opened default's writes, and then import the file's rows again: until that is settled the delta copies none,
+    and never reports a walk done that did not walk (M2's checkpoint is not the pass's)."""
+    run_copy_step(script, 'import-processed', deployment.store, HOLDER)
+    later = 'processed/reviews_a/2026-12-07.csv'
+    deployment.s3.put_object(Bucket=IMPORT, Key=later, Body=b'id,text\n2,later\n', ContentType='text/csv')
+    before = (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces))
+
+    report = run_copy_step(script, 'import-processed', _delta(deployment.store), HOLDER, apply=apply)
+
+    assert (report['status'], report.get('reason')) == ('refused', 'delta_not_built')
+    assert (_keys(deployment.s3, IMPORT, f'ws/{deployment.ws}/'), rows_by_key(deployment.workspaces)) == before
 
 
 def _import_row(script, ws: str, s3_key: object) -> dict[str, Any]:

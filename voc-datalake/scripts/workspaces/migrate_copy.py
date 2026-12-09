@@ -757,16 +757,6 @@ PLUGIN_SETTINGS_GONE: Final = 'plugin_settings_gone'
 DESIGN_TOOLS_GONE: Final = 'design_tools_gone'
 
 
-def _ready_outside_delta(store: Store, report: Reporter,
-                         dry_run: Callable[[], Mapping[str, Any]]) -> str | dict[str, Any]:
-    """``_own_default_ready`` for a step M3's delta pass does not run yet (7.436.00's prefix steps,
-    ``NO_DELTA_PREFIX_STEPS``): in a delta pass refused ``delta_not_built`` before any read, never a walk reported
-    done that did not walk."""
-    if store.delta:
-        return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
-    return _own_default_ready(store, report, dry_run)
-
-
 def record_key(ws: str, sort_key: str, delta: str) -> dict[str, str]:
     """A one-record step's record (the plugins', the design tools'): M2's, or in M3's delta pass that pass's own
     (``walk_step``), so M2's stays as it was and each freeze's delta writes its own."""
@@ -2301,7 +2291,7 @@ WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
 FAMILY_DIFFERS: Final = 'family_differs'
-#: M3's delta pass reached what M3-3b does not handle yet (7.436.00's prefix steps, ``NO_DELTA_PREFIX_STEPS``; a gone
+#: M3's delta pass reached what M3-3b does not handle yet (``import-processed``, ``NO_DELTA_PREFIX_STEPS``; a gone
 #: copy whose delete or expiry is not built, outside ``GONE_APPLIED``): refused by name, never a walk reported done
 #: that did not walk.
 DELTA_NOT_BUILT: Final = 'delta_not_built'
@@ -2745,8 +2735,13 @@ PROCESSED_PLAN: Final = ObjectPlan(
     step=IMPORT_PROCESSED, store_name=IMPORT_STORE, prefixes=objects.PROCESSED_PREFIXES,
     bucket=lambda store: store.import_bucket_name(), target=objects.processed_key, page=_bucket_page,
     copy=_bucket_copy, archived=objects.archived)
-#: The object steps M3's delta does not walk yet (``_object_step``): 7.436.00's, the staged uploads.
-NO_DELTA_PREFIX_STEPS: Final = frozenset({MEMORY_IMPORTS_PLAN.step, PROCESSED_PLAN.step})
+#: The object steps M3's delta pass refuses (``delta_not_built``), before any read. ``import-processed``: each copy
+#: fires the import bucket's trigger, an asynchronous event the ingestor may handle (or retry) after the cut-over has
+#: opened default's writes, when it would import the file's rows again under a new source (``S3 - processed``); until
+#: the ingestor skips such keys or the cut-over waits for their events (voc-lead's call), the delta copies none.
+#: ``memory-imports`` runs: its copies fire no trigger (the raw bucket's ``ws/`` rules are the product documents'
+#: extensions), and a page is written once and never rewritten or deleted.
+NO_DELTA_PREFIX_STEPS: Final = frozenset({PROCESSED_PLAN.step})
 
 
 def objects_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
@@ -2792,10 +2787,9 @@ def import_processed_step(store: Store, dry_run: Callable[[], Mapping[str, Any]]
 def _object_step(plan: ObjectPlan, store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool,
                  holder: str, now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
     report = Reporter(plan.step, apply, now)
-    # 7.436.00's prefix steps have no delta of their own yet (a ``processed/`` copy fires the import trigger): refused
-    # in a delta pass before any read
-    ready = _ready_outside_delta if plan.step in NO_DELTA_PREFIX_STEPS else _own_default_ready
-    found = ready(store, report, dry_run)
+    if store.delta and plan.step in NO_DELTA_PREFIX_STEPS:  # refused before any read, never a walk reported done
+        return report(m1.REFUSED, reason=DELTA_NOT_BUILT)
+    found = _own_default_ready(store, report, dry_run)
     if not isinstance(found, str):
         return found
     bucket = plan.bucket(store)
@@ -2914,7 +2908,8 @@ def _copy_objects(store: Store, plan: ObjectPlan, bucket: str, ws: str, holder: 
     not walked again: an object written after the walk passed its key is M3's delta to copy, as for the rows. In M3's
     delta pass (``Store.delta``) the walk is keyed on its own checkpoint (``walk_step``), so each freeze's delta lists
     every prefix again and copies what was written since: every prefix it walks is append-only (``raw/``,
-    ``silver/``, the engineering objects), so a copy unlike its source stops it (``object_differs``), never put
+    ``silver/``, the engineering objects, and since 7.501.00 ``memory-imports/``), so a copy unlike its source stops it
+    (``object_differs``), never put
     again."""
     names = tuple(plan.prefixes)
     key = store.migration_key(ws, True)

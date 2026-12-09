@@ -113587,6 +113587,70 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.501.00",
+      "aliases": [
+        "7.501.0"
+      ],
+      "title": "3h-M3: M3's delta for the `memory-imports` step; import-processed still refused there, its reason written.",
+      "source": {
+        "changelog": "7.501.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_copies_an_import_page_written_since_m2_on_its_own_checkpoint",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_deltas_memory_imports_dry_run_counts_the_whole_listing_and_writes_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_refuses_memory_imports_once_default_is_no_longer_the_migrations",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_s3_prefixes.py::test_the_delta_refuses_import_processed_by_name_before_any_read[apply]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f55762a4d086b1df3cc21fb481cbfd4665951b969107d0ebc14002acb55b883c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's memory-imports step in M3's delta pass, before writes open; import-processed's refusal there): no page, route or user flow reaches it; its unit tests run the step's own walk against moto's buckets.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
