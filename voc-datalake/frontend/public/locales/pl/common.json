@@ -401,6 +401,9 @@
       "deleteErasureRunning": "W tym obszarze roboczym trwa usuwanie danych. Usuń obszar roboczy, gdy się zakończy.",
       "deleteChangedMeanwhile": "Obszar roboczy zmienił się podczas wysyłania żądania usunięcia. Odśwież stronę i spróbuj ponownie.",
       "deleteUnavailable": "Usuwanie obszaru roboczego nie jest dostępne w tym wdrożeniu.",
+      "deleteMarkedDefaultKept": "Tego obszaru roboczego nie można jeszcze usunąć. Zawiera dane przeniesione po włączeniu obszarów roboczych, a oryginalne kopie są przechowywane, dopóki porządkowanie po przeniesieniu ich nie sprawdzi. Zwróć się do administratora platformy.",
+      "deleteMarkUnreadable": "Obszarów roboczych nie można teraz usuwać: nie można odczytać zapisu przeniesienia tego wdrożenia do obszarów roboczych. Poproś administratora platformy o jego sprawdzenie.",
+      "deleteStillMigrating": "Ten obszar roboczy jest jeszcze przygotowywany przez przeniesienie wdrożenia do obszarów roboczych. Będzie można go usunąć, gdy przeniesienie otworzy go na zmiany.",
       "deleteNotStarted": "Obszar roboczy jest oznaczony do usunięcia, ale usuwanie nie mogło się rozpocząć. Poproś administratora platformy o anulowanie lub wznowienie."
     },
     "trial": {

@@ -355,7 +355,8 @@ describe('the voc-workspace-delete job', () => {
   it('voc-workspaces: its job row, its audit partition, and the workspace\'s control rows by their partitions', () => {
     expect(CONTROL_ROW_DELETES).toStrictEqual([`WS#${ONE}`, 'FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES']);
     expect(on('Workspaces')).toStrictEqual(sorted([
-      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(CONTROL_ROW_DELETES) },
+      // The `default` slug's guard only, of all the guards: M4's discard releases it.
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys([...CONTROL_ROW_DELETES, 'SLUG#default']) },
       { actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], index: null, condition: keys([DELETE_AUDIT_PARTITION]) },
       { actions: ['dynamodb:Query'], index: null, condition: keys([`WS#${ONE}`]) },
       { actions: ['dynamodb:UpdateItem'], index: null, condition: keys([DELETE_JOB_PARTITION]) },
@@ -465,6 +466,14 @@ function engineeringReach(template: Template) {
   };
 }
 
+/** voc-engineering's two statements for `SCOPE_ID` alone: a keys-only Scan and a BatchWriteItem LeadingKeys binds. */
+function expectTheScopesEngineeringRows(reaching: ReturnType<typeof engineeringReach>['reaching']): void {
+  expect(sorted(reaching.filter((s) => s.actions.some((action) => action.startsWith('dynamodb:'))))).toStrictEqual(sorted([
+    { actions: ['dynamodb:BatchWriteItem'], paths: [], condition: keys([`WS#${SCOPE_ID}#*`]) },
+    { actions: ['dynamodb:Scan'], paths: [], condition: keysOnly([`WS#${SCOPE_ID}#*`]) },
+  ]));
+}
+
 // 3g3-c part 3: with the engineering agents alone (the scope `default`, no workspace's id) the delete gets nothing
 // engineering: no statement, no variable.
 describe('the voc-workspace-delete job with the engineering agents but no -c engineeringWorkspace', () => {
@@ -510,11 +519,7 @@ describe('the voc-workspace-delete job with the engineering agents and -c engine
 
   it('voc-engineering: a keys-only Scan and BatchWriteItem of the scope\'s id\'s partitions (LeadingKeys binds the write)', () => {
     expect(engineeringPartitionsOf(SCOPE_ID)).toStrictEqual([`WS#${SCOPE_ID}#*`]);
-    expect(sorted(reaching().filter((s) => s.actions.some((action) => action.startsWith('dynamodb:')))))
-      .toStrictEqual(sorted([
-        { actions: ['dynamodb:BatchWriteItem'], paths: [], condition: keys([`WS#${SCOPE_ID}#*`]) },
-        { actions: ['dynamodb:Scan'], paths: [], condition: keysOnly([`WS#${SCOPE_ID}#*`]) },
-      ]));
+    expectTheScopesEngineeringRows(reaching());
   });
 
   it('voc-eng-workspace: lists the scope\'s id\'s versions, deletes them by version id and aborts its uploads', () => {
@@ -569,5 +574,44 @@ describe('the voc-workspace-delete job with the engineering agents and -c engine
     expect(ssm.flatMap((s) => s.actions).filter((action) => /^ssm:GetParameters?$/.test(action))).toStrictEqual([]);
     const listings = ssm.filter((s) => s.actions.includes('ssm:GetParametersByPath'));
     expect(listings.filter((s) => /voc\/engineering|parameter\/\*|"\*"/.test(s.resource))).toStrictEqual([]);
+  });
+});
+
+// The owner's decision 4 (2026-12-09): M4's discard of the migration's default with the engineering agents on. With
+// -c discardWorkspace=<default's id> (before any cut-over: no -c engineeringWorkspace) the delete job alone gets the
+// engineering grants for that one id, is told it, and holds no SSM grant (tenet 6: default's engineering data only).
+describe('the voc-workspace-delete job with the engineering agents and -c discardWorkspace', () => {
+  let discard: Template;
+  beforeAll(() => {
+    discard = synthProcessingTemplate({ withIndexes: true,
+      context: { [WORKSPACE_HARD_DELETE_CONTEXT]: true, engineeringAgents: true, discardWorkspace: SCOPE_ID } });
+  }, SYNTH_TIMEOUT_MS);
+
+  it('is told the engineering table and bucket and the id whose discard its sweeps take', () => {
+    const variables = findWorkerFunction(discard, 'voc-workspace-delete-').Environment.Variables;
+    expect(Object.keys(variables)).toStrictEqual(expect.arrayContaining(['ENGINEERING_TABLE', 'ENGINEERING_WORKSPACE_BUCKET']));
+    expect(variables.DISCARD_ENGINEERING_WORKSPACE).toBe(SCOPE_ID);
+  });
+
+  it('reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern', () => {
+    const { reaching } = engineeringReach(discard);
+    expectTheScopesEngineeringRows(reaching);
+    expect(reaching.filter((s) => s.actions.includes('s3:DeleteObjectVersion')).map((s) => s.paths))
+      .toStrictEqual([[`ws/${SCOPE_ID}/*`]]);
+    expect(JSON.stringify(reaching)).not.toContain(ONE);
+  });
+
+  it('deletes that id\'s voc-agents families only, and holds no SSM grant on the engineering parameters', () => {
+    const { allows } = engineeringReach(discard);
+    const deletes = allows.filter((s) => s.resource.includes('Agents') && s.actions.includes('dynamodb:DeleteItem')
+      && JSON.stringify(s.condition ?? {}).includes('CONNECTIONS#'));
+    expect(deletes.map((s) => s.condition)).toStrictEqual([keys(engineeringAgentPartitionsOf(SCOPE_ID))]);
+    expect(allows.filter((s) => s.resource.includes('voc/engineering'))).toStrictEqual([]);
+  });
+
+  it('gives the workspace export nothing engineering', () => {
+    const variables = findWorkerFunction(discard, 'voc-workspace-export-').Environment.Variables;
+    expect(variables).not.toHaveProperty('ENGINEERING_TABLE');
+    expect(variables).not.toHaveProperty('DISCARD_ENGINEERING_WORKSPACE');
   });
 });

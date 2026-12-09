@@ -105,6 +105,16 @@ class TestTheApply:
         with pytest.raises(rr.ApplyRefused, match='--report-sha256'):
             _apply(_dry_run(tmp_path), reviewed_sha256=given)
 
+    @pytest.mark.parametrize('upper', ['ticket', 'file', 'both'])
+    def test_the_sha256_is_compared_in_either_case_on_both_sides(self, tmp_path, upper):
+        path = _dry_run(tmp_path)
+        digest = _digest(path)
+        if upper in ('file', 'both'):
+            path.with_name(path.name + rr.DIGEST_SUFFIX).write_text(digest.upper() + '\n', encoding='utf-8')
+        given = digest.upper() if upper in ('ticket', 'both') else digest
+
+        assert _apply(path, reviewed_sha256=given).report_sha256 == digest
+
     def test_another_commands_report_is_refused(self, tmp_path):
         path = tmp_path / 'r.json'
         rr.write_report(path, {}, command='cleanup', target=TARGET)
@@ -128,7 +138,8 @@ class TestTheApply:
             _apply(_dry_run(tmp_path), reviewer=None)
 
     def test_no_operator_is_refused(self, tmp_path):
-        with pytest.raises(rr.ApplyRefused, match='--operator'):
+        # The operator is the caller's AWS identity (STS), never a flag: the refusal says to check the session.
+        with pytest.raises(rr.ApplyRefused, match=r"caller's identity could not be read \(STS\)"):
             _apply(_dry_run(tmp_path), operator='')
 
     def test_no_legal_basis_is_refused(self, tmp_path):

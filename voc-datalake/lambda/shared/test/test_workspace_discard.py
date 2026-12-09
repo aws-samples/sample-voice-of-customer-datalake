@@ -271,6 +271,26 @@ class TestTheDiscard:
         _nothing_written(world)
         assert world.lock().get('released_at')
 
+    def test_a_failure_that_finds_another_requests_job_answers_it_and_frees_this_requests_hold(self, world):
+        """The repeat path (``_after_failed_request`` answers the job another request began): this request's own
+        hold is not that job's, so it is freed, never left to block M2, an erasure and that job's own worker for the
+        lock's hour."""
+        other = {'pk': 'WSDELETE', 'sk': world.default, 'status': 'running', 'request_token': 'another',
+                 'requested_at': '2026-12-09T18:00:00+00:00', deletes.DISCARD_FIELD: True}
+        fault = deletes.ClientError({'Error': {'Code': 'InternalServerError'}}, 'TransactWriteItems')
+
+        def refused_after_another_landed(*_args: Any, **_kwargs: Any) -> None:
+            world.workspaces.put_item(Item=other)
+            raise fault
+
+        with patch.object(deletes, '_send_request', side_effect=refused_after_another_landed):
+            view = world.discard()
+        assert view['requested_at'] == other['requested_at']
+        lock = world.lock()
+        assert deletes.is_discard_holder(lock['job_id'], world.default)
+        assert lock.get('released_at')
+        assert world.invoke.call_count == 0
+
     def test_an_unexpected_error_before_the_transaction_frees_the_lock(self, world):
         with patch.object(deletes, '_request_items', side_effect=TypeError('a bug')), pytest.raises(TypeError):
             world.discard()

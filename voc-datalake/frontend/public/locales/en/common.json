@@ -408,6 +408,9 @@
       "deleteErasureRunning": "An erasure is running in this workspace. Delete the workspace when it ends.",
       "deleteChangedMeanwhile": "The workspace changed while the delete was being requested. Reload the page and try again.",
       "deleteUnavailable": "Deleting a workspace is not available in this deployment.",
+      "deleteMarkedDefaultKept": "This workspace can't be deleted yet. It holds the data moved in when workspaces were turned on, and the original copies are kept until the move's cleanup has checked them. Ask a platform admin.",
+      "deleteMarkUnreadable": "Workspaces can't be deleted right now: the record of this deployment's move into workspaces can't be read. Ask a platform admin to check it.",
+      "deleteStillMigrating": "This workspace is still being set up by the deployment's move into workspaces. It can be deleted once the move opens it to changes.",
       "deleteNotStarted": "The workspace is marked for deletion, but its delete could not start. Ask a platform admin to cancel or resume it."
     },
     "trial": {

@@ -133967,6 +133967,16 @@
               "docs/test-verdicts/7.518.00/exemption.md": "936d7ae3f4f5b9411a2f8e8b3df7aa3130150ea122bedbe4faeb16e4093f8535"
             }
           }
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::test_on_moto_a_second_apply_of_the_same_review_is_refused_default_is_already_discarded",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -135408,6 +135418,368 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "74c287e08730430a77f5c9285a3228a34f7fe2c0999d6e581acc43d06f9e0ad0",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.527.00",
+      "aliases": [
+        "7.527.0"
+      ],
+      "title": "3h-M4: the discard's follow-up, the owner's decisions of 2026-12-09 (1 to 3) and its carry's nits.",
+      "source": {
+        "changelog": "7.527.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discards_tombstones_are_voc_retentions_own_d4_record",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a5ac6e551bdbb675f72a54690b15caccb4813f07f23e5041d58ff15db5f1f88",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py::test_no_alarm_without_the_hard_delete",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d79590b3023c9345a3f4fe3f9b40e930998fe8b28931cde45a9c5084329e6eb3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py::test_one_alarm_on_the_metric_the_job_prints_by_its_service_any_in_five_minutes",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d79590b3023c9345a3f4fe3f9b40e930998fe8b28931cde45a9c5084329e6eb3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_needs_operator_alarm.py::test_the_service_is_the_delete_jobs_own_name_in_cdk",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d79590b3023c9345a3f4fe3f9b40e930998fe8b28931cde45a9c5084329e6eb3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py::test_a_stalled_delete_at_the_cap_is_said_when_its_resume_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5092020bead09c0e6ce44539536adfbe8690b14e50265860b16c8735303c608e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py::test_a_resume_with_resumes_left_says_nothing",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5092020bead09c0e6ce44539536adfbe8690b14e50265860b16c8735303c608e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_a_default_already_discarded_is_refused_named_with_its_jobs_status",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_a_discard_requested_since_the_review_refuses_the_apply",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_discard.py::TestTheDiscard::test_a_failure_that_finds_another_requests_job_answers_it_and_frees_this_requests_hold",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "405c5f94f7e0b614e3882f0962476714c171a5b91040eb3dc2ae25d907414e96",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_deletes_the_guard_naming_this_workspace_and_a_resumed_one_finds_none",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa5f6a2fb58399536d143ebd0374391886348711b4ae12921a3b3a7bb694aa5f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_of_another_workspaces_guard_is_refused",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa5f6a2fb58399536d143ebd0374391886348711b4ae12921a3b3a7bb694aa5f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_ws_repo_hard_delete.py::TestTheSlugGuard::test_a_release_needs_a_plain_slug",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa5f6a2fb58399536d143ebd0374391886348711b4ae12921a3b3a7bb694aa5f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_the_default_slugs_guard_is_released_by_a_discard_alone[discard]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a5ac6e551bdbb675f72a54690b15caccb4813f07f23e5041d58ff15db5f1f88",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_discard.py::TestTheJob::test_a_discard_that_fails_with_no_resume_left_says_it_needs_an_operator[no-resume-left]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a5ac6e551bdbb675f72a54690b15caccb4813f07f23e5041d58ff15db5f1f88",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_delete_needs_operator.py::test_a_resume_whose_invoke_fails_is_said_only_when_it_was_the_last[the-last]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5092020bead09c0e6ce44539536adfbe8690b14e50265860b16c8735303c608e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheApply::test_an_apply_whose_outcome_is_unknown_is_said_uncertain_and_recorded[error0]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_reviewed_run.py::TestTheApply::test_the_sha256_is_compared_in_either_case_on_both_sides[ticket]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f7e97d84a5e5f27db8d8c40e5be780884144d26577b82ef409eb02c516adffc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.528.00",
+      "aliases": [
+        "7.528.0"
+      ],
+      "title": "3h-M4: a discard with the engineering agents on, the owner's decision 4 of 2026-12-09: its own engineering sweep, its IAM scoped to default's engineering data only (tenet 6).",
+      "source": {
+        "changelog": "7.528.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_discard_sweep.py::TestTheDiscardOfDefault::test_takes_every_engineering_copy_of_default_and_deletes_no_credential",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ce0b0066b54ae751e614e0b4906bee8e17dc0b759e9893afd9f19167dfb5d3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_discard_sweep.py::TestTheDiscardOfDefault::test_leaves_the_default_originals_and_another_workspaces_as_they_were",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ce0b0066b54ae751e614e0b4906bee8e17dc0b759e9893afd9f19167dfb5d3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_discard_sweep.py::TestTheDiscardOfDefault::test_a_routes_delete_of_that_workspace_reaches_none_of_it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ce0b0066b54ae751e614e0b4906bee8e17dc0b759e9893afd9f19167dfb5d3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_engineering_discard_sweep.py::test_a_discard_grant_naming_another_id_reaches_none_of_defaults",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5ce0b0066b54ae751e614e0b4906bee8e17dc0b759e9893afd9f19167dfb5d3c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/discard-workspace.test.ts",
+          "name": "-c discardWorkspace > is nothing without the flag",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6742b1f6f30b13a801e72db5b622068d960f02d37cf22f3ce45cb5be94e99d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/discard-workspace.test.ts",
+          "name": "-c discardWorkspace > names default's id with the hard delete",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6742b1f6f30b13a801e72db5b622068d960f02d37cf22f3ce45cb5be94e99d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/discard-workspace.test.ts",
+          "name": "-c discardWorkspace > refuses %s, which is no workspace id",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6742b1f6f30b13a801e72db5b622068d960f02d37cf22f3ce45cb5be94e99d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/discard-workspace.test.ts",
+          "name": "-c discardWorkspace > refuses -c engineeringWorkspace beside it: that is the cut-over's, after which there is no discard",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6742b1f6f30b13a801e72db5b622068d960f02d37cf22f3ce45cb5be94e99d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/discard-workspace.test.ts",
+          "name": "-c discardWorkspace > refuses a deployment without the hard delete, which has no job to give it",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6742b1f6f30b13a801e72db5b622068d960f02d37cf22f3ce45cb5be94e99d3",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job with the engineering agents and -c discardWorkspace > is told the engineering table and bucket and the id whose discard its sweeps take",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job with the engineering agents and -c discardWorkspace > reaches voc-engineering and voc-eng-workspace for that one id only, never the any-id pattern",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job with the engineering agents and -c discardWorkspace > deletes that id's voc-agents families only, and holds no SSM grant on the engineering parameters",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/workspace-delete-worker.test.ts",
+          "name": "the voc-workspace-delete job with the engineering agents and -c discardWorkspace > gives the workspace export nothing engineering",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "63772b9a162e14149ff47bb598ead43eccf1902764907d40a26c2aeb73b909bb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_discard_script.py::TestTheDryRun::test_with_the_engineering_agents_only_a_discard_grant_of_defaults_id_is_ready[default]",
+          "written_by": "voc-mp-j/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "61f67f514e718d2f5a2deda726d11c0a81c50f590975065a9cc84d618c00e7bc",
           "verdict": null,
           "rejections": []
         }

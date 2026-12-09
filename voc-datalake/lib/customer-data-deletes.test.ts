@@ -227,10 +227,12 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     'VocApiStack/FeedbackFormLambdaRole': { scope: ['FORM#*'], why: 'a deleted workspace form\'s FORM#{id} lookup row' },
     // A workspace's hard delete: its own partition (META last, only while deleting; MEMBER# and the rest), its
     // members' USER# rows, its forms' FORM# rows and the listing row only where they name it, its PLUGIN# rows; its
-    // AUDIT#WS# trail and slug guard stay (shared/ws_repo.py WorkspaceControlRows builds each key, tested).
+    // AUDIT#WS# trail and slug guard stay (shared/ws_repo.py WorkspaceControlRows builds each key, tested), but for
+    // the `default` slug's guard, which M4's discard of the migration's default releases (the owner, 2026-12-09).
     [DELETE_ROLE]: {
-      scope: ['FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES', `WS#${ONE_WORKSPACE}`],
-      why: 'a workspace\'s hard delete (decision 17): its control-plane rows, never its audit trail',
+      scope: ['FORM#*', 'PLUGIN#*', 'SLUG#default', 'USER#*', 'WORKSPACES', `WS#${ONE_WORKSPACE}`],
+      why: 'a workspace\'s hard delete (decision 17): its control-plane rows, never its audit trail; a discard\'s '
+        + 'release of the default slug\'s guard',
     },
     // A trial workspace's end (7.71.00, lib/stacks/trial-expiry.ts): it deletes nothing but this; a plugin's disable IS
     // the delete of its enable row (present = enabled), the key the existing route deletes. Configuration, not data.
@@ -254,8 +256,9 @@ const WORKSPACE_WRITERS: Readonly<Record<string, Scope>> = {
   // `WS#{one id}` exactly).
   'VocApiStack/WorkspacesLambdaRole': ['AUDIT#WS#*', 'AUDIT#workspace-deletes', 'PLUGIN#*', 'SLUG#*', 'USER#*',
     'WORKSPACES', 'WS#*', `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
-  // The hard delete itself: its job row, its completed audit row, the slug guard's deleted_at, the control rows.
-  [DELETE_ROLE]: ['AUDIT#workspace-deletes', 'FORM#*', 'PLUGIN#*', 'SLUG#*', 'USER#*', 'WORKSPACES',
+  // The hard delete itself: its job row, its completed audit row, the slug guard's deleted_at (a discard's release of
+  // the default's guard), the control rows.
+  [DELETE_ROLE]: ['AUDIT#workspace-deletes', 'FORM#*', 'PLUGIN#*', 'SLUG#*', 'SLUG#default', 'USER#*', 'WORKSPACES',
     `WS#${ONE_WORKSPACE}`, 'WSDELETE'],
   'VocApiStack/UsersLambdaRole': ['AUDIT#WS#*', 'USER#*', 'WS#*'],
   // With the hard delete on, the feedback processor counts the messages it drops for a deleting workspace on that

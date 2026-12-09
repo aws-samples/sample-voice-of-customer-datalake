@@ -408,6 +408,9 @@
       "deleteErasureRunning": "In diesem Arbeitsbereich läuft eine Löschung. Löschen Sie den Arbeitsbereich, wenn sie beendet ist.",
       "deleteChangedMeanwhile": "Der Arbeitsbereich hat sich geändert, während das Löschen angefordert wurde. Laden Sie die Seite neu und versuchen Sie es erneut.",
       "deleteUnavailable": "Das Löschen eines Arbeitsbereichs ist in dieser Bereitstellung nicht verfügbar.",
+      "deleteMarkedDefaultKept": "Dieser Arbeitsbereich kann noch nicht gelöscht werden. Er enthält die Daten, die beim Einschalten der Arbeitsbereiche hierher verschoben wurden, und die Originalkopien bleiben erhalten, bis die Bereinigung des Umzugs sie geprüft hat. Wenden Sie sich an einen Plattformadministrator.",
+      "deleteMarkUnreadable": "Arbeitsbereiche können gerade nicht gelöscht werden: Der Eintrag zum Umzug dieser Bereitstellung in Arbeitsbereiche ist nicht lesbar. Bitten Sie einen Plattformadministrator, ihn zu prüfen.",
+      "deleteStillMigrating": "Dieser Arbeitsbereich wird noch vom Umzug der Bereitstellung in Arbeitsbereiche eingerichtet. Er kann gelöscht werden, sobald der Umzug ihn für Änderungen öffnet.",
       "deleteNotStarted": "Der Arbeitsbereich ist zum Löschen markiert, aber das Löschen konnte nicht starten. Bitten Sie einen Plattform-Admin, es abzubrechen oder fortzusetzen."
     },
     "trial": {

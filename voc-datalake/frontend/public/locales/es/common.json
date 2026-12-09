@@ -411,6 +411,9 @@
       "deleteErasureRunning": "Hay una eliminación de datos en curso en este espacio de trabajo. Elimina el espacio de trabajo cuando termine.",
       "deleteChangedMeanwhile": "El espacio de trabajo cambió mientras se solicitaba la eliminación. Recarga la página e inténtalo de nuevo.",
       "deleteUnavailable": "Eliminar un espacio de trabajo no está disponible en esta implementación.",
+      "deleteMarkedDefaultKept": "Este espacio de trabajo aún no se puede eliminar. Contiene los datos que se trasladaron al activar los espacios de trabajo, y las copias originales se conservan hasta que la limpieza del traslado las haya comprobado. Pídeselo a un administrador de la plataforma.",
+      "deleteMarkUnreadable": "Ahora no se pueden eliminar espacios de trabajo: no se puede leer el registro del traslado de esta implementación a espacios de trabajo. Pide a un administrador de la plataforma que lo revise.",
+      "deleteStillMigrating": "El traslado de la implementación a espacios de trabajo todavía está preparando este espacio de trabajo. Se podrá eliminar cuando el traslado lo abra a cambios.",
       "deleteNotStarted": "El espacio de trabajo está marcado para eliminarse, pero la eliminación no pudo empezar. Pide a un administrador de la plataforma que la cancele o la reanude."
     },
     "trial": {

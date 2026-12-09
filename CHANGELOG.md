@@ -18,6 +18,137 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.528.00] - 2026-12-09
+
+3h-M4: **a discard with the engineering agents on, the owner's decision 4 of 2026-12-09: its own engineering sweep,
+its IAM scoped to default's engineering data only (tenet 6).** Before this, such a discard was refused
+(`engineering_copies_unreached`). Nothing changes without the new flag.
+
+### Added
+
+- **`-c discardWorkspace=<default's id>`** (lib/utils/discard-workspace.ts): for the discard only, with
+  `-c workspaceHardDelete=true`, before any cut-over (refused beside `-c engineeringWorkspace`). The delete job alone,
+  never the export, gets the engineering grants for that one id (workspace-delete-engineering.ts `engineeringReachOf`):
+  - voc-engineering: a keys-only Scan and BatchWriteItem of `WS#<id>#*`;
+  - voc-eng-workspace: the object statements under `ws/<id>/`;
+  - voc-agents: DeleteItem of `CONNECTIONS#<id>`, its `#CI#*` and `#SETUP`, `ISSUE_RUN#<id>` and `ISSUE_TRIAGE#<id>`.
+  It also gets `DISCARD_ENGINEERING_WORKSPACE`. There is no SSM grant: the engineering parameters' paths carry no
+  workspace segment, so IAM could not hold them to the id. Every delete is held in IAM to that id's keys. The
+  keys-only Scan is not: `LeadingKeys` binds no Scan, so it reads every key of voc-engineering, as the cut-over's
+  grant does. The code holds it to the id (the layer's filter and the per-key check). TENETS.md names both.
+
+### Changed
+
+- **jobs/workspace_delete/sweeps.py `engineering_workspace`:** the `engineering` and `engineering_agents` sweeps also
+  take a discard's job whose workspace is that id (`is_discard_of_engineering`), with the engineering scope still
+  `default`. A route's delete of that workspace, or a discard of another id, takes none of it. In a discard every
+  credential its copies name is kept, and no SSM call is made: M2 copied the rows, never a parameter, so every one is
+  the deployment's.
+- **scripts/workspaces/migrate_discard.py** refusal 9, `engineering_copies_unreached`, now reads the delete job's
+  `DISCARD_ENGINEERING_WORKSPACE`: ready when it names default's id, refused otherwise, saying to deploy with the
+  flag.
+- The engineering builders (`workspaceEngineeringOf`, now inside `engineeringReachOf`) moved from
+  workspace-delete-worker.ts to workspace-delete-engineering.ts, beside their interface (max-lines).
+- docs/deployment.md (the flag), docs/multi-workspace.md (the discard, built).
+
+### Tests
+
+- `jobs/workspace_delete/test/test_engineering_discard_sweep.py` (new, 4):
+  - the discard takes every engineering copy of default and deletes no credential;
+  - it leaves the `default` originals and another workspace's rows;
+  - a route's delete of that workspace reaches none of it;
+  - a grant naming another id reaches none of default's.
+  Red before the change: the copies stayed.
+- `shared/test/test_migrate_discard_script.py` (+2): ready with default's id, refused with another.
+- `lib/utils/discard-workspace.test.ts` (new, 8): the flag's id, its refusals (not an id, beside
+  `engineeringWorkspace`, without the hard delete).
+- `lib/stacks/workspace-delete-worker.test.ts` (+4): the job's variables, the one id's voc-engineering,
+  voc-eng-workspace and voc-agents grants, no SSM grant, and nothing engineering for the export.
+
+**Named, not fixed:** the operator deploys with the flag for the discard and without it afterwards; nothing checks
+that it is dropped.
+
+**What it is not:** no change without the flag, and none to the cut-over's engineering grant.
+
+Tenets touched: tenet 6, D5 (TENETS.md).
+
+## [7.527.00] - 2026-12-09
+
+3h-M4: **the discard's follow-up, the owner's decisions of 2026-12-09 (1 to 3) and its carry's nits.** The discard
+stays on the workspace's hard delete: it writes the D4 record voc-retention would, now checked by a test and named in
+D1's row. A delete that fails with no resume left raises an alarm, and the runbook says what to do. A discard
+releases the `default` slug. Nothing changes until an operator runs a discard, or a hard delete fails ten times.
+
+### Changed
+
+- **D1's route (the owner's condition, checked):** each item a discard deletes leaves voc-retention's own tombstone:
+  the key `AUDIT#tombstone#<source>` / `{ws}#{item id}` (jobs/retention/copies.py `tombstone_record`), its fields,
+  and the request's basis. Only its `mode` (`workspace_delete`) and `run_id` (`delete-{ws}`) name the delete. TENETS.md
+  D1's row names D5's two deleters. docs/multi-workspace.md: the discard's route is agreed, and its first real run
+  still waits for the maintainers' approval.
+- **The slug:** a discard's job releases `SLUG#default` at its end (sweeps.py `_end_slug`, shared/ws_repo.py
+  `release_slug`: a DeleteItem conditioned on the guard naming the deleted workspace; none there is nothing to do, so
+  a resumed job goes on). A later M2 can then make a new default. Every other delete still marks its guard and keeps
+  it. The completed audit row says the slug was released. IAM: the delete job's DeleteItem on voc-workspaces gains
+  `SLUG#default` alone (`DEFAULT_SLUG_GUARD`).
+- **A delete that needs an operator:** with its 10 resumes used, a hard delete is said by one EMF line, `VoC`
+  `WorkspaceDeleteNeedsOperator` by the delete's service (shared/workspace_deletes.py `needs_operator`), and an error
+  log naming the workspace and whether it is a discard. The job prints it when it ends `failed`. The resume route
+  prints it when it refuses a stopped delete at the cap (one that died without ending failed is seen there) or its
+  last resume's invoke fails. With the hard delete on, alerting gains one alarm, `workspace-delete-needs-operator` (shared/ops_alerts.py,
+  the logs API's `OPS_ALERTS_WORKSPACE_DELETE_SERVICE`; one more alarm metric). docs/deployment.md: "A delete that
+  needs an operator", the manual step: read the job row and logs, fix the cause, have the `resumes` reset reviewed,
+  then resume. An automatic way out comes after the switch.
+- **scripts/workspaces/migrate_discard.py:**
+  - an apply whose request met an AWS error it could not settle (the transaction may have committed) is reported
+    `discard_outcome_unknown` (exit 2) and recorded in `MIGRATION#runs`. It says how to read default's job row and
+    what to do for each answer (D4);
+  - a rerun after a discard is refused `already_discarded` with its job's status, before `not_migrating` (a failed
+    one is resumed, never requested again).
+- **shared/workspace_deletes.py `request_discard`:** a failed request that finds another request's job answers that
+  job and frees its own hold of the migration lock. Before, the hold stayed for the lock's hour, blocking M2, an
+  erasure and that job's own worker.
+- **reviewed_run.py:** `--report-sha256` and the sha256 file are compared in either case on both sides. With no
+  caller identity, the refusal says to check the AWS session (STS).
+- **The web app:** words in the nine languages for three delete refusals that showed the server's English text:
+  `MARKED_DEFAULT_KEPT`, `MARK_UNREADABLE` and the transaction's `LISTING_NOT_ACTIVE` (workspaceRefusals.ts, held to
+  the server's constants by the lockstep test; those two constants now use double quotes, so the lockstep can read
+  them).
+
+### Tests
+
+- `jobs/workspace_delete/test/test_discard.py`:
+  - the slug guard is released by a discard alone (3 cases: the discard's, another workspace's guard, a route's
+    delete);
+  - a discard's tombstones carry voc-retention's own field set at its key;
+  - a discard that fails with no resume left prints the metric, and one with a resume left does not;
+  - `TestTheJob`'s autouse real-clock guard: a wait on the real clock fails at once, never hangs the suite.
+- `jobs/workspace_delete/test/test_needs_operator_alarm.py` (new, 3): no alarm without the hard delete; the alarm
+  reads the metric by the delete's service; that service is CDK's function name.
+- `shared/test/test_workspace_delete_needs_operator.py` (new, 4): a stalled delete at the cap is said when its resume
+  is refused; a failed last resume is said, one with a resume left is not; a resume with resumes left says nothing.
+- `shared/test/test_migrate_discard_script.py`: `already_discarded` in the dry run and the apply; the uncertain outcome
+  (2 errors); the moto rerun reads `already_discarded` (renamed from `…_default_is_no_longer_migrating`).
+- `shared/test/test_workspace_discard.py`: the repeat path frees this request's hold (red on the code before).
+- `shared/test/test_ws_repo_hard_delete.py` (+3): the release, its refusal of another workspace's guard, a plain slug.
+- `shared/test/test_reviewed_run.py`: the sha256 in either case (3); the STS text.
+- CDK: the delete role's DeleteItem with `SLUG#default`; customer-data-deletes names it; the logs API gets the delete
+  service only with the hard delete. Frontend: the lockstep test holds the three new rows.
+
+**Named, not fixed:**
+- An `EMAIL_INBOX#default` claim a discarded default left (only if its inbox was on, which a `migrating` default
+  entered by nobody never is) would still name the old id.
+- The metric and the alarm cover every hard delete out of resumes, not only a discard.
+- A delete that dies at the cap without ending failed is said only once someone tries to resume it.
+- A `discard_outcome_unknown` report is cautious: an AWS error the request is known not to have committed under
+  (taking the lock, or a failure confirmed after both reads) reads uncertain too. Its advice stays safe.
+- The tests' real-clock guard patches the global `time.sleep`, so a botocore retry's backoff in those tests would fail
+  them too (none happens under moto).
+
+**What it is not:** not the discard's engineering sweep (7.528.00); not the rollback or the cleanup.
+
+Tenets touched: D1, D4, D5 (TENETS.md).
+
 ## [7.526.00] - 2026-12-09
 
 The D5 bug rows' follow-up (train 34's carry review, deferred to their author): an erasure's live engineering runs have

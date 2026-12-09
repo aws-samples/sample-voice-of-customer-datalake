@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, patch
 
 import boto3
 import pytest
+from botocore.exceptions import ClientError, EndpointConnectionError
 from moto import mock_aws
 
 from shared import migration_lock, workspace_deletes
@@ -65,9 +66,17 @@ class Fake:
             record_run=lambda holder, report: self.runs.append((holder, report)) is None)
 
 
+def _discarded_before(fake: Fake) -> None:
+    """An earlier discard's default: its job a discard's (failed, to resume), default reading deleting, which says
+    less (read before not_migrating)."""
+    fake.job = {'status': 'failed', 'discard': True}
+    fake.status = 'deleting'
+
+
 #: Each refusal: how the deployment shows it, and its name.
 REFUSALS: dict[str, Callable[[Fake], None]] = {
     'no_default': lambda fake: setattr(fake, 'holder', None),
+    'already_discarded': _discarded_before,
     'not_migrating': lambda fake: setattr(fake, 'status', 'active'),
     'marked': lambda fake: setattr(fake, 'mark', {'migrated_to': WS}),
     'frozen': lambda fake: setattr(fake, 'freeze', {'holder': 'migration-m3-x'}),
@@ -131,6 +140,12 @@ class TestTheDryRun:
     def test_no_default_is_refused_named(self, script):
         _dry_run_refused(script, 'no_default')
 
+    def test_a_default_already_discarded_is_refused_named_with_its_jobs_status(self, script):
+        _dry_run_refused(script, 'already_discarded')
+        fake = Fake()
+        REFUSALS['already_discarded'](fake)
+        assert _dry_run(script, fake)['job_status'] == 'failed'  # resume it: never a second request
+
     def test_a_default_not_migrating_is_refused_named(self, script):
         _dry_run_refused(script, 'not_migrating')
 
@@ -162,6 +177,19 @@ class TestTheDryRun:
         report = _dry_run(script, fake)
         assert (report['status'], report['reason']) == ('refused', 'engineering_copies_unreached')
         assert (fake.request.call_count, fake.runs) == (0, [])
+
+    @pytest.mark.parametrize(('named', 'ready'), [(WS, True), ('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9', False)],
+                             ids=['default', 'another-id'])
+    def test_with_the_engineering_agents_only_a_discard_grant_of_defaults_id_is_ready(self, script, named, ready):
+        """The owner's decision 4 (2026-12-09): -c discardWorkspace=<default's id> gives the delete job default's
+        engineering grants and names that id; one naming another id reaches only that id's copies."""
+        fake = Fake()
+        fake.engineering = True
+        fake.env = {**ON, 'ENGINEERING_TABLE': 'voc-engineering-test',
+                    workspace_deletes.DISCARD_ENGINEERING_ENV: named}
+        report = _dry_run(script, fake)
+        assert (report['status'], report.get('reason')) == (
+            ('ready', None) if ready else ('refused', 'engineering_copies_unreached'))
 
     def test_without_the_engineering_agents_nothing_engineering_is_refused(self, script):
         fake = Fake()
@@ -200,6 +228,9 @@ class TestTheApply:
     # Each refusal standing since the review refuses the apply by its own check (one test each, as the dry run's).
     def test_default_gone_since_the_review_refuses_the_apply(self, script, tmp_path):
         _apply_refused(script, tmp_path, 'no_default', 'review_refused')
+
+    def test_a_discard_requested_since_the_review_refuses_the_apply(self, script, tmp_path):
+        _apply_refused(script, tmp_path, 'already_discarded')
 
     def test_default_no_longer_migrating_refuses_the_apply(self, script, tmp_path):
         _apply_refused(script, tmp_path, 'not_migrating')
@@ -278,6 +309,26 @@ class TestTheApply:
         assert (report['status'], report['outcome']) == ('error', 'discard_requested_not_started')
         assert script.m1.exit_code(report) == 2
         assert [holder for holder, _ in fake.runs] == [script.RUN_HOLDER_PREFIX + WS]
+
+    @pytest.mark.parametrize('error', [
+        ClientError({'Error': {'Code': 'InternalServerError'}}, 'TransactWriteItems'),
+        EndpointConnectionError(endpoint_url='https://dynamodb.example')])
+    def test_an_apply_whose_outcome_is_unknown_is_said_uncertain_and_recorded(self, script, tmp_path, error):
+        fake = Fake()
+        review, _ = _reviewed(script, tmp_path, fake)
+        fake.request.side_effect = error
+        report = _apply(script, fake, review)
+        assert (report['status'], report['outcome']) == ('error', 'discard_outcome_unknown')
+        assert script.m1.exit_code(report) == 2
+        # It says where to look and what to do for each answer: the job row, a resume, or the apply again.
+        assert f'WSDELETE / {WS}' in report['detail']
+        assert 'resume' in report['detail']
+        assert 'run the apply again' in report['detail']
+        # D4: recorded with the review, as a committed one would be.
+        [(holder, recorded)] = fake.runs
+        assert holder == script.RUN_HOLDER_PREFIX + WS
+        assert (recorded['outcome'], recorded['reviewer']) == ('discard_outcome_unknown', 'CR-1234')
+        assert recorded['report_sha256'] == report['report_sha256']
 
     def test_a_refusal_of_the_request_itself_is_named_and_nothing_recorded(self, script, tmp_path):
         fake = Fake()
@@ -360,15 +411,15 @@ def test_on_moto_the_dry_run_writes_nothing_and_the_apply_hands_default_to_the_d
         ('discard', 'CR-1234', applied['report_sha256'])]
 
 
-def test_on_moto_a_second_apply_of_the_same_review_is_refused_default_is_no_longer_migrating(script, deployment,
-                                                                                            tmp_path):
+def test_on_moto_a_second_apply_of_the_same_review_is_refused_default_is_already_discarded(script, deployment,
+                                                                                         tmp_path):
     report = script.dry_run_step(deployment.store, lambda: NOW)
     path = tmp_path / 'discard.json'
     sha = script.reviewed_run.write_report(path, report, command='discard', target=deployment.ws)
     review = script.Review(path, 'CR-1234', BASIS, 'default', sha)
     assert script.apply_step(deployment.store, review, lambda: NOW)['outcome'] == 'discard_requested'
     again = script.apply_step(deployment.store, replace(review), lambda: NOW)
-    assert (again['status'], again['reason']) == ('refused', 'not_migrating')
+    assert (again['status'], again['reason'], again['job_status']) == ('refused', 'already_discarded', 'waiting')
     assert deployment.functions.invoke.call_count == 1
 
 

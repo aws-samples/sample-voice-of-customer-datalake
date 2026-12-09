@@ -49,6 +49,7 @@ partitions (its sweep's name). It is deleted last, after the verify pass reads i
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -131,7 +132,8 @@ from shared.voice_sessions import release_workspace_session, session_keys_of_poi
 from shared.voting_session_close import OPEN_ROW_SESSION_PK, VOTING_SESSION_PK
 from shared.web_review_methods import methods_partition
 from shared.workspace_credentials import delete_parameters, list_parameter_names
-from shared.workspace_deletes import DROPPED_FIELD, DROPS_SORT_KEY
+from shared.workspace_deletes import DISCARD_ENGINEERING_ENV, DROPPED_FIELD, DROPS_SORT_KEY, is_discard
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import MEMBER_PREFIX
 from shared.workspace_settings import settings_key
 from shared.ws_repo import (
@@ -1038,12 +1040,28 @@ NOT_ITS_SCOPE: Final = 'engineering_not_its_scope'
 NOT_DEPLOYED: Final = 'engineering_not_deployed'
 
 
+#: The id ``-c discardWorkspace`` names (``DISCARD_ENGINEERING_ENV``), or '' without it.
+DISCARD_ENGINEERING_WORKSPACE: Final = os.environ.get(DISCARD_ENGINEERING_ENV, '')
+
+
+def is_discard_of_engineering(ctx: Context) -> bool:
+    """Whether the job is M4's discard of the one id ``-c discardWorkspace`` names (the variable is read once at import;
+    the module attribute is read at each call, so a test patches it): the copies M2 made of the deployment's engineering data, under default's id, which only that discard's
+    grants reach. A route's delete of that workspace, or a discard of any other, is not."""
+    return bool(DISCARD_ENGINEERING_WORKSPACE) and ctx.scope.ws == DISCARD_ENGINEERING_WORKSPACE and is_discard(ctx.job)
+
+
+def engineering_workspace(ctx: Context) -> bool:
+    """Whether the workspace's engineering data is the job's to sweep: it is the engineering scope
+    (``ENGINEERING_SCOPE``: default's id once ``ENGINEERING_WORKSPACE`` names it; ``default`` before, which no
+    workspace id is), or the job is M4's discard of default (``is_discard_of_engineering``)."""
+    return ctx.scope.ws == ENGINEERING_SCOPE or is_discard_of_engineering(ctx)
+
+
 def engineering_reachable(ctx: Context) -> bool:
-    """Whether the workspace is the engineering scope (``ENGINEERING_SCOPE``: default's id once
-    ``ENGINEERING_WORKSPACE`` names it; ``default`` before, which no workspace id is) and the deployment has the
+    """Whether the workspace's engineering data is the job's (``engineering_workspace``) and the deployment has the
     engineering agents (the job told their table and bucket). Read at each call, so a test sets the scope."""
-    return (ctx.scope.ws == ENGINEERING_SCOPE and ctx.engineering is not None
-            and ctx.engineering_objects is not None)
+    return engineering_workspace(ctx) and ctx.engineering is not None and ctx.engineering_objects is not None
 
 
 def _engineering_table(ctx: Context) -> WorkspaceTable:
@@ -1087,7 +1105,7 @@ def _engineering_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     ``start``); stage ``objects``: voc-eng-workspace under ``ws/{ws}/`` as the raw bucket's (its open uploads aborted,
     then every version and delete marker, the cursor's ``objects``)."""
     if cursor is None:
-        if ctx.scope.ws != ENGINEERING_SCOPE:
+        if not engineering_workspace(ctx):
             ctx.count(NOT_ITS_SCOPE)
             return Batch([], None)
         if not engineering_reachable(ctx):
@@ -1192,7 +1210,7 @@ def engineering_agents_reachable(ctx: Context) -> bool:
     """Whether the workspace is the engineering scope (``ENGINEERING_SCOPE``, read at each call) and the job was told
     voc-agents' engineering handle (with the engineering agents only). Told the handle but not the parameters' paths,
     it fails rather than leave the credentials behind."""
-    if ctx.scope.ws != ENGINEERING_SCOPE or ctx.engineering_agents is None:
+    if not engineering_workspace(ctx) or ctx.engineering_agents is None:
         return False
     if not (ctx.engineering_parameter_prefix and ctx.engineering_token_prefix):
         raise RuntimeError("the engineering parameters' paths are not configured")
@@ -1306,7 +1324,7 @@ def _agents_first_page(ctx: Context) -> Batch:
     """The entry's start: nothing for another workspace or without the engineering agents (counted), else the
     ``default`` originals' connections and Apps counted as kept (``ENGINEERING_DEFAULT_ORIGINALS_KEPT``, their
     parameters remembered), the fixed partitions listed and the ``partitions`` stage next."""
-    if ctx.scope.ws != ENGINEERING_SCOPE:
+    if not engineering_workspace(ctx):
         ctx.count(AGENTS_NOT_ITS_SCOPE)
         return Batch([], None)
     if not engineering_agents_reachable(ctx):
@@ -1370,7 +1388,8 @@ def delete_engineering_agents(ctx: Context, batch: Batch) -> int:
     scope's own first (one outside refuses the whole page before anything is sent); a page of ``CONNECTIONS#{ws}``
     deletes the parameters its connection and App rows name first (``_credentials_of``), so no row goes before the
     credentials it names; but never one a ``default`` original also names (``shared_credential_names``: the
-    deployment's, kept and counted, ``ENGINEERING_SHARED_CREDENTIALS_KEPT``)."""
+    deployment's, kept and counted, ``ENGINEERING_SHARED_CREDENTIALS_KEPT``), and in M4's discard none at all (every
+    one counted kept: ``is_discard_of_engineering``)."""
     if not batch.rows:
         return 0
     if {row.get(_STAGE) for row in batch.rows} != {'partitions'}:
@@ -1381,7 +1400,9 @@ def delete_engineering_agents(ctx: Context, batch: Batch) -> int:
         raise RuntimeError('voc-agents is not configured')
     named = _credentials_of(ctx, keys)
     if named:
-        shared = shared_credential_names(ctx)
+        # M4's discard keeps every one: default's copies name the deployment's own credentials (M2 copied the rows,
+        # never a parameter), and the discard's role holds no SSM grant (lib/utils/discard-workspace.ts).
+        shared = frozenset(named) if is_discard_of_engineering(ctx) else shared_credential_names(ctx)
         names = [name for name in named if name not in shared]
         ctx.count(ENGINEERING_SHARED_CREDENTIALS_KEPT, len(named) - len(names))
         if names:
@@ -1694,15 +1715,24 @@ _CONTROL_STAGES: Final[tuple[Callable[[Context], None], ...]] = (
     _plugin_rows,
     lambda ctx: _control_change(ctx, lambda: ctx.control.delete_listing_row(str(ctx.job.get('listing_sk') or ''))),
     _meta,
-    lambda ctx: _control_change(ctx, lambda: ctx.control.mark_slug_deleted(str(ctx.job.get('slug') or ''),
-                                                                           ctx.now().isoformat())),
+    lambda ctx: _control_change(ctx, lambda: _end_slug(ctx)),
 )
+
+
+def _end_slug(ctx: Context) -> None:
+    """The slug guard, last: a discard of the migration's ``default`` releases it, so a later M2 can make a new
+    ``default`` (the owner's decision, 2026-12-09); every other delete marks it and keeps it, never reused."""
+    slug = str(ctx.job.get('slug') or '')
+    if is_discard(ctx.job) and slug == DEFAULT_WORKSPACE_SLUG:
+        ctx.control.release_slug(slug)
+    else:
+        ctx.control.mark_slug_deleted(slug, ctx.now().isoformat())
 
 
 def _control_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     """One stage a step: the rows of ``WS#{ws}`` but ``META`` a page at a time (stage 0); every listed form's lookup
     row; every plugin's ``PLUGIN#`` row; the listing row; ``META`` (only while it reads ``deleting``); the slug guard,
-    marked and kept. The audit trail ``AUDIT#WS#{ws}`` stays."""
+    marked and kept (a discard's ``default`` released: ``_end_slug``). The audit trail ``AUDIT#WS#{ws}`` stays."""
     here = cursor or {'stage': 0, 'start': None}
     index = int(here['stage'])
     if index == 0:

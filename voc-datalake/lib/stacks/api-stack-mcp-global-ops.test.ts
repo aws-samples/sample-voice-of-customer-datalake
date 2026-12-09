@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { apiTemplate, functionIdForHandler, serviceEnvironment, synthApiTemplate } from '../test-support/api-stack-template';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
-import { GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
+import { GLOBAL_MCP_SERVICE_NAME, RETENTION_FUNCTION_BASE_NAME, WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { nonNegativeIntegerContext } from '../utils/context-flag';
 import { GLOBAL_MCP_RESERVED_CONCURRENCY } from './global-mcp';
@@ -66,4 +66,12 @@ describe('global MCP endpoint operations', () => {
     expect(serviceEnvironment(apiTemplate(), 'voc-logs-api').OPS_ALERTS_RETENTION_SERVICE)
       .toBe(RETENTION_FUNCTION_BASE_NAME);
   });
+
+  it('tells the logs API the delete job\'s service only with the hard delete, for its needs-an-operator alarm', () => {
+    // The job's POWERTOOLS_SERVICE_NAME is WORKSPACE_DELETE_FUNCTION_BASE_NAME (workspace-delete-worker.ts); the alarm
+    // reads its WorkspaceDeleteNeedsOperator by that service (lambda/shared/ops_alerts.py `_workspace_delete_alarm`).
+    expect(serviceEnvironment(apiTemplate(), 'voc-logs-api').OPS_ALERTS_WORKSPACE_DELETE_SERVICE).toBeUndefined();
+    expect(serviceEnvironment(synthApiTemplate({ workspaceHardDelete: 'true' }), 'voc-logs-api')
+      .OPS_ALERTS_WORKSPACE_DELETE_SERVICE).toBe(WORKSPACE_DELETE_FUNCTION_BASE_NAME);
+  }, SYNTH_TIMEOUT_MS);
 });

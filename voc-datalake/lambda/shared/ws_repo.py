@@ -1192,6 +1192,14 @@ class WorkspaceControlRows:
                 raise OutOfScopeError("not this workspace's slug") from error
             raise
 
+    def release_slug(self, slug: str) -> None:
+        """Delete the workspace's slug guard ``SLUG#{slug}`` / ``META``, so the slug may be taken again: only M4's
+        discard of the migration's ``default`` (the owner's decision, 2026-12-09), every other delete marks it
+        (``mark_slug_deleted``). Only a guard that names this workspace (``OutOfScopeError`` for another's); none
+        there is nothing to do, so a resumed job goes on."""
+        self._change_naming_this_workspace(
+            {'pk': f'{SLUG_PARTITION_PREFIX}{_plain_part(slug, "slug")}', 'sk': LOOKUP_SORT_KEY})
+
     def _change_naming_this_workspace(self, key: dict[str, str]) -> None:
         try:
             self._table.delete_item(Key=key, ConditionExpression=_NAMES_THIS_WORKSPACE,

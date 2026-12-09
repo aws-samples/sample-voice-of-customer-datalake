@@ -408,6 +408,9 @@
       "deleteErasureRunning": "此工作区正在进行删除操作。请在其结束后再删除工作区。",
       "deleteChangedMeanwhile": "在请求删除期间工作区已更改。请重新加载页面后重试。",
       "deleteUnavailable": "此部署不支持删除工作区。",
+      "deleteMarkedDefaultKept": "此工作区暂时无法删除。其中包含启用工作区时迁入的数据，原始副本会保留到迁移的清理检查完毕为止。请联系平台管理员。",
+      "deleteMarkUnreadable": "目前无法删除工作区：无法读取此部署迁移到工作区的记录。请让平台管理员检查。",
+      "deleteStillMigrating": "此工作区仍在由部署迁移到工作区的过程准备中。迁移开放更改后即可删除。",
       "deleteNotStarted": "工作区已标记为删除，但删除未能开始。请让平台管理员取消或恢复它。"
     },
     "trial": {

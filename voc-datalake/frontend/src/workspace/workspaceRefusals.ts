@@ -120,6 +120,21 @@ export const DELETE_REFUSALS: readonly Refusal[] = [
   { status: 409, reason: 'An export of this workspace is running: wait for it to finish, then delete the workspace', messageKey: 'common:workspaces.errors.deleteExportRunning' },
   { status: 409, reason: 'An erasure is running in this workspace: delete the workspace when it ends', messageKey: 'common:workspaces.errors.deleteErasureRunning' },
   { status: 409, reason: 'The workspace changed while the delete was being requested. Reload and try again', messageKey: 'common:workspaces.errors.deleteChangedMeanwhile' },
+  {
+    status: 409,
+    reason: "This workspace can't be deleted yet. It holds the data moved in when workspaces were turned on, and the original copies are kept until the move's cleanup has checked them. Ask a platform admin",
+    messageKey: 'common:workspaces.errors.deleteMarkedDefaultKept',
+  },
+  {
+    status: 409,
+    reason: "Workspaces can't be deleted right now: the record of this deployment's move into workspaces is unreadable. Ask a platform admin to check it",
+    messageKey: 'common:workspaces.errors.deleteMarkUnreadable',
+  },
+  {
+    status: 409,
+    reason: "This workspace is still being set up by the deployment's move into workspaces: it can be deleted once that move opens it to writes",
+    messageKey: 'common:workspaces.errors.deleteStillMigrating',
+  },
   { status: 403, reason: 'Deleting a workspace is not available in this deployment', messageKey: 'common:workspaces.errors.deleteUnavailable' },
   { status: 403, messageKey: 'common:workspaces.errors.notWorkspaceAdmin' },
   { status: 404, messageKey: 'common:workspaces.errors.workspaceGone' },

@@ -3657,7 +3657,7 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
 - **The cleanup and the tenets, an open conflict.** TENETS.md D1 allows Bronze deletes only in `voc-retention`, and
   D5 lets only `voc-retention` delete feedback and Radar rows. The cleanup removes copies whose data lives on in
   default, not the data itself, but it deletes `raw/` objects, Silver feedback items and Radar rows all the same. So
-  every one of its feedback, Radar and raw deletes, and the discard's below, runs as a `voc-retention` job kind of
+  every one of its feedback, Radar and raw deletes runs as a `voc-retention` job kind of
   its own, its grant named in `lib/customer-data-deletes.test.ts`, each deleted partition's or object's verified copy
   in default recorded (a contentless record kept for good, D4), or waits for a tenet change the maintainers agree.
   The rest of its deletes (the projects', memory's and the other families' old rows) take the same job kind, so one
@@ -3668,12 +3668,24 @@ of the intake, said and bounded, against a copy that cannot be verified while wr
   copy, still `migrating` and read by nobody, is deleted through the workspace's hard delete (phase 4), its D5 basis
   stated in its request: the deployment's controller abandons a copy it made, its own data staying in the
   deployment. Like the cleanup: a dry run's report, a second person's review, the maintainers' approval of the first
-  real run, the feedback, Radar and raw deletes through `voc-retention`. Until the discard ends, an erasure still
+  real run; its feedback, Radar and raw deletes are the hard delete's, which writes `voc-retention`'s own tombstone
+  for each item (the maintainers' route, 2026-12-09). Until the discard ends, an erasure still
   reaches both copies (addition 1). The old keys are not touched; the migration's checkpoint and digest records and
   their key go with default's copy.
   **Built (7.518.00, slice 1), and where it departs from the above:** `scripts/workspaces/migrate_discard.py` and
   `shared/workspace_deletes.py` `request_discard`; the deletes run in the hard delete's own job, not in
-  `voc-retention` (named in [What waits for the maintainers](#what-waits-for-the-maintainers)). The review is a
+  `voc-retention` (the route agreed, [What waits for the maintainers](#what-waits-for-the-maintainers)). Its
+  follow-up: a rerun after a discard is refused `already_discarded` with its job's status (a failed one is resumed,
+  never requested again); an apply whose request met an AWS error it could not settle is reported
+  `discard_outcome_unknown` and recorded, saying how to read default's job row and what to do for each answer; a
+  failed request that finds another request's job frees its own hold of the migration lock; and the job releases
+  `SLUG#default` at its end (the maintainers' decision, 2026-12-09), so a later M2 can make a new default. With the
+  engineering agents on, the discard has its own engineering sweep (the maintainers' decision, 2026-12-09, tenet 6):
+  deployed with `-c discardWorkspace=<default's id>` ([deployment.md](deployment.md)), the delete job alone gets the
+  engineering grants of that one id and takes default's engineering copies (voc-engineering's `WS#{d}#…`,
+  voc-eng-workspace's `ws/{d}/`, voc-agents' `CONNECTIONS#{d}`, `ISSUE_RUN#{d}`, `ISSUE_TRIAGE#{d}`) for that
+  discard only, deleting no credential (no SSM grant: every parameter the copies name is the deployment's); without
+  it the discard refuses `engineering_copies_unreached`. The review is a
   ticket id (`CR-1234`), never a person's name, since it stays on rows kept for good; that a second person reviewed
   is the ticket's to show. **Addition 1 does not hold for a `deleting` default:** from the flip on, no erasure walk
   and no retention window reaches it; the lock, held from the flip to the job's first page and then page by page,
@@ -3736,17 +3748,21 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
 
 - Running M2 or M3 on any real deployment, after the rehearsal passed and is in the roadmap gate.
 - M0c's move of the retention windows into the platform's retention defaults, on a real deployment.
-- The cleanup's deletes and a discard: the first real run of each, after the reviewed report, and how they meet D1
-  and D5 (the `voc-retention` job kind, or a tenet change). Since 7.518.00 the discard is built on the workspace's
-  hard delete (D5's other deleter of one workspace) instead of a `voc-retention` job kind: D5 allows it, but D1's
-  row names no hard-delete exception for `raw/` (a gap since 4d-2 that this adds a caller to), so its first real run
-  waits for the maintainers to agree the route, or for the deletes to move into `voc-retention`.
+- The cleanup's deletes: the first real run, after the reviewed report, and how they meet D1 and D5 (the
+  `voc-retention` job kind, or a tenet change). The discard's route is agreed (the maintainers, 2026-12-09): it
+  stays on the workspace's hard delete (D5's other deleter of one workspace), on the condition, checked, that the
+  hard delete writes the D4 record `voc-retention` would: each deleted item's tombstone at `voc-retention`'s own key
+  (`AUDIT#tombstone#<source>` / `{ws}#{item id}`) with its fields and the request's basis, only its `mode` and
+  `run_id` naming the delete (`test_a_discards_tombstones_are_voc_retentions_own_d4_record`), beside the delete's
+  own audit rows; D1's row names it. A discard's first real run still waits for the maintainers' approval.
 - `expire-processed` (7.478.00, the cleanup's first command): its first real run, after a second person reviews its
   dry run's report; until M4's discard gate (the report matched by sha256, a reviewer other than the operator) is
   shared with it, that review is the operator's, unenforced.
 - A discard that cannot finish: it is never cancelled back to `active` (that would open a half-swept copy), and its
   resumes stop at 10 (`MAX_RESUMES`), so one that fails every time leaves default `deleting`, out of every erasure's
-  and retention window's reach, until an operator acts (a way out of its own, or an alarm, is open).
+  and retention window's reach, until an operator acts. Decided (the maintainers, 2026-12-09) and built: the alarm
+  `workspace-delete-needs-operator` (any hard delete that fails with no resume left) and the runbook's manual step
+  ([deployment.md](deployment.md#a-delete-that-needs-an-operator)); an automatic way out comes after the switch.
 - The public intake's freeze: the window chosen, or the forms' widget keeping and retrying a submission first.
 - A deployment whose workspace already took the slug `default`: default's second reserved slug, if any.
 - Decision 2's audited platform-admin entry under decision 25: whether it stands as the explicit, audited grant or

@@ -27,7 +27,7 @@ request's resolved membership only; resumed by ``POST /platform/workspaces/{ws}/
 5. deletes its inventory and the export LOCK it held to the end, writes the platform's ``completed`` audit row
    (counts, never a row's content) and ends the job
    ``completed``. Kept: ``AUDIT#WS#{ws}``, the tombstones, ``AUDIT#workspace-deletes``, the job row, ``SLUG#{slug}``
-   (marked ``deleted_at``, reserved for good) and, until their TTL, the idempotency claims; backups and logs until
+   (marked ``deleted_at``, reserved for good; a discard's ``default`` is released instead) and, until their TTL, the idempotency claims; backups and logs until
    they expire (TENETS.md D5's gaps).
 
 Any failure (an AWS error, a refusal of the layer, too many hand-overs) ends the job ``failed`` with the error's type
@@ -170,6 +170,8 @@ KEPT: Final = {
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',
 }
+#: What a discard's completed audit row says instead (sweeps.py ``_end_slug``).
+DISCARD_KEPT: Final = {'slug': 'SLUG#{slug} released: a later migration may make a new default'}
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
 
 
@@ -487,7 +489,8 @@ class DeleteRun:
         # is taken over at the first page). It only matters if a future phase took the lock outside ``_sweep``.
         self._end_discard()
         now = datetime.now(UTC)
-        kept = {name: text.format(ws=self.scope.ws, slug=self.row.get('slug') or '') for name, text in KEPT.items()}
+        texts = {**KEPT, **DISCARD_KEPT} if workspace_deletes.is_discard(self.row) else KEPT
+        kept = {name: text.format(ws=self.scope.ws, slug=self.row.get('slug') or '') for name, text in texts.items()}
         workspace_deletes.audit_completed(self.workspaces, self.row, self.run.counts, kept, now.isoformat(),
                                           dropped=self.run.counts.get(DROPPED_MESSAGES, 0))
         written = workspace_deletes.finish_job(self.workspaces, self.scope.ws, self.run.generation,
@@ -506,6 +509,8 @@ class DeleteRun:
                                                {'error': error, 'progress_at': now_iso(),
                                                 'phase': self.run.phase, 'checkpoint': self._checkpoint(),
                                                 'counts': dict(self.run.counts)})
+        if written and int(self.row.get('resumes') or 0) >= workspace_deletes.MAX_RESUMES:
+            workspace_deletes.needs_operator(self.scope.ws, discard=workspace_deletes.is_discard(self.row))
         return {'status': workspace_deletes.FAILED if written else 'stopped', 'workspace_id': self.scope.ws}
 
 

@@ -40,6 +40,13 @@ What is alarmed, and from where, comes from CDK as environment variables:
   review registries are not backfilled or miss a live project, the run failed before its lineage pass, its owed row
   could not be written, or it could not replay what an earlier run owes). Both are printed with an ``error_type``
   dimension too, for the console; the alarm reads the ``service`` set only.
+* ``OPS_ALERTS_WORKSPACE_DELETE_SERVICE`` — only with the hard delete (``-c workspaceHardDelete=true``): the delete
+  job's Powertools service name. ONE alarm on its ``WorkspaceDeleteNeedsOperator`` (namespace ``VoC``, an EMF line
+  shared/workspace_deletes.py ``needs_operator`` prints by that service: the job when it ends ``failed`` with no resume
+  left, the resume route when it refuses a stopped delete at the cap or its last resume's invoke fails) over 5 minutes
+  above 0:
+  a delete a platform admin can no longer resume, M4's discard of the migration's default among them (the owner's
+  decision, 2026-12-09: an alarm and the runbook's manual step now, an automatic way out after the switch).
 """
 from __future__ import annotations
 
@@ -82,6 +89,11 @@ ENGINEERING_DENIED_READS_THRESHOLD: Final = 20   # per 5 minutes, across the rea
 RETENTION_METRICS_NAMESPACE: Final = 'VoC'
 RETENTION_ALARM_METRICS: Final = ('RetentionRunFailed', 'RetentionLineageOwed')
 
+# A workspace's hard delete that failed with no resume left (jobs/workspace_delete/handler.py NEEDS_OPERATOR_METRIC):
+# M4's discard among them, which leaves default `deleting`, out of every erasure's reach, until an operator acts.
+WORKSPACE_DELETE_METRICS_NAMESPACE: Final = 'VoC'
+WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: Final = 'WorkspaceDeleteNeedsOperator'
+
 # Deliberately simple and linear (every repetition is bounded or separated by a
 # literal): a local part, one `@`, then two or more dot-separated domain labels.
 # SNS sends the recipient a confirmation mail, which is the real check.
@@ -109,6 +121,7 @@ class AlertTargets:
     mcp_service: str = ''
     engineering_services: tuple[str, ...] = ()
     retention_service: str = ''
+    workspace_delete_service: str = ''
 
 
 def _csv(raw: str | None) -> list[str]:
@@ -141,6 +154,7 @@ def load_targets(env: Mapping[str, str] | None = None) -> AlertTargets | None:
         mcp_service=source.get('OPS_ALERTS_MCP_SERVICE', '').strip(),
         engineering_services=tuple(_csv(source.get('OPS_ALERTS_ENGINEERING_SERVICES'))),
         retention_service=source.get('OPS_ALERTS_RETENTION_SERVICE', '').strip(),
+        workspace_delete_service=source.get('OPS_ALERTS_WORKSPACE_DELETE_SERVICE', '').strip(),
     )
 
 
@@ -279,6 +293,19 @@ def _retention_alarm(targets: AlertTargets) -> dict[str, Any]:
     return {**_base(targets, 'retention-runs', description), 'Metrics': metrics, **_ANY_IN_ONE_PERIOD}
 
 
+def _workspace_delete_alarm(targets: AlertTargets) -> dict[str, Any]:
+    description = ("A workspace's hard delete failed with no resume left (an M4 discard of the migration's default "
+                   "among them, which stays deleting, out of every erasure's reach, until an operator acts). Read its "
+                   "job row (voc-workspaces WSDELETE / <workspace id>: error, phase, checkpoint) and the job's logs, "
+                   'then follow the runbook: "A delete that needs an operator".')
+    return {
+        **_base(targets, 'workspace-delete-needs-operator', description),
+        **_single_metric(WORKSPACE_DELETE_METRICS_NAMESPACE, WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC,
+                         ('service', targets.workspace_delete_service), 'Sum'),
+        **_ANY_IN_ONE_PERIOD,
+    }
+
+
 def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
     """Every alarm alerting creates, as ``PutMetricAlarm`` arguments."""
     alarms = [_queue_alarm(targets, slug, queue) for slug, queue in targets.queues]
@@ -298,6 +325,8 @@ def alarm_definitions(targets: AlertTargets) -> list[dict[str, Any]]:
         alarms.append(_engineering_denied_reads_alarm(targets))
     if targets.retention_service:
         alarms.append(_retention_alarm(targets))
+    if targets.workspace_delete_service:
+        alarms.append(_workspace_delete_alarm(targets))
     return alarms
 
 

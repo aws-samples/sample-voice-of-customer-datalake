@@ -411,6 +411,9 @@
       "deleteErasureRunning": "Uma eliminação de dados está em andamento neste espaço de trabalho. Exclua o espaço de trabalho quando ela terminar.",
       "deleteChangedMeanwhile": "O espaço de trabalho mudou enquanto a exclusão era solicitada. Recarregue a página e tente novamente.",
       "deleteUnavailable": "A exclusão de espaços de trabalho não está disponível nesta implantação.",
+      "deleteMarkedDefaultKept": "Este espaço de trabalho ainda não pode ser excluído. Ele contém os dados transferidos quando os espaços de trabalho foram ativados, e as cópias originais são mantidas até que a limpeza da transferência as tenha verificado. Peça a um administrador da plataforma.",
+      "deleteMarkUnreadable": "Os espaços de trabalho não podem ser excluídos agora: o registro da transferência desta implantação para espaços de trabalho não pode ser lido. Peça a um administrador da plataforma que o verifique.",
+      "deleteStillMigrating": "Este espaço de trabalho ainda está sendo preparado pela transferência da implantação para espaços de trabalho. Ele poderá ser excluído quando a transferência o abrir para alterações.",
       "deleteNotStarted": "O espaço de trabalho foi marcado para exclusão, mas a exclusão não pôde começar. Peça a um administrador da plataforma que a cancele ou retome."
     },
     "trial": {

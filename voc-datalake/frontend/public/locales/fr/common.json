@@ -411,6 +411,9 @@
       "deleteErasureRunning": "Un effacement est en cours dans cet espace de travail. Supprimez l’espace de travail quand il sera terminé.",
       "deleteChangedMeanwhile": "L’espace de travail a changé pendant la demande de suppression. Rechargez la page et réessayez.",
       "deleteUnavailable": "La suppression d’un espace de travail n’est pas disponible dans ce déploiement.",
+      "deleteMarkedDefaultKept": "Cet espace de travail ne peut pas encore être supprimé. Il contient les données transférées lors de l’activation des espaces de travail, et les copies d’origine sont conservées jusqu’à ce que le nettoyage du transfert les ait vérifiées. Adressez-vous à un administrateur de la plateforme.",
+      "deleteMarkUnreadable": "Les espaces de travail ne peuvent pas être supprimés pour le moment : l’enregistrement du transfert de ce déploiement vers les espaces de travail est illisible. Demandez à un administrateur de la plateforme de le vérifier.",
+      "deleteStillMigrating": "Cet espace de travail est encore en cours de préparation par le transfert du déploiement vers les espaces de travail. Il pourra être supprimé quand le transfert l’ouvrira aux modifications.",
       "deleteNotStarted": "L’espace de travail est marqué pour suppression, mais sa suppression n’a pas pu démarrer. Demandez à un administrateur de la plateforme de l’annuler ou de la reprendre."
     },
     "trial": {

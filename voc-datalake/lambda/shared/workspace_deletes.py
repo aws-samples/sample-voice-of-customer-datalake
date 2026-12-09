@@ -56,7 +56,9 @@ lambda/jobs/workspace_delete/). Its rows, all in voc-workspaces::
 """
 from __future__ import annotations
 
+import json
 import os
+import sys
 import time
 import uuid
 from collections.abc import Callable, Mapping
@@ -66,7 +68,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared import migration_freeze, migration_lock, migration_mark
+from shared import migration_freeze, migration_lock, migration_mark, ops_alerts
 from shared.audit_rows import put_new_audit_row
 from shared.aws import cancelled_by_condition, consistent_item, is_conditional_check_failure
 from shared.digests import SHA256_HEX_RE
@@ -132,7 +134,7 @@ CHANGED_MEANWHILE: Final = 'The workspace changed while the delete was being req
 TOO_LATE_TO_CANCEL: Final = 'The delete has begun deleting: it can no longer be cancelled'
 #: 7.497.00: a start refused by the listing row alone (META active, the listing row not: a marked default before the
 #: cut-over opens its writes), and a cancel refused by the listing row alone (it is no longer `deleting`).
-LISTING_NOT_ACTIVE: Final = ('This workspace is still being set up by the deployment\'s move into workspaces: it can be '
+LISTING_NOT_ACTIVE: Final = ("This workspace is still being set up by the deployment's move into workspaces: it can be "
                              'deleted once that move opens it to writes')
 LISTING_OUT_OF_STEP: Final = ("The delete was not cancelled: the workspace's listing row no longer reads deleting, "
                               'and the delete still runs when its waiting period ends. Ask an operator to find why '
@@ -167,11 +169,15 @@ _UNFINISHED: Final = (WAITING, RUNNING)
 #: says so before the admin confirms (owner decision, 7.40.00).
 HARD_DELETE_ENV: Final = 'WORKSPACE_HARD_DELETE'
 HARD_DELETE_DISABLED: Final = 'Deleting a workspace is not available in this deployment'
+#: The one id whose M4 discard the delete job's engineering sweeps take (``-c discardWorkspace``,
+#: lib/utils/discard-workspace.ts; LOCKSTEP with its ``DISCARD_ENGINEERING_ENV``): set only for the discard, before
+#: any cut-over, with the engineering grants of that id alone.
+DISCARD_ENGINEERING_ENV: Final = 'DISCARD_ENGINEERING_WORKSPACE'
 
 
 #: The 409 of a hard delete of the workspace M3-4's mark names (``refuse_marked_default``).
 MARKED_DEFAULT_KEPT: Final = ("This workspace can't be deleted yet. It holds the data moved in when workspaces were "
-                              'turned on, and the original copies are kept until the move\'s cleanup has checked '
+                              "turned on, and the original copies are kept until the move's cleanup has checked "
                               'them. Ask a platform admin')
 #: The 409 of every hard delete while a mark stands that names no workspace (``refuse_marked_default``): fail closed.
 MARK_UNREADABLE: Final = ("Workspaces can't be deleted right now: the record of this deployment's move into "
@@ -616,14 +622,14 @@ def request_discard(workspaces: Any, aggregates: Any, jobs: WorkspaceTable, requ
     sent = _Sent()
     try:
         return _discard_under_the_lock(workspaces, aggregates, jobs, request, meta, invoke, now, holder_id, sent)
-    except BaseException:
-        # The lock goes with a request that cannot have committed (anything raised before its transaction was sent,
-        # or after a failure ``_after_failed_request`` confirmed); one that may have (its confirming read failed, or
-        # the invoke after the commit) keeps it for its job, stale after ``STALE_AFTER`` if the job never starts.
+    finally:
+        # The lock goes with a request that has no job of its own (anything raised before its transaction was sent,
+        # a failure ``_after_failed_request`` confirmed, or its answer of another request's job); one that may have
+        # committed (its confirming read failed, or the invoke after the commit) keeps it for its job, stale after
+        # ``STALE_AFTER`` if the job never starts.
         if not sent.may_have_committed:
             # Quietly: a failed release (stale after STALE_AFTER) must not hide the request's own error.
             release_quietly(lambda: migration_lock.release(aggregates, holder_id, now), 'migration discard')
-        raise
 
 
 @dataclass
@@ -919,6 +925,26 @@ def cancel_delete(workspaces: Any, aggregates: Callable[[WorkspaceScope], Worksp
     return job_view(_read_job(workspaces, scope.ws) or row, now)
 
 
+#: The delete job's Powertools service (lib/utils/function-names.ts ``WORKSPACE_DELETE_FUNCTION_BASE_NAME``, the same
+#: in every deployment): the dimension of ``needs_operator``'s metric whoever prints it, the job or the resume route,
+#: which is what the logs API's alarm reads (``OPS_ALERTS_WORKSPACE_DELETE_SERVICE``).
+WORKSPACE_DELETE_SERVICE: Final = 'voc-workspace-delete'
+
+
+def needs_operator(ws: str, *, discard: bool) -> None:
+    """Say that the delete of ``ws`` needs an operator (no resume left: shared/ops_alerts.py alarms on it): one EMF
+    line, ``WorkspaceDeleteNeedsOperator`` = 1 by the delete's service, and an error log naming the workspace and
+    whether it is M4's discard; no row content. Printed by the job when it ends failed at the cap, and by
+    ``resume_delete`` when it refuses a stopped delete at the cap or its last resume's invoke fails."""
+    metric = {'Namespace': ops_alerts.WORKSPACE_DELETE_METRICS_NAMESPACE, 'Dimensions': [['service']],
+              'Metrics': [{'Name': ops_alerts.WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC, 'Unit': 'Count'}]}
+    sys.stdout.write(json.dumps({'_aws': {'Timestamp': int(time.time() * 1000), 'CloudWatchMetrics': [metric]},
+                                 'service': WORKSPACE_DELETE_SERVICE,
+                                 ops_alerts.WORKSPACE_DELETE_NEEDS_OPERATOR_METRIC: 1}) + '\n')
+    sys.stdout.flush()
+    logger.error('Workspace delete needs an operator: no resume left', extra={'workspace_id': ws, 'discard': discard})
+
+
 def resume_delete(workspaces: Any, ws: object, actor: str, invoke: Callable[[dict[str, Any]], Any],
                   now: datetime) -> dict[str, Any]:
     """Invoke a stopped delete again from its checkpoint (the module docstring): 409 for one that is still moving or
@@ -931,6 +957,8 @@ def resume_delete(workspaces: Any, ws: object, actor: str, invoke: Callable[[dic
     if not stopped:
         raise ConflictError(NOT_RESUMABLE)
     if int(row.get('resumes') or 0) >= MAX_RESUMES:
+        # A stalled job (it died without ending failed) is seen here first: said, as the job says its own failure.
+        needs_operator(scope.ws, discard=is_discard(row))
         raise ConflictError(TOO_MANY_RESUMES)
     status = WAITING if row.get('phase') == PHASE_FENCE else RUNNING
     resumed = _update(
@@ -962,6 +990,8 @@ def resume_delete(workspaces: Any, ws: object, actor: str, invoke: Callable[[dic
         # The row reads moving since the update above: it ends `failed` again (best effort), so the platform admin
         # can resume at once instead of an hour later, and is told so.
         _fail_unstarted(workspaces, scope.ws, RESUME_FAILED)
+        if int(resumed.get('resumes') or 0) >= MAX_RESUMES:  # the last resume never reached the job
+            needs_operator(scope.ws, discard=is_discard(resumed))
         raise ServiceError(RESUME_FAILED) from error
     logger.info('Workspace delete resumed', extra={'workspace_id': scope.ws})
     return job_view(resumed, now)

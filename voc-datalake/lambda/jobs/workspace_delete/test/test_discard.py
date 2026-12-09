@@ -2,6 +2,7 @@
 lock page by page, lets it go between pages and at its end, and lets a waiting erasure in first (moto)."""
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 from botocore.exceptions import ClientError
 
+from jobs.retention import copies
 from jobs.workspace_delete import discard_lock, handler
 from jobs.workspace_delete.sweeps import OutOfTime
 from jobs.workspace_delete.test.conftest import (
@@ -24,6 +26,9 @@ from jobs.workspace_delete.test.conftest import (
     seed_workspace,
 )
 from shared import migration_lock, workspace_deletes
+from shared.retention import STORE_FEEDBACK
+from shared.test.test_workspace_delete_needs_operator import metric_lines
+from shared.ws_repo import scope_from_message
 
 HOLDER = workspace_deletes.discard_holder(WS, 'c0ffee')
 #: A discard's job row as request_discard writes it: marked, naming its request's holder.
@@ -136,7 +141,23 @@ def _discard(world: World, **fields: Any) -> dict[str, Any]:
     return request_job(world, **{'discard': True, 'lock_holder': HOLDER, **fields})
 
 
+def _failed_run(world: World, event: dict[str, Any]) -> list[dict[str, Any]]:
+    """The job run to its end with default reading ``active`` again (no longer ``deleting``): it fails at once."""
+    world.workspaces.update_item(Key={'pk': f'WS#{WS}', 'sk': 'META'}, UpdateExpression='SET #s = :a',
+                                 ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':a': 'active'})
+    return run_to_the_end(world, event)
+
+
 class TestTheJob:
+    @pytest.fixture(autouse=True)
+    def _no_wait_on_the_real_clock(self, monkeypatch):
+        """A job that waits for the lock on the real clock fails its test at once, never hangs it (the fence is past
+        in every job here, so the job sleeps on its own only for the lock)."""
+        def real_clock(_seconds: float) -> None:
+            raise AssertionError('a wait on the real clock: the job must sleep on the clock it is given')
+
+        monkeypatch.setattr(handler.time, 'sleep', real_clock)
+
     def test_a_discard_sweeps_each_page_under_the_lock_and_lets_go_of_it_at_the_end(self, world, monkeypatch):
         holders: list[str | None] = []
         real = handler.Context.count
@@ -155,6 +176,50 @@ class TestTheJob:
         assert _lock(world).get('released_at')
         assert migration_lock.holder(world.aggregates, _now()) is None
 
+    @pytest.mark.parametrize(('discard', 'named', 'released'), [
+        (True, WS, True),            # the discard's default: released, so a later M2 can make a new default
+        (True, OTHER_WS, False),     # a guard naming another workspace: left as it is
+        (False, WS, False),          # a route's delete of a workspace slugged default (past the cut-over): marked
+    ], ids=['discard', 'another-workspaces-guard', 'route-delete'])
+    def test_the_default_slugs_guard_is_released_by_a_discard_alone(self, world, discard, named, released):
+        guard = {'pk': 'SLUG#default', 'sk': 'META'}
+        world.workspaces.put_item(Item={**guard, 'workspace_id': named, 'created_at': '2026-11-01T00:00:00+00:00'})
+        if discard:
+            event = _discard(world, slug='default')
+        else:
+            seed_workspace(world, WS, status='deleting')
+            seed_deployment(world)
+            event = request_job(world, slug='default')
+
+        assert run_to_the_end(world, event, limit=400)[-1]['status'] == 'completed'
+        left = world.workspaces.get_item(Key=guard).get('Item')
+        if released:
+            assert left is None
+        else:
+            assert left is not None
+            assert left['workspace_id'] == named
+            assert ('deleted_at' in left) == (named == WS)
+
+    def test_a_discards_tombstones_are_voc_retentions_own_d4_record(self, world):
+        """The owner's condition for the hard delete's route (TENETS.md D1, 2026-12-09): each deleted item's tombstone
+        is the record voc-retention writes for it (jobs/retention/copies.py ``tombstone_record``): its key, its fields,
+        the request's basis; only its ``mode`` and ``run_id`` name the delete rather than an erasure run."""
+        assert run_to_the_end(world, _discard(world), limit=400)[-1]['status'] == 'completed'
+        tombstones = [row for row in world.aggregates.scan()['Items']
+                      if str(row['pk']).startswith('AUDIT#tombstone#') and row.get('store') == STORE_FEEDBACK]
+        assert tombstones
+        job = world.workspaces.get_item(Key={'pk': 'WSDELETE', 'sk': WS})['Item']
+        for tombstone in tombstones:
+            item_id = str(tombstone['feedback_id'])
+            retentions = {**copies.tombstone_record(
+                {'mode': 'erase', 'run_id': 'r1', 'legal_basis': job['legal_basis']}, str(tombstone['source']),
+                item_id, STORE_FEEDBACK, '2026-12-09T00:00:00+00:00', scope_from_message({'workspace_id': WS})),
+                'feedback_id': item_id}
+            assert set(tombstone) == set(retentions)
+            assert (tombstone['pk'], tombstone['sk']) == (retentions['pk'], retentions['sk'])
+            assert (tombstone['legal_basis'], tombstone['workspace_id']) == (job['legal_basis'], WS)
+            assert (tombstone['mode'], tombstone['run_id']) == ('workspace_delete', f'delete-{WS}')
+
     def test_a_delete_that_is_not_a_discard_never_touches_the_lock(self, world):
         seed_workspace(world, WS, status='deleting')
         seed_deployment(world)
@@ -162,20 +227,25 @@ class TestTheJob:
         assert _lock(world) == {}
 
     def test_a_discard_that_fails_lets_go_of_the_lock(self, world):
-        event = _discard(world)
-        world.workspaces.update_item(Key={'pk': f'WS#{WS}', 'sk': 'META'}, UpdateExpression='SET #s = :a',
-                                     ExpressionAttributeNames={'#s': 'status'},
-                                     ExpressionAttributeValues={':a': 'active'})
-        assert run_to_the_end(world, event)[-1]['status'] == 'failed'
+        assert _failed_run(world, _discard(world))[-1]['status'] == 'failed'
         assert migration_lock.holder(world.aggregates, _now()) is None
 
-    def test_a_discard_whose_lock_an_erasure_holds_waits_on_the_injected_clock_then_hands_over(self, world,
-                                                                                               monkeypatch):
-        def real_clock(_seconds: float) -> None:
-            raise AssertionError('a wait on the real clock: the job must sleep on the clock it is given')
+    @pytest.mark.parametrize(('resumes', 'alarmed'), [(workspace_deletes.MAX_RESUMES, True),
+                                                      (workspace_deletes.MAX_RESUMES - 1, False)],
+                             ids=['no-resume-left', 'a-resume-left'])
+    def test_a_discard_that_fails_with_no_resume_left_says_it_needs_an_operator(self, world, capsys, resumes,
+                                                                               alarmed):
+        """The owner's decision (2026-12-09): an alarm (shared/ops_alerts.py) on the metric line the job prints."""
+        assert _failed_run(world, _discard(world, resumes=resumes))[-1]['status'] == 'failed'
+        lines = metric_lines(capsys.readouterr().out)
+        assert len(lines) == int(alarmed)
+        if alarmed:
+            [metric] = lines[0]['_aws']['CloudWatchMetrics']
+            assert (metric['Namespace'], metric['Dimensions'], lines[0]['service']) == (
+                'VoC', [['service']], workspace_deletes.WORKSPACE_DELETE_SERVICE)
+            assert WS not in json.dumps(lines[0])  # the workspace is in the log line, never a metric dimension
 
-        # A wait on the real clock fails at once, never hangs the suite (the fence is past: no sleep of its own).
-        monkeypatch.setattr(handler.time, 'sleep', real_clock)
+    def test_a_discard_whose_lock_an_erasure_holds_waits_on_the_injected_clock_then_hands_over(self, world):
         event = _discard(world)
         migration_lock.release(world.aggregates, HOLDER, _now())
         migration_lock.take(world.aggregates, 'erasure-r1', _now())

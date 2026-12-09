@@ -7,26 +7,27 @@ of exactly what was reviewed.
 **The refusals** (``refusal``), checked by the dry run and again by the apply, in this order, each named:
 
 1. ``no_default``: no workspace holds the ``default`` slug;
-2. ``not_migrating``: it is not ``migrating`` (an active default is past the cut-over; a ``deleting`` one is
+2. ``already_discarded``: default's delete job is a discard's (requested before: the report gives its
+   ``job_status``; a ``failed`` one is resumed, never requested again);
+3. ``not_migrating``: it is not ``migrating`` (an active default is past the cut-over; a ``deleting`` one is
    already being deleted);
-3. ``marked``: M3's mark exists (shared/migration_mark.py): past it, it is the cleanup's or forward-only, never a
+4. ``marked``: M3's mark exists (shared/migration_mark.py): past it, it is the cleanup's or forward-only, never a
    discard;
-4. ``frozen``: M3's freeze row stands (shared/migration_freeze.py): a cut-over is under way;
-5. ``migration_lock``: the migration lock is held by another (an M2 step, M3 ``migration-m3-``, an erasure of the
+5. ``frozen``: M3's freeze row stands (shared/migration_freeze.py): a cut-over is under way;
+6. ``migration_lock``: the migration lock is held by another (an M2 step, M3 ``migration-m3-``, an erasure of the
    deployment's scope): wait for it to end, then run the dry run again;
-6. ``hard_delete_off``: the deployment has no delete job (``-c workspaceHardDelete``: the job and its
+7. ``hard_delete_off``: the deployment has no delete job (``-c workspaceHardDelete``: the job and its
    ``WORKSPACE_HARD_DELETE`` are built only with it);
-7. ``engineering_scope``: default is the engineering scope's own workspace (``ENGINEERING_WORKSPACE`` on the delete
+8. ``engineering_scope``: default is the engineering scope's own workspace (``ENGINEERING_WORKSPACE`` on the delete
    job names it): that is the cut-over's setting, so default is no longer a copy to discard (the route's delete may
    take it since 7.509.00; the discard does not);
-8. ``engineering_copies_unreached``: the deployment has the engineering agents (its voc-engineering table) but its
-   delete job cannot reach default's engineering copies. The job is given its engineering table, bucket and grants
-   only with ``-c engineeringWorkspace`` naming an id, which is set at the cut-over, never before it, and a table
-   given for another id reaches only that id's copies (default's own id is refusal 7's). So a discard
-   would leave every engineering copy M2 made (voc-engineering's ``WS#{d}#…``, voc-eng-workspace's ``ws/{d}/``,
-   voc-agents' ``CONNECTIONS#{d}``, ``ISSUE_RUN#`` and ``ISSUE_TRIAGE#``) behind, for good: refused, fail closed,
-   until the delete can reach them (a 7.509.00 follow-up);
-9. ``delete_running``: default already has a delete job that is not finished.
+9. ``engineering_copies_unreached``: the deployment has the engineering agents (its voc-engineering table) but its
+   delete job cannot reach default's engineering copies (voc-engineering's ``WS#{d}#…``, voc-eng-workspace's
+   ``ws/{d}/``, voc-agents' ``CONNECTIONS#{d}``, ``ISSUE_RUN#`` and ``ISSUE_TRIAGE#``), which a discard would leave
+   behind for good: refused, fail closed. Deploy with ``-c discardWorkspace=<default's id>`` (lib/utils/
+   discard-workspace.ts: the delete job's engineering grants for that one id, its ``DISCARD_ENGINEERING_WORKSPACE``),
+   run the dry run again, and deploy without it once the discard has ended;
+10. ``delete_running``: default already has a delete job that is not finished.
 
 **The dry run** (no ``--apply``) writes nothing in the deployment. Its report (``--report``, by default under
 ``~/voc-migrate-reports/``) holds the step, default's id, what M2 recorded in default's own control partition (its
@@ -42,15 +43,17 @@ one transaction (the lock, the mark and the freeze as conditions of it) and invo
 written beside the reviewed one (``…-applied-<time>.json``), and the run is recorded in the deployment (voc-aggregates
 ``MIGRATION#runs``, as M2's and M3's) with the reviewer, the operator, the basis and the report's sha256. A discard
 that committed but whose job could not start is reported as such (``discard_requested_not_started``, exit 2) and
-recorded too: resume its job.
+recorded too: resume its job. One whose request answered an AWS error it could not settle (its transaction may have
+committed) is reported as uncertain (``discard_outcome_unknown``, exit 2), saying how to read default's job row and
+what to do for each answer, and recorded too (D4).
 
 **Not yet for a real deployment:** the maintainers' agreement to this route (TENETS.md D1 and D5: the design routes
 these deletes through ``voc-retention``) is a procedure, not a check this command makes.
 
 What the discard leaves, and why: the job's own completed audit row and its job row (both kept for good, as every
-hard delete's), ``MIGRATION#runs`` (the deployment's record), and, for now, ``SLUG#default`` marked deleted and
-reserved for good (so a later M2 cannot make a new default: the slug's release is slice 2, waiting for the owner's
-call). The maintainers' approval of a first real run is the runbook's (section 7), not this script's.
+hard delete's), and ``MIGRATION#runs`` (the deployment's record). ``SLUG#default`` is released at the job's end
+(jobs/workspace_delete/sweeps.py ``_end_slug``, the owner's decision of 2026-12-09), so a later M2 can make a new
+default; a rerun of the discard then reads ``no_default``. The maintainers' approval of a first real run is the runbook's (section 7), not this script's.
 
 Exit status as M1's: 0 done (or would be), 1 refused (named), 2 an AWS error or a setup it cannot read.
 
@@ -93,6 +96,7 @@ REPORT_NAME: Final = 'migrate-discard-m4'
 DELETE_FUNCTION_LOGICAL_ID: Final = 'WorkspaceDeleteWorkerDelete'
 
 NO_DEFAULT: Final = 'no_default'
+DISCARDED: Final = 'already_discarded'
 NOT_MIGRATING: Final = 'not_migrating'
 MARKED: Final = 'marked'
 FROZEN: Final = 'frozen'
@@ -112,6 +116,13 @@ WOULD_DISCARD: Final = 'would_discard'
 DISCARD_REQUESTED: Final = 'discard_requested'
 #: Committed but its job not started (the invoke failed): resume it (POST /platform/workspaces/{d}/delete/resume).
 DISCARD_NOT_STARTED: Final = 'discard_requested_not_started'
+#: The request answered an AWS error it could not settle: it may or may not have committed.
+DISCARD_OUTCOME_UNKNOWN: Final = 'discard_outcome_unknown'
+OUTCOME_UNKNOWN_DETAIL: Final = (
+    "the discard may or may not have been requested: read default's delete job row (voc-workspaces WSDELETE / {ws}). "
+    'A discard row naming this report\'s sha256 was requested: resume it if it reads failed '
+    '(POST /platform/workspaces/{ws}/delete/resume). No such row: nothing was requested; run the apply again (a '
+    'migration lock this request kept frees itself an hour after it was taken)')
 #: A delete job's statuses that are not finished (shared/workspace_deletes.py).
 _UNFINISHED: Final = (workspace_deletes.WAITING, workspace_deletes.RUNNING, workspace_deletes.FAILED)
 #: The report's fields an applied run's record keeps: what the run did and who reviewed it, never a report's content.
@@ -166,6 +177,7 @@ def refusal(store: Store) -> tuple[str | None, str | None]:
 
     # Each check in turn, the first that stands named: a later one is never read past an earlier refusal.
     checks: tuple[tuple[str, Callable[[], bool]], ...] = (
+        (DISCARDED, lambda: workspace_deletes.is_discard(store.delete_job(ws) or {})),
         (NOT_MIGRATING, lambda: (store.meta(ws) or {}).get('status') != MIGRATING),
         (MARKED, lambda: store.mark_row() is not None),
         (FROZEN, lambda: store.freeze_row() is not None),
@@ -173,11 +185,11 @@ def refusal(store: Store) -> tuple[str | None, str | None]:
         (HARD_DELETE_OFF, lambda: job_env(workspace_deletes.HARD_DELETE_ENV) != 'true'),
         (ENGINEERING_SCOPE,
          lambda: job_env(ENGINEERING_WORKSPACE_ENV) == ws),
-        # The job gets ENGINEERING_TABLE only with both engineering flags (lib/stacks/workspace-delete-worker.ts).
-        # The job reaches default's engineering copies only with its engineering table AND that table's id being
-        # default's (-c engineeringWorkspace): another id's table reaches only that id.
+        # The discard reaches default's engineering copies only with -c discardWorkspace naming default's id: the job
+        # then holds its engineering table and that one id (lib/utils/discard-workspace.ts); another id's reaches
+        # only that id.
         (ENGINEERING_COPIES, lambda: store.engineering_deployed() and (
-            not job_env(ENGINEERING_TABLE_ENV) or job_env(ENGINEERING_WORKSPACE_ENV) != ws)),
+            not job_env(ENGINEERING_TABLE_ENV) or job_env(workspace_deletes.DISCARD_ENGINEERING_ENV) != ws)),
         (DELETE_RUNNING, lambda: (store.delete_job(ws) or {}).get('status') in _UNFINISHED),
     )
     return next((reason for reason, stands in checks if stands()), None), ws
@@ -195,12 +207,19 @@ class Review:
     report_sha256: str | None = None
 
 
+def _refused(report: Callable[..., dict[str, Any]], store: Store, reason: str | None,
+             ws: str | None) -> dict[str, Any]:
+    """A refusal's report; an earlier discard's names its job's status (what to do next: wait, or resume it)."""
+    job = store.delete_job(ws) if reason == DISCARDED and ws is not None else None
+    return report(m1.REFUSED, reason=reason, workspace_id=ws, **({'job_status': job.get('status')} if job else {}))
+
+
 def dry_run_step(store: Store, now: Callable[[], datetime]) -> dict[str, Any]:
     """The dry run's report: the refusal, or what the discard would delete (nothing written)."""
     report = m2.Reporter(DISCARD, False, now)
     reason, ws = refusal(store)
     if reason is not None:
-        return report(m1.REFUSED, reason=reason, workspace_id=ws)
+        return _refused(report, store, reason, ws)
     return report(m1.READY, outcome=WOULD_DISCARD, workspace_id=ws, records=dict(store.records(str(ws))))
 
 
@@ -219,7 +238,7 @@ def apply_step(store: Store, review: Review, now: Callable[[], datetime]) -> dic
         return report(m1.REFUSED, reason=SLUG_NOT_CONFIRMED, workspace_id=ws)
     reason, ws = refusal(store)
     if reason is not None or ws is None:
-        return report(m1.REFUSED, reason=reason, workspace_id=ws)
+        return _refused(report, store, reason, ws)
     record = reviewed_run.run_record(reviewed)
     try:
         job = store.request(ws, workspace_deletes.DiscardRequest(
@@ -231,6 +250,10 @@ def apply_step(store: Store, review: Review, now: Callable[[], datetime]) -> dic
         done = report(m1.ERROR, outcome=DISCARD_NOT_STARTED, detail=str(error), workspace_id=ws, **record)
     except ApiError as error:
         return report(m1.REFUSED, reason=REQUEST_REFUSED, detail=str(error), workspace_id=ws, **record)
+    except (ClientError, BotoCoreError) as error:
+        # An AWS error the request could not settle: it may have committed (D4: recorded, never a refusal).
+        done = report(m1.ERROR, outcome=DISCARD_OUTCOME_UNKNOWN, error_code=m1.s0.error_code(error),
+                      detail=OUTCOME_UNKNOWN_DETAIL.format(ws=ws), workspace_id=ws, **record)
     else:
         done = report(m1.READY, outcome=DISCARD_REQUESTED, workspace_id=ws, job_status=job.get('status'), **record)
     done['run_recorded'] = store.record_run(RUN_HOLDER_PREFIX + ws, done)

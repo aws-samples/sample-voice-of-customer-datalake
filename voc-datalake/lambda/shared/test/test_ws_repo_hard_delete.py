@@ -436,6 +436,26 @@ class TestTheSlugGuard:
             WorkspaceControlRows(A, table).mark_slug_deleted('acme#x', '2026-11-14')
         table.update_item.assert_not_called()
 
+    def test_a_release_deletes_the_guard_naming_this_workspace_and_a_resumed_one_finds_none(self, control):
+        control.put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS, 'created_at': '2026-01-01'})
+        rows = WorkspaceControlRows(A, control)
+        rows.release_slug('default')
+        rows.release_slug('default')  # a resumed job: nothing left, nothing raised
+        assert control.get_item(Key={'pk': 'SLUG#default', 'sk': 'META'}).get('Item') is None
+
+    def test_a_release_of_another_workspaces_guard_is_refused(self, control):
+        stored = {'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': OTHER_WS}
+        control.put_item(Item=stored)
+        with pytest.raises(OutOfScopeError):
+            WorkspaceControlRows(A, control).release_slug('default')
+        assert control.get_item(Key={'pk': 'SLUG#default', 'sk': 'META'}).get('Item') == stored
+
+    def test_a_release_needs_a_plain_slug(self):
+        table = MagicMock()
+        with pytest.raises(ValueError, match='plain slug'):
+            WorkspaceControlRows(A, table).release_slug('default#x')
+        table.delete_item.assert_not_called()
+
 
 class TestTheTombstones:
     def test_the_key_names_the_workspace_in_its_sort_key(self):

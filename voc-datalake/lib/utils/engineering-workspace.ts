@@ -45,7 +45,7 @@ const ENGINEERING_WORKSPACE_ENV = 'ENGINEERING_WORKSPACE';
 /** The scope without the flag. LOCKSTEP with lambda/shared/engineering_scope.py `DEFAULT_ENGINEERING_SCOPE`. */
 export const DEFAULT_ENGINEERING_SCOPE = 'default';
 /** LOCKSTEP with lambda/shared/workspace_ids.py `WORKSPACE_ID_TEXT`: `ws_` + a ULID, the first character 0-7. */
-const WORKSPACE_ID = /^ws_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
+export const WORKSPACE_ID = /^ws_[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 /** The record's key for the deployment without a prefix (as workspaces-native.ts `UNPREFIXED_KEY`). */
 const UNPREFIXED_KEY = '(no prefix)';
 const FILE = 'voc-datalake/cdk.context.json';

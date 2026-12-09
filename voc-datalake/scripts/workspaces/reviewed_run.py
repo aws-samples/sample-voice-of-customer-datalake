@@ -95,7 +95,8 @@ def check_apply(report_path: Path, *, command: str, target: str, reviewer: str |
     if not report_path.is_file() or not digest_path.is_file():
         raise ApplyRefused(f'no reviewed dry run at {report_path}: run the dry run first, then have it reviewed')
     text = report_path.read_bytes()
-    written = digest_path.read_text(encoding='utf-8').strip()
+    # Hex in either case on both sides (the ticket's and the file's), compared folded: one rule for the two.
+    written = digest_path.read_text(encoding='utf-8').strip().casefold()
     if report_digest(text) != written:
         raise ApplyRefused('the report changed since its dry run wrote it: run the dry run again and have the new '
                            'report reviewed')
@@ -110,7 +111,7 @@ def check_apply(report_path: Path, *, command: str, target: str, reviewer: str |
         raise ApplyRefused(f'the report is not the dry run of {command} on {target}: run that dry run and have it '
                            'reviewed')
     if not _person(operator):
-        raise ApplyRefused('--operator names who runs the apply')
+        raise ApplyRefused("the caller's identity could not be read (STS): check the AWS session and run it again")
     if not _person(reviewer) or _person(reviewer) == _person(operator):
         raise ApplyRefused("--reviewer is the review's ticket id: the second person's review of the report, not the "
                            'operator')

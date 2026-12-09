@@ -30,11 +30,11 @@ import type * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
-import { Construct, type IConstruct } from 'constructs';
+import { Construct } from 'constructs';
 
 import { byCodeUnit } from '../utils/compare';
 import { deletesFirst } from '../utils/deletes-first';
-import { engineeringWorkspaceOf } from '../utils/engineering-workspace';
+import { DISCARD_ENGINEERING_ENV } from '../utils/discard-workspace';
 import { WORKSPACE_DELETE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { LOG_RETENTION } from '../utils/log-retention';
@@ -47,7 +47,6 @@ import { WORKSPACE_HARD_DELETE_ENV } from '../utils/workspace-hard-delete';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
 import { workspaceParameterEnv } from '../utils/workspace-secrets';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_OBJECTS_PREFIX } from './core-buckets';
-import { engineeringParameterPrefix, engineeringTokenParameterPrefix } from './engineering-broker';
 import { S3_IMPORT_BUCKET_ENV } from './ingestion-stack';
 import {
   DEFAULT_ENGINEERING_CONNECTIONS, engineeringAgentPartitionsOf, engineeringObjectsOf, engineeringPartitionsOf,
@@ -76,6 +75,8 @@ export const TOMBSTONE_PARTITIONS = 'AUDIT#tombstone#*';
  * partition, so USER#*, FORM#*, PLUGIN#* and WORKSPACES reach other workspaces' rows too: the code builds the sort
  * key (`WS#{ws}`) or deletes only a row naming this workspace (`workspace_id`), tested. */
 export const CONTROL_ROW_DELETES = [WORKSPACE_CONTROL_PARTITION, 'FORM#*', 'PLUGIN#*', 'USER#*', 'WORKSPACES'];
+/** The `default` slug's guard (lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY`), which M4's discard releases. */
+const DEFAULT_SLUG_GUARD = 'SLUG#default';
 /** The indexes the sweeps read (lambda/shared/indexes.py). */
 const FEEDBACK_BY_DATE_INDEX = 'gsi1-by-date';
 const AGGREGATES_BY_METRIC_TYPE_INDEX = 'gsi1-by-metric-type';
@@ -132,18 +133,6 @@ export const AGENT_PARTITIONS = [`WS#${ONE}#AGENT_REGISTRY`, `WS#${ONE}#AGENT#*`
   `WS#${ONE}#RUN#*`, `WS#${ONE}#SETTINGS#engineering`, `WS#${ONE}#SETTINGS#engineering_setup`];
 /** What a keys-only Query may read of a row: its key alone (lambda/jobs/workspace_delete/sweeps.py `KEYS_ONLY`). */
 const KEY_ATTRIBUTES = ['pk', 'sk'];
-
-/** The engineering table, bucket and scope id the workspace export and delete reach: only with the agents (`enabled`),
- * `scope`'s -c engineeringWorkspace naming a workspace id (lib/utils/engineering-workspace.ts `engineeringWorkspaceOf`:
- * undefined is the scope `default`, which no workspace is) and both given; else undefined, and neither job gets an
- * engineering statement or variable (3g3-c part 3). `deploymentPrefix` names the engineering parameters' paths. */
-export function workspaceEngineeringOf(scope: IConstruct, enabled: boolean, table: dynamodb.ITable | undefined,
-  bucket: s3.IBucket | undefined, deploymentPrefix?: string): WorkspaceDeleteEngineering | undefined {
-  const workspace = enabled ? engineeringWorkspaceOf(scope) : undefined;
-  return workspace !== undefined && table !== undefined && bucket !== undefined
-    ? { table, bucket, workspace, parameterPrefix: engineeringParameterPrefix(deploymentPrefix),
-      tokenParameterPrefix: engineeringTokenParameterPrefix(deploymentPrefix) } : undefined;
-}
 
 export interface WorkspaceDeleteWorkerProps {
   uniqueName: (baseName: string) => string;
@@ -433,13 +422,17 @@ function grantEngineering(role: iam.Role, { table, bucket, workspace }: Workspac
  * SSM is denied: `grantCredentials`' Deny on `*`, which the `credentials` grant every build of this job has adds).
  */
 function grantEngineeringAgents(stack: cdk.Stack, role: iam.Role, agentsTable: dynamodb.ITable,
-  { workspace, parameterPrefix, tokenParameterPrefix }: WorkspaceDeleteEngineering): void {
+  { workspace, parameterPrefix, tokenParameterPrefix, discard }: WorkspaceDeleteEngineering): void {
   const partitions = engineeringAgentPartitionsOf(workspace);
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'], resources: [agentsTable.tableArn],
     conditions: keys(partitions) }));
   // Read, never deleted: the `default` originals' connections and Apps, whose parameters it keeps (sweeps.py
   // `shared_credential_names`).
   deferKeysOnlyRead(role, 'dynamodb:Query', agentsTable, [...partitions, DEFAULT_ENGINEERING_CONNECTIONS]);
+  // M4's discard (-c discardWorkspace): no SSM grant at all. The paths carry no workspace segment, so IAM could not
+  // hold one to default's id, and default's copies name only the deployment's own credentials, which a discard keeps
+  // (sweeps.py `delete_engineering_agents`).
+  if (discard === true) return;
   const parameters = [parameterPrefix, tokenParameterPrefix].map((path) => stack.formatArn({ service: 'ssm',
     resource: 'parameter', resourceName: `${path.slice(1)}*`, arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME }));
   role.addToPolicy(new iam.PolicyStatement({ actions: ['ssm:DeleteParameters'], resources: parameters }));
@@ -531,7 +524,9 @@ function grant(scope: Construct, role: iam.Role, which: DeleteGrant, props: Work
       return;
     case 'controlRows':
       query(role, workspacesTable.tableArn, [WORKSPACE_CONTROL_PARTITION]);
-      grantKeyScopedWrites(workspacesTable, role, ['DeleteItem'], CONTROL_ROW_DELETES);
+      // With the `default` slug's guard: a discard of the migration's default releases it (sweeps.py `_end_slug`,
+      // the code's condition that the guard names the deleted workspace); every other guard is only marked.
+      grantKeyScopedWrites(workspacesTable, role, ['DeleteItem'], [...CONTROL_ROW_DELETES, DEFAULT_SLUG_GUARD]);
       grantKeyScopedWrites(workspacesTable, role, ['UpdateItem'], ['SLUG#*'], ['deleted_at', 'pk', 'sk', 'workspace_id']);
       break;
     default:
@@ -608,6 +603,8 @@ export function createWorkspaceDeleteWorker(scope: Construct, id: string,
         // 3g3-c part 4: the engineering parameters' paths, whose names the scope's connection and App rows give.
         ENGINEERING_PARAMETER_PREFIX: props.engineering.parameterPrefix,
         ENGINEERING_TOKEN_PARAMETER_PREFIX: props.engineering.tokenParameterPrefix,
+        // M4's discard (-c discardWorkspace): the one id whose discard the engineering sweeps take.
+        ...(props.engineering.discard === true ? { [DISCARD_ENGINEERING_ENV]: props.engineering.workspace } : {}),
       }),
       PLUGIN_IDS: JSON.stringify([...props.pluginIds].sort(byCodeUnit)),
       // Built only with the flag on (lib/utils/workspace-hard-delete.ts); the job refuses to run without it.
