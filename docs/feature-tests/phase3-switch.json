@@ -129256,7 +129256,7 @@
       "aliases": [
         "7.517.0"
       ],
-      "title": "3h-M3, slice M3-3b part 3b-3: memory, agents and agent_runs are placed stop in M3's delta (voc-lead's 09:36, from voc-mp-h's 07:53 survey).",
+      "title": "3h-M3, slice M3-3b part 3b-3: memory, agents and agent_runs are placed stop in M3's delta.",
       "source": {
         "changelog": "7.517.00",
         "doc": null
@@ -134712,6 +134712,120 @@
         "layer": "e2e",
         "kind": "no-user-flow",
         "reason": "Only an operator (archiving by hand) or the migration writes under the import bucket's processed/: the S3 import API refuses any upload, delete or reprocess there but a reprocess of an existing archived file, which is unchanged. So no page or user flow fires a trigger for an archived file, and M3's delta is an operator's script; the unit tests drive the ingestor's handler with the trigger's own event shape and the delta against moto.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.523.00",
+      "aliases": [
+        "7.523.0"
+      ],
+      "title": "3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a form deleted in the deployment since M2.",
+      "source": {
+        "changelog": "7.523.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_form_its_owner_deleted_since_m2_goes_from_default_each_copy_with_its_tombstone",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_test_response_deleted_alone_takes_only_its_own_copy",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_whose_pins_copy_holds_rows_stops_m3_by_name_and_deletes_nothing",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_gone_pin_form_with_no_pins_in_default_goes_with_its_tombstone",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_a_form_id_that_only_looks_like_a_pin_forms_is_a_plain_form",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_the_forms_are_applied_and_the_pins_rule_is_named",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_gone.py::test_nothing_expires_while_any_gone_source_stops_m3[voc-projects-key0-delta_not_built]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18e443c90733f917a2dcc587d590fe59d61ebf4bee2f39809ccb8f21b169881a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_pins_only_in_the_deployment_never_keep_a_pin_form_whose_pins_copy_is_empty",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_forms.py::test_pins_copied_after_the_walk_judged_a_pin_form_stop_the_apply_before_its_delete",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0b437eb1ca6826d9b1fe3ad6c4f64c313468d368d4f7ddd53eb31ad3109157aa",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An operator's migration script run by hand from a checkout (scripts/workspaces/migrate_copy.py's delta-gone step in M3's delta pass, before writes open): no page, route or user flow reaches it; its unit tests run the step against moto's tables.",
         "proposed_by": "voc-mp-h",
         "reviewed_by": null,
         "reviewed_at": null

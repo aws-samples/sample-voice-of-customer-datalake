@@ -155,6 +155,7 @@ from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, 
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_writes import is_project_tombstone, project_meta_key
+from shared.prototype_pins import PIN_FORM_SK_PREFIX, is_pin_form_id, pins_pk
 from shared.radar_exa_key import validate_exa_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
@@ -565,7 +566,8 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
     """``work`` under one hold (``_held_for_a_page``); None when it ran to its end, else the step's report through
     ``stop`` (which adds what was done so far): the lock yielded or held (its reason); default no longer the
     migration's ``migrating`` workspace (``default_not_migrating``); an AWS fault, a throttle or a conflict (the step's
-    error, by its code); a family default holds otherwise (``differs``, for a step that compares; else it goes up)."""
+    error, by its code); a family default holds otherwise (``differs``, for a step that compares; else it goes up); in
+    the delta-gone apply, a gone pin form whose pins' copy now holds rows (``delta_gone_pins_kept``)."""
     try:
         _held_for_a_page(store, holder, work, state)
     except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun does the rest
@@ -574,6 +576,8 @@ def _held_or_stopped(store: Store, holder: str, work: Callable[[], Any], state: 
         if differs is None:
             raise
         return differs(found.family)
+    except PinsKept:  # the delta-gone apply: a gone pin form's pins copied since the walk judged it
+        return stop(m1.REFUSED, reason=DELTA_GONE_PINS_KEPT)
     except NotFoundError:  # default stopped being the migration's migrating workspace
         return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
     except (ClientError, BotoCoreError) as error:
@@ -3190,8 +3194,7 @@ GONE_EXPIRE: Final = 'expire'
 #: is empty in default (part 3b-2), as an ask's (7.502.00, below). ``import_runs`` (3b-3): a run's summary row is how
 #: the hard delete and the export find its detail partition, so a summary expires only with its detail
 #: (``run_detail_of``). Every other ``delete`` or ``expire`` family is refused ``delta_not_built`` until its own part:
-#: the forms (a pin form's row is how default's hard delete finds its ``PINS#`` partition), the other listing
-#: families, the registered ones and those with row objects.
+#: the other listing families, the registered ones and those with row objects.
 #: ``participant_asks`` (voc-lead's 23:48, agreed with voc-mp-b at 02:31): an ask is its sender's or an administrator's
 #: to delete (shared/participants_asks.py ``delete_ask``, recorded in ``AUDIT#delete``: its recipients' rows and
 #: mirrors, then its ``META``); each gone ``META``, ``RCPT#`` row or mirror has its copy deleted with its tombstone, the
@@ -3202,12 +3205,35 @@ GONE_EXPIRE: Final = 'expire'
 #: ``SENDCOUNT#`` rows (ttl, never copied) and ``TOKEN#`` rows (moved in place by M3, not copied) are not this
 #: family's. M3 stamps no ask's token for default before the delta yet; once it does, a delete here releases each
 #: recipient's stamped token first, as default's own ``delete_ask`` does (voc-mp-b's 02:31).
+#: ``feedback_forms``. What deletes a form's rows in the deployment
+#: (api/feedback_form_handler.py): ``DELETE /feedback-forms/{id}``, open to any signed-in user there by the owner's
+#: decision (in a workspace, its editors), recorded in ``AUDIT#delete`` first: its revisions, funnel counters, saved
+#: reports and test responses, then its ``FORM#`` row; ``DELETE .../responses?test=true`` (the form's creator or an
+#: administrator, recorded first): the test responses and the test link's funnel counters; retention (jobs/
+#: retention/form_tests.py), each with its tombstone first: test responses past the window, or a person's or a
+#: source's erasure. Each gone copy is deleted with its tombstone, as a conversation's; the family lists nothing (its
+#: partitions are the workspace's own ``FEEDBACK_FORM`` and ``FEEDBACK_FORM_TEST``). A pin form's ``FORM#pf_…`` row
+#: is how default's hard delete, its export and retention's erasure find its ``PINS#{form}`` partition
+#: (jobs/workspace_delete/sweeps.py ``_pin_partitions``), and the form's delete leaves the pins. So a gone pin form
+#: is deleted only while its pins' copy in default holds no row; one whose pins' copy holds rows stops M3 by name
+#: (``delta_gone_pins_kept``), judged before any delete and checked again before its copy's (``_pins_kept``).
 GONE_APPLIED: Final = frozenset({'circuits', 'web_review_methods', 'conversations', 'import_runs',
-                                 'participant_asks'})
+                                 'participant_asks', 'feedback_forms'})
 #: The expiring families whose source expires on its ``ttl`` (shared/import_runs.py: a legacy run's 90 days): a gone
 #: source whose copy has no ``ttl`` is no expiry, so it stops M3 (counted ``{family}#no_ttl``).
 EXPIRES_BY_TTL: Final = frozenset({'import_runs'})
 NO_TTL: Final = '#no_ttl'
+#: A gone pin form whose pins' copy (``WS#{d}#PINS#{form}``) still holds rows, counted ``feedback_forms#pins_kept``:
+#: deleting its copy would leave those pins where default's hard delete never looks, so M3 stops by name.
+PINS_KEPT: Final = '#pins_kept'
+DELTA_GONE_PINS_KEPT: Final = 'delta_gone_pins_kept'
+
+
+class PinsKept(Exception):
+    """In the apply, a gone pin form whose pins' copy now holds rows: the apply stops by name
+    (``delta_gone_pins_kept``) before its copy is deleted."""
+
+
 #: The apply's own walk (checkpoints ``MIGRATION#{table}#delta-gone-apply#delta#{pass}``), after the judging walk ended
 #: with nothing that stops M3.
 DELTA_GONE_APPLY: Final = 'delta-gone-apply'
@@ -3282,8 +3308,10 @@ def gone_family(table: str, copy: Mapping[str, Any]) -> str | None:
     return None if form is None else form.family
 
 
-def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int]) -> int:
-    """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone``; the
+def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], gone: dict[str, int], *,
+                 ws: str) -> int:
+    """Each of a page's copies whose source is no longer in the deployment, counted by family into ``gone`` (a gone
+    pin form whose pins' copy in default ``ws`` holds rows as ``feedback_forms#pins_kept``, ``_pins_kept``); the
     copies read."""
     read = 0
     for copy in items:
@@ -3293,17 +3321,30 @@ def gone_on_page(store: Store, table: str, items: Iterable[Mapping[str, Any]], g
         read += 1
         if not store.source_exists(table, copy[copier.MIGRATED_FROM]):
             counted = f'{family}{NO_TTL}' if family in EXPIRES_BY_TTL and not copy.get('ttl') else family
+            if family == 'feedback_forms' and _pins_kept(store, ws, table, copy[copier.MIGRATED_FROM]):
+                counted = f'{family}{PINS_KEPT}'
             gone[counted] = gone.get(counted, 0) + 1
     return read
 
 
+def _pins_kept(store: Store, ws: str, table: str, source: Mapping[str, Any]) -> bool:
+    """Whether ``source`` is a pin form's row (``FEEDBACK_FORM`` / ``FORM#pf_…``, a pin form's id: the hard delete's
+    own rule) whose pins' copy in default (``WS#{ws}#PINS#{form}``) holds a row, read strongly consistent."""
+    sk = str(source.get('sk') or '')
+    if table != 'voc-aggregates' or source.get('pk') != 'FEEDBACK_FORM' or not sk.startswith(PIN_FORM_SK_PREFIX):
+        return False
+    form = sk.removeprefix('FORM#')
+    return is_pin_form_id(form) and not store.partition_empty(table, pins_pk(form, workspace=WorkspaceScope(ws)))
+
+
 def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
     """The step's refusal for what it found (empty: none, or only families whose apply is built), by its first cause:
-    an unplaced family, then a kept family's gone sources, then a family whose apply is not built yet. ``gone`` counts every
-    family found, by family, no key, so one walk under the freeze shows them all."""
+    an unplaced family, then a kept family's gone sources, then a gone pin form whose pins' copy holds rows, then a
+    family whose apply is not built yet. ``gone`` counts every family found, by family, no key, so one walk under
+    the freeze shows them all."""
     # Unplaced on purpose (GONE_UNPLACED) or by none: a family a copy step gained since, not in either list.
     unplaced = {family: count for family, count in gone.items()
-                if not family.endswith(NO_TTL) and (family in GONE_UNPLACED or family not in GONE_POLICY)}
+                if not family.endswith((NO_TTL, PINS_KEPT)) and (family in GONE_UNPLACED or family not in GONE_POLICY)}
     kept = {family: count for family, count in gone.items()
             if GONE_POLICY.get(family) == GONE_STOP or family.endswith(NO_TTL)}
     not_built = {family: count for family, count in gone.items()
@@ -3313,6 +3354,8 @@ def gone_verdict(gone: Mapping[str, int]) -> dict[str, Any]:
         return {'reason': DELTA_GONE_UNPLACED, 'gone': found}
     if kept:
         return {'reason': DELTA_SOURCE_GONE, 'gone': found}
+    if any(family.endswith(PINS_KEPT) for family in gone):
+        return {'reason': DELTA_GONE_PINS_KEPT, 'gone': found}
     if not_built:
         return {'reason': DELTA_NOT_BUILT, 'gone': found}
     return {}
@@ -3396,7 +3439,7 @@ def _walk_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[st
 
     def judge(table: str, cursor: Any, state: dict[str, Any], key: Mapping[str, str]) -> Any:
         items, after = store.scan_default(table, ws, cursor)
-        state['read'] += gone_on_page(store, table, items, state['gone'])
+        state['read'] += gone_on_page(store, table, items, state['gone'], ws=ws)
         _checkpointed(store, key, now, after, after is None, gone=dict(state['gone']), read=state['read'])
         return after
 
@@ -3503,6 +3546,7 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
         if family not in GONE_APPLIED or store.source_exists(table, copy[copier.MIGRATED_FROM]):
             continue
         held()
+        _refuse_pins_kept(store, ws, table, family, copy[copier.MIGRATED_FROM])
         detail = _with_detail_first(store, ws, table, copy, run[2]) if family == 'import_runs' else True
         if detail is False:
             waiting += 1  # counted with the page's end, so a redone page never counts it twice
@@ -3531,6 +3575,14 @@ def gone_apply_page(store: Store, ws: str, table: str, items: Iterable[Mapping[s
     if waiting:  # the page's waiting summaries, into the counts the page's end checkpoints
         counted = f'import_runs#{DETAIL_WAITING}'
         counts[counted] = counts.get(counted, 0) + waiting
+
+
+def _refuse_pins_kept(store: Store, ws: str, table: str, family: str | None, source: Mapping[str, Any]) -> None:
+    """Before a gone copy's delete: a pin form whose pins' copy holds rows now, copied since the walk judged it (the
+    judging walk's checkpoint is kept across runs), is never deleted, as only its row lets default's hard delete
+    find those pins: PinsKept."""
+    if family == 'feedback_forms' and _pins_kept(store, ws, table, source):
+        raise PinsKept
 
 
 def _drop_listing(store: Store, ws: str, table: str, family: str, copy: Mapping[str, Any]) -> None:

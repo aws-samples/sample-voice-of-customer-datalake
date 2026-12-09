@@ -279,7 +279,6 @@ CIRCUIT_TWO: Final = {'pk': 'CIRCUIT#appstore', 'sk': 'TRIPPED'}
 METHOD: Final = {'pk': 'WEB_REVIEWS#METHODS', 'sk': 'example.com'}
 IMPORT_RUN: Final = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#1'}
 IMPORT_RUN_TWO: Final = {'pk': 'IMPORT_RUN#s1', 'sk': 'RUN#2'}
-FORM: Final = {'pk': 'FEEDBACK_FORM', 'sk': 'form_1'}
 
 
 def _gone_copy(deployment, key: dict[str, str], **fields: Any) -> None:
@@ -552,14 +551,14 @@ def test_a_summary_names_its_runs_detail_and_no_other_row_does(script):
 
 
 @pytest.mark.parametrize(('table', 'key', 'reason'), [
-    ('voc-aggregates', FORM, 'delta_not_built'),  # a form: a pin form's row is how the delete finds its pins
+    ('voc-projects', {'pk': 'PROJECT#company_personas', 'sk': 'PERSONA#p1'}, 'delta_not_built'),  # a persona: avatars
     ('voc-projects', {'pk': 'LIBRARY', 'sk': 'ITEM#lib_1'}, 'delta_not_built'),  # a library item: S3 copies too
     ('voc-feedback', {'pk': 'SOURCE#s1', 'sk': 'FEEDBACK#f1'}, 'delta_source_gone'),  # kept: stop
 ])
 def test_nothing_expires_while_any_gone_source_stops_m3(script, deployment, table, key, reason):
     """Fail-closed over the whole walk: one gone source the apply cannot carry stops it before any delete."""
     _gone_copy(deployment, CIRCUIT)
-    if key is FORM or table == 'voc-projects':
+    if table == 'voc-projects':  # a delete family's copy, which the apply would delete
         _with_copy(deployment, table, key)
     _gone(deployment, table, key)
 
@@ -671,7 +670,8 @@ def test_the_policy_places_the_expiring_and_the_kept_runs_families(script):
                                                  'scraper_runs', 'engineering', 'feedback_forms')} == {
         'circuits': 'expire', 'import_runs': 'expire', 'web_review_methods': 'expire', 'source_runs': 'stop',
         'scraper_runs': 'stop', 'engineering': 'stop', 'feedback_forms': 'delete'}
-    assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks'} == script.GONE_APPLIED
+    assert {'circuits', 'web_review_methods', 'conversations', 'import_runs', 'participant_asks',
+            'feedback_forms'} == script.GONE_APPLIED
     assert {'import_runs'} == script.EXPIRES_BY_TTL
 
 

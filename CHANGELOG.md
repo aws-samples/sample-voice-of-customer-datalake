@@ -18,6 +18,112 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.523.00] - 2026-12-09
+
+3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a form deleted in the deployment since M2. Until now a
+gone form refused M3 (`delta_not_built`). A deleted pin form whose pins' copy still holds rows stops M3 by name instead.
+
+### Changed
+
+- `scripts/workspaces/migrate_copy.py`: `feedback_forms` joins `GONE_APPLIED`. Each gone copy is deleted with its
+  contentless tombstone, as a conversation's, by the apply's existing walk. The family lists nothing: its partitions
+  are the workspace's own `FEEDBACK_FORM` and `FEEDBACK_FORM_TEST`. What deletes a form's rows in the deployment,
+  written beside the rule (`api/feedback_form_handler.py`, `jobs/retention/form_tests.py`):
+  - `DELETE /feedback-forms/{id}`, open to any signed-in user there by the owner's recorded decision (in a workspace,
+    its editors). It records `AUDIT#delete` first, then deletes the form's revisions, funnel counters, saved reports
+    and test responses, then its `FORM#` row. A delete cut short leaves the `FORM#` row with fewer children, and the
+    delta mirrors exactly that, row by row.
+  - `DELETE /feedback-forms/{id}/responses?test=true` (the form's creator or an administrator, recorded first): the
+    test responses and the test link's funnel counters.
+  - Retention, each with its tombstone first: test responses past the window, or a person's or a source's erasure.
+- **A pin form whose pins' copy holds rows stops M3 by name** (`delta_gone_pins_kept`, counted
+  `feedback_forms#pins_kept`), nothing deleted. A pin form's `FORM#pf_…` row is how default's hard delete and its
+  export find its `PINS#{form}` partition (`jobs/workspace_delete/sweeps.py` `_pin_partitions`), and one of the two
+  ways retention's erasure does (the other, each prototype row's `form_id_of`). The form's delete leaves the pins.
+  Deleting the copy would take the pins' copies out of the hard delete's reach, and the erasure's where no prototype
+  row names them.
+  - The judging walk checks it (`_pins_kept`): a gone pin form's row (`FEEDBACK_FORM` / `FORM#pf_…`, a pin form's id
+    by the hard delete's own rule, `is_pin_form_id`) whose `WS#{d}#PINS#{form}` in default holds a row, read
+    strongly consistent. The deployment's own pins do not count: default's copy is what its hard delete must find.
+  - The apply reads it again before the pin form's copy goes (`_refuse_pins_kept`), and stops by the same name if
+    pins were copied since the walk judged it (the judging walk's checkpoint is kept across runs).
+  - In the verdict it comes after an unplaced family's and a kept family's stops, before a family whose apply is not
+    built. It is fail-closed: a copy that would expire beside it stays too.
+  - Clearing it takes a release, not an operator: `prototype_pins` placed, or the hard delete finding pins otherwise
+    (below). M3's delta copies the pins before delta-gone runs, and the deployment never deletes them, so in practice
+    a deleted pin form with any pins stops M3 until then.
+  - A gone pin form with no pins in default, or a form id that only looks like a pin form's, is deleted as any other.
+- `gone_on_page` takes `ws` as a required keyword. A stale note no longer lists the forms among the families not
+  built.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_delta_forms.py` (new; moto, the stores' key shapes):
+  - a form deleted with its rows and a test response: five copies deleted, five contentless tombstones naming no key;
+  - a test response deleted alone: only its copy;
+  - a gone pin form with a pin's copy in default, beside a breaker's gone source: refused `delta_gone_pins_kept`, every
+    copy kept, no tombstone, no key in the report;
+  - a gone pin form with no pins in default: deleted with its tombstone; the same when the deployment alone still
+    holds its pins;
+  - pins copied into default between the judging walk and the apply: the apply stops by name, the copy kept;
+  - a `pf_x` form beside `PINS#pf_x` rows: a plain form, deleted;
+  - the placement, and the verdict's order (unplaced, kept, pins, not built).
+- `lambda/shared/test/test_migrate_copy_delta_gone.py`, 7.466.00's two accepted tests:
+  - `test_nothing_expires_while_any_gone_source_stops_m3`'s form case pinned the forms as not built. It is replaced
+    by a company persona's (still a `delete` family with no apply), registered under 7.523.00. Its old node,
+    `[voc-aggregates-key0-delta_not_built]`, collects nothing now. The registry has no path yet for an accepted
+    parametrized case that must go: the gate reports a missing test function, not a missing case. The replacement is
+    proposed for retirement in `docs/test-verdicts/7.466.00/retire-254e0c0a403c.md`.
+  - `test_the_policy_places_the_expiring_and_the_kept_runs_families` keeps its name: the applied set gains
+    `feedback_forms`.
+
+  The file's other accepted entries (7.440.00, 7.449.01, 7.466.00, 7.467.00, 7.486.00) need replays, not carries:
+  the file changed (its unused `FORM` fixture goes), and 7.466.00's records now hold a decision record.
+- Red first: the first draft's 6 new tests against 7.522.00's `migrate_copy.py`. The breaks are in the commit
+  message. Every migration test passes.
+
+### Docs
+
+- `docs/multi-workspace.md`: 7.523.00's row, with the stop's remedy: a release.
+
+### Records
+
+- `docs/feature-tests/phase3-switch.json`: 7.523.00's tests registered (one case per test), and its e2e layer
+  proposed `no-user-flow`.
+- `docs/test-verdicts/7.466.00/retire-254e0c0a403c.md`: the replaced case, proposed for retirement.
+
+Each holds once another session reviews it.
+
+### Tenet check
+
+- **Data first (tenet 1), D2 and D5:** D2 keeps the artifacts people write; D5 lets their owners delete them, really.
+  A form deleted in the deployment since M2 (by anyone allowed to there) does not survive into default: its delete
+  recorded in the deployment's `AUDIT#delete` and its copy's tombstone in default. A test response that retention or
+  an erasure removed goes too, as it meant. A pin form whose pins' copy remains is never deleted on a guess: its
+  pins stay where default's hard delete and a legal erasure find them, and M3 stops by name.
+- **D1:** nothing else is rewritten; each copy is removed only while it is the migration's own (as read).
+- **D4:** each delete leaves its contentless tombstone (keyed digest only), which default's hard delete sweeps; the
+  stop names the family and its count, never a key.
+- **D8:** default's own rows only.
+- **Tenet 6:** fail-closed and resumable: the pins stop is judged before any delete and checked again before the pin
+  form's; the apply keeps its own checkpoints.
+- **Tenet 7 and Scale:** an operator-run script; one strongly consistent one-row read of default's pins partition for
+  each gone pin form, twice. No route, no hot key.
+- **Tenets 2 to 5, D3, D6 and D7:** untouched.
+- **What it is not:**
+  - `prototype_pins` is not placed, and the stop does not say which pin form (the report names no key).
+  - Not a fix of how default's hard delete and export find a pin form's pins: by its `FORM#pf_` row alone. That is a
+    gap outside the migration too (below).
+  - Rows citing a form (a prototype's `pin_form_id`, an ask's form link) are not rewritten: they see the form gone,
+    as the deployment does.
+  - No change to the copy, to the forms' routes, or to what the erasure or the hard delete do.
+- **Found in review: a trust bug outside the migration.** Default's hard delete and its export find a
+  pin form's pins only through its `FORM#pf_` row (`sweeps.py` `_pin_partitions`, `jobs/workspace_export/
+  entities.py`). So in any workspace a pin form deleted from the forms page (which the delete allows, keeping the
+  pins) leaves `WS#{ws}#PINS#{form}` behind after its hard delete, and out of its export. Retention reaches them
+  another way, through each prototype row's `form_id_of`. The reviewer's fix: have the finders walk the prototype
+  rows too, as retention does; then a deleted pin form's copy can go like any other, and this stop can be retired.
+
 ## [7.522.00] - 2026-12-09
 
 3h-M3: a trigger never imports an archived `processed/` file, and M3's delta copies the import bucket's `processed/`.
