@@ -17,6 +17,23 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.09.01] - 2026-12-08
+A CSV dataset imported again into the same source shows up on the Dashboard: the aggregator no longer fails every
+record of the re-imported rows.
+### Fixed
+- **The aggregation-processor Lambda failed every record of a re-imported CSV** with `ValidationException ...
+  Incorrect operand type for operator or function; operator or function: +, operand type: S`, so no metric was
+  written and the Dashboard stayed empty. It happened when the rows of a CSV import were removed and the same file
+  was imported into the same source and dataset within an hour: the processor's idempotency store answered with its
+  saved result, which holds `sentiment_score` and `rating` as text, and the new feedback row stored the score as a
+  string. The aggregator now reads a score stored as numeric text as that number, on arrival, removal and the
+  coalesced runs alike, and so does `scripts/retention/rebuild_aggregates.py`. A score that is not a finite number
+  (`n/a`, `NaN`, `Infinity`) still fails its own record alone, as before.
+### Upgrade notes
+- No stack, route, setting or stored data changes. A deployment that already hit this keeps its missing counts
+  after the update: rebuild the aggregates for the dates of the re-imported rows
+  ([Rebuilding aggregates for a window](docs/processing-pipeline.md#rebuilding-aggregates-for-a-window)).
+
 ## [7.09.00] - 2026-12-07
 
 **Board self sign-up is opt-in**: the feedback boards' and document review links' own user pool is admin-create
