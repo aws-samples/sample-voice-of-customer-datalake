@@ -8,8 +8,9 @@ In a workspace (7.448.00, working) its rows are the workspace's own, ``WS#{ws}#S
 ``WS#{ws}#SETTINGS`` / ``board_audience`` (``settings_key``, ``board_audience_key``: the participants' prefix,
 shared/scoped_keys.py ``scoped_pk``, built from the scope's own ``key`` so no other module is imported): a person
 added in a workspace is judged by them (shared/participants_store.py ``upsert_person``), a workspace's boards write
-its ``board_audience`` (7.511.00) and its ``company`` boards read its company domains. The settings route, the asks
-and the board's trigger still read the deployment's row (their workspace forms are their own slices).
+its ``board_audience`` (7.511.00) and its ``company`` boards read its company domains, and the board pool's trigger
+reads a named, active workspace's two rows (7.513.00, auth/board_triggers.py). The settings route and the asks still
+read the deployment's row (their workspace forms are their own slices).
 
 Fields and defaults:
     company_domains        lower-case domains, at most 20 (empty = nobody may join the board)
@@ -170,7 +171,8 @@ BOARD_AUDIENCE_KEY: Final = {'pk': SETTINGS_PARTITION, 'sk': 'board_audience'}
 
 def board_audience_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The board audience row of the deployment, or of ``workspace`` (D2: a workspace's boards write their own,
-    shared/feature_boards_audience.py ``write_derived_row``, 7.511.00; the trigger reads the deployment's)."""
+    shared/feature_boards_audience.py ``write_derived_row``, 7.511.00; the trigger reads a workspace's by its id, spelled
+    in auth/board_triggers.py for the bundle, 7.513.00)."""
     return {'pk': settings_partition(workspace=workspace), 'sk': BOARD_AUDIENCE_KEY['sk']}
 
 

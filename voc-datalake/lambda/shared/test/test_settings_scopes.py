@@ -94,7 +94,9 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     'model': frozenset({'lambda/product_doc_extractor/handler.py',
                         'lambda/shared/model_config.py', 'lambda/stream/src/bedrock/model-override.ts',
                         'lib/stacks/design-capture.ts'}),
-    PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py'}),
+    # The board pool's PreSignUp role reads only the settings partitions, the deployment's and a workspace's
+    # (core-board-auth.ts BOARD_TRIGGER_SETTINGS_KEYS, 7.513.00): an IAM pattern, which no Python module can give it.
+    PARTICIPANTS: frozenset({'lambda/shared/participants_settings.py', 'lib/stacks/core-board-auth.ts'}),
     # The engineering agents' hard cap (voc-agents; voc-autonomous, merged in 7.35.00), per workspace since 3g3-c (c1,
     # behind the projects seam: shared/engineering_settings_rows.py); the roles' models in its partition follow in c6,
     # and the runtime reads the deployment's until the runs move (c4).

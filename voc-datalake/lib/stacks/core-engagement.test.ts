@@ -17,6 +17,8 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
@@ -222,7 +224,7 @@ describe('board user pool', () => {
     expect(JSON.stringify(fn?.[1])).toMatch(/"FRONTEND_URL":\{"Fn::Join":\["",\["https:\/\/",\{"Fn::GetAtt":\["FrontendDistribution/);
   });
 
-  it('the pre-sign-up trigger may read participants items, review links\' rows and a workspace\'s status only, decrypt and write its own logs — nothing else', () => {
+  it('the pre-sign-up trigger may read the settings rows, review links\' rows, a slug\'s guard and a workspace\'s status only, decrypt and write its own logs — nothing else', () => {
     const policy = Object.entries(coreWithBoard().findResources('AWS::IAM::Policy'))
       .find(([id]) => id.startsWith('BoardPreSignUpLambdaServiceRoleDefaultPolicy'));
     const statements = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(z.object({
@@ -230,15 +232,28 @@ describe('board user pool', () => {
     })) }) }) }).parse(policy?.[1]).Properties.PolicyDocument.Statement;
     expect(statements.map((s) => [s.Action, JSON.stringify(s.Resource), s.Condition ?? null])).toStrictEqual([
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-participants').id, 'Arn'] }),
-        null],
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SETTINGS', `WS#ws_${'?'.repeat(26)}#SETTINGS`] } }],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-projects').id, 'Arn'] }),
         { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
         WORKSPACE_STATUS_READ_CONDITION],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }), {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SLUG#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'workspace_id', 'deleted_at'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      }],
       ['kms:Decrypt', JSON.stringify({ 'Fn::GetAtt': [onlyKmsKeyId(coreWithBoard()), 'Arn'] }), null],
       [['logs:CreateLogStream', 'logs:PutLogEvents'],
         JSON.stringify({ 'Fn::GetAtt': [onlyLogGroupId(coreWithBoard(), 'BoardPreSignUpLambdaLogs'), 'Arn'] }), null],
     ]);
+  });
+
+  it("grants the slug guard's attributes the trigger projects (LOCKSTEP with board_triggers.py SLUG_GUARD_ATTRIBUTES)", () => {
+    const declared = /^SLUG_GUARD_ATTRIBUTES: Final = \(([^)]*)\)/m
+      .exec(readFileSync(join(__dirname, '..', '..', 'lambda', 'auth', 'board_triggers.py'), 'utf-8'))?.[1] ?? '';
+    expect([...declared.matchAll(/'(\w+)'/g)].map((match) => match[1]))
+      .toStrictEqual(['pk', 'sk', 'workspace_id', 'deleted_at']);
   });
 
   it('is exported as BoardUserPoolId / BoardUserPoolClientId', () => {

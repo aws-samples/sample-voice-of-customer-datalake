@@ -145,6 +145,14 @@
       "reason": "each feature's own model-surface choice (all four the utility surface today: the feedback form's AI draft since 7.55.00, a form report's AI summary since 7.63.00); one may move without the others"
     },
     {
+      "key": "WORKSPACE_SLUG|WORKSPACE_SLUG_RE::lambda/auth/board_triggers.py,lambda/shared/workspace_ids.py",
+      "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships auth/board_triggers.py without workspace_ids.py, so the trigger spells the slug rule a sign-up's board_workspace is checked by (7.513.00); workspace_ids.py keeps the one home, and lambda/auth/test/test_board_triggers_board_workspace.py test_the_bundles_slug_rule_is_the_workspaces pins the two rules equal"
+    },
+    {
+      "key": "PLATFORM_SLUGS::lambda/auth/board_triggers.py,lambda/shared/workspace_ids.py",
+      "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships auth/board_triggers.py without workspace_ids.py, so the trigger spells the slug rule a sign-up's board_workspace is checked by (7.513.00); workspace_ids.py keeps the one home, and lambda/auth/test/test_board_triggers_board_workspace.py test_the_bundles_slug_rule_is_the_workspaces pins the two rules equal"
+    },
+    {
       "key": "ROUTE_WORKSPACE_FIELD|WORKSPACE_FIELD::lambda/shared/review_share_audience.py,lambda/shared/workspace_ids.py",
       "reason": "the board pool's trigger bundle (lib/stacks/core-board-auth.ts BOARD_TRIGGER_FILES) ships review_share_audience.py without workspace_ids.py, so the stdlib module spells the routing row's field itself; workspace_ids.py keeps the one home (ws_repo.py re-exports it, the log tag of shared/system_log_scope.py imports it), and lambda/shared/test/test_document_share_workspace.py pins the routing rows the layer writes to what review_share_audience.py reads"
     },

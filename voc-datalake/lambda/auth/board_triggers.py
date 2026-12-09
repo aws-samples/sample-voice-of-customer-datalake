@@ -9,8 +9,11 @@ board saved yet) the company domains alone decide, as before boards; an empty li
 in. A review link is named by the sign-up's ``ClientMetadata.share_id`` and read from the
 projects table (``DOCSHARE#{id}`` / ``META``, ``shared.review_share_audience``; a link kept in a
 workspace, whose row only routes, is read from that workspace while its status in voc-workspaces says
-``active``). Anything else is refused with
-``domain_not_allowed``, which the SPA shows.
+``active``). A sign-up from a workspace's board page names that workspace by its slug
+(``ClientMetadata.board_workspace``, 7.513.00): its guard in voc-workspaces (``SLUG#{slug}`` / ``META``, not deleted)
+gives the workspace, and only while its status says ``active`` are its own two rows read (``WS#{ws}#SETTINGS``: its
+boards' audience row, D2, and its company domains), decided by the same rule, except that a workspace with no
+audience row admits nobody; that only adds to the deployment's boards and a review link. Anything else is refused with ``domain_not_allowed``, which the SPA shows.
 
 A self sign-up is NOT confirmed here (5.45.00): Cognito emails it a confirmation code and the
 account exists only once that code is entered, so owning the inbox is the proof. Auto-confirming
@@ -35,8 +38,9 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 import time
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 from urllib.parse import quote
 
 import boto3
@@ -50,6 +54,7 @@ from shared.participants_settings import (
 )
 from shared.review_share_audience import (
     WORKSPACE_ACTIVE,
+    WORKSPACE_ID_RE,
     WORKSPACE_STATUS_ATTRIBUTES,
     is_share_id,
     routed_share,
@@ -70,6 +75,14 @@ CODE_MESSAGE_SOURCES: Final = frozenset({
 })
 CODE_PLACEHOLDER: Final = '{####}'
 EMAIL_SUBJECT: Final = 'Your sign-in code'
+#: The sign-up's ``ClientMetadata`` field naming the workspace whose board page it came from, by slug (B3b, 7.513.00).
+BOARD_WORKSPACE_FIELD: Final = 'board_workspace'
+#: A workspace's slug: shared/workspace_ids.py ``WORKSPACE_SLUG`` and ``PLATFORM_SLUGS`` (``is_workspace_slug``),
+#: spelled here for the stdlib-only bundle (a test pins the two rules equal).
+WORKSPACE_SLUG_RE: Final = re.compile(r'[a-z0-9][a-z0-9-]{1,38}[a-z0-9]')
+PLATFORM_SLUGS: Final = frozenset({'admin', 'api', 'app', 'platform', 'www'})
+#: What the slug guard's read projects (the trigger role's grant on ``SLUG#*`` allows exactly that).
+SLUG_GUARD_ATTRIBUTES: Final = ('pk', 'sk', 'workspace_id', 'deleted_at')
 _table: Any = None
 _projects: Any = None
 _workspaces: Any = None
@@ -170,13 +183,73 @@ def _review_link_admits(event: dict, email_lc: str) -> bool:
     return share_admits(share, email_lc, int(time.time()))
 
 
+def is_board_workspace_slug(value: object) -> TypeGuard[str]:
+    """A slug a workspace may have (shared/workspace_ids.py ``is_workspace_slug``)."""
+    return isinstance(value, str) and WORKSPACE_SLUG_RE.fullmatch(value) is not None and value not in PLATFORM_SLUGS
+
+
+def slug_guard_key(slug: str) -> dict[str, str]:
+    """``SLUG#{slug}`` / ``META`` in voc-workspaces: the guard naming the slug's workspace (shared/ws_repo.py
+    ``SLUG_PARTITION_PREFIX`` and ``LOOKUP_SORT_KEY``, kept with ``deleted_at`` once the workspace is deleted)."""
+    return {'pk': f'SLUG#{slug}', 'sk': 'META'}
+
+
+def workspace_settings_key(workspace_id: str) -> dict[str, str]:
+    """The workspace's engagement settings row (shared/participants_settings.py ``settings_key``), spelled from its id."""
+    return {'pk': f'WS#{workspace_id}#{SETTINGS_KEY["pk"]}', 'sk': SETTINGS_KEY['sk']}
+
+
+def workspace_board_audience_key(workspace_id: str) -> dict[str, str]:
+    """The workspace's board audience row (shared/participants_settings.py ``board_audience_key``, 7.511.00)."""
+    return {'pk': f'WS#{workspace_id}#{BOARD_AUDIENCE_KEY["pk"]}', 'sk': BOARD_AUDIENCE_KEY['sk']}
+
+
+def _named_workspace(event: dict) -> str | None:
+    """The active workspace the sign-up names by slug (``ClientMetadata.board_workspace``), else None: a slug of a
+    workspace's shape, its guard naming a workspace id and not deleted, that workspace's status ``active``."""
+    metadata = _request(event).get('clientMetadata')
+    slug = metadata.get(BOARD_WORKSPACE_FIELD) if isinstance(metadata, dict) else None
+    if not is_board_workspace_slug(slug) or not os.environ.get('WORKSPACES_TABLE'):
+        return None
+    guard = get_workspaces_table().get_item(
+        Key=slug_guard_key(slug), ConsistentRead=True,
+        ProjectionExpression=', '.join(f'#{name}' for name in SLUG_GUARD_ATTRIBUTES),
+        ExpressionAttributeNames={f'#{name}': name for name in SLUG_GUARD_ATTRIBUTES}).get('Item')
+    workspace_id = guard.get('workspace_id') if isinstance(guard, dict) and 'deleted_at' not in guard else None
+    if not isinstance(workspace_id, str) or WORKSPACE_ID_RE.fullmatch(workspace_id) is None:
+        return None
+    return workspace_id if _workspace_active(workspace_id) else None
+
+
+def _workspace_boards_admit(event: dict, email_lc: str) -> bool:
+    """Some board of the workspace the sign-up names admits the email: its own audience row and company domains
+    (``WS#{ws}#SETTINGS``), by the deployment's one rule, except that a workspace with no audience row admits nobody
+    (its boards were made before 7.511.00 wrote one; the company-domains fallback is the deployment's alone, from
+    before boards). Nothing of a workspace that cannot be used is read."""
+    if not os.environ.get('PARTICIPANTS_TABLE'):
+        return False
+    workspace_id = _named_workspace(event)
+    if workspace_id is None:
+        return False
+    table = get_table()
+    audience = audience_from_item(
+        table.get_item(Key=workspace_board_audience_key(workspace_id), ConsistentRead=True).get('Item'))
+    if audience is None:
+        return False
+    # The company domains decide only for a company board: read them only then.
+    settings = from_item(table.get_item(Key=workspace_settings_key(workspace_id), ConsistentRead=True).get('Item')
+                         if audience['company'] else None)
+    return board_audience_admits(audience, settings, email_lc)
+
+
 def pre_sign_up_handler(event: dict, _context: Any) -> dict:
     """Refuse unless a board or a review link admits the email. Never auto-confirms (see the module doc)."""
     email_lc = _email_lc(event)
     if not email_lc:
         logger.info('Board sign-up refused: no address')
         raise SignUpRefusedError
-    if not _review_link_admits(event, email_lc) and not _boards_admit(email_lc):
+    if (not _review_link_admits(event, email_lc) and not _boards_admit(email_lc)
+            and not _workspace_boards_admit(event, email_lc)):
         logger.info('Board sign-up refused: no board or review link admits the address')
         raise SignUpRefusedError
     return event

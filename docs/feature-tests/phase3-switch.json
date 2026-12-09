@@ -124948,6 +124948,100 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.513.00",
+      "aliases": [
+        "7.513.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B3b (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md; D2; on 7.512.00): the board pool's sign-up admits whom a named workspace's boards admit.",
+      "source": {
+        "changelog": "7.513.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_named_workspaces_boards_admit_what_the_deployments_refuse",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_workspace_admits_only_its_own_audience",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_company_board_in_a_workspace_reads_the_workspaces_own_domains",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_workspace_with_no_audience_row_admits_nobody_not_even_its_company_domains",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_workspace_that_cannot_be_used_admits_nobody_and_its_rows_are_never_read[slug-deleted]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_the_deployments_boards_still_admit_when_a_workspace_is_named",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/auth/test/test_board_triggers_board_workspace.py::test_a_list_board_alone_never_reads_the_workspaces_company_domains",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ea2130be98233e30a5969606766b0a7707a1b0bf97cf7bb212e1ddcf0a411d0c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is what the board pool's PreSignUp trigger admits when a sign-up names a workspace by its slug; no page sends that field until B3c (the public page by workspace), so no browser flow shows it yet, and Cognito's trigger runs only in a deployed pool. The unit tests run the real trigger on moto tables (the slug guard, the status and the workspace's own rows); B3c's e2e covers the sign-up from a workspace's board page.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

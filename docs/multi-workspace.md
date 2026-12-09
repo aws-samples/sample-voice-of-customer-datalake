@@ -2500,9 +2500,9 @@ agents' setup settings (`SETTINGS#engineering_setup`). **Placed since 7.382.00, 
   boards' audience is placed `rebuilt` (`board_audience`: derived from the boards, never copied; the boards' slice
   writes default's from its own boards). Plumbing at the store: no participants route adds a person in a workspace
   yet. The settings route (`/participants/settings`) still saves the deployment's row and refuses in a workspace
-  other than default, as the lists' and people's writes do; the asks, the boards' audience writer and the board's
-  PreSignUp still read the deployment's row (D2: the boards' slices write and read the audience per workspace, and
-  PreSignUp reads the union). An erasure by email does not strip an address from an audience row, the deployment's
+  other than default, as the lists' and people's writes do; the asks still read the deployment's row; a workspace's boards write its own
+  audience row (7.511.00) and the board's PreSignUp reads a named, active workspace's two rows besides the
+  deployment's (7.513.00, D2). An erasure by email does not strip an address from an audience row, the deployment's
   or a workspace's: the boards recompute it from their non-archived boards (D5, as before).
 **Placed by M1b-1 where the table is silent, from the code:** voc-jobs' assist rows (`ASSIST#…`, with the jobs, not
 copied, counted), an issue's run and triage claims (`ISSUE_RUN#default`, `ISSUE_TRIAGE#default`, with the agents'

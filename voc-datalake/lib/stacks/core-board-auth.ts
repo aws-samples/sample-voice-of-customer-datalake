@@ -37,7 +37,7 @@ import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
-import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantWorkspaceSlugGuardRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import type { EmailSender } from '../utils/email-sender';
 import type { CoreBuildContext } from './core-cdn';
 import { USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup } from './core-auth';
@@ -66,7 +66,9 @@ export interface BoardAuthInputs {
   /** Review links (`DOCSHARE#{id}`, a workspace's `WS#{ws}#DOCSHARE#{id}`) the PreSignUp trigger reads, one or two
    *  items per sign-up. */
   projectsTable: dynamodb.Table;
-  /** A workspace link's workspace status (`WS#{ws}` / `META`, its keys and `status` only), read before its link. */
+  /** A workspace's status (`WS#{ws}` / `META`, its keys and `status` only), read before its link or its settings,
+   *  and a slug's guard (`SLUG#{slug}` / `META`, its keys, `workspace_id` and `deleted_at`), the workspace a board
+   *  sign-up names (7.513.00). */
   workspacesTable: dynamodb.ITable;
   kmsKey: kms.Key;
   frontendDomainName: string;
@@ -103,6 +105,12 @@ export const BOARD_TRIGGER_FILES = [
  * names the id prefixes (`shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
  */
 const BOARD_TRIGGER_PROJECT_KEYS = ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] as const;
+
+/** The partitions of voc-participants the PreSignUp trigger reads: the deployment's `SETTINGS` (its engagement settings
+ *  and its boards' audience row) and, for a sign-up that names a workspace (7.513.00), that workspace's own
+ *  `WS#{ws}#SETTINGS` (lambda/shared/participants_settings.py `settings_partition`; the id's 26 characters as `?`,
+ *  so no other key shape matches); never a person's row. */
+const BOARD_TRIGGER_SETTINGS_KEYS = ['SETTINGS', `WS#ws_${'?'.repeat(26)}#SETTINGS`] as const;
 
 /** The top-level directories of {@link BOARD_TRIGGER_FILES} (`auth`, `shared`). */
 function boardTriggerDirs(): string[] {
@@ -201,12 +209,14 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     description: 'Board sign-up: an address some board or an active review link admits',
     environment,
   });
-  // Exactly the item reads it needs and the key — no index, no write: the SETTINGS rows of voc-participants, in
-  // voc-projects a review link's rows only (BOARD_TRIGGER_PROJECT_KEYS), and in voc-workspaces a workspace's status
-  // (its keys and `status`, a writer's status read) before a workspace link is read.
+  // Exactly the item reads it needs and the key — no index, no write: the settings rows of voc-participants, the
+  // deployment's and a workspace's (BOARD_TRIGGER_SETTINGS_KEYS), in voc-projects a review link's rows only
+  // (BOARD_TRIGGER_PROJECT_KEYS), and in voc-workspaces a slug's guard (the workspace a board sign-up names, 7.513.00)
+  // and a workspace's status (its keys and `status`, a writer's status read) before anything of a workspace is read.
   preSignUp.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'],
     resources: [participantsTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...BOARD_TRIGGER_SETTINGS_KEYS] } },
   }));
   preSignUp.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'],
@@ -216,6 +226,7 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
   const preSignUpRole = preSignUp.role;
   if (preSignUpRole === undefined) throw new Error('The board pre-sign-up trigger has no role of its own');
   grantWorkspaceStatusRead(preSignUpRole, workspacesTable);
+  grantWorkspaceSlugGuardRead(preSignUpRole, workspacesTable);
   kmsKey.grantDecrypt(preSignUp);
 
   const customMessage = boardTrigger(ctx, 'BoardCustomMessageLambda', {

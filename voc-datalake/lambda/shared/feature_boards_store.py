@@ -21,8 +21,8 @@ by every board delete, so deleting the last board leaves an empty list instead o
 unique within its workspace), ``BOARDS#SEEDED`` and listing ``WS#{ws}#BOARDS``, seeded by its own first read. The
 boards' sign-up row is the scope's own: the deployment's voc-participants ``SETTINGS`` / ``board_audience``, a
 workspace's ``WS#{ws}#SETTINGS`` / ``board_audience`` (7.511.00, D2), the union over that scope's non-archived boards.
-The board pool's sign-up reads a workspace's row once its public page names the workspace (B3b); until then it admits no
-one by a workspace's board (fail closed).
+The board pool's sign-up reads a workspace's row when the sign-up names the workspace by its slug (7.513.00,
+auth/board_triggers.py; a workspace with no row admits no one); the public page that sends the slug is B3c.
 """
 from __future__ import annotations
 

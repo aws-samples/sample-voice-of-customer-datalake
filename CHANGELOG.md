@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.513.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B3b (voc-mp-g's B3 design, ~/reports/voc-mp-g-b3-design.md; D2; on
+7.512.00): **the board pool's sign-up admits whom a named workspace's boards admit.** A sign-up may name the workspace
+whose board page it came from by its slug (`ClientMetadata.board_workspace`). The PreSignUp trigger reads the slug's
+guard in voc-workspaces (`SLUG#{slug}` / `META`). It needs the workspace id there, and the guard must not be deleted.
+Then it reads that workspace's status. Only while the status is `active` does it read the workspace's own two rows in
+voc-participants (`WS#{ws}#SETTINGS` / `board_audience`, written by its boards since 7.511.00, and `engagement`, its
+company domains). They are decided by the same rule as the deployment's, except that a workspace with no audience
+row admits nobody: its boards were made before 7.511.00 wrote one, and the company-domains fallback is the
+deployment's alone, as 7.511.00 said. A named workspace only adds to the
+deployment's boards and a review link, and a workspace that cannot be used admits nobody. No page sends the field
+yet: the public `/board/{workspace slug}/{board slug}` page is B3c. The number is a working one, mapped at the carry.
+
+### Changed
+
+- **`auth/board_triggers.py`:** `_named_workspace` (the slug's shape, the guard, the status) and
+  `_workspace_boards_admit`, the third way in after a review link and the deployment's boards. The slug rule
+  (`is_board_workspace_slug`), the guard's key and the workspace's two settings keys are spelled in the bundle, which
+  ships only its two shared modules, and are pinned by tests to shared/workspace_ids.py, shared/ws_repo.py and
+  shared/participants_settings.py.
+- **IAM (`lib/stacks/core-board-auth.ts`):** the trigger's voc-participants GetItem is held to the settings
+  partitions, `SETTINGS` and `WS#ws_<26 ?>#SETTINGS` (it was the whole table). A new GetItem on voc-workspaces' `SLUG#*`
+  guards is held to `pk`, `sk`, `workspace_id` and `deleted_at` with a projection required
+  (`grantWorkspaceSlugGuardRead`, lib/utils/workspace-resolution-grants.ts).
+- The docs: docs/multi-workspace.md (D2's state), .kiro/steering/structure.md, the store's and the audience
+  writer's docstrings, TENETS.md's tenet 6 gap (the trigger's code-held reads), `docs/feature-requests.md` (Sign-in, a
+  workspace's boards), the trigger's and
+  `participants_settings.board_audience_key`'s docstrings.
+
+### Tests
+
+- `auth/test/test_board_triggers_board_workspace.py` covers:
+  - a named workspace's boards admit what the deployment's refuse, with its reads in order;
+  - a workspace admits only its own audience;
+  - a company board there reads the workspace's own domains;
+  - with no audience row it admits nobody, not even its company domains, which are never read;
+  - a list board alone never reads the workspace's company domains.
+  - The five are red at their own assertions without the new clause.
+  - A workspace being deleted, gone, a guard naming no workspace id, a deleted slug and no guard admit nobody and read
+    nothing of the workspace (each stops at the guard or the status). A slug no workspace may have reads nothing of voc-workspaces. The deployment's boards
+    still admit with a workspace named. The bundle's spelled rules equal the stores'.
+- `lib/stacks/core-engagement.test.ts`: the trigger's policy, the two changed statements, and the slug guard's
+  attributes read from board_triggers.py (the two languages' lists in lockstep).
+- `shared/test/test_settings_scopes.py`: core-board-auth.ts spells the participants' `SETTINGS` partition (its IAM
+  pattern).
+
+### Tenet check
+
+- **The B3 design's D2 advanced (a workspace's own audience):** a workspace's boards decide who may sign up from
+  its page, by its own audience and domains.
+- **D8 holds:** the workspace is resolved from its own guard, only an active one is read, and no other workspace's row
+  is read.
+- **Fail closed:** a workspace that cannot be used, or a slug of the wrong shape, admits nobody and reads nothing of
+  that workspace.
+- **Least privilege:** the participants read is narrower than before (the settings partitions only, never a person's
+  row). The new workspaces read is held to the guard's four attributes.
+- **Scale:** at most four more strongly consistent GetItems per sign-up (the guard, the status, the audience
+  row and, for a company board only, the company domains), only when the deployment's boards and any
+  review link refuse. No new route, index or scan.
+
 ## [7.512.00] - 2026-12-09
 
 3h, the feedback boards' workspace form, B4d (voc-lead's 11:00 note, from 7.506.00's review; on 7.511.00): **a

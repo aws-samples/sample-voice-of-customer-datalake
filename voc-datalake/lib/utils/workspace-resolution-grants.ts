@@ -111,6 +111,17 @@ export function grantWorkspaceStatusRead(role: iam.IRole, workspacesTable: dynam
   grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_STATUS_ATTRIBUTES);
 }
 
+/** What the board pool's PreSignUp trigger reads of a workspace's slug guard `SLUG#{slug}` / `META` to find the
+ *  workspace a sign-up names (LOCKSTEP with lambda/auth/board_triggers.py `SLUG_GUARD_ATTRIBUTES`, 7.513.00): its keys,
+ *  the workspace id and whether the workspace is deleted. Never its `created_at`. */
+const SLUG_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id', 'deleted_at'] as const;
+
+/** GetItem on voc-workspaces' `SLUG#*` guards held to {@link SLUG_GUARD_ATTRIBUTES}, a projection required: a slug
+ *  to its workspace, for a reader that is then given the workspace's status read too ({@link grantWorkspaceStatusRead}). */
+export function grantWorkspaceSlugGuardRead(role: iam.IRole, workspacesTable: dynamodb.ITable): void {
+  grantWorkspaceAttributeRead(role, workspacesTable, SLUG_GUARD_ATTRIBUTES, ['SLUG#*']);
+}
+
 /** {@link grantWorkspaceStatusRead}'s statement, for a customer-managed policy to hold instead of a role's own one
  *  (the retention worker's, whose inline policy is at its size margin: lib/stacks/retention-worker.ts). */
 export function workspaceStatusReadStatement(workspacesTable: dynamodb.ITable): iam.PolicyStatement {

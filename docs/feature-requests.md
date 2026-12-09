@@ -154,7 +154,13 @@ person's sign-in code ([deployment.md](deployment.md#participant-email-and-the-f
   `{company, anyone, domains, emails}` (the union over the non-archived boards; `company`: some board admits the
   company domains). Every board save, archive and delete rewrites that row, so the trigger never reads the boards.
   A review link is one more item read (`DOCSHARE#{id}` / `META` in the projects table). Without the row (no board
-  saved yet) the company domains alone decide. Everyone else is refused with `domain_not_allowed`.
+  saved yet) the company domains alone decide. A sign-up from a workspace's board page names that workspace by its
+  slug (`ClientMetadata.board_workspace`, 7.513.00): the trigger reads the slug's guard in voc-workspaces
+  (`SLUG#{slug}` / `META`: the workspace id, and not deleted), the workspace's status, and only while it is `active`
+  that workspace's own two rows (`WS#{ws}#SETTINGS` / `board_audience` and `engagement`), decided by the same rule,
+  except that a workspace with no audience row (boards made before 7.511.00) admits no one.
+  A workspace only adds to the deployment's boards and a review link. Everyone else is refused with
+  `domain_not_allowed`.
 - **No auto-confirm:** a new account is confirmed only by the code Cognito emails to it, so a sign-up cannot
   claim an address it does not own. Accounts that releases before 5.45.00 confirmed automatically stay.
 - **An `anyone` board lets any email address sign up** to the board pool. Such an account can only ever reach the
@@ -281,8 +287,9 @@ under its own `ws/{ws}/raw/feature_requests/…`):** every row above under
 Sales board is seeded by the workspace's own first read, and the counters are the workspace's own. A workspace's
 boards write their own sign-up row, voc-participants `WS#{ws}#SETTINGS` / `board_audience` (7.511.00), the union
 over its own non-archived boards, and a `company` board there admits that workspace's own company domains. The board
-pool's sign-up reads that row once the public page names the workspace (B3b); until then it admits no one by a
-workspace's board (fail closed). The deployment's rows are as above.
+pool's sign-up reads that row when the sign-up names the workspace by its slug (7.513.00, above); the public page
+that sends it is B3c, so until then no sign-up names one and none is admitted by a workspace's board (fail closed).
+The deployment's rows are as above.
 
 **Migration (forward-only, no script):** requests filed before boards have no `board_id` and read as the seeded
 Sales board's; their customer, deal and impact stay on the reporter's support and show as the request's `fields`

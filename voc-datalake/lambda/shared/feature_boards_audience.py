@@ -5,8 +5,8 @@ company domains), ``list`` (an allowed domain OR an exact address) or ``anyone``
 that verifies itself through the emailed sign-in code). ``domains`` / ``emails`` are kept for
 every mode (switching back to ``list`` keeps them) but only a ``list`` board reads them.
 
-The board pool's PreSignUp trigger cannot read the boards (its bundle and its one-item grant on
-the participants table stay as they are), so every board save, archive and delete rewrites ONE
+The board pool's PreSignUp trigger cannot read the boards (its bundle and its grant on the participants
+table's settings partitions stay as they are), so every board save, archive and delete rewrites ONE
 derived row in the PARTICIPANTS table, ``SETTINGS`` / ``board_audience`` (layout and reader:
 ``shared.participants_settings``): the union over the non-archived boards.
 """
