@@ -32,7 +32,7 @@ ASKS = [{'pk': f'ASK#ask_{n:016x}', 'sk': 'META', 'ask_id': f'ask_{n:016x}', 'su
 OBJECTS = ('raw/web/2026/01/01/f1/0123456789abcdef.json', 'raw/web/2026/01/01/f1/0123456789abcdf0.json')
 #: Every copy table the delta-gone step walks but voc-aggregates (copy_deployment's own).
 WALKED = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
-          'voc-radar')
+          'voc-radar', 'voc-feature-requests')
 
 
 @pytest.fixture(scope='module')

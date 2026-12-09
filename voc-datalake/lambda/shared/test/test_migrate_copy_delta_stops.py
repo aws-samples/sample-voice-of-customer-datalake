@@ -17,7 +17,7 @@ HOLDER: Final = 'migration-m3-stp123'
 FREEZE: Final = '2026-12-09T16:00:00+00:00'
 AT: Final = '2026-12-01T10:00:00+00:00'
 TABLES: Final = ('voc-feedback', 'voc-participants', 'voc-memory', 'voc-conversations', 'voc-watermarks',
-                 'voc-projects', 'voc-agents', 'voc-radar')
+                 'voc-projects', 'voc-agents', 'voc-radar', 'voc-feature-requests')
 #: A breaker's row, which goes by design (``expire``): with a stop beside it, it must not expire either.
 CIRCUIT: Final = {'pk': 'CIRCUIT#acme_reviews', 'sk': 'STATE'}
 

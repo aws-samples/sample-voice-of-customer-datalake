@@ -173,7 +173,7 @@ def test_an_ask_partition_with_no_id_refuses_the_step(script):
 FREEZE = 'frz-1'
 #: Every copy table the delta-gone step walks but voc-aggregates (copy_deployment's own), as its own tests seed them.
 WALKED = ('voc-feedback', 'voc-memory', 'voc-conversations', 'voc-watermarks', 'voc-projects', 'voc-agents',
-          'voc-radar')
+          'voc-radar', 'voc-feature-requests')
 #: A tombstone's attributes (migrate_copy.py ``gone_tombstone``): no key, no content.
 TOMBSTONE_FIELDS = {'pk', 'sk', 'family', 'holder', 'release', 'at', 'reason', 'state'}
 
