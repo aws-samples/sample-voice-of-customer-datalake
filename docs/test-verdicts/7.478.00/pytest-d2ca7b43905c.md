@@ -1,12 +1,12 @@
 ---
 item: 7.478.00
 test: voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-digest: 45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b
+digest: fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-h
-sha: 698db5706
-tree: 25b4f4f77d93f4c95c05143483be2f1e07a8f1c7
+sha: 74b12a053
+tree: 611e8606f444883e318452d2d23089da8d4c7cac
 checks:
   tests_item: true
   real_path: true
@@ -61,24 +61,24 @@ E     ?    ^ ^^ ^
 E     + 2027-03-01T00:00:00+00:00
 E     ?    ^ ^^ ^
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-============================== 1 passed in 1.08s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migration_processed_expiry
 - **not_tautology**: the expected counts, ids, keys and records are the test's literals, rows it wrote to moto or digests of rows read back from moto, not values the code under test computed for itself.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/shared/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 611e8606 at 74b12a053 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

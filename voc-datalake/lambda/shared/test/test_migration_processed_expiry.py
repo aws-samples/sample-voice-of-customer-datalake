@@ -189,13 +189,19 @@ def test_no_older_version_comes_back_after_the_delete(expiry, s3):
     assert (_current(s3, key), _versions(s3, key)) == (None, ([b'again', b'first'], 1))
 
 
+def _expire_recording(expiry, s3, copy) -> tuple[str, list[str]]:
+    """``expire`` of ``copy`` with a callback that keeps each record's state: (its outcome, the states)."""
+    records: list[str] = []
+    outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state))
+    return outcome, records
+
+
 def test_a_version_written_since_the_head_is_left_with_no_record(expiry, s3):
     key = _put(s3, 'old.csv', OLD)
     copy = _judged(expiry, s3, key)
     s3.put_object(Bucket=BUCKET, Key=key, Body=b'written since')
-    records: list[str] = []
 
-    outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state))
+    outcome, records = _expire_recording(expiry, s3, copy)
 
     assert (outcome, records, _current(s3, key)) == ('changed', [], b'written since')
 
@@ -204,9 +210,8 @@ def test_a_copy_gone_since_its_head_is_changed_with_no_record(expiry, s3):
     key = _put(s3, 'old.csv', OLD)
     copy = _judged(expiry, s3, key)
     s3.delete_object(Bucket=BUCKET, Key=key)
-    records: list[str] = []
 
-    outcome = expiry.expire(s3, BUCKET, WS, copy, lambda _copy, state: records.append(state))
+    outcome, records = _expire_recording(expiry, s3, copy)
     assert (outcome, records) == ('changed', [])
 
 

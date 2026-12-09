@@ -99378,8 +99378,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_rules_days_are_the_buckets_own",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-1b7b3f410ee5.md",
           "rejections": [],
           "judged": {
@@ -99405,14 +99405,14 @@
             },
             "test": {
               "own": "8a658489ca3b25d39c1d51743ee2380b9f4b6df0a899c555844a1a93a158bdfa",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99421,8 +99421,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_is_due_at_its_sources_own_expiry_as_s3_rounds_it[2026-09-01T10:30:00+00:00-2026-12-01T00:00:00+00:00]",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-a0776d901de8.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -99450,14 +99450,14 @@
             },
             "test": {
               "own": "fe883343347e466eb8cf92f7b3f15bb6fda3337437b1f88ad91bf5db03766a77",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99466,8 +99466,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_no_older_version_comes_back_after_the_delete",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-05469eb64c33.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -99495,14 +99495,14 @@
             },
             "test": {
               "own": "1c27ee31505104f1e6bebdd2f44649834f559c47445bf00a01db2b21dcd27686",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99511,8 +99511,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_each_copy_is_judged_by_its_stamp[due]",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-5608ea9017cf.md",
           "rejections": [],
           "judged": {
@@ -99538,14 +99538,14 @@
             },
             "test": {
               "own": "27867479643268d928822ffa5ded10f92a3e688cf577e88dca49d4afdc855994",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99554,8 +99554,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_due_exactly_now_is_due_and_a_moment_before_it_waits",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-b020c0aa919c.md",
           "rejections": [],
           "judged": {
@@ -99581,14 +99581,14 @@
             },
             "test": {
               "own": "d2d9065c23e4c8e4d910ead547a631ec4f9b8b49d90a26315757a0d276ecce4c",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99597,8 +99597,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_page_judges_default_copies_only_and_counts_without_keys",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-967eccf9b640.md",
           "rejections": [],
           "judged": {
@@ -99624,14 +99624,14 @@
             },
             "test": {
               "own": "356a0288af722d561fed2f305dd14f5a9dd0d78969acf26744ee063ef3ad1069",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99640,8 +99640,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_gone_between_the_listing_and_its_head_is_left_out",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-86fb00b9a375.md",
           "rejections": [],
           "judged": {
@@ -99667,14 +99667,14 @@
             },
             "test": {
               "own": "f4cb861e7c2c0f0cfe707cdb798a253d1e6e18e5ad2e1ef763794e64aad9f654",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99683,8 +99683,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_earliest_waiting_date_is_the_next_due",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-d2ca7b43905c.md",
           "rejections": [],
           "judged": {
@@ -99710,14 +99710,14 @@
             },
             "test": {
               "own": "331d10cd6ee82c7b407c0787c2722c9cb0d779eb7e7aeaa94446ab55a93437ec",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99726,8 +99726,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_page_pages_on",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-dafc1e38745b.md",
           "rejections": [],
           "judged": {
@@ -99753,14 +99753,14 @@
             },
             "test": {
               "own": "7f53e2bd6bbb9e047ba5ac7a53268c366fb90b168a8f1671c67dcff6ad0d4130",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99769,8 +99769,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_due_copy_goes_under_a_delete_marker_its_record_before_and_after",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-276b443da45a.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -99798,14 +99798,14 @@
             },
             "test": {
               "own": "d422114250ceec1db9685db02d4eb612603e73ff255a3a1a71951eaed5149b48",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99814,8 +99814,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_version_written_since_the_head_is_left_with_no_record",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-55785a743935.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -99842,15 +99842,15 @@
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {
-              "own": "3e3072151f2a126575399d01379971a5ab8cfad96f13bf1f6ecf5418d60527f1",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "own": "b6ff200211075d4536bf3d27d00436ed7bc53469c1f513e70ee98cf931f3ba3a",
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99859,8 +99859,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_only_a_due_copy_is_ever_deleted[waiting]",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-71796e52864f.md",
           "rejections": [],
           "judged": {
@@ -99886,14 +99886,14 @@
             },
             "test": {
               "own": "d81589cda2eccb13af2912fbe154766bf383186995c5fc2a89cf3e24345f4054",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99902,8 +99902,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_without_a_version_or_outside_the_copies_is_never_deleted[null-version]",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-6e345d5075d6.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -99931,14 +99931,14 @@
             },
             "test": {
               "own": "5e5241655fe3d23efdbb1ac77f2a73d2ce3a6a1dc59d4e90ae982fab819b99f9",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -99947,8 +99947,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_the_prefix_is_defaults_processed_copies",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-58b2ad78ac75.md",
           "rejections": [],
           "judged": {
@@ -99974,14 +99974,14 @@
             },
             "test": {
               "own": "f061b5dc6d4e2100a097b677eefcf8ea5f4de969df156426907fcb88b4a0bef4",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -100422,8 +100422,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_copy_gone_since_its_head_is_changed_with_no_record",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-0396f83262c0.md",
           "rejections": [],
           "judged": {
@@ -100448,15 +100448,15 @@
               "<toolchain>": "abe03e6bb1e1a083988da785215521d3dbc0f05b62124a54e7c04a3cd9f37c47"
             },
             "test": {
-              "own": "a0f5443b6005a7d4cdd823ba767185be89b5c816659eb27ff675e688e9de2570",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "own": "91169cc9a18574b8074b2fb194fe00d328eb810cce78c9508e7179924a87d41a",
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -100465,8 +100465,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_a_delete_that_raises_leaves_its_record_pending[after-s3]",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-ed4c2eee5c01.md",
           "rejections": [],
           "replaced_by": "voc-mp-h",
@@ -100494,14 +100494,14 @@
             },
             "test": {
               "own": "685f5954d5a7df64f4dfbe330a2fd1f901fc5a18c1b97df11a7f27050548d67c",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
@@ -100817,8 +100817,8 @@
           "node": "voc-datalake/lambda/shared/test/test_migration_processed_expiry.py::test_an_upload_landing_with_the_delete_is_never_hidden",
           "written_by": "voc-mp-h",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "698db5706",
-          "digest": "45be1679d1c0c48c9ddb9e791a54e455080c6247292942658f07049644070d3b",
+          "accepted_at": "74b12a053",
+          "digest": "fc74a40e8e3f4bccb62b812ad01375e84c8a76d3b80faa547e0885e85855c45a",
           "verdict": "docs/test-verdicts/7.478.00/pytest-337ebdb591f5.md",
           "rejections": [],
           "judged": {
@@ -100844,14 +100844,14 @@
             },
             "test": {
               "own": "3e182467aec3cb4e7438f663ecfac9e4ce8b2a5121c2389ced5a0f7c65b6096d",
-              "module": "cbece4378f730895febebda492616faba4da2417ef40e6b39c39f5a9559d268c"
+              "module": "7bbd0d383800bd3696d06bbe868ab863d62a14cfac0dea15738906be7915e3a3"
             },
             "records": {
               "item.kind": "1ff4393bcd872405377779cd81a787a54906f836cdd1d316ed2c5710d98d925b",
               "item.title": "5fb4d5cbf3da163702654daf36a1d06a1db061d066f2d608e0fd202fdeee0693",
-              "item.exemption": "a932e6961ac924e2e8f8b06a1001e0d456907aaccc4a46c7be988bb1dbd00a48",
+              "item.exemption": "5744ba361e9c7b4e802f7b13ba8a6d45602868aa7eef17e9cf92fca14799c00e",
               "docs/test-verdicts/7.478.00/decision.md": null,
-              "docs/test-verdicts/7.478.00/exemption.md": null
+              "docs/test-verdicts/7.478.00/exemption.md": "fde18f1ad5aad90db1f305f43b97fc3d735ea63988827d95f2b1575c39b77fb0"
             }
           }
         },
