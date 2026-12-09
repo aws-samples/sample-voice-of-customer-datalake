@@ -195,7 +195,11 @@ from shared.workspace_credentials import (
     read_design_tools,
     save_design_tools,
 )
-from shared.workspace_plugin_store import WORKSPACE_PARAMETER_KEY_ENV, WORKSPACE_PARAMETER_PREFIX_ENV
+from shared.workspace_plugin_store import (
+    WORKSPACE_PARAMETER_KEY_ENV,
+    WORKSPACE_PARAMETER_PREFIX_ENV,
+    workspace_parameter_prefix,
+)
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import CLAIMED, claim_inbox, claimed_by, release_inbox, workspace_payload
 from shared.workspace_settings import settings_key
@@ -1512,15 +1516,6 @@ def _integrations_status(secret: dict) -> dict:
             for key, flag in INTEGRATION_FIELDS.items()}
 
 
-def _workspace_parameter_prefix() -> str:
-    """The workspaces' parameters' prefix; a ``ConfigurationError`` (500) when CDK handed none (it hands the prefix and
-    the key a write encrypts with: lib/utils/workspace-secrets.ts ``grantWorkspaceDesignToolsReadWrite``)."""
-    prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
-    if not prefix:
-        raise ConfigurationError('Workspace parameters not configured')
-    return prefix
-
-
 #: What a reference records when its workspace's tokens cannot be read now (an SSM fault or throttle).
 TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
 
@@ -1597,7 +1592,7 @@ def _save_workspace_tokens(workspace: WorkspaceScope, body: dict) -> dict:
     and recorded in the workspace's audit (the caller and the fields changed, never a value). A read or write AWS
     refuses is a ``ServiceError`` (500, the AWS error in the log); over 4096 bytes a 400; no prefix or key a 500
     before anything is read."""
-    ssm, prefix = get_ssm_client(), _workspace_parameter_prefix()
+    ssm, prefix = get_ssm_client(), workspace_parameter_prefix()
     key_id = os.environ.get(WORKSPACE_PARAMETER_KEY_ENV, '')
     if not key_id:
         raise ConfigurationError('Workspace parameters not configured')

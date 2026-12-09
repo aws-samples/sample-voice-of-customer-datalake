@@ -258,9 +258,15 @@ def _read_radar(args: Mapping[str, Any], _project: str | None) -> RouteRequest:
 
 
 def _radar(payload: object, args: Mapping[str, Any]) -> object:
-    """The overview without the scan settings, or a brand's reviews page."""
+    """The overview without the scan settings but whether an Exa key is set (``settings.exa_configured``: the
+    owner's (a) of 2026-12-08, 7.488.00; the key itself is set through REST and the settings page only), or a brand's
+    reviews page."""
     if args.get('brand') in (None, '') and isinstance(payload, Mapping):
-        return stripped({key: value for key, value in payload.items() if key != 'settings'}, args)
+        overview = {key: value for key, value in payload.items() if key != 'settings'}
+        settings = payload.get('settings')
+        if isinstance(settings, Mapping) and isinstance(settings.get('exa_configured'), bool):
+            overview['settings'] = {'exa_configured': settings['exa_configured']}
+        return stripped(overview, args)
     return stripped(payload, args)
 
 

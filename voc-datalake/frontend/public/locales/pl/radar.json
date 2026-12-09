@@ -288,6 +288,7 @@
   "exa": {
     "title": "Exa (drugi indeks wyszukiwania)",
     "description": "Gdy wyszukiwanie w sieci Radar nie znajdzie datowanych aktualności marki, przeszukiwany jest też Exa. Do Exa trafiają tylko nazwy marek, wyszukiwane frazy i domeny. Około 5 USD za 1000 wyszukiwań, rozliczane przez Exa.",
+    "workspaceScope": "Ten klucz należy tylko do tego obszaru roboczego: używają go tylko jego skany Radar, a Usuń usuwa go tylko tutaj.",
     "configured": "Skonfigurowano",
     "notConfigured": "Nie skonfigurowano",
     "keyLabel": "Klucz API Exa",

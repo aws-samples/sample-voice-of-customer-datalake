@@ -254,6 +254,7 @@
   "exa": {
     "title": "Exa (second search index)",
     "description": "When Radar's web search finds no dated news for a brand, Exa is searched too. Only brand names, search terms and domains are sent to Exa. About $5 per 1,000 searches, billed by Exa.",
+    "workspaceScope": "This key is this workspace's own: only its Radar scans use it, and Remove removes it here only.",
     "configured": "Configured",
     "notConfigured": "Not configured",
     "keyLabel": "Exa API key",

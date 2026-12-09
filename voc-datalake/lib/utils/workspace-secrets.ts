@@ -132,3 +132,43 @@ export function grantWorkspaceDesignToolsReadWrite(
   // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
   return { ...workspaceParameterEnv(prefixedBasePath), [WORKSPACE_PARAMETER_KEY_ENV]: kmsKey.keyArn };
 }
+
+/**
+ * The last segment of a workspace's own Radar Exa key's name, `{prefix}/{ws}/credentials/_radar_exa`
+ * (lambda/shared/workspace_ids.py `RADAR_EXA_NAME`): beside the plugins', and no plugin id (none starts with `_`).
+ * The operator APIs' `credentials/*` read and write (`grantWorkspaceParametersReadWrite`: integrations, scrapers)
+ * reaches it too, as it reaches `_design_tools`: the integrations status's one paged read decrypts it with the
+ * plugins' parameters and drops it (shared/workspace_credentials.py `read_workspace`: not a plugin id), and every
+ * other read or write builds its name from a validated plugin id, so no route returns or changes it.
+ */
+export const RADAR_EXA_PARAMETER = '_radar_exa';
+
+/**
+ * The Radar API's hold on a workspace's own Exa key (PUT / DELETE /radar/settings/exa-key inside a workspace, and
+ * `settings.exa_configured`), in any one workspace, that one name only: GetParameter (read WITHOUT decryption, so no
+ * `kms:Decrypt`), PutParameter with the deployment key through SSM (`kms:Encrypt`), and DeleteParameter (no key use).
+ * The name is built from the request's resolved workspace only (decision 1's soft isolation). Returns the environment
+ * the Lambda reads the prefix and the key from.
+ */
+export function grantWorkspaceRadarExaKey(
+  stack: cdk.Stack, role: iam.Role, prefixedBasePath: string, kmsKey: kms.IKey,
+): Record<string, string> {
+  const exa = credentialsArn(stack, prefixedBasePath, RADAR_EXA_PARAMETER);
+  role.addToPolicy(new iam.PolicyStatement({
+    actions: ['ssm:GetParameter', 'ssm:PutParameter', 'ssm:DeleteParameter'], resources: [exa],
+  }));
+  role.addToPolicy(keyThroughSsm(stack, kmsKey, ['kms:Encrypt'], [exa]));
+  // No cdk-nag acknowledgement: the name has no `*` (only the workspace id's `?`), so IAM5 reports none.
+  return { ...workspaceParameterEnv(prefixedBasePath), [WORKSPACE_PARAMETER_KEY_ENV]: kmsKey.keyArn };
+}
+
+/**
+ * The Radar scan's read of a workspace's own Exa key (its scan, once per run, decrypted), in any one workspace, that
+ * one name only, with `kms:Decrypt` through SSM; the name built from the event's verified workspace. Returns the
+ * environment the Lambda reads the prefix from.
+ */
+export function grantWorkspaceRadarExaKeyRead(
+  stack: cdk.Stack, role: iam.IRole, prefixedBasePath: string, kmsKey: kms.IKey,
+): Record<string, string> {
+  return grantWorkspaceParameterRead(stack, role, prefixedBasePath, kmsKey, [RADAR_EXA_PARAMETER]);
+}

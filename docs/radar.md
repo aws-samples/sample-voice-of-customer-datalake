@@ -40,10 +40,12 @@ always enters one) the Radar page, the brand list and the settings are that work
 track, choose the cadence and start a scan, and every member reads what its scans found; nothing of another workspace,
 nor of the deployment's Radar, is shown. Each workspace's scan runs on its own schedule check, lock and brand states.
 
-Not yet in a workspace:
+**Exa.** Each workspace has its own Exa key (since 7.488.00, the owner's decision of 2026-12-08): its admins store
+and remove it inside the workspace, and only its scans use it. The deployment's key is set outside any workspace and
+is the deployment's scan's alone; a workspace never reads, sets or removes it. Without a key of its own a workspace's
+scans use web search and the brands' feeds. See [Exa](#news-web-search-exa-and-the-brands-feeds) below.
 
-- **Exa.** A workspace keeps no Exa key: the key routes answer 409 inside one, and its scans use web search and the
-  brands' feeds. The deployment's key is set outside any workspace.
+Not yet in a workspace:
 - **Reviews from a source profile.** A workspace's source profiles cannot name a Radar brand (a profile's brand is
   the legacy route; the brand list is the source of truth). Since 7.339.00 its scrapers, app connectors, review pages
   and uploads may name a brand of the workspace's own brand list, so their reviews go to its own Radar: the processor
@@ -154,6 +156,7 @@ Anything dated more than 90 days ago is not filed, whichever step found it. Each
 - **Citations must name the brand** (`lambda/shared/radar_brand_citations.py`). A link stays when it is on one of the brand's own domains, or its title or URL (host and path) contains the brand name or one of its search terms as whole words: case and accents are ignored and every run of punctuation reads as a space, so `Example Air` matches `example-air.example/blog/…` and `exampleair`, while `Globex` does not match `globexia`. The query string is ignored. The scan drops other links before filing (an item left with none is not filed), and the route drops them again on the way out (an older release keeps its record, with only the links that pass).
 
 **Exa.** Admins store the key in **Administration → Sources → Radar** (`PUT /radar/settings/exa-key {api_key}`; `DELETE` removes it; `settings.exa_configured` says whether one is stored). The key is kept as an SSM Parameter Store **SecureString** (standard tier, so no monthly cost; encrypted with the AWS-managed `alias/aws/ssm` key) named `/voc/radar/exa-api-key`, or `/<prefix>-voc/radar/exa-api-key` on a prefixed deployment. The Radar API creates the parameter on the first save and deletes it on removal; CloudFormation never creates it. The key is never returned, logged or put in an error message. Only `voc-radar-api` (put, delete, and a read without decryption) and `voc-radar-scan` (a decrypted read) may touch that one parameter.
+- **A workspace's own key** (7.488.00). Inside a workspace the same routes store and remove that workspace's key, by its admins acting as themselves (a delegated caller, an MCP token or an agent, is refused, as for every workspace admin setting). It is a SecureString in the workspace's credentials (decision 19 of [multi-workspace.md](multi-workspace.md#credentials)), `/voc/ws/{ws}/credentials/_radar_exa`, holding `{"api_key": "…"}`, standard tier (IAM lets the integrations and scrapers APIs read and write it too, through their `credentials/*` grant for plugin credentials, as with `_design_tools`: the integrations status's one paged read decrypts it with the plugins' parameters and drops it, not being a plugin id, and every other read or write builds its name from a validated plugin id, so neither API returns or changes it), encrypted with the deployment's customer-managed key (`shared/workspace_credentials.py`). Each save or removal first writes a row in the workspace's audit (`AUDIT#WS#{ws}`, kind `radar_exa_key`: who and the asked `save` / `remove`, never the key), and one that then fails writes a second row with `failed: true`. `settings.exa_configured` inside the workspace says whether its own key is stored (a read without decryption; an unreadable status reads as not stored, logged). Its scan reads it decrypted once per scan (`load_workspace_exa_key`); a key that cannot be read or is not `{"api_key": text}` is skipped with a warning (never its value), and the scan goes on with web search and feeds. IAM: `voc-radar-api` may get, put and delete that one name in any one workspace id segment; `voc-radar-scan` may get it (`lib/utils/workspace-secrets.ts`). The boundary is that SSM resource: both roles already hold the deployment's key for their tables, so the `kms:Encrypt` / `kms:Decrypt` statements through SSM for the name only record what the key's use there is for. The workspace's hard delete removes it with its other credentials. The migration copies the deployment's key into `default`'s own (M2's `radar-exa` step, [multi-workspace.md](multi-workspace.md)).
 - **What leaves AWS:** only the brand's name, the search words and its domains, sent to `https://api.exa.ai/search` with the key. No feedback, no review text, no user data.
 - **Cost:** pay-per-use, about **$5 per 1,000 Exa searches** (exa.ai pricing). A scan runs at most 2 per brand, within the query cap. Nothing is paid without a key.
 - Removing the stack leaves a stored key parameter behind: remove the key first (or delete the parameter).
@@ -178,7 +181,7 @@ Anything dated more than 90 days ago is not filed, whichever step found it. Each
 | Web searches per scan | 30 | 1-100, shared equally between the brands (at least 1 each); web searches, Exa searches and feed fetches all count |
 | Exa API key | none | optional; `exa_configured` shows whether one is stored |
 
-**Exa (second search index)**, below the scan settings: whether an Exa API key is stored (**Configured** / **Not configured**, from `settings.exa_configured`), a password box with **Save key** (`PUT /radar/settings/exa-key`; the box is cleared after a save and the key is never shown back) and, once stored, **Remove key** behind a confirm (`DELETE`).
+**Exa (second search index)**, below the scan settings: whether an Exa API key is stored (**Configured** / **Not configured**, from `settings.exa_configured`), a password box with **Save key** (`PUT /radar/settings/exa-key`; the box is cleared after a save and the key is never shown back) and, once stored, **Remove key** behind a confirm (`DELETE`). Inside a workspace the card also says the key is the workspace's own and that Remove removes it there only.
 
 The tab also shows the last scan and the **Scan now** button.
 
@@ -248,7 +251,7 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
 | GET | `/radar/brands/{brand}/reviews?days=&category=&subcategory=&sentiment=&day=&cursor=&limit=` | signed in | the reviews themselves, newest first (below) |
 | GET | `/radar/brands/{brand}/reviews/{feedback_id}` | signed in | one review for the review modal: `{brand: {key, label}, review}` = the list fields plus `persona_name`, `persona_type`, `journey_stage`, `impact_area`, `problem_root_cause_hypothesis`, `source_created_at`, `source_channel`, `language` when set (redacted like the list, never the author). 404 when absent, of a hidden brand, or in a category the caller may not see |
 | GET / PUT | `/radar/settings` | GET signed in, PUT admin | the scan settings; GET adds `exa_configured` (also in `GET /radar` `settings`) |
-| PUT / DELETE | `/radar/settings/exa-key` | admin | store `{api_key}` (8-200 of `A-Za-z0-9_-`) / remove the Exa key -> `{success: true, exa_configured}`; the key is never returned |
+| PUT / DELETE | `/radar/settings/exa-key` | admin (inside a workspace its admins, never a delegated caller) | store `{api_key}` (8-200 of `A-Za-z0-9_-`) / remove the Exa key -> `{success: true, exa_configured}`; the deployment's outside a workspace, the workspace's own inside one (audited); the key is never returned |
 | POST | `/radar/scan` | admin | start a scan (202; 400 "No Radar brand yet" while nothing is tracked); the last scan is `last_scan` on `GET /radar` |
 
 - A brand the caller may not see is answered 404. A listed brand no legacy profile names is visible to every signed-in user; one that a restricted legacy profile names is visible only to callers granted that source.
@@ -290,5 +293,5 @@ With no Radar source yet, the page explains how to add one. Admins get a **Set u
   active workspaces (one Query a page) and starts one scan run per workspace; a run with no brand, or not due yet,
   costs a status read and its settings reads.
 - A scan costs at most `query_cap` paid calls (web searches, Exa searches at about $5 per 1,000, feed fetches), at most 5 model calls per brand (one per step with results), one embedding per item found, and at most 5 article page fetches.
-- The Exa key is a standard SSM parameter: no monthly cost.
+- The Exa key is a standard SSM parameter, the deployment's and each workspace's: no monthly cost.
 - Reviews of a Radar source cost the same enrichment as your own.

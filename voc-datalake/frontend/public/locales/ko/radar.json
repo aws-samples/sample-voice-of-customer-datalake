@@ -254,6 +254,7 @@
   "exa": {
     "title": "Exa (두 번째 검색 색인)",
     "description": "Radar의 웹 검색에서 브랜드의 날짜가 있는 뉴스를 찾지 못하면 Exa도 검색합니다. Exa에는 브랜드 이름, 검색어, 도메인만 전송됩니다. 검색 1,000회당 약 5달러이며 Exa가 청구합니다.",
+    "workspaceScope": "이 키는 이 워크스페이스 전용입니다. 이 워크스페이스의 Radar 스캔만 사용하며, 제거하면 여기에서만 제거됩니다.",
     "configured": "구성됨",
     "notConfigured": "구성 안 됨",
     "keyLabel": "Exa API 키",

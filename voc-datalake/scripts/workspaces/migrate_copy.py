@@ -22,8 +22,8 @@ each item's files copied under ``ws/{d}/library/`` once a run; migration_library
 ``company-personas`` (the company persona library, a fixed container: its ``META`` and personas, each avatar copied
 under ``ws/{d}/avatars/`` before its row by P2's rules, no registry row and no claim; its guard
 ``PersonaLibraryObjects``); then ``plugins`` (each plugin's settings and its enable in default:
-``plugins_step``) and ``design-tools`` (the design-tool tokens: ``design_tools_step``), each under one hold of the
-lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
+``plugins_step``), ``design-tools`` (the design-tool tokens: ``design_tools_step``) and ``radar-exa`` (the
+deployment's Radar Exa key into default's own: ``radar_exa_step``), each under one hold of the lock, default read again under it before its first write. ``memory`` copies the company's and each person's memories,
 their events, the extraction cursors and the imports' records, refusing a row default's hard delete could not find
 (``memory_item``, ``EventMemories``); ``conversations`` copies each person's conversations, each owner listed in
 ``WS#{d}#CONVERSANTS`` first and refused unless default's member (``owners_are_members``). Each step's whole-page rule
@@ -93,7 +93,7 @@ Usage (from voc-datalake/, a clean checkout of the deployed release):
          memory,conversations,
          watermarks,email-intake,email-intake-dedupe,engineering,engineering-agents,engineering-objects,projects,
          project_links,docshares,library,company-personas,radar,radar-reviews,agents,agent-runs,board,plugins,
-         design-tools,memory-imports,import-processed} [--apply]
+         design-tools,radar-exa,memory-imports,import-processed} [--apply]
         [--prefix PREFIX]
         [--report PATH]
 """
@@ -147,6 +147,7 @@ from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, 
 from shared.plugin_configs import checked_configs, read_plugin_values
 from shared.plugin_identity import is_valid_plugin_identifier
 from shared.project_writes import is_project_tombstone, project_meta_key
+from shared.radar_exa_key import validate_exa_key
 from shared.retention import FEEDBACK_SK_PREFIX, migration_copy_key, uri_key
 from shared.retention_defaults import WINDOW_FIELDS
 from shared.source_profiles import PII_ALLOW, PII_POLICIES, SOURCES_SETTINGS_KEY, workspace_profiles_problem
@@ -154,9 +155,12 @@ from shared.workspace import stored_role
 from shared.workspace_credentials import (
     DESIGN_TOOLS_CREDENTIALS,
     DESIGN_TOOLS_TOKENS,
+    MalformedCredentials,
     checked_credentials,
     read_design_tools,
+    read_radar_exa_key,
     save_design_tools,
+    save_radar_exa_key,
 )
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
@@ -304,6 +308,13 @@ class Store:
     design_secret: Callable[[], Mapping[str, Any]] = dict
     default_design_tools: Callable[[str], Mapping[str, Any]] = lambda _ws: {}
     save_design_tools: Callable[[str, Mapping[str, Any]], None] = lambda _ws, _tokens: None
+    #: The radar-exa step: the deployment's Exa key (``RADAR_EXA_PARAMETER``'s value, decrypted; None when none is
+    #: stored), default's own (shared/workspace_credentials.py ``read_radar_exa_key``: None when none,
+    #: ``MalformedCredentials`` for a value that is not ``{"api_key": text}``), and its write into a default that holds
+    #: none (``save_radar_exa_key``, one put under the core stack's key).
+    deployment_exa_key: Callable[[], str | None] = lambda: None
+    default_exa_key: Callable[[str], str | None] = lambda _ws: None
+    save_default_exa_key: Callable[[str, str], None] = lambda _ws, _key: None
     #: M2g2: one listing page of the raw data bucket's current objects under a prefix after a key (None: its start),
     #: and the last key when more follow (migration_objects.py ``listing_page``).
     object_page: Callable[[str, str | None], tuple[list[objects.Listed], str | None]] = (
@@ -1065,34 +1076,136 @@ def _design_tools_to_write(store: Store, ws: str, there: Mapping[str, Any], toke
     return True
 
 
-def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder: str,
-                       report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+@dataclass(frozen=True)
+class CredentialCopy:
+    """One credentials parameter M2 copies into default whole (the design-tool tokens, the Radar Exa key): its family
+    (the record's name for it, its delta ``targets``' key), whether default needs the put (``to_write``, read under the
+    lock; FamilyDiffers when default holds another value, ``_SettingsGone`` when the migration's copy holds what the
+    deployment's dropped), the put, the value its record digests, what the report shows of it (never a value), and its
+    record and outcomes."""
+
+    family: str
+    to_write: Callable[[], bool]
+    save: Callable[[], None]
+    value: Mapping[str, Any]
+    shown: Mapping[str, Any]
+    record_sk: str
+    differs: str
+    copied: str
+    gone: str
+
+
+def _copy_credential(store: Store, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+                     now: Callable[[], datetime], one: CredentialCopy) -> dict[str, Any]:
+    """``one``'s copy under one hold of the migration lock: default read again first (no longer migrating:
+    ``default_not_migrating``), the put when default needs it, the record by keyed digest (M2's, or in M3's delta that
+    pass's own, ``record_key``; in a delta its ``targets`` written before the put, so a later pass knows the value is the
+    migration's); another value in default is ``one.differs``, a dropped setting ``one.gone``, nothing overwritten."""
     lock = LockState()
     written: list[bool] = []
 
     def copy() -> None:
         _still_migrating(store, ws)
-        digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(tokens))
-        record = {**record_key(ws, DESIGN_TOOLS_RECORD_SK, store.delta), 'release': m1.checkout_version()}
-        if _design_tools_to_write(store, ws, store.default_design_tools(ws), tokens):
+        digest = copier.keyed_digest(store.migration_key(ws, True), copier.canonical(one.value))
+        record = {**record_key(ws, one.record_sk, store.delta), 'release': m1.checkout_version()}
+        if one.to_write():
             if store.delta:  # before the put: a later pass knows it is the migration's
-                earlier = store.checkpoint(record_key(ws, DESIGN_TOOLS_RECORD_SK, store.delta)) or {}
-                store.put_checkpoint({**record, 'done': False, 'targets': {DESIGN_TOOLS: digest},
+                earlier = store.checkpoint(record_key(ws, one.record_sk, store.delta)) or {}
+                store.put_checkpoint({**record, 'done': False, 'targets': {one.family: digest},
                                       **({'digest': earlier['digest']} if earlier.get('digest') else {}),
                                       'at': now().isoformat()}, ())  # a rerun keeps the digest it put before
-            store.save_design_tools(ws, tokens)
+            one.save()
             written.append(True)
         store.put_checkpoint({**record, 'digest': digest, 'done': True, 'at': now().isoformat()}, ())
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
-        return report(status, workspace_id=ws, tokens=len(tokens), copied=bool(written), **more, **lock.shown())
+        return report(status, workspace_id=ws, **one.shown, copied=bool(written), **more, **lock.shown())
 
     try:
         stopped = _held_or_stopped(store, holder, copy, lock, stop,
-                                   differs=lambda _family: stop(m1.REFUSED, reason=DESIGN_TOOLS_DIFFERS))
+                                   differs=lambda _family: stop(m1.REFUSED, reason=one.differs))
     except _SettingsGone:
-        return stop(m1.REFUSED, reason=DESIGN_TOOLS_GONE)
-    return stop(m1.READY, outcome=DESIGN_TOOLS_COPIED) if stopped is None else stopped
+        return stop(m1.REFUSED, reason=one.gone)
+    return stop(m1.READY, outcome=one.copied) if stopped is None else stopped
+
+
+def _copy_design_tools(store: Store, ws: str, tokens: Mapping[str, str], holder: str,
+                       report: Callable[..., dict[str, Any]], now: Callable[[], datetime]) -> dict[str, Any]:
+    return _copy_credential(store, ws, holder, report, now, CredentialCopy(
+        family=DESIGN_TOOLS, to_write=lambda: _design_tools_to_write(store, ws, store.default_design_tools(ws), tokens),
+        save=lambda: store.save_design_tools(ws, tokens), value=tokens, shown={'tokens': len(tokens)},
+        record_sk=DESIGN_TOOLS_RECORD_SK, differs=DESIGN_TOOLS_DIFFERS, copied=DESIGN_TOOLS_COPIED,
+        gone=DESIGN_TOOLS_GONE))
+
+
+# ── M2, the Radar Exa key ────────────────────────────────────────────────────
+
+RADAR_EXA: Final = 'radar-exa'
+WOULD_COPY_RADAR_EXA: Final = 'would_copy_radar_exa'
+RADAR_EXA_COPIED: Final = 'radar_exa_copied'
+#: Default already holds a key (or a value) that is not the deployment's: left as it is, the step stops.
+RADAR_EXA_DIFFERS: Final = 'radar_exa_differs'
+#: The deployment's parameter holds a value the route would refuse (a hand edit): nothing is copied.
+RADAR_EXA_REFUSED: Final = 'radar_exa_refused'
+RADAR_EXA_RECORD_SK: Final = f'{copier.CHECKPOINT_PREFIX}radar-exa'
+
+
+def radar_exa_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                   now: Callable[[], datetime]) -> dict[str, Any]:
+    """M2's radar-exa step (the owner's 2026-12-08 option B; docs/multi-workspace.md, "Radar Exa key"): the
+    deployment's Exa key, when one is stored, goes to default's own ``/voc/ws/{d}/credentials/_radar_exa`` under the
+    core stack's key, compared first (equal: nothing written; nothing there: one put; anything else, a malformed value
+    included: ``radar_exa_differs``, nothing overwritten), under one hold of the migration lock, default read again
+    under it first (no longer migrating: ``default_not_migrating``, nothing written). A deployment's value the route
+    would refuse is ``radar_exa_refused``, the dry run too. The dry run reads default's key as well and says whether
+    the apply would put. Never a value printed: ``key_set`` says whether the deployment has one, the record keeps a
+    keyed digest; its audit is the run's record (``MIGRATION#runs``); an AWS fault is the step's error, recorded. The
+    deployment's own key is left where it is (its scan still reads it until the cut-over's freeze)."""
+    report = Reporter(RADAR_EXA, apply, now)
+    found = _ready_outside_delta(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
+    stored = store.deployment_exa_key()
+    try:
+        key = None if stored is None else validate_exa_key({'api_key': stored})
+    except ValueError:
+        return report(m1.REFUSED, reason=RADAR_EXA_REFUSED, workspace_id=found)
+    if not apply:
+        try:
+            would_write = _radar_exa_to_write(store, found, key)
+        except copier.FamilyDiffers:
+            return report(m1.REFUSED, reason=RADAR_EXA_DIFFERS, workspace_id=found, key_set=key is not None)
+        return report(m1.READY, outcome=WOULD_COPY_RADAR_EXA, workspace_id=found, key_set=key is not None,
+                      would_write=would_write)
+    return _recorded(store, holder, report, lambda: _copy_radar_exa(store, found, key, holder, report, now))
+
+
+def _radar_exa_to_write(store: Store, ws: str, key: str | None) -> bool:
+    """Whether default's key needs the put: False when it is the deployment's (or neither has one); True when default
+    has none and the deployment has one. Default holding anything else, its own key or a malformed value, is never
+    this step's: FamilyDiffers."""
+    try:
+        there = store.default_exa_key(ws)
+    except MalformedCredentials as error:
+        raise copier.FamilyDiffers(RADAR_EXA) from error
+    if there == key:
+        return False
+    if there is not None:
+        raise copier.FamilyDiffers(RADAR_EXA)
+    return True
+
+
+def _copy_radar_exa(store: Store, ws: str, key: str | None, holder: str, report: Callable[..., dict[str, Any]],
+                    now: Callable[[], datetime]) -> dict[str, Any]:
+    def save() -> None:
+        if key is not None:  # always: _radar_exa_to_write is True only with a key
+            store.save_default_exa_key(ws, key)
+
+    return _copy_credential(store, ws, holder, report, now, CredentialCopy(
+        family=RADAR_EXA, to_write=lambda: _radar_exa_to_write(store, ws, key), save=save, value={'api_key': key or ''},
+        shown={'key_set': key is not None}, record_sk=RADAR_EXA_RECORD_SK, differs=RADAR_EXA_DIFFERS,
+        # never reached: _radar_exa_to_write raises no _SettingsGone (one key, compared whole)
+        copied=RADAR_EXA_COPIED, gone=RADAR_EXA_DIFFERS))
 
 
 # ── M2d: the family copies ───────────────────────────────────────────────────
@@ -3265,7 +3378,7 @@ def _apply_gone(store: Store, ws: str, holder: str, report: Callable[..., dict[s
 #: Each step's run, by its name on the command line.
 STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
                     **{step: copy_step(step) for step in COPY_STEPS}, PLUGINS: plugins_step,
-                    DESIGN_TOOLS: design_tools_step, OBJECTS: objects_step,
+                    DESIGN_TOOLS: design_tools_step, RADAR_EXA: radar_exa_step, OBJECTS: objects_step,
                     ENGINEERING_OBJECTS: engineering_objects_step, MEMORY_IMPORTS: memory_imports_step,
                     IMPORT_PROCESSED: import_processed_step, DELTA_GONE: delta_gone_step}
 #: The steps that walk pages, given the operator's ``--max-pages``.
@@ -3332,6 +3445,24 @@ def _never_written(_client: Any, _secret_id: str, _secrets: dict) -> None:
 def parameter_prefix(prefix: str) -> str:
     """The workspaces' parameters' prefix (lib/utils/workspace-secrets.ts): ``/voc/ws``, or ``/<prefix>-voc/ws``."""
     return f'/{prefix}-voc/ws' if prefix else '/voc/ws'
+
+
+def exa_parameter_name(prefix: str) -> str:
+    """The deployment's Radar Exa key's name (lib/utils/radar-exa-parameter.ts): ``/voc/radar/exa-api-key``, or
+    ``/<prefix>-voc/radar/exa-api-key``."""
+    return f'/{prefix}-voc/radar/exa-api-key' if prefix else '/voc/radar/exa-api-key'
+
+
+def deployment_exa_key(ssm: Any, name: str) -> str | None:
+    """The deployment's Exa key, decrypted, or None when none is stored (``ParameterNotFound``); every other failure
+    raises as boto3 raised it (the step's error, recorded), never read as "no key"."""
+    try:
+        value = ssm.get_parameter(Name=name, WithDecryption=True)['Parameter']['Value']
+    except ClientError as error:
+        if error.response.get('Error', {}).get('Code') == 'ParameterNotFound':
+            return None
+        raise
+    return value if isinstance(value, str) and value else None
 
 
 def _not_deployed(deployment: m1.Deployment, table: str) -> bool:
@@ -3459,6 +3590,10 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         default_design_tools=lambda ws: read_design_tools(aws.client('ssm'), parameters, ws),
         save_design_tools=lambda ws, tokens: save_design_tools(aws.client('ssm'), parameters, ws, stored={},
                                                                values=tokens, key_id=core_key()),
+        deployment_exa_key=lambda: deployment_exa_key(aws.client('ssm'), exa_parameter_name(prefix)),
+        default_exa_key=lambda ws: read_radar_exa_key(aws.client('ssm'), parameters, ws),
+        save_default_exa_key=lambda ws, key: save_radar_exa_key(aws.client('ssm'), parameters, ws, key,
+                                                                key_id=core_key()),
         raw_bucket_name=raw_bucket,
         created_at=lambda ws: workspace_created_at(workspaces, ws),
         object_copied=lambda key: objects.object_exists(aws.client('s3'), raw_bucket(), key),

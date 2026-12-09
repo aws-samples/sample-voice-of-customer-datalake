@@ -18,6 +18,128 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.488.00] - 2026-12-09
+
+A workspace's own Radar Exa key (the owner's decision of 2026-12-08, option B, with A as the stopgap): each workspace's
+admins store and remove its own key, only its scans use it, and the migration copies the deployment's key into
+`default`'s. Before this release a workspace kept no key (its key routes answered 409) and its scans never used Exa.
+
+### Added
+
+- **The store** (`lambda/shared/workspace_ids.py` `radar_exa_parameter_name`, `lambda/shared/workspace_credentials.py`
+  `read_radar_exa_key`, `radar_exa_key_stored`, `save_radar_exa_key`, `delete_radar_exa_key`): one SSM SecureString a
+  workspace, `/voc/ws/{ws}/credentials/_radar_exa`, holding `{"api_key": "…"}`, standard tier, under the deployment's
+  customer-managed key (decision 19's store, beside `_design_tools`; no plugin id names it, so the plugins' listing
+  leaves it out and the workspace's hard delete takes it with its other credentials). The status is read WITHOUT
+  decryption; a stored value that is not `{"api_key": text}` is `MalformedCredentials`, never handed to Exa; only a
+  missing parameter reads as no key.
+- **The routes inside a workspace** (`lambda/shared/radar_exa_routes.py`): `PUT` / `DELETE /radar/settings/exa-key`
+  with `X-Workspace-Id` store and remove that workspace's own key, by its admins acting as themselves
+  (`require_settings_admin`: a delegated caller, an MCP token or an agent, is refused, as for every workspace admin
+  setting). Each change first writes a row in the workspace's audit (`AUDIT#WS#{ws}`, kind `radar_exa_key`, the actor
+  and the asked `save` / `remove`, never the key), then the parameter, then the workspace's own Radar version. An AWS
+  refusal is a 500 ("The Exa key could not be saved" / "removed"), the error's type in the log, never the key, and a
+  second audit row says the change failed (`failed: true`); a missing or malformed prefix, or no key ARN, is a 500
+  before anything is written. `settings.exa_configured` (`GET /radar`, `GET
+  /radar/settings`) inside a workspace says whether its own key is stored (an unreadable status reads as not stored,
+  logged, and the settings still open). Outside a workspace nothing changes: the deployment's key, its admins.
+- **The scan** (`lambda/shared/radar_exa_key.py` `load_workspace_exa_key`, `lambda/jobs/radar_scan/handler.py`
+  `_sources`): a workspace's scan searches Exa with its own key, read decrypted once per scan; without one, or when it
+  cannot be read or is malformed (a warning by type, never the value), it scans with web search and feeds, as before.
+  It never reads the deployment's key, and the deployment's scan never reads a workspace's.
+- **IAM** (`lib/utils/workspace-secrets.ts` `grantWorkspaceRadarExaKey`, `grantWorkspaceRadarExaKeyRead`;
+  `lib/stacks/api-radar-lambda.ts`, `lib/stacks/radar-scan-worker.ts`): `voc-radar-api` may get, put and delete
+  `…/ws_<one id>/credentials/_radar_exa`; `voc-radar-scan` may get it. Each grant reaches one workspace id segment,
+  never `credentials/*`; that SSM resource is the boundary. The `kms:Encrypt` (API) and `kms:Decrypt` (scan)
+  statements through SSM for the name record what the key's use is for, no second layer: both roles already hold the
+  deployment's key for their tables (`lib/utils/workspace-secrets.ts`'s rule). Both get `WORKSPACE_PARAMETER_PREFIX`,
+  the API `WORKSPACE_PARAMETER_KEY_ARN` too.
+- **M2's `radar-exa` step** (`scripts/workspaces/migrate_copy.py` `radar_exa_step`, after `design-tools`): the
+  deployment's key (`/voc/radar/exa-api-key`, or `/<prefix>-voc/…`; read only, left where it is) goes to default's own
+  under the core stack's key. Default's is read first: equal writes nothing, none there is one put, anything else
+  (another key or a malformed value) stops the step (`radar_exa_differs`), nothing overwritten; no deployment key
+  writes nothing, and a key default holds then stops the step too (default is `migrating` and open to no one, so a key
+  there is not this migration's); a deployment's value the route would refuse stops the step and its dry run (`radar_exa_refused`).
+  Under one hold of the migration lock, default's `META` read again first (`default_not_migrating`). The report says
+  `key_set` and `copied`, the record (`WS#{d}` / `MIGRATION#radar-exa`) keeps a keyed digest, never the key.
+- **The settings card** (`frontend/src/pages/Settings/RadarExaCard.tsx`): inside a workspace it says the key is the
+  workspace's own and that Remove removes it there only (`radar:exa.workspaceScope`, in all nine locales).
+- **MCP reads whether a key is set** (the owner's (a) of 2026-12-08, `lambda/shared/mcp_global_tools_steps.py`
+  `_radar`): `radar_read`'s overview keeps `settings.exa_configured` (a boolean) and still drops every other setting;
+  settings with no such boolean are dropped whole. The key itself is set and removed through REST and the settings
+  page only, by the workspace's admin acting as themselves, like every other credential (`docs/mcp.md`).
+- **The dev mock** (`frontend/mock-radar.js`) keeps the Exa key per scope (the deployment's, each workspace's by its
+  `X-Workspace-Id`), and its new mock e2e, `frontend/e2e/tests/radar-workspace-exa.spec.ts` (in `MOCK_SPEC_NAMES`):
+  acme's admin saves and removes acme's own key in Administration → Sources → Radar (each request carrying acme's
+  header), the deployment's stays as it was, and the deployment-wide card says nothing of a workspace.
+
+### Changed
+
+- `docs/radar.md` ("In a workspace", "Exa", the settings and the API table), `docs/multi-workspace.md` (the version
+  table, decision 19's layout, the row families' "Radar Exa key", M2's step).
+- The cross-workspace route suite: the two Exa routes are no longer refusals inside a workspace; each now works in A
+  and holds nothing of B (`api/test/cross_workspace_worlds.py`, its Radar world given the workspaces' prefix). The
+  suite's own example of a named refusal names another constant (`NO_WORKSPACE_KEY` is gone).
+- The CDK baseline's template hashes move: each stack's `APP_VERSION`, the Radar API's and the scan's roles and
+  environments.
+
+### Not changed, said
+
+- **No MCP write** (the owner's (a), 15:51, correcting 14:23's "through the API and MCP"): a delegated caller never
+  changes a workspace's admin setting (`require_settings_admin`), and TENETS.md's tenet 4 row names the workspace's Exa
+  key as REST-only admin work.
+- **M3's delta for `radar-exa`** is not built: under the delta the step refuses by name (`delta_not_built`), as
+  `plugins` and `design-tools` do before 7.487.00, and the delta's first refusal stops it, so it must be built before
+  the flip (voc-mp-c's, on 7.487.00's seam once that lands). Until then: run the step as late as the copy allows and do
+  not rotate the deployment's key after it (a rotated key makes default's copy stale; a rerun stops on it). Until the
+  step has run default's scans search without Exa (option A, the owner's stopgap).
+- **TENETS.md's tenet 4 row** now names a workspace's Exa key among the REST-only admin work (the owner's (a)).
+- **The deployment's own key** keeps its routes, its IAM and its scan as before; the migration leaves it in place.
+
+### Load (S1)
+
+- **The scan:** one GetParameter a workspace scan (decrypted), at most one scan a workspace a cadence (daily at
+  most): far under SSM's standard GetParameter throughput (about 40 a second per account and region, shared).
+- **The settings:** one GetParameter (no decryption) on each uncached `GET /radar` and each `GET /radar/settings`
+  inside a workspace, as the deployment's read already does; `GET /radar` is served from the version-keyed cache
+  between changes (docs/caching.md). At 10x a workspace's admins opening Radar settings this stays a few calls a
+  second, no hot key (each workspace its own parameter), no partition read.
+- **The routes:** a save or removal is one audit PutItem, one SSM call and one version UpdateItem, admin-only and rare.
+
+### Tests
+
+- `lambda/shared/test/test_workspace_radar_exa_key.py` (new, 23): the key under its own name only, read back
+  decrypted for the scan, the status never decrypting, a malformed value refused by name, only a missing parameter as
+  no key, no plugin id, the hard delete's listing. Red before the store (the names did not exist).
+- `lambda/api/test/test_radar_exa_key_workspace.py` (new, 27): a workspace admin's save and removal (the parameter, the
+  audit row first, the workspace's own version), the status, editors, viewers and a delegated caller refused, a
+  malformed key, a missing or malformed configuration (nothing written), an AWS refusal (500, the asked change's row
+  and a failed row, never the key), an unreadable or unconfigured status. Red on f8fa1920e's routes (each answered
+  409).
+- `api/test/test_cross_workspace_routes.py`: the two Exa routes' cases now succeed in A and hold nothing of B (red on
+  f8fa1920e's routes).
+- `lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py` (new, 9): a workspace's scan with its own key, never
+  the deployment's; no key, a malformed or unreadable one, no prefix: no Exa and the scan goes on; one decrypted read.
+  Red on f8fa1920e's handler but the three "no Exa" cases, which held.
+- `lambda/shared/test/test_migrate_copy_radar_exa.py` (new, 16): the copy, its dry run, the record, a rerun, another
+  or a malformed key in default, no deployment key, a refused deployment value, a prefixed deployment, the step's
+  place. Red on f8fa1920e's script (no step). `test_migrate_copy_delta_items.py`: the delta refuses `radar-exa` by
+  name.
+- `lib/stacks/radar-exa-parameter.test.ts`: both Lambdas' grants on the workspace key, the API's `kms:Encrypt` and the
+  scan's `kms:Decrypt` through SSM for that name, the environment, the name held to `RADAR_EXA_NAME` (5 red on
+  f8fa1920e's stacks).
+- `frontend/src/pages/Settings/RadarExaCard.test.tsx`: the workspace line inside a workspace only (red before it).
+- `lambda/shared/test/test_mcp_global_tools_steps.py`: `radar_read`'s overview keeps `settings.exa_configured` only
+  (red before the change), and settings with no such boolean are dropped whole.
+- `frontend/e2e/tests/radar-workspace-exa.spec.ts` (new, 3, mock only): passes on the dev mock beside
+  radar-workspace-brands.spec.ts.
+
+### Upgrade notes
+
+- None for a deployment without workspaces. A workspace's admins who want Exa store the workspace's own key in
+  Administration → Sources → Radar; a deployment migrating into `default` runs `migrate_copy.py radar-exa` (it is in
+  the step list after `design-tools`).
+
 ## [7.487.00] - 2026-12-09
 
 3h-M3, the cut-over's delta for the plugins and design-tools steps: settings the deployment changed since the

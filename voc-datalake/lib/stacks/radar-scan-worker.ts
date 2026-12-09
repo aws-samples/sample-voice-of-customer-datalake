@@ -24,7 +24,9 @@
  *   - Bedrock: the allowlisted text models ('utility' surface) + the Titan embedder;
  *   - bedrock-agentcore:InvokeGateway on the web-search gateway, when deployed;
  *   - ssm:GetParameter on exactly the Exa key parameter (`lib/utils/radar-exa-parameter.ts`), read
- *     decrypted when an admin stored a key (no KMS grant: the AWS-managed aws/ssm key).
+ *     decrypted when an admin stored a key (no KMS grant: the AWS-managed aws/ssm key);
+ *   - ssm:GetParameter on a workspace's own Exa key, `{prefix}/ws_<one id>/credentials/_radar_exa`, with kms:Decrypt
+ *     through SSM for that name (`lib/utils/workspace-secrets.ts` `grantWorkspaceRadarExaKeyRead`).
  * Its feeds are fetched through the SSRF-guarded opener; Exa is called at api.exa.ai.
  */
 import * as cdk from 'aws-cdk-lib';
@@ -47,6 +49,7 @@ import { radarExaParameterName, radarExaParameterStatement } from '../utils/rada
 import { grantScheduledRunRecord } from '../utils/scheduled-run-grant';
 import { scheduleWorker, workerRole } from '../utils/worker-lambda';
 import { grantMigrationFreezeRead, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantWorkspaceRadarExaKeyRead } from '../utils/workspace-secrets';
 
 export interface RadarScanWorkerProps {
   uniqueName: (baseName: string) => string;
@@ -58,6 +61,9 @@ export interface RadarScanWorkerProps {
   workspacesTable: dynamodb.ITable;
   /** The deployment prefix (the Exa key parameter's name). */
   deploymentPrefix: string | undefined;
+  /** The deployment-prefixed base path of the workspaces' credentials parameters (`ctx.prefixed('voc/ws')`): a
+   *  workspace's scan reads its own Exa key there. */
+  parameterBasePath: string;
   /** The AgentCore web-search gateway; without it (and without Exa or feeds) a scan records `web_search_unavailable`. */
   webSearch?: { url: string; arn: string; toolName: string };
 }
@@ -119,11 +125,15 @@ export function createRadarScanWorker(scope: Construct, id: string, props: Radar
   grantScheduledRunRecord(role, aggregatesTable);
   kmsKey.grantEncryptDecrypt(role);
   role.addToPolicy(radarExaParameterStatement(cdk.Stack.of(worker), props.deploymentPrefix, ['ssm:GetParameter']));
+  // A workspace's scan reads its own Exa key (lambda/shared/radar_exa_key.py `load_workspace_exa_key`): that one name
+  // in any one workspace, decrypted through SSM.
+  const workspaceExaEnv = grantWorkspaceRadarExaKeyRead(cdk.Stack.of(worker), role, props.parameterBasePath, kmsKey);
 
   const environment: Record<string, string> = {
     RADAR_TABLE: radarTable.tableName,
     AGGREGATES_TABLE: aggregatesTable.tableName,
     RADAR_EXA_PARAMETER: radarExaParameterName(props.deploymentPrefix),
+    ...workspaceExaEnv,
     WORKSPACES_TABLE: props.workspacesTable.tableName,
     POWERTOOLS_SERVICE_NAME: RADAR_SCAN_FUNCTION_BASE_NAME,
     LOG_LEVEL: 'INFO',

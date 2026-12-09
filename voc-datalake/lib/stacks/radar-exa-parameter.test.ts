@@ -1,19 +1,25 @@
 /**
- * The Radar Exa key (docs/radar.md → "Exa"): an SSM SecureString the Radar API writes at runtime.
- * Both Radar Lambdas are told its name and hold exactly the actions they need on exactly its ARN;
- * no Secrets Manager secret (a fixed monthly cost) and no SSM parameter is created by the stacks.
+ * The Radar Exa keys (docs/radar.md → "Exa"): SSM SecureStrings the Radar API writes at runtime, the deployment's and
+ * each workspace's own (`/voc/ws/{ws}/credentials/_radar_exa`, under the deployment's customer-managed key). Both Radar
+ * Lambdas are told their names and hold exactly the actions they need on exactly those ARNs; no Secrets Manager secret
+ * (a fixed monthly cost) and no SSM parameter is created by the stacks.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 
 import { apiTemplate, apiTemplatePrefixed, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
-import { roleStatements } from '../test-support/iam-statements';
+import { allowedWithConditions, roleStatements } from '../test-support/iam-statements';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { findWorkerFunction } from '../test-support/worker-function';
 import { radarExaParameterName } from '../utils/radar-exa-parameter';
+import { RADAR_EXA_PARAMETER } from '../utils/workspace-secrets';
+import { sourceStringConstant } from '../test-support/cross-language-invariants';
 
 const PARAMETER_ARN = /arn:.*:ssm:.*:parameter\/voc\/radar\/exa-api-key"/;
+/** A workspace's own key: one workspace id segment, that one name (never `credentials/*`). */
+const WORKSPACE_ARN = new RegExp(`:parameter/voc/ws/ws_\\?{26}/credentials/_radar_exa"`);
+const byName = (a: string, b: string) => a.localeCompare(b);
 
 let processing: Template;
 beforeAll(() => {
@@ -39,11 +45,33 @@ describe('voc-radar-api', () => {
     expect(serviceEnvironment(apiTemplatePrefixed(), 'voc-radar-api').RADAR_EXA_PARAMETER).toBe('/b-voc/radar/exa-api-key');
   });
 
-  it('may put, delete and read exactly that parameter, and no other SSM action or resource', () => {
+  it("may put, delete and read exactly the deployment's parameter and a workspace's own, nothing else", () => {
     const statements = ssmStatements(policyStatementsOf(apiTemplate(), 'RadarLambdaRole'));
-    expect(statements.map((s) => [...s.actions].sort((a, b) => a.localeCompare(b)))).toStrictEqual([
+    expect(statements.map((s) => [...s.actions].sort(byName))).toStrictEqual([
+      ['ssm:DeleteParameter', 'ssm:GetParameter', 'ssm:PutParameter'],
       ['ssm:DeleteParameter', 'ssm:GetParameter', 'ssm:PutParameter']]);
     expect(statements[0]?.resource).toMatch(PARAMETER_ARN);
+    expect(statements[1]?.resource).toMatch(WORKSPACE_ARN);
+    expect(statements[1]?.resource).not.toContain('credentials/*');
+  });
+
+  it("encrypts a workspace's key through SSM for that name only, and never decrypts it", () => {
+    const kms = policyStatementsOf(apiTemplate(), 'RadarLambdaRole')
+      .filter((s) => JSON.stringify(s.condition ?? {}).includes('_radar_exa'));
+    expect(kms.map((s) => s.actions)).toStrictEqual([['kms:Encrypt']]);
+    expect(JSON.stringify(kms[0]?.condition)).toContain('kms:ViaService');
+    expect(JSON.stringify(kms[0]?.condition)).toMatch(/kms:EncryptionContext:PARAMETER_ARN.*credentials\/_radar_exa/);
+  });
+
+  it("is told the workspaces' prefix and the key it encrypts with", () => {
+    const environment = serviceEnvironment(apiTemplate(), 'voc-radar-api');
+    expect(environment.WORKSPACE_PARAMETER_PREFIX).toBe('/voc/ws');
+    expect(environment.WORKSPACE_PARAMETER_KEY_ARN).toBeDefined();
+    expect(serviceEnvironment(apiTemplatePrefixed(), 'voc-radar-api').WORKSPACE_PARAMETER_PREFIX).toBe('/b-voc/ws');
+  });
+
+  it('names the workspace key as the code builds it', () => {
+    expect(RADAR_EXA_PARAMETER).toBe(sourceStringConstant('RADAR_EXA_NAME', 'lambda', 'shared', 'workspace_ids.py'));
   });
 
   it('is the only API-stack policy that names the parameter', () => {
@@ -62,10 +90,19 @@ describe('voc-radar-scan', () => {
     expect(scanner().Environment.Variables.RADAR_EXA_PARAMETER).toBe('/voc/radar/exa-api-key');
   });
 
-  it('may only read exactly that parameter', () => {
+  it("may only read exactly the deployment's parameter and a workspace's own", () => {
     const statements = ssmStatements(roleStatements(processing, scanner().Role['Fn::GetAtt'][0]));
-    expect(statements.map((s) => s.actions)).toStrictEqual([['ssm:GetParameter']]);
+    expect(statements.map((s) => s.actions)).toStrictEqual([['ssm:GetParameter'], ['ssm:GetParameter']]);
     expect(statements[0]?.resource).toMatch(PARAMETER_ARN);
+    expect(statements[1]?.resource).toMatch(WORKSPACE_ARN);
+  });
+
+  it("is told the workspaces' prefix, and decrypts a workspace's key through SSM for that name only", () => {
+    expect(scanner().Environment.Variables.WORKSPACE_PARAMETER_PREFIX).toBe('/voc/ws');
+    const kms = allowedWithConditions(processing, scanner().Role['Fn::GetAtt'][0])
+      .filter((s) => JSON.stringify(s).includes('_radar_exa') && s.actions.some((a) => a.startsWith('kms:')));
+    expect(kms.map((s) => s.actions)).toStrictEqual([['kms:Decrypt']]);
+    expect(JSON.stringify(kms[0])).toContain('kms:ViaService');
   });
 });
 

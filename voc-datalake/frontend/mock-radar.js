@@ -1,12 +1,13 @@
 // Radar mock (docs/radar.md): GET /radar, GET /radar/all, GET /radar/brands/{brand}[/releases|/compare|/page],
-// PUT /radar/settings, PUT|DELETE /radar/settings/exa-key (the key is kept but never answered),
+// PUT /radar/settings, PUT|DELETE /radar/settings/exa-key (the key is kept but never answered; one per scope: the
+// deployment's, and each workspace's own by its X-Workspace-Id, as shared/radar_exa_routes.py since 7.488.00),
 // POST /radar/scan, GET|PUT /radar/brands, in the
 // lambda/api/radar_handler.py wire shape ({success: false, error} on 400/404). Brands are the
 // brand list (mock-radar-brands.js) then the legacy source-profile brands, merged by key.
 // Stateful for the life of the mock process. Wired into mock-server.js by handleDomainModules.
 // The reviews routes live in mock-radar-reviews.js, the news and releases in mock-radar-news.js.
 
-import { brandListRoute, effectiveBrands } from './mock-radar-brands.js';
+import { brandListRoute, effectiveBrands, workspaceOf } from './mock-radar-brands.js';
 import { releases } from './mock-radar-news.js';
 import { radarReview, radarReviews } from './mock-radar-reviews.js';
 
@@ -17,7 +18,8 @@ const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice
 
 const state = {
   settings: { cadence: 'weekly', max_brands: 10, query_cap: 30 },
-  exaKey: null,
+  /** The stored Exa key of each scope ('' the deployment's, else a workspace id). */
+  exaKeys: new Map(),
   lastScan: {
     status: 'completed', mode: 'scheduled', started_at: `${daysAgo(2)}T05:45:00Z`, finished_at: `${daysAgo(2)}T05:46:10Z`,
     brands: 1, queries: 6, added: 2, merged: 1,
@@ -99,28 +101,31 @@ function allBrands(url, shared) {
   }];
 }
 
-function putSettings(body) {
+function putSettings(body, req) {
   const next = { ...state.settings, ...(body ?? {}) };
   const whole = (value, max) => Number.isInteger(value) && value >= 1 && value <= max;
   if (!CADENCES.includes(next.cadence)) return [400, { success: false, error: 'cadence must be one of daily, weekly, monthly' }];
   if (!whole(next.max_brands, 25)) return [400, { success: false, error: 'max_brands must be a whole number from 1 to 25' }];
   if (!whole(next.query_cap, 100)) return [400, { success: false, error: 'query_cap must be a whole number from 1 to 100' }];
   state.settings = { cadence: next.cadence, max_brands: next.max_brands, query_cap: next.query_cap };
-  return [200, { success: true, settings: settingsView() }];
+  return [200, { success: true, settings: settingsView(req) }];
 }
 
-/** The settings as answered: the Exa key only as `exa_configured`. */
-const settingsView = () => ({ ...state.settings, exa_configured: state.exaKey !== null });
+/** The request's scope for the Exa key: '' the deployment's, else the workspace its header names. */
+const exaScope = (req) => workspaceOf(req) ?? '';
 
-function exaKeyRoute(method, body) {
-  if (method === 'DELETE') {
-    state.exaKey = null;
+/** The settings as answered: the scope's own Exa key only as `exa_configured`. */
+const settingsView = (req) => ({ ...state.settings, exa_configured: state.exaKeys.has(exaScope(req)) });
+
+function exaKeyRoute(req, body) {
+  if (req.method === 'DELETE') {
+    state.exaKeys.delete(exaScope(req));
     return [200, { success: true, exa_configured: false }];
   }
-  if (method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
+  if (req.method !== 'PUT') return [405, { success: false, error: 'Method not allowed' }];
   const key = typeof body?.api_key === 'string' ? body.api_key.trim() : '';
   if (!EXA_KEY.test(key)) return [400, { success: false, error: 'api_key must be 8-200 letters, digits, - or _' }];
-  state.exaKey = key;
+  state.exaKeys.set(exaScope(req), key);
   return [200, { success: true, exa_configured: true }];
 }
 
@@ -153,11 +158,11 @@ function brandRoute(url, shared) {
 
 function route(req, url, body, shared) {
   if (url.pathname === '/radar/brands') return brandListRoute(req.method, body, shared, req);
-  if (url.pathname === '/radar/settings/exa-key') return exaKeyRoute(req.method, body);
+  if (url.pathname === '/radar/settings/exa-key') return exaKeyRoute(req, body);
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /radar/all': return allBrands(url, shared);
-    case 'GET /radar': return [200, { brands: brands(shared).map(withTotals), last_scan: state.lastScan, settings: settingsView() }];
-    case 'PUT /radar/settings': return putSettings(body);
+    case 'GET /radar': return [200, { brands: brands(shared).map(withTotals), last_scan: state.lastScan, settings: settingsView(req) }];
+    case 'PUT /radar/settings': return putSettings(body, req);
     case 'POST /radar/scan': return startScan(body, shared);
     default: break;
   }

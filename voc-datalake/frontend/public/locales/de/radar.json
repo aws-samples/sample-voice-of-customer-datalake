@@ -254,6 +254,7 @@
   "exa": {
     "title": "Exa (zweiter Suchindex)",
     "description": "Findet die Websuche von Radar für eine Marke keine datierten Neuigkeiten, wird zusätzlich Exa durchsucht. An Exa gehen nur Markennamen, Suchbegriffe und Domains. Etwa 5 $ pro 1.000 Suchen, abgerechnet von Exa.",
+    "workspaceScope": "Dieser Schlüssel gehört nur diesem Arbeitsbereich: Nur seine Radar-Scans nutzen ihn, und Entfernen entfernt ihn nur hier.",
     "configured": "Eingerichtet",
     "notConfigured": "Nicht eingerichtet",
     "keyLabel": "Exa-API-Schlüssel",

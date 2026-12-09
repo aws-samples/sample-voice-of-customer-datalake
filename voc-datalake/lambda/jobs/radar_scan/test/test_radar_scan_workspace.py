@@ -78,7 +78,7 @@ def test_a_workspace_scan_files_its_releases_and_state_in_the_workspace_only(wor
     assert 'Item' in radar.get_item(Key=brand_state_key('acme', workspace=A))
     assert radar.get_item(Key=radar_settings_key('version', workspace=A))['Item']['v'] == 1
     assert not any(pk.startswith(('RELEASE#', 'RADARSCAN')) for pk in _pks(radar))
-    # A workspace keeps no Exa key yet: its scan never reads the deployment's.
+    # Its scan never reads the deployment's Exa key (its own is: test_radar_scan_workspace_exa.py).
     exa.assert_not_called()
     # Each per-brand partition it wrote is named first in A's owner list, for its hard delete.
     owned = {row['sk'] for row in radar.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={

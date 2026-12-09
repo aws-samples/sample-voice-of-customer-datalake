@@ -271,6 +271,7 @@
   "exa": {
     "title": "Exa (second index de recherche)",
     "description": "Quand la recherche web de Radar ne trouve aucune actualité datée pour une marque, Exa est aussi interrogé. Seuls les noms de marque, les termes de recherche et les domaines sont envoyés à Exa. Environ 5 $ pour 1 000 recherches, facturés par Exa.",
+    "workspaceScope": "Cette clé appartient à cet espace de travail : seules ses analyses Radar l'utilisent, et Supprimer la supprime ici uniquement.",
     "configured": "Configuré",
     "notConfigured": "Non configuré",
     "keyLabel": "Clé d’API Exa",

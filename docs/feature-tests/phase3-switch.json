@@ -104540,6 +104540,591 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.488.00",
+      "aliases": [
+        "7.488.0"
+      ],
+      "title": "A workspace's own Radar Exa key (the owner's decision of 2026-12-08, option B, with A as the stopgap): each workspace's admins store and remove its own key, only its scans use it, and the migration c…",
+      "source": {
+        "changelog": "7.488.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_workspaces_key_is_its_own",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_status_read_never_decrypts",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_scans_read_decrypts",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_removing_a_key_that_is_not_there_is_done",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_value_is_refused_by_name[exa-key-0123]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_only_a_missing_parameter_reads_as_no_key[read_radar_exa_key-AccessDeniedException]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_key_is_beside_the_plugins_and_never_one",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_the_hard_deletes_listing_takes_the_key_too",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_radar_exa_key.py::test_a_malformed_workspace_id_or_prefix_is_refused_before_any_call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a6adc49087de5415883ecb0394cee1917de084280101ab3c0d46277e097564b1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_admin_saves_the_workspaces_own_key_audited_first_and_its_version_bumped",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_settings_say_whether_the_workspaces_own_key_is_stored_never_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_status_read_never_decrypts",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_admin_removes_it_audited_and_removing_again_is_done",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_only_the_workspaces_admins_change_it[PUT-body0-editor]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_delegated_caller_never_changes_it[PUT-body0]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_key_is_a_400_and_nothing_is_written[body0]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_without_its_configuration_a_save_is_a_500_before_anything_is_written[WORKSPACE_PARAMETER_PREFIX]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_aws_refusal_is_a_500_that_never_carries_the_key[PUT-body0-The Exa key could not be saved-save]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_an_unreadable_status_reads_as_not_stored_and_the_settings_still_open",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_the_key_is_never_in_a_response_or_a_log",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_malformed_prefix_is_a_500_before_anything_is_written[PUT-body0-voc/ws]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_exa_key_workspace.py::test_a_missing_or_malformed_prefix_reads_as_not_stored_and_the_settings_still_open[]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e2833576d2e12aad17b17fed091654d14ae7976931259e92c75cf9ed1af0dcdd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_a_workspaces_scan_searches_exa_with_its_own_key",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_without_its_own_key_a_workspace_scans_without_exa_never_with_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_a_malformed_key_is_never_sent_and_the_scan_goes_on[workspace_a_key_0001]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_an_unreadable_key_skips_exa_and_the_scan_goes_on",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_without_the_prefix_a_workspace_scans_without_exa",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_the_deployments_scan_keeps_the_deployments_key",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_scan_workspace_exa.py::test_the_key_is_read_decrypted_once_per_scan",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "284c8e61d909aa7a0a1a0c0f6670e9b45b25c4e4f17021f86ef2e3cce69eb353",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_dry_run_says_a_key_would_be_copied_and_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_key_goes_to_defaults_own_parameter_under_the_core_key",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_deployments_key_is_left_where_it_is",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_report_and_the_runs_record_never_carry_the_key",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_key_is_recorded_by_keyed_digest_only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_rerun_puts_nothing_and_says_nothing_copied",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_another_key_already_in_default_stops_the_step_and_is_never_overwritten",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_malformed_value_in_default_stops_the_step_and_is_left",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_no_deployment_key_writes_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_no_deployment_key_and_one_in_default_stops_the_step",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_deployment_key_the_route_would_refuse_stops_the_step_and_dry_run",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_a_prefixed_deployment_reads_and_writes_its_own_names",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_radar_exa.py::test_the_step_runs_after_the_design_tools_and_before_the_objects",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2832dd05a4fbdb54be1869dc6e4b6696e1fdf6739ac74b3625855b8a6a3c2ead",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_delta_items.py::test_a_step_the_delta_does_not_put_again_yet_refuses_by_name_and_writes_nothing[radar-exa]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "87f8882e3d58352887d8dfee3ab3be38b40028e5247ace109c9b758112723e9c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/RadarExaCard.test.tsx",
+          "name": "RadarExaCard > in a workspace, says the key is the workspace's own; outside one, says nothing of it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "57e5eb2812bf53a072ce5714919670cd06163d23f00e7def27b2671a3fcdc897",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-api > may put, delete and read exactly the deployment's parameter and a workspace's own, nothing else",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-api > encrypts a workspace's key through SSM for that name only, and never decrypts it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-api > is told the workspaces' prefix and the key it encrypts with",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-api > names the workspace key as the code builds it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-scan > may only read exactly the deployment's parameter and a workspace's own",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/radar-exa-parameter.test.ts",
+          "name": "voc-radar-scan > is told the workspaces' prefix, and decrypts a workspace's key through SSM for that name only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c4ff8290761a35b6e0451dcf5e9e102e992c1713cdf132cbe7df6b614ddc883",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py::TestRadar::test_no_brand_is_the_overview_with_only_whether_an_exa_key_is_set[True]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b843220755fc2a1961b3e6049ff28aace60ca3581d484cdc490158d251315b12",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_global_tools_steps.py::TestRadar::test_settings_with_no_exa_flag_are_dropped_whole[settings0]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b843220755fc2a1961b3e6049ff28aace60ca3581d484cdc490158d251315b12",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-exa.spec.ts",
+          "title": "A workspace's own Radar Exa key > acme's admin saves acme's own key, and the deployment's is untouched",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ab02cfb2ef74187bc4c34d2422072c25d48f922a61fca0051111240791a5d5ec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-exa.spec.ts",
+          "title": "A workspace's own Radar Exa key > acme's admin removes it, confirmed, and acme has no key again",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ab02cfb2ef74187bc4c34d2422072c25d48f922a61fca0051111240791a5d5ec",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-exa.spec.ts",
+          "title": "A workspace's own Radar Exa key > deployment-wide the card says nothing of a workspace",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ab02cfb2ef74187bc4c34d2422072c25d48f922a61fca0051111240791a5d5ec",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

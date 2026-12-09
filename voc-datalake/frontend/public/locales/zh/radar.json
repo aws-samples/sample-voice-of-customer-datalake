@@ -254,6 +254,7 @@
   "exa": {
     "title": "Exa（第二搜索索引）",
     "description": "当 Radar 的网络搜索找不到某个品牌带日期的新闻时，也会搜索 Exa。发送给 Exa 的只有品牌名称、搜索词和域名。约每 1,000 次搜索 5 美元，由 Exa 计费。",
+    "workspaceScope": "此密钥仅属于此工作区：只有它的 Radar 扫描会使用，移除也只会在这里移除。",
     "configured": "已配置",
     "notConfigured": "未配置",
     "keyLabel": "Exa API 密钥",

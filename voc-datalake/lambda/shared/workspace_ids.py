@@ -20,6 +20,8 @@ shared/ingest_schemas.py, the repository layer shared/ws_repo.py) carry none of 
   part 2b), ``{prefix}/{ws}/credentials/_design_tools``: beside the plugins' under the same path, but no plugin id (a
   plugin id never starts with ``_``), so no plugin's name reaches it, a listing of the plugins' leaves it out, and the
   hard delete's sweep of the credentials path takes it.
+* ``radar_exa_parameter_name``: the workspace's own Radar Exa key (docs/radar.md, "Exa"),
+  ``{prefix}/{ws}/credentials/_radar_exa``: beside the design-tool tokens, under the same rule.
 """
 from __future__ import annotations
 
@@ -39,6 +41,7 @@ __all__ = [
     'design_tools_parameter_name',
     'is_workspace_id',
     'is_workspace_slug',
+    'radar_exa_parameter_name',
     'ws_key',
 ]
 
@@ -122,3 +125,13 @@ def design_tools_parameter_name(prefix: str, ws: str) -> str:
     """``{prefix}/{ws}/credentials/_design_tools`` (see the module docstring). Refuses (ValueError) a malformed
     workspace id or prefix."""
     return f'{credentials_path(prefix, ws)}/{DESIGN_TOOLS_NAME}'
+
+
+#: The last segment of a workspace's Radar Exa key's name: outside the plugin id rule, so never a plugin's.
+RADAR_EXA_NAME: Final = '_radar_exa'
+
+
+def radar_exa_parameter_name(prefix: str, ws: str) -> str:
+    """``{prefix}/{ws}/credentials/_radar_exa`` (see the module docstring). Refuses (ValueError) a malformed workspace
+    id or prefix."""
+    return f'{credentials_path(prefix, ws)}/{RADAR_EXA_NAME}'

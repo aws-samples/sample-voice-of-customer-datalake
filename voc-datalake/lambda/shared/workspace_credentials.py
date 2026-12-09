@@ -11,7 +11,10 @@ encrypted with the deployment's customer-managed KMS key, named by shared/worksp
 So no parameter grows with the number of plugins. Beside them, ``{prefix}/{ws}/credentials/_design_tools``: the
 workspace's design-tool tokens (``{"figma_token": "…", "github_token": "…"}``; company context per workspace, part 2b),
 the settings API's alone, read and saved by ``read_design_tools`` / ``save_design_tools``; no plugin id names it, and
-``read_workspace`` leaves it out. Nothing is made when a workspace is created: a parameter exists once
+``read_workspace`` leaves it out. And ``{prefix}/{ws}/credentials/_radar_exa``: the workspace's own Radar Exa key
+(``{"api_key": "…"}``, docs/radar.md "Exa"), the Radar API's (``save_radar_exa_key``, ``delete_radar_exa_key``,
+``radar_exa_key_stored`` without decryption) and its scan's (``read_radar_exa_key``), under the same rule. Nothing is
+made when a workspace is created: a parameter exists once
 something is saved in it, and one that does not exist means "nothing saved" (``ParameterNotFound`` reads as no keys).
 A value over 4096 bytes (UTF-8, not characters) is refused before anything is written (``ValidationError``, a 400).
 
@@ -31,11 +34,17 @@ from botocore.exceptions import ClientError
 from shared.exceptions import ValidationError
 from shared.logging import logger, metrics
 from shared.plugin_identity import is_valid_plugin_identifier
-from shared.workspace_ids import credentials_parameter_name, credentials_path, design_tools_parameter_name
+from shared.workspace_ids import (
+    credentials_parameter_name,
+    credentials_path,
+    design_tools_parameter_name,
+    radar_exa_parameter_name,
+)
 
 __all__ = ['DESIGN_TOOLS_CREDENTIALS', 'DESIGN_TOOLS_TOKENS', 'MalformedCredentials', 'checked_credentials', 'delete_parameters',
-           'list_parameter_names', 'read_credentials', 'read_design_tools', 'read_workspace', 'save_credentials',
-           'save_design_tools']
+           'delete_radar_exa_key', 'list_parameter_names', 'radar_exa_key_stored', 'read_credentials',
+           'read_design_tools', 'read_radar_exa_key', 'read_workspace', 'save_credentials', 'save_design_tools',
+           'save_radar_exa_key']
 
 #: The standard tier's limit on one parameter's value, in bytes.
 _MAX_BYTES: Final = 4096
@@ -126,6 +135,62 @@ def save_design_tools(client: Any, prefix: str, ws: str, *, stored: Mapping[str,
     value = checked_credentials(DESIGN_TOOLS_CREDENTIALS, values)
     client.put_parameter(Name=design_tools_parameter_name(prefix, ws), Value=value, Type='SecureString', KeyId=key_id,
                          Overwrite=True, Tier='Standard')
+
+
+#: What a workspace's Radar Exa key parameter holds: ``{"api_key": "<the key>"}`` (one JSON object, as every
+#: credentials parameter).
+_EXA_FIELD: Final = 'api_key'
+
+
+def _exa_key_of(raw: str) -> str:
+    """The key of a stored ``{"api_key": text}``; ``MalformedCredentials`` for anything else (a hand-edited value is
+    never sent to Exa)."""
+    try:
+        key = _keys_of(raw).get(_EXA_FIELD)
+    except MalformedCredentials:
+        key = None
+    if not isinstance(key, str) or not key:
+        raise MalformedCredentials('the Radar Exa key parameter is not {"api_key": text}')
+    return key
+
+
+def read_radar_exa_key(client: Any, prefix: str, ws: str) -> str | None:
+    """Workspace ``ws``'s own Radar Exa key, decrypted (its scan's one read), or None when none is saved: one
+    GetParameter of shared/workspace_ids.py ``radar_exa_parameter_name``. ``MalformedCredentials`` for a value that is
+    not ``{"api_key": text}``; every other failure raises as boto3 raised it."""
+    raw = _read_parameter(client, radar_exa_parameter_name(prefix, ws))
+    return None if raw is None else _exa_key_of(raw)
+
+
+def radar_exa_key_stored(client: Any, prefix: str, ws: str) -> bool:
+    """Whether workspace ``ws`` has saved a Radar Exa key: one GetParameter WITHOUT decryption (the settings' status;
+    the key never leaves SSM in clear for it). A missing parameter is False; every other failure raises."""
+    try:
+        client.get_parameter(Name=radar_exa_parameter_name(prefix, ws), WithDecryption=False)
+    except ClientError as error:
+        if _not_found(error):
+            return False
+        raise
+    return True
+
+
+def save_radar_exa_key(client: Any, prefix: str, ws: str, key: str, *, key_id: str) -> None:
+    """Store (or replace) workspace ``ws``'s Radar Exa key (already checked by shared/radar_exa_key.py
+    ``validate_exa_key``): a SecureString under ``key_id`` (the deployment's customer-managed key), standard tier,
+    overwritten whole. The name is built first, so a bad prefix or id is a ``ValueError`` before any call."""
+    name = radar_exa_parameter_name(prefix, ws)
+    client.put_parameter(Name=name, Value=json.dumps({_EXA_FIELD: key}), Type='SecureString', KeyId=key_id,
+                         Overwrite=True, Tier='Standard')
+
+
+def delete_radar_exa_key(client: Any, prefix: str, ws: str) -> None:
+    """Remove workspace ``ws``'s Radar Exa key; one that is not there is already removed. Every other failure raises
+    as boto3 raised it."""
+    try:
+        client.delete_parameter(Name=radar_exa_parameter_name(prefix, ws))
+    except ClientError as error:
+        if not _not_found(error):
+            raise
 
 
 def save_credentials(client: Any, prefix: str, ws: str, plugin: str, *, stored: Mapping[str, Any],

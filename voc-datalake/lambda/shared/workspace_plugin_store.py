@@ -41,8 +41,14 @@ from shared.workspace import WorkspaceContext
 from shared.workspace_credentials import checked_credentials, read_workspace, save_credentials
 from shared.ws_repo import WorkspaceTable, scope_of
 
-__all__ = ['WORKSPACE_PARAMETER_KEY_ENV', 'WORKSPACE_PARAMETER_PREFIX_ENV', 'CredentialsStore', 'StoreClients',
-           'credentials_store']
+__all__ = [
+    'WORKSPACE_PARAMETER_KEY_ENV',
+    'WORKSPACE_PARAMETER_PREFIX_ENV',
+    'CredentialsStore',
+    'StoreClients',
+    'credentials_store',
+    'workspace_parameter_prefix',
+]
 
 _NOT_CONFIGURED: Final = 'Secrets not configured'
 #: The environment CDK sets on every Lambda that reads or writes a workspace's parameters (lib/utils/workspace-secrets.ts).
@@ -187,6 +193,16 @@ class WorkspaceStore:
                              updated_by=self._actor())
             save_credentials(self._ssm, self._prefix, self.ws, plugin, stored=stored, values=credentials,
                              key_id=self._key_id)
+
+
+def workspace_parameter_prefix() -> str:
+    """The workspaces' parameters' prefix CDK hands a Lambda that reads or writes one workspace credential by name
+    (the settings API's design-tool tokens, the Radar API's Exa key: lib/utils/workspace-secrets.ts); a
+    ``ConfigurationError`` (500) when it handed none."""
+    prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
+    if not prefix:
+        raise ConfigurationError('Workspace parameters not configured')
+    return prefix
 
 
 def _required_env(name: str) -> str:

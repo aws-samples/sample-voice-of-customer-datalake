@@ -14,7 +14,9 @@
  *   - lambda:InvokeFunction on `voc-radar-scan` by name ("Scan now", admin);
  *   - ssm:PutParameter / DeleteParameter / GetParameter on exactly the Exa key parameter
  *     (`lib/utils/radar-exa-parameter.ts`; PUT / DELETE /radar/settings/exa-key, admin; GET reads it
- *     WITHOUT decryption for `exa_configured`);
+ *     WITHOUT decryption for `exa_configured`), and the same three on a workspace's own key,
+ *     `{prefix}/ws_<one id>/credentials/_radar_exa`, with kms:Encrypt through SSM for its put
+ *     (`lib/utils/workspace-secrets.ts` `grantWorkspaceRadarExaKey`; inside a workspace, its admins);
  *   - the read cache (docs/caching.md): BatchGetItem on both tables (one call reads
  *     the data/config/Radar versions) and UpdateItem on `SETTINGS#radar` and one workspace id's
  *     `WS#{ws}#SETTINGS#radar` only (the Radar version bump after a brand-list or settings save).
@@ -29,6 +31,7 @@ import {
 } from '../utils/cache-version-grants';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import { radarExaParameterName, radarExaParameterStatement } from '../utils/radar-exa-parameter';
+import { grantWorkspaceRadarExaKey, WORKSPACE_PARAMETER_BASE_PATH } from '../utils/workspace-secrets';
 import type { ApiStackContext } from './api-context';
 
 export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
@@ -63,6 +66,8 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
   }));
   role.addToPolicy(radarExaParameterStatement(stack, deploymentPrefix,
     ['ssm:PutParameter', 'ssm:DeleteParameter', 'ssm:GetParameter']));
+  // Inside a workspace the key is its own (lambda/shared/radar_exa_routes.py): that one name in any one workspace.
+  const workspaceExaEnv = grantWorkspaceRadarExaKey(stack, role, ctx.prefixed(WORKSPACE_PARAMETER_BASE_PATH), kmsKey);
 
   return new lambda.Function(stack, 'RadarApi', {
     functionName: ctx.uniqueName(RADAR_API_FUNCTION_BASE_NAME),
@@ -80,6 +85,7 @@ export function createRadarLambda(ctx: ApiStackContext): lambda.Function {
       RADAR_EXA_PARAMETER: radarExaParameterName(deploymentPrefix),
       USER_POOL_ID: ctx.props.userPool.userPoolId,
       ...workspaceEnv,
+      ...workspaceExaEnv,
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: RADAR_API_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

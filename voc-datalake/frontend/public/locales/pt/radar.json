@@ -271,6 +271,7 @@
   "exa": {
     "title": "Exa (segundo índice de pesquisa)",
     "description": "Quando a pesquisa na web do Radar não encontra notícias datadas de uma marca, o Exa também é pesquisado. Só nomes de marca, termos de pesquisa e domínios são enviados ao Exa. Cerca de US$ 5 por 1.000 pesquisas, cobrados pelo Exa.",
+    "workspaceScope": "Esta chave é só deste espaço de trabalho: só as varreduras do Radar dele a usam, e Remover a remove só aqui.",
     "configured": "Configurado",
     "notConfigured": "Não configurado",
     "keyLabel": "Chave de API do Exa",

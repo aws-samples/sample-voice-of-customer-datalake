@@ -3,6 +3,7 @@
  * whether an Exa API key is stored, a password box to store or replace it
  * (PUT /radar/settings/exa-key) and Remove behind a confirm (DELETE). The key is never shown
  * back: the box is cleared once it is saved and the server only ever says `exa_configured`.
+ * Inside a workspace the key is that workspace's own (shared/radar_exa_routes.py), and the card says so.
  * @module pages/Settings/RadarExaCard
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +15,7 @@ import ConfirmModal from '../../components/ConfirmModal/ConfirmModal'
 import { serverReason } from '../../lib/errors'
 import SavedStatus from '../../components/SavedStatus/SavedStatus'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
+import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 import type { RadarOverview } from '../../api/radarSchema'
 
 /** radar_handler's key rule: 8-200 letters, digits, '-' or '_'. */
@@ -60,6 +62,7 @@ export default function RadarExaCard({ configured }: Readonly<{ configured: bool
   const [confirming, setConfirming] = useState(false)
   const save = useExaKeyMutation((apiKey: string) => radarApi.saveExaKey(apiKey), () => { setKey(''); setTried(false) })
   const remove = useExaKeyMutation<void>(() => radarApi.removeExaKey(), () => setConfirming(false))
+  const inWorkspace = useCurrentWorkspace() !== null
   const trimmed = key.trim()
   const invalid = tried && !EXA_KEY.test(trimmed)
   const submit = () => {
@@ -74,6 +77,7 @@ export default function RadarExaCard({ configured }: Readonly<{ configured: bool
         <ExaStatus configured={configured} />
       </div>
       <p className="text-xs text-muted max-w-prose">{t('exa.description')}</p>
+      {inWorkspace ? <p className="text-xs text-muted max-w-prose">{t('exa.workspaceScope')}</p> : null}
       <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); submit() }}>
         <div className="flex-1 min-w-0">
           <label htmlFor={inputId} className="flex items-center gap-1.5 text-xs font-medium text-text mb-1">

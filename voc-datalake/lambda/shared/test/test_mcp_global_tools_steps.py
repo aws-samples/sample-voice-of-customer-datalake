@@ -340,10 +340,20 @@ class TestGetJob:
 
 
 class TestRadar:
-    def test_no_brand_is_the_overview_without_settings(self):
+    @pytest.mark.parametrize('configured', [True, False])
+    def test_no_brand_is_the_overview_with_only_whether_an_exa_key_is_set(self, configured):
+        """7.488.00, the owner's (a): the settings' one field the overview keeps is `exa_configured`; the key is set
+        through REST and the settings page only."""
         assert _build('radar_read', {}).path == '/radar'
-        shaped = TOOLS_BY_NAME['radar_read'].shape({'brands': [{'key': 'b', 'pk': 'x'}], 'settings': {'s': 1}}, {})
-        assert shaped == {'brands': [{'key': 'b'}]}
+        overview = {'brands': [{'key': 'b', 'pk': 'x'}], 'settings': {'cadence': 'weekly', 'query_cap': 30,
+                                                                       'exa_configured': configured}}
+        shaped = TOOLS_BY_NAME['radar_read'].shape(overview, {})
+        assert shaped == {'brands': [{'key': 'b'}], 'settings': {'exa_configured': configured}}
+
+    @pytest.mark.parametrize('settings', [{'s': 1}, None, 'text', {'exa_configured': 'yes'}])
+    def test_settings_with_no_exa_flag_are_dropped_whole(self, settings):
+        shaped = TOOLS_BY_NAME['radar_read'].shape({'brands': [], 'settings': settings}, {})
+        assert shaped == {'brands': []}
 
     def test_a_brand_is_its_reviews(self):
         request = _build('radar_read', {'brand': 'example-air', 'days': 30})

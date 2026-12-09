@@ -678,6 +678,7 @@ def radar_world(lambda_context: Any) -> Generator[World]:
     """The deployment's Radar and each workspace's: a brand list, a review and a release each, marked with the
     workspace's word (the deployment's carries none of A's or B's)."""
     import radar_handler
+    from shared import aws as shared_aws
     from shared import radar_exa_key, radar_releases, radar_store
     from shared.radar_keys import radar_settings_key
     from shared.ws_repo import WorkspaceScope
@@ -691,9 +692,13 @@ def radar_world(lambda_context: Any) -> Generator[World]:
         stack.enter_context(patch.object(radar_handler, 'RADAR_SCAN_FUNCTION', 'voc-radar-scan'))
         scans = MagicMock(return_value={})
         stack.enter_context(patch.object(radar_handler, 'invoke_lambda_async', scans))
-        stack.enter_context(patch.dict('os.environ', {'RADAR_EXA_PARAMETER': '/voc/radar/exa-api-key'}))
+        # The deployment's key, and each workspace's own beside its credentials (shared/radar_exa_routes.py).
+        stack.enter_context(patch.dict('os.environ', {'RADAR_EXA_PARAMETER': '/voc/radar/exa-api-key',
+                                                      'WORKSPACE_PARAMETER_PREFIX': _PARAMETER_PREFIX,
+                                                      'WORKSPACE_PARAMETER_KEY_ARN': 'arn:aws:kms:us-east-1:1:key/k'}))
         radar_exa_key._ssm.cache_clear()
         stack.callback(radar_exa_key._ssm.cache_clear)
+        stack.enter_context(patch.object(shared_aws, '_ssm_client', None))  # a client of this moto session
         today = datetime.now(UTC).date().isoformat()
         for side, workspace, mark in (('A', None, 'before workspaces'), ('A', WorkspaceScope(WS_A), A_MARK),
                                       ('B', WorkspaceScope(WS_B), B_MARK)):
@@ -1786,14 +1791,12 @@ CASES: dict[tuple[str, str], RouteCase] = {
         no_ids='the header is its only id: check 1 (the scan event names the workspace)', ok_status=202,
         without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('radar_exa_routes.py', 'PUT /radar/settings/exa-key'): RouteCase(
-        no_ids='the key is text the admin pasted, the workspace is the header: check 1 (refused inside one)',
+        no_ids="the key is text the admin pasted, the workspace is the header: check 1 (the workspace's own key)",
         body={'api_key': _EXA_KEY}, literals={_EXA_KEY: 'an API key the admin pasted, not a row of a workspace'},
-        ok_status=409, status_without_a_workspace=200, without_a_workspace=_AS_BEFORE,
-        deployment_admins_without_a_workspace=True, refusal='shared.radar_exa_routes.NO_WORKSPACE_KEY'),
+        without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True),
     ('radar_exa_routes.py', 'DELETE /radar/settings/exa-key'): RouteCase(
-        no_ids='the header is its only id: check 1 (refused inside a workspace)', ok_status=409,
-        status_without_a_workspace=200, without_a_workspace=_AS_BEFORE, deployment_admins_without_a_workspace=True,
-        refusal='shared.radar_exa_routes.NO_WORKSPACE_KEY'),
+        no_ids="the header is its only id: check 1 (the workspace's own key)", without_a_workspace=_AS_BEFORE,
+        deployment_admins_without_a_workspace=True),
     **dict.fromkeys(
         [('logs_handler.py', route) for route in ('GET /logs/validation', 'GET /logs/processing', 'GET /logs/summary')],
         RouteCase(no_ids="the header is its only id: check 1 (each workspace has its own trail)",

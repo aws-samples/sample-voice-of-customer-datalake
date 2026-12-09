@@ -31,6 +31,7 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/promote-refused.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
   'tests/participant-settings-refused.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces)',
   'tests/radar-workspace-brands.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and sets a workspace\'s Radar brand list)',
+  'tests/radar-workspace-exa.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and sets a workspace\'s Exa key)',
   'tests/connect-pin-workspace.spec.ts': 'dev mock only (it needs the mock\'s two workspaces and makes tokens)',
   'tests/assistant-workspace-plan.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and its scripted assistant)',
   'tests/library.spec.ts': 'dev mock only (it needs the mock\'s fictional workspaces and turns the mock\'s projects switch)',

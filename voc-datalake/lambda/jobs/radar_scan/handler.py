@@ -28,12 +28,12 @@ outcome, read by the Radar page), ``RADARSCAN#{brand}/STATE`` (``last_scan_at``,
 ``WS#{ws}#`` (shared/radar_keys.py), with its owner list ``WS#{ws}#RADAR_OWNED`` naming each per-brand partition
 before it is written (its hard delete reads it).
 
-Sources: the AgentCore web-search gateway, Exa when an admin stored its key
-(``shared.radar_exa_key``, read once per scan) and each brand's feeds. With none of the three
+Sources: the AgentCore web-search gateway, Exa when an admin stored a key (the deployment's for its scan, a workspace's
+own for that workspace's: ``shared.radar_exa_key``, read once per scan) and each brand's feeds. With none of the three
 available the scan records ``web_search_unavailable`` and does nothing.
 
-Env: ``RADAR_TABLE``, ``AGGREGATES_TABLE``, ``RADAR_EXA_PARAMETER``, ``WORKSPACES_TABLE`` (the tick's fan-out and
-its freeze read),
+Env: ``RADAR_TABLE``, ``AGGREGATES_TABLE``, ``RADAR_EXA_PARAMETER``, ``WORKSPACE_PARAMETER_PREFIX`` (a workspace's own
+Exa key), ``WORKSPACES_TABLE`` (the tick's fan-out and its freeze read),
 ``WEB_SEARCH_GATEWAY_URL`` (optional).
 """
 
@@ -57,7 +57,7 @@ from shared.invocation_cost import instrumented_handler
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
 from shared.radar_brands import RadarBrand, effective_brands, load_brand_list
-from shared.radar_exa_key import load_exa_key
+from shared.radar_exa_key import load_exa_key, load_workspace_exa_key
 from shared.radar_keys import brand_state_key, owned_row, scan_key
 from shared.radar_releases import release_pk
 from shared.radar_settings import cadence_interval, load_settings, per_brand_queries
@@ -174,10 +174,11 @@ def _list_owned(table: Any, workspace: WorkspaceScope, partitions: list[str]) ->
 
 
 def _sources(brands: list[RadarBrand], workspace: WorkspaceScope | None) -> ScanSources | None:
-    """Web search when the gateway is deployed, Exa when a key is stored, feeds; None when none is available.
-    The Exa key is the deployment's, never a workspace's scan's (a workspace keeps no Exa key yet: docs/radar.md)."""
+    """Web search when the gateway is deployed, Exa when the scope's own key is stored, feeds; None when none is
+    available. The Exa key is the deployment's for its scan and a workspace's own for that workspace's (docs/radar.md),
+    never the other's; one that cannot be read is no Exa."""
     search = search_web if is_web_search_configured() else None
-    exa_key = load_exa_key() if workspace is None else None
+    exa_key = load_exa_key() if workspace is None else load_workspace_exa_key(workspace.ws)
     if search is None and not exa_key and not any(brand.feed_urls for brand in brands):
         return None
     return ScanSources(search=search, exa_key=exa_key)

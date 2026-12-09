@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "7718a21560c5a9fe685022df0c32331712bcfb65c186dd52f977a1e33523b2ae",
+      "templateSha256": "c27a0a2c18ccf1860eaf0de16ccf3e620bdc9cfc3ced7c7c9e9e4950a3bb7333",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -128,6 +128,7 @@
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/*",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/_design_tools",
+          "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/_radar_exa",
           "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/github_issues"
         ],
         "environmentNames": [
@@ -191,7 +192,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "a283e1adcea06891828f827f88607e1f44cdcae855d8371ee4fd7fcd563f264f",
+      "templateSha256": "983605705f94c40971536c7d82ff57f4ff1f18f540d6aa2c71bea238992a5f0e",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -293,7 +294,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "2a5baa47fc13a2c2ff205f8edf6a247e69b29657adff6a8a029762ea4710b965",
+      "templateSha256": "69be57daa69e99d5b49592d07a216c50f73401d0e651b89d2380d02cf5c54f2c",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -364,7 +365,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "29544505e5f707f8ff77bff2240dd95bc10f75d91db753b5338138d98df1217e",
+      "templateSha256": "cfc30abfa8436797101d84d52aa896828b2d8b6f0cdadf713d9d9a0638d0869f",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",
@@ -448,7 +449,8 @@
           "arn:aws:lambda:us-east-1:111111111111:function:voc-workspace-export-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:logs:us-east-1:111111111111:log-group:/aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:logs:us-east-1:111111111111:log-group:/aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>:*",
-          "arn:aws:ssm:us-east-1:111111111111:parameter/voc/radar/exa-api-key"
+          "arn:aws:ssm:us-east-1:111111111111:parameter/voc/radar/exa-api-key",
+          "arn:aws:ssm:us-east-1:111111111111:parameter/voc/ws/ws_??????????????????????????/credentials/_radar_exa"
         ],
         "environmentNames": [
           "AGENTS_FUNCTION = voc-agents-api-<AWS::AccountId>-<AWS::Region>",
@@ -479,7 +481,8 @@
           "RADAR_EXA_PARAMETER = /voc/radar/exa-api-key",
           "SCRAPERS_FUNCTION = voc-scrapers-api-<AWS::AccountId>-<AWS::Region>",
           "SETTINGS_FUNCTION = voc-settings-api-<AWS::AccountId>-<AWS::Region>",
-          "SYSTEM_LOG_GROUP_PATTERN = /aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>"
+          "SYSTEM_LOG_GROUP_PATTERN = /aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>",
+          "WORKSPACE_PARAMETER_PREFIX = /voc/ws"
         ]
       }
     },
