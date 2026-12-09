@@ -3633,8 +3633,8 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
   - `close_held`'s last check runs after `open_writes` has deleted the review links' saved deployment rows, so a
     close the last check refuses would leave M4's rollback without them: the opening runs the last check before that
     delete, or moves the delete into the close's one transaction;
-  - a close whose answer is lost reads back the freeze row, but `migrate_cutover.py` reports a freeze row gone under
-    the mark as not lifted even when that read-back saw it standing: the report is to say what the read-back saw.
+  - after a close whose answer is lost, the report's freeze state (`migrate_cutover.py`'s lost-answer branch) does
+    not always match what the close's read-back found: the report is to say exactly what the read-back saw.
 
 ##### Follow-ups (not designed here)
 

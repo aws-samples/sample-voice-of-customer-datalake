@@ -18,6 +18,66 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.506.00] - 2026-12-09
+
+3h, the feedback boards' workspace form, B4b (voc-mp-g's design, ~/reports/voc-mp-g-b4b-design.md; on 7.494.00):
+**a workspace's own erasure by email walks its boards.** A job that names a workspace (its admin's erasure) now
+de-identifies that workspace's board requests and +1s in their own place and sweeps their raw copies under its own
+`ws/{ws}/raw/feature_requests/`, as the deployment's erasure has since 7.491.00. It reads no Scan: a Query of the
+workspace's request listing, then each request's own partition. Filing in a workspace now waits on B4c and the
+owner's call (F3). B4c is needed because a +1 landing while its request is deleted can outlive it unlisted, where only
+the deployment's Scan finds it; B4c writes a +1 only while its request exists. The number is a working one, mapped at
+the carry.
+
+### Changed
+
+- **`jobs/retention/handler.py`:** a job that names a workspace gets the `boards` phase for an erasure by email (no
+  other source), after its Radar and before its people phases, the same place as in the deployment's run.
+  `_erase_from_boards` reads such a job's rows with `boards.workspace_page`, resuming by `boards.listing_position`.
+- **`jobs/retention/boards.py` `workspace_page`:**
+  - up to `PAGE_SIZE` of the workspace's requests from its listing (gsi1 `WS#{ws}#FRS`, `LISTING_KEYS` only,
+    `Select: SPECIFIC_ATTRIBUTES`);
+  - then each request's own partition, every page of it (`shared.dynamo_paging.query_all`), with the Scan's
+    projection (`_matching`, which `scan_page` now shares), matched here by `address_roles`, `erase_filter`'s rule
+    and now `BoardEraser.matched`'s too: a Query's filter may not name the sort key;
+  - a listed row outside the workspace's request partitions is never read;
+  - a hand-over mid-page reads that page again, which is idempotent: a request's tombstone is put only if new, and a
+    row already changed no longer matches;
+  - the same `BoardEraser` does the rest: tombstones, the raw sweep in the workspace, the de-identify and re-key in
+    place.
+- **`lib/stacks/retention-board-grants.ts`** (new) **and `retention-worker.ts`:** one Query on voc-feature-requests'
+  `gsi1`, of `WS#<one id>#FRS` alone, for the table's and the index's keys alone, `dynamodb:Select`
+  `SPECIFIC_ATTRIBUTES` required (`QueryWorkspaceBoardListing`), in the worker's `RetentionMigrationPolicy` (its reads
+  and walks policies are at their size quota). No Scan, no other index, no new write.
+- **Docs and comments:** filing in a workspace waits on B4c and the owner's call (`feature_boards_access.py`, whose
+  two 400s' comments now sit above their own constants, `FilingClosedNotice.tsx`, `docs/feature-requests.md`'s
+  workspace and Erasure sections); handler.py's docstring names a named job's boards and Radar.
+- **Load:** a workspace's erasure by email reads one listing Query per 100 requests and one partition Query per
+  request, bounded by the workspace's own requests. It does no whole-table read; the deployment's Scan stays the
+  deployment's job's.
+
+### Tests
+
+- `jobs/retention/test/test_board_own_workspace_erasure.py` (6), each with the boards' Scan refused:
+  - a workspace's own erasure de-identifies its request and re-keys its +1 in place, and sweeps their copies;
+  - it leaves the deployment's and another workspace's rows of the same address;
+  - every page of the workspace's listing is walked;
+  - an address only as a customer contact (a request's `fields.contact_email`, a +1's `contact_email`), in another
+    spelling, is found and removed in place, the reporter and supporter kept;
+  - a hand-over mid-page reads the page again, and every row is erased and counted once;
+  - a named workspace's erasure by email walks its boards after its Radar, and not for another source. This replaces
+    `test_named_workspace_erasure.py`'s phase-list test, which had no registry entry.
+- `test_named_workspace_erasure.py`'s email test keeps its assertion (no Scan of the boards); its docstring says why.
+- `lib/stacks/processing-stack-retention.test.ts`: the worker queries a workspace's request listing for its keys alone.
+- The retention tests' requests table has its listing index (`jobs/retention/test/conftest.py`, as core-stack.ts), so
+  every accepted retention test's digest moves (for an evaluator's replay).
+- Accepted tests whose expectation this changes, for an evaluator:
+  - `test_retention_properties.py`'s phase model gives a named workspace's erasure by email its boards;
+  - `test_participant_erasure.py`'s phase order names them in the named job's list;
+  - `shared/test/test_feedback_day_index_writers.py` lists `jobs/retention/boards.py` among the modules that never
+    reach voc-feedback (its `LISTING_KEYS` is the request listing's).
+- `test_board_workspace_erasure.py`'s `_supports` takes the request, and the new file uses it.
+
 ## [7.505.00] - 2026-12-09
 
 3h-M3, the cut-over, slice M3-5: the opening's close, step 7's last part (an operator's script; nothing changes for

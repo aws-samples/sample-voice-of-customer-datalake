@@ -31,9 +31,9 @@ A run walks its PHASES in order, each paged and time-budgeted:
    well); an erasure by author (a display name), source id or CSV row (ids unique only within one account or
    upload) and a whole-source erasure leave them (``shared/retention.reaches_workspaces``), but for the migrating
    default's, which are the deployment's items copied (``_migration_copy``, since 7.388.00); a job that names a
-   workspace reaches that workspace's items only, and walks no other phase but its projects, its participants and its
-   board's ballots (by email), (default's own whole-source job) its ``raw`` sweep, its exports and its projects'
-   lineage marks. Since 7.96.00 such a job reads no Scan except in two
+   workspace reaches that workspace's items only, and walks no other phase but its Radar reviews, its feedback boards
+   (by email, its request listing: 7.506.00), its projects, its participants and its board's ballots (by email),
+   (default's own whole-source job) its ``raw`` sweep, its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
    keys only, each hit read again from the table (strongly consistent) and erased only if that row still matches
    (``item_walk.py``: by source id one Query of gsi4-by-feedback-id, else the gsi1-by-date day walk from the
@@ -977,9 +977,14 @@ def _sweep_prefix(walk: Walk, prefix: str) -> dict | None:
 
 
 def _erase_from_boards(walk: Walk, cursor: dict | None) -> dict | None:
-    """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``)."""
+    """Tombstone, then de-identify, every board request and +1 of the erased email (``boards.py``): the deployment's
+    job by its Scan (every place's rows), a job that names a workspace by that workspace's listing alone (7.506.00)."""
     table, value = walk.tables[boards.STORE_BOARDS], str(walk.event.get('value') or '')
     eraser = boards.BoardEraser(walk.run, walk.tables, walk.s3, RAW_DATA_BUCKET, value, _migration_copy(walk))
+    if walk.run.get('workspace_id'):
+        place = _named_scope(walk)
+        return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.workspace_page(table, place, value, at),
+                            eraser.tombstones, eraser.erase, boards.listing_position)
     return _erase_pages(walk, PHASE_BOARDS, cursor, lambda at: boards.scan_page(table, value, at),
                         eraser.tombstones, eraser.erase)
 
@@ -1181,9 +1186,9 @@ def _phases(walk: Walk) -> list[str]:
     board's ballots, its exports and its projects' lineage marks only; the deployment's erasure by email walks
     ``email_senders`` right after the participants, and
     ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
-    and the lineage passes. The feedback boards (every workspace's rows too, since 7.491.00: the deployment's Scan
-    reaches them) and the workspace memberships are walked by the deployment's erasure only, never by a job that names
-    a workspace; its whole-source sweep is default's own job's alone
+    and the lineage passes. The feedback boards: the deployment's Scan reaches every workspace's rows (7.491.00),
+    and a job that names a workspace walks its own by its listing, no Scan (7.506.00); the workspace memberships are
+    walked by the deployment's erasure only; its whole-source sweep is default's own job's alone
     (7.475.00), after its people phases, before its exports. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only)."""
@@ -1217,14 +1222,16 @@ def _phases(walk: Walk) -> list[str]:
     # workspace's rows (``_only_in_workspace``); a deployment-wide run's Radar scan reaches every workspace's for a
     # person's erasure or a window (``shared/retention.py`` ``_store_items``).
     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
+    # The boards (an erasure by email): the deployment's Scan reaches every workspace's rows (7.491.00); a job that names
+    # a workspace walks its own, by its listing, no Scan (7.506.00, B4b), after its Radar, before its people phases.
+    boards_phase = [PHASE_BOARDS] if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run) else []
     if walk.run.get('workspace_id'):
         # Default's own whole-source job (7.475.00) sweeps its own folders of the source after its items.
         raw_phase = [PHASE_RAW] if walk.run.get('field') == SOURCE_FIELD else []
-        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
+        return [*phases, *radar_phase, *boards_phase, *projects_phase, *ballots_phase, *raw_phase, *exports_phase,
                 *workspace_lineage]
     phases.extend(radar_phase)
-    if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
-        phases.append(PHASE_BOARDS)
+    phases.extend(boards_phase)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
         phases.append(PHASE_MEMBERS)
     phases.extend(projects_phase)

@@ -467,6 +467,18 @@ describe('voc-retention worker', () => {
     expect(JSON.stringify(template.toJSON())).toContain(`"ForAllValues:StringLike":{"dynamodb:LeadingKeys":${partitions}}`);
   });
 
+  it('queries a workspace\'s request listing for its keys alone, never the deployment\'s (7.506.00, B4b)', () => {
+    const listing = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('FeatureRequests')
+      && s.resource.includes('/index/'));
+    expect(listing.map((s) => [s.actions, /\/index\/[a-z0-9-]+/.exec(s.resource)?.[0]]))
+      .toStrictEqual([[['dynamodb:Query'], '/index/gsi1']]);
+    const text = JSON.stringify(template.toJSON());
+    expect(text).toContain(JSON.stringify({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`WS#ws_${'?'.repeat(26)}#FRS`] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk'] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' } }));
+  });
+
   it('scans workspaces and updates only email and name under WS#* (it de-identifies membership rows)', () => {
     // GetItem: a META's status only, before an erasure takes a workspace's export lock (jobs/retention/exports.py).
     // Query: the platform's `WORKSPACES` listing only (7.43.00: an erasure by email walks every listed workspace).

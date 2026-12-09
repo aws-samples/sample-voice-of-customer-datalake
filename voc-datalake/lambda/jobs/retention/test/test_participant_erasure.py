@@ -557,9 +557,10 @@ class TestTheWalkHandsOver:
         assert phases.index('participants') == phases.index('workspace_projects') + 1
         named = handler.Walk(handler._tables(), None, {}, _run(workspace_id=WS), _no_filter, None, lambda: True)
         # 7.170.00: with the user pool (the conftest's, which names nobody), the board's ballots after the people.
-        # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests.
-        assert handler._phases(named) == ['items', 'form_tests', 'radar', 'workspace_projects', 'participants',
-                                          'board_ballots', 'exports', 'workspace_lineage']
+        # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00: then
+        # its own boards, before its participants, as in the deployment's run.
+        assert handler._phases(named) == ['items', 'form_tests', 'radar', 'boards', 'workspace_projects',
+                                          'participants', 'board_ballots', 'exports', 'workspace_lineage']
 
 
 class TestTheBoards:

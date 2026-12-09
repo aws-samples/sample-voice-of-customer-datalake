@@ -44,8 +44,9 @@ def _seed(table: Any, workspace: WorkspaceScope | None, reporter: str, supporter
     return support_id
 
 
-def _supports(table: Any, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    pk = request_key(REQUEST, workspace=workspace)['pk']
+def _supports(table: Any, workspace: WorkspaceScope | None, request_id: str = REQUEST) -> list[dict[str, Any]]:
+    """The request's +1 rows in ``workspace`` (the deployment's when None)."""
+    pk = request_key(request_id, workspace=workspace)['pk']
     return table.query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').begins_with('SUP#'))['Items']
 
 

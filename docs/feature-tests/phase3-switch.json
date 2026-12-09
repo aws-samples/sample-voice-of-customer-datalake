@@ -117514,6 +117514,102 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.506.00",
+      "aliases": [
+        "7.506.0"
+      ],
+      "title": "3h, the feedback boards' workspace form, B4b (voc-mp-g's design, ~/reports/voc-mp-g-b4b-design.md; on 7.494.00): a workspace's own erasure by email walks its boards.",
+      "source": {
+        "changelog": "7.506.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_workspaces_own_erasure_deidentifies_its_board_rows_in_place_and_sweeps_their_copies",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b7f88741f5e1cd30ce1b791960e723619f1e3fbca4398bc2b29e718fcbc5e716",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_it_leaves_the_deployments_and_another_workspaces_rows_of_the_same_address",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b7f88741f5e1cd30ce1b791960e723619f1e3fbca4398bc2b29e718fcbc5e716",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_every_page_of_the_workspaces_listing_is_walked",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b7f88741f5e1cd30ce1b791960e723619f1e3fbca4398bc2b29e718fcbc5e716",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_named_workspaces_erasure_by_email_walks_its_boards_after_its_radar",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b7f88741f5e1cd30ce1b791960e723619f1e3fbca4398bc2b29e718fcbc5e716",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/processing-stack-retention.test.ts",
+          "name": "voc-retention worker > queries a workspace's request listing for its keys alone, never the deployment's (7.506.00, B4b)",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "031da958d4863156c5a6daf4188bcef39ef5d601ee3ad974a08907179cc54ea9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_an_address_only_as_a_customer_contact_is_found_and_removed_in_its_own_place",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "236c8fa5d1ab353060e9b8f0b8cfa4a0c909f5fdad30ba0b1eac1a11196a03c7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_own_workspace_erasure.py::test_a_hand_over_mid_page_reads_the_page_again_and_erases_each_row_once",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "236c8fa5d1ab353060e9b8f0b8cfa4a0c909f5fdad30ba0b1eac1a11196a03c7",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change is what the retention worker reads when a workspace's own erasure by email runs: its board rows by the workspace's request listing instead of no board phase at all. No page, route answer or control changes, so no browser flow shows it; the unit tests run the real job on moto tables with the listing index, with the boards' Scan refused.",
+        "proposed_by": "voc-mp-g/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

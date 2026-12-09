@@ -71,6 +71,8 @@ OTHER_TABLES: Final = {
     'lambda/agents/store.py': 'voc-agents (a run active on RUNS_ACTIVE, removed when it ends)',
     'lambda/api/memory_handler.py': 'voc-memory (a restored memory relisted)',
     'lambda/api/verification_fixture_provider.py': 'voc-projects (a verification fixture project)',
+    'lambda/jobs/retention/boards.py': "voc-feature-requests (LISTING_KEYS: what a workspace's own erasure reads of "
+                                       "its request listing, 7.506.00; read)",
     'lambda/jobs/retention/person_walks.py': 'voc-agents (an erased approver\'s plan off their list, 7.498.00)',
     'lambda/jobs/retention/registries.py': "voc-projects (INDEX_ATTRIBUTES: what the registries check reads of "
                                            "gsi1-by-type, 7.93.00; read)",

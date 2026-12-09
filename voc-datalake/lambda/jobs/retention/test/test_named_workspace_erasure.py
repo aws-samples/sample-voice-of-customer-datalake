@@ -129,8 +129,9 @@ class TestAnErasureInOneWorkspace:
         assert seen_at_delete == [{f'{WS}#f1', f'{WS}#f2'}] * 2
 
     def test_an_email_erasure_in_a_workspace_stays_in_it(self, aws, worker_context):
-        """The workspace's admin answers for its data only: the deployment's copy, another workspace's, the boards and
-        the memberships are left to the deployment's erasure by email (which reaches every workspace)."""
+        """The workspace's admin answers for its data only: the deployment's copy, another workspace's and the
+        memberships are left to the deployment's erasure by email (which reaches every workspace); its own boards are
+        walked by its own listing, never the boards' Scan (7.506.00, test_board_own_workspace_erasure.py)."""
         put_feedback(aws, 'f1', metadata={'email': JANE_EMAIL})
         put_workspace_feedback(aws, WS, 'f1', metadata={'email': JANE_EMAIL})
         put_workspace_feedback(aws, WS_TWO, 'f1', metadata={'email': JANE_EMAIL})
@@ -146,22 +147,6 @@ class TestAnErasureInOneWorkspace:
         member_scan.assert_not_called()
         assert aws['workspaces'].get_item(Key={'pk': member['pk'], 'sk': member['sk']})['Item'] == member
         assert 'member_rows_deidentified' not in result
-
-    @pytest.mark.usefixtures('aws')
-    def test_a_named_workspace_walks_the_item_scan_its_projects_and_its_exports_only(self, worker_context):
-        run = {'mode': 'erase', 'field': 'email', 'workspace_id': WS}
-        walk = handler.Walk(handler._tables(), worker_context, {}, run,
-                            lambda store: retention.erase_filter('email', 'x', None, store), None,
-                            handler._lambda_clock(worker_context))
-        # 7.43.00: by email, the addresses in its own projects too, and its projects' lineage marks; 7.55.00's AI
-        # review: its own forms' test responses (form_tests.py); 7.170.00, with the user pool: its own board's ballots;
-        # R2 (Radar's brand claims): its own Radar reviews.
-        with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
-            assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_RADAR,
-                                             handler.PHASE_WORKSPACE_PROJECTS, handler.PHASE_BOARD_BALLOTS,
-                                             handler.PHASE_EXPORTS, handler.PHASE_WORKSPACE_LINEAGE]
-        with patch.object(handler, 'USER_POOL_ID', ''):
-            assert handler.PHASE_BOARD_BALLOTS not in handler._phases(walk)
 
     def test_its_workspaces_exports_close_at_the_start_before_any_item_is_read(self, aws, worker_context):
         """A job of one workspace marks its exports erased (and holds the export lock) before the item scan: no

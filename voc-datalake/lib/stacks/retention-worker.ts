@@ -157,6 +157,7 @@ import {
   WORKSPACE_RADAR_SETTINGS_PARTITION,
 } from '../utils/cache-version-grants';
 import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
+import { workspaceBoardListingStatement } from './retention-board-grants';
 import { engineeringActorStatements } from './retention-engineering-actors';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
@@ -714,7 +715,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   reads.addStatements(new iam.PolicyStatement({
     sid: 'ReadAndDeidentifyBoards',
     actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
-    // (the table only: the erasure reads no index of it, boards.py and boards_rekey.py)
+    // (the table; a workspace erasure's keys-only Query of the listing index is retention-board-grants.ts's, in
+    // RetentionMigrationPolicy)
     resources: [featureRequestsTable.tableArn],
   }));
   grantKeyScopedWrites(featureRequestsTable, role, ['PutItem', 'DeleteItem'], [...FEATURE_REQUEST_PARTITIONS]);
@@ -755,6 +757,8 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       workspaceAttributeReadStatement(workspacesTable, MIGRATION_MARK_READ_ATTRIBUTES, [MIGRATION_MARK_PARTITION]),
       migrationFreezeReadStatement(workspacesTable),
       workspaceStatusReadStatement(workspacesTable),
+      // 7.506.00: and a workspace's own erasure's Query of its board listing, keys alone (retention-board-grants.ts).
+      workspaceBoardListingStatement(featureRequestsTable),
     ],
   });
   // VBF-2: an erasure by email takes the person off the rows that record who saved or started them, in a policy of

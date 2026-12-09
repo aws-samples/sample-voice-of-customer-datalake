@@ -195,10 +195,12 @@ changed in its own partition (7.491.00, the Erasure section). A request that nam
 as before. Not yet in a workspace:
 
 - **a new request or +1** (a 400, `not_per_workspace_yet`, once its board or request is found; the board says so
-  instead of New request and +1). It waits on two things: a workspace's own erasure by email reaching its boards
-  (today only the deployment's erasure does, 7.491.00; a job that names the workspace leaves them, B4b, D5), and the
-  owner's call (F3). Then any member will post and +1, a viewer too, as on the deployment's boards, where every app
-  user may: posting feedback is not editing the workspace;
+  instead of New request and +1). An erasure by email reaches a workspace's boards, the deployment's (7.491.00)
+  and the workspace's own by its listing (7.506.00, D5), and their raw copies are kept there (7.494.00, D1). It waits
+  on B4c (a +1 written only while its request exists: today a +1 landing while its request is deleted outlives it
+  unlisted, where only the deployment's Scan finds it) and on the owner's call (F3). Then any member will post and +1,
+  a viewer too, as on the deployment's boards, where every app user may: posting feedback is not editing the
+  workspace;
 - Promote, which still reads only the deployment's requests and writes its participants: a request that names any
   workspace (default too) gets a 400 (`not_per_workspace_yet`);
 - the board pool's public pages, which send no workspace, so a workspace's board has no share link until
@@ -406,9 +408,12 @@ without a source, or with the source `feature_requests`, also reaches the boards
    board's shared content. The request row itself stores no support id (its own id is random).
 
 Every workspace's board rows (`WS#{ws}#FR#…`) are matched by the same Scan and changed in their own partition
-(7.491.00): the request's REMOVE under its own key, a +1's re-key, read and recount under the workspace's keys. Only
-the deployment's erasure does this: a job that names a workspace leaves its boards to the deployment's erasure (B4b
-moves them into the workspace's own job, before filing opens there).
+(7.491.00): the request's REMOVE under its own key, a +1's re-key, read and recount under the workspace's keys. A
+workspace's own erasure by email (a job that names it, its admin's) walks its boards too (7.506.00), with no Scan: a
+Query of its request listing (gsi1 `WS#{ws}#FRS`, the keys alone) a page at a time, then each request's own partition,
+under the same filter; it never reaches the deployment's rows or another workspace's. Its exports, which copy its
+`ws/{ws}/raw/`, are closed at the job's start, as for every job that names a workspace. On the listing the worker
+holds one Query, of `WS#<one id>#FRS` for its keys alone, a projection required.
 
 The job counts the rows in `board_items_deidentified`. Documents, personas and research results that read an
 erased person's request (`input_feature_request_ids`) lose that id and are marked `erased_evidence`, like for an

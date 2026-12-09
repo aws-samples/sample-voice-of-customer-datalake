@@ -62,8 +62,9 @@ contact a participant, so after this no later promote finds the address again.
 **A workspace's boards (7.455.00's B2a, this since its B4):** a workspace's request and +1 are the same rows under
 ``WS#{ws}#FR#{id}`` (shared/feature_requests_store.py). The Scan matches them as it matches the deployment's (its
 filter reads the sort key and the address only), so the deployment's erasure by email reaches every workspace's
-boards; a job that names a workspace leaves them to it, as it leaves the memberships (handler.py ``_phases``;
-test_named_workspace_erasure.py). Each row is changed in
+boards. A job that names a workspace walks its own boards (7.506.00, B4b), with no Scan: ``workspace_page`` reads its
+request listing (gsi1 ``WS#{ws}#FRS``, keys only) a page at a time and each request's own partition, so it never
+reaches the deployment's rows or another workspace's (test_board_own_workspace_erasure.py). Each row is changed in
 its own place, read from its ``pk`` (shared/retention.py ``item_scope``: a ``WS#`` key naming no workspace fails the
 job): a request's REMOVE by its own key, a +1's re-key, read and recount under the workspace's keys
 (``boards_rekey.py``). A workspace's row's raw copies are under its own ``ws/{ws}/raw/feature_requests/…``
@@ -82,7 +83,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 
-from boto3.dynamodb.conditions import Attr, ConditionBase
+from boto3.dynamodb.conditions import Attr, ConditionBase, Key
 from botocore.exceptions import ClientError
 
 from jobs.retention import boards_rekey, exports
@@ -91,8 +92,10 @@ from jobs.retention.runs import MODE_ERASE, note_erased_source
 from shared import retention
 from shared.archive_keys import archive_key_stem
 from shared.aws import is_conditional_check_failure
+from shared.dynamo_paging import query_all
 from shared.feature_requests_raw import FEATURE_REQUESTS_SOURCE
-from shared.feature_requests_store import request_key
+from shared.feature_requests_store import request_key, request_pk, requests_partition
+from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import BOARD_COUNTER
 from shared.scoped_keys import scoped_object_key
 from shared.timestamps import now_iso
@@ -115,6 +118,12 @@ _REPORTER_FIELDS: Final = ('reporter_email', 'reporter_name')
 #: its ``fields`` map; stored normalised (lower-cased).
 _CONTACT: Final = 'contact_email'
 _PROJECTION: Final = ('pk', 'sk', 'request_id', 'support_id', 'created_at', 'email', 'reporter_email', _CONTACT)
+#: What a named workspace's walk reads of the request listing (gsi1): the table's and the index's keys alone (LOCKSTEP
+#: with lib/stacks/retention-board-grants.ts ``BOARD_LISTING_ATTRIBUTES``, whose IAM refuses any other attribute).
+LISTING_KEYS: Final = ('pk', 'sk', 'gsi1pk', 'gsi1sk')
+# The listing cursor a workspace page was read from: a hand-over mid-page reads that page again (idempotent: a request's
+# tombstone is put only if new, and a row already changed no longer matches).
+_PAGE_START: Final = 'from'
 
 
 def applies(run: Mapping[str, Any]) -> bool:
@@ -139,19 +148,81 @@ def erase_filter(value: str) -> ConditionBase:
     return request | support
 
 
-def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
-    """One page of matching rows, with only the fields this pass reads: the keys and ids, and which address matched
-    (a +1's ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``): every place's,
-    the deployment's and each workspace's."""
+def _matching(value: str) -> dict[str, Any]:
+    """The filter and projection of every read of matching rows: the keys and ids, and which address matched (a +1's
+    ``email`` or ``contact_email``, a request's ``reporter_email`` or ``fields.contact_email``)."""
     names = {f'#{name}': name for name in _PROJECTION}
-    kwargs: dict[str, Any] = {
-        'Limit': PAGE_SIZE, 'FilterExpression': erase_filter(value),
-        'ProjectionExpression': ', '.join([*names, '#fields.#contact']),
-        'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT},
-    }
+    return {'FilterExpression': erase_filter(value), 'ProjectionExpression': ', '.join([*names, '#fields.#contact']),
+            'ExpressionAttributeNames': {**names, '#fields': 'fields', '#contact': _CONTACT}}
+
+
+def scan_page(table: Any, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
+    """One page of matching rows, with only the fields this pass reads: every place's, the deployment's and each
+    workspace's (the deployment's erasure)."""
+    kwargs: dict[str, Any] = {'Limit': PAGE_SIZE, **_matching(value)}
     if cursor:
         kwargs['ExclusiveStartKey'] = dict(cursor)
     return table.scan(**kwargs)
+
+
+def workspace_page(table: Any, workspace: WorkspaceScope, value: str, cursor: Mapping[str, Any] | None) -> dict[str, Any]:
+    """One page of a named workspace's own matching rows (7.506.00, B4b), with no Scan: up to ``PAGE_SIZE`` of its
+    requests from the listing (gsi1 ``WS#{ws}#FRS``, ``LISTING_KEYS`` only), then each request's own partition (its META
+    and its +1s, every page) under the same filter and projection as ``scan_page``. A listed row outside the workspace's
+    request partitions is never read. The page carries the listing's next key and the cursor it was read from
+    (``listing_position``)."""
+    names = {f'#{name}': name for name in LISTING_KEYS}
+    listing_kwargs: dict[str, Any] = {
+        'IndexName': FEATURE_REQUESTS_LISTING_INDEX, 'Limit': PAGE_SIZE, 'Select': 'SPECIFIC_ATTRIBUTES',
+        'KeyConditionExpression': Key('gsi1pk').eq(requests_partition(workspace=workspace)),
+        'ProjectionExpression': ', '.join(names), 'ExpressionAttributeNames': names}
+    if cursor:
+        listing_kwargs['ExclusiveStartKey'] = dict(cursor)
+    listing = table.query(**listing_kwargs)
+    own = request_pk('', workspace=workspace)
+    items: list[dict[str, Any]] = []
+    scanned = int(listing.get('ScannedCount', 0))
+    for row in listing.get('Items', []):
+        pk = row.get('pk')
+        if not isinstance(pk, str) or not pk.startswith(own) or pk == own:
+            continue
+        found, read = _partition_matches(table, pk, value)
+        items.extend(found)
+        scanned += read
+    # The listing's answer, its next key included, with the partitions' matches as its items.
+    return {**listing, 'Items': items, 'ScannedCount': scanned, _PAGE_START: dict(cursor) if cursor else None}
+
+
+def _partition_matches(table: Any, pk: str, value: str) -> tuple[list[dict[str, Any]], int]:
+    """One request partition's matching rows (every page of it), and how many rows it read. A Query's filter may not
+    name the sort key, which ``erase_filter`` reads, so the partition (its META and its +1s, projected as the Scan's) is
+    matched here by ``address_roles``, the same rule."""
+    matching = _matching(value)
+    rows = query_all(table, {'KeyConditionExpression': Key('pk').eq(pk),
+                             'ProjectionExpression': matching['ProjectionExpression'],
+                             'ExpressionAttributeNames': matching['ExpressionAttributeNames']})
+    wanted = frozenset(_spellings(value))
+    return [row for row in rows if any(address_roles(row, wanted))], len(rows)
+
+
+def address_roles(row: Mapping[str, Any], wanted: frozenset[str]) -> tuple[bool, bool]:
+    """``erase_filter``'s rule on a read row: whether it holds one of ``wanted`` as the person's own (a request's
+    ``reporter_email``, a +1's ``email``) and as its customer contact (a request's ``fields.contact_email``, a +1's
+    ``contact_email``). Any row but a request reads as a +1, as the eraser always has (a request's other rows, such
+    as its kept enrichments, hold no address). The eraser's ``matched`` and a workspace walk's partition read both use
+    it."""
+    if not is_support(row):
+        fields = row.get('fields')
+        contact = fields.get(_CONTACT) if isinstance(fields, Mapping) else None
+        return row.get('reporter_email') in wanted, contact in wanted
+    return row.get('email') in wanted, row.get(_CONTACT) in wanted
+
+
+def listing_position(page: dict[str, Any], _item: dict[str, Any]) -> dict[str, Any]:
+    """A workspace page's cursor for a hand-over mid-page: the listing cursor the page was read from, read again (empty
+    for the first page: the phase starts over)."""
+    start = page.get(_PAGE_START)
+    return dict(start) if isinstance(start, Mapping) else {}
 
 
 def _kind(row: Mapping[str, Any]) -> str:
@@ -293,10 +364,7 @@ class BoardEraser:
         person's own, as before 7.72.00."""
         if not self._wanted:
             return True, False
-        fields = row.get('fields')
-        contact = row.get(_CONTACT) if is_support(row) else (fields.get(_CONTACT) if isinstance(fields, Mapping) else None)
-        own = row.get('email' if is_support(row) else 'reporter_email')
-        return own in self._wanted, contact in self._wanted
+        return address_roles(row, self._wanted)
 
     def tombstones(self, rows: Sequence[Mapping[str, Any]]) -> None:
         """One tombstone per request row, one PutItem each, before any row changes (copies.write_tombstones'

@@ -171,8 +171,11 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
     ballots = ['board_ballots'] if by_email and not source else []
     # A form's test responses follow the items in every run (their phase decides what it reaches: form_tests.py).
     if workspace:
-        # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests.
+        # R2 (Radar's brand claims): a workspace's job walks its own Radar reviews after its form tests; 7.506.00 (B4b):
+        # then, an erasure by email, its own boards (by its listing, no Scan).
         expected = ['items', 'form_tests', *(['radar'] if STORE_RADAR in stores else []),
+                    *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
+                      else []),
                     *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['raw'] if field == 'source' else []),
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]

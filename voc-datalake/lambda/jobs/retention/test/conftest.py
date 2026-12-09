@@ -12,12 +12,14 @@ from moto import mock_aws
 
 from jobs.retention import handler, runs
 from shared.digests import sha256_hex
+from shared.indexes import FEATURE_REQUESTS_LISTING_INDEX
 from shared.retention import ERASURE_JOB_PK
 from shared.test.moto_s3 import create_versioned_bucket
 from shared.test.moto_tables import (
     create_feedback_table_by_date_and_id,
     create_pk_sk_table,
     create_projects_table_with_type_index,
+    create_table_with_gsi1,
     mark_review_registries_backfilled,
 )
 
@@ -89,7 +91,8 @@ def aws():
         # A backfilled deployment (7.93.00, 3g-d2: the deployment's walks require the marker; a test of the refusal
         # deletes it).
         mark_review_registries_backfilled(projects)
-        feature_requests = create_pk_sk_table(FEATURE_REQUESTS_TABLE, resource)
+        # With its listing index, as core-stack.ts: a workspace's own erasure finds its requests by it (7.506.00).
+        feature_requests = create_table_with_gsi1(resource, FEATURE_REQUESTS_TABLE, FEATURE_REQUESTS_LISTING_INDEX)
         workspaces = create_pk_sk_table(WORKSPACES_TABLE, resource)
         with patch.object(handler, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(handler, 'get_s3_client', return_value=s3), \
