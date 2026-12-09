@@ -178,7 +178,9 @@ import {
 /** The `default` slug's guard in voc-workspaces and what the worker reads of it, its workspace's id (LOCKSTEP with
  *  lambda/shared/platform_workspaces.py `DEFAULT_GUARD_KEY` and `DEFAULT_GUARD_ATTRIBUTES`): 7.345.00, the migration's
  *  default while it is migrating, and since 7.460.00 once M3's mark names it while the freeze row stands, which an
- *  erasure that stays the deployment's reaches too (`migrating_default`). */
+ *  erasure that stays the deployment's reaches too (`migrating_default`). Since 7.496.00, with no guard naming a
+ *  workspace, the worker reads the freeze row and, under it, the mark (`migrating_default`), and the reverse reach reads
+ *  the mark strictly (`_as_the_deployment`): the grants below already cover both reads. */
 const DEFAULT_GUARD_PARTITION = 'SLUG#default';
 const DEFAULT_GUARD_ATTRIBUTES = ['pk', 'sk', 'workspace_id'] as const;
 /** M3's mark in voc-workspaces and what the worker reads of it, where the deployment moved (workspace-resolution-

@@ -48,6 +48,33 @@ class MalformedMark(RuntimeError):
                                  'the same write), then run the job again')
 
 
+class FaultyGuard(MalformedMark):
+    """The ``default`` slug's guard row names no workspace while M3's freeze or a mark stands (7.496.00; the freeze,
+    with a mark or not, for ``migrating_default``; a mark naming the job's workspace, at any time, for the reverse
+    reach, which runs until M4's cleanup): the fault is
+    the guard's, not the mark's, so its what-to-do sends the operator there and says to leave the mark alone (a mark
+    removed alone would leave a frozen, active default no erasure reaches). A ``MalformedMark``, so every reader that
+    stops on one stops on it."""
+
+    what_to_do: ClassVar[str] = ("the default slug's guard (SLUG#default / META in voc-workspaces) names no workspace "
+                                 "while the deployment's cut-over (its freeze or its mark) stands: ask the operator "
+                                 "running the cut-over to restore its workspace_id to default's id (M2's create-default "
+                                 'run record, MIGRATION#runs), leaving any mark as it is, then run the job again')
+
+
+class GuardAndMarkFaulty(FaultyGuard):
+    """The double fault (7.496.00, voc-lead's carry review): no guard names a workspace and the mark names no
+    workspace id, so nothing tells which workspace is default. Every reader that meets it stops (a delay, never a
+    miss of default's copies), and its what-to-do names both rows, since either alone sends the operator to fix one
+    and meet the other."""
+
+    what_to_do: ClassVar[str] = ("the default slug's guard (SLUG#default / META in voc-workspaces) names no workspace "
+                                 "and the deployment's cut-over mark (MIGRATION#mark) names no workspace id: ask the "
+                                 "operator running the cut-over to restore the guard's workspace_id to default's id "
+                                 "(M2's create-default run record, MIGRATION#runs) and correct the mark to name that "
+                                 'same id, then run the job again')
+
+
 def mark_names(workspaces: Any) -> str | None:
     """The workspace the mark names, None when there is no mark row, and ``MalformedMark`` for a row naming no
     workspace id (M3-4 part 2: M3 writes a well-formed mark only, so such a row is a fault to stop on). The strict
@@ -61,6 +88,16 @@ def mark_names(workspaces: Any) -> str | None:
     if not isinstance(ws, str) or not is_workspace_id(ws):
         raise MalformedMark
     return ws
+
+
+def mark_names_without_a_guard(workspaces: Any) -> str | None:
+    """``mark_names`` for a reader that found no guard naming a workspace (7.496.00): a malformed mark there is the
+    double fault, ``GuardAndMarkFaulty`` (its text names both rows), never the mark's own text. One strongly
+    consistent GetItem; a failed read raises."""
+    try:
+        return mark_names(workspaces)
+    except MalformedMark as error:
+        raise GuardAndMarkFaulty('the slug guard names no workspace and the cut-over mark names no workspace id') from error
 
 
 def deployment_moved(workspaces: Any) -> bool:

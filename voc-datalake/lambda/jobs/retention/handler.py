@@ -209,7 +209,7 @@ from shared.jobs import has_time_left
 from shared.legal_basis import legal_basis_or_legacy
 from shared.logging import logger, metrics
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import MalformedMark, deployment_moved
+from shared.migration_mark import FaultyGuard, MalformedMark, deployment_moved, mark_names_without_a_guard
 from shared.platform_workspaces import (
     active_default,
     guard_default,
@@ -460,7 +460,18 @@ def _as_the_deployment(run: dict[str, Any], scope: WorkspaceScope, workspaces: A
     # as the deployment (a mark naming any other workspace never lets it reach the deployment's own items); for that
     # default the mark is read strictly, so a malformed one, or one naming another workspace, fails the job, named
     # (MalformedMark), never read as no mark, which would walk default only and miss the originals
-    as_deployment = guard_default(workspaces) == scope.ws and marks_the_default(workspaces, scope.ws)
+    guard = guard_default(workspaces)
+    if guard is None:
+        # 7.496.00: no guard naming a workspace while the mark names this one is the guard's fault (nothing removes
+        # or rewrites it), so default's own job stops, named, never walking default only; any other workspace's job
+        # is not concerned. The mark is read strictly here (voc-lead's carry review): a malformed one as well is the
+        # double fault (GuardAndMarkFaulty), where nothing tells which workspace is default, so every job by these
+        # fields stops, named, rather than one of them walking default only
+        if mark_names_without_a_guard(workspaces) == scope.ws:
+            raise FaultyGuard('the slug guard names no workspace while the cut-over mark names this one')
+        as_deployment = False
+    else:
+        as_deployment = guard == scope.ws and marks_the_default(workspaces, scope.ws)
     if carried and not as_deployment:
         raise ValueError('The run was carried as the deployment of a workspace no mark names')
     if as_deployment and not carried and run['generation'] > 0:

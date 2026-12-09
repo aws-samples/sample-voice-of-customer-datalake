@@ -58,7 +58,7 @@ from shared.feedback_cursor import TABLE_KEY_FIELDS, decode_key_cursor, encode_k
 from shared.ids import is_key_collision
 from shared.logging import logger
 from shared.migration_freeze import deployment_frozen
-from shared.migration_mark import MalformedMark, mark_names
+from shared.migration_mark import FaultyGuard, MalformedMark, mark_names, mark_names_without_a_guard
 from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
@@ -196,8 +196,9 @@ def create_default(table: Any, created_at: str, *, ws: str | None = None) -> str
     return ws
 
 
-#: What ``migrating_default`` reads: the slug guard's workspace, then that workspace's status (each a projected,
-#: strongly consistent GetItem: LOCKSTEP with lib/stacks/retention-worker.ts, the guard read and the status read).
+#: What ``migrating_default`` reads: the slug guard's workspace, then that workspace's status, then under M3's freeze
+#: the mark; with no default the freeze row and, under it, the mark (each a projected, strongly consistent GetItem:
+#: LOCKSTEP with lib/stacks/retention-worker.ts: the guard, the status, the freeze row and the mark reads).
 DEFAULT_GUARD_KEY: Final[Mapping[str, str]] = {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META'}
 DEFAULT_GUARD_ATTRIBUTES: Final = ('pk', 'sk', 'workspace_id')
 
@@ -208,6 +209,11 @@ def guard_default(table: Any) -> str | None:
     raises."""
     ws = (consistent_item(table, DEFAULT_GUARD_KEY, DEFAULT_GUARD_ATTRIBUTES) or {}).get('workspace_id')
     return ws if isinstance(ws, str) and is_workspace_id(ws) else None
+
+
+def _status(table: Any, ws: str) -> object:
+    """Workspace ``ws``'s ``META`` status (None when there is no ``META``): one strongly consistent GetItem."""
+    return (consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES)) or {}).get('status')
 
 
 def migrating_default(table: Any) -> str | None:
@@ -225,13 +231,23 @@ def migrating_default(table: Any) -> str | None:
     design's other direction: jobs/retention/handler.py ``_as_the_deployment``, 7.469.00). Under the freeze, a mark
     row that names no workspace id, or names another workspace than the guard's, raises (shared/migration_mark.py
     ``MalformedMark``, 7.476.00 and 7.483.00): M3 marks the guard's default only, so such a row is a fault, never
-    read as no mark, which would miss default's copies. Without the freeze the mark is not read, nor with no default
-    at all (no guard, or one naming no workspace: one read, as 7.345.00 pins; that case under a mark is 7.483.00's
-    Open). Two to four strongly consistent GetItems, one with no default; a failed read raises (never read as no
-    default)."""
-    holder, status = _default_holder(table)
+    read as no mark, which would miss default's copies. Without the freeze the mark is not read. With no default (no
+    guard row, or one naming no workspace) the guard and then the freeze are read (two reads), and under the freeze the
+    mark too: under the freeze it raises ``FaultyGuard``, with a mark or not (7.496.00: M3's freeze stands only once
+    M2 made default, and nothing removes or rewrites the guard, so it is a fault; the commit review on b07934dd6), and
+    ``GuardAndMarkFaulty`` for a malformed mark (the double fault: its text names both rows); with no freeze, no
+    default. Two to four strongly consistent GetItems; a failed read raises (never read as no default)."""
+    holder = guard_default(table)
     if holder is None:
-        return None   # no default at all: one read, as before the mark existed
+        # no default to reach, unless the freeze stands: it stands only once M2 made default (M3's, before or after
+        # the mark), and nothing removes or rewrites the guard (the hard delete keeps it with its id), so a guard row
+        # naming no workspace, or none at all, under it is a fault (voc-lead's F-1 (a)): stop the erasure, never miss
+        # default's copies. The freeze is read only now; the mark only to name the double fault
+        if deployment_frozen(table):
+            mark_names_without_a_guard(table)   # GuardAndMarkFaulty for a malformed mark
+            raise FaultyGuard('the slug guard names no workspace under the cut-over freeze')
+        return None
+    status = _status(table, holder)
     if status == MIGRATING:
         return holder
     # under the freeze only, and strictly: a faulty mark raises (fails closed), never reaches nothing
@@ -266,8 +282,7 @@ def _default_holder(table: Any) -> tuple[str | None, object]:
     ws = guard_default(table)
     if ws is None:
         return None, None
-    meta = consistent_item(table, {'pk': ws_key(ws), 'sk': 'META'}, tuple(STATUS_READ_ATTRIBUTES))
-    return ws, (meta or {}).get('status')
+    return ws, _status(table, ws)
 
 
 #: M2's run records in voc-aggregates, and the create-default step's (LOCKSTEP with scripts/workspaces/migrate_copy.py

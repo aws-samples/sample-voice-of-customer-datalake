@@ -18,6 +18,103 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.496.00] - 2026-12-09
+
+3h-M3, the cut-over: under M3's freeze, a slug guard row that names no workspace stops a deployment erasure, named,
+instead of letting it miss default's copies (7.483.00's review F-1 and S-1; voc-lead's 13:3x decision (a)). Nothing
+changes for anyone until M3 freezes.
+
+### Changed
+
+- **`shared/platform_workspaces.py` `migrating_default`.** Nothing in the code removes or rewrites `SLUG#default` (the
+  hard delete keeps it with its `workspace_id`), and M3's freeze stands only once M2 made default, so a guard row that
+  names no workspace id (none, or not one) while the freeze stands, a mark or not yet, can only be a fault: it raises
+  `FaultyGuard` (shared/migration_mark.py, a `MalformedMark`, so every reader that stops on one stops on it), and the
+  erasure ends failed, named (7.483.00), its job row saying
+  to restore the guard's `workspace_id` to default's id (M2's create-default run record) and to leave the mark as it
+  is: the mark's own text, which says to correct the mark, would be wrong here, and a mark removed alone would bring
+  back the miss (review round 1's S-1). Before, it read as no default
+  and the erasure completed having missed default's copies. No guard row at all under the freeze and a mark is the
+  same fault (a hand delete, a restore to before M2) and raises the same (review round 1's F-1; voc-lead chose to
+  raise there too: trust outranks the one read). Before the mark, under the freeze, default is still `migrating`, so
+  a missing guard there would miss its copies just the same: it raises too (the commit review on b07934dd6). With no
+  default (no guard row, or one naming no workspace) the guard and then the freeze are read, two reads where there was
+  one, and under the freeze the mark too, to name the double fault. Every run of the deployment's scope reads it
+  (`_migration_copy`), so a daily retention window under the freeze with a broken guard fails too, named, and runs
+  again on its own once the guard is restored; with no freeze there is no default to reach (M2's
+  window, before the freeze, is unchanged: its default is found by the guard alone).
+- **The reverse reach meets the same fault the same way** (`jobs/retention/handler.py` `_as_the_deployment`,
+  7.469.00; this commit's review). With no guard naming a workspace while the mark names a job's workspace, that is
+  default's own job under a broken guard: it fails, named (`FaultyGuard`), instead of walking default only and
+  missing the deployment's originals of its copies. Any other workspace's job is not concerned and walks as before.
+  There the mark is read strictly (voc-lead's carry review on b07934dd6): a lenient read answered no mark for a
+  malformed one, so default's own job walked default only, the quiet miss 7.483.00 closes everywhere else.
+- **The double fault names both rows** (`shared/migration_mark.py` `GuardAndMarkFaulty`, a `FaultyGuard`, read
+  through `mark_names_without_a_guard`; the carry review). No guard naming a workspace and a mark naming no
+  workspace id: nothing tells which workspace is default, so every reader that meets it stops, named, and its text
+  says to restore the guard and correct the mark, never one row's fix alone (each would send the operator to fix one
+  and meet the other). `migrating_default` raises it under the freeze, so the deployment's erasure stops; the reverse
+  reach raises it for every workspace's erasure by author, `source_id` or `csv_row_id`, since none can be told apart
+  from default (voc-lead agreed: failing closed and named beats a guess that could miss default's copies). A
+  workspace's erasure by email keeps its own walk, which reads neither row. With no guard and a well-formed mark only
+  the marked workspace's job fails. After writes open the reverse reach still runs (until M4's cleanup) and reads the
+  mark whatever the freeze says, so those jobs keep failing until both rows are repaired; the deployment's own erasure
+  is refused as moved then (`DeploymentMoved`, 7.461.00), which sends the operator to default's job.
+- **7.345.00's accepted `lambda/shared/test/test_platform_workspaces.py::test_a_guard_naming_no_workspace_is_no_default`
+  changes with it** (voc-lead's (a)): its mock answers the guard row and nothing else, and it pins two reads (the
+  guard, then the freeze) instead of one. Its three cases stay; the evaluators re-judge it at the carry.
+- **An invalid default id is refused by its own name** (`scripts/workspaces/migrate_cutover.py` `mark_held`,
+  voc-lead's nit on 7.476.00): `default_not_a_workspace`, no longer `default_not_migrating`; 7.476.00's
+  `test_a_default_that_is_no_workspace_id_is_never_marked` changes with it (re-judged at the carry).
+- **7.469.00's accepted `lambda/jobs/retention/test/test_retention_handler_properties.py` changes with it**:
+  `test_each_step_hands_on_its_phase_cursor_and_value` gives its mock listing table an empty `get_item` (a deployment
+  that never migrated): a bare mock read as M3's freeze row, which now raises with no guard. Re-judged at the carry.
+- **7.483.00's `test_with_no_default_at_all_only_the_guard_is_read` leaves the registry** (accepted in train 31;
+  its retire record, `docs/test-verdicts/7.483.00/retire-870d9aaa0b25.md`, awaits an evaluator's review, which the
+  gate needs before it lands): it pinned the quiet case this release makes fail closed.
+  `test_migration_mark_guard_row.py` holds both halves now.
+
+### Tests
+
+- `lambda/shared/test/test_migration_mark_guard_row.py` (new, 8): a guard row naming no workspace (no `workspace_id`,
+  a bad id, a number) under the freeze and a mark raises `FaultyGuard`; under the freeze with no mark yet it raises
+  too; with no freeze it reads the guard and the freeze only; no guard row at all under the freeze and a mark
+  raises too; no guard and a malformed mark under the freeze raise `GuardAndMarkFaulty`, naming both rows; no guard row
+  and no freeze reads the guard and the freeze only (two reads).
+- `lambda/jobs/retention/test/test_guard_fault_erasure.py` (new, 4), through the handler against moto: a deployment
+  erasure by name meeting a guard naming no workspace under the freeze and a mark ends failed, its row naming
+  `FaultyGuard` with its own text (never the mark's), its audit row failed, default's copy untouched, the lock
+  released; default's own erasure by name under a broken guard ends failed, named, nothing erased; another
+  workspace's erasure by name is not stopped by it; after writes open, default's own erasure under a broken guard
+  still ends failed, named.
+- `lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py` (new, 4), through the handler against moto, the
+  double fault: three workspaces' erasures by name (two others and default) each fail naming both rows, nothing
+  erased, the lock free; after writes open the jobs by name still fail naming both rows and the deployment's is
+  refused as moved; a workspace's erasure by email still runs; the deployment's erasure fails naming both rows.
+  Red before the fix (a workspace's job completed; the deployment's named the mark only), and red with each cut: the
+  lenient read back, the plain `MalformedMark` re-raised (4 each); the reverse reach checking the freeze first (the
+  review's refactor) turns both after-the-opening tests red; a mark needed again for the raise turns the no-mark-yet
+  test red (and the double fault's).
+- Red with each guard taken out: the raise (10 failed, 7.345.00's three cases and the handler test among them),
+  `FaultyGuard` for the plain `MalformedMark` (5), the reverse reach's guard raise (1).
+  `lambda/shared/test/test_migration_mark*.py`, `test_platform_workspaces.py`, `test_migrate_cutover_mark.py` and
+  `lambda/jobs/retention/test/` pass.
+
+### Tenet check
+
+- **Trust:** D5 and D8 advanced: with no default under the freeze (a guard row naming no workspace, or none at
+  all), a mark or not yet, the erasure stops, named, with the guard's own fix, never a quiet miss of default's
+  copies. In the double fault (no guard and a malformed mark) every erasure by a deployment field stops, named with
+  both rows' fix, until the operator repairs them: a delay, never a miss. T1-T6 otherwise untouched.
+- **Scale:** S1-S7 untouched: one more GetItem (the freeze row) for a deployment erasure where there is no default,
+  a deployment that never migrated included (erasures are rare and per request: voc-lead's F-1 (a)); the mark under
+  the freeze only. And with no guard naming a workspace (a never-migrated deployment included), a workspace's
+  erasure by name now reads the mark (one GetItem, strict) to tell default's own job under a broken guard apart.
+- **One suite:** O1-O4 untouched. The bet: the deployment's move, its erasure kept whole.
+- **What it is not:** no change before M3 freezes: a freeze row exists only once M2 made default, so a deployment
+  that never migrated has none and is untouched (it reaches nothing, as before, in two reads; voc-lead, closing the
+  no-mark window as F-1 (a)); M2's window before the freeze keeps finding its default by the guard alone.
+
 ## [7.495.00] - 2026-12-09
 
 The reviews' follow-ups to the participant asks (train 31's 7.480.00 to 7.482.00, working 7.483.00 to 7.485.00): a

@@ -145,6 +145,8 @@ MARK_NOT_WIRED: Final = 'mark_not_wired'
 OPENING_NOT_BUILT: Final = 'opening_not_built'
 OPENING_STOPPED: Final = 'opening_stopped'
 SUMMARY_INVALID: Final = 'summary_invalid'
+#: The run's default is no workspace id at all (7.496.00: its own name, not ``default_not_migrating``).
+DEFAULT_NOT_A_WORKSPACE: Final = 'default_not_a_workspace'
 #: Why a run left the freeze row standing on purpose (``freeze_kept``): a mark exists, or the mark's write did not
 #: answer (a mark may have landed).
 KEPT_MARKED: Final = 'marked'
@@ -590,16 +592,19 @@ def mark_held(store: Store, report: m2.Reporter, holder: str, shown: Mapping[str
               now: Callable[[], datetime], *, marking: dict[str, bool] | None = None) -> dict[str, Any]:
     """Step 4, the mark, inside the hold its caller has as ``holder`` (``shown``: the run's report so far, default's
     id and the freeze's holder among it): the mark and default's ``META`` read again, then the mark's one transaction
-    (scripts/workspaces/migrate_mark.py). Refused, named, when a mark is there (``marked``), default is not the
-    migration's ``migrating`` one (``default_not_migrating``), the summary is not counts and digests or is empty
+    (scripts/workspaces/migrate_mark.py). Refused, named, when a mark is there (``marked``), default's id is no
+    workspace id (``default_not_a_workspace``, before default's ``META`` read), default is not the migration's
+    ``migrating`` one (``default_not_migrating``), the summary is not counts and digests or is empty
     (``summary_invalid``) or the transaction's own conditions fail. ``marking['unanswered']`` is True only while the
     transaction is out (set just around it): a raise there leaves its outcome unknown, so the caller keeps the
     freeze."""
     if store.mark_row() is not None:
         return report(m1.REFUSED, reason=MARKED, **shown)
     default = str(shown.get('workspace_id') or '')
-    meta = store.meta(default) if default else None
-    if not m1.is_migrations_default(meta) or not is_workspace_id(default):
+    if not is_workspace_id(default):   # 7.496.00 (voc-lead's nit on 7.476.00): its own name, before META's read
+        return report(m1.REFUSED, reason=DEFAULT_NOT_A_WORKSPACE, **shown)
+    meta = store.meta(default)
+    if not m1.is_migrations_default(meta):
         return report(m1.REFUSED, reason=mark_writer.DEFAULT_NOT_MIGRATING, **shown)
     try:
         row = mark_writer.mark_row_for(default, holder, now(), release=store.release(), operator=store.operator(),

@@ -113135,6 +113135,193 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "418943abe41baf53e2009c5e060f9aa5ea1e2d12"
       }
+    },
+    {
+      "id": "7.496.00",
+      "aliases": [
+        "7.496.0"
+      ],
+      "title": "3h-M3, the cut-over: under M3's freeze, a slug guard row that names no workspace stops a deployment erasure, named, instead of letting it miss default's copies (7.483.00's review F-1 and S-1; voc-lead's 13:3x decision…",
+      "source": {
+        "changelog": "7.496.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_row_with_no_workspace_id_under_the_freeze_and_a_mark_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_row_naming_a_bad_id_under_the_freeze_and_a_mark_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_row_naming_a_number_under_the_freeze_and_a_mark_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_naming_no_workspace_under_the_freeze_with_no_mark_yet_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "efb8fcd63491bf2da0e3f3806580a548a786c613395608760d6c9ad7bd94d8b8",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-e/m3",
+          "replaces": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_naming_no_workspace_under_the_freeze_with_no_mark_is_no_default"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_a_guard_naming_no_workspace_with_no_freeze_reads_the_guard_and_the_freeze_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_no_guard_row_at_all_under_the_freeze_and_a_mark_raises",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_no_guard_and_a_malformed_mark_under_the_freeze_raise_the_double_fault_naming_both",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_mark_guard_row.py::test_no_guard_row_and_no_freeze_reads_the_guard_and_the_freeze_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6fe81922264777a97b8f35015ac51cd5ac22c047f4c8f3e9241d379e85664db1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_a_deployment_erasure_meeting_a_guard_naming_no_workspace_ends_failed_saying_to_restore_it",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5eb332bea8a7965220cfae25fca1c4e2fbeae631afe03536f96b8ec158d0dccb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_defaults_own_erasure_by_name_under_a_broken_guard_ends_failed_never_walking_default_only",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5eb332bea8a7965220cfae25fca1c4e2fbeae631afe03536f96b8ec158d0dccb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_another_workspaces_erasure_by_name_is_not_stopped_by_a_broken_guard",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5eb332bea8a7965220cfae25fca1c4e2fbeae631afe03536f96b8ec158d0dccb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_every_workspaces_erasure_by_name_fails_naming_both_rows",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f38ebb9e1c5bc3c7a0e1696029c26a2d539073fd33f6925ef669291b46df2f42",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_a_workspaces_erasure_by_email_still_runs",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f38ebb9e1c5bc3c7a0e1696029c26a2d539073fd33f6925ef669291b46df2f42",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_in_the_double_fault_the_deployments_erasure_fails_naming_both_rows",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f38ebb9e1c5bc3c7a0e1696029c26a2d539073fd33f6925ef669291b46df2f42",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_fault_erasure.py::test_after_writes_open_defaults_own_erasure_under_a_broken_guard_still_ends_failed",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a9ce85db631b38be5511ba7a1c91ef6f44e31d9289205300586a1a9cf809d276",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_guard_and_mark_fault_erasure.py::test_after_writes_open_the_double_fault_still_stops_every_erasure_by_name",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "07064c58f6a3a12c1805211da99b59efbc3418e1e67d7c96e3942a20ea3fb0a2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: under M3's freeze, a mark or not yet, a slug guard row that names no workspace makes the erasure's reach (migrating_default) raise instead of reach nothing, and the double fault (no guard, a malformed mark) stops every reader, named. Pinned at the unit layer against moto. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

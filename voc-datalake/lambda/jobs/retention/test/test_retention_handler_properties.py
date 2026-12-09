@@ -151,7 +151,10 @@ def test_an_empty_page_is_no_row_of_another_workspace(ws):
 @given(st.one_of(st.none(), st.just({'pk': 'p', 'sk': 's'})), st.one_of(st.none(), st.just('a@example.com')))
 def test_each_step_hands_on_its_phase_cursor_and_value(cursor, value):
     event = {} if value is None else {'value': value}
-    walk = _walk({'mode': MODE_ERASE}, event, **{STORE_BOARDS: MagicMock(), STORE_MEMBERS: MagicMock(),
+    # the listing table reads no row (a deployment that never migrated): a bare mock would read as M3's freeze row
+    members_table = MagicMock()
+    members_table.get_item.return_value = {}
+    walk = _walk({'mode': MODE_ERASE}, event, **{STORE_BOARDS: MagicMock(), STORE_MEMBERS: members_table,
                                                  'projects': MagicMock()})
     for step, module, phase in ((handler._erase_from_boards, handler.boards, 'boards'),
                                 (handler._erase_from_members, handler.members, 'members')):

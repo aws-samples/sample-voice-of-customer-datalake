@@ -319,9 +319,13 @@ def test_a_default_slug_held_by_an_admins_workspace_is_no_migration_copy(table):
 def test_a_guard_naming_no_workspace_is_no_default(guard):
     from unittest.mock import MagicMock
     table = MagicMock()
-    table.get_item.return_value = {'Item': {'pk': 'SLUG#default', 'sk': 'META', **guard}}
+    answers = iter([{'Item': {'pk': 'SLUG#default', 'sk': 'META', **guard}}])
+    table.get_item.side_effect = lambda **_request: next(answers, {})   # the guard row; nothing else stands
     assert migrating_default(table) is None
-    assert table.get_item.call_count == 1  # no status read for no workspace
+    # no status read for no workspace; 7.496.00: the freeze is read (a guard naming no workspace while the freeze and
+    # a mark stand is a fault), and with no freeze nothing more
+    assert table.get_item.call_count == 2
+    assert table.get_item.call_args_list[1].kwargs['Key'] == {'pk': 'MIGRATION#freeze', 'sk': 'freeze'}   # the freeze
 
 
 def test_the_reads_are_strongly_consistent_and_project_what_the_grant_allows():

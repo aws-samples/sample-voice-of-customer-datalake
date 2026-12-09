@@ -266,7 +266,7 @@ def test_a_default_no_longer_migrating_is_never_marked(script):
 def test_a_default_that_is_no_workspace_id_is_never_marked(script):
     fake = MarkingStore(timeout=30)
     assert _mark_held(script, fake, {'workspace_id': 'not-a-workspace', 'freeze_holder': HOLDER}).get('reason') == \
-        'default_not_migrating'
+        'default_not_a_workspace'   # 7.496.00: its own name
     assert 'write_mark' not in _kinds(fake)
 
 
