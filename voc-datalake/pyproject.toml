@@ -20,12 +20,10 @@ ignore_names = [
     "route_tokens", "route_voice_sessions", "route_deleted_projects", "route_forms",
     "route_plugins", "route_review_links", "drop_saved_links",
     "dynamodb_store", "unpacked_digests",
-    # M3-5a's open-writes engine (scripts/workspaces/migrate_open_writes.py): M3-5 wires it into the cut-over's run
-    # (migrate_cutover.py, voc-mp-e's); until then only its tests call it (7.504.00).
-    "open_writes",
-    # 3h-M3-5's close (scripts/workspaces/migrate_cutover.py close_held, 7.505.00): the cut-over's opening calls it
-    # after the routes and open_writes; until that opening lands only its tests do.
-    "close_held",
+    # 3h-M3-5's opening (scripts/workspaces/migrate_opening.py opening_for, 7.525.00), which calls the routes,
+    # open_writes and close_held: `run --apply` takes it once M3-3b's verify and the counters' rebuild land; until
+    # then only its tests do.
+    "opening_for",
     # voc-engineering-delivery's entry point (lib/stacks/engineering-runtime.ts, engineering/runtime/handler).
     "delivery_handler",
     # voc-engineering-start's entry point (lib/stacks/engineering-runtime.ts createStart, engineering/runtime/handler).

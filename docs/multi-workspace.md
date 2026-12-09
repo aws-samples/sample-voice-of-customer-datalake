@@ -210,6 +210,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.522.00 | 3h-M3: **a trigger never imports an archived `processed/` file, and M3's delta copies the import bucket's `processed/`** ([the cut-over mark](#the-cut-over-mark), step 2). The s3_import ingestor skips, unread, every `processed/` file (a workspace's `ws/{ws}/processed/` too) an S3 trigger names: only a reprocess imports one, its rows having been imported when it was staged. So the copies' events, handled whenever, import nothing again, and the delta runs `import-processed` (refused `delta_not_built` until now); an archived (GLACIER) source still stops it by name. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.522.00. |
 | 7.523.00 | 3h-M3, slice M3-3b part 3b-3: **M3's delta deletes the copies of a form deleted in the deployment since M2** ([the cut-over mark](#the-cut-over-mark), step 2). `feedback_forms` joins the applied families: each gone copy (a form's `FORM#` row, revisions, funnel counters, saved reports, a test response) is deleted with its contentless tombstone, as a conversation's; a delete cut short is mirrored as it is. A gone pin form whose pins' copy (`WS#{d}#PINS#{form}`) still holds rows stops M3 by name (`delta_gone_pins_kept`), judged before any delete and read again before its copy's: its row is how default's hard delete, its export and an erasure find those pins. No operator step clears it: it takes a release (`prototype_pins` placed, or the hard delete finding pins through the prototypes too). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.523.00. |
 | 7.524.00 | 3h-M3, slice M3-3b part 3b-3: **M3's delta deletes a deleted library item's copies, with M3's first S3 delete** ([the cut-over mark](#the-cut-over-mark), step 2). `library` joins the applied families. A gone item's copy goes last: every check of the item is made before the deletes its row drives (its id's shape, the deployment's passages and the item's copy read again), and each object's own before its delete; then its passages' copies go (each with its tombstone), then its objects' copies under `ws/{d}/library/{item}/` (every version, by exact key, as the deployment's own delete removes its objects; each recorded contentless in `WS#{d}`), then its row, as only its row lets default's hard delete reach its passages. A gone item whose passages stand in the deployment stops M3 by name (`delta_gone_chunks_kept`). The deployment's objects are never touched: an object whose source still has a version is refused (`source_still_there`). The operator's role for M3 now needs `s3:ListBucketVersions` on the raw bucket and `s3:DeleteObjectVersion` on `ws/{d}/*`; a version S3 refuses stops by name (`copy_delete_refused`). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.524.00. |
+| 7.525.00 | 3h-M3, the cut-over, M3-5's opening (an operator's script; nothing changes for anyone: `run --apply` stays refused until M3-3b's verify and the counters' rebuild land): [the cut-over mark](#the-cut-over-mark)'s steps 5 and 7 as `run_step`'s opening, in the run's one hold: the six routes and their record, the counters (injected), step 7's last check (injected, before `open_writes` deletes the saved links), `open_writes`, then the close, handed the check's answer; each stop named by its step, the freeze kept under the mark. `open_writes` leaves off an agent whose owner left default; a lost close's read-back is reported as seen. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.525.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -3750,17 +3751,16 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
 - A deployment whose workspace already took the slug `default`: default's second reserved slug, if any.
 - Decision 2's audited platform-admin entry under decision 25: whether it stands as the explicit, audited grant or
   goes.
-- M3's opening (`migrate_cutover.py` `run_step`'s `opening`, not built yet), which composes M3-4's routes, the
-  counters, `open_writes` (7.504.00) and `close_held` (7.505.00), waits on M3-3b's verify and its read-back, and must
-  first fix two things found at their carries:
-  - `open_writes` turns a copied agent back on without checking that its owner is still one of default's members
-    (`migrate_open_writes.py`'s agents step): it must leave that agent off, counted and named, as 7.484.00's enable
-    refuses an owner who left;
-  - `close_held`'s last check runs after `open_writes` has deleted the review links' saved deployment rows, so a
-    close the last check refuses would leave M4's rollback without them: the opening runs the last check before that
-    delete, or moves the delete into the close's one transaction;
-  - after a close whose answer is lost, the report's freeze state (`migrate_cutover.py`'s lost-answer branch) does
-    not always match what the close's read-back found: the report is to say exactly what the read-back saw.
+- M3's opening (`migrate_opening.py` `opening_for`, `run_step`'s `opening`, 7.525.00), which composes M3-4's routes,
+  the counters, step 7's last check, `open_writes` (7.504.00) and `close_held` (7.505.00), waits on M3-3b's verify and
+  its read-back (the check it runs), on M2's counters' rebuild (both injected, not built) and on the hold (step 6,
+  M3's own, not built); `run --apply` stays refused until they land. It reads default's listing key before any
+  write. With the last check before `open_writes`, the named gap (a late deployment-side write after the check)
+  spans `open_writes` too, for the cleanup's comparison. The three things found at their carries are fixed there: an agent whose owner left
+  default stays off (`owner_not_member`, its member row checked in the turn-on's transaction); the last check runs
+  before `open_writes` deletes the saved links, and the close is handed its answer; after a close whose answer is
+  lost, the report says exactly what the read-back saw (`gone`, `standing` or `unread`) and the run reports the lift
+  by its own read at its end.
 
 ##### Follow-ups (not designed here)
 

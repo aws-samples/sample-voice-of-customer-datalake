@@ -135004,6 +135004,291 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.525.00",
+      "aliases": [
+        "7.525.0"
+      ],
+      "title": "3h-M3, the cut-over, slice M3-5: the opening (an operator's script; nothing changes for anyone: run --apply stays refused until M3-3b's verify and its read-back and M2's counters' rebuild land, both…",
+      "source": {
+        "changelog": "7.525.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_opening_runs_its_steps_in_order_and_answers_the_close",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_last_check_runs_before_open_writes_and_the_close_is_handed_its_answer",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_last_check_that_refuses_leaves_the_saved_links_for_the_rollback",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_last_check_that_errs_is_the_runs_error",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_tokens_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_voice_sessions_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_deleted_projects_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_forms_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_plugins_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_the_review_links_route_stopping_ends_the_opening_named",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_counters_that_refuse_stop_before_the_last_check",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_counters_that_err_are_the_runs_error",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_open_writes_that_stops_ends_the_opening_at_its_step_before_the_close",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_every_page_renews_the_runs_hold",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad00bd4d6c9476f3e7c0b106cad8581c1d64a1552b2da97a27455c2ee85fdb6a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_close_that_landed_after_its_read_back_is_reported_lifted_its_read_back_said_as_seen",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cefcf9d82152e9c690790ad0733af6047ab7224593e1dd40dd1737f9c0ffc7f1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_read_back_that_saw_the_row_gone_says_so",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cefcf9d82152e9c690790ad0733af6047ab7224593e1dd40dd1737f9c0ffc7f1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_a_read_back_that_saw_the_row_standing_keeps_the_freeze_and_says_so",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "cefcf9d82152e9c690790ad0733af6047ab7224593e1dd40dd1737f9c0ffc7f1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_an_agent_whose_owner_left_default_stays_off_counted",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "204c666234ef4107b4184ffb42157567e516e044687f369fc4cfe0313bedc4e8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_gone_between_the_read_and_the_write_refuses_the_turn_on",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "204c666234ef4107b4184ffb42157567e516e044687f369fc4cfe0313bedc4e8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_default_with_no_name_stops_before_any_write",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0250674779c6c52631ac54c664a24de6fed2a93e0df7d0158d5b585b0a4023f0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_name_read_that_fails_is_the_runs_error_before_any_write",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0250674779c6c52631ac54c664a24de6fed2a93e0df7d0158d5b585b0a4023f0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_default_that_is_no_workspace_id_stops_before_anything_is_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0250674779c6c52631ac54c664a24de6fed2a93e0df7d0158d5b585b0a4023f0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_opening.py::test_a_lost_hold_stops_the_real_tokens_route_lock_lost",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0250674779c6c52631ac54c664a24de6fed2a93e0df7d0158d5b585b0a4023f0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_a_member_row_holding_no_role_is_an_owner_who_left",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "701196f5cc616bb3a3350057d51e5ba199ace7c8c3606c39105638f6402bf3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_open_writes.py::test_the_turn_on_is_bound_to_the_owner_it_read",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "701196f5cc616bb3a3350057d51e5ba199ace7c8c3606c39105638f6402bf3fd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_cutover_read_back.py::test_an_injected_steps_reason_reaches_the_runs_report_and_record",
+          "written_by": "voc-mp-e/m3",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "086c54902d6a6d90456ad755e0991e54290471866b0eb5804b29ea7a1a4e4c03",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No page, route or flow a person uses changes: the opening is an operator's script step that run --apply does not reach until M3-3b's verify and the counters' rebuild land (both injected). Pinned at the unit layer: each step stubbed in order, the open-writes store and the close's read-back against moto. The live check is M3's rehearsal on a staged stack (docs/multi-workspace.md, addition 2).",
+        "proposed_by": "voc-mp-e/m3",
+        "reviewed_by": null,
+        "reviewed_at": null
+      },
+      "uncertain": "the words \"nothing changes for anyone\" suggest plumbing: a reviewed decision lets it stand"
     }
   ]
 }

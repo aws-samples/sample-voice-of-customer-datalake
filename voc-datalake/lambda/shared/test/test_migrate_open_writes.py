@@ -30,6 +30,8 @@ OTHER = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 PAUSED = {'at': '2026-11-01T09:00:00+00:00', 'by': 'sub-ada'}
 ON, PAUSED_ID, OFF, GONE, THEIRS = (f'ag_{n:012x}' for n in range(1, 6))
 SAVED_LINK = (f'WS#{DEFAULT}', 'MIGRATION#docshare#sh_one')
+#: The agents' owner's member row in default (7.525.00: the turn-on's transaction checks it stands).
+ADA_MEMBER = {'pk': f'WS#{DEFAULT}', 'sk': 'MEMBER#sub-ada'}
 TABLES = ('voc-workspaces', 'voc-agents', 'voc-aggregates')
 
 
@@ -219,19 +221,51 @@ def test_the_conditional_writes_refuse_a_row_changed_meanwhile(world):
     where none was read, or without an owner, and a member row without the mark, are each refused and left as they
     were."""
     store, agents = world['store'], world['voc-agents']
-    assert store.turn_agent_on({'pk': f'WS#{DEFAULT}#AGENT#{OFF}', 'sk': 'META'}, None) is False
+    assert store.turn_agent_on({'pk': f'WS#{DEFAULT}#AGENT#{OFF}', 'sk': 'META'}, None, ADA_MEMBER) is False
     paused_key = {'pk': f'WS#{DEFAULT}#AGENT#{PAUSED_ID}', 'sk': 'META'}
-    assert store.turn_agent_on(paused_key, {'at': 'another time'}) is False
-    assert store.turn_agent_on(paused_key, None) is False
+    assert store.turn_agent_on(paused_key, {'at': 'another time'}, ADA_MEMBER) is False
+    assert store.turn_agent_on(paused_key, None, ADA_MEMBER) is False
     agents.put_item(Item={**_agent(DEFAULT, ON, enabled=False, migration_enabled=True), 'owner_sub': ''})
-    assert store.turn_agent_on({'pk': f'WS#{DEFAULT}#AGENT#{ON}', 'sk': 'META'}, None) is False
+    assert store.turn_agent_on({'pk': f'WS#{DEFAULT}#AGENT#{ON}', 'sk': 'META'}, None, ADA_MEMBER) is False
     assert store.clear_pending({'pk': 'USER#sub-ben', 'sk': f'WS#{DEFAULT}'}) is False
     assert (_meta(world, DEFAULT, OFF), _meta(world, DEFAULT, PAUSED_ID)) == (AGENT_ROWS[7], AGENT_ROWS[6])
 
 
 def test_an_agent_changed_meanwhile_is_counted_never_overwritten(script, world):
-    report = _open(script, world, store=replace(world['store'], turn_agent_on=lambda _key, _paused: False))
+    report = _open(script, world, store=replace(world['store'], turn_agent_on=lambda _key, _paused, _member: False))
     assert (report['status'], report['agents_enabled'], report['agents']['changed']) == ('ready', 0, 2)
+    assert _meta(world, DEFAULT, ON)['enabled'] is False
+
+
+def test_an_agent_whose_owner_left_default_stays_off_counted(script, world):
+    """7.504.00's carry: its owner is no longer one of default's members (no ``MEMBER#`` row), so it is never turned
+    on, as 7.484.00's enable refuses an owner who left; counted and named."""
+    world['voc-agents'].put_item(Item={**_agent(DEFAULT, ON, enabled=False, migration_enabled=True),
+                                       'owner_sub': 'sub-gone'})
+    report = _open(script, world)
+    assert (report['agents']['owner_not_member'], report['agents_enabled']) == (1, 1)   # the paused one still on
+    assert (_meta(world, DEFAULT, ON)['enabled'], _meta(world, DEFAULT, ON)['migration_enabled']) == (False, True)
+
+
+def test_a_member_row_gone_between_the_read_and_the_write_refuses_the_turn_on(world):
+    """The turn-on and the owner's member row are one transaction: a removal landing after the read refuses it."""
+    world['voc-workspaces'].delete_item(Key=dict(ADA_MEMBER))
+    key = {'pk': f'WS#{DEFAULT}#AGENT#{ON}', 'sk': 'META'}
+    assert world['store'].turn_agent_on(key, None, ADA_MEMBER) is False
+    assert _meta(world, DEFAULT, ON)['enabled'] is False
+
+
+def test_a_member_row_holding_no_role_is_an_owner_who_left(script, world):
+    """Round 1's nit 1: a member row is a member only with a role (shared/workspace.py ``ROLES``, as ``stored_role``)."""
+    world['voc-workspaces'].put_item(Item=dict(ADA_MEMBER))   # its role gone
+    report = _open(script, world)
+    assert (report['agents']['owner_not_member'], report['agents_enabled']) == (2, 0)
+
+
+def test_the_turn_on_is_bound_to_the_owner_it_read(world):
+    """The transaction's agent row must still name the owner whose member row it checks."""
+    key = {'pk': f'WS#{DEFAULT}#AGENT#{ON}', 'sk': 'META'}
+    assert world['store'].turn_agent_on(key, None, {'pk': f'WS#{DEFAULT}', 'sk': 'MEMBER#sub-ben'}) is False
     assert _meta(world, DEFAULT, ON)['enabled'] is False
 
 

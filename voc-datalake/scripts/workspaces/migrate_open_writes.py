@@ -1,11 +1,11 @@
 """M3-5a: the open-writes steps (docs/multi-workspace.md, "The cut-over mark", step 7; voc-mp-e's 11:0x split of M3-5).
 
 ``open_writes(store, default, *, apply, guard, max_pages)`` opens default to its people once M3's mark names it as
-where the deployment moved, and before the freeze row's lift. It has no caller yet: M3-5 calls it from the cut-over's
-run (migrate_cutover.py ``run_step``'s ``opening``, M3-5's, voc-mp-e's, not built yet) in the run's one hold, after the mark, M3-4's
-routes and the counters, each page renewing the hold through ``guard``; M3-5's close follows (step 7's last check of
-the deployment's side, default's listing row to ``active`` and the freeze's lift, in one transaction). Its four steps,
-in this order, each its own function:
+where the deployment moved, and before the freeze row's lift. Its caller is M3-5's opening
+(scripts/workspaces/migrate_opening.py, 7.525.00), in the run's one hold, after the mark, M3-4's routes, the
+counters and step 7's last check, each page renewing the hold through ``guard``; M3-5's close follows (default's
+listing row to ``active`` and the freeze's lift, in one transaction). Its four steps, in this order, each its own
+function:
 
 1. ``turn_agents_on``: default's copied agents that were on at the source are turned back on. M2's agents copy wrote
    each such agent off (``enabled`` false, ``migration_enabled`` true; a paused one ``paused`` false and its pause kept
@@ -13,8 +13,11 @@ in this order, each its own function:
    restored as the pause it was (``paused`` true, ``paused_at``, ``paused_by``; a ``by`` retention took off stays
    off), both marks dropped, and the row stamped (``updated_at``, ``updated_by`` ``migration``: D4). Each agent's write
    is made only while its mark is there, it has an owner (an erasure that reached its owner turned it off and removed
-   ``owner_sub``, jobs/retention/person_fields.py ``_turned_off``: only an admin turns it on again, becoming its owner)
-   and its kept pause is the one read; any of those changed meanwhile is counted, never overwritten. A kept pause that
+   ``owner_sub``, jobs/retention/person_fields.py ``_turned_off``: only an admin turns it on again, becoming its owner),
+   that owner is one of default's members (7.525.00, 7.504.00's carry: an agent whose owner left default stays off,
+   counted ``owner_not_member``, as 7.484.00's enable refuses an owner who left; the turn-on and a check of the owner's
+   ``MEMBER#`` row are one transaction, so a removal landing between them is counted ``changed``) and its kept pause
+   is the one read; any of those changed meanwhile is counted, never overwritten. A kept pause that
    is not a mapping is counted (``malformed``) and the agent left off. Default's agents are found by its registry
    (``WS#{d}#AGENT_REGISTRY``); workflows are never read (M2 copied them as they were).
    **Precondition for the caller:** a workspace agent turned on is refused by the agents API at this base
@@ -34,8 +37,9 @@ A dry run (``apply`` false) counts what it would change and writes nothing. Each
 change, so a rerun changes nothing more (the bump excepted: it bumps again, which only invalidates caches). ``guard``
 (the hold's renewal; raises ``RouteStopped``) is called before each page, whose writes follow before the next page is
 read: a stop ends the run there, ``stopped`` with its reason, the step it stopped in (``stopped_at``) and that step's
-counts so far, and no later step runs. Its reasons are codes only. Not here: the mark, the routes, M3-5's close
-(the last check, the listing row, the lift) and the schedules (the run's, voc-mp-e's).
+counts so far, and no later step runs. Its reasons are codes only. Not here: the mark, the routes, step 7's last
+check (the opening's, before this engine runs), M3-5's close (the listing row, the lift) and the schedules (the
+run's).
 """
 from __future__ import annotations
 
@@ -54,10 +58,10 @@ from botocore.exceptions import ClientError
 from migration_agents import AGENT_PREFIX, META_SK, MIGRATION_ENABLED, MIGRATION_PAUSED
 
 from shared.agent_ids import AGENT_ID_RE
-from shared.aws import is_conditional_check_failure
+from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.data_version import bump_data_version
 from shared.platform_workspaces import MIGRATION_ACTOR
-from shared.workspace import MIGRATION_PENDING
+from shared.workspace import MIGRATION_PENDING, ROLES
 from shared.ws_repo import WorkspaceScope, agent_registry_pk
 
 #: The step's name in the report, and each of its steps'.
@@ -70,6 +74,8 @@ AGENTS_TABLE: Final = 'voc-agents'
 AGGREGATES_TABLE: Final = routes.AGGREGATES_TABLE
 MEMBER_SK_PREFIX: Final = 'MEMBER#'
 OWNER_FIELD: Final = 'owner_sub'
+#: The member check's placeholders, one per role (shared/workspace.py ``ROLES``, the pre-read's own set: round 2's nit).
+MEMBER_ROLES: Final = tuple(f':{role}' for role in sorted(ROLES))
 #: What step 1 reads of an agent's ``META`` row.
 AGENT_FIELDS: Final = ('enabled', OWNER_FIELD, MIGRATION_ENABLED, MIGRATION_PAUSED)
 #: The bump's stop reason.
@@ -86,8 +92,9 @@ class Store:
     routes: routes.Store
     #: An agent's ``META`` row turned on (``enabled`` true; the kept ``paused`` mapping, when given, restored as the
     #: pause it was; both marks removed; stamped) only while it holds ``migration_enabled`` true, a non-empty owner,
-    #: and the kept pause given (none when None): False when any of those does not hold.
-    turn_agent_on: Callable[[dict[str, str], Mapping[str, Any] | None], bool]
+    #: and the kept pause given (none when None), and the owner's member row (its key, the third) stands, in one
+    #: transaction: False when any of those does not hold.
+    turn_agent_on: Callable[[dict[str, str], Mapping[str, Any] | None, dict[str, str]], bool]
     #: ``migration_pending`` removed from a voc-workspaces ``USER#`` row while it is there: False when it is not.
     clear_pending: Callable[[dict[str, str]], bool]
     #: Default's data_version bumped once: False when the bump failed.
@@ -108,6 +115,18 @@ def _written(write: Callable[[], Any]) -> bool:
         write()
     except ClientError as error:
         if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
+
+
+def _transacted(write: Callable[[], Any]) -> bool:
+    """A conditional transaction's answer: True when made, False when one of its conditions failed (any other error,
+    a cancellation for another cause included, raises)."""
+    try:
+        write()
+    except ClientError as error:
+        if cancelled_by_condition(error):
             return False
         raise
     return True
@@ -139,7 +158,8 @@ def _stepped(step: str, counts: dict[str, int], walk: Callable[[], None]) -> dic
 def turn_agents_on(store: Store, scope: WorkspaceScope, *, apply: bool, guard: Callable[[], None],
                    max_pages: int) -> dict[str, int]:
     """Step 1: each of default's registered agents whose ``META`` holds ``migration_enabled`` turned back on."""
-    counts = {'read': 0, 'enabled': 0, 'paused_restored': 0, 'changed': 0, 'no_owner': 0, 'malformed': 0}
+    counts = {'read': 0, 'enabled': 0, 'paused_restored': 0, 'changed': 0, 'no_owner': 0, 'owner_not_member': 0,
+              'malformed': 0}
 
     def one(agent: object) -> None:
         if not isinstance(agent, str) or not AGENT_ID_RE.fullmatch(agent):
@@ -153,11 +173,15 @@ def turn_agents_on(store: Store, scope: WorkspaceScope, *, apply: bool, guard: C
         if not isinstance(owner, str) or not owner:
             counts['no_owner'] += 1
             return
+        member = {'pk': f'WS#{scope.ws}', 'sk': f'{MEMBER_SK_PREFIX}{owner}'}
+        if (store.routes.read_control(member, ('role',)) or {}).get('role') not in ROLES:   # left: stays off
+            counts['owner_not_member'] += 1
+            return
         kept = meta.get(MIGRATION_PAUSED)
         if kept is not None and not isinstance(kept, Mapping):
             counts['malformed'] += 1
             return
-        if apply and not store.turn_agent_on(key, kept):
+        if apply and not store.turn_agent_on(key, kept, member):
             counts['changed'] += 1
             return
         counts['enabled'] += 1
@@ -242,12 +266,14 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
     agents, workspaces = resource.Table(tables[AGENTS_TABLE]), resource.Table(workspaces_table)
     aggregates = resource.Table(tables[AGGREGATES_TABLE])
 
-    def turn_agent_on(key: dict[str, str], kept: Mapping[str, Any] | None) -> bool:
+    def turn_agent_on(key: dict[str, str], kept: Mapping[str, Any] | None, member: dict[str, str]) -> bool:
         names = {'#enabled': 'enabled', '#mark': MIGRATION_ENABLED, '#kept': MIGRATION_PAUSED, '#owner': OWNER_FIELD,
                  '#updated_at': 'updated_at', '#updated_by': 'updated_by'}
-        values: dict[str, Any] = {':on': True, ':empty': '', ':at': clock().isoformat(), ':actor': MIGRATION_ACTOR}
+        owner = member['sk'].removeprefix(MEMBER_SK_PREFIX)   # the owner read: the member row is that owner's
+        values: dict[str, Any] = {':on': True, ':empty': '', ':at': clock().isoformat(), ':actor': MIGRATION_ACTOR,
+                                  ':owner': owner}
         sets = ['#enabled = :on', '#updated_at = :at', '#updated_by = :actor']
-        held = '#mark = :on AND attribute_exists(#owner) AND #owner <> :empty'
+        held = '#mark = :on AND attribute_exists(#owner) AND #owner <> :empty AND #owner = :owner'
         if kept is None:
             held += ' AND attribute_not_exists(#kept)'
         else:
@@ -260,9 +286,14 @@ def dynamodb_store(resource: Any, tables: Mapping[str, str], workspaces_table: s
                     names[f'#{field}'] = field
                     values[f':{field}'] = kept[part]
                     sets.append(f'#{field} = :{field}')
-        return _written(lambda: agents.update_item(
-            Key=key, UpdateExpression=f"SET {', '.join(sets)} REMOVE #mark, #kept", ConditionExpression=held,
-            ExpressionAttributeNames=names, ExpressionAttributeValues=values))
+        return _transacted(lambda: agents.meta.client.transact_write_items(TransactItems=[
+            {'Update': {'TableName': agents.name, 'Key': key,
+                        'UpdateExpression': f"SET {', '.join(sets)} REMOVE #mark, #kept", 'ConditionExpression': held,
+                        'ExpressionAttributeNames': names, 'ExpressionAttributeValues': values}},
+            {'ConditionCheck': {'TableName': workspaces.name, 'Key': dict(member),
+                                'ConditionExpression': f"#role IN ({', '.join(MEMBER_ROLES)})",
+                                'ExpressionAttributeNames': {'#role': 'role'},
+                                'ExpressionAttributeValues': {f':{role}': role for role in sorted(ROLES)}}}]))
 
     def clear(key: dict[str, str]) -> bool:
         return _written(lambda: workspaces.update_item(

@@ -4,10 +4,11 @@ the cut-over's one process, ``run`` (M3-3, part 1: ``run_step``, the freeze, the
 ``held_store``, on 3h-M3-3b's delta pass, which puts a changed item again over the migration's own copy); and the
 mark's writer (M3-4 part 2, ``mark_held``: step 4, written only after a verify that is ready, scripts/workspaces/
 migrate_mark.py's one transaction; once a mark exists no run lifts the freeze); and the opening's close (M3-5,
-``close_held``: step 7's last check, then scripts/workspaces/migrate_close.py's one transaction, which opens writes
-and lets the schedules take default; no caller yet). The rest of M3-3b (the full verify, which ``run`` needs before
-it can mark, and the last check's read-back), the routes (M3-4), the hold, and the opening that runs them before the
-close come in their own slices.
+``close_held``: scripts/workspaces/migrate_close.py's one transaction, which opens writes and lets the schedules
+take default), called by the opening (M3-5, scripts/workspaces/migrate_opening.py, 7.525.00: the routes, the
+counters, step 7's last check, ``open_writes``, then the close). The rest of M3-3b (the full verify, which ``run``
+needs before it can mark, and the last check's read-back), M2's counters' rebuild and the hold (step 6) come in their
+own slices; ``run --apply`` stays refused until they land.
 
 **The cut-over runs as one process, under one hold of the migration lock, from the freeze to the opening of writes**
 (the lock's own design, shared/migration_lock.py: "M3 from its freeze to its last step before writes open"). The
@@ -164,6 +165,9 @@ CLOSE_NOT_WIRED: Final = 'close_not_wired'
 CLOSE_UNANSWERED: Final = 'close_unanswered'
 #: That read-back failing too: whether writes opened is unknown (``freeze_state``, kept in the report as a code).
 FREEZE_UNREAD: Final = 'unread'
+#: That read-back's other two states, as seen (7.525.00): the row gone (writes open), or still standing.
+FREEZE_GONE: Final = 'gone'
+FREEZE_STANDING: Final = 'standing'
 LAST_CHECK_REFUSED: Final = 'last_check_refused'
 DEFAULT_NAME_UNREAD: Final = 'default_name_unread'
 STEP_LAST_CHECK: Final = 'last_check'
@@ -175,7 +179,8 @@ _GONE_UNDER_THE_MARK: Final = 'gone_under_the_mark'
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'freeze_holder',
                      'frozen_at', 'wait_seconds', 'resumed', 'under_freeze', 'operator', 'freeze_lifted',
                      'delta_steps', 'delta_step', 'delta_reason', 'delta_status', 'changed', 'verify_reason',
-                     'marked_at', 'freeze_kept', 'opening_reason', 'opening_stopped_at', 'opening_freeze_state')
+                     'marked_at', 'freeze_kept', 'opening_reason', 'opening_stopped_at', 'opening_freeze_state',
+                     'opening_step_reason')
 
 
 @dataclass(frozen=True)
@@ -288,11 +293,11 @@ def lifted(store: Store, holder: str, work: Callable[[], dict[str, Any]],
             lifted_now, kept = _lift(store, holder)
     if kept == _GONE_UNDER_THE_MARK:
         # lifted only as far as this run saw it: the row gone under the mark, and the opening saying it lifted it, or
-        # saying it sent its close and could not read the row back (7.505.00: only the close deletes the row under a
-        # mark, so this run's own read of it gone is the lift); round 3's F3-1: an opening's word alone over a
-        # standing row is never read as writes open
+        # saying it sent its close with no answer (a freeze_state of its read-back, whatever it saw: 7.525.00; only
+        # the close deletes the row under a mark, so this run's own read of it gone is the lift); round 3's F3-1: an
+        # opening's word alone over a standing row is never read as writes open
         opening = result.get('opening') or {}
-        lifted_now = opening.get('freeze_lifted') is True or opening.get('freeze_state') == FREEZE_UNREAD
+        lifted_now = opening.get('freeze_lifted') is True or 'freeze_state' in opening
         kept = None
     return {**result, 'freeze_lifted': lifted_now, **({'freeze_kept': kept} if kept else {})}
 
@@ -526,10 +531,11 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
     (``mark_held``, ``mark_written``), then the opening inside the same hold: ``opening(held, holder, default,
     freeze_holder)``, steps 5 to 7. Its contract, for M3-4's routes and M3-5: the routes, step 5's record of the rows
     that now serve default with their digests (the runner's, which the rollback and the cleanup compare against) and
-    the counters, then voc-mp-k's ``open_writes`` (M3-5a, landing on its own; its last step is ``drop_saved_links``,
-    the last write before the close), then M3-5's own close, ``close_held`` (7.505.00: step 7's last check of the
-    deployment's side, then default's listing row ``migrating`` to ``active`` and the freeze row's lift, one
-    transaction conditional on the lock and on the mark naming default, scripts/workspaces/migrate_close.py:
+    the counters, step 7's last check of the deployment's side (before ``open_writes`` deletes the saved links,
+    7.525.00), then ``open_writes`` (M3-5a; its last step is ``drop_saved_links``, the last write before
+    the close), then M3-5's own close, ``close_held`` (7.505.00, handed the check's answer: default's listing row
+    ``migrating`` to ``active`` and the freeze row's lift, one transaction conditional on the lock and on the mark
+    naming default, scripts/workspaces/migrate_close.py; scripts/workspaces/migrate_opening.py builds this opening:
     ``delete_freeze`` refuses under any mark, so the ordinary lift never does it). It answers ready with ``freeze_lifted: true`` once it lifted;
     anything else is ``opening_stopped``, its report kept (its reason and step in the run's record). A mark that
     stands with no path forward (an opening that stopped, a mark's write with no answer, a hold lost after the mark)
@@ -579,7 +585,8 @@ def run_step(store: Store, m2_store: m2.Store, dry_run: Callable[[str | None], M
             status, reason = _stopped(after, OPENING_STOPPED)
             return {**marked, 'status': status, 'reason': reason, 'opening_reason': kept.get('reason'),
                     'opening_stopped_at': kept.get('stopped_at'), 'opening': kept,
-                    **({'opening_freeze_state': kept['freeze_state']} if 'freeze_state' in kept else {})}
+                    **({'opening_freeze_state': kept['freeze_state']} if 'freeze_state' in kept else {}),
+                    **({'opening_step_reason': kept['step_reason']} if 'step_reason' in kept else {})}
         return {**marked, 'opening': kept}
 
     marking = {'unanswered': False}
@@ -615,7 +622,9 @@ def _opening_kept(answer: Mapping[str, Any]) -> dict[str, Any]:
     close with no answer whose read-back failed too); nothing else of it reaches the report."""
     kept = {'status': _code(answer.get('status')), 'reason': _why(answer),
             'stopped_at': _code(answer.get('stopped_at')), 'freeze_lifted': answer.get('freeze_lifted') is True,
-            'freeze_state': _code(answer.get('freeze_state'))}
+            'freeze_state': _code(answer.get('freeze_state')),
+            # 7.525.00: why an injected step (the counters, the last check) stopped, its own reason or AWS code
+            'step_reason': _code(answer.get('step_reason') or answer.get('last_check_reason'))}
     return {name: value for name, value in kept.items() if value is not None}
 
 
@@ -652,39 +661,42 @@ def mark_held(store: Store, report: m2.Reporter, holder: str, shown: Mapping[str
 
 
 def close_held(store: Store, held: m2.Store, holder: str, default: str, freeze_holder: str, *,
-               last_check: Callable[[m2.Store, str], Mapping[str, Any]]) -> dict[str, Any]:
+               last_check: Callable[[m2.Store, str], Mapping[str, Any]],
+               listing: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Step 7's close (M3-5), the opening's last part, inside the hold its caller has as ``holder``, after everything
-    else of the opening (the routes, their record, the counters, ``open_writes``, which also clears
-    ``migration_pending`` off default's ``USER#`` rows and bumps default's ``data_version`` once, and its
-    ``drop_saved_links``, its last write; the close bumps neither): first default's
-    name read for its listing row's key (``store.listing_name``: before the expensive check, so a fault there stops
-    early), then the last check of the deployment's side (``last_check(held, holder)``: the deployment-side digests
-    read again and compared with M3's record, M3-3b's read-back; a late write since step 3 is a difference), then
+    else of the opening (scripts/workspaces/migrate_opening.py: the routes, their record, the counters, step 7's last
+    check of the deployment's side, then ``open_writes``, which also clears ``migration_pending`` off default's
+    ``USER#`` rows and bumps default's ``data_version`` once, and its ``drop_saved_links``, its last write; the close
+    bumps neither): first default's listing row's key (``listing``, when the opening read it before its first write,
+    7.525.00 round 1's S-1, so nothing but the transaction can stop the close after ``open_writes``' delete; else
+    ``store.listing_name`` read here: before the check, so a fault there stops early), then ``last_check(held,
+    holder)``'s answer (7.525.00: the opening takes the real check
+    before ``open_writes`` deletes the saved links, so a refused check leaves M4's rollback the rows it writes the
+    links back from, and hands that answer here: one check, never taken after the delete), then
     scripts/workspaces/migrate_close.py's one transaction (the mark naming default, the live hold, default ``active``,
-    its listing row ``migrating`` to ``active``, the freeze row lifted). A write that lands between the last check and
-    the transaction is the design's named gap, found by the cleanup's comparison; the lock's condition keeps the
-    erasure and the retention window out.
+    its listing row ``migrating`` to ``active``, the freeze row lifted). A write on the deployment's side that lands
+    between the last check and the transaction (with the check before ``open_writes``, that window holds all of it) is
+    the design's named gap, found by the cleanup's comparison; the lock's condition keeps the erasure and the
+    retention window out.
 
     Its answer is the opening's (``run_step``'s contract): ready with ``outcome: writes_open`` and
     ``freeze_lifted: true`` once the transaction landed; else stopped, named, with nothing written and the freeze
     standing (the mark kept: forward with a resume, back with M4's rollback): ``default_not_a_workspace`` or
     ``default_name_unread`` at ``close``, ``last_check_refused`` at ``last_check`` (an error of the check is the run's
     error), the transaction's refusal at ``close`` (``migrate_close.REASONS``, ``close_cancelled``,
-    ``close_not_wired``). A transaction sent with no answer (an AWS error) is the run's error, ``close_unanswered``,
-    the freeze row read again to say whether writes opened (``freeze_lifted``: the row gone; round 1's S-1), or
-    ``freeze_state: unread`` when that read fails too: ``lifted`` then reports the lift or keeps the row, never a bare
-    error over open writes, and an unread row is said, never read as standing."""
+    ``close_not_wired``). A transaction sent with no answer (an AWS error) is the run's error,
+    ``close_unanswered``, the freeze row read again and reported exactly as seen (``freeze_state``: ``gone``,
+    ``standing`` or ``unread``; ``freeze_lifted`` only for ``gone``; 7.525.00): ``lifted`` then reports the lift by its
+    own read of the row at the run's end, never a bare error over open writes, and an unread row is said, never read as
+    standing."""
     if not is_workspace_id(default):   # its own name, as mark_held's (the validate's commit review)
         return {'status': m1.REFUSED, 'reason': DEFAULT_NOT_A_WORKSPACE, 'stopped_at': STEP_CLOSE,
                 'freeze_lifted': False}
-    try:
-        listing = closer.listing_key(default, store.listing_name(default))
-    except ValueError:
-        return {'status': m1.REFUSED, 'reason': DEFAULT_NAME_UNREAD, 'stopped_at': STEP_CLOSE, 'freeze_lifted': False}
-    except (ClientError, BotoCoreError) as error:   # the read itself failed: nothing written, the run's error, named
-        return {'status': m1.ERROR, 'reason': DEFAULT_NAME_UNREAD, 'stopped_at': STEP_CLOSE,
-                'error_code': _aws_code(error),
-                'freeze_lifted': False}
+    if listing is None:
+        read = listing_key_held(store, default)
+        if 'pk' not in read:
+            return read
+        listing = read
     checked = last_check(held, holder)
     if checked.get('status') != m1.READY:
         status, _reason = _stopped(checked, LAST_CHECK_REFUSED)
@@ -701,19 +713,32 @@ def close_held(store: Store, held: m2.Store, holder: str, default: str, freeze_h
     return {'status': m1.READY, 'outcome': WRITES_OPEN, 'freeze_lifted': True}
 
 
+def listing_key_held(store: Store, default: str) -> dict[str, Any]:
+    """Default's listing row's key (its name read, ``store.listing_name``), or the close's stop at ``close``:
+    ``default_name_unread`` refused (no name) or the run's error (the read failed), nothing written."""
+    try:
+        return closer.listing_key(default, store.listing_name(default))
+    except ValueError:
+        return {'status': m1.REFUSED, 'reason': DEFAULT_NAME_UNREAD, 'stopped_at': STEP_CLOSE, 'freeze_lifted': False}
+    except (ClientError, BotoCoreError) as error:   # the read itself failed: nothing written, the run's error, named
+        return {'status': m1.ERROR, 'reason': DEFAULT_NAME_UNREAD, 'stopped_at': STEP_CLOSE,
+                'error_code': _aws_code(error), 'freeze_lifted': False}
+
+
 def _aws_code(error: ClientError | BotoCoreError) -> str:
     """An AWS error as the report keeps it: its code (a client error's), else its class name."""
     return m1.s0.error_code(error) if isinstance(error, ClientError) else type(error).__name__
 
 
 def _freeze_read_back(store: Store) -> dict[str, Any]:
-    """After a close with no answer, what the freeze row says: ``freeze_lifted`` (the row gone: writes open), or, when
-    that read fails too, ``freeze_lifted: false`` with ``freeze_state: unread`` (nobody knows: never read as
-    standing), never raising over the close's own error (round 2's nit, the validate's commit review)."""
+    """After a close with no answer, the freeze row exactly as read back (7.525.00): ``freeze_state`` ``gone`` (writes
+    open: ``freeze_lifted`` true), ``standing``, or ``unread`` when that read fails too (nobody knows: never read as
+    standing), never raising over the close's own error."""
     try:
-        return {'freeze_lifted': store.freeze_row() is None}
+        gone = store.freeze_row() is None
     except (ClientError, BotoCoreError):
         return {'freeze_lifted': False, 'freeze_state': FREEZE_UNREAD}
+    return {'freeze_lifted': gone, 'freeze_state': FREEZE_GONE if gone else FREEZE_STANDING}
 
 
 def unfreeze_step(store: Store, *, apply: bool, holder: str, now: Callable[[], datetime]) -> dict[str, Any]:

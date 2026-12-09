@@ -18,6 +18,88 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.525.00] - 2026-12-09
+
+3h-M3, the cut-over, slice M3-5: the opening (an operator's script; nothing changes for anyone: `run --apply` stays
+refused until M3-3b's verify and its read-back and M2's counters' rebuild land, both injected here). After the mark, in
+the run's one hold, the opening routes the deployment's addresses to default, rebuilds its counters, takes step 7's
+last check, opens default to its people and closes, each stop named by its step and the freeze kept under the mark.
+It also fixes the three things 7.504.00's and 7.505.00's carries found.
+
+### Added
+
+- **`scripts/workspaces/migrate_opening.py` `opening_for(OpeningSteps)`**, `run_step`'s `opening(held, holder, default,
+  freeze_holder)`, in this order: default's id checked and its listing row's key read, before any write
+  (`default_not_a_workspace`, `default_name_unread`: round 1's S-1, so nothing but the close's own transaction can stop
+  the opening after `open_writes` deletes the saved links); M3-4's six routes (`tokens`, `voice-sessions`,
+  `deleted-projects`, `forms`, `plugins`, `review-links`, each recording the rows that now serve default by their keyed
+  digests, the migration key's); the counters (`counters(held, default)`, injected); step 7's last check
+  (`last_check(held, holder)`, injected); `open_writes`; then `migrate_cutover.close_held`, handed the listing key and
+  the check's answer (`close_held` takes the key as `listing`, else reads it itself as before: `listing_key_held`).
+  Every page renews the run's hold (a lost hold stops the step `lock_lost`). A route's or `open_writes`' stop answers
+  refused at that step with its reason; an injected step's error is the run's error (`counters_refused`,
+  `last_check_refused`, the step's own reason or AWS code kept as `step_reason`, in the run's report and record as
+  `opening_step_reason`, so an operator facing the standing mark sees why); an AWS error raises, for the run's error;
+  the freeze stays under the mark either way.
+
+### Changed
+
+- **The last check runs before the saved links' delete** (7.505.00's carry): the opening takes it before `open_writes`,
+  whose last write deletes the review links' saved deployment rows, so a check that refuses leaves M4's rollback the
+  rows it writes the links back from; `close_held` keeps its contract and is handed that answer (one check, never taken
+  again after the delete). The design's named gap is wider for it: a late write on the deployment's side landing after
+  the check and before the close, `open_writes` included, is found by the cleanup's comparison against M3's record.
+- **An agent whose owner left default stays off** (`migrate_open_writes.py`, 7.504.00's carry): `turn_agents_on` reads
+  the owner's `MEMBER#` row in default first and counts one that is gone (`owner_not_member`), as 7.484.00's enable
+  refuses an owner who left; a member is a row holding a role (shared/workspace.py `ROLES`, as `stored_role` reads it);
+  the turn-on, bound to the owner read (`#owner = :owner`), and a check that the owner's member row still holds a role
+  are one transaction (the store's `turn_agent_on` takes the member key), so a removal landing between the read and the
+  write is counted `changed`, never turned on.
+- **A lost close's read-back is reported as seen** (7.505.00's carry): `freeze_state` is `gone`, `standing` or `unread`
+  (kept in the report and the run's record, `opening_freeze_state`), and once the close was sent the run reports the
+  lift by its own read of the freeze row at its end, whatever the read-back saw (only the close deletes that row under a
+  mark): a close that landed after its read-back is reported lifted, one that never landed keeps the freeze.
+- vulture's `ignore_names`: `opening_for` until `run --apply` takes it; `open_writes` and `close_held` have their caller
+  now.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_opening.py` (new, 18), each step stubbed and every stub bound to its real function's
+  signature (round 1's S-2: a wrong keyword fails), the holder and the freeze's holder distinct: the order (the listing
+  key, the six routes, the counters, the last check, `open_writes`, the close) and what the close is handed; a default
+  with no name, a name read that fails and a default that is no workspace id each stop before any write; the last check
+  before `open_writes`, taken once, its answer the close's; a last check that refuses leaves the saved links
+  (`open_writes` never run), one that errs is the run's error; each route's stop ends the opening named by it (six); the
+  counters' refusal and error; `open_writes`' stop at its step; every page renews the hold; a lost hold stops the real
+  `tokens` route, refused `lock_lost`.
+- `lambda/shared/test/test_migrate_open_writes.py` (7.504.00's, 4 new, the store's calls given the member key): an agent
+  whose owner left stays off, counted; a member row holding no role is an owner who left; a member row gone between the
+  read and the write refuses the turn-on; the turn-on is bound to the owner it read.
+- `lambda/shared/test/test_migrate_cutover_read_back.py` (new, 4): a close that landed after its read-back is reported
+  lifted, its read-back `standing`; a read-back that saw `gone`; one that saw `standing` keeps the freeze; an injected
+  step's reason reaches the run's report and record.
+- Red with each cut (16): the injected step's own reason, kept in the report and in the record's fields; the owner's
+  membership read, the transaction's member condition and its binding to the owner; the listing key read before any
+  write, and the default's id checked first; the last check moved after `open_writes`, and a second check in the close;
+  the read-back's state as seen, and the run's own end read; a route's, the counters' and `open_writes`' stops; the
+  guard's renewal. 7.505.00's 32 accepted close tests pass unchanged. For the evaluators to re-judge: 7.504.00's
+  `test_migrate_open_writes.py` (the store's member key).
+
+### Tenet check
+
+- **Trust:** D5 and D8 kept: the opening opens default only after every route, the counters and the last check, in the
+  run's hold, under a mark naming default; a refused last check keeps the saved links for the rollback; an agent whose
+  owner left is never turned on (T2: no access through a person who left); a lost close is reported as found. T1, T3-T6
+  otherwise untouched (an operator's script; no route a person uses).
+- **Scale:** S1-S7 untouched: one GetItem per copied agent (its owner's member row), and the turn-on a two-entry
+  transaction, once per migration.
+- **One suite:** O1-O4 untouched. The bet: the deployment's move.
+- **What it is not:** no `run --apply` (refused until M3-3b's verify and its read-back, M2's counters' rebuild and the
+  hold land; the first two are injected here): the hold (step 6, `--hold`, M3's own, with its bounded automatic
+  rollback) is not built and must land before `run --apply`; M4's rollback by hand neither. Not either: a page cap per
+  route (one `max_pages` for all; the tokens' cap is to be sized from M1's count) and a check that the plugins list
+  matches M2's run record, both for `run --apply`'s wiring.
+
 ## [7.524.00] - 2026-12-09
 
 3h-M3, slice M3-3b part 3b-3: M3's delta deletes the copies of a library item deleted in the deployment since M2, with
